@@ -174,7 +174,7 @@ function LeftoverNote({ bid }: { bid: AflTradePageBidShare['bid'] }) {
         ? `, which became ${bid.leftoverLabels.map(inSentence).join(' and ')}.`
         : '.'}
       {uncounted
-        ? ' It adds nothing to the values here, because the records do not show who it was used on.'
+        ? ` ${bid.leftoverLabels.length > 0 ? 'It adds' : 'Those points add'} nothing to the values here, because the records do not show who ${bid.leftoverLabels.length > 0 ? 'it was' : 'they were'} used on.`
         : ''}
     </p>
   );

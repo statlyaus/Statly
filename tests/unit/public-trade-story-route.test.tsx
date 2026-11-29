@@ -131,6 +131,20 @@ describe('public trade pages', () => {
     expect(screen.getAllByRole('status')).toHaveLength(1);
   });
 
+  it('keeps several picked years on the club and order links, and marks each year', async () => {
+    listStoriesMock.mockResolvedValue(available(list));
+    const [newest, next] = [...new Set(list.stories.map(({ year }) => year))].sort((a, b) => b - a);
+    render(await listPage({ year: `${newest},${next}` }));
+    const years = encodeURIComponent(`${newest},${next}`);
+    expect(railLink('Biggest result first')).toHaveAttribute(
+      'href',
+      `/afl/trades?year=${years}&sort=biggest`
+    );
+    expect(railLink(String(newest))).toHaveAttribute('aria-current', 'true');
+    expect(railLink(String(next))).toHaveAttribute('aria-current', 'true');
+    expect(railLink(String(newest))).toHaveAttribute('href', `/afl/trades?year=${newest}`);
+  });
+
   it('filters by club and year together, and offers that club’s chains', async () => {
     listStoriesMock.mockResolvedValue(available(list));
     const clubName = first.clubNames[0]!;
