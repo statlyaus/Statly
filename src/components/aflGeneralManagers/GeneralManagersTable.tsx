@@ -3,6 +3,8 @@
 import { useState } from 'react';
 
 import { formatSigned } from '@/components/aflTradeStory/tradePageModel';
+import { tableStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import type { GeneralManagerLadderRow } from './generalManagerLadder';
 import { clubSquareBackground } from '@/lib/clubGuernseys';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
@@ -36,25 +38,25 @@ export function GeneralManagersTable({ rows }: { rows: readonly GeneralManagerLa
   const order = sort.dir === -1 ? 'highest' : 'lowest';
 
   return (
-    <table className="w-full border-collapse text-left text-sm tabular-nums sm:text-base">
+    <table className={cn(tableStyles.table, 'tabular-nums sm:text-base')}>
       <caption className="sr-only">
         {`General managers of football, by ${SORT_LABEL[sort.key]}, ${order} first`}
       </caption>
       <thead>
-        <tr className="border-b-2 border-foreground font-display text-xs font-bold text-muted-foreground">
-          <th scope="col" className="w-[3ch] px-1 py-2 text-right">
+        <tr className={tableStyles.headRow}>
+          <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'w-[3ch] px-1')}>
             #
           </th>
-          <th scope="col" className="px-1 py-2 sm:px-2">
+          <th scope="col" className={cn(tableStyles.th, 'px-1 sm:px-2')}>
             General manager
           </th>
-          <th scope="col" className="px-1 py-2 sm:px-2">
+          <th scope="col" className={cn(tableStyles.th, 'px-1 sm:px-2')}>
             Club
           </th>
-          <th scope="col" className="hidden px-1 py-2 sm:px-2 sm:table-cell">
+          <th scope="col" className={cn(tableStyles.th, 'hidden px-1 sm:table-cell sm:px-2')}>
             Trade years
           </th>
-          <th scope="col" className="px-1 py-2 sm:px-2 text-right">
+          <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'px-1 sm:px-2')}>
             Trades
           </th>
           <SortHeader sortKey="perDeal" sort={sort} onSort={sortBy} />
@@ -63,9 +65,11 @@ export function GeneralManagersTable({ rows }: { rows: readonly GeneralManagerLa
       </thead>
       <tbody>
         {sorted.map((row, index) => (
-          <tr key={`${row.person}|${row.club}`} className="border-b border-foreground/15">
-            <td className="px-1 py-2 text-right text-muted-foreground">{index + 1}</td>
-            <th scope="row" className="px-1 py-2 sm:px-2 font-display font-bold">
+          <tr key={`${row.person}|${row.club}`} className={tableStyles.row}>
+            <td className={cn(tableStyles.td, tableStyles.number, 'px-1 text-muted-foreground')}>
+              {index + 1}
+            </td>
+            <th scope="row" className={cn(tableStyles.td, 'px-1 font-display font-bold sm:px-2')}>
               {row.person}
               {row.unconfirmed ? (
                 <>
@@ -74,7 +78,7 @@ export function GeneralManagersTable({ rows }: { rows: readonly GeneralManagerLa
                 </>
               ) : null}
             </th>
-            <td className="px-1 py-2 sm:px-2">
+            <td className={cn(tableStyles.td, 'px-1 sm:px-2')}>
               <span className="flex items-center gap-1.5 whitespace-nowrap sm:gap-2">
                 <span
                   aria-hidden="true"
@@ -88,17 +92,29 @@ export function GeneralManagersTable({ rows }: { rows: readonly GeneralManagerLa
                 </abbr>
               </span>
             </td>
-            <td className="hidden px-1 py-2 sm:px-2 whitespace-nowrap sm:table-cell">
+            <td
+              className={cn(tableStyles.td, 'hidden whitespace-nowrap px-1 sm:table-cell sm:px-2')}
+            >
               {row.firstYear === row.lastYear ? row.firstYear : `${row.firstYear}–${row.lastYear}`}
             </td>
-            <td className="px-1 py-2 sm:px-2 text-right">{row.deals}</td>
+            <td className={cn(tableStyles.td, tableStyles.number, 'px-1 sm:px-2')}>{row.deals}</td>
             <td
-              className={`px-1 py-2 sm:px-2 text-right ${sort.key === 'perDeal' ? 'font-semibold' : ''}`}
+              className={cn(
+                tableStyles.td,
+                tableStyles.number,
+                'px-1 sm:px-2',
+                sort.key === 'perDeal' && 'font-semibold'
+              )}
             >
               {formatSigned(row.perDeal)}
             </td>
             <td
-              className={`px-1 py-2 sm:px-2 text-right ${sort.key === 'net' ? 'font-semibold' : ''}`}
+              className={cn(
+                tableStyles.td,
+                tableStyles.number,
+                'px-1 sm:px-2',
+                sort.key === 'net' && 'font-semibold'
+              )}
             >
               {formatSigned(row.net)}
             </td>
@@ -123,7 +139,7 @@ function SortHeader({
     <th
       scope="col"
       aria-sort={on ? (sort.dir === -1 ? 'descending' : 'ascending') : undefined}
-      className="px-1 py-0 text-right sm:px-2"
+      className={cn(tableStyles.th, tableStyles.number, 'px-1 py-0 sm:px-2')}
     >
       <button
         type="button"

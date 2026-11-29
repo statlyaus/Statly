@@ -168,6 +168,11 @@ export const tableStyles = {
   linkRow: 'border-b border-border transition-colors last:border-b-0 hover:bg-muted/50',
   td: 'px-4 py-3 align-middle',
   number: 'text-right tabular-nums',
+  // Compact tables inside a card, figure or disclosure: no frame, 32px rows, and the caller sets the
+  // type size (`ts-small`, `text-[13px]`) because the surrounding prose sets it.
+  compactTable: 'w-full border-collapse text-left',
+  compactTh: 'px-2 py-1.5 align-bottom text-xs font-semibold text-muted-foreground',
+  compactTd: 'px-2 py-1.5 align-middle',
 } as const;
 
 export const textLinkStyles = `font-semibold text-foreground underline decoration-transparent underline-offset-4 hover:decoration-current ${focusOutline}`;

@@ -9,6 +9,8 @@ import {
   type PointerEvent,
 } from 'react';
 
+import { tableStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import type { AflTradeStory } from '@/server/aflTradeIntelligence/valuation/realizedTradeStory';
 
 import { ClubBadge } from './ClubBadge';
@@ -251,30 +253,34 @@ export function TradeValueLine({ story }: { story: AflTradeStory }) {
           <summary className="cursor-pointer ts-small text-muted-foreground">
             Show the values
           </summary>
-          <table className="mt-2 w-full ts-small tabular-nums">
+          <table className={cn(tableStyles.compactTable, 'mt-2 ts-small tabular-nums')}>
             <caption className="sr-only">
               Each club’s net on this trade at each point in time
             </caption>
             <thead>
-              <tr className="text-left text-muted-foreground">
-                <th scope="col" className="py-1 pr-3 font-medium">
+              <tr className={tableStyles.headRow}>
+                <th scope="col" className={tableStyles.compactTh}>
                   When
                 </th>
                 {nets.map((net) => (
-                  <th key={net.clubId} scope="col" className="py-1 pr-3 text-right font-medium">
+                  <th
+                    key={net.clubId}
+                    scope="col"
+                    className={cn(tableStyles.compactTh, tableStyles.number)}
+                  >
                     <ClubBadge clubName={net.clubName} />
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody>
               {chart.checkpoints.map((checkpoint, at) => (
-                <tr key={at}>
-                  <th scope="row" className="py-1 pr-3 text-left font-normal">
+                <tr key={at} className={tableStyles.row}>
+                  <th scope="row" className={cn(tableStyles.compactTd, 'font-normal')}>
                     {checkpointName(checkpoint)}
                   </th>
                   {nets.map((net) => (
-                    <td key={net.clubId} className="py-1 pr-3 text-right">
+                    <td key={net.clubId} className={cn(tableStyles.compactTd, tableStyles.number)}>
                       {netText(net.line[at]!)}
                     </td>
                   ))}
