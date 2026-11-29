@@ -12,6 +12,7 @@ import type {
   AflTradeStorySampleSource,
 } from '../development/tradeStorySamples';
 import type { AflTradePageModel } from '../valuation/realizedTradePageContracts';
+import { correctPlayerNames } from './playerNameCorrections';
 import { loadStoredTradeStoryBundle } from './publicTradeBundleStore';
 
 /**
@@ -77,7 +78,16 @@ export function createPublicTradeStoryReads(
         );
         return null;
       }
-      return createAflTradeStoryBundleSource(bundle, { audience: 'public' });
+      // Corrected after the id check, which covers the stored content as it was approved.
+      const { names } = bundle.content;
+      const corrected = {
+        ...bundle,
+        content: {
+          ...bundle.content,
+          names: { ...names, players: correctPlayerNames(names.players) },
+        },
+      };
+      return createAflTradeStoryBundleSource(corrected, { audience: 'public' });
     } catch (error) {
       logger.error('Public trade pages are on but the approved bundle could not be loaded', error, {
         approvedId,
