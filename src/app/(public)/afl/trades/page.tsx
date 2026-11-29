@@ -1,7 +1,11 @@
 import type { Metadata } from 'next';
 
 import { TradesListPage } from '@/components/aflTradeStory/TradesListPage';
-import { filterTrades, parseTradesListQuery } from '@/components/aflTradeStory/tradesListQuery';
+import {
+  filterTrades,
+  parseTradesListQuery,
+  tradesListUnrecognised,
+} from '@/components/aflTradeStory/tradesListQuery';
 import { selectedTrade } from '@/components/aflTradeStory/tradesPreviewModel';
 import { publicTradeStoryReads } from '@/server/aflTradeIntelligence/publication/publicTradeStoryReads';
 
@@ -32,9 +36,17 @@ export default async function PublicTradesPage({
 }) {
   const read = await publicTradeStoryReads.listStories();
   if (!read.available) return <TradesUnavailable />;
-  const query = parseTradesListQuery(await searchParams, read.value.stories);
+  const params = await searchParams;
+  const query = parseTradesListQuery(params, read.value.stories);
   const selected = selectedTrade(filterTrades(read.value.stories, query), query.trade);
   const story = selected ? await publicTradeStoryReads.loadStory(selected.tradeId) : null;
   const preview = story?.available ? story.value : null;
-  return <TradesListPage list={read.value} query={query} preview={preview} />;
+  return (
+    <TradesListPage
+      list={read.value}
+      query={query}
+      preview={preview}
+      unrecognised={tradesListUnrecognised(params, read.value.stories)}
+    />
+  );
 }

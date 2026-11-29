@@ -64,8 +64,11 @@ export function TradesRail({
   const years = tradesListYears(stories);
   const clubs = tradesListClubs(stories);
   const perYear = yearCounts(stories, query.club);
-  const perClub = clubCounts(stories, query.year);
+  const perClub = clubCounts(stories, query.years ?? query.year);
   const at = { ...query, trade: null };
+  // A year link picks one year, or every year, in place of the several picked on the front page.
+  const atYear = { ...at, years: undefined };
+  const allYears = query.year === null && query.years === undefined;
 
   return (
     <>
@@ -77,8 +80,8 @@ export function TradesRail({
           <h2 className={`${label} px-2 pb-1`}>Year</h2>
           <ul>
             <RailLink
-              href={tradesListHref({ ...at, year: null })}
-              active={query.year === null}
+              href={tradesListHref({ ...atYear, year: null })}
+              active={allYears}
               n={perYear.all}
             >
               All years
@@ -86,8 +89,8 @@ export function TradesRail({
             {years.map((year) => (
               <RailLink
                 key={year}
-                href={tradesListHref({ ...at, year })}
-                active={query.year === year}
+                href={tradesListHref({ ...atYear, year })}
+                active={query.year === year || (query.years?.includes(year) ?? false)}
                 n={perYear.byYear.get(year) ?? 0}
               >
                 {year}
@@ -164,7 +167,14 @@ export function TradesRail({
       >
         <label className="grid gap-1">
           <span className={label}>Year</span>
-          <select name="year" defaultValue={query.year ?? 'all'} className={fieldStyles()}>
+          <select
+            name="year"
+            defaultValue={query.years?.join(',') ?? query.year ?? 'all'}
+            className={fieldStyles()}
+          >
+            {query.years ? (
+              <option value={query.years.join(',')}>{query.years.join(', ')}</option>
+            ) : null}
             <option value="all">All years ({perYear.all})</option>
             {years.map((year) => (
               <option key={year} value={year}>

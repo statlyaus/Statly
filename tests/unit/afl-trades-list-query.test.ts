@@ -6,6 +6,7 @@ import {
   filterTrades,
   parseTradesListQuery,
   tradesListClubs,
+  tradesListUnrecognised,
   tradesListHref,
   combineLadders,
   tradeLadder,
@@ -100,6 +101,43 @@ describe('trade list query', () => {
       parseTradesListQuery({ year: '1999', club: 'fitzroy', sort: 'worst', trade: 'nope' }, stories)
     ).toEqual({ year: 2025, club: null, sort: 'newest', trade: null });
     expect(parseTradesListQuery({ year: ['2024', '2025'] }, stories).year).toBe(2024);
+  });
+
+  it('names what it ignored, so the page can say the filter was not recognised', () => {
+    expect(
+      tradesListUnrecognised(
+        { year: '1999', club: 'fitzroy', sort: 'worst', trade: 'nope' },
+        stories
+      )
+    ).toEqual(['year 1999', 'club fitzroy', 'order worst', 'trade nope']);
+    expect(
+      tradesListUnrecognised({ year: 'all', club: 'Geelong', sort: 'newest', trade: 't3' }, stories)
+    ).toEqual([]);
+    expect(tradesListUnrecognised({ year: '2024,2025', club: '' }, stories)).toEqual([]);
+    expect(tradesListUnrecognised({ year: '2024,1999' }, stories)).toEqual(['year 1999']);
+    expect(tradesListUnrecognised({ club: 'x'.repeat(80) }, stories)).toEqual([
+      `club ${'x'.repeat(40)}…`,
+    ]);
+  });
+
+  it('reads several years, newest first, and writes them back', () => {
+    expect(parseTradesListQuery({ year: '2024,2025', club: 'geelong' }, stories)).toEqual({
+      year: null,
+      years: [2025, 2024],
+      club: 'geelong',
+      sort: 'newest',
+      trade: null,
+    });
+    // One known year of several is just that year.
+    expect(parseTradesListQuery({ year: '2024,1999' }, stories)).toEqual({
+      year: 2024,
+      club: null,
+      sort: 'newest',
+      trade: null,
+    });
+    const query = { year: null, years: [2025, 2024], club: 'geelong', sort: 'newest' } as const;
+    expect(tradesListHref(query)).toBe('/afl/trades?year=2025%2C2024&club=geelong');
+    expect(filterTrades(stories, query).map(({ tradeId }) => tradeId)).toEqual(['t1', 't3']);
   });
 
   it('combines year and club, and sorts by the biggest swing', () => {

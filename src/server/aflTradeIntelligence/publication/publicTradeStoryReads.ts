@@ -51,20 +51,13 @@ const BUNDLE_ID = /^trade-story-bundle:[a-f0-9]{64}$/u;
 export function createPublicTradeStoryReads(
   dependencies: PublicTradeStoryReadDependencies
 ): PublicTradeStoryReads {
-  // One verified source per approved id; a failed load is not kept, so the next request tries again.
-  let loaded: { approvedId: string; source: AflTradeStorySampleSource } | null = null;
+  // One verified source per approved id, shared by reads that arrive while it loads (a page and its
+  // metadata on a cold start), so the bundle downloads once. A failed load is not kept, so the next
+  // request tries again.
+  let loaded: { approvedId: string; source: Promise<AflTradeStorySampleSource | null> } | null =
+    null;
 
-  async function source(): Promise<AflTradeStorySampleSource | null> {
-    const environment = dependencies.environment();
-    if (environment.AFL_TRADE_STORY_PUBLIC_ENABLED?.trim().toLowerCase() !== 'true') return null;
-    const approvedId = environment.AFL_TRADE_STORY_PUBLIC_BUNDLE_ID?.trim() ?? '';
-    if (!BUNDLE_ID.test(approvedId)) {
-      logger.warn('Public trade pages are on but the approved bundle id is malformed', {
-        approvedId,
-      });
-      return null;
-    }
-    if (loaded?.approvedId === approvedId) return loaded.source;
+  async function load(approvedId: string): Promise<AflTradeStorySampleSource | null> {
     try {
       const text = await dependencies.loadBundleText(approvedId);
       if (text === null) {
@@ -84,17 +77,31 @@ export function createPublicTradeStoryReads(
         );
         return null;
       }
-      loaded = {
-        approvedId,
-        source: createAflTradeStoryBundleSource(bundle, { audience: 'public' }),
-      };
-      return loaded.source;
+      return createAflTradeStoryBundleSource(bundle, { audience: 'public' });
     } catch (error) {
       logger.error('Public trade pages are on but the approved bundle could not be loaded', error, {
         approvedId,
       });
       return null;
     }
+  }
+
+  async function source(): Promise<AflTradeStorySampleSource | null> {
+    const environment = dependencies.environment();
+    if (environment.AFL_TRADE_STORY_PUBLIC_ENABLED?.trim().toLowerCase() !== 'true') return null;
+    const approvedId = environment.AFL_TRADE_STORY_PUBLIC_BUNDLE_ID?.trim() ?? '';
+    if (!BUNDLE_ID.test(approvedId)) {
+      logger.warn('Public trade pages are on but the approved bundle id is malformed', {
+        approvedId,
+      });
+      return null;
+    }
+    if (loaded?.approvedId === approvedId) return loaded.source;
+    const pending = load(approvedId);
+    loaded = { approvedId, source: pending };
+    const result = await pending;
+    if (result === null && loaded?.source === pending) loaded = null;
+    return result;
   }
 
   async function read<T>(
