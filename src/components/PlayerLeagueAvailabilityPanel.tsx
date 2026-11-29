@@ -107,13 +107,8 @@ function getStatusClass(status: AvailabilityStatus): string {
   return 'text-success';
 }
 
-// A row action keeps a 44px tap target at the small size; only a waiver claim is primary.
-function getActionClass(type: AvailabilityActionType): string {
-  return cn(
-    buttonStyles({ variant: type === 'waiver' ? 'primary' : 'outline', size: 'sm' }),
-    'min-h-11 min-w-16 shrink-0 px-3 text-xs'
-  );
-}
+// A row action keeps a 44px tap target at the small size. Every row has one, so none is primary.
+const ACTION_CLASS = cn(buttonStyles({ size: 'sm' }), 'min-h-11 min-w-16 shrink-0 px-3 text-xs');
 
 function getStatusDotClass(status: AvailabilityStatus): string {
   if (status === 'owned') return 'bg-warning';
@@ -384,7 +379,7 @@ export function PlayerLeagueAvailabilityPanel({
                         type="button"
                         onClick={() => void handleAddPlayer(row)}
                         disabled={pendingActionLeagueId === row.leagueId}
-                        className={getActionClass(row.action.type)}
+                        className={ACTION_CLASS}
                         aria-label={`${row.action.label} in ${row.leagueName}`}
                       >
                         {pendingActionLeagueId === row.leagueId
@@ -394,7 +389,7 @@ export function PlayerLeagueAvailabilityPanel({
                     ) : (
                       <Link
                         href={row.action.href}
-                        className={getActionClass(row.action.type)}
+                        className={ACTION_CLASS}
                         aria-label={`${row.action.label} in ${row.leagueName}`}
                       >
                         {getActionLabel(row.action.type, row.action.label)}

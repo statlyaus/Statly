@@ -456,7 +456,10 @@ export default function MainNavigation({
                   type="button"
                   ref={accountButtonRef}
                   onClick={() => setIsAccountMenuOpen((open) => !open)}
-                  className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 gap-3 px-2.5')}
+                  className={cn(
+                    buttonStyles({ size: 'sm' }),
+                    'min-h-11 gap-3 px-2.5 hover:bg-brand-bar-hover'
+                  )}
                   aria-expanded={isAccountMenuOpen}
                   aria-controls="account-menu"
                 >
@@ -533,7 +536,7 @@ export default function MainNavigation({
             // managers keep this toggle (and its quick actions) until then.
             className={cn(
               buttonStyles(),
-              'ml-auto size-11 px-0',
+              'ml-auto size-11 px-0 hover:bg-brand-bar-hover',
               user ? '2xl:hidden' : 'lg:hidden'
             )}
             aria-expanded={isMobileOpen}
@@ -672,7 +675,7 @@ export default function MainNavigation({
                             void handleLogout();
                           }}
                           disabled={isLoggingOut || loading}
-                          className={buttonStyles({ variant: 'primary' })}
+                          className={buttonStyles()}
                         >
                           {isLoggingOut ? 'Signing out…' : 'Sign out'}
                         </button>
