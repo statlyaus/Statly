@@ -4,7 +4,7 @@
  * reviewed in the pull request that adds or changes a row; `sources` holds the reports. Months are
  * `YYYY-MM`, `end: null` is still in the role. `confirmed: false` marks a row whose dates rest on one
  * source or on an inferred month; the general managers page puts an asterisk on those people.
- * Club names are the trade story bundle's.
+ * Club names resolve through `getTeamName`, so the bundle may use a club's other names.
  */
 export interface AflGeneralManagerTenure {
   readonly club: string;
