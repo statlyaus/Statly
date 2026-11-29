@@ -1,7 +1,7 @@
 import { ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, menuItemStyles } from '@/components/ui/controlStyles';
 
 import { basketballLeagueHref } from './basketballFormat';
 
@@ -39,9 +39,7 @@ export function BasketballLeagueSwitcher({
               <Link
                 href={basketballLeagueHref(league.id)}
                 aria-current={current ? 'true' : undefined}
-                className={`flex min-h-10 items-center rounded-sm px-3 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  current ? 'bg-accent font-semibold text-accent-foreground' : 'hover:bg-muted'
-                }`}
+                className={menuItemStyles()}
               >
                 <span className="truncate">{league.name}</span>
               </Link>
@@ -49,10 +47,7 @@ export function BasketballLeagueSwitcher({
           );
         })}
         <li className="mt-1 border-t border-border pt-1">
-          <Link
-            href="/basketball/new"
-            className="flex min-h-10 items-center rounded-sm px-3 text-sm font-semibold hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
+          <Link href="/basketball/new" className={menuItemStyles()}>
             New league
           </Link>
         </li>

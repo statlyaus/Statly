@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 import { draftHubSubtlePanelClass } from '@/components/draft/draftHubChrome';
+import { chipStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 
 export function DraftHubNav() {
   const pathname = usePathname() ?? '';
@@ -51,11 +53,10 @@ export function DraftHubNav() {
           <Link
             key={section.href}
             href={section.href}
-            className={`flex min-h-11 min-w-0 items-center justify-center rounded-cut px-3 py-2 text-center text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
-              section.active
-                ? 'bg-accent text-accent-foreground'
-                : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-            }`}
+            className={cn(
+              chipStyles({ picked: section.active }),
+              'flex min-w-0 justify-center px-3 text-center'
+            )}
             aria-current={section.active ? 'page' : undefined}
           >
             {section.label}

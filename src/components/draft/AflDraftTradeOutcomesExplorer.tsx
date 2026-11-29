@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { buttonStyles } from '@/components/ui/controlStyles';
 import { aflDraftTradeOutcomeAcquisitionKey } from '@/types/aflDraftTradeOutcomes';
 import type {
   AflDraftTradeOutcomeCheckStatus,
@@ -202,16 +203,10 @@ export function AflDraftTradeOutcomesExplorer({ response, query, filterNotice = 
                 stays unavailable; zero remains a real checked value.
               </p>
               <div className="mt-4 flex flex-wrap gap-3">
-                <Link
-                  href="/draft/trades"
-                  className="inline-flex min-h-11 items-center justify-center rounded-md border border-border bg-background px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                >
+                <Link href="/draft/trades" className={buttonStyles()}>
                   Explore trade archive
                 </Link>
-                <Link
-                  href="/draft/outcomes/methodology"
-                  className="inline-flex min-h-11 items-center justify-center rounded-md border border-border bg-background px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                >
+                <Link href="/draft/outcomes/methodology" className={buttonStyles()}>
                   Outcome check methodology
                 </Link>
               </div>
@@ -375,14 +370,11 @@ export function AflDraftTradeOutcomesExplorer({ response, query, filterNotice = 
             <div className="flex items-end gap-2">
               <button
                 type="submit"
-                className="inline-flex min-h-11 flex-1 items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className={buttonStyles({ variant: 'primary', className: 'flex-1' })}
               >
                 Apply filters
               </button>
-              <Link
-                href="/draft/outcomes"
-                className="inline-flex min-h-11 items-center justify-center rounded-md border border-border bg-background px-3 py-2 text-sm font-semibold text-foreground transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
+              <Link href="/draft/outcomes" className={buttonStyles()}>
                 Clear
               </Link>
             </div>
@@ -522,7 +514,7 @@ export function AflDraftTradeOutcomesExplorer({ response, query, filterNotice = 
               <Link
                 href={nextPageHref(query, response.page.nextCursor)}
                 rel="next"
-                className="inline-flex min-h-11 items-center justify-center rounded-md border border-border bg-background px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className={buttonStyles()}
               >
                 Next results
               </Link>
@@ -545,10 +537,7 @@ export function AflDraftTradeOutcomesExplorer({ response, query, filterNotice = 
               : 'Try clearing one or more filters. A recorded zero still counts as a result and is never hidden as missing data.'}
           </p>
           {response.consistency.freshness !== 'withdrawn' ? (
-            <Link
-              href="/draft/outcomes"
-              className="mt-4 inline-flex min-h-11 items-center justify-center rounded-md border border-border bg-background px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-            >
+            <Link href="/draft/outcomes" className={buttonStyles({ className: 'mt-4' })}>
               Clear all filters
             </Link>
           ) : null}

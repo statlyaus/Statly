@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
+import { buttonStyles } from '@/components/ui/controlStyles';
 import { privateLocalWorkbookReads } from '@/server/aflTradeIntelligence/development/privateLocalWorkbookReads';
 
 import { LocalValuationReadinessNotice } from './LocalValuationReadinessNotice';
@@ -224,14 +225,11 @@ export default async function LocalWorkbookEvaluationPage({
             <div className="flex items-end gap-2">
               <button
                 type="submit"
-                className="inline-flex min-h-11 flex-1 items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className={buttonStyles({ variant: 'primary', className: 'flex-1' })}
               >
                 Apply
               </button>
-              <Link
-                href="/dev/afl-trade-evaluation"
-                className="inline-flex min-h-11 items-center justify-center rounded-md border border-border bg-background px-3 py-2 text-sm font-semibold text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
+              <Link href="/dev/afl-trade-evaluation" className={buttonStyles()}>
                 Clear
               </Link>
             </div>
@@ -314,7 +312,7 @@ export default async function LocalWorkbookEvaluationPage({
                   <div className="mt-4 border-t border-border pt-4">
                     <Link
                       href={`/dev/afl-trade-evaluation/${encodeURIComponent(trade.tradeId)}`}
-                      className="inline-flex min-h-10 items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className={buttonStyles()}
                     >
                       Review trade
                     </Link>

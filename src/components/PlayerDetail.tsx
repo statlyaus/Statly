@@ -14,7 +14,7 @@ import PlayerChart from './PlayerChart';
 import { PlayerLeagueAvailabilityPanel } from './PlayerLeagueAvailabilityPanel';
 import { LeagueSocialDiscussButton } from './league/LeagueSocialDiscussButton';
 import { Spinner } from './ui/Spinner';
-import { alertStyles, badgeStyles } from '@/components/ui/controlStyles';
+import { alertStyles, badgeStyles, buttonStyles } from '@/components/ui/controlStyles';
 
 type PlayerDetailProps = {
   player: Player;
@@ -430,10 +430,7 @@ export const PlayerDetail = ({ player }: PlayerDetailProps) => {
                   unoptimized={teamLogo.endsWith('.svg')}
                 />
               </div>
-              <Link
-                href="/players"
-                className="inline-flex h-8 items-center rounded-md border border-border bg-background px-3 text-sm font-semibold text-foreground transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
+              <Link href="/players" className={buttonStyles({ size: 'sm' })}>
                 Players
               </Link>
               <div className="min-w-0">

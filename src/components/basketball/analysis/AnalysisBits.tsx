@@ -6,7 +6,12 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-import { badgeStyles, resultTone, textLinkStyles } from '@/components/ui/controlStyles';
+import {
+  badgeStyles,
+  buttonStyles,
+  resultTone,
+  textLinkStyles,
+} from '@/components/ui/controlStyles';
 import type { PlayerOwner, PoolPlayerInjury } from '@/server/basketball/readModels/playerPool';
 
 import { formatAge, formatGameDate, formatSigned } from './format';
@@ -72,7 +77,7 @@ export function EmptyState({
       {action ? (
         <Link
           href={action.href}
-          className="mt-4 inline-flex min-h-11 items-center rounded-md bg-brand-bar px-4 text-sm font-semibold text-brand-bar-foreground hover:bg-brand-bar/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className={buttonStyles({ variant: 'primary', className: 'mt-4' })}
         >
           {action.label}
         </Link>

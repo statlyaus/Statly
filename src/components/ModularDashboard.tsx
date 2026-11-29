@@ -13,6 +13,7 @@ import {
   resultStyle,
   TeamMark,
 } from '@/components/scores/MatchupScore';
+import { buttonStyles } from '@/components/ui/controlStyles';
 import { fetchJson } from '@/lib/api';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
@@ -322,7 +323,7 @@ function DraftBody({ league, now }: { league: ManagerHomeLeague; now: Date }) {
         </div>
         <Link
           href={`/drafts/${encodeURIComponent(status.draftId)}`}
-          className={`inline-flex min-h-11 items-center rounded-md bg-brand-bar px-4 text-sm font-semibold text-brand-bar-foreground hover:bg-brand-bar/90 ${focusRing}`}
+          className={buttonStyles({ variant: 'primary' })}
         >
           Enter draft room
         </Link>
@@ -584,10 +585,7 @@ function LadderRail({ league }: { league: ManagerHomeLeague }) {
 
 function SecondaryLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link
-      href={href}
-      className={`inline-flex min-h-11 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground transition hover:bg-muted ${focusRing}`}
-    >
+    <Link href={href} className={buttonStyles()}>
       {children}
     </Link>
   );
@@ -645,11 +643,7 @@ export default function ModularDashboard({ user }: ModularDashboardProps): React
             className="flex flex-wrap items-center gap-3 border border-border bg-card px-4 py-4"
           >
             <p className="text-sm text-foreground">{state.message}</p>
-            <button
-              type="button"
-              onClick={retry}
-              className={`inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted ${focusRing}`}
-            >
+            <button type="button" onClick={retry} className={buttonStyles()}>
               Try again
             </button>
           </div>

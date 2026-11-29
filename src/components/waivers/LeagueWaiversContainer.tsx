@@ -10,7 +10,7 @@ import WaiverFAABSystem, {
 } from '@/components/waivers/WaiverFAABSystem';
 import type { LeagueWaiverClaim, LeagueRoster, LeagueActivityItem } from '@/types/waivers';
 import type { FantasyCategoryKey, PlayerStats } from '@/types/fantasyCategories';
-import { alertStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
 
 interface Props {
   leagueId: string;
@@ -635,7 +635,7 @@ export default function LeagueWaiversContainer({
             type="button"
             onClick={handleRetryWaiverSnapshot}
             disabled={retryingWaiverSnapshot}
-            className="inline-flex h-9 items-center justify-center rounded-md border border-destructive/30 bg-background px-3 text-sm font-medium text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            className={buttonStyles({ size: 'sm' })}
             aria-label="Retry waiver data"
           >
             {retryingWaiverSnapshot ? 'Retrying...' : 'Retry'}
@@ -679,7 +679,7 @@ export default function LeagueWaiversContainer({
             type="button"
             onClick={handleLoadMoreActivity}
             disabled={loadingMoreActivity}
-            className={`px-4 py-2 rounded-md text-sm font-medium border ${loadingMoreActivity ? 'opacity-60 cursor-not-allowed' : 'hover:bg-muted'}`}
+            className={buttonStyles()}
           >
             {loadingMoreActivity ? 'Loading…' : 'Load older activity'}
           </button>

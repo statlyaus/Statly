@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import { clubChainsHref, tradeStoryHref } from '@/components/aflTradeStory/tradePageModel';
+import { chipStyles } from '@/components/ui/controlStyles';
 import { privateTradeStoryReads } from '@/server/aflTradeIntelligence/development/privateTradeStoryReads';
 
 export const dynamic = 'force-dynamic';
@@ -33,10 +34,7 @@ export default async function PrivateTradeStoriesPage() {
       <ul className="mt-2 flex flex-wrap gap-2">
         {clubs.map(([clubId, clubName]) => (
           <li key={clubId}>
-            <Link
-              href={clubChainsHref(clubId)}
-              className="inline-flex min-h-9 items-center rounded-full border border-border bg-card px-3 text-sm text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
+            <Link href={clubChainsHref(clubId)} className={chipStyles()}>
               {clubName}
             </Link>
           </li>

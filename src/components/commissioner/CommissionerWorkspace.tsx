@@ -10,7 +10,8 @@ import type {
   CommissionerLeague,
   CommissionerLeagueMember,
 } from '@/server/leagues/commissionerReadModel';
-import { alertStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 
 interface CommissionerWorkspaceProps {
   leagues: CommissionerLeague[];
@@ -111,7 +112,7 @@ export default function CommissionerWorkspace({
           ) : null}
           <Link
             href={`/leagues/${league.id}?tab=league-settings`}
-            className="inline-flex h-11 items-center justify-center rounded-md bg-brand-bar px-4 text-sm font-semibold text-brand-bar-foreground hover:bg-brand-bar/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className={buttonStyles({ variant: 'primary' })}
           >
             League settings
           </Link>
@@ -190,7 +191,7 @@ export default function CommissionerWorkspace({
                           disabled={pendingUserId !== null}
                           onClick={() => void transferOwnership(member)}
                           aria-label={`Make ${member.teamName} owner`}
-                          className="inline-flex h-11 items-center rounded-md border border-border px-3 text-sm font-semibold text-foreground hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                          className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 px-3 text-xs')}
                         >
                           Make owner
                         </button>
@@ -200,7 +201,7 @@ export default function CommissionerWorkspace({
                             disabled={pendingUserId !== null}
                             onClick={() => void removeMember(member)}
                             aria-label={`Remove ${member.teamName}`}
-                            className="inline-flex h-11 items-center rounded-md border border-destructive/40 px-3 text-sm font-semibold text-destructive-text hover:bg-destructive/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                            className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 px-3 text-xs')}
                           >
                             Remove
                           </button>

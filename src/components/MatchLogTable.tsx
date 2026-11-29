@@ -18,7 +18,13 @@ import {
 } from '@heroicons/react/24/outline';
 import type { MatchLog } from '@/types/matchLogs';
 import { getTeamAbbreviation, getTeamLogo } from '@/lib/teamLogos';
-import { badgeStyles, buttonStyles, fieldLabelStyles } from '@/components/ui/controlStyles';
+import {
+  badgeStyles,
+  buttonStyles,
+  chipStyles,
+  fieldLabelStyles,
+} from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import Modal from '@/components/ui/Modal';
 import { Spinner } from '@/components/ui/Spinner';
 
@@ -388,9 +394,9 @@ const MatchLogTable = ({
             <button
               type="button"
               onClick={onRefresh}
-              className="mt-4 inline-flex items-center gap-2 rounded-md border border-border bg-background px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className={buttonStyles({ className: 'mt-4' })}
             >
-              <ArrowPathIcon className="h-4 w-4" aria-hidden="true" />
+              <ArrowPathIcon className="size-5" aria-hidden="true" />
               Refresh Data
             </button>
           )}
@@ -423,22 +429,16 @@ const MatchLogTable = ({
 
             <div className="flex items-center gap-2">
               <button
+                type="button"
                 onClick={() => setShowFilters(!showFilters)}
-                className={`inline-flex h-8 items-center gap-2 rounded-md border px-3 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  showFilters
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-border bg-background text-foreground hover:bg-muted'
-                }`}
+                className={chipStyles({ picked: showFilters })}
               >
-                <FunnelIcon className="h-4 w-4" />
+                <FunnelIcon className="size-4" />
                 Filters
               </button>
               {onRefresh && (
-                <button
-                  onClick={onRefresh}
-                  className="inline-flex h-8 items-center gap-2 rounded-md border border-border bg-background px-3 text-sm font-semibold text-foreground transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <ArrowPathIcon className="h-4 w-4" />
+                <button type="button" onClick={onRefresh} className={buttonStyles({ size: 'sm' })}>
+                  <ArrowPathIcon className="size-4" />
                   Refresh
                 </button>
               )}
@@ -486,10 +486,10 @@ const MatchLogTable = ({
                 <button
                   type="button"
                   onClick={() => setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc')}
-                  className="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-background px-3 text-sm font-semibold text-foreground transition hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring/30 focus:ring-offset-2"
+                  className={buttonStyles()}
                   aria-label={`Sort ${sortDirection === 'desc' ? 'low to high' : 'high to low'}`}
                 >
-                  <ArrowsUpDownIcon className="h-4 w-4" aria-hidden="true" />
+                  <ArrowsUpDownIcon className="size-5" aria-hidden="true" />
                   {sortDirection === 'desc' ? 'High first' : 'Low first'}
                 </button>
                 {(Object.keys(quickFilterLabels) as QuickFilter[]).map((filter) => (
@@ -497,17 +497,13 @@ const MatchLogTable = ({
                     key={filter}
                     type="button"
                     onClick={() => setQuickFilter(filter)}
-                    className={`rounded-md border px-3 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 ${
-                      quickFilter === filter
-                        ? 'border-primary bg-primary text-primary-foreground'
-                        : 'border-border bg-background text-foreground hover:bg-muted'
-                    }`}
+                    className={chipStyles({ picked: quickFilter === filter })}
                   >
                     {quickFilterLabels[filter]}
                     <span
                       className={
                         quickFilter === filter
-                          ? 'ml-2 text-primary-foreground/80'
+                          ? 'ml-2 text-warning-foreground/80'
                           : 'ml-2 text-muted-foreground'
                       }
                     >
@@ -583,10 +579,11 @@ const MatchLogTable = ({
 
                   <div className="flex items-end">
                     <button
+                      type="button"
                       onClick={clearFilters}
-                      className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-background px-3 text-sm font-semibold text-foreground transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className={buttonStyles({ size: 'sm' })}
                     >
-                      <XMarkIcon className="h-4 w-4" />
+                      <XMarkIcon className="size-4" />
                       Clear Filters
                     </button>
                   </div>
@@ -799,14 +796,18 @@ const MatchLogTable = ({
                       {!compact && (
                         <td className="px-3 py-3 text-center">
                           <button
+                            type="button"
                             onClick={(e) => {
                               e.stopPropagation();
                               setSelectedMatch(log);
                             }}
-                            className="inline-flex h-8 items-center justify-center gap-1 rounded-md border border-border bg-background px-2 text-xs font-semibold text-foreground transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className={cn(
+                              buttonStyles({ size: 'sm' }),
+                              'min-h-11 gap-1 px-3 text-xs'
+                            )}
                             aria-label="View match details"
                           >
-                            <EyeIcon className="h-3.5 w-3.5" />
+                            <EyeIcon className="size-4" />
                             View
                           </button>
                         </td>
@@ -825,7 +826,7 @@ const MatchLogTable = ({
               <button
                 type="button"
                 onClick={clearFilters}
-                className="mt-3 rounded-md border border-border bg-background px-3 py-2 text-sm font-semibold text-foreground transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className={buttonStyles({ className: 'mt-3' })}
               >
                 Clear Filters
               </button>

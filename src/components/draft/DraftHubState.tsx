@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 
+import { buttonStyles } from '@/components/ui/controlStyles';
 import { getTeamLogo } from '@/lib/teamLogos';
 
 type DraftHubStateVariant = 'empty' | 'error';
@@ -83,7 +84,7 @@ export function DraftHubState({
         {actionHref && actionLabel ? (
           <Link
             href={actionHref}
-            className="mt-6 inline-flex items-center justify-center rounded-cut bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className={buttonStyles({ variant: 'primary', className: 'mt-6' })}
           >
             {actionLabel}
           </Link>

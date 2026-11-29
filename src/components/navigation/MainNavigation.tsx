@@ -11,8 +11,10 @@ import { useAuth } from '@/AuthContext';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import PlayerSearch from '@/components/PlayerSearch';
 import { AlertContainer, useAlert } from '@/components/ui/Alert';
+import { buttonStyles, menuItemStyles } from '@/components/ui/controlStyles';
 import StatlyIcon from '@/components/ui/StatlyIcon';
 import { logger } from '@/lib/logger';
+import { cn } from '@/lib/utils';
 
 import LeagueSwitcher from './LeagueSwitcher';
 
@@ -454,7 +456,7 @@ export default function MainNavigation({
                   type="button"
                   ref={accountButtonRef}
                   onClick={() => setIsAccountMenuOpen((open) => !open)}
-                  className="inline-flex items-center gap-3 rounded-md border border-border px-2.5 py-1.5 text-sm font-semibold text-foreground transition hover:bg-brand-bar-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 gap-3 px-2.5')}
                   aria-expanded={isAccountMenuOpen}
                   aria-controls="account-menu"
                 >
@@ -489,21 +491,21 @@ export default function MainNavigation({
                     <div className="p-2">
                       <Link
                         href="/dashboard"
-                        className="flex rounded-md px-3 py-2 text-sm text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                        className={menuItemStyles()}
                         onClick={() => setIsAccountMenuOpen(false)}
                       >
                         Dashboard
                       </Link>
                       <Link
                         href="/help"
-                        className="flex rounded-md px-3 py-2 text-sm text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                        className={menuItemStyles()}
                         onClick={() => setIsAccountMenuOpen(false)}
                       >
                         Help
                       </Link>
                       <button
                         type="button"
-                        className="flex w-full rounded-md px-3 py-2 text-left text-sm text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                        className={menuItemStyles()}
                         onClick={() => {
                           setIsAccountMenuOpen(false);
                           void handleLogout();
@@ -518,10 +520,7 @@ export default function MainNavigation({
                 ) : null}
               </div>
             ) : (
-              <Link
-                href="/login"
-                className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
-              >
+              <Link href="/login" className={buttonStyles({ variant: 'primary' })}>
                 Sign in
               </Link>
             )}
@@ -532,9 +531,11 @@ export default function MainNavigation({
             onClick={() => setIsMobileOpen((open) => !open)}
             // Player search and the league switcher join the bar only at 2xl, so signed-in
             // managers keep this toggle (and its quick actions) until then.
-            className={`ml-auto inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-border p-2 text-foreground transition hover:bg-brand-bar-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            className={cn(
+              buttonStyles(),
+              'ml-auto size-11 px-0',
               user ? '2xl:hidden' : 'lg:hidden'
-            }`}
+            )}
             aria-expanded={isMobileOpen}
             aria-controls="mobile-main-navigation"
             aria-label={isMobileOpen ? 'Close navigation' : 'Open navigation'}
@@ -660,7 +661,7 @@ export default function MainNavigation({
                         <Link
                           href="/dashboard"
                           onClick={() => setIsMobileOpen(false)}
-                          className="rounded-md border border-border bg-card px-4 py-3 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                          className={buttonStyles()}
                         >
                           Dashboard
                         </Link>
@@ -671,7 +672,7 @@ export default function MainNavigation({
                             void handleLogout();
                           }}
                           disabled={isLoggingOut || loading}
-                          className="rounded-md bg-brand-bar px-4 py-3 text-sm font-semibold text-brand-bar-foreground transition hover:bg-brand-bar-hover disabled:opacity-50"
+                          className={buttonStyles({ variant: 'primary' })}
                         >
                           {isLoggingOut ? 'Signing out…' : 'Sign out'}
                         </button>
@@ -708,14 +709,14 @@ export default function MainNavigation({
                       <Link
                         href="/dashboard"
                         onClick={() => setIsMobileOpen(false)}
-                        className="mb-2 block rounded-md border border-border bg-card px-4 py-3 text-center text-sm font-semibold text-foreground transition hover:bg-muted"
+                        className={cn(buttonStyles(), 'mb-2 flex w-full')}
                       >
                         Open Fantasy
                       </Link>
                       <Link
                         href="/login"
                         onClick={() => setIsMobileOpen(false)}
-                        className="block rounded-md bg-brand-bar px-4 py-3 text-center text-sm font-semibold text-brand-bar-foreground transition hover:bg-brand-bar-hover"
+                        className={cn(buttonStyles({ variant: 'primary' }), 'flex w-full')}
                       >
                         Sign in
                       </Link>

@@ -1,14 +1,12 @@
 import Link from 'next/link';
 
+import { buttonStyles } from '@/components/ui/controlStyles';
 import type { MatchupProjection } from '@/lib/basketball/matchup';
 import type { WeekSchedule } from '@/server/basketball/readModels/weekSchedule';
 import { getBasketballCategory, type BasketballScoringFormat } from '@/types/basketball';
 
 import { CallChip } from '../analysis/AnalysisBits';
 import { formatCategory, formatChance, formatDateRange, formatMargin } from '../analysis/format';
-
-const navLink =
-  'inline-flex min-h-11 items-center gap-1 rounded-md border border-border bg-background px-3 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 export function weekStatus(schedule: WeekSchedule): string {
   if (schedule.playedDates.length === 0) return 'Upcoming';
@@ -33,7 +31,7 @@ export function WeekNav({
   return (
     <nav aria-label="Fantasy week" className="flex flex-wrap items-center gap-2">
       {week > 1 ? (
-        <Link href={hrefFor(week - 1)} className={navLink}>
+        <Link href={hrefFor(week - 1)} className={buttonStyles()}>
           <span aria-hidden="true">‹</span> <span className="sr-only">Previous: </span>Week{' '}
           {week - 1}
         </Link>
@@ -45,12 +43,12 @@ export function WeekNav({
         </span>
       </p>
       {week < lastWeek ? (
-        <Link href={hrefFor(week + 1)} className={navLink}>
+        <Link href={hrefFor(week + 1)} className={buttonStyles()}>
           <span className="sr-only">Next: </span>Week {week + 1} <span aria-hidden="true">›</span>
         </Link>
       ) : null}
       {week !== currentWeek ? (
-        <Link href={hrefFor(currentWeek)} className={`${navLink} border-transparent underline`}>
+        <Link href={hrefFor(currentWeek)} className={buttonStyles({ variant: 'ghost' })}>
           This week
         </Link>
       ) : null}

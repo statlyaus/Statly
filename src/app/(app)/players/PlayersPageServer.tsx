@@ -5,6 +5,7 @@ import { logger } from '@/lib/logger';
 import { unstable_cache } from 'next/cache';
 import type { JSX } from 'react';
 import Link from 'next/link';
+import { buttonStyles } from '@/components/ui/controlStyles';
 
 const cacheOptions = { revalidate: 300, tags: ['players', 'players:list'] };
 const getCachedSeasons = unstable_cache(() => listStatSeasons(), ['players:seasons'], cacheOptions);
@@ -52,16 +53,10 @@ export default async function PlayersPageServer({
             your Statly account.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <Link
-              href="/players"
-              className="inline-flex items-center rounded-cut bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-            >
+            <Link href="/players" className={buttonStyles({ variant: 'primary' })}>
               Retry
             </Link>
-            <Link
-              href="/login"
-              className="inline-flex items-center rounded-cut border border-border bg-background px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-            >
+            <Link href="/login" className={buttonStyles()}>
               Sign in
             </Link>
           </div>
@@ -86,16 +81,10 @@ export default async function PlayersPageServer({
             the next data refresh or sign in for league-specific player tools.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <Link
-              href="/players"
-              className="inline-flex items-center rounded-cut bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-            >
+            <Link href="/players" className={buttonStyles({ variant: 'primary' })}>
               Refresh
             </Link>
-            <Link
-              href="/dashboard"
-              className="inline-flex items-center rounded-cut border border-border bg-background px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-            >
+            <Link href="/dashboard" className={buttonStyles()}>
               Open dashboard
             </Link>
           </div>

@@ -3,6 +3,7 @@
 import { useState, useMemo } from 'react';
 import { useLivePlayerStats, useTimeSinceUpdate } from '@/hooks/useLivePlayerStats';
 import { formatInTimezone, getBrowserTimeZone } from '@/lib/timezone';
+import { buttonStyles } from '@/components/ui/controlStyles';
 
 export default function LiveStatsDemo() {
   // Input vs committed UID to prevent request storms while typing. Nothing loads until a manager
@@ -70,9 +71,10 @@ export default function LiveStatsDemo() {
               aria-label="Match UID"
             />
             <button
+              type="button"
               onClick={onRefreshClick}
               disabled={isLoading || inputUid.trim() === ''}
-              className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-50"
+              className={buttonStyles({ variant: 'primary' })}
               aria-busy={isLoading}
             >
               {isLoading ? 'Loading...' : inputUid.trim() !== matchUid ? 'Load' : 'Refresh'}

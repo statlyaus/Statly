@@ -72,6 +72,6 @@ describe('AflTradeValueUnavailablePanel', () => {
     const links = screen.getAllByRole('link');
     expect(links).toHaveLength(1);
     expect(links[0]).toHaveAttribute('href', AFL_TRADE_METHODOLOGY_HREF);
-    expect(links[0]).toHaveClass('focus-visible:ring-2');
+    expect(links[0]).toHaveClass('focus-visible:outline-dashed');
   });
 });

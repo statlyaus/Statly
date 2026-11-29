@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import { chipStyles } from '@/components/ui/controlStyles';
 import type { createAflTradeCalculationNarrative } from '@/server/aflTradeIntelligence/valuation/tradeCalculationNarrative';
 
 type Narrative = ReturnType<typeof createAflTradeCalculationNarrative>['content'];
@@ -48,15 +49,14 @@ function EvidenceFacts({ asset }: { asset: Asset }) {
         <div>
           <dt>Cohort</dt>
           <dd className="font-semibold text-foreground">
-            {evidence.cohort.observationCount} observations across{' '}
-            {evidence.cohort.draftClassCount} draft classes
+            {evidence.cohort.observationCount} observations across {evidence.cohort.draftClassCount}{' '}
+            draft classes
           </dd>
         </div>
         <div>
           <dt>Comparable picks</dt>
           <dd className="font-semibold text-foreground">
-            Picks {evidence.cohort.minimumSelectionNumber}–
-            {evidence.cohort.maximumSelectionNumber}
+            Picks {evidence.cohort.minimumSelectionNumber}–{evidence.cohort.maximumSelectionNumber}
           </dd>
         </div>
         <div>
@@ -238,7 +238,10 @@ export function AflTradePackageEvaluationPanel({ narrative }: { narrative: Narra
               type="button"
               aria-pressed={candidate.view === selectedView}
               onClick={() => setSelectedView(candidate.view)}
-              className="min-h-11 rounded-md border border-border bg-background px-3 py-2 text-sm font-semibold text-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+              className={chipStyles({
+                picked: candidate.view === selectedView,
+                className: 'justify-center',
+              })}
             >
               {VIEW_LABELS[candidate.view]}
             </button>
@@ -250,7 +253,10 @@ export function AflTradePackageEvaluationPanel({ narrative }: { narrative: Narra
         </p>
       </div>
 
-      <section aria-label={`${VIEW_LABELS[view.view]} club packages`} className="grid gap-4 xl:grid-cols-2">
+      <section
+        aria-label={`${VIEW_LABELS[view.view]} club packages`}
+        className="grid gap-4 xl:grid-cols-2"
+      >
         {view.clubs.map((club) => {
           const gradeLabel =
             club.grade.grade === null

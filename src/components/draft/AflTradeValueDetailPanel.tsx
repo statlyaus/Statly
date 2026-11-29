@@ -9,7 +9,7 @@ import type {
   AflTradeValueDetailResponse,
   AflTradeValueResult,
 } from '@/types/aflTradeIntelligence';
-import { badgeStyles } from '@/components/ui/controlStyles';
+import { badgeStyles, buttonStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 type AflTradeValueDetailPanelProps = {
@@ -198,10 +198,7 @@ export function AflTradeValueDetailPanel({ analysis }: AflTradeValueDetailPanelP
               </p>
             ) : null}
           </div>
-          <Link
-            href={methodologyHref}
-            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md border border-border bg-background px-4 py-2 text-sm font-semibold text-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
+          <Link href={methodologyHref} className={buttonStyles({ className: 'shrink-0' })}>
             Methodology and limits
           </Link>
         </div>
