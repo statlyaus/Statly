@@ -123,7 +123,7 @@ served stale for up to a day while a fresh copy renders (`config/publicPageCachi
 empties the cache. A page cached while the bundle was missing can say "not available" for up to an
 hour after the upload; deploy again to clear it at once. `public/robots.txt` keeps crawlers off API
 routes and off filtered copies of the lists (`?year=`, `?club=`), and points them at
-`/sitemap.xml` (`src/app/sitemap.ts`): home, `/afl`, the Cameron story and, while the bundle is
+`/sitemap.xml` (`src/app/sitemap.ts`): home, the Cameron story and, while the bundle is
 available, the trade list, method, every trade and every club page.
 
 **Share cards.** A shared trade link shows a 1200 × 630 card: `/afl/trades/<id>/share-card`
@@ -155,8 +155,9 @@ make these changes in one pull request, then deploy:
 
 1. Restore the "Draft record" tab (`/draft/trades`, section `/draft`) in
    `src/components/navigation/PublicNavigation.tsx`.
-2. Restore the "Draft record" card (`/draft`) on `src/app/(public)/afl/page.tsx` and its mention in
-   that page's description.
+2. Bring back the AFL hub in `src/app/(public)/afl/page.tsx`: since 2026-11-30 it redirects to
+   `/afl/trades` while the trades are its only section. Restore the hub page with its Trades and
+   "Draft record" (`/draft`) cards, and add `/afl` back to `src/app/sitemap.ts`.
 3. Restore the home page's "The draft and trade record" section (Trade archive, Draft history, Club
    histories) in `src/app/(public)/page.tsx`, and the footer's "Outcomes methodology" link
    (`/draft/outcomes/methodology`) in `src/app/(public)/layout.tsx`.
