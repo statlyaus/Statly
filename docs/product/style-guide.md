@@ -121,7 +121,9 @@ strike and burst. Cobalt on light grounds, white or sun on cobalt, sun on ink, c
 The Sherrin cartoon has six moods: thinking (empty lists), happy (league made, claim won), running
 (loading over a second), confused (errors), sleepy with the sun (off-season) and celebrating with a sun
 burst (draft done, premiership). Cartoons live in empty, loading, error and celebration states only,
-96–128px, one per view.
+96–128px, one per view. Until the cartoon is drawn, empty states use the hand-drawn Sherrin from the
+wordmark, 112px, rolling in from the left and rocking twice before it rests (owner, 2026-11-29;
+`EmptyState`).
 
 ## Tokens
 
@@ -274,8 +276,10 @@ One primitive per job, in `src/components/ui/`.
   sticky header past one screen and a sticky identity column on sideways scroll; a visible overflow
   cue; hairline rules, never stripes; abbreviated headers in `<abbr title="…">`; default sort by the
   most important value; leaders tinted, not bold; your row on sun.
-- **Numbers, empty states, loading, dialogs (target, phase 5):** `StatValue`, `EmptyState` (one
-  sentence, one way forward, a cartoon), one `Spinner` (done 2026-11-26: `src/components/ui/Spinner.tsx`,
+- **Numbers, empty states, loading, dialogs (target, phase 5):** `StatValue`, `EmptyState` (done
+  2026-11-29: `src/components/ui/EmptyState.tsx`, one sentence, one way forward, the rolling Sherrin;
+  "Coming soon" with a dashed cobalt edge for a feature not built yet; a one-line empty inside a list
+  stays text; `tests/unit/oneEmptyState.test.ts` keeps the roll in that one file), one `Spinner` (done 2026-11-26: `src/components/ui/Spinner.tsx`,
   a cobalt ring that names what is loading; `tests/unit/oneSpinner.test.ts` keeps it the only one) and `Skeleton`, and a `ConfirmDialog` whose
   props carry the destructive-copy rules.
 - **Charts:** two series at most, cobalt and ink, labelled directly; a key only for two-series bars.

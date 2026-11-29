@@ -5,6 +5,9 @@ import type {
   AflTradeStorySampleSummary,
 } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
 
+import { EmptyState } from '@/components/ui/EmptyState';
+import { textLinkStyles } from '@/components/ui/controlStyles';
+
 import './tradeStory.css';
 import { ClubBadge } from './ClubBadge';
 import { TradePreview } from './TradePreview';
@@ -156,16 +159,18 @@ export function TradesListPage({
           ) : null}
         </div>
         {shown.length === 0 ? (
-          <p className="px-4 py-5 ts-body">
-            No trades match. {club?.name ?? 'No club'} made no trade in {yearsShown}.{' '}
-            <Link
-              href={tradesListHref({ ...query, year: null, years: undefined, trade: null })}
-              prefetch={false}
-              className={underline}
-            >
-              Show every year
-            </Link>
-          </p>
+          <EmptyState
+            message={`No trades match. ${club?.name ?? 'No club'} made no trade in ${yearsShown ?? ''}.`}
+            action={
+              <Link
+                href={tradesListHref({ ...query, year: null, years: undefined, trade: null })}
+                prefetch={false}
+                className={textLinkStyles}
+              >
+                Show every year
+              </Link>
+            }
+          />
         ) : (
           <ul className="divide-y divide-border border-b border-border">
             {shown.map((story) => (

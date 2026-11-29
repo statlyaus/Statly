@@ -7,6 +7,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AflTradeValueSummaryCard } from '@/components/draft/AflTradeValueSummaryCard';
 import { AflTradeValueUnavailablePanel } from '@/components/draft/AflTradeValueUnavailablePanel';
 import { DraftTeamLogo } from '@/components/draft/DraftHubState';
+import { EmptyState } from '@/components/ui/EmptyState';
 import {
   draftHubClubLogoStripOrder,
   draftHubHeroShellClass,
@@ -1158,9 +1159,9 @@ export function DraftTradesExplorer({
           </div>
 
           {filteredTrades.length === 0 ? (
-            <div className="border border-border bg-background py-14 text-center text-sm text-muted-foreground">
-              <div className="space-y-2">
-                <p>No trades match the selected filters.</p>
+            <EmptyState
+              message="No trades match the selected filters."
+              action={
                 <button
                   type="button"
                   className={buttonStyles({ variant: 'outline', size: 'sm' })}
@@ -1168,8 +1169,9 @@ export function DraftTradesExplorer({
                 >
                   Clear filters
                 </button>
-              </div>
-            </div>
+              }
+              className="border border-border bg-card"
+            />
           ) : (
             <div className="space-y-3">
               {filteredTrades.map((trade) => {

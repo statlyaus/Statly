@@ -9,7 +9,6 @@ import {
   FunnelIcon,
   MagnifyingGlassIcon,
   ArrowPathIcon,
-  ChartBarIcon,
   EyeIcon,
   CalendarIcon,
   XMarkIcon,
@@ -26,6 +25,7 @@ import {
   tableStyles,
 } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
+import { EmptyState } from '@/components/ui/EmptyState';
 import Modal from '@/components/ui/Modal';
 import { Spinner } from '@/components/ui/Spinner';
 
@@ -386,27 +386,24 @@ const MatchLogTable = ({
           </div>
         </div>
 
-        <div className="mt-5 border border-dashed border-border bg-muted/30 p-6">
-          <ChartBarIcon className="h-10 w-10 text-muted-foreground" aria-hidden="true" />
-          <h3 className="mt-4 text-base font-semibold text-card-foreground">
-            No match data available
-          </h3>
-          <p className="mt-2 max-w-md text-sm text-muted-foreground">
-            {playerName
+        <EmptyState
+          title="No match data available"
+          headingLevel={3}
+          message={
+            playerName
               ? `No match logs were returned for ${playerName}.`
-              : 'No match logs were returned for this player.'}
-          </p>
-          {onRefresh && (
-            <button
-              type="button"
-              onClick={onRefresh}
-              className={buttonStyles({ className: 'mt-4' })}
-            >
-              <ArrowPathIcon className="size-5" aria-hidden="true" />
-              Refresh Data
-            </button>
-          )}
-        </div>
+              : 'No match logs were returned for this player.'
+          }
+          action={
+            onRefresh ? (
+              <button type="button" onClick={onRefresh} className={buttonStyles()}>
+                <ArrowPathIcon className="size-5" aria-hidden="true" />
+                Refresh Data
+              </button>
+            ) : undefined
+          }
+          className="mt-5"
+        />
       </div>
     );
   }
@@ -826,7 +823,7 @@ const MatchLogTable = ({
                 onClick={clearFilters}
                 className={buttonStyles({ className: 'mt-3' })}
               >
-                Clear Filters
+                Clear filters
               </button>
             </div>
           )}
