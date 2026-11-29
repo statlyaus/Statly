@@ -26,7 +26,7 @@ import type {
   DraftHistoryListResult,
   DraftHistorySummary,
 } from '@/server/draft/readModels/draftHistoryReadModel';
-import { alertStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
 import { Spinner } from '@/components/ui/Spinner';
 
 function formatDate(dateString: string | null) {
@@ -160,7 +160,7 @@ export default function DraftHistoryPage() {
           </p>
           <Link
             href="/login"
-            className="mt-5 inline-flex h-11 w-full items-center justify-center rounded-md bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className={buttonStyles({ variant: 'primary', className: 'mt-5 w-full' })}
           >
             Sign in
           </Link>
@@ -181,11 +181,8 @@ export default function DraftHistoryPage() {
     <div className="min-h-screen bg-background text-foreground">
       <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-5 px-4 py-5 sm:px-6 lg:px-8">
         <section className="border border-border bg-card p-5">
-          <Link
-            href="/drafts"
-            className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-background px-3 text-sm font-semibold text-foreground transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+          <Link href="/drafts" className={buttonStyles()}>
+            <ChevronLeft className="size-5" aria-hidden="true" />
             Draft center
           </Link>
           <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(560px,0.55fr)] xl:items-end">
@@ -374,10 +371,10 @@ function DraftHistoryCard({ draft }: { draft: DraftHistorySummary }) {
         </div>
         <Link
           href={`/drafts/history/${draft.id}?leagueId=${encodeURIComponent(draft.leagueId)}`}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className={buttonStyles({ variant: 'primary' })}
         >
           Open full history
-          <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+          <ArrowUpRight className="size-5" aria-hidden="true" />
         </Link>
       </div>
     </article>

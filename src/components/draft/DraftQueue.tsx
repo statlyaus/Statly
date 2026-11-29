@@ -5,6 +5,7 @@ import { DragDropContext, Draggable, Droppable } from '@hello-pangea/dnd';
 import { GripVertical, ListPlus, Pencil, Trash2, X } from 'lucide-react';
 import type { DraftPlayer } from '@/types/draft';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { buttonStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 interface DraftQueueProps {
@@ -138,21 +139,21 @@ export default function DraftQueue({
               type="button"
               onClick={() => setIsEditing(!isEditing)}
               disabled={controlsDisabled}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+              className={cn(buttonStyles(), 'size-11 px-0')}
               aria-label={isEditing ? 'Finish editing draft queue' : 'Edit draft queue'}
               title={isEditing ? 'Done' : 'Edit'}
             >
-              {isEditing ? <X className="h-4 w-4" /> : <Pencil className="h-4 w-4" />}
+              {isEditing ? <X className="size-5" /> : <Pencil className="size-5" />}
             </button>
             <button
               type="button"
               onClick={handleClearQueue}
               disabled={queueEntries.length === 0 || controlsDisabled}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-destructive/30 bg-destructive/10 text-destructive-text transition-colors hover:bg-destructive/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+              className={cn(buttonStyles(), 'size-11 px-0')}
               aria-label="Clear draft queue"
               title="Clear"
             >
-              <Trash2 className="h-4 w-4" />
+              <Trash2 className="size-5" />
             </button>
           </div>
         </div>
@@ -231,10 +232,10 @@ export default function DraftQueue({
                                 type="button"
                                 onClick={() => handleRemovePlayer(playerId)}
                                 disabled={controlsDisabled}
-                                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                                className={cn(buttonStyles(), 'size-11 shrink-0 px-0')}
                                 aria-label={`Remove ${player?.name ?? 'queued player'} from queue`}
                               >
-                                <X className="h-4 w-4" />
+                                <X className="size-5" />
                               </button>
                             )}
                           </div>
@@ -291,7 +292,7 @@ export default function DraftQueue({
                     type="button"
                     onClick={() => handleAddToQueue(player)}
                     disabled={controlsDisabled}
-                    className="inline-flex h-11 shrink-0 items-center justify-center rounded-md border border-primary/20 bg-primary/10 px-3 text-xs font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                    className={buttonStyles({ className: 'shrink-0' })}
                   >
                     Add
                   </button>

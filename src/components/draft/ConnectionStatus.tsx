@@ -1,5 +1,6 @@
 'use client';
 
+import { buttonStyles } from '@/components/ui/controlStyles';
 import { Spinner } from '@/components/ui/Spinner';
 
 interface ConnectionStatusProps {
@@ -49,9 +50,6 @@ const STATUS_CONFIG = {
   },
 } as const;
 
-const BUTTON_CLASS =
-  'inline-flex min-h-11 items-center rounded-cut border border-foreground bg-card px-3 font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground';
-
 export default function ConnectionStatus({
   status,
   onRefresh,
@@ -82,7 +80,7 @@ export default function ConnectionStatus({
             : 'Live updates are down. The board may be out of date.'}
         </span>
         {onReload ? (
-          <button type="button" onClick={onReload} className={BUTTON_CLASS}>
+          <button type="button" onClick={onReload} className={buttonStyles()}>
             Reload to reconnect
           </button>
         ) : null}
@@ -106,7 +104,7 @@ export default function ConnectionStatus({
           type="button"
           onClick={onRefresh}
           aria-label="Refresh draft room"
-          className={BUTTON_CLASS}
+          className={buttonStyles()}
         >
           Refresh
         </button>

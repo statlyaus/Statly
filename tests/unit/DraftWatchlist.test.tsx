@@ -229,11 +229,15 @@ describe('DraftWatchlist', () => {
       'Draft Positive Score',
       'Remove Positive Score from watchlist',
     ]) {
-      expect(screen.getByRole('button', { name }).className).toMatch(/(^|\s)h-11(\s|$)/);
+      expect(screen.getByRole('button', { name }).className).toMatch(
+        /(^|\s)(min-h-11|size-11)(\s|$)/
+      );
     }
     fireEvent.click(screen.getByRole('button', { name: 'Draft Positive Score' }));
     for (const name of ['Confirm pick: Positive Score', 'Cancel pick: Positive Score']) {
-      expect(screen.getByRole('button', { name }).className).toMatch(/(^|\s)h-11(\s|$)/);
+      expect(screen.getByRole('button', { name }).className).toMatch(
+        /(^|\s)(min-h-11|size-11)(\s|$)/
+      );
     }
   });
 });

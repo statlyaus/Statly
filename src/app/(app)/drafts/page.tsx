@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import type { DraftStatus } from '@prisma/client';
 import { History, Trophy } from 'lucide-react';
 
+import { buttonStyles } from '@/components/ui/controlStyles';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import {
   listMemberLeagueDrafts,
@@ -51,11 +52,8 @@ export default async function DraftsPage() {
               Drafts in the leagues you play in. Open one to go to that league&apos;s Draft tab.
             </p>
           </div>
-          <Link
-            href="/drafts/history"
-            className="inline-flex h-10 items-center gap-2 self-start rounded-full border border-border bg-card px-4 text-sm font-semibold transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
-          >
-            <History className="h-4 w-4" aria-hidden="true" />
+          <Link href="/drafts/history" className={buttonStyles({ className: 'self-start' })}>
+            <History className="size-5" aria-hidden="true" />
             Draft history
           </Link>
         </header>
@@ -69,16 +67,10 @@ export default async function DraftsPage() {
               Draft tab.
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
-              <Link
-                href="/leagues/join"
-                className="inline-flex h-10 items-center rounded-full bg-brand-bar px-4 text-sm font-semibold text-brand-bar-foreground transition hover:bg-brand-bar-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar focus-visible:ring-offset-2"
-              >
+              <Link href="/leagues/join" className={buttonStyles({ variant: 'primary' })}>
                 Join a league
               </Link>
-              <Link
-                href="/leagues/new"
-                className="inline-flex h-10 items-center rounded-full border border-border bg-muted px-4 text-sm font-semibold transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
-              >
+              <Link href="/leagues/new" className={buttonStyles()}>
                 Create a league
               </Link>
             </div>

@@ -4,6 +4,8 @@ import { useState } from 'react';
 
 import type { ReactNode } from 'react';
 
+import { buttonStyles } from '@/components/ui/controlStyles';
+
 interface DraftStatusBannerProps {
   status: string;
   onStartDraft?: () => void;
@@ -139,7 +141,7 @@ export default function DraftStatusBanner({
             type="button"
             onClick={handleStartDraft}
             disabled={isActuallyLoading}
-            className="inline-flex min-h-11 items-center justify-center rounded-cut bg-brand-bar px-4 py-2 text-sm font-semibold text-brand-bar-foreground transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            className={buttonStyles({ variant: 'primary' })}
           >
             {isActuallyLoading ? 'Starting draft...' : 'Start draft now'}
           </button>
