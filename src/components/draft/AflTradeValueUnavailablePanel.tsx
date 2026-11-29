@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { buttonStyles } from '@/components/ui/controlStyles';
 import type { AflTradeValueUnavailable } from '@/types/aflTradeIntelligence';
 
 type AflTradeValueUnavailablePanelProps = {
@@ -86,10 +87,7 @@ export function AflTradeValueUnavailablePanel({
             </ul>
           ) : null}
         </div>
-        <Link
-          href={nextAction.href}
-          className="inline-flex min-h-11 shrink-0 items-center justify-center self-start rounded-md border border-border bg-background px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-        >
+        <Link href={nextAction.href} className={buttonStyles({ className: 'shrink-0 self-start' })}>
           {nextAction.label}
         </Link>
       </div>

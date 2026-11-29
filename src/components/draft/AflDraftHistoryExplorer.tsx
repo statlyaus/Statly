@@ -6,7 +6,7 @@ import type {
   AflDraftHistoryYearResponse,
 } from '@/server/aflTradeIntelligence/outcomes/draftHistoryReadService';
 
-import { tableStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, chipStyles, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 import { DraftTeamLogo } from './DraftHubState';
@@ -256,14 +256,11 @@ export function AflDraftHistoryExplorer({ response, query, filterNotice = null }
               <div className="flex items-end gap-2">
                 <button
                   type="submit"
-                  className="inline-flex min-h-11 flex-1 items-center justify-center rounded-cut bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  className={buttonStyles({ variant: 'primary', className: 'flex-1' })}
                 >
                   Apply
                 </button>
-                <Link
-                  href={`/draft/drafts/${query.year}`}
-                  className="inline-flex min-h-11 items-center justify-center rounded-cut border border-border bg-background px-3 py-2 text-sm font-semibold text-foreground transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
+                <Link href={`/draft/drafts/${query.year}`} className={buttonStyles()}>
                   Clear
                 </Link>
               </div>
@@ -288,11 +285,7 @@ export function AflDraftHistoryExplorer({ response, query, filterNotice = null }
                   key={year}
                   href={filterHref(query, { year })}
                   aria-current={year === query.year ? 'page' : undefined}
-                  className={`inline-flex min-h-11 items-center rounded-cut border px-4 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                    year === query.year
-                      ? 'border-primary bg-primary text-primary-foreground'
-                      : 'border-border bg-card text-foreground hover:bg-accent'
-                  }`}
+                  className={chipStyles({ picked: year === query.year })}
                 >
                   {year}
                 </Link>

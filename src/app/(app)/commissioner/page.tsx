@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import CommissionerWorkspace from '@/components/commissioner/CommissionerWorkspace';
+import { buttonStyles } from '@/components/ui/controlStyles';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { loadCommissionerLeagues } from '@/server/leagues/commissionerReadModel';
 
@@ -32,7 +33,7 @@ export default async function CommissionerPage({
         </p>
         <Link
           href="/leagues/new"
-          className="mt-6 inline-flex h-11 items-center rounded-md bg-brand-bar px-4 text-sm font-semibold text-brand-bar-foreground hover:bg-brand-bar/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className={buttonStyles({ variant: 'primary', className: 'mt-6' })}
         >
           Create a league
         </Link>

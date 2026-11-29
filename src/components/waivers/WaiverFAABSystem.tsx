@@ -16,6 +16,8 @@ import {
 
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { buttonStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import { getTeamAbbreviation, getTeamLogo } from '@/lib/teamLogos';
 import {
   FANTASY_CATEGORIES,
@@ -585,7 +587,10 @@ function WaiverPlayerTable({
                               bidAmount < minimumBid
                             }
                             aria-label={`Submit claim for ${player.name}`}
-                            className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
+                            className={cn(
+                              buttonStyles({ variant: 'primary', size: 'sm' }),
+                              'min-h-11 px-3 text-xs'
+                            )}
                           >
                             {submitting ? 'Submitting...' : 'Submit'}
                           </button>
@@ -594,7 +599,7 @@ function WaiverPlayerTable({
                             onClick={() => onSelectPlayer(null)}
                             disabled={submitting}
                             aria-label={`Cancel claim setup for ${player.name}`}
-                            className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-background px-3 text-sm font-medium text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                            className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 px-3 text-xs')}
                           >
                             Cancel
                           </button>
@@ -612,7 +617,7 @@ function WaiverPlayerTable({
                       <button
                         type="button"
                         onClick={() => onSelectPlayer(player.id)}
-                        className="inline-flex h-10 w-full items-center justify-center rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                        className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 w-full px-3 text-xs')}
                         aria-label={`Claim ${player.name}`}
                       >
                         Claim
@@ -697,7 +702,7 @@ function MyClaimsPanel({
                     <button
                       type="button"
                       onClick={() => onCancelClaim(claim.id)}
-                      className="rounded-md border border-border bg-background px-2 py-1 text-xs font-medium text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      className={buttonStyles({ size: 'xs' })}
                     >
                       Cancel
                     </button>
@@ -1011,7 +1016,7 @@ export default function WaiverFAABSystem({
               type="button"
               onClick={onLoadMorePlayers}
               disabled={loadingMorePlayers}
-              className="inline-flex h-10 items-center justify-center rounded-md border border-border bg-background px-4 text-sm font-medium text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+              className={buttonStyles()}
             >
               {loadingMorePlayers ? 'Loading more...' : 'Load more free agents'}
             </button>

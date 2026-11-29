@@ -2,7 +2,7 @@
 
 import { useOptimistic } from 'react';
 
-import { fieldLabelStyles, fieldStyles } from '@/components/ui/controlStyles';
+import { chipStyles, fieldLabelStyles, fieldStyles } from '@/components/ui/controlStyles';
 
 import type { SearchParams } from '../analysis/searchParams';
 import { useParamNavigation } from '../analysis/useParamNavigation';
@@ -48,8 +48,8 @@ export function OutlookFilters({
       onSubmit={(event) => event.preventDefault()}
       className="grid gap-3 sm:flex sm:items-end"
     >
-      <div role="group" aria-label="Projection" className="flex">
-        {VIEW_OPTIONS.map((option, index) => {
+      <div role="group" aria-label="Projection" className="flex gap-2">
+        {VIEW_OPTIONS.map((option) => {
           const pressed = state.view === option.value;
           return (
             <button
@@ -65,13 +65,10 @@ export function OutlookFilters({
                   setState({ view: option.value })
                 );
               }}
-              className={`min-h-9 flex-1 border border-border px-3 text-sm font-semibold focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-none ${
-                index === 0 ? 'rounded-l-md' : '-ml-px rounded-r-md'
-              } ${
-                pressed
-                  ? 'bg-brand-bar text-brand-bar-foreground'
-                  : 'bg-background text-foreground hover:bg-muted'
-              }`}
+              className={chipStyles({
+                picked: pressed,
+                className: 'flex-1 justify-center sm:flex-none',
+              })}
             >
               {option.label}
             </button>

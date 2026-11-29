@@ -8,7 +8,7 @@ import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { cn } from '@/lib/utils';
 import { Spinner } from './ui/Spinner';
-import { alertStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
 
 type AvailabilityStatus = 'owned' | 'your-roster' | 'waiver' | 'free-agent';
 type AvailabilityActionType = 'trade' | 'waiver' | 'add' | 'roster';
@@ -107,14 +107,8 @@ function getStatusClass(status: AvailabilityStatus): string {
   return 'text-success';
 }
 
-function getActionClass(type: AvailabilityActionType): string {
-  if (type === 'trade') return 'border-border bg-foreground text-background hover:bg-foreground/90';
-  if (type === 'waiver')
-    return 'border-primary/30 bg-primary text-primary-foreground hover:bg-primary/90';
-  if (type === 'add')
-    return 'border-success/30 bg-background text-success hover:border-success/40 hover:bg-success-soft';
-  return 'border-border bg-background text-foreground hover:bg-muted';
-}
+// A row action keeps a 44px tap target at the small size. Every row has one, so none is primary.
+const ACTION_CLASS = cn(buttonStyles({ size: 'sm' }), 'min-h-11 min-w-16 shrink-0 px-3 text-xs');
 
 function getStatusDotClass(status: AvailabilityStatus): string {
   if (status === 'owned') return 'bg-warning';
@@ -385,10 +379,7 @@ export function PlayerLeagueAvailabilityPanel({
                         type="button"
                         onClick={() => void handleAddPlayer(row)}
                         disabled={pendingActionLeagueId === row.leagueId}
-                        className={cn(
-                          'inline-flex h-8 min-w-16 shrink-0 items-center justify-center rounded-md border px-2.5 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60',
-                          getActionClass(row.action.type)
-                        )}
+                        className={ACTION_CLASS}
                         aria-label={`${row.action.label} in ${row.leagueName}`}
                       >
                         {pendingActionLeagueId === row.leagueId
@@ -398,10 +389,7 @@ export function PlayerLeagueAvailabilityPanel({
                     ) : (
                       <Link
                         href={row.action.href}
-                        className={cn(
-                          'inline-flex h-8 min-w-16 shrink-0 items-center justify-center rounded-md border px-2.5 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                          getActionClass(row.action.type)
-                        )}
+                        className={ACTION_CLASS}
                         aria-label={`${row.action.label} in ${row.leagueName}`}
                       >
                         {getActionLabel(row.action.type, row.action.label)}
@@ -486,7 +474,7 @@ function renderDropPicker(
           type="button"
           disabled={!selected || pending}
           onClick={() => selected && onConfirm(selected)}
-          className="inline-flex h-8 items-center justify-center rounded-md border border-border bg-foreground px-2.5 text-xs font-semibold text-background transition hover:bg-foreground/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+          className={buttonStyles({ variant: 'primary', size: 'sm' })}
         >
           {pending ? 'Adding' : selected ? `Add and drop ${selected.name}` : 'Add and drop'}
         </button>
@@ -494,7 +482,7 @@ function renderDropPicker(
           type="button"
           disabled={pending}
           onClick={() => setChoice(null)}
-          className="inline-flex h-8 items-center justify-center rounded-md border border-border bg-background px-2.5 text-xs font-semibold text-foreground transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+          className={buttonStyles({ size: 'sm' })}
         >
           Cancel
         </button>

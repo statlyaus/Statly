@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import { chipStyles } from '@/components/ui/controlStyles';
 import type {
   AflTradeValuationAssetLedger,
   AflTradeValuationExplanationClub,
@@ -237,7 +238,10 @@ export function LocalSyntheticTradeExplanationPanel({
                 type="button"
                 aria-pressed={candidate.view === selectedView}
                 onClick={() => setSelectedView(candidate.view)}
-                className="min-h-11 rounded-md border border-border bg-background px-3 py-2 text-sm font-semibold text-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                className={chipStyles({
+                  picked: candidate.view === selectedView,
+                  className: 'justify-center',
+                })}
               >
                 {VIEW_LABELS[candidate.view]}
               </button>

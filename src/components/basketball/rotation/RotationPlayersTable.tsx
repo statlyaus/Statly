@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
+import { buttonStyles } from '@/components/ui/controlStyles';
 import { LAST_GAME_LABELS, shortDate } from '@/lib/basketball/rotation';
 import type { RotationPlayerView } from '@/server/basketball/readModels/rotationModel';
 
@@ -196,11 +197,7 @@ export function RotationTableFooter({
         Showing {shown} of {total} players. A traded player counts games for his current team only.
       </p>
       {moreHref ? (
-        <Link
-          href={moreHref}
-          scroll={false}
-          className="inline-flex min-h-9 items-center rounded-md border border-border bg-background px-3 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
+        <Link href={moreHref} scroll={false} className={buttonStyles({ size: 'sm' })}>
           Show 100 more
         </Link>
       ) : null}

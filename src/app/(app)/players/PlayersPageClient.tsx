@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Search } from 'lucide-react';
+import { buttonStyles } from '@/components/ui/controlStyles';
 
 import {
   FANTASY_CATEGORIES,
@@ -298,7 +299,7 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
             <button
               type="button"
               onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
-              className="mx-auto inline-flex h-11 items-center justify-center rounded-md border border-border bg-background px-5 text-sm font-semibold text-foreground hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={buttonStyles({ className: 'mx-auto' })}
             >
               Show {nextPageCount} more {nextPageCount === 1 ? 'player' : 'players'}
             </button>

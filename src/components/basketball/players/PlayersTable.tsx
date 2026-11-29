@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 
+import { buttonStyles } from '@/components/ui/controlStyles';
 import type { PoolPlayer } from '@/server/basketball/readModels/playerPool';
 import { getBasketballCategory, type BasketballCategoryId } from '@/types/basketball';
 
@@ -243,11 +244,7 @@ export function PlayersTableFooter({
         below. Struck-through categories are punted.
       </p>
       {moreHref ? (
-        <Link
-          href={moreHref}
-          scroll={false}
-          className="inline-flex min-h-9 items-center rounded-md border border-border bg-background px-3 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
+        <Link href={moreHref} scroll={false} className={buttonStyles({ size: 'sm' })}>
           Show 100 more
         </Link>
       ) : null}

@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Badge from '@/components/ui/Badge';
+import { chipStyles } from '@/components/ui/controlStyles';
 import { useLiveData } from '@/hooks/useLiveData';
 import { formatInTimezone, getBrowserTimeZone } from '@/lib/timezone';
 import type { LegacyPlayerStat } from '@/lib/etlIntegration';
@@ -266,6 +267,7 @@ export default function RealTimeMatchCenter({
       >
         {tabs.map((tab, idx) => (
           <button
+            type="button"
             key={tab.id}
             id={`tab-${tab.id}`}
             role="tab"
@@ -277,11 +279,10 @@ export default function RealTimeMatchCenter({
             }}
             onKeyDown={(e) => handleTabKeyDown(e, idx)}
             onClick={() => setActiveTab(tab.id as typeof activeTab)}
-            className={`flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-md font-medium transition-colors ${
-              activeTab === tab.id
-                ? 'bg-warning text-warning-foreground'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
+            className={chipStyles({
+              picked: activeTab === tab.id,
+              className: 'flex-1 justify-center',
+            })}
           >
             <span>{tab.label}</span>
             {tab.count > 0 && (

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { buttonStyles, chipStyles } from '@/components/ui/controlStyles';
 import type {
   DevelopmentWorkbookAcquisitionPreview as DevelopmentWorkbookAcquisitionPreviewData,
   DevelopmentWorkbookAcquisitionPreviewQuery,
@@ -69,11 +70,7 @@ export function DevelopmentWorkbookAcquisitionPreview({ preview, query }: Props)
           <Link
             href={filterHref(query, null)}
             aria-current={query.category === null ? 'page' : undefined}
-            className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-              query.category === null
-                ? 'border-primary/30 bg-primary/10 text-foreground'
-                : 'border-border bg-background text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-            }`}
+            className={chipStyles({ picked: query.category === null })}
           >
             All · {Object.values(preview.categoryCounts).reduce((total, count) => total + count, 0)}
           </Link>
@@ -82,11 +79,7 @@ export function DevelopmentWorkbookAcquisitionPreview({ preview, query }: Props)
               key={category}
               href={filterHref(query, category)}
               aria-current={query.category === category ? 'page' : undefined}
-              className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                query.category === category
-                  ? 'border-primary/30 bg-primary/10 text-foreground'
-                  : 'border-border bg-background text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-              }`}
+              className={chipStyles({ picked: query.category === category })}
             >
               {AFL_OUTCOMES_DEVELOPMENT_ACQUISITION_CATEGORY_LABELS[category]} ·{' '}
               {preview.categoryCounts[category]}
@@ -154,14 +147,11 @@ export function DevelopmentWorkbookAcquisitionPreview({ preview, query }: Props)
           <div className="flex items-end gap-2">
             <button
               type="submit"
-              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className={buttonStyles({ variant: 'primary', className: 'flex-1' })}
             >
               Apply
             </button>
-            <Link
-              href="/draft/outcomes"
-              className="inline-flex min-h-11 items-center justify-center rounded-md border border-border bg-background px-3 py-2 text-sm font-semibold text-foreground transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
+            <Link href="/draft/outcomes" className={buttonStyles()}>
               Clear
             </Link>
           </div>
