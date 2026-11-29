@@ -138,7 +138,8 @@ with the server function by `outputFileTracingIncludes` in `next.config.mjs`.
 Seven player names reach the bundle without their apostrophe (O'Driscoll, O'Sullivan and five
 others). The public reader restores them by player id after the bundle verifies
 (`publication/playerNameCorrections.ts`, owner 2026-11-29), and only while the bundle still holds the
-unpunctuated spelling. On the next grading database restore, correct the names there as a reviewed
+unpunctuated spelling. It corrects the player name list only; if one of the seven later becomes a bid
+nominee, the bid card keeps the unpunctuated name. On the next grading database restore, correct the names there as a reviewed
 operation, rebuild the bundle, then delete the list.
 
 **Local run:** set `AFL_TRADE_STORY_PUBLIC_ENABLED=true`, `AFL_TRADE_STORY_PUBLIC_BUNDLE_ID` and
