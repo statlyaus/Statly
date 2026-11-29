@@ -12,7 +12,9 @@
    are its own literal values and are unaffected. */
 @theme {
   --color-*: initial;
+}
 
+@theme {
   /* The empty-state Sherrin (ticket 14b, owner picked 2026-11-29): rolls in from the left, settles,
      rocks twice and rests, so it never moves for more than five seconds (WCAG 2.2.2). */
   --animate-sherrin-roll:
