@@ -12,7 +12,7 @@ import {
 import { NoLosersResultBadge } from '@/components/league/noLosers/NoLosersResultBadge';
 import type { NoLosersPlayerResult } from '@/components/league/noLosers/noLosersDisplay';
 import { CategoryPreviewScore } from '@/components/scores/CategoryPreviewScore';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
 import {
   MatchupScoreLine,
   ResultChip,
@@ -24,6 +24,7 @@ import {
 } from '@/components/league/bloodsucker/BloodsuckerMatchupWarning';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { formatLeagueTime } from '@/lib/leagueTime';
+import { cn } from '@/lib/utils';
 import { formatCategoryValue } from '@/types/fantasyCategories';
 
 interface LeagueMatchupsPanelProps {
@@ -393,17 +394,24 @@ function CategoryTotalsGrid({ matchup }: { matchup: MatchupModel }) {
       aria-label="Match-up totals by scoring category"
       // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- A wide table needs a keyboard-scroll target.
       tabIndex={0}
-      className="relative overflow-x-auto border border-border focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-dashed focus-visible:outline-ring"
+      className={cn(
+        tableStyles.frame,
+        'relative overflow-x-auto focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-dashed focus-visible:outline-ring'
+      )}
     >
-      <table className="min-w-full table-fixed border-collapse text-sm">
+      <table className={cn(tableStyles.table, 'min-w-full table-fixed')}>
         <caption className="sr-only">Match-up totals by scoring category.</caption>
-        <thead className="bg-muted text-xs font-medium text-muted-foreground">
-          <tr>
-            <th scope="col" className="w-64 px-3 py-2 text-left">
+        <thead>
+          <tr className={tableStyles.headRow}>
+            <th scope="col" className={cn(tableStyles.th, 'w-64 px-3 py-2')}>
               Team
             </th>
             {categoryRows.map((row) => (
-              <th key={row.category} scope="col" className="px-3 py-2 text-center">
+              <th
+                key={row.category}
+                scope="col"
+                className={cn(tableStyles.th, 'px-3 py-2 text-center')}
+              >
                 <abbr
                   title={row.direction === 'LOW_WINS' ? `${row.label} (lower wins)` : row.label}
                   className="no-underline"
@@ -418,12 +426,12 @@ function CategoryTotalsGrid({ matchup }: { matchup: MatchupModel }) {
                 ) : null}
               </th>
             ))}
-            <th scope="col" className="w-20 px-3 py-2 text-right">
+            <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'w-20 px-3 py-2')}>
               Score
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-border">
+        <tbody>
           <CategoryTotalsRow
             team={matchup.homeMember}
             side="home"
@@ -458,8 +466,11 @@ function CategoryTotalsRow({
   started: boolean;
 }) {
   return (
-    <tr className="bg-card">
-      <th scope="row" className="px-3 py-3 text-left font-semibold text-foreground">
+    <tr className={cn(tableStyles.row, 'bg-card')}>
+      <th
+        scope="row"
+        className={cn(tableStyles.td, 'px-3 text-left font-semibold text-foreground')}
+      >
         {team?.teamName ?? (side === 'home' ? 'Home' : 'Away')}
       </th>
       {categoryRows.map((row) => {
@@ -469,13 +480,15 @@ function CategoryTotalsRow({
         return (
           <td
             key={row.category}
-            className={`px-3 py-3 text-center tabular-nums ${
+            className={cn(
+              tableStyles.td,
+              'px-3 text-center tabular-nums',
               isWinner
-                ? 'font-bold text-foreground'
+                ? 'bg-secondary font-semibold text-foreground'
                 : isDraw
                   ? 'font-semibold text-foreground'
                   : 'text-muted-foreground'
-            }`}
+            )}
           >
             <span className="inline-flex items-center justify-center gap-1.5">
               {formatCategoryValue(side === 'home' ? row.homeValue : row.awayValue, row.category)}
@@ -490,7 +503,13 @@ function CategoryTotalsRow({
           </td>
         );
       })}
-      <td className="border-l border-border px-3 py-3 text-right font-sans text-xl font-bold tabular-nums text-foreground">
+      <td
+        className={cn(
+          tableStyles.td,
+          tableStyles.number,
+          'border-l border-border px-3 font-sans text-xl font-bold text-foreground'
+        )}
+      >
         {score}
       </td>
     </tr>
@@ -535,21 +554,21 @@ function TeamBoxScoreTable({ matchup, side }: { matchup: MatchupModel; side: 'ho
   const teamName = team?.teamName ?? (side === 'home' ? 'Home' : 'Away');
 
   return (
-    <div className="overflow-hidden rounded-md border border-border bg-card">
+    <div className={cn(tableStyles.frame, 'overflow-hidden')}>
       <div className="relative overflow-x-auto">
         <table
-          className="w-full min-w-[720px] border-collapse text-left text-sm"
+          className={cn(tableStyles.table, 'min-w-[720px]')}
           aria-label={`${teamName} box score`}
         >
           <caption className="border-b border-border px-4 py-2.5 text-left font-display text-base font-bold text-foreground">
             {teamName}
           </caption>
-          <thead className="bg-muted text-xs font-medium text-muted-foreground">
-            <tr>
-              <th scope="col" className="w-16 px-4 py-2 text-left">
+          <thead>
+            <tr className={tableStyles.headRow}>
+              <th scope="col" className={cn(tableStyles.th, 'w-16 py-2')}>
                 Slot
               </th>
-              <th scope="col" className="px-2 py-2 text-left">
+              <th scope="col" className={cn(tableStyles.th, 'px-2 py-2')}>
                 Player
               </th>
               {categoryHeaders.map((row) => (
@@ -557,7 +576,7 @@ function TeamBoxScoreTable({ matchup, side }: { matchup: MatchupModel; side: 'ho
                   key={row.category}
                   scope="col"
                   title={row.label}
-                  className="w-14 px-2 py-2 text-right"
+                  className={cn(tableStyles.th, tableStyles.number, 'w-14 px-2 py-2')}
                 >
                   {row.shortLabel}
                 </th>
@@ -565,14 +584,17 @@ function TeamBoxScoreTable({ matchup, side }: { matchup: MatchupModel; side: 'ho
               <th scope="col" className="w-4" aria-hidden="true" />
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
+          <tbody>
             {players.length ? (
               players.map((player) => (
-                <tr key={`${player.slot}-${player.slotIndex}-${player.playerId}`}>
-                  <td className="px-4 py-2">
+                <tr
+                  key={`${player.slot}-${player.slotIndex}-${player.playerId}`}
+                  className={tableStyles.row}
+                >
+                  <td className={cn(tableStyles.td, 'py-2')}>
                     <BoxScoreSlot slot={player.slot} />
                   </td>
-                  <th scope="row" className="px-2 py-2 text-left font-normal">
+                  <th scope="row" className={cn(tableStyles.td, 'px-2 py-2 text-left font-normal')}>
                     <span className="font-semibold text-foreground">{player.name}</span>
                     <span className="ml-2 text-xs text-muted-foreground">{player.position}</span>
                     {player.noLosers ? (
@@ -592,10 +614,10 @@ function TeamBoxScoreTable({ matchup, side }: { matchup: MatchupModel; side: 'ho
                 </tr>
               ))
             ) : (
-              <tr>
+              <tr className={tableStyles.row}>
                 <td
                   colSpan={categoryHeaders.length + 3}
-                  className="px-4 py-4 text-sm text-muted-foreground"
+                  className={cn(tableStyles.td, 'py-4 text-muted-foreground')}
                 >
                   No lineup set for this round.
                 </td>
@@ -605,7 +627,11 @@ function TeamBoxScoreTable({ matchup, side }: { matchup: MatchupModel; side: 'ho
           {players.length ? (
             <tfoot className="border-t-2 border-border bg-muted text-foreground">
               <tr>
-                <th scope="row" colSpan={2} className="px-4 py-2 text-left text-xs font-semibold">
+                <th
+                  scope="row"
+                  colSpan={2}
+                  className={cn(tableStyles.td, 'py-2 text-left text-xs font-semibold')}
+                >
                   Team total
                 </th>
                 {categoryHeaders.map((row) => {
@@ -613,7 +639,12 @@ function TeamBoxScoreTable({ matchup, side }: { matchup: MatchupModel; side: 'ho
                   return (
                     <td
                       key={row.category}
-                      className={`px-2 py-2 text-right tabular-nums ${won ? 'font-bold' : 'font-medium text-muted-foreground'}`}
+                      className={cn(
+                        tableStyles.td,
+                        tableStyles.number,
+                        'px-2 py-2',
+                        won ? 'bg-secondary font-semibold' : 'font-medium text-muted-foreground'
+                      )}
                     >
                       {formatCategoryValue(
                         side === 'home' ? row.homeValue : row.awayValue,
@@ -663,7 +694,12 @@ function PlayerCategoryCell({
 
   return (
     <td
-      className={`px-2 py-2 text-right tabular-nums ${hasValue ? 'font-medium text-foreground' : 'text-muted-foreground'}`}
+      className={cn(
+        tableStyles.td,
+        tableStyles.number,
+        'px-2 py-2',
+        hasValue ? 'font-medium text-foreground' : 'text-muted-foreground'
+      )}
     >
       {hasValue ? formatCategoryValue(value, category.category) : '–'}
       {rawValue !== undefined ? (

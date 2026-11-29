@@ -6,10 +6,12 @@ import Image from 'next/image';
 import { useId, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Search } from 'lucide-react';
 
+import { tableStyles } from '@/components/ui/controlStyles';
 import { getTeamAbbreviation, getTeamLogo, getTeamName } from '@/lib/teamLogos';
 import type { TradeTeamDto } from '@/server/leagues/trades/tradeContracts';
 import { FANTASY_CATEGORIES, formatStatValue } from '@/types/fantasyCategories';
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
+import { cn } from '@/lib/utils';
 
 interface TradeRosterTableProps {
   team: TradeTeamDto;
@@ -139,17 +141,17 @@ export function TradeRosterTable({
         aria-label={`${team.teamName} roster table, horizontally scrollable`}
         className="relative max-h-[min(36rem,65dvh)] overflow-auto focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring"
       >
-        <table className="w-full min-w-max border-collapse text-left">
+        <table className={cn(tableStyles.table, 'min-w-max')}>
           <caption className="sr-only">
             {heading}. Season {playerStats.context.season} per-game averages. {selectedIds.length}{' '}
             selected.
           </caption>
           <thead className="sticky top-0 z-20 bg-muted">
-            <tr className="border-b border-border">
+            <tr className={tableStyles.headRow}>
               <th
                 scope="col"
                 aria-sort={sortKey === 'player' ? sortDirection : 'none'}
-                className="sticky left-0 z-30 min-w-56 bg-muted px-3"
+                className={cn(tableStyles.th, 'sticky left-0 z-30 min-w-56 bg-muted px-3 py-0')}
               >
                 <SortButton
                   label="Player"
@@ -164,7 +166,7 @@ export function TradeRosterTable({
                   key={column.key}
                   scope="col"
                   aria-sort={sortKey === column.key ? sortDirection : 'none'}
-                  className="w-14 min-w-14 px-2 text-right"
+                  className={cn(tableStyles.th, tableStyles.number, 'w-14 min-w-14 px-2 py-0')}
                 >
                   <SortButton
                     label={column.shortLabel}
@@ -199,15 +201,20 @@ export function TradeRosterTable({
                     }
                     onTogglePlayer(player.id);
                   }}
-                  className={`group h-12 border-b border-border transition-colors last:border-0 ${
-                    disabled ? 'cursor-default' : 'cursor-pointer'
-                  } ${selected ? 'bg-accent' : disabled ? 'bg-card' : 'bg-card hover:bg-muted'}`}
+                  className={cn(
+                    tableStyles.row,
+                    'group h-12 transition-colors',
+                    disabled ? 'cursor-default' : 'cursor-pointer',
+                    selected ? 'bg-accent' : disabled ? 'bg-card' : 'bg-card hover:bg-muted'
+                  )}
                 >
                   <th
                     scope="row"
-                    className={`sticky left-0 z-10 px-3 py-1.5 font-normal transition-colors ${
+                    className={cn(
+                      tableStyles.td,
+                      'sticky left-0 z-10 px-3 py-1.5 font-normal transition-colors',
                       selected ? 'bg-accent' : disabled ? 'bg-card' : 'bg-card group-hover:bg-muted'
-                    }`}
+                    )}
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       <input
@@ -248,7 +255,11 @@ export function TradeRosterTable({
                   {playerStats.columns.map((column) => (
                     <td
                       key={column.key}
-                      className="px-2 py-2 text-right text-sm tabular-nums text-foreground"
+                      className={cn(
+                        tableStyles.td,
+                        tableStyles.number,
+                        'px-2 py-2 text-foreground'
+                      )}
                     >
                       {formatStatValue(
                         playerStats.playersById[player.id]?.values[column.key],
@@ -263,7 +274,7 @@ export function TradeRosterTable({
               <tr>
                 <td
                   colSpan={playerStats.columns.length + 1}
-                  className="bg-muted p-6 text-center text-sm text-muted-foreground"
+                  className={cn(tableStyles.td, 'bg-muted p-6 text-center text-muted-foreground')}
                 >
                   {team.players.length === 0 ? 'No players on this roster.' : 'No players match.'}
                 </td>

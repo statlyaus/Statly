@@ -13,11 +13,12 @@ import {
   resultStyle,
   TeamMark,
 } from '@/components/scores/MatchupScore';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
 import { fetchJson } from '@/lib/api';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { logger } from '@/lib/logger';
+import { cn } from '@/lib/utils';
 import type {
   CategoryResult,
   FormResult,
@@ -517,7 +518,7 @@ function LadderRail({ league }: { league: ManagerHomeLeague }) {
       <p className="border-b border-border px-4 py-2 text-xs text-muted-foreground">
         {league.leagueName}
       </p>
-      <table className="w-full table-fixed text-sm">
+      <table className={cn(tableStyles.table, 'table-fixed')}>
         <caption className="sr-only">{league.leagueName} ladder</caption>
         <colgroup>
           <col className="w-11" />
@@ -526,17 +527,24 @@ function LadderRail({ league }: { league: ManagerHomeLeague }) {
           <col className="w-16" />
         </colgroup>
         <thead>
-          <tr className="border-b border-border text-xs text-muted-foreground">
-            <th scope="col" className="px-3 py-2 text-left font-semibold">
+          <tr className={tableStyles.headRow}>
+            <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'px-3 py-2')}>
               Pos
             </th>
-            <th scope="col" className="px-2 py-2 text-left font-semibold">
+            <th scope="col" className={cn(tableStyles.th, 'px-2 py-2')}>
               Team
             </th>
-            <th scope="col" className="bg-muted px-2 py-2 text-right font-semibold text-foreground">
+            <th
+              scope="col"
+              className={cn(
+                tableStyles.th,
+                tableStyles.number,
+                'bg-muted px-2 py-2 text-foreground'
+              )}
+            >
               W–L
             </th>
-            <th scope="col" className="px-3 py-2 text-right font-semibold">
+            <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'px-3 py-2')}>
               Cats
             </th>
           </tr>
@@ -547,12 +555,17 @@ function LadderRail({ league }: { league: ManagerHomeLeague }) {
             return (
               <tr
                 key={row.position}
-                className={`h-11 border-b border-border last:border-b-0 ${
-                  row.isYou ? 'bg-accent font-semibold text-accent-foreground' : 'text-foreground'
-                } ${gap ? 'border-t-2 border-t-border' : ''}`}
+                className={cn(
+                  tableStyles.row,
+                  'h-11',
+                  row.isYou ? 'bg-accent font-semibold text-accent-foreground' : 'text-foreground',
+                  gap && 'border-t-2 border-t-border'
+                )}
               >
-                <td className="px-3 tabular-nums">{row.position}</td>
-                <td className="px-2">
+                <td className={cn(tableStyles.td, tableStyles.number, 'px-3 py-0')}>
+                  {row.position}
+                </td>
+                <td className={cn(tableStyles.td, 'px-2 py-0')}>
                   <span className="flex items-center gap-2">
                     <TeamMark teamName={row.teamName} logoUrl={row.logoUrl} size="sm" />
                     <span className="min-w-0 truncate">
@@ -561,11 +574,23 @@ function LadderRail({ league }: { league: ManagerHomeLeague }) {
                     </span>
                   </span>
                 </td>
-                <td className="bg-muted/70 px-2 text-right font-bold tabular-nums">
+                <td
+                  className={cn(
+                    tableStyles.td,
+                    tableStyles.number,
+                    'bg-muted/70 px-2 py-0 font-bold'
+                  )}
+                >
                   {row.wins}–{row.losses}
                   {row.draws > 0 ? `–${row.draws}` : ''}
                 </td>
-                <td className="px-3 text-right tabular-nums text-muted-foreground">
+                <td
+                  className={cn(
+                    tableStyles.td,
+                    tableStyles.number,
+                    'px-3 py-0 text-muted-foreground'
+                  )}
+                >
                   {row.categoryWins}–{row.categoryLosses}
                 </td>
               </tr>

@@ -4,6 +4,8 @@ import { notFound } from 'next/navigation';
 
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { NotLeagueMember } from '@/components/league/NotLeagueMember';
+import { tableStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import { loadMemberLeagueOptions } from '@/server/leagues/memberLeagueOptions';
 import { loadAuthorizedLeagueTeamRoster } from '@/server/leagues/teamRosterReadModel';
 
@@ -46,28 +48,32 @@ export default async function LeagueTeamRosterPage({
           </p>
         </header>
 
-        <section className="mt-6 overflow-x-auto rounded-lg border border-border bg-card">
+        <section className={cn(tableStyles.frame, 'mt-6')}>
           {roster.players.length > 0 ? (
-            <table className="min-w-full text-left text-sm">
-              <thead className="bg-muted text-muted-foreground">
-                <tr>
-                  <th scope="col" className="px-4 py-3 font-semibold">
+            <table className={tableStyles.table}>
+              <thead>
+                <tr className={tableStyles.headRow}>
+                  <th scope="col" className={tableStyles.th}>
                     Player
                   </th>
-                  <th scope="col" className="px-4 py-3 font-semibold">
+                  <th scope="col" className={tableStyles.th}>
                     Club
                   </th>
-                  <th scope="col" className="px-4 py-3 font-semibold">
+                  <th scope="col" className={tableStyles.th}>
                     Position
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody>
                 {roster.players.map((player) => (
-                  <tr key={player.id}>
-                    <td className="px-4 py-3 font-medium text-foreground">{player.name}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{player.club}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{player.position}</td>
+                  <tr key={player.id} className={tableStyles.row}>
+                    <td className={cn(tableStyles.td, 'font-medium text-foreground')}>
+                      {player.name}
+                    </td>
+                    <td className={cn(tableStyles.td, 'text-muted-foreground')}>{player.club}</td>
+                    <td className={cn(tableStyles.td, 'text-muted-foreground')}>
+                      {player.position}
+                    </td>
                   </tr>
                 ))}
               </tbody>

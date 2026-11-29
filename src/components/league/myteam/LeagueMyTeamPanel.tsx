@@ -20,7 +20,7 @@ import {
 import { TeamMark } from '@/components/scores/MatchupScore';
 import { formatRefusal, readRefusal } from '@/components/league/bloodsucker/bloodsuckerDisplay';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { cn } from '@/lib/utils';
@@ -860,7 +860,10 @@ export function LeagueMyTeamPanel({
                     </header>
                     <div className="relative overflow-x-auto">
                       <table
-                        className="w-full min-w-[var(--table-min)] table-fixed text-sm sm:min-w-[var(--table-min-sm)]"
+                        className={cn(
+                          tableStyles.table,
+                          'min-w-[var(--table-min)] table-fixed sm:min-w-[var(--table-min-sm)]'
+                        )}
                         style={tableMinWidthStyle}
                       >
                         <caption className="sr-only">Round {round} lineup by position</caption>
@@ -893,15 +896,28 @@ export function LeagueMyTeamPanel({
                                   aria-label={`${spot.label}: ${player?.name ?? 'empty'}`}
                                   data-spot-id={spot.id}
                                   onClick={(event) => handleRowClick(event, () => tapSpot(spot))}
-                                  className={`h-14 border-b border-border last:border-b-0 ${editable ? 'cursor-pointer' : ''} ${isSelected ? 'bg-accent' : ''}`}
+                                  className={cn(
+                                    tableStyles.row,
+                                    'h-14',
+                                    editable && 'cursor-pointer',
+                                    isSelected && 'bg-accent'
+                                  )}
                                 >
                                   <td
-                                    className={`sticky left-0 z-10 pl-4 pr-2 ${isSelected ? 'bg-accent' : 'bg-card'}`}
+                                    className={cn(
+                                      tableStyles.td,
+                                      'sticky left-0 z-10 py-0 pl-4 pr-2',
+                                      isSelected ? 'bg-accent' : 'bg-card'
+                                    )}
                                   >
                                     <SlotBadge spot={spot} />
                                   </td>
                                   <td
-                                    className={`sticky left-[4.5rem] z-10 py-1.5 pr-2 shadow-[1px_0_0_0_var(--border)] ${isSelected ? 'bg-accent' : 'bg-card'}`}
+                                    className={cn(
+                                      tableStyles.td,
+                                      'sticky left-[4.5rem] z-10 py-1.5 pl-0 pr-2 shadow-[1px_0_0_0_var(--border)]',
+                                      isSelected ? 'bg-accent' : 'bg-card'
+                                    )}
                                   >
                                     {player ? (
                                       <PlayerCell
@@ -923,10 +939,15 @@ export function LeagueMyTeamPanel({
                                       </span>
                                     )}
                                   </td>
-                                  <td className="whitespace-nowrap px-2">
+                                  <td className={cn(tableStyles.td, 'whitespace-nowrap px-2 py-0')}>
                                     {spotAction(spot, player, locked)}
                                   </td>
-                                  <td className="hidden whitespace-nowrap px-3 sm:table-cell">
+                                  <td
+                                    className={cn(
+                                      tableStyles.td,
+                                      'hidden whitespace-nowrap px-3 py-0 sm:table-cell'
+                                    )}
+                                  >
                                     {player ? (
                                       <OpponentCell player={player} locked={locked} />
                                     ) : null}
@@ -934,7 +955,11 @@ export function LeagueMyTeamPanel({
                                   {statColumns.map((column) => (
                                     <td
                                       key={column.key}
-                                      className="whitespace-nowrap px-3 text-right text-sm tabular-nums text-foreground last:pr-4"
+                                      className={cn(
+                                        tableStyles.td,
+                                        tableStyles.number,
+                                        'whitespace-nowrap px-3 py-0 text-sm text-foreground last:pr-4'
+                                      )}
                                     >
                                       {player
                                         ? formatStat(statsById[player.playerId]?.values[column.key])
@@ -952,7 +977,10 @@ export function LeagueMyTeamPanel({
                               <th
                                 scope="row"
                                 colSpan={2}
-                                className="sticky left-0 z-10 bg-muted px-4 py-2 text-left font-semibold text-foreground shadow-[1px_0_0_0_var(--border)]"
+                                className={cn(
+                                  tableStyles.td,
+                                  'sticky left-0 z-10 bg-muted py-2 text-left font-semibold text-foreground shadow-[1px_0_0_0_var(--border)]'
+                                )}
                               >
                                 On-field total
                               </th>
@@ -961,7 +989,11 @@ export function LeagueMyTeamPanel({
                               {onFieldTotals.map((total, index) => (
                                 <td
                                   key={statColumns[index].key}
-                                  className="whitespace-nowrap px-3 py-2.5 text-right font-bold tabular-nums text-foreground last:pr-4"
+                                  className={cn(
+                                    tableStyles.td,
+                                    tableStyles.number,
+                                    'whitespace-nowrap px-3 py-2.5 font-bold text-foreground last:pr-4'
+                                  )}
                                 >
                                   {total === null ? '–' : formatStat(Math.round(total * 10) / 10)}
                                 </td>
@@ -996,7 +1028,10 @@ export function LeagueMyTeamPanel({
                     ) : (
                       <div className="relative overflow-x-auto">
                         <table
-                          className="w-full min-w-[var(--table-min)] table-fixed text-sm sm:min-w-[var(--table-min-sm)]"
+                          className={cn(
+                            tableStyles.table,
+                            'min-w-[var(--table-min)] table-fixed sm:min-w-[var(--table-min-sm)]'
+                          )}
                           style={tableMinWidthStyle}
                         >
                           <caption className="sr-only">
@@ -1015,21 +1050,34 @@ export function LeagueMyTeamPanel({
                                   aria-label={`Bench: ${player.name}`}
                                   data-bench-id={player.playerId}
                                   onClick={(event) => handleRowClick(event, () => tapBench(player))}
-                                  className={`h-14 border-b border-border last:border-b-0 ${editable ? 'cursor-pointer' : ''} ${isSelected ? 'bg-accent' : ''}`}
+                                  className={cn(
+                                    tableStyles.row,
+                                    'h-14',
+                                    editable && 'cursor-pointer',
+                                    isSelected && 'bg-accent'
+                                  )}
                                 >
                                   <td
-                                    className={`sticky left-0 z-10 pl-4 pr-2 ${isSelected ? 'bg-accent' : 'bg-card'}`}
+                                    className={cn(
+                                      tableStyles.td,
+                                      'sticky left-0 z-10 py-0 pl-4 pr-2',
+                                      isSelected ? 'bg-accent' : 'bg-card'
+                                    )}
                                   >
                                     <span className="inline-flex h-7 w-12 items-center justify-center rounded border border-border text-[0.75rem] font-bold text-muted-foreground">
                                       BN
                                     </span>
                                   </td>
                                   <td
-                                    className={`sticky left-[4.5rem] z-10 py-1.5 pr-2 shadow-[1px_0_0_0_var(--border)] ${isSelected ? 'bg-accent' : 'bg-card'}`}
+                                    className={cn(
+                                      tableStyles.td,
+                                      'sticky left-[4.5rem] z-10 py-1.5 pl-0 pr-2 shadow-[1px_0_0_0_var(--border)]',
+                                      isSelected ? 'bg-accent' : 'bg-card'
+                                    )}
                                   >
                                     <PlayerCell player={player} locked={locked} />
                                   </td>
-                                  <td className="whitespace-nowrap px-2">
+                                  <td className={cn(tableStyles.td, 'whitespace-nowrap px-2 py-0')}>
                                     <span className="flex items-center gap-1">
                                       {benchAction(player, locked)}
                                       {!selection ? (
@@ -1044,13 +1092,22 @@ export function LeagueMyTeamPanel({
                                       ) : null}
                                     </span>
                                   </td>
-                                  <td className="hidden whitespace-nowrap px-3 sm:table-cell">
+                                  <td
+                                    className={cn(
+                                      tableStyles.td,
+                                      'hidden whitespace-nowrap px-3 py-0 sm:table-cell'
+                                    )}
+                                  >
                                     <OpponentCell player={player} locked={locked} />
                                   </td>
                                   {statColumns.map((column) => (
                                     <td
                                       key={column.key}
-                                      className="whitespace-nowrap px-3 text-right text-sm tabular-nums text-foreground last:pr-4"
+                                      className={cn(
+                                        tableStyles.td,
+                                        tableStyles.number,
+                                        'whitespace-nowrap px-3 py-0 text-sm text-foreground last:pr-4'
+                                      )}
                                     >
                                       {formatStat(statsById[player.playerId]?.values[column.key])}
                                     </td>
@@ -1134,25 +1191,28 @@ function groupSpots(spots: readonly LineupFieldSpot[]) {
 function TableHead({ statColumns }: { statColumns: LeaguePlayerStatDatasetDto['columns'] }) {
   return (
     <thead>
-      <tr className="border-b border-border text-xs text-muted-foreground">
+      <tr className={cn(tableStyles.headRow, 'bg-muted')}>
         <th
           scope="col"
-          className="sticky left-0 z-10 w-[4.5rem] bg-card py-2 pl-4 pr-2 text-left font-semibold"
+          className={cn(tableStyles.th, 'sticky left-0 z-10 w-[4.5rem] bg-muted py-2 pl-4 pr-2')}
         >
           Slot
         </th>
         <th
           scope="col"
-          className="sticky left-[4.5rem] z-10 bg-card py-2 pr-2 text-left font-semibold shadow-[1px_0_0_0_var(--border)]"
+          className={cn(
+            tableStyles.th,
+            'sticky left-[4.5rem] z-10 bg-muted py-2 pl-0 pr-2 shadow-[1px_0_0_0_var(--border)]'
+          )}
         >
           Player
         </th>
-        <th scope="col" className="w-32 px-2 py-2 text-left font-semibold sm:w-40">
+        <th scope="col" className={cn(tableStyles.th, 'w-32 px-2 py-2 sm:w-40')}>
           <span className="sr-only">Action</span>
         </th>
         <th
           scope="col"
-          className="hidden w-32 whitespace-nowrap px-3 py-2 text-left font-semibold sm:table-cell"
+          className={cn(tableStyles.th, 'hidden w-32 whitespace-nowrap px-3 py-2 sm:table-cell')}
         >
           Opp
         </th>
@@ -1160,7 +1220,11 @@ function TableHead({ statColumns }: { statColumns: LeaguePlayerStatDatasetDto['c
           <th
             key={column.key}
             scope="col"
-            className="w-[4.25rem] whitespace-nowrap px-3 py-2 text-right font-semibold last:pr-4"
+            className={cn(
+              tableStyles.th,
+              tableStyles.number,
+              'w-[4.25rem] whitespace-nowrap px-3 py-2 last:pr-4'
+            )}
           >
             <abbr title={`${column.label}, season average per game`} className="no-underline">
               {column.shortLabel}

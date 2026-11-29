@@ -1,5 +1,7 @@
 import Link from 'next/link';
 
+import { tableStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import type { TeamCategoryProfile } from '@/server/leagues/teamCategoryProfile';
 import { formatCategoryValue } from '@/types/fantasyCategories';
 
@@ -66,30 +68,30 @@ export function TeamCategoryProfileTable({
         </Link>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
+        <table className={tableStyles.table}>
           <caption className="sr-only">
             {profile.teamName} category averages and league rank
           </caption>
-          <thead className="text-xs font-semibold uppercase text-muted-foreground">
-            <tr>
-              <th scope="col" className="px-4 py-2">
+          <thead>
+            <tr className={tableStyles.headRow}>
+              <th scope="col" className={tableStyles.th}>
                 Category
               </th>
-              <th scope="col" className="px-4 py-2 text-right">
+              <th scope="col" className={cn(tableStyles.th, tableStyles.number)}>
                 You
               </th>
-              <th scope="col" className="px-4 py-2 text-right">
+              <th scope="col" className={cn(tableStyles.th, tableStyles.number)}>
                 League avg
               </th>
-              <th scope="col" className="px-4 py-2 text-right">
+              <th scope="col" className={cn(tableStyles.th, tableStyles.number)}>
                 Rank
               </th>
             </tr>
           </thead>
-          <tbody className="tabular-nums">
+          <tbody>
             {profile.categories.map((category) => (
-              <tr key={category.key} className="border-t border-border">
-                <th scope="row" className="px-4 py-3 font-semibold text-foreground">
+              <tr key={category.key} className={tableStyles.row}>
+                <th scope="row" className={cn(tableStyles.td, 'font-semibold text-foreground')}>
                   {category.label}
                   {category.lowWins ? (
                     <span className="block text-xs font-normal text-muted-foreground">
@@ -97,13 +99,19 @@ export function TeamCategoryProfileTable({
                     </span>
                   ) : null}
                 </th>
-                <td className="px-4 py-3 text-right font-semibold text-foreground">
+                <td
+                  className={cn(
+                    tableStyles.td,
+                    tableStyles.number,
+                    'font-semibold text-foreground'
+                  )}
+                >
                   {formatCategoryValue(category.average, category.key)}
                 </td>
-                <td className="px-4 py-3 text-right text-muted-foreground">
+                <td className={cn(tableStyles.td, tableStyles.number, 'text-muted-foreground')}>
                   {formatCategoryValue(category.leagueAverage, category.key)}
                 </td>
-                <td className="px-4 py-3 text-right text-foreground">
+                <td className={cn(tableStyles.td, tableStyles.number, 'text-foreground')}>
                   {ordinal(category.rank)}
                   <span className="text-muted-foreground"> of {profile.teamCount}</span>
                 </td>

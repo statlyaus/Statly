@@ -1,7 +1,8 @@
 import type React from 'react';
 
 import { getTeamInitials } from '@/components/league/leagueTabPanelUtils';
-import { resultTone } from '@/components/ui/controlStyles';
+import { resultTone, tableStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import { formatCategoryValue } from '@/types/fantasyCategories';
 
 /** Shared score presentation for category head-to-head matchups (manager home, public homepage). */
@@ -139,15 +140,19 @@ export function CategoryBoxScore({
 }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[20rem] table-fixed text-xs tabular-nums">
+      <table className={cn(tableStyles.table, 'min-w-[20rem] table-fixed text-xs tabular-nums')}>
         <caption className="sr-only">{caption}</caption>
         <thead>
-          <tr className="border-b border-border text-muted-foreground">
-            <th scope="col" className="w-12 py-1.5 text-left font-semibold">
+          <tr className={tableStyles.headRow}>
+            <th scope="col" className={cn(tableStyles.th, 'w-12 px-0 py-1.5')}>
               <span className="sr-only">Team</span>
             </th>
             {categories.map((category) => (
-              <th key={category.key} scope="col" className="py-1.5 text-center font-semibold">
+              <th
+                key={category.key}
+                scope="col"
+                className={cn(tableStyles.th, tableStyles.number, 'py-1.5 pl-1 pr-0')}
+              >
                 <abbr title={category.label} className="no-underline">
                   {category.shortLabel}
                 </abbr>
@@ -157,8 +162,11 @@ export function CategoryBoxScore({
         </thead>
         <tbody>
           {(['you', 'opponent'] as const).map((side) => (
-            <tr key={side} className="border-b border-border last:border-b-0">
-              <th scope="row" className="py-1.5 text-left font-semibold text-muted-foreground">
+            <tr key={side} className={tableStyles.row}>
+              <th
+                scope="row"
+                className={cn(tableStyles.td, 'px-0 py-1.5 font-semibold text-muted-foreground')}
+              >
                 {side === 'you' ? yourLabel : opponentLabel}
               </th>
               {categories.map((category) => {
@@ -169,7 +177,12 @@ export function CategoryBoxScore({
                 return (
                   <td
                     key={category.key}
-                    className={`py-1.5 text-center ${sideWon ? 'font-bold text-foreground' : 'text-muted-foreground'}`}
+                    className={cn(
+                      tableStyles.td,
+                      tableStyles.number,
+                      'py-1.5 pl-1 pr-0',
+                      sideWon ? 'font-bold text-foreground' : 'text-muted-foreground'
+                    )}
                   >
                     {formatCategoryValue(value, category.key)}
                     {sideWon ? <span className="sr-only"> (won {category.label})</span> : null}
@@ -178,16 +191,19 @@ export function CategoryBoxScore({
               })}
             </tr>
           ))}
-          <tr>
-            <th scope="row" className="pt-2 text-left font-semibold text-muted-foreground">
+          <tr className={tableStyles.row}>
+            <th
+              scope="row"
+              className={cn(tableStyles.td, 'px-0 pb-0 pt-2 font-semibold text-muted-foreground')}
+            >
               <span className="sr-only">Result</span>
             </th>
             {categories.map((category) => (
-              <td key={category.key} className="pt-2">
+              <td key={category.key} className={cn(tableStyles.td, 'pb-0 pl-1 pr-0 pt-2')}>
                 <ResultChip
                   result={category.result}
                   srLabel={`${category.label}: ${resultStyle[category.result].label}`}
-                  className="mx-auto h-5 w-6"
+                  className="ml-auto h-5 w-6"
                 />
               </td>
             ))}

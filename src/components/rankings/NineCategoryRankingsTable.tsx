@@ -2,6 +2,8 @@
 
 import React from 'react';
 
+import { tableStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
 
 type RankingCategory = (typeof REAL_DATA_NINE_CATEGORY_PRESET)[number];
@@ -55,45 +57,33 @@ function NineCategoryRankingsTable({ players }: Props): React.JSX.Element {
   };
 
   return (
-    <div className="relative border border-border bg-card overflow-hidden">
+    <div className={cn(tableStyles.frame, 'relative overflow-hidden')}>
       <div className="overflow-auto max-h-[80vh]">
-        <table className="min-w-full divide-y divide-border">
+        <table className={cn(tableStyles.table, 'min-w-full')}>
           <caption className="sr-only">Nine category player rankings table</caption>
           <thead className="bg-muted sticky top-0 z-50 border-b-[1.5px] border-foreground">
-            <tr>
-              <th
-                scope="col"
-                className="px-3 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider bg-muted sticky top-0"
-              >
+            <tr className={cn(tableStyles.headRow, 'border-b-[1.5px] border-foreground bg-muted')}>
+              <th scope="col" className={cn(tableStyles.th, 'sticky top-0 bg-muted px-3')}>
                 Rank
               </th>
-              <th
-                scope="col"
-                className="px-4 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider bg-muted sticky top-0"
-              >
+              <th scope="col" className={cn(tableStyles.th, 'sticky top-0 bg-muted')}>
                 Player
               </th>
-              <th
-                scope="col"
-                className="px-3 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider bg-muted sticky top-0"
-              >
+              <th scope="col" className={cn(tableStyles.th, 'sticky top-0 bg-muted px-3')}>
                 Team
               </th>
-              <th
-                scope="col"
-                className="px-3 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider bg-muted sticky top-0"
-              >
+              <th scope="col" className={cn(tableStyles.th, 'sticky top-0 bg-muted px-3')}>
                 Pos
               </th>
               <th
                 scope="col"
-                className="px-3 py-3 text-center text-xs font-medium text-muted-foreground uppercase tracking-wider bg-muted sticky top-0"
+                className={cn(tableStyles.th, tableStyles.number, 'sticky top-0 bg-muted px-3')}
               >
                 Games
               </th>
               <th
                 scope="col"
-                className="px-3 py-3 text-center text-xs font-medium text-muted-foreground uppercase tracking-wider bg-muted sticky top-0"
+                className={cn(tableStyles.th, tableStyles.number, 'sticky top-0 bg-muted px-3')}
               >
                 Overall
               </th>
@@ -101,7 +91,7 @@ function NineCategoryRankingsTable({ players }: Props): React.JSX.Element {
                 <th
                   key={key}
                   scope="col"
-                  className="px-2 py-3 text-center text-xs font-medium text-muted-foreground uppercase tracking-wider bg-muted sticky top-0"
+                  className={cn(tableStyles.th, tableStyles.number, 'sticky top-0 bg-muted px-2')}
                 >
                   <div>
                     <abbr title={label} className="no-underline">
@@ -114,27 +104,27 @@ function NineCategoryRankingsTable({ players }: Props): React.JSX.Element {
             </tr>
           </thead>
 
-          <tbody className="bg-card divide-y divide-border">
+          <tbody className="bg-card">
             {players.map((player) => (
-              <tr key={player.playerId} className="hover:bg-muted">
-                <td className="px-3 py-4 whitespace-nowrap">
+              <tr key={player.playerId} className={cn(tableStyles.row, 'hover:bg-muted')}>
+                <td className={cn(tableStyles.td, 'whitespace-nowrap px-3')}>
                   <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-secondary text-secondary-foreground text-sm font-bold">
                     {player.rank}
                   </span>
                 </td>
-                <td className="px-4 py-4 whitespace-nowrap">
+                <td className={cn(tableStyles.td, 'whitespace-nowrap')}>
                   <div className="text-sm font-medium text-foreground">{player.playerName}</div>
                 </td>
-                <td className="px-3 py-4 whitespace-nowrap">
+                <td className={cn(tableStyles.td, 'whitespace-nowrap px-3')}>
                   <span className="text-sm text-muted-foreground">{player.team}</span>
                 </td>
-                <td className="px-3 py-4 whitespace-nowrap">
+                <td className={cn(tableStyles.td, 'whitespace-nowrap px-3')}>
                   <span className="text-sm text-muted-foreground">{player.position}</span>
                 </td>
-                <td className="px-3 py-4 whitespace-nowrap text-center">
+                <td className={cn(tableStyles.td, tableStyles.number, 'whitespace-nowrap px-3')}>
                   <span className="text-sm font-medium text-foreground">{player.games}</span>
                 </td>
-                <td className="px-3 py-4 whitespace-nowrap text-center">
+                <td className={cn(tableStyles.td, tableStyles.number, 'whitespace-nowrap px-3')}>
                   <span className="text-sm font-mono font-bold text-foreground">
                     {Number.isFinite(player.overall) ? player.overall.toFixed(1) : '0.0'}
                   </span>
@@ -146,7 +136,10 @@ function NineCategoryRankingsTable({ players }: Props): React.JSX.Element {
                   if (perGame === null || z === null) {
                     // A stat the player never reported is missing, not zero.
                     return (
-                      <td key={cat} className="px-2 py-4 whitespace-nowrap text-center">
+                      <td
+                        key={cat}
+                        className={cn(tableStyles.td, tableStyles.number, 'whitespace-nowrap px-2')}
+                      >
                         <span className="text-xs text-muted-foreground" aria-hidden="true">
                           –
                         </span>
@@ -155,7 +148,10 @@ function NineCategoryRankingsTable({ players }: Props): React.JSX.Element {
                     );
                   }
                   return (
-                    <td key={cat} className="px-2 py-4 whitespace-nowrap text-center">
+                    <td
+                      key={cat}
+                      className={cn(tableStyles.td, tableStyles.number, 'whitespace-nowrap px-2')}
+                    >
                       <div className={`text-xs px-1 py-1 rounded ${getStatColor(z)}`}>
                         <div className="font-mono font-bold">{perGame.toFixed(1)}</div>
                         <div className="text-xs opacity-75">{getStatIcon(z)}</div>

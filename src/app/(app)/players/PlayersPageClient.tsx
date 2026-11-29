@@ -4,7 +4,8 @@ import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Search } from 'lucide-react';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 
 import {
   FANTASY_CATEGORIES,
@@ -215,21 +216,28 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
 
       {shownPlayers.length > 0 ? (
         <>
-          <div className="relative overflow-x-auto border border-border bg-background">
-            <table className="w-full min-w-[760px] border-collapse text-sm tabular-nums">
+          <div className={cn(tableStyles.frame, 'relative bg-background')}>
+            <table className={cn(tableStyles.table, 'min-w-[760px] tabular-nums')}>
               <caption className="sr-only">
                 Players with per-game averages in each scoring category
               </caption>
-              <thead className="bg-muted text-xs text-muted-foreground">
-                <tr>
+              <thead>
+                <tr className={cn(tableStyles.headRow, 'bg-muted')}>
                   <th
                     scope="col"
                     aria-sort={ariaSort('name')}
-                    className="sticky left-0 z-10 bg-muted px-3 text-left"
+                    className={cn(
+                      tableStyles.th,
+                      'sticky left-0 z-10 bg-muted px-3 py-0 align-middle'
+                    )}
                   >
                     {sortButton('name', 'Player', 'Player')}
                   </th>
-                  <th scope="col" aria-sort={ariaSort('games')} className="px-2 text-right">
+                  <th
+                    scope="col"
+                    aria-sort={ariaSort('games')}
+                    className={cn(tableStyles.th, tableStyles.number, 'px-2 py-0 align-middle')}
+                  >
                     {sortButton('games', 'Games played', <abbr title="Games played">GP</abbr>)}
                   </th>
                   {CATEGORY_COLUMNS.map((column) => (
@@ -237,7 +245,7 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
                       key={column.key}
                       scope="col"
                       aria-sort={ariaSort(column.key)}
-                      className="px-2 text-right"
+                      className={cn(tableStyles.th, tableStyles.number, 'px-2 py-0 align-middle')}
                     >
                       {sortButton(
                         column.key,
@@ -252,10 +260,13 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
               </thead>
               <tbody>
                 {shownPlayers.map((player) => (
-                  <tr key={player.id} className="border-t border-border">
+                  <tr key={player.id} className={tableStyles.row}>
                     <th
                       scope="row"
-                      className="sticky left-0 z-10 bg-background px-3 py-2 text-left font-normal"
+                      className={cn(
+                        tableStyles.td,
+                        'sticky left-0 z-10 bg-background px-3 py-2 font-normal'
+                      )}
                     >
                       <Link
                         href={`/players/${player.id}`}
@@ -267,17 +278,24 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
                         {[player.team, player.position].filter(Boolean).join(' · ') || 'No club'}
                       </span>
                     </th>
-                    <td className="px-2 py-2 text-right text-muted-foreground">
+                    <td
+                      className={cn(
+                        tableStyles.td,
+                        tableStyles.number,
+                        'px-2 py-2 text-muted-foreground'
+                      )}
+                    >
                       {gamesPlayed(player) || '–'}
                     </td>
                     {CATEGORY_COLUMNS.map((column) => (
                       <td
                         key={column.key}
-                        className={`px-2 py-2 text-right ${
-                          column.key === sortKey
-                            ? 'font-semibold text-foreground'
-                            : 'text-foreground'
-                        }`}
+                        className={cn(
+                          tableStyles.td,
+                          tableStyles.number,
+                          'px-2 py-2 text-foreground',
+                          column.key === sortKey && 'font-semibold'
+                        )}
                       >
                         {formatAverage(perGame(player, column.key))}
                       </td>

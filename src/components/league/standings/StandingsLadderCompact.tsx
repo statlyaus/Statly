@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { Fragment } from 'react';
 
 import { TeamMark } from '@/components/scores/MatchupScore';
+import { tableStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 
 import { FinalsChance, FinalsDivider, FormChips, Movement } from './StandingsBits';
 import { formatRecord, type StandingsData } from './standingsFormat';
@@ -22,31 +24,38 @@ export function StandingsLadderCompact({
   const columnCount = hasOdds ? 5 : 4;
   return (
     <div>
-      <table className="w-full table-fixed text-sm">
+      <table className={cn(tableStyles.table, 'table-fixed')}>
         <caption className="sr-only">League ladder</caption>
         <thead>
-          <tr className="border-b border-border text-xs text-muted-foreground">
+          <tr className={tableStyles.headRow}>
             <th
               scope="col"
-              className="w-[3.75rem] py-2 pl-3 text-left font-semibold sm:w-[4.5rem] sm:pl-4"
+              className={cn(tableStyles.th, 'w-[3.75rem] p-0 py-2 pl-3 sm:w-[4.5rem] sm:pl-4')}
             >
               #
             </th>
-            <th scope="col" className="py-2 text-left font-semibold">
+            <th scope="col" className={cn(tableStyles.th, 'p-0 py-2')}>
               Team
             </th>
-            <th scope="col" className="w-12 px-1 py-2 text-right font-semibold sm:w-16 sm:px-2">
+            <th
+              scope="col"
+              className={cn(tableStyles.th, tableStyles.number, 'w-12 px-1 py-2 sm:w-16 sm:px-2')}
+            >
               <abbr title="Wins, losses, draws" className="no-underline">
                 W–L–D
               </abbr>
             </th>
-            <th scope="col" className="hidden w-36 px-3 py-2 text-left font-semibold sm:table-cell">
+            <th scope="col" className={cn(tableStyles.th, 'hidden w-36 px-3 py-2 sm:table-cell')}>
               Last 5
             </th>
             {hasOdds ? (
               <th
                 scope="col"
-                className="w-[4.5rem] py-2 pl-2 pr-3 text-right font-semibold sm:w-24 sm:pr-4"
+                className={cn(
+                  tableStyles.th,
+                  tableStyles.number,
+                  'w-[4.5rem] py-2 pl-2 pr-3 sm:w-24 sm:pr-4'
+                )}
               >
                 Finals
               </th>
@@ -60,9 +69,9 @@ export function StandingsLadderCompact({
               <Fragment key={team.memberId}>
                 <tr
                   aria-label={`${team.rank}. ${team.teamName}${isYou ? ' (your team)' : ''}`}
-                  className={`h-12 border-b border-border ${isYou ? 'bg-accent' : ''}`}
+                  className={cn(tableStyles.row, 'h-12', isYou && 'bg-accent')}
                 >
-                  <td className="pl-3 sm:pl-4">
+                  <td className={cn(tableStyles.td, 'p-0 pl-3 sm:pl-4')}>
                     <span className="flex items-center gap-1.5">
                       <span className="w-5 text-right font-sans text-base font-bold tabular-nums text-foreground">
                         {team.rank}
@@ -70,7 +79,10 @@ export function StandingsLadderCompact({
                       <Movement value={team.movement} />
                     </span>
                   </td>
-                  <th scope="row" className="min-w-0 py-1.5 text-left font-normal">
+                  <th
+                    scope="row"
+                    className={cn(tableStyles.td, 'min-w-0 p-0 py-1.5 text-left font-normal')}
+                  >
                     <span className="flex min-w-0 items-center gap-2 sm:gap-2.5">
                       <TeamMark teamName={team.teamName} logoUrl={team.teamLogoUrl} size="sm" />
                       <Link
@@ -86,14 +98,22 @@ export function StandingsLadderCompact({
                       ) : null}
                     </span>
                   </th>
-                  <td className="whitespace-nowrap px-1 text-right font-semibold tabular-nums text-foreground sm:px-2">
+                  <td
+                    className={cn(
+                      tableStyles.td,
+                      tableStyles.number,
+                      'whitespace-nowrap px-1 py-0 font-semibold text-foreground sm:px-2'
+                    )}
+                  >
                     {formatRecord(team.wins, team.losses, team.draws)}
                   </td>
-                  <td className="hidden px-3 sm:table-cell">
+                  <td className={cn(tableStyles.td, 'hidden px-3 py-0 sm:table-cell')}>
                     <FormChips form={team.form} />
                   </td>
                   {hasOdds ? (
-                    <td className="pl-2 pr-3 sm:pr-4">
+                    <td
+                      className={cn(tableStyles.td, tableStyles.number, 'py-0 pl-2 pr-3 sm:pr-4')}
+                    >
                       <FinalsChance finals={team.finals} />
                     </td>
                   ) : null}
@@ -102,12 +122,12 @@ export function StandingsLadderCompact({
                 team.rank === data.finalsTeams &&
                 team.rank < data.teams.length ? (
                   <>
-                    <tr aria-hidden="true" className="border-b border-border sm:hidden">
+                    <tr aria-hidden="true" className={cn(tableStyles.row, 'sm:hidden')}>
                       <td colSpan={columnCount - 1} className="p-0">
                         <FinalsDivider className="h-8 px-3" />
                       </td>
                     </tr>
-                    <tr aria-hidden="true" className="hidden border-b border-border sm:table-row">
+                    <tr aria-hidden="true" className={cn(tableStyles.row, 'hidden sm:table-row')}>
                       <td colSpan={columnCount} className="p-0">
                         <FinalsDivider className="h-8 px-4" />
                       </td>
