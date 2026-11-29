@@ -44,6 +44,22 @@ test.describe('trade list with a preview at 1280px', () => {
   });
 });
 
+test.describe('trade list rows on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('shows everything each club got, wrapping instead of cutting it off', async ({ page }) => {
+    await page.goto('/afl/trades?year=all');
+    const got = page.locator(`${rows} > span:last-child`);
+    expect(await got.count(), 'the sample bundle lists trades').toBeGreaterThan(0);
+    const cut = await got.evaluateAll((spans) =>
+      spans
+        .filter((span) => span.scrollWidth > span.clientWidth)
+        .map((span) => span.textContent?.trim() ?? '')
+    );
+    expect(cut, 'rows whose "got" line is cut off').toEqual([]);
+  });
+});
+
 test.describe('trade list on a short laptop screen', () => {
   test.use({ viewport: { width: 1280, height: 400 } });
 
