@@ -181,14 +181,14 @@ function WatchlistRowActions({
             if (row.draftablePlayer) void onAddToQueue(row.draftablePlayer);
           }}
           disabled={!canActOnPlayer || row.isQueued || isQueueMutationPending}
-          className={buttonStyles()}
+          className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 gap-1 px-3 text-xs')}
           aria-label={
             row.isQueued
               ? `${row.player.name} is already in your draft queue`
               : `Add ${row.player.name} to draft queue`
           }
         >
-          <ListPlus className="size-5" aria-hidden="true" />
+          <ListPlus className="size-4" aria-hidden="true" />
           {row.isQueued ? 'Queued' : 'Queue'}
         </button>
       )}
@@ -206,7 +206,10 @@ function WatchlistRowActions({
           }
         }}
         disabled={draftDisabled}
-        className={buttonStyles({ variant: 'primary' })}
+        className={cn(
+          buttonStyles({ variant: 'primary', size: 'sm' }),
+          'min-h-11 gap-1 px-3 text-xs'
+        )}
         aria-label={
           isArmed
             ? `Confirm pick: ${row.player.name}`
@@ -215,7 +218,7 @@ function WatchlistRowActions({
               : `Cannot draft ${row.player.name} until you are on the clock`
         }
       >
-        <Zap className="size-5" aria-hidden="true" />
+        <Zap className="size-4" aria-hidden="true" />
         {isArmed ? 'Confirm' : 'Draft'}
       </button>
 
@@ -223,10 +226,10 @@ function WatchlistRowActions({
         <button
           type="button"
           onClick={() => onArm(null)}
-          className={buttonStyles()}
+          className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 gap-1 px-3 text-xs')}
           aria-label={`Cancel pick: ${row.player.name}`}
         >
-          <X className="size-5" aria-hidden="true" />
+          <X className="size-4" aria-hidden="true" />
           Cancel
         </button>
       ) : null}

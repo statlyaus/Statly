@@ -292,7 +292,7 @@ export default function DraftQueue({
                     type="button"
                     onClick={() => handleAddToQueue(player)}
                     disabled={controlsDisabled}
-                    className={buttonStyles({ className: 'shrink-0' })}
+                    className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 shrink-0 px-3 text-xs')}
                   >
                     Add
                   </button>
