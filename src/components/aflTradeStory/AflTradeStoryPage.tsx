@@ -133,7 +133,7 @@ export function AflTradeStoryPage({ model }: { model: AflTradePageModel }) {
               player&apos;s from his PAV before it, a pick&apos;s from its slot.
             </p>
           ) : null}
-          <p>Players still at their club: values will move. Club colours only, no club marks.</p>
+          <p>Clubs appear in their colours; Statly does not use club logos.</p>
         </footer>
       </Shell>
     </div>

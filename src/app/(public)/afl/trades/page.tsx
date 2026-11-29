@@ -16,7 +16,7 @@ export const dynamic = 'force-dynamic';
 const metadata: Metadata = {
   title: 'AFL trades, valued | Statly',
   description:
-    'Every AFL trade Statly has graded: what each club gave and got, valued by what the players went on to do.',
+    'Every AFL trade since 2019: what each club gave and got, valued by what the players went on to do.',
 };
 
 /** While the pages are off, the "not available" answer is not for search engines to index. */

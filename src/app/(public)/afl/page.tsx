@@ -11,7 +11,7 @@ const products = [
     href: '/afl/trades',
     title: 'Trades',
     description:
-      'Every trade Statly has graded, valued by what the players and picks went on to do for the club that got them.',
+      'Every AFL trade since 2019, valued by what the players and picks went on to do for the club that got them.',
   },
   // The "Draft record" card (/draft) is hidden while no reviewed factual release is active: its pages
   // are empty. It returns when one is published (runbook, "Publishing the draft record").

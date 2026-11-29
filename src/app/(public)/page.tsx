@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   title: 'Statly | AFL trades, valued',
   description:
-    'Every AFL trade Statly has graded: what each club gave and got, valued by what the players and picks went on to do.',
+    'Every AFL trade since 2019: what each club gave and got, valued by what the players and picks went on to do.',
 };
 
 // "The draft and trade record" section (Trade archive, Draft history, Club histories under /draft) is
