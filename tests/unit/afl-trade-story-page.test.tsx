@@ -290,6 +290,19 @@ describe('private trade page: the headline', () => {
     render(<AflTradeStoryPage model={atDraft} />);
     expect(screen.getByText(/value lines at the 2026 draft:/u)).toBeInTheDocument();
   });
+
+  it('explains PAV once on the public page, under the trade tree', () => {
+    const cameron = model(TRADE.cameron);
+    const forPublic: AflTradePageModel = {
+      ...cameron,
+      source: { ...cameron.source, audience: 'public' },
+    };
+    const { container } = render(<AflTradeStoryPage model={forPublic} />);
+    const text = textOf(container);
+    expect(text.match(/what each player has given the club/gu)).toHaveLength(1);
+    expect(text).toContain('A pick whose draft is to come is valued at its slot.');
+    expect(text).toContain('A pick used to match a bid is worth its share of the player.');
+  });
 });
 
 describe('private trade page: values not in yet', () => {

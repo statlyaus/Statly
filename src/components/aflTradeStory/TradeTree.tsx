@@ -810,9 +810,10 @@ export function TradeTree({ story, compact = false }: { story: AflTradeStory; co
       </ol>
       {compact ? null : (
         <p className="tt-foot">
-          PAV to {checkpointText(story.checkpoint)}: what each player has given the club that
-          drafted or traded for him, plus what an open stint is expected to add. Picks are named as
-          traded; the number drafted at can differ.
+          PAV (Player Approximate Value) to {checkpointText(story.checkpoint)}: what each player has
+          given the club that drafted or traded for him, plus what an open stint is expected to add.
+          A pick whose draft is to come is valued at its slot. Picks are named as traded; the number
+          drafted at can differ.
         </p>
       )}
     </section>

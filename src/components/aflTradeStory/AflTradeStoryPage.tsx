@@ -96,12 +96,15 @@ export function AflTradeStoryPage({ model }: { model: AflTradePageModel }) {
               </li>
             ))}
           </ul>
-          <p className="mt-3 max-w-[68ch] text-muted-foreground">
-            Values are PAV (Player Approximate Value) value lines at{' '}
-            {checkpointText(story.checkpoint)}: what each player has given the club that drafted or
-            traded for him, plus what a stint still open is expected to add. A pick whose draft is
-            to come is valued at its slot.
-          </p>
+          {/* The public page explains PAV once, under the trade tree above. */}
+          {audience === 'public' ? null : (
+            <p className="mt-3 max-w-[68ch] text-muted-foreground">
+              Values are PAV (Player Approximate Value) value lines at{' '}
+              {checkpointText(story.checkpoint)}: what each player has given the club that drafted
+              or traded for him, plus what a stint still open is expected to add. A pick whose draft
+              is to come is valued at its slot.
+            </p>
+          )}
         </header>
 
         <div className="mt-6">
@@ -117,11 +120,7 @@ export function AflTradeStoryPage({ model }: { model: AflTradePageModel }) {
         )}
 
         <footer className="mt-10 max-w-[80ch] space-y-1 ts-small text-muted-foreground">
-          <p>
-            PAV (Player Approximate Value): what each player has given the club that drafted or
-            traded for him to {throughSeason}, plus what an open stint is expected to add. A pick
-            used to match a bid is worth its share of the player.
-          </p>
+          <p>A pick used to match a bid is worth its share of the player.</p>
           {pendingNow ? (
             <p>* Totals leave out values not in yet, so they will move.</p>
           ) : pendingAtTrade ? (
