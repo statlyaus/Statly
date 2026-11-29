@@ -605,7 +605,7 @@ function PlayerPool({ k, d }: { k: Pool; d: DawsonSeason }) {
                 </td>
               </tr>
             ))}
-            <tr className={cn(tableStyles.row, 'border-t-2 border-foreground font-semibold')}>
+            <tr className={cn(tableStyles.row, 'border-t-2 border-t-foreground font-semibold')}>
               <td className={tableStyles.compactTd}>His score</td>
               <td className={tableStyles.compactTd} />
               <td className={tableStyles.compactTd} />
@@ -802,58 +802,64 @@ function ExpectedView() {
   const shown = roundToTotal([...e.seasons.map((s) => s.expected), e.later.expected], e.total);
   return (
     <div className="grid gap-3">
-      <table className={cn(tableStyles.compactTable, 'text-[13px]')}>
-        <thead>
-          <tr className={tableStyles.headRow}>
-            <th scope="col" className={tableStyles.compactTh}>
-              Season
-            </th>
-            <th scope="col" className={cn(tableStyles.compactTh, tableStyles.number)}>
-              Chance still there
-            </th>
-            <th scope="col" className={cn(tableStyles.compactTh, tableStyles.number)}>
-              Games
-            </th>
-            <th scope="col" className={cn(tableStyles.compactTh, tableStyles.number)}>
-              PAV a game
-            </th>
-            <th scope="col" className={cn(tableStyles.compactTh, tableStyles.number)}>
-              Expected PAV
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {e.seasons.map((s, i) => (
-            <tr key={s.label} className={tableStyles.row}>
-              <td className={tableStyles.compactTd}>{s.label}</td>
-              <td className={cn(tableStyles.compactTd, tableStyles.number)}>{pct(s.stillThere)}</td>
-              <td className={cn(tableStyles.compactTd, tableStyles.number)}>× {f1(s.games)}</td>
-              <td className={cn(tableStyles.compactTd, tableStyles.number)}>
-                × {f2(s.pavPerGame)}
-              </td>
-              <td className={cn(tableStyles.compactTd, tableStyles.number)}>{f2(shown[i] ?? 0)}</td>
+      <div className="overflow-x-auto">
+        <table className={cn(tableStyles.compactTable, 'text-[13px]')}>
+          <thead>
+            <tr className={tableStyles.headRow}>
+              <th scope="col" className={tableStyles.compactTh}>
+                Season
+              </th>
+              <th scope="col" className={cn(tableStyles.compactTh, tableStyles.number)}>
+                Chance still there
+              </th>
+              <th scope="col" className={cn(tableStyles.compactTh, tableStyles.number)}>
+                Games
+              </th>
+              <th scope="col" className={cn(tableStyles.compactTh, tableStyles.number)}>
+                PAV a game
+              </th>
+              <th scope="col" className={cn(tableStyles.compactTh, tableStyles.number)}>
+                Expected PAV
+              </th>
             </tr>
-          ))}
-          <tr className={tableStyles.row}>
-            <td className={tableStyles.compactTd}>{e.later.label}</td>
-            <td
-              className={cn(tableStyles.compactTd, tableStyles.number, 'text-muted-foreground')}
-              colSpan={3}
-            >
-              smaller each year
-            </td>
-            <td className={cn(tableStyles.compactTd, tableStyles.number)}>
-              {f2(shown[shown.length - 1] ?? 0)}
-            </td>
-          </tr>
-          <tr className={cn(tableStyles.row, 'border-t-2 border-foreground font-semibold')}>
-            <td className={tableStyles.compactTd} colSpan={4}>
-              Expected still to come, end of 2026
-            </td>
-            <td className={cn(tableStyles.compactTd, tableStyles.number)}>{f2(e.total)}</td>
-          </tr>
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {e.seasons.map((s, i) => (
+              <tr key={s.label} className={tableStyles.row}>
+                <td className={tableStyles.compactTd}>{s.label}</td>
+                <td className={cn(tableStyles.compactTd, tableStyles.number)}>
+                  {pct(s.stillThere)}
+                </td>
+                <td className={cn(tableStyles.compactTd, tableStyles.number)}>× {f1(s.games)}</td>
+                <td className={cn(tableStyles.compactTd, tableStyles.number)}>
+                  × {f2(s.pavPerGame)}
+                </td>
+                <td className={cn(tableStyles.compactTd, tableStyles.number)}>
+                  {f2(shown[i] ?? 0)}
+                </td>
+              </tr>
+            ))}
+            <tr className={tableStyles.row}>
+              <td className={tableStyles.compactTd}>{e.later.label}</td>
+              <td
+                className={cn(tableStyles.compactTd, tableStyles.number, 'text-muted-foreground')}
+                colSpan={3}
+              >
+                smaller each year
+              </td>
+              <td className={cn(tableStyles.compactTd, tableStyles.number)}>
+                {f2(shown[shown.length - 1] ?? 0)}
+              </td>
+            </tr>
+            <tr className={cn(tableStyles.row, 'border-t-2 border-t-foreground font-semibold')}>
+              <td className={tableStyles.compactTd} colSpan={4}>
+                Expected still to come, end of 2026
+              </td>
+              <td className={cn(tableStyles.compactTd, tableStyles.number)}>{f2(e.total)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <p className="text-[14px] text-muted-foreground">
         That&apos;s about {f1(e.expectedSeasons)} more seasons and {f0(e.expectedGames)} more games
         at Adelaide, on average. Figures are rounded to two decimals so they add up.
