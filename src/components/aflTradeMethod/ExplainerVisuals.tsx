@@ -1,5 +1,8 @@
 import { useId } from 'react';
 
+import { tableStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
+
 import { DAWSON_SEASONS, DAWSON_TRADE, type DawsonSeason, type Pool } from './dawsonExample';
 import {
   f0,
@@ -563,8 +566,6 @@ function sheet(k: Pool, d: DawsonSeason): Row[] {
   ];
 }
 
-const th = 'pb-2 font-semibold';
-
 function PlayerPool({ k, d }: { k: Pool; d: DawsonSeason }) {
   const w = d.dawson;
   const name = POOL_NAME[k].toLowerCase();
@@ -573,19 +574,19 @@ function PlayerPool({ k, d }: { k: Pool; d: DawsonSeason }) {
   return (
     <div className="grid gap-3">
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-[13px]">
+        <table className={cn(tableStyles.compactTable, 'text-[13px]')}>
           <thead>
-            <tr className="font-display text-[11px] text-muted-foreground">
-              <th scope="col" className={`${th} text-left`}>
+            <tr className={tableStyles.headRow}>
+              <th scope="col" className={tableStyles.compactTh}>
                 Stat
               </th>
-              <th scope="col" className={`${th} text-right`}>
+              <th scope="col" className={cn(tableStyles.compactTh, tableStyles.number)}>
                 He had
               </th>
-              <th scope="col" className={`${th} text-right`}>
+              <th scope="col" className={cn(tableStyles.compactTh, tableStyles.number)}>
                 Worth each
               </th>
-              <th scope="col" className={`${th} text-right`}>
+              <th scope="col" className={cn(tableStyles.compactTh, tableStyles.number)}>
                 Score
               </th>
             </tr>
@@ -594,25 +595,31 @@ function PlayerPool({ k, d }: { k: Pool; d: DawsonSeason }) {
             {sheet(k, d).map((row) => (
               <tr
                 key={row.stat}
-                className={`border-t border-muted ${row.count === 0 ? 'text-muted-foreground' : ''}`}
+                className={cn(tableStyles.row, row.count === 0 && 'text-muted-foreground')}
               >
-                <td className="py-1.5">{row.stat}</td>
-                <td className="py-1.5 text-right">{f0(row.count)}</td>
-                <td className="py-1.5 text-right">× {row.label}</td>
-                <td className="py-1.5 text-right">{f1(row.count * row.weight)}</td>
+                <td className={tableStyles.compactTd}>{row.stat}</td>
+                <td className={cn(tableStyles.compactTd, tableStyles.number)}>{f0(row.count)}</td>
+                <td className={cn(tableStyles.compactTd, tableStyles.number)}>× {row.label}</td>
+                <td className={cn(tableStyles.compactTd, tableStyles.number)}>
+                  {f1(row.count * row.weight)}
+                </td>
               </tr>
             ))}
-            <tr className="border-t-2 border-foreground font-semibold">
-              <td className="py-1.5">His score</td>
-              <td />
-              <td />
-              <td className="py-1.5 text-right">{f1(w.score[k])}</td>
+            <tr className={cn(tableStyles.row, 'border-t-2 border-foreground font-semibold')}>
+              <td className={tableStyles.compactTd}>His score</td>
+              <td className={tableStyles.compactTd} />
+              <td className={tableStyles.compactTd} />
+              <td className={cn(tableStyles.compactTd, tableStyles.number)}>{f1(w.score[k])}</td>
             </tr>
-            <tr className="border-t border-muted">
-              <td className="py-1.5">Every Adelaide player&apos;s score added together</td>
-              <td />
-              <td />
-              <td className="py-1.5 text-right">{f1(w.clubScore[k])}</td>
+            <tr className={tableStyles.row}>
+              <td className={tableStyles.compactTd}>
+                Every Adelaide player&apos;s score added together
+              </td>
+              <td className={tableStyles.compactTd} />
+              <td className={tableStyles.compactTd} />
+              <td className={cn(tableStyles.compactTd, tableStyles.number)}>
+                {f1(w.clubScore[k])}
+              </td>
             </tr>
           </tbody>
         </table>
@@ -795,48 +802,55 @@ function ExpectedView() {
   const shown = roundToTotal([...e.seasons.map((s) => s.expected), e.later.expected], e.total);
   return (
     <div className="grid gap-3">
-      <table className="w-full border-collapse text-[13px]">
+      <table className={cn(tableStyles.compactTable, 'text-[13px]')}>
         <thead>
-          <tr className="font-display text-[11px] text-muted-foreground">
-            <th scope="col" className={`${th} text-left`}>
+          <tr className={tableStyles.headRow}>
+            <th scope="col" className={tableStyles.compactTh}>
               Season
             </th>
-            <th scope="col" className={`${th} text-right`}>
+            <th scope="col" className={cn(tableStyles.compactTh, tableStyles.number)}>
               Chance still there
             </th>
-            <th scope="col" className={`${th} text-right`}>
+            <th scope="col" className={cn(tableStyles.compactTh, tableStyles.number)}>
               Games
             </th>
-            <th scope="col" className={`${th} text-right`}>
+            <th scope="col" className={cn(tableStyles.compactTh, tableStyles.number)}>
               PAV a game
             </th>
-            <th scope="col" className={`${th} text-right`}>
+            <th scope="col" className={cn(tableStyles.compactTh, tableStyles.number)}>
               Expected PAV
             </th>
           </tr>
         </thead>
         <tbody>
           {e.seasons.map((s, i) => (
-            <tr key={s.label} className="border-t border-muted">
-              <td className="py-1.5">{s.label}</td>
-              <td className="py-1.5 text-right">{pct(s.stillThere)}</td>
-              <td className="py-1.5 text-right">× {f1(s.games)}</td>
-              <td className="py-1.5 text-right">× {f2(s.pavPerGame)}</td>
-              <td className="py-1.5 text-right">{f2(shown[i] ?? 0)}</td>
+            <tr key={s.label} className={tableStyles.row}>
+              <td className={tableStyles.compactTd}>{s.label}</td>
+              <td className={cn(tableStyles.compactTd, tableStyles.number)}>{pct(s.stillThere)}</td>
+              <td className={cn(tableStyles.compactTd, tableStyles.number)}>× {f1(s.games)}</td>
+              <td className={cn(tableStyles.compactTd, tableStyles.number)}>
+                × {f2(s.pavPerGame)}
+              </td>
+              <td className={cn(tableStyles.compactTd, tableStyles.number)}>{f2(shown[i] ?? 0)}</td>
             </tr>
           ))}
-          <tr className="border-t border-muted">
-            <td className="py-1.5">{e.later.label}</td>
-            <td className="py-1.5 text-right text-muted-foreground" colSpan={3}>
+          <tr className={tableStyles.row}>
+            <td className={tableStyles.compactTd}>{e.later.label}</td>
+            <td
+              className={cn(tableStyles.compactTd, tableStyles.number, 'text-muted-foreground')}
+              colSpan={3}
+            >
               smaller each year
             </td>
-            <td className="py-1.5 text-right">{f2(shown[shown.length - 1] ?? 0)}</td>
+            <td className={cn(tableStyles.compactTd, tableStyles.number)}>
+              {f2(shown[shown.length - 1] ?? 0)}
+            </td>
           </tr>
-          <tr className="border-t-2 border-foreground font-semibold">
-            <td className="py-1.5" colSpan={4}>
+          <tr className={cn(tableStyles.row, 'border-t-2 border-foreground font-semibold')}>
+            <td className={tableStyles.compactTd} colSpan={4}>
               Expected still to come, end of 2026
             </td>
-            <td className="py-1.5 text-right">{f2(e.total)}</td>
+            <td className={cn(tableStyles.compactTd, tableStyles.number)}>{f2(e.total)}</td>
           </tr>
         </tbody>
       </table>

@@ -3,6 +3,8 @@ import type {
   AflTradeStoryValue,
 } from '@/server/aflTradeIntelligence/valuation/realizedTradeStory';
 
+import { tableStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import {
   bidPriceText,
   formatPav,
@@ -102,19 +104,19 @@ function ShareTable({ label, share }: { label: string; share: AflTradePageBidSha
   const { match, nomineeName } = bid;
   const { price, short } = pricingOf(match);
   return (
-    <table className="mt-3 w-full ts-body">
+    <table className={cn(tableStyles.compactTable, 'mt-3 ts-body')}>
       <caption className="sr-only">
         Points each pick covered of the price, and its share of {nomineeName}
       </caption>
       <thead>
-        <tr className="text-left ts-small text-muted-foreground">
-          <th scope="col" className="py-1 font-medium">
+        <tr className={tableStyles.headRow}>
+          <th scope="col" className={tableStyles.compactTh}>
             Pick
           </th>
-          <th scope="col" className="py-1 pl-4 text-right font-medium">
+          <th scope="col" className={cn(tableStyles.compactTh, tableStyles.number)}>
             Points covered
           </th>
-          <th scope="col" className="py-1 pl-4 text-right font-medium">
+          <th scope="col" className={cn(tableStyles.compactTh, tableStyles.number)}>
             Share
           </th>
         </tr>
@@ -123,30 +125,30 @@ function ShareTable({ label, share }: { label: string; share: AflTradePageBidSha
         {match.spentPicks.map((pick, index) => (
           <tr
             key={pick.nativePickId}
-            className={`border-t border-border ${index === spentIndex ? 'font-semibold' : ''}`}
+            className={cn(tableStyles.row, index === spentIndex && 'font-semibold')}
             aria-current={index === spentIndex ? 'true' : undefined}
           >
-            <th scope="row" className="py-1.5 pr-2 text-left font-[inherit]">
+            <th scope="row" className={cn(tableStyles.compactTd, 'font-[inherit]')}>
               {index === spentIndex ? ownRowLabel(label, pick) : pick.label}
               {pick.use === 'partial' ? ' · part used' : ''}
             </th>
-            <td className="whitespace-nowrap py-1.5 pl-4 text-right tabular-nums">
+            <td className={cn(tableStyles.compactTd, tableStyles.number, 'whitespace-nowrap')}>
               {pick.countedPoints === null ? '—' : formatPoints(pick.countedPoints)}
             </td>
-            <td className="whitespace-nowrap py-1.5 pl-4 text-right tabular-nums">
+            <td className={cn(tableStyles.compactTd, tableStyles.number, 'whitespace-nowrap')}>
               {pick.share === null ? '—' : formatPercent(pick.share)}
             </td>
           </tr>
         ))}
         {short !== null && price !== null ? (
-          <tr className="border-t border-border text-muted-foreground">
-            <th scope="row" className="py-1.5 pr-2 text-left font-[inherit]">
+          <tr className={cn(tableStyles.row, 'text-muted-foreground')}>
+            <th scope="row" className={cn(tableStyles.compactTd, 'font-[inherit]')}>
               Points short (off the {match.draftYear + 1} first-round pick)
             </th>
-            <td className="whitespace-nowrap py-1.5 pl-4 text-right tabular-nums">
+            <td className={cn(tableStyles.compactTd, tableStyles.number, 'whitespace-nowrap')}>
               {formatPoints(short)}
             </td>
-            <td className="whitespace-nowrap py-1.5 pl-4 text-right tabular-nums">
+            <td className={cn(tableStyles.compactTd, tableStyles.number, 'whitespace-nowrap')}>
               {formatPercent(short / price)}
             </td>
           </tr>

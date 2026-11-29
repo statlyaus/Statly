@@ -10,6 +10,11 @@ const publicTables = [
   'src/components/draft/DraftClubTradeHistory.tsx',
   'src/components/draft/DraftClubsDirectory.tsx',
   'src/components/draft/DraftTradeDetail.tsx',
+  // The trades site's compact tables (ticket 14a, chart slice) use the compact recipe.
+  'src/components/aflGeneralManagers/GeneralManagersTable.tsx',
+  'src/components/aflTradeMethod/ExplainerVisuals.tsx',
+  'src/components/aflTradeStory/BidMatchShareCard.tsx',
+  'src/components/aflTradeStory/TradeValueLine.tsx',
 ];
 
 describe('public tables', () => {
@@ -18,7 +23,7 @@ describe('public tables', () => {
     const tables = source.match(/<table\b[^>]*>/gu) ?? [];
 
     expect(tables.length).toBeGreaterThan(0);
-    for (const table of tables) expect(table).toContain('tableStyles.table');
+    for (const table of tables) expect(table).toMatch(/tableStyles\.(?:compactT|t)able/u);
     expect(source).not.toMatch(/\[&_t[hd]\]/u);
     // Every header and cell takes its classes from the recipe; nothing centred, no stripes.
     for (const cell of source.match(/<t[hd]\b[^>]*>/gu) ?? [])
