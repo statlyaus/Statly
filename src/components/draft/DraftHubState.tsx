@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 
+import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { getTeamLogo } from '@/lib/teamLogos';
 
@@ -12,16 +13,6 @@ type DraftHubStateProps = {
   description: string;
   actionHref?: string;
   actionLabel?: string;
-};
-
-const variantLabel: Record<DraftHubStateVariant, string> = {
-  empty: 'No data',
-  error: 'Load issue',
-};
-
-const variantLabelClass: Record<DraftHubStateVariant, string> = {
-  empty: 'bg-muted text-muted-foreground ring-1 ring-border',
-  error: 'bg-destructive text-destructive-foreground',
 };
 
 type DraftTeamLogoProps = {
@@ -67,17 +58,33 @@ export function DraftHubState({
   actionHref,
   actionLabel,
 }: DraftHubStateProps) {
+  if (variant === 'empty') {
+    return (
+      <EmptyState
+        title={title}
+        headingLevel={2}
+        message={description}
+        action={
+          actionHref && actionLabel ? (
+            <Link href={actionHref} className={buttonStyles({ variant: 'primary' })}>
+              {actionLabel}
+            </Link>
+          ) : undefined
+        }
+        className="border border-border bg-card"
+      />
+    );
+  }
+
   return (
     <section
-      role={variant === 'error' ? 'alert' : 'status'}
+      role="alert"
       className="border border-border bg-card p-8 text-card-foreground"
-      aria-live={variant === 'error' ? 'assertive' : 'polite'}
+      aria-live="assertive"
     >
       <div className="mx-auto flex max-w-2xl flex-col items-center text-center">
-        <span
-          className={`inline-flex px-3 py-1 text-xs font-semibold ${variantLabelClass[variant]}`}
-        >
-          {variantLabel[variant]}
+        <span className="inline-flex px-3 py-1 text-xs font-semibold bg-destructive text-destructive-foreground">
+          Load issue
         </span>
         <h2 className="mt-4 text-2xl font-semibold tracking-tight text-card-foreground">{title}</h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground md:text-base">{description}</p>

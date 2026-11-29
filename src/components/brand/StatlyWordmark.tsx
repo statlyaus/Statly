@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useId, type CSSProperties } from 'react';
 
 /**
  * The Statly wordmark, copied from the approved design system (`ds2/a-core.html`, owner 2026-11-20):
@@ -59,6 +59,8 @@ export function SherrinMark({
   /** Fill the ball with the page ground under the outline (the board's white `sherrin-solid`), for light grounds. */
   solid?: boolean;
 }) {
+  // One filter id per drawing, so a hidden copy (a `md:hidden` twin) never takes the others' filter.
+  const filterId = `statly-sherrin-rough-${useId().replace(/[^\w-]/gu, '')}`;
   return (
     <svg
       viewBox="0 0 120 80"
@@ -68,13 +70,13 @@ export function SherrinMark({
       style={style}
     >
       <defs>
-        <filter id="statly-sherrin-rough">
+        <filter id={filterId}>
           <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" />
           <feDisplacementMap in="SourceGraphic" scale="3.2" />
         </filter>
       </defs>
       <g
-        filter="url(#statly-sherrin-rough)"
+        filter={`url(#${filterId})`}
         fill="none"
         stroke="currentColor"
         strokeLinecap="round"

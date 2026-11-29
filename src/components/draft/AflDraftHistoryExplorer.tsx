@@ -6,6 +6,7 @@ import type {
   AflDraftHistoryYearResponse,
 } from '@/server/aflTradeIntelligence/outcomes/draftHistoryReadService';
 
+import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles, chipStyles, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
@@ -294,11 +295,13 @@ export function AflDraftHistoryExplorer({ response, query, filterNotice = null }
           </div>
 
           {response.selections.length === 0 ? (
-            <div role="status" className={`${draftHubSubtlePanelClass} p-6`}>
-              <h3 className="font-semibold text-foreground">No selections match these filters</h3>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Clear the filters or choose another released draft year.
-              </p>
+            <div role="status">
+              <EmptyState
+                title="No selections match these filters"
+                headingLevel={3}
+                message="Clear the filters or choose another released draft year."
+                className={draftHubSubtlePanelClass}
+              />
             </div>
           ) : (
             <>

@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Search } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
@@ -324,12 +325,12 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
           ) : null}
         </>
       ) : (
-        <section className="border border-border bg-background p-8 text-center">
-          <h2 className="text-lg font-semibold text-foreground">No players match those filters</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-            Clear the search field or choose all clubs to see every player.
-          </p>
-        </section>
+        <EmptyState
+          title="No players match those filters"
+          headingLevel={2}
+          message="Clear the search field or choose all clubs to see every player."
+          className="border border-border bg-card"
+        />
       )}
     </div>
   );

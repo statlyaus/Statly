@@ -4,6 +4,7 @@ import { useDeferredValue, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
 
 import { DraftTeamLogo } from '@/components/draft/DraftHubState';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { draftHubHeroShellClass, draftHubSkyPillClass } from '@/components/draft/draftHubChrome';
 import type { DraftClubTradeRefRow } from '@/lib/draftTrades/contracts';
 import { filterClubTradeRefs } from '@/lib/draftTrades/clubTradeRefSearch';
@@ -289,9 +290,10 @@ export function DraftClubTradeHistory({
         </div>
 
         {filtered.length === 0 && refs.length > 0 ? (
-          <div className="border border-border bg-background py-14 text-center text-sm text-muted-foreground">
-            <p>No rows match your search.</p>
-          </div>
+          <EmptyState
+            message="No rows match your search."
+            className="border border-border bg-card"
+          />
         ) : (
           <div className={tableStyles.frame}>
             <table aria-describedby="statly-trade-grade-note" className={tableStyles.table}>

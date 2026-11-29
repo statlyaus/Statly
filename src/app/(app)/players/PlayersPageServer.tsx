@@ -6,6 +6,7 @@ import { unstable_cache } from 'next/cache';
 import type { JSX } from 'react';
 import Link from 'next/link';
 import { buttonStyles } from '@/components/ui/controlStyles';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 const cacheOptions = { revalidate: 300, tags: ['players', 'players:list'] };
 const getCachedSeasons = unstable_cache(() => listStatSeasons(), ['players:seasons'], cacheOptions);
@@ -67,29 +68,17 @@ export default async function PlayersPageServer({
 
   if (players.length === 0) {
     return (
-      <div className="mx-auto max-w-3xl px-6 py-12">
-        <section
-          aria-live="polite"
-          className="border border-border bg-card p-6 text-card-foreground"
-        >
-          <p className="text-sm font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-            Player Data
-          </p>
-          <h1 className="mt-3 text-2xl font-bold text-foreground">No players are available yet.</h1>
-          <p className="mt-3 text-sm leading-6 text-muted-foreground">
-            Player data loaded successfully, but no player records were returned. Check back after
-            the next data refresh or sign in for league-specific player tools.
-          </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link href="/players" className={buttonStyles({ variant: 'primary' })}>
-              Refresh
-            </Link>
-            <Link href="/dashboard" className={buttonStyles()}>
-              Open dashboard
-            </Link>
-          </div>
-        </section>
-      </div>
+      <EmptyState
+        title="No players are available yet."
+        headingLevel={1}
+        message="Player data loaded successfully, but no player records were returned. Check back after the next data refresh or sign in for league-specific player tools."
+        action={
+          <Link href="/players" className={buttonStyles({ variant: 'primary' })}>
+            Refresh
+          </Link>
+        }
+        className="mx-auto max-w-3xl"
+      />
     );
   }
 

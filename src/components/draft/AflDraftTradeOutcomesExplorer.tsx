@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { aflDraftTradeOutcomeAcquisitionKey } from '@/types/aflDraftTradeOutcomes';
 import type {
@@ -522,25 +523,29 @@ export function AflDraftTradeOutcomesExplorer({ response, query, filterNotice = 
           </div>
         </section>
       ) : isPublished ? (
-        <section
-          aria-labelledby="outcome-empty-heading"
-          className="rounded-xl border border-border bg-card p-6 text-card-foreground shadow-sm"
-        >
-          <h2 id="outcome-empty-heading" className="text-xl font-semibold text-foreground">
-            {response.consistency.freshness === 'withdrawn'
-              ? 'Outcome rows are unavailable'
-              : 'No acquisitions match these filters'}
-          </h2>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            {response.consistency.freshness === 'withdrawn'
-              ? 'This factual release has been withdrawn, so Statly is not serving any of its outcome rows.'
-              : 'Try clearing one or more filters. A recorded zero still counts as a result and is never hidden as missing data.'}
-          </p>
-          {response.consistency.freshness !== 'withdrawn' ? (
-            <Link href="/draft/outcomes" className={buttonStyles({ className: 'mt-4' })}>
-              Clear all filters
-            </Link>
-          ) : null}
+        <section aria-labelledby="outcome-empty-heading">
+          <EmptyState
+            title={
+              response.consistency.freshness === 'withdrawn'
+                ? 'Outcome rows are unavailable'
+                : 'No acquisitions match these filters'
+            }
+            headingLevel={2}
+            titleId="outcome-empty-heading"
+            message={
+              response.consistency.freshness === 'withdrawn'
+                ? 'This factual release has been withdrawn, so Statly is not serving any of its outcome rows.'
+                : 'Try clearing one or more filters. A recorded zero still counts as a result and is never hidden as missing data.'
+            }
+            action={
+              response.consistency.freshness !== 'withdrawn' ? (
+                <Link href="/draft/outcomes" className={buttonStyles()}>
+                  Clear all filters
+                </Link>
+              ) : undefined
+            }
+            className="border border-border bg-card"
+          />
         </section>
       ) : null}
     </div>
