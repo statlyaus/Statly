@@ -26,7 +26,8 @@ const underline = 'underline underline-offset-2';
 
 /**
  * One trade: the lead side (the chosen club, else the club ahead) against the others, the lead's
- * result and what it got. One line per trade, so a two-club margin is never shown twice.
+ * result and everything it got, wrapped rather than cut off. One row per trade, so a two-club margin
+ * is never shown twice.
  */
 function TradeRow({
   story,
@@ -63,7 +64,7 @@ function TradeRow({
                 {sides.lead.provisional ? '*' : ''}
               </b>
             </span>
-            <span className="truncate ts-small text-muted-foreground lg:group-aria-[current=true]:text-foreground">
+            <span className="ts-small text-pretty text-muted-foreground lg:group-aria-[current=true]:text-foreground">
               {sides.lead.clubName} got{' '}
               {sides.lead.received.length === 0 ? 'nothing' : sides.lead.received.join(', ')}
               {sides.lead.projected ? ', projected' : ''}
