@@ -44,6 +44,29 @@ test.describe('trade list with a preview at 1280px', () => {
   });
 });
 
+test.describe('trade list on a short laptop screen', () => {
+  test.use({ viewport: { width: 1280, height: 400 } });
+
+  test('ends the page at the footer while the list scrolls in its column', async ({ page }) => {
+    await page.goto('/afl/trades?year=all');
+    const list = page.locator('section[aria-labelledby="results-heading"]');
+    expect(
+      await list.evaluate((el) => el.scrollHeight > el.clientHeight),
+      'the list is taller than its column'
+    ).toBe(true);
+
+    // Hidden labels in the rows (sr-only, absolutely positioned) once escaped the column and
+    // stretched the page into a blank tail below the footer.
+    const { pageHeight, footerBottom } = await page.evaluate(() => ({
+      pageHeight: document.documentElement.scrollHeight,
+      footerBottom: Math.ceil(
+        (document.querySelector('footer')?.getBoundingClientRect().bottom ?? 0) + window.scrollY
+      ),
+    }));
+    expect(pageHeight).toBeLessThanOrEqual(footerBottom);
+  });
+});
+
 test.describe('trade list on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

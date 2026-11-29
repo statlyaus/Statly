@@ -117,7 +117,7 @@ export function TradesListPage({
 
       <section
         aria-labelledby="results-heading"
-        className={`bg-card lg:min-h-0 lg:overflow-y-auto lg:border-r lg:border-border ${previewing ? 'max-lg:hidden' : ''}`}
+        className={`relative bg-card lg:min-h-0 lg:overflow-y-auto lg:border-r lg:border-border ${previewing ? 'max-lg:hidden' : ''}`}
       >
         <div className="px-4 pt-4 pb-3">
           <h1 className="font-display ts-head font-extrabold tracking-tight">AFL trades, valued</h1>
@@ -180,7 +180,7 @@ export function TradesListPage({
 
       {preview ? (
         <div
-          className={`px-4 py-4 lg:min-h-0 lg:overflow-y-auto lg:px-6 ${previewing ? '' : 'max-lg:hidden'}`}
+          className={`relative px-4 py-4 lg:min-h-0 lg:overflow-y-auto lg:px-6 ${previewing ? '' : 'max-lg:hidden'}`}
         >
           {previewing ? (
             <Link
