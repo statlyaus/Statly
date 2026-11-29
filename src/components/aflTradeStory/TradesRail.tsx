@@ -64,8 +64,10 @@ export function TradesRail({
   const years = tradesListYears(stories);
   const clubs = tradesListClubs(stories);
   const perYear = yearCounts(stories, query.club);
-  const perClub = clubCounts(stories, query.year);
-  const at = { ...query, trade: null };
+  const perClub = clubCounts(stories, query.years ?? query.year);
+  // A rail link picks one year, or every year, in place of the several picked on the front page.
+  const at = { ...query, years: undefined, trade: null };
+  const allYears = query.year === null && query.years === undefined;
 
   return (
     <>
@@ -78,7 +80,7 @@ export function TradesRail({
           <ul>
             <RailLink
               href={tradesListHref({ ...at, year: null })}
-              active={query.year === null}
+              active={allYears}
               n={perYear.all}
             >
               All years
@@ -164,7 +166,14 @@ export function TradesRail({
       >
         <label className="grid gap-1">
           <span className={label}>Year</span>
-          <select name="year" defaultValue={query.year ?? 'all'} className={fieldStyles()}>
+          <select
+            name="year"
+            defaultValue={query.years?.join(',') ?? query.year ?? 'all'}
+            className={fieldStyles()}
+          >
+            {query.years ? (
+              <option value={query.years.join(',')}>{query.years.join(', ')}</option>
+            ) : null}
             <option value="all">All years ({perYear.all})</option>
             {years.map((year) => (
               <option key={year} value={year}>

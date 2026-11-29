@@ -52,7 +52,10 @@ export function generalManagersAt(
   const month = tradePeriodMonth(year);
   const canonical = getTeamName(club);
   const holders = tenures.filter(
-    (row) => getTeamName(row.club) === canonical && row.start <= month && (row.end === null || month <= row.end)
+    (row) =>
+      getTeamName(row.club) === canonical &&
+      row.start <= month &&
+      (row.end === null || month <= row.end)
   );
   const leaving = holders.filter(({ end }) => end === month);
   return leaving.length > 0 ? holders.filter(({ start }) => start !== month) : holders;

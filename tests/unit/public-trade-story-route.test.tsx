@@ -121,6 +121,16 @@ describe('public trade pages', () => {
     expect(railLink('All years')).toHaveAttribute('href', '/afl/trades?year=all');
   });
 
+  it('says when the address names a year, club, order or trade it does not have', async () => {
+    listStoriesMock.mockResolvedValue(available(list));
+    render(await listPage({ year: '1888', club: 'fitzroy' }));
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'We do not have year 1888 and club fitzroy, so the list leaves them out.'
+    );
+    render(await listPage({ year: 'all' }));
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+  });
+
   it('filters by club and year together, and offers that club’s chains', async () => {
     listStoriesMock.mockResolvedValue(available(list));
     const clubName = first.clubNames[0]!;

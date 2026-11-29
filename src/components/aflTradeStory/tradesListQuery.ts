@@ -2,15 +2,18 @@ import type { AflTradeStorySampleSummary } from '@/server/aflTradeIntelligence/d
 
 /**
  * The public trade list's filters and its previewed trade
- * (/afl/trades?year=2024&club=geelong&sort=biggest&trade=<id>). They live in the address so a list
+ * (/afl/trades?year=2024&club=geelong&sort=biggest&trade=<id>, or year=2024,2023 for several years,
+ * as the front page's ladder links them). They live in the address so a list
  * and the trade open beside it can be shared, bookmarked and read without scripts.
  */
 
 type TradesListSort = 'newest' | 'biggest';
 
 export interface TradesListQuery {
-  /** One trade year, or null for every year. */
+  /** One trade year, or null for every year (or for the several in `years`). */
   readonly year: number | null;
+  /** Two or more trade years, newest first, when several are picked together; `year` is then null. */
+  readonly years?: readonly number[];
   /** One club's slug, or null for every club. */
   readonly club: string | null;
   readonly sort: TradesListSort;
@@ -52,35 +55,80 @@ export function tradesListClubs(stories: readonly AflTradeStorySampleSummary[]):
 export const tradesListYears = (stories: readonly AflTradeStorySampleSummary[]) =>
   [...new Set(stories.map(({ year }) => year))].sort((left, right) => right - left);
 
+/** The year parameter's comma-separated parts, each known year once, and the parts it does not know. */
+function readYears(params: Readonly<Record<string, Param>>, known: readonly number[]) {
+  const parts = first(params.year)
+    .toLowerCase()
+    .split(',')
+    .map((part) => part.trim())
+    .filter((part) => part !== '' && part !== 'all');
+  const isKnown = (part: string) => known.includes(Number(part));
+  return {
+    all: first(params.year).toLowerCase() === 'all',
+    years: known.filter((year) => parts.some((part) => Number(part) === year)),
+    unknown: parts.filter((part) => !isKnown(part)),
+  };
+}
+
+const readClub = (params: Readonly<Record<string, Param>>) => first(params.club).toLowerCase();
+const SORTS: readonly string[] = ['newest', 'biggest'];
+
 /**
  * Reads the address. With no year named the list shows the latest year, or every year once a club is
  * chosen (a club's trades are few enough to read together). An unknown year, club, sort or trade is
- * ignored.
+ * left out; `tradesListUnrecognised` names them so the page can say so.
  */
 export function parseTradesListQuery(
   params: Readonly<Record<string, Param>>,
   stories: readonly AflTradeStorySampleSummary[]
 ): TradesListQuery {
-  const years = tradesListYears(stories);
-  const slug = first(params.club).toLowerCase();
-  const club = tradesListClubs(stories).some((known) => known.slug === slug) ? slug : null;
-  const named = first(params.year).toLowerCase();
-  const year =
-    named === 'all'
-      ? null
-      : years.includes(Number(named))
-        ? Number(named)
-        : club === null
-          ? (years[0] ?? null)
-          : null;
+  const known = tradesListYears(stories);
+  const slug = readClub(params);
+  const club = tradesListClubs(stories).some((clubOf) => clubOf.slug === slug) ? slug : null;
+  const named = readYears(params, known);
   const tradeId = first(params.trade);
   const trade = stories.some((story) => story.tradeId === tradeId) ? tradeId : null;
-  return { year, club, sort: first(params.sort) === 'biggest' ? 'biggest' : 'newest', trade };
+  const sort = first(params.sort) === 'biggest' ? 'biggest' : 'newest';
+  if (!named.all && named.years.length > 1)
+    return { year: null, years: named.years, club, sort, trade };
+  const year = named.all ? null : (named.years[0] ?? (club === null ? (known[0] ?? null) : null));
+  return { year, club, sort, trade };
+}
+
+/** Longer values are cut, so an address cannot fill the page. */
+const shown = (value: string) => (value.length > 40 ? `${value.slice(0, 40)}…` : value);
+
+/**
+ * What the address asked for that the list does not have, as "year 1999", "club fitzroy",
+ * "order worst" or "trade <id>", in that order. Empty when everything was recognised.
+ */
+export function tradesListUnrecognised(
+  params: Readonly<Record<string, Param>>,
+  stories: readonly AflTradeStorySampleSummary[]
+): string[] {
+  const unknown = readYears(params, tradesListYears(stories)).unknown.map(
+    (part) => `year ${shown(part)}`
+  );
+  const slug = readClub(params);
+  if (slug !== '' && !tradesListClubs(stories).some((club) => club.slug === slug))
+    unknown.push(`club ${shown(slug)}`);
+  const sort = first(params.sort);
+  if (sort !== '' && !SORTS.includes(sort)) unknown.push(`order ${shown(sort)}`);
+  const tradeId = first(params.trade);
+  if (tradeId !== '' && !stories.some((story) => story.tradeId === tradeId))
+    unknown.push(`trade ${shown(tradeId)}`);
+  return unknown;
 }
 
 /** The address of the list under a query, always naming the year so a link means what it shows. */
 export function tradesListHref(query: TradesListFilter): string {
-  const params = new URLSearchParams({ year: query.year === null ? 'all' : String(query.year) });
+  const year =
+    query.years !== undefined && query.years.length > 1
+      ? query.years.join(',')
+      : query.year === null
+        ? 'all'
+        : String(query.year);
+  const params = new URLSearchParams({ year });
   if (query.club !== null) params.set('club', query.club);
   if (query.sort === 'biggest') params.set('sort', 'biggest');
   if (query.trade) params.set('trade', query.trade);
@@ -98,7 +146,9 @@ export function filterTrades(
 ): AflTradeStorySampleSummary[] {
   const shown = stories.filter(
     (story) =>
-      (query.year === null || story.year === query.year) &&
+      (query.years !== undefined && query.years.length > 1
+        ? query.years.includes(story.year)
+        : query.year === null || story.year === query.year) &&
       (query.club === null || story.clubNames.some((name) => clubSlug(name) === query.club))
   );
   return query.sort === 'biggest'
