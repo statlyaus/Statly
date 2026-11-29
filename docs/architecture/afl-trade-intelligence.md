@@ -4499,7 +4499,7 @@ page (`/`), header and footer are about AFL trades and the draft record only. No
 the fantasy app (`/login`, `/dashboard`, leagues); those routes still exist and are reached by address.
 Putting fantasy back in the public navigation is an owner decision at fantasy go-live.
 
-**Pages.** `/afl` (hub), `/afl/trades` (every trade by year and club, with one open beside the list),
+**Pages.** `/afl` (redirects to `/afl/trades` while the trades are its only section), `/afl/trades` (every trade by year and club, with one open beside the list),
 `/afl/trades/<trade>`,
 `/afl/trades/clubs/<club>`, `/afl/trades/method` and `/afl/trades/general-managers`. The trade and club pages are the private pages'
 components: the bundle source marks its models `audience: public`, which swaps the private notice for
