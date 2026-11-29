@@ -140,7 +140,7 @@ export function StandingsLadderCompact({
         </tbody>
       </table>
       {hasOdds ? (
-        <p className="px-4 py-2 text-xs text-muted-foreground">
+        <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">
           Top {data.finalsTeams} make finals. Finals chances simulate the remaining games 5,000
           times.
         </p>

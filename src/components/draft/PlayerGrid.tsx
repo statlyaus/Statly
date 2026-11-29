@@ -157,7 +157,7 @@ function PlayerIdentityCell({
           />
         </span>
         <div className="min-w-0">
-          <div className="truncate font-semibold text-foreground">{player.name}</div>
+          <div className="truncate text-base font-semibold text-foreground">{player.name}</div>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             <span className="border border-border bg-field px-2 py-0.5 font-semibold text-foreground">
               {player.position}
@@ -782,7 +782,7 @@ function PlayerGridTable({
                   <button
                     type="button"
                     onClick={() => onSortChange('statlyZ')}
-                    className="inline-flex items-center justify-center rounded-cut px-2 py-1 text-xs font-semibold uppercase text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                    className="inline-flex items-center justify-center rounded-cut px-2 py-1 text-xs font-semibold uppercase text-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                     aria-label="Sort by Statly Z"
                   >
                     Statly Z
@@ -796,7 +796,7 @@ function PlayerGridTable({
                   >
                     <button
                       type="button"
-                      className="inline-flex h-6 w-6 items-center justify-center rounded-cut text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                      className="inline-flex h-6 w-6 items-center justify-center rounded-cut text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                       aria-label="About Statly Z"
                     >
                       <Info className="h-3.5 w-3.5" aria-hidden="true" />
@@ -846,7 +846,7 @@ function PlayerGridTable({
                       <button
                         type="button"
                         onClick={() => onSortChange(getCategorySortKey(category))}
-                        className="ml-auto inline-flex min-h-7 min-w-10 items-center justify-center rounded-cut px-2 text-[11px] font-semibold uppercase text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                        className="ml-auto inline-flex min-h-7 min-w-10 items-center justify-center rounded-cut px-2 text-[11px] font-semibold uppercase text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                         aria-label={`Sort by ${categoryData.label}`}
                       >
                         {categoryData.abbrev}

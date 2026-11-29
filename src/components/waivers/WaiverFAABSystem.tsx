@@ -487,7 +487,7 @@ function WaiverPlayerTable({
                         />
                       </span>
                       <div className="min-w-0">
-                        <div className="truncate font-semibold text-foreground">{player.name}</div>
+                        <div className="truncate text-base font-semibold text-foreground">{player.name}</div>
                         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                           <span className="rounded-md border border-border bg-muted px-2 py-0.5 font-semibold text-foreground">
                             {player.position || 'UNK'}
