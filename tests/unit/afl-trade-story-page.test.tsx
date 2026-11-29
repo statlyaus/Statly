@@ -167,7 +167,7 @@ describe('private trade page: Geelong ⇄ Western Bulldogs, 2021', () => {
       ['Pick 45 · part used', '336.6', '16.7%'],
     ]);
     expect(textOf(card)).toContain(
-      'Pick 45 had 10.4 points left over, which became a new pick 61.'
+      'Pick 45 had 10.4 points left over, which became a new pick 61. It adds nothing to the values here, because the records do not show who it was used on.'
     );
     expect(textOf(card)).not.toContain('not in the totals');
   });
@@ -609,6 +609,7 @@ describe('bid match card: a 2026 Draftguru order bid (owner, 2026-11-24)', () =>
     expect(textOf(card)).toContain(
       'Pick 13 (from Melbourne via Port Adelaide) had 1,029.9 points left over, which became a new pick 13, used on Jake Eime.'
     );
+    expect(textOf(card)).not.toContain('adds nothing');
     expect(textOf(card)).toContain(
       '4.10 2026 pick 12 (Melbourne)’s share: 3.4% of Ethan Matthews’s projected value, plus all of Jake Eime’s'
     );

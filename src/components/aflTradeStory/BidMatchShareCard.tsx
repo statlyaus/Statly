@@ -156,19 +156,26 @@ function ShareTable({ label, share }: { label: string; share: AflTradePageBidSha
   );
 }
 
-/** What the last spent pick's leftover points became. */
+/**
+ * What the last spent pick's leftover points became. A leftover the records do not tie to a player
+ * carries no value (`leftoverPlayers` is empty), so the note says so rather than imply it counts.
+ */
 function LeftoverNote({ bid }: { bid: AflTradePageBidShare['bid'] }) {
   const { leftover } = pricingOf(bid.match);
   if (leftover === null) return null;
   const last = bid.match.spentPicks.find(
     ({ nativePickId }) => nativePickId === leftover.spentNativePickId
   );
+  const uncounted = (bid.leftoverPlayers ?? []).length === 0 && leftover.use?.status !== 'not_used';
   return (
     <p className="mt-2 ts-body text-muted-foreground">
       {last?.label ?? 'The last pick'} had {formatPoints(leftover.remainderPoints)} points left over
       {bid.leftoverLabels.length > 0
         ? `, which became ${bid.leftoverLabels.map(inSentence).join(' and ')}.`
         : '.'}
+      {uncounted
+        ? ` ${bid.leftoverLabels.length > 0 ? 'It adds' : 'Those points add'} nothing to the values here, because the records do not show who ${bid.leftoverLabels.length > 0 ? 'it was' : 'they were'} used on.`
+        : ''}
     </p>
   );
 }

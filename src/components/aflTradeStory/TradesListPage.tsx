@@ -9,7 +9,7 @@ import './tradeStory.css';
 import { ClubBadge } from './ClubBadge';
 import { TradePreview } from './TradePreview';
 import { TradesRail } from './TradesRail';
-import { clubChainsHref, formatSigned, type AflTradePageModel } from './tradePageModel';
+import { clubChainsHref, formatSigned, nameList, type AflTradePageModel } from './tradePageModel';
 import {
   filterTrades,
   tradesListClubs,
@@ -82,10 +82,13 @@ export function TradesListPage({
   list,
   query,
   preview,
+  unrecognised = [],
 }: {
   list: AflTradeStorySampleList;
   query: TradesListQuery;
   preview: AflTradePageModel | null;
+  /** What the address asked for that the list does not have, from `tradesListUnrecognised`. */
+  unrecognised?: readonly string[];
 }) {
   const { stories, source } = list;
   const years = tradesListYears(stories);
@@ -94,9 +97,10 @@ export function TradesListPage({
   const selectedId = preview?.story.trade.id ?? null;
   // Narrow screens show the preview alone only when the address names a trade.
   const previewing = query.trade !== null && selectedId === query.trade;
+  const yearsShown = query.years?.join(', ') ?? query.year;
   const heading = [
     club?.name,
-    query.year ?? `${years.at(-1)} to ${years[0]}`,
+    yearsShown ?? `${years.at(-1)} to ${years[0]}`,
     `${shown.length} trade${shown.length === 1 ? '' : 's'}`,
   ]
     .filter(Boolean)
@@ -128,6 +132,15 @@ export function TradesListPage({
             </Link>
           </p>
         </div>
+        {unrecognised.length > 0 ? (
+          <p
+            role="status"
+            className="mx-4 mb-3 border border-foreground bg-muted px-3 py-2 ts-small"
+          >
+            We do not have {nameList(unrecognised)}, so the list leaves{' '}
+            {unrecognised.length === 1 ? 'it' : 'them'} out.
+          </p>
+        ) : null}
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-y-[1.5px] border-foreground px-4 py-3">
           <h2 id="results-heading" className="font-display ts-body font-extrabold">
             {heading}
@@ -144,9 +157,9 @@ export function TradesListPage({
         </div>
         {shown.length === 0 ? (
           <p className="px-4 py-5 ts-body">
-            No trades match. {club?.name ?? 'No club'} made no graded trade in {query.year}.{' '}
+            No trades match. {club?.name ?? 'No club'} made no graded trade in {yearsShown}.{' '}
             <Link
-              href={tradesListHref({ ...query, year: null, trade: null })}
+              href={tradesListHref({ ...query, year: null, years: undefined, trade: null })}
               prefetch={false}
               className={underline}
             >

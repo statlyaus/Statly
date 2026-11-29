@@ -50,9 +50,14 @@ export function yearCounts(stories: readonly Summary[], club: string | null) {
   return { all: mine.length, byYear };
 }
 
-/** Trades per club for the chosen year (or every year), and in all. */
-export function clubCounts(stories: readonly Summary[], year: number | null) {
-  const inYear = year === null ? stories : stories.filter((story) => story.year === year);
+/** Each club's trades in one year, in several (an array) or in every year (null). */
+export function clubCounts(stories: readonly Summary[], year: number | readonly number[] | null) {
+  const inYear =
+    year === null
+      ? stories
+      : stories.filter((story) =>
+          typeof year === 'number' ? story.year === year : year.includes(story.year)
+        );
   const bySlug = new Map<string, number>();
   for (const story of inYear)
     for (const name of story.clubNames)

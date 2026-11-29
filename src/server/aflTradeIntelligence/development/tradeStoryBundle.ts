@@ -149,7 +149,8 @@ export function aflTradeStoryOrderSpentLabel(
  * What a matched bid's leftover points became, as a phrase the page puts after "which became"
  * (2026-11-26): "a new pick 13, used on Jake Eime", "a new pick, used to match the bid for Jaspa
  * Fletcher", "a new pick that was not used", or "a new pick" when the evidence does not say. Empty
- * when no leftover pick is listed.
+ * when no leftover pick is listed. The labels are stored in the bundle; the bid card adds that an
+ * untied leftover counts for nothing, so a published bundle need not be rebuilt for that sentence.
  */
 export function aflTradeStoryLeftoverLabels(
   match: AflTradeAssetLedgerBidMatch,
