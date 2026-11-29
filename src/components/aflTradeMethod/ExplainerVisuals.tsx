@@ -103,7 +103,11 @@ function IntroWhat() {
           {roots.map(([year, who, sport, kind, note], i) => {
             const first = i === 0;
             const last = i === roots.length - 1;
-            const ground = first ? 'ground-tint col-span-2' : last ? 'ground-sun' : 'ground-white';
+            const ground = first
+              ? 'ground-tint col-span-2'
+              : last
+                ? 'ground-stone'
+                : 'ground-white';
             return (
               <li
                 key={year}
@@ -132,7 +136,6 @@ function IntroWhat() {
 const COBALT = 'var(--primary)';
 const INK = 'var(--foreground)';
 const PAPER = 'var(--card)';
-const SUN = 'var(--warning)';
 
 /** Hand-drawn marker sketches: a 2.1px round cobalt line with a slight wobble. */
 function Sketch({ kind }: { kind: SketchKind }) {
@@ -239,7 +242,7 @@ function Sketch({ kind }: { kind: SketchKind }) {
             <path d="M150 50 Q154 52 158 50" {...line} strokeWidth={1.3} />
             <path
               d="M160 76 L196 69 L199 90 L163 95 Z"
-              fill={SUN}
+              fill={PAPER}
               stroke={INK}
               strokeWidth={2.1}
               strokeLinejoin="round"
@@ -458,7 +461,7 @@ function PotView({ d }: { d: DawsonSeason }) {
             {Array.from({ length: d.clubs }, (_, i) => (
               <i
                 key={i}
-                className={`h-6 ${POOL_FILL[k]} ${i === 0 ? `outline-3 outline-offset-1 ${k === 'mid' ? 'outline-primary' : 'outline-warning'}` : 'opacity-20'}`}
+                className={`h-6 ${POOL_FILL[k]} ${i === 0 ? `outline-3 outline-offset-1 ${k === 'off' ? 'outline-foreground' : 'outline-primary'}` : 'opacity-20'}`}
               />
             ))}
           </div>
@@ -702,7 +705,7 @@ function SeasonView({ d }: { d: DawsonSeason }) {
             </div>
           ))}
           <div
-            className="absolute top-3 h-8 w-3 -translate-x-1/2 border-2 border-foreground bg-warning"
+            className="absolute top-3 h-8 w-3 -translate-x-1/2 border-2 border-foreground bg-primary"
             style={{ left: scale(d.dawson.total) }}
           />
         </div>
@@ -991,7 +994,7 @@ function Tally({
           </span>
         ))}
         {total && (
-          <span className="inline-flex items-center border border-foreground bg-warning px-2.5 py-1 font-semibold text-warning-foreground">
+          <span className="inline-flex items-center border border-foreground bg-foreground px-2.5 py-1 font-semibold text-background">
             Club total {total}
           </span>
         )}
