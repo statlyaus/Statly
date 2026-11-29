@@ -4,8 +4,10 @@
  * Seasons: his PAV working for each Adelaide season, computed 2026-11-20 with `hpnPavCore.ts` from the
  * AFL Tables player-match rows in the genuine grading database (one finalized capture per season).
  * Every season total matches his trade value line exactly. Trade: his 2021 trade (Sydney to
- * Adelaide) from trade story bundle 1e9e6025 (value lines 22cd0864), the bundle the live trade pages
- * serve. The expected part reproduces traded-player value-line fit ad8045d9 exactly.
+ * Adelaide) from trade story bundle 1e9e6025 (value lines 22cd0864); the live bundle f9d841e0 holds
+ * the same points. The expected part reproduces traded-player value-line fit ad8045d9 exactly.
+ * `afl-trade-method-explainer.test.ts` checks the trade and season numbers against the bundle's lines
+ * (`tests/fixtures/aflTradeMethodDawsonLines.ts`).
  */
 
 export type Pool = 'off' | 'mid' | 'def';
