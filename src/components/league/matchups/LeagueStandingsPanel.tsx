@@ -6,6 +6,7 @@ import { StandingsLadder } from '@/components/league/standings/StandingsLadder';
 import { StandingsRace } from '@/components/league/standings/StandingsRace';
 import { StandingsResults } from '@/components/league/standings/StandingsResults';
 import type { StandingsData } from '@/components/league/standings/standingsFormat';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 
 interface LeagueStandingsPanelProps {
@@ -137,9 +138,10 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
           </p>
         ) : null}
         {data && data.teams.length === 0 ? (
-          <p className="border border-border bg-card px-4 py-6 text-sm text-muted-foreground">
-            Standings appear once teams join the league.
-          </p>
+          <EmptyState
+            message="Standings appear once teams join the league."
+            className="border border-border bg-card"
+          />
         ) : null}
         {data && data.teams.length > 0 ? (
           view === 'ladder' ? (

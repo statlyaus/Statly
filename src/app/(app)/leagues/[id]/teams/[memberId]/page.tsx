@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { NotLeagueMember } from '@/components/league/NotLeagueMember';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import { loadMemberLeagueOptions } from '@/server/leagues/memberLeagueOptions';
@@ -79,9 +80,7 @@ export default async function LeagueTeamRosterPage({
               </tbody>
             </table>
           ) : (
-            <p className="px-4 py-8 text-sm text-muted-foreground">
-              This team has no rostered players yet.
-            </p>
+            <EmptyState message="This team has no rostered players yet." />
           )}
         </section>
       </div>

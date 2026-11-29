@@ -13,6 +13,7 @@ import {
   resultStyle,
   TeamMark,
 } from '@/components/scores/MatchupScore';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
 import { fetchJson } from '@/lib/api';
 import { formatLeagueTime } from '@/lib/leagueTime';
@@ -675,17 +676,13 @@ export default function ModularDashboard({ user }: ModularDashboardProps): React
         ) : null}
 
         {state.kind === 'ready' && leagues.length === 0 ? (
-          <section
-            aria-labelledby="no-leagues-heading"
-            className="border border-border bg-card px-4 py-6"
-          >
-            <h2 id="no-leagues-heading" className="font-semibold text-foreground">
-              You are not in a league yet
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Join a league with an invite code, or create one and invite your friends.
-            </p>
-          </section>
+          <EmptyState
+            title="You are not in a league yet"
+            headingLevel={2}
+            titleId="no-leagues-heading"
+            message="Join a league with an invite code, or create one and invite your friends."
+            className="border border-border bg-card"
+          />
         ) : null}
 
         {state.kind === 'ready' && leagues.length > 0 ? (

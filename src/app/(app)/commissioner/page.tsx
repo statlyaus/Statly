@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import CommissionerWorkspace from '@/components/commissioner/CommissionerWorkspace';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { loadCommissionerLeagues } from '@/server/leagues/commissionerReadModel';
@@ -26,17 +27,16 @@ export default async function CommissionerPage({
   if (leagues.length === 0) {
     return (
       <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
-        <h1 className="text-2xl font-semibold text-foreground">Commissioner</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Commissioner tools appear here for leagues you own. Create a league to manage its managers
-          and settings.
-        </p>
-        <Link
-          href="/leagues/new"
-          className={buttonStyles({ variant: 'primary', className: 'mt-6' })}
-        >
-          Create a league
-        </Link>
+        <EmptyState
+          title="Commissioner"
+          headingLevel={1}
+          message="Commissioner tools appear here for leagues you own. Create a league to manage its managers and settings."
+          action={
+            <Link href="/leagues/new" className={buttonStyles({ variant: 'primary' })}>
+              Create a league
+            </Link>
+          }
+        />
       </div>
     );
   }

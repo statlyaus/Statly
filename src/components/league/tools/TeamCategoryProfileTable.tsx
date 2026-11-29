@@ -1,6 +1,7 @@
 import Link from 'next/link';
 
-import { tableStyles } from '@/components/ui/controlStyles';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import type { TeamCategoryProfile } from '@/server/leagues/teamCategoryProfile';
 import { formatCategoryValue } from '@/types/fantasyCategories';
@@ -25,18 +26,17 @@ export function TeamCategoryProfileTable({
 
   if (profile.categories.length === 0) {
     return (
-      <section className="border border-border bg-background p-6">
-        <h2 className="text-base font-semibold text-foreground">{profile.teamName}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Your category profile appears after your first completed round.
-        </p>
-        <Link
-          href={rosterHref}
-          className="mt-4 inline-flex h-11 items-center rounded-md border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          View your roster
-        </Link>
-      </section>
+      <EmptyState
+        title={profile.teamName}
+        headingLevel={2}
+        message="Your category profile appears after your first completed round."
+        action={
+          <Link href={rosterHref} className={buttonStyles()}>
+            View your roster
+          </Link>
+        }
+        className="border border-border bg-background"
+      />
     );
   }
 

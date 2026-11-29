@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { DraftStatus } from '@prisma/client';
-import { History, Trophy } from 'lucide-react';
+import { History } from 'lucide-react';
 
+import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import {
@@ -59,22 +60,17 @@ export default async function DraftsPage() {
         </header>
 
         {drafts.length === 0 ? (
-          <section className="rounded-2xl border border-border bg-card p-6 text-center">
-            <Trophy className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden="true" />
-            <h2 className="mt-3 text-lg font-semibold">You&apos;re not in any league drafts yet</h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Join or create a league; its commissioner schedules the draft from the league&apos;s
-              Draft tab.
-            </p>
-            <div className="mt-4 flex flex-wrap justify-center gap-2">
+          <EmptyState
+            title="You're not in any league drafts yet"
+            headingLevel={2}
+            message="Join or create a league; its commissioner schedules the draft from the league's Draft tab."
+            action={
               <Link href="/leagues/join" className={buttonStyles({ variant: 'primary' })}>
                 Join a league
               </Link>
-              <Link href="/leagues/new" className={buttonStyles()}>
-                Create a league
-              </Link>
-            </div>
-          </section>
+            }
+            className="border border-border bg-card"
+          />
         ) : (
           <ul className="flex flex-col gap-3" aria-label="Your league drafts">
             {drafts.map((draft) => (

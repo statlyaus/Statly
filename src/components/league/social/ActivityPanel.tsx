@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
+import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import type { SocialMessage } from '@/types/social';
 
@@ -263,12 +264,16 @@ export default function ActivityPanel({
               </button>
             </div>
           ) : activity.length === 0 ? (
-            <div className="py-10 text-center">
-              <p className="text-sm font-semibold text-foreground">No league activity yet</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                League events will appear here as the season progresses.
-              </p>
-            </div>
+            compact ? (
+              <div className="py-10 text-center">
+                <p className="text-sm font-semibold text-foreground">No league activity yet</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  League events will appear here as the season progresses.
+                </p>
+              </div>
+            ) : (
+              <EmptyState message="No league activity yet. League events will appear here as the season progresses." />
+            )
           ) : (
             <ol className={compact ? 'space-y-2' : 'space-y-3'} aria-label="League activity">
               {activity.map((item) => {

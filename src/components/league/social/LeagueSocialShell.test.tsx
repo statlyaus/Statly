@@ -57,14 +57,14 @@ describe('LeagueSocialShell', () => {
 
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Message league chat' })).toBeInTheDocument();
-    expect(screen.getByText('No discussions yet')).not.toBeVisible();
+    expect(screen.getByText(/^No discussions yet/)).not.toBeVisible();
 
     rerender(<LeagueSocialShell leagueId="league-1" currentUserId="user-1" view="board" />);
-    expect(screen.getByText('No discussions yet')).toBeInTheDocument();
+    expect(screen.getByText(/^No discussions yet/)).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Message league chat' })).toBeNull();
 
     rerender(<LeagueSocialShell leagueId="league-1" currentUserId="user-1" view="activity" />);
-    expect(screen.getByText('No league activity yet')).toBeInTheDocument();
+    expect(screen.getByText(/^No league activity yet/)).toBeInTheDocument();
   });
 
   it('shows the title and preferences on a page, and neither in the pop-up', () => {
@@ -96,7 +96,7 @@ describe('LeagueSocialShell', () => {
       <LeagueSocialShell leagueId="league-1" currentUserId="user-1" view="board" visible={false} />
     );
 
-    await waitFor(() => expect(screen.getByText('No discussions yet')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/^No discussions yet/)).toBeInTheDocument());
     expect(controller.markRead).not.toHaveBeenCalled();
 
     rerender(<LeagueSocialShell leagueId="league-1" currentUserId="user-1" view="board" visible />);

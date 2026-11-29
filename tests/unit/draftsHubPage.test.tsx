@@ -63,7 +63,7 @@ describe('/drafts hub', () => {
     expect(screen.queryByText(/not in any league drafts/)).not.toBeInTheDocument();
   });
 
-  it('shows an empty state with links to join or create a league', async () => {
+  it('shows an empty state with one way forward: join a league', async () => {
     vi.mocked(listMemberLeagueDrafts).mockResolvedValue([]);
 
     render(await DraftsPage());
@@ -73,10 +73,7 @@ describe('/drafts hub', () => {
       'href',
       '/leagues/join'
     );
-    expect(screen.getByRole('link', { name: 'Create a league' })).toHaveAttribute(
-      'href',
-      '/leagues/new'
-    );
+    expect(screen.queryByRole('link', { name: 'Create a league' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /create draft/i })).not.toBeInTheDocument();
   });
 

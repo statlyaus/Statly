@@ -20,6 +20,7 @@ import {
 import { TeamMark } from '@/components/scores/MatchupScore';
 import { formatRefusal, readRefusal } from '@/components/league/bloodsucker/bloodsuckerDisplay';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { formatLeagueTime } from '@/lib/leagueTime';
@@ -812,9 +813,10 @@ export function LeagueMyTeamPanel({
           ) : null}
 
           {data.rosterPlayers.length === 0 ? (
-            <p className="border border-border bg-card px-4 py-4 text-sm text-muted-foreground">
-              Your squad is empty. Players arrive through the draft, waivers and trades.
-            </p>
+            <EmptyState
+              message="Your squad is empty. Players arrive through the draft, waivers and trades."
+              className="border border-border bg-card"
+            />
           ) : (
             <>
               <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,27rem)_minmax(0,1fr)]">

@@ -3,6 +3,7 @@
 import { Lock, Megaphone, MessageSquare, Pin } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 
+import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import type { CreateSocialPostInput, SocialBoardCategory, SocialPost } from '@/types/social';
 
@@ -286,12 +287,16 @@ export default function MessageBoardPanel({
             </button>
           </div>
         ) : posts.length === 0 ? (
-          <div className="py-10 text-center">
-            <p className="text-sm font-semibold text-foreground">No discussions yet</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Create the first post for your league.
-            </p>
-          </div>
+          compact ? (
+            <div className="py-10 text-center">
+              <p className="text-sm font-semibold text-foreground">No discussions yet</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Create the first post for your league.
+              </p>
+            </div>
+          ) : (
+            <EmptyState message="No discussions yet. Create the first post for your league." />
+          )
         ) : (
           <ol
             className={compact ? 'divide-y divide-border' : 'space-y-3'}

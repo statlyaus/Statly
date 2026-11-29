@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { CheckCircle2, Info, ListPlus, Star, X } from 'lucide-react';
 
 import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
+import { EmptyState } from '@/components/ui/EmptyState';
 import Tooltip from '@/components/ui/Tooltip';
 import { getStatlyZPresentation, STATLY_Z_DESCRIPTION } from '@/lib/statlyZPresentation';
 import { cn } from '@/lib/utils';
@@ -611,7 +612,6 @@ interface PlayerGridEmptyStateProps {
   emptyStateMessage?: string;
   className?: string;
   onClearFilters: () => void;
-  onScrollToTop: () => void;
 }
 
 function PlayerGridEmptyState({
@@ -619,29 +619,19 @@ function PlayerGridEmptyState({
   emptyStateMessage,
   className,
   onClearFilters,
-  onScrollToTop,
 }: PlayerGridEmptyStateProps): React.JSX.Element {
   return (
-    <div
-      className={cn(
-        'flex h-full min-h-[28rem] flex-col items-center justify-center border border-border bg-card px-6 py-12 text-center text-card-foreground',
-        className
-      )}
-    >
-      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center bg-field text-2xl">
-        🔍
-      </div>
-      <h3 className="text-lg font-semibold text-foreground">
-        {hasActiveFilters ? 'No players match your filters' : 'No players found'}
-      </h3>
-      <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
-        {hasActiveFilters
+    <EmptyState
+      title={hasActiveFilters ? 'No players match your filters' : 'No players found'}
+      headingLevel={3}
+      message={
+        hasActiveFilters
           ? 'Clear your search or filters to bring the full board back into view.'
           : (emptyStateMessage ??
-            'The player pool is empty right now. Refresh the draft room or try again once players are loaded.')}
-      </p>
-      {hasActiveFilters && (
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
+            'The player pool is empty right now. Refresh the draft room or try again once players are loaded.')
+      }
+      action={
+        hasActiveFilters ? (
           <button
             type="button"
             onClick={onClearFilters}
@@ -649,12 +639,13 @@ function PlayerGridEmptyState({
           >
             Clear filters
           </button>
-          <button type="button" onClick={onScrollToTop} className={buttonStyles()}>
-            Scroll to top
-          </button>
-        </div>
+        ) : undefined
+      }
+      className={cn(
+        'h-full min-h-[28rem] justify-center border border-border bg-card text-card-foreground',
+        className
       )}
-    </div>
+    />
   );
 }
 
@@ -1210,7 +1201,6 @@ export default function PlayerGrid({
           onPositionFilterChange('ALL');
           onSortChange('statlyZ');
         }}
-        onScrollToTop={() => rowRefs.current[0]?.scrollIntoView({ block: 'start' })}
       />
     );
   }

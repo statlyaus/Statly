@@ -16,6 +16,7 @@ import {
 
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import { getTeamAbbreviation, getTeamLogo } from '@/lib/teamLogos';
@@ -487,7 +488,9 @@ function WaiverPlayerTable({
                         />
                       </span>
                       <div className="min-w-0">
-                        <div className="truncate text-base font-semibold text-foreground">{player.name}</div>
+                        <div className="truncate text-base font-semibold text-foreground">
+                          {player.name}
+                        </div>
                         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                           <span className="rounded-md border border-border bg-muted px-2 py-0.5 font-semibold text-foreground">
                             {player.position || 'UNK'}
@@ -651,13 +654,12 @@ function WaiverPlayerTable({
 
 function EmptyWaiverTable(): React.JSX.Element {
   return (
-    <div className="flex min-h-80 flex-col items-center justify-center border border-border bg-card px-6 py-12 text-center text-card-foreground">
-      <ClockIcon className="mb-3 h-10 w-10 text-muted-foreground" aria-hidden="true" />
-      <h2 className="text-lg font-semibold text-foreground">No free agents available</h2>
-      <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">
-        Every player is currently rostered or the waiver pool has not loaded yet.
-      </p>
-    </div>
+    <EmptyState
+      title="No free agents available"
+      headingLevel={2}
+      message="Every player is currently rostered or the waiver pool has not loaded yet."
+      className="min-h-80 justify-center border border-border bg-card text-card-foreground"
+    />
   );
 }
 

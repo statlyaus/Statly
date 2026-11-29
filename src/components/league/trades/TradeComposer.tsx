@@ -5,6 +5,7 @@ import { useEffect, useId, useReducer, useRef, useState } from 'react';
 import type React from 'react';
 
 import { TeamMark } from '@/components/scores/MatchupScore';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import type { TradeRulesDto, TradeTeamDto } from '@/server/leagues/trades/tradeContracts';
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
@@ -273,9 +274,10 @@ export function TradeComposer({
 
   if (partners.length === 0) {
     return (
-      <div className="border border-border bg-muted p-5 text-sm text-muted-foreground">
-        No other teams to trade with yet.
-      </div>
+      <EmptyState
+        message="No other teams to trade with yet."
+        className="border border-border bg-card"
+      />
     );
   }
 
