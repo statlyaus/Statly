@@ -399,7 +399,7 @@ describe('PlayerGrid accessibility', () => {
     expect(source).toContain('w-[var(--draft-player-col)] sm:w-[var(--draft-player-col-sm)]');
     expect(source).toContain('w-[var(--draft-actions-col)] sm:w-[var(--draft-actions-col-sm)]');
     expect(source).toContain('sticky right-0 z-[1] bg-card');
-    expect(source).toContain('sticky right-0 z-20 bg-card');
+    expect(source).toContain('sticky right-0 z-20 bg-muted');
     expect(source).toContain('grid grid-cols-[44px_44px_1fr] items-center gap-2 sm:grid-cols-3');
   });
 
@@ -435,14 +435,14 @@ describe('PlayerGrid accessibility', () => {
     );
     expect(source).toContain('className="relative min-h-0 flex-1"');
     expect(source).toContain('className="h-full overflow-auto bg-card"');
-    expect(source).toContain('sticky left-0 z-20 bg-card');
+    expect(source).toContain('sticky left-0 z-20 bg-muted');
     expect(source).toContain('sticky left-0 z-[1] bg-card');
     expect(source).toContain("onClick={() => onSortChange('statlyZ')}");
     expect(source).toContain('onClick={() => onSortChange(getCategorySortKey(category))}');
     expect(source).not.toContain('className="max-h-[680px] overflow-auto"');
     expect(source).toContain('grid grid-cols-[44px_44px_1fr] items-center gap-2 sm:grid-cols-3');
     expect(source).toContain('min-h-11 w-full gap-1 px-1.5 text-xs');
-    expect(source).toContain('inline-flex min-w-12 justify-center tabular-nums');
+    expect(source).toContain('inline-flex min-w-12 justify-end tabular-nums');
     expect(source).not.toContain('font-mono');
     expect(source).not.toMatch(/\btracking-\[-/);
     expect(source).not.toContain('motion.tr');

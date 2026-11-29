@@ -5,7 +5,7 @@ import Image from 'next/image';
 
 import { CheckCircle2, Info, ListPlus, Star, X } from 'lucide-react';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
 import Tooltip from '@/components/ui/Tooltip';
 import { getStatlyZPresentation, STATLY_Z_DESCRIPTION } from '@/lib/statlyZPresentation';
 import { cn } from '@/lib/utils';
@@ -138,7 +138,10 @@ function PlayerIdentityCell({
   return (
     <th
       scope="row"
-      className="sticky left-0 z-[1] bg-card px-4 py-4 font-normal transition-colors group-hover:bg-muted sm:px-5"
+      className={cn(
+        tableStyles.td,
+        'sticky left-0 z-[1] bg-card font-normal transition-colors group-hover:bg-muted sm:px-5'
+      )}
     >
       <div className="flex min-w-0 items-center gap-3">
         <span className="hidden h-11 w-11 flex-shrink-0 items-center justify-center border border-border bg-muted p-1.5 sm:flex">
@@ -154,7 +157,7 @@ function PlayerIdentityCell({
           />
         </span>
         <div className="min-w-0">
-          <div className="truncate font-semibold text-foreground">{player.name}</div>
+          <div className="truncate text-base font-semibold text-foreground">{player.name}</div>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             <span className="border border-border bg-field px-2 py-0.5 font-semibold text-foreground">
               {player.position}
@@ -196,8 +199,8 @@ function PlayerStatlyZCell({ player }: { player: DraftPlayer }): React.JSX.Eleme
   const statlyZ = getStatlyZPresentation(player);
 
   return (
-    <td className="border-l border-border/60 px-4 py-4 text-center align-middle">
-      <div className="inline-flex min-w-16 flex-col items-center justify-center gap-1">
+    <td className={cn(tableStyles.td, tableStyles.number, 'border-l border-border/60')}>
+      <div className="inline-flex min-w-16 flex-col items-end justify-center gap-1">
         <span
           className="text-lg font-semibold leading-none text-foreground tabular-nums"
           aria-label={statlyZ.accessibleLabel}
@@ -222,7 +225,7 @@ interface PlayerStatCellsProps {
 function PlayerStatCells({ player, visibleCategories }: PlayerStatCellsProps): React.JSX.Element {
   if (visibleCategories.length === 0) {
     return (
-      <td className="border-l border-border/60 px-4 py-4 align-middle text-sm text-muted-foreground">
+      <td className={cn(tableStyles.td, 'border-l border-border/60 text-muted-foreground')}>
         League categories pending.
       </td>
     );
@@ -237,10 +240,14 @@ function PlayerStatCells({ player, visibleCategories }: PlayerStatCellsProps): R
         return (
           <td
             key={category}
-            className="border-l border-border/60 px-3 py-4 text-center align-middle text-sm font-semibold text-foreground"
+            className={cn(
+              tableStyles.td,
+              tableStyles.number,
+              'border-l border-border/60 px-3 font-semibold text-foreground'
+            )}
             aria-label={`${categoryData.label}: ${displayValue}`}
           >
-            <span className="inline-flex min-w-12 justify-center tabular-nums">{displayValue}</span>
+            <span className="inline-flex min-w-12 justify-end tabular-nums">{displayValue}</span>
           </td>
         );
       })}
@@ -284,7 +291,12 @@ function PlayerRowActions({
   const selectDisabled = !canMakePick || actionDisabled;
 
   return (
-    <td className="sticky right-0 z-[1] bg-card border-l border-border/60 px-3 py-4 align-middle transition-colors group-hover:bg-muted">
+    <td
+      className={cn(
+        tableStyles.td,
+        'sticky right-0 z-[1] bg-card border-l border-border/60 px-3 transition-colors group-hover:bg-muted'
+      )}
+    >
       <div className="grid grid-cols-[44px_44px_1fr] items-center gap-2 sm:grid-cols-3">
         {isArmed ? (
           <button
@@ -404,9 +416,12 @@ function PlayerTableRow({
 }: PlayerTableRowProps): React.JSX.Element {
   const teamLogo = getTeamLogo(player.club);
   const teamAbbreviation = getTeamAbbreviation(player.club);
-  const rowClassName = `group cursor-pointer bg-card transition-colors [content-visibility:auto] hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
-    isFocused ? 'bg-muted ring-2 ring-inset ring-ring' : ''
-  } ${isSelected ? 'bg-primary/15' : ''}`;
+  const rowClassName = cn(
+    tableStyles.linkRow,
+    'group cursor-pointer bg-card [content-visibility:auto] hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+    isFocused && 'bg-muted ring-2 ring-inset ring-ring',
+    isSelected && 'bg-primary/15'
+  );
 
   return (
     <tr
@@ -716,7 +731,10 @@ function PlayerGridTable({
         }}
       >
         <table
-          className="w-full min-w-[var(--draft-table-min)] table-fixed border-collapse text-left sm:min-w-[var(--draft-table-min-sm)]"
+          className={cn(
+            tableStyles.table,
+            'min-w-[var(--draft-table-min)] table-fixed sm:min-w-[var(--draft-table-min-sm)]'
+          )}
           style={
             {
               '--draft-player-col': `${MOBILE_PLAYER_COLUMN_WIDTH}px`,
@@ -745,12 +763,12 @@ function PlayerGridTable({
             )}
             <col className="w-[var(--draft-actions-col)] sm:w-[var(--draft-actions-col-sm)]" />
           </colgroup>
-          <thead className="sticky top-0 z-10 border-b border-border bg-card text-sm font-medium text-muted-foreground">
-            <tr>
+          <thead className="sticky top-0 z-10 border-b border-border bg-muted">
+            <tr className={cn(tableStyles.headRow, 'bg-muted')}>
               <th
                 scope="col"
                 rowSpan={visibleCategories.length > 0 ? 2 : 1}
-                className="sticky left-0 z-20 bg-card px-4 py-3 font-semibold sm:px-5"
+                className={cn(tableStyles.th, 'sticky left-0 z-20 bg-muted sm:px-5')}
               >
                 Player
               </th>
@@ -758,13 +776,13 @@ function PlayerGridTable({
                 scope="col"
                 rowSpan={visibleCategories.length > 0 ? 2 : 1}
                 aria-sort={sortBy === 'statlyZ' ? 'descending' : 'none'}
-                className="border-l border-border/70 px-3 py-3 text-center font-semibold"
+                className={cn(tableStyles.th, tableStyles.number, 'border-l border-border/70 px-3')}
               >
-                <div className="flex items-center justify-center gap-0.5">
+                <div className="flex items-center justify-end gap-0.5">
                   <button
                     type="button"
                     onClick={() => onSortChange('statlyZ')}
-                    className="inline-flex items-center justify-center rounded-cut px-2 py-1 text-xs font-semibold uppercase text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                    className="inline-flex items-center justify-center rounded-cut px-2 py-1 text-xs font-semibold uppercase text-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                     aria-label="Sort by Statly Z"
                   >
                     Statly Z
@@ -778,7 +796,7 @@ function PlayerGridTable({
                   >
                     <button
                       type="button"
-                      className="inline-flex h-6 w-6 items-center justify-center rounded-cut text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                      className="inline-flex h-6 w-6 items-center justify-center rounded-cut text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                       aria-label="About Statly Z"
                     >
                       <Info className="h-3.5 w-3.5" aria-hidden="true" />
@@ -789,20 +807,20 @@ function PlayerGridTable({
               <th
                 scope={visibleCategories.length > 0 ? 'colgroup' : 'col'}
                 colSpan={visibleCategories.length > 0 ? visibleCategories.length : 1}
-                className="border-x border-border/70 px-4 py-3 text-center font-semibold"
+                className={cn(tableStyles.th, 'border-x border-border/70')}
               >
                 League Stats
               </th>
               <th
                 scope="col"
                 rowSpan={visibleCategories.length > 0 ? 2 : 1}
-                className="sticky right-0 z-20 bg-card px-4 py-3 text-center font-semibold sm:px-5"
+                className={cn(tableStyles.th, 'sticky right-0 z-20 bg-muted sm:px-5')}
               >
                 Actions
               </th>
             </tr>
             {visibleCategories.length > 0 && (
-              <tr className="border-t border-border/70">
+              <tr className={cn(tableStyles.headRow, 'border-t border-border/70 bg-muted')}>
                 {visibleCategories.map((category) => {
                   const categoryData = FANTASY_CATEGORIES[category];
 
@@ -818,13 +836,17 @@ function PlayerGridTable({
                             ? 'ascending'
                             : 'descending'
                       }
-                      className="border-l border-border/70 px-3 py-2 text-center text-[11px] font-semibold uppercase text-muted-foreground first:border-l"
+                      className={cn(
+                        tableStyles.th,
+                        tableStyles.number,
+                        'border-l border-border/70 px-3 py-2 first:border-l'
+                      )}
                       title={categoryData.label}
                     >
                       <button
                         type="button"
                         onClick={() => onSortChange(getCategorySortKey(category))}
-                        className="mx-auto inline-flex min-h-7 min-w-10 items-center justify-center rounded-cut px-2 text-[11px] font-semibold uppercase text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                        className="ml-auto inline-flex min-h-7 min-w-10 items-center justify-center rounded-cut px-2 text-[11px] font-semibold uppercase text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                         aria-label={`Sort by ${categoryData.label}`}
                       >
                         {categoryData.abbrev}
@@ -835,7 +857,7 @@ function PlayerGridTable({
               </tr>
             )}
           </thead>
-          <tbody className="divide-y divide-border">
+          <tbody>
             {shouldWindowRows && visibleRange.topSpacerHeight > 0 && (
               <tr aria-hidden="true" role="presentation">
                 <td

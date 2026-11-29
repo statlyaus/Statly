@@ -16,7 +16,7 @@ import {
 
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import { getTeamAbbreviation, getTeamLogo } from '@/lib/teamLogos';
 import {
@@ -381,7 +381,7 @@ function WaiverPlayerTable({
     <div className="relative min-h-0">
       <div className="max-h-[680px] overflow-auto">
         <table
-          className="w-full table-fixed border-collapse text-left"
+          className={cn(tableStyles.table, 'table-fixed')}
           style={{ minWidth: tableMinWidth }}
           aria-label="Available waiver players"
         >
@@ -401,38 +401,38 @@ function WaiverPlayerTable({
             <col style={{ width: ACTIONS_COLUMN_WIDTH }} />
           </colgroup>
           <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 text-sm font-medium text-muted-foreground backdrop-blur">
-            <tr>
+            <tr className={cn(tableStyles.headRow, 'bg-transparent')}>
               <th
                 scope="col"
                 rowSpan={visibleCategories.length > 0 ? 2 : 1}
-                className="px-4 py-3 font-medium sm:px-5"
+                className={cn(tableStyles.th, 'sm:px-5')}
               >
                 Player
               </th>
               <th
                 scope="col"
                 rowSpan={visibleCategories.length > 0 ? 2 : 1}
-                className="px-4 py-3 font-medium"
+                className={tableStyles.th}
               >
                 Profile
               </th>
               <th
                 scope={visibleCategories.length > 0 ? 'colgroup' : 'col'}
                 colSpan={visibleCategories.length > 0 ? visibleCategories.length : 1}
-                className="border-x border-border/70 px-4 py-3 text-center font-medium"
+                className={cn(tableStyles.th, 'border-x border-border/70')}
               >
                 League Stats
               </th>
               <th
                 scope="col"
                 rowSpan={visibleCategories.length > 0 ? 2 : 1}
-                className="px-4 py-3 text-center font-medium sm:px-5"
+                className={cn(tableStyles.th, 'sm:px-5')}
               >
                 Actions
               </th>
             </tr>
             {visibleCategories.length > 0 && (
-              <tr className="border-t border-border/70">
+              <tr className={cn(tableStyles.headRow, 'border-t border-border/70 bg-transparent')}>
                 {visibleCategories.map((category) => {
                   const categoryData = FANTASY_CATEGORIES[category];
 
@@ -441,7 +441,11 @@ function WaiverPlayerTable({
                       key={category}
                       scope="col"
                       aria-label={categoryData.label}
-                      className="border-l border-border/70 px-3 py-2 text-center text-[11px] font-semibold uppercase text-muted-foreground first:border-l"
+                      className={cn(
+                        tableStyles.th,
+                        tableStyles.number,
+                        'border-l border-border/70 px-3 py-2 first:border-l'
+                      )}
                       title={categoryData.label}
                     >
                       {categoryData.abbrev}
@@ -451,7 +455,7 @@ function WaiverPlayerTable({
               </tr>
             )}
           </thead>
-          <tbody className="divide-y divide-border">
+          <tbody>
             {players.map((player) => {
               const team = readPlayerTeam(player);
               const teamLogo = getTeamLogo(team);
@@ -462,11 +466,13 @@ function WaiverPlayerTable({
               return (
                 <tr
                   key={player.id}
-                  className={`transition-colors hover:bg-muted/50 ${
-                    isSelected ? 'bg-primary/5' : ''
-                  }`}
+                  className={cn(
+                    tableStyles.row,
+                    'transition-colors hover:bg-muted/50',
+                    isSelected && 'bg-primary/5'
+                  )}
                 >
-                  <th scope="row" className="px-4 py-4 font-normal sm:px-5">
+                  <th scope="row" className={cn(tableStyles.td, 'font-normal sm:px-5')}>
                     <div className="flex min-w-0 items-center gap-3">
                       <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-md border border-border bg-background p-1.5">
                         <Image
@@ -481,7 +487,7 @@ function WaiverPlayerTable({
                         />
                       </span>
                       <div className="min-w-0">
-                        <div className="truncate font-semibold text-foreground">{player.name}</div>
+                        <div className="truncate text-base font-semibold text-foreground">{player.name}</div>
                         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                           <span className="rounded-md border border-border bg-muted px-2 py-0.5 font-semibold text-foreground">
                             {player.position || 'UNK'}
@@ -497,7 +503,7 @@ function WaiverPlayerTable({
                       </div>
                     </div>
                   </th>
-                  <td className="px-4 py-4 align-middle">
+                  <td className={tableStyles.td}>
                     <div className="space-y-2">
                       <div>
                         <div className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
@@ -516,23 +522,32 @@ function WaiverPlayerTable({
                     visibleCategories.map((category) => (
                       <td
                         key={category}
-                        className="border-l border-border/60 px-3 py-4 text-center align-middle text-sm font-semibold text-foreground"
+                        className={cn(
+                          tableStyles.td,
+                          tableStyles.number,
+                          'border-l border-border/60 px-3 font-semibold text-foreground'
+                        )}
                         aria-label={`${FANTASY_CATEGORIES[category].label}: ${formatCategoryAverage(
                           readCategoryAverage(player, category),
                           category
                         )}`}
                       >
-                        <span className="inline-flex min-w-12 justify-center tabular-nums">
+                        <span className="inline-flex min-w-12 justify-end tabular-nums">
                           {formatCategoryAverage(readCategoryAverage(player, category), category)}
                         </span>
                       </td>
                     ))
                   ) : (
-                    <td className="border-l border-border/60 px-4 py-4 align-middle text-sm text-muted-foreground">
+                    <td
+                      className={cn(
+                        tableStyles.td,
+                        'border-l border-border/60 text-muted-foreground'
+                      )}
+                    >
                       League categories pending.
                     </td>
                   )}
-                  <td className="border-l border-border/60 px-3 py-4 align-middle">
+                  <td className={cn(tableStyles.td, 'border-l border-border/60 px-3')}>
                     {isSelected ? (
                       <div className="space-y-3">
                         <div className="grid gap-2 sm:grid-cols-2">

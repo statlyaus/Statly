@@ -5,6 +5,8 @@ import { useMemo, useState } from 'react';
 
 import { getTeamInitials } from '@/components/league/leagueTabPanelUtils';
 import { ResultChip, TeamMark } from '@/components/scores/MatchupScore';
+import { tableStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 
 import {
   describeResult,
@@ -40,7 +42,7 @@ export function StandingsResults({
   }
 
   return (
-    <div className="overflow-hidden border border-border bg-card">
+    <div className={cn(tableStyles.frame, 'overflow-hidden')}>
       <p
         aria-live="polite"
         className="min-h-10 border-b border-border px-4 py-2.5 text-sm text-foreground first-letter:uppercase"
@@ -48,18 +50,25 @@ export function StandingsResults({
         {readout}
       </p>
       <div className="relative overflow-x-auto">
-        <table className="w-full table-fixed text-sm" style={{ minWidth }}>
+        <table className={cn(tableStyles.table, 'table-fixed')} style={{ minWidth }}>
           <caption className="sr-only">Results by round for every team, in ladder order</caption>
           <thead>
-            <tr className="border-b border-border text-xs text-muted-foreground">
+            <tr className={cn(tableStyles.headRow, 'bg-muted')}>
               <th
                 scope="col"
-                className="sticky left-0 z-10 w-60 bg-card py-2 pl-4 pr-2 text-left font-semibold shadow-[1px_0_0_0_var(--border)]"
+                className={cn(
+                  tableStyles.th,
+                  'sticky left-0 z-10 w-60 bg-muted py-2 pl-4 pr-2 text-left shadow-[1px_0_0_0_var(--border)]'
+                )}
               >
                 Team
               </th>
               {data.rounds.map((round) => (
-                <th key={round.round} scope="col" className="px-1 py-2 text-center font-semibold">
+                <th
+                  key={round.round}
+                  scope="col"
+                  className={cn(tableStyles.th, 'px-1 py-2 text-center')}
+                >
                   R{round.round}
                   {round.status === 'LIVE' ? (
                     <span className="block text-[0.625rem] font-bold uppercase text-status-live">
@@ -78,13 +87,14 @@ export function StandingsResults({
               const rowBg = isYou ? 'bg-accent' : 'bg-card';
               const byRound = new Map(team.results.map((result) => [result.round, result]));
               return (
-                <tr
-                  key={team.memberId}
-                  className={`h-12 border-b border-border last:border-b-0 ${rowBg}`}
-                >
+                <tr key={team.memberId} className={cn(tableStyles.row, 'h-12', rowBg)}>
                   <th
                     scope="row"
-                    className={`sticky left-0 z-10 py-1 pl-4 pr-2 text-left font-normal shadow-[1px_0_0_0_var(--border)] ${rowBg}`}
+                    className={cn(
+                      tableStyles.td,
+                      'sticky left-0 z-10 py-1 pl-4 pr-2 text-left font-normal shadow-[1px_0_0_0_var(--border)]',
+                      rowBg
+                    )}
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="w-5 text-right text-sm font-bold tabular-nums text-foreground">
@@ -102,7 +112,7 @@ export function StandingsResults({
                     const involvesYou =
                       isYou || (result?.opponentId ?? null) === data.viewerMemberId;
                     return (
-                      <td key={round.round} className="px-1 text-center">
+                      <td key={round.round} className={cn(tableStyles.td, 'px-1 py-0 text-center')}>
                         {result ? (
                           <ResultCell
                             result={result}

@@ -23,6 +23,7 @@ import {
   buttonStyles,
   chipStyles,
   fieldLabelStyles,
+  tableStyles,
 } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import Modal from '@/components/ui/Modal';
@@ -78,6 +79,11 @@ const OpponentCell = ({ opponent }: { opponent: string }) => {
     </div>
   );
 };
+
+// Separate borders keep the sticky head's rule in place, so head cells carry their own rule.
+const headCell = cn(tableStyles.th, 'border-b border-border px-3');
+const headNumberCell = cn(headCell, tableStyles.number);
+const numberCell = cn(tableStyles.td, tableStyles.number, 'px-3 font-medium');
 
 const MatchLogTable = ({
   matchLogs,
@@ -593,9 +599,9 @@ const MatchLogTable = ({
           </AnimatePresence>
 
           {/* Table */}
-          <div className="max-h-[680px] max-w-full overflow-auto rounded-md border border-border">
+          <div className={cn(tableStyles.frame, 'max-h-[680px] max-w-full overflow-auto')}>
             <table
-              className="w-full table-fixed border-separate border-spacing-0 text-left text-sm"
+              className={cn(tableStyles.table, 'table-fixed border-separate border-spacing-0')}
               style={{ minWidth: compact ? 980 : 1240 }}
               aria-label={`${playerName ?? 'Player'} match logs table`}
               aria-rowcount={filteredAndSortedLogs.length + 1}
@@ -618,92 +624,88 @@ const MatchLogTable = ({
                 {!compact && <col className="w-24" />}
               </colgroup>
               <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 text-sm font-medium text-muted-foreground backdrop-blur">
-                <tr className="text-xs font-semibold uppercase text-muted-foreground">
-                  <th className="border-b border-border px-3 py-3 text-left">
+                <tr className={tableStyles.headRow}>
+                  <th className={headCell}>
                     <SortButton field="season">Season</SortButton>
                   </th>
-                  <th className="border-b border-border px-3 py-3 text-left">
+                  <th className={headCell}>
                     <SortButton field="round">Round</SortButton>
                   </th>
-                  <th className="border-b border-border px-3 py-3 text-left">
+                  <th className={headCell}>
                     <SortButton field="opponent">Opponent</SortButton>
                   </th>
-                  <th className="border-b border-border px-3 py-3 text-left">Ground</th>
+                  <th className={headCell}>Ground</th>
+                  {!compact && <th className={headCell}>Result</th>}
                   {!compact && (
-                    <th className="border-b border-border px-3 py-3 text-center">Result</th>
-                  )}
-                  {!compact && (
-                    <th className="border-b border-border px-3 py-3 text-center">
-                      <SortButton field="goals" align="center">
+                    <th className={headNumberCell}>
+                      <SortButton field="goals" align="right">
                         Goals
                       </SortButton>
                     </th>
                   )}
-                  <th className="border-b border-border px-3 py-3 text-center">
-                    <SortButton field="disposals" align="center">
+                  <th className={headNumberCell}>
+                    <SortButton field="disposals" align="right">
                       D
                     </SortButton>
                   </th>
-                  <th className="border-b border-border px-3 py-3 text-center">
-                    <SortButton field="marks" align="center">
+                  <th className={headNumberCell}>
+                    <SortButton field="marks" align="right">
                       M
                     </SortButton>
                   </th>
-                  <th className="border-b border-border px-3 py-3 text-center">
-                    <SortButton field="tackles" align="center">
+                  <th className={headNumberCell}>
+                    <SortButton field="tackles" align="right">
                       T
                     </SortButton>
                   </th>
-                  <th className="border-b border-border px-3 py-3 text-center">
-                    <SortButton field="clearances" align="center">
+                  <th className={headNumberCell}>
+                    <SortButton field="clearances" align="right">
                       CLR
                     </SortButton>
                   </th>
                   {!compact && (
                     <>
-                      <th className="border-b border-border px-3 py-3 text-center">
-                        <SortButton field="inside50s" align="center">
+                      <th className={headNumberCell}>
+                        <SortButton field="inside50s" align="right">
                           I50
                         </SortButton>
                       </th>
-                      <th className="border-b border-border px-3 py-3 text-center">
-                        <SortButton field="rebound50s" align="center">
+                      <th className={headNumberCell}>
+                        <SortButton field="rebound50s" align="right">
                           R50
                         </SortButton>
                       </th>
-                      <th className="border-b border-border px-3 py-3 text-center">
-                        <SortButton field="hitouts" align="center">
+                      <th className={headNumberCell}>
+                        <SortButton field="hitouts" align="right">
                           HO
                         </SortButton>
                       </th>
                     </>
                   )}
-                  <th className="border-b border-border px-3 py-3 text-right">
+                  <th className={headNumberCell}>
                     <SortButton field="totalValue" align="right">
                       Value
                     </SortButton>
                   </th>
                   {showAdvancedStats && !compact && (
                     <>
-                      <th className="border-b border-border px-2 py-2 text-right">
+                      <th className={cn(headNumberCell, 'px-2 py-2')}>
                         <SortButton field="superCoachScore" align="right">
                           SC Score
                         </SortButton>
                       </th>
-                      <th className="border-b border-border px-2 py-2 text-right">
+                      <th className={cn(headNumberCell, 'px-2 py-2')}>
                         <SortButton field="dreamTeamScore" align="right">
                           DT Score
                         </SortButton>
                       </th>
-                      <th className="border-b border-border px-2 py-2 text-center">TOG%</th>
+                      <th className={cn(headNumberCell, 'px-2 py-2')}>TOG%</th>
                     </>
                   )}
-                  {!compact && (
-                    <th className="border-b border-border px-3 py-3 text-center">Actions</th>
-                  )}
+                  {!compact && <th className={headNumberCell}>Actions</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border bg-background">
+              <tbody className="bg-background">
                 <AnimatePresence>
                   {filteredAndSortedLogs.map((log, index) => (
                     <motion.tr
@@ -712,7 +714,12 @@ const MatchLogTable = ({
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -20 }}
                       transition={{ delay: index * 0.05 }}
-                      className="cursor-pointer transition-colors duration-200 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      className={cn(
+                        tableStyles.linkRow,
+                        // Separate borders keep the sticky head's rule, so the row rule sits on its cells.
+                        '[&:last-child>td]:border-b-0 [&>td]:border-b [&>td]:border-border',
+                        'cursor-pointer duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
+                      )}
                       tabIndex={0}
                       aria-label={`${log.season ?? 'Unknown season'} round ${formatRound(log.round)} versus ${log.opponent} at ${formatVenue(log.venue)}. Press Enter to review.`}
                       aria-rowindex={index + 2}
@@ -728,73 +735,64 @@ const MatchLogTable = ({
                         }
                       }}
                     >
-                      <td className="px-3 py-3 font-semibold text-foreground tabular-nums">
+                      <td
+                        className={cn(
+                          tableStyles.td,
+                          'px-3 font-semibold text-foreground tabular-nums'
+                        )}
+                      >
                         {log.season ?? '—'}
                       </td>
-                      <td className="px-3 py-3 font-semibold text-foreground tabular-nums">
+                      <td
+                        className={cn(
+                          tableStyles.td,
+                          'px-3 font-semibold text-foreground tabular-nums'
+                        )}
+                      >
                         {formatRound(log.round)}
                       </td>
-                      <td className="px-3 py-3">
+                      <td className={cn(tableStyles.td, 'px-3')}>
                         <OpponentCell opponent={log.opponent} />
                       </td>
-                      <td className="px-3 py-3 text-sm text-muted-foreground">
+                      <td className={cn(tableStyles.td, 'px-3 text-muted-foreground')}>
                         <span className="block truncate">{formatVenue(log.venue)}</span>
                       </td>
                       {!compact && (
-                        <td className="px-3 py-3 text-center">{getResultBadge(log.result)}</td>
+                        <td className={cn(tableStyles.td, 'px-3')}>{getResultBadge(log.result)}</td>
                       )}
-                      {!compact && (
-                        <td className="px-3 py-3 text-center font-medium tabular-nums">
-                          {formatNumberCell(log.goals)}
-                        </td>
-                      )}
-                      <td className="px-3 py-3 text-center font-medium tabular-nums">
-                        {formatNumberCell(log.disposals)}
-                      </td>
-                      <td className="px-3 py-3 text-center font-medium tabular-nums">
-                        {formatNumberCell(log.marks)}
-                      </td>
-                      <td className="px-3 py-3 text-center font-medium tabular-nums">
-                        {formatNumberCell(log.tackles)}
-                      </td>
-                      <td className="px-3 py-3 text-center font-medium tabular-nums">
-                        {formatNumberCell(log.clearances)}
-                      </td>
+                      {!compact && <td className={numberCell}>{formatNumberCell(log.goals)}</td>}
+                      <td className={numberCell}>{formatNumberCell(log.disposals)}</td>
+                      <td className={numberCell}>{formatNumberCell(log.marks)}</td>
+                      <td className={numberCell}>{formatNumberCell(log.tackles)}</td>
+                      <td className={numberCell}>{formatNumberCell(log.clearances)}</td>
                       {!compact && (
                         <>
-                          <td className="px-3 py-3 text-center font-medium tabular-nums">
-                            {formatNumberCell(log.inside50s)}
-                          </td>
-                          <td className="px-3 py-3 text-center font-medium tabular-nums">
-                            {formatNumberCell(log.rebound50s)}
-                          </td>
-                          <td className="px-3 py-3 text-center font-medium tabular-nums">
-                            {formatNumberCell(log.hitouts)}
-                          </td>
+                          <td className={numberCell}>{formatNumberCell(log.inside50s)}</td>
+                          <td className={numberCell}>{formatNumberCell(log.rebound50s)}</td>
+                          <td className={numberCell}>{formatNumberCell(log.hitouts)}</td>
                         </>
                       )}
                       <td
-                        className={`px-3 py-3 text-right font-semibold tabular-nums ${
+                        className={cn(
+                          tableStyles.td,
+                          tableStyles.number,
+                          'px-3 font-semibold',
                           stats ? getValueColor(log.totalValue, stats.avgStatlyValue) : ''
-                        }`}
+                        )}
                       >
                         {typeof log.totalValue === 'number' ? log.totalValue.toFixed(2) : '-'}
                       </td>
                       {showAdvancedStats && !compact && (
                         <>
-                          <td className="px-3 py-3 text-right font-medium tabular-nums">
-                            {log.superCoachScore ?? '—'}
-                          </td>
-                          <td className="px-3 py-3 text-right font-medium tabular-nums">
-                            {log.dreamTeamScore ?? '—'}
-                          </td>
-                          <td className="px-3 py-3 text-center font-medium tabular-nums">
+                          <td className={numberCell}>{log.superCoachScore ?? '—'}</td>
+                          <td className={numberCell}>{log.dreamTeamScore ?? '—'}</td>
+                          <td className={numberCell}>
                             {log.timeOnGround ? `${log.timeOnGround}%` : '-'}
                           </td>
                         </>
                       )}
                       {!compact && (
-                        <td className="px-3 py-3 text-center">
+                        <td className={cn(tableStyles.td, tableStyles.number, 'px-3')}>
                           <button
                             type="button"
                             onClick={(e) => {

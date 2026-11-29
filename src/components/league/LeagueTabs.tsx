@@ -12,7 +12,8 @@ import type { League, LeagueMember } from '@/types/leagues';
 import { FANTASY_CATEGORIES } from '@/types/fantasyCategories';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { logger } from '@/lib/logger';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import { SectionErrorBoundary } from '@/components/ui/ErrorBoundary';
 import {
   formatLeagueMemberJoinedAt,
@@ -757,8 +758,8 @@ export default function LeagueTabs({
                       {teamActionMessage.text}
                     </div>
                   )}
-                  <div className="overflow-hidden rounded-lg border border-border bg-card">
-                    <table className="min-w-full table-fixed border-collapse text-left">
+                  <div className={cn(tableStyles.frame, 'overflow-hidden')}>
+                    <table className={cn(tableStyles.table, 'min-w-full table-fixed')}>
                       <colgroup>
                         <col className="w-[34%]" />
                         <col className="w-[16%]" />
@@ -766,26 +767,16 @@ export default function LeagueTabs({
                         <col className="w-[18%]" />
                         <col className="w-[14%]" />
                       </colgroup>
-                      <thead className="bg-muted">
-                        <tr className="border-b border-border">
-                          <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                            Team
-                          </th>
-                          <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                            Access
-                          </th>
-                          <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                            Status
-                          </th>
-                          <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                            Joined
-                          </th>
-                          <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                            Actions
-                          </th>
+                      <thead>
+                        <tr className={tableStyles.headRow}>
+                          <th className={tableStyles.th}>Team</th>
+                          <th className={tableStyles.th}>Access</th>
+                          <th className={tableStyles.th}>Status</th>
+                          <th className={tableStyles.th}>Joined</th>
+                          <th className={cn(tableStyles.th, 'text-right')}>Actions</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-border">
+                      <tbody>
                         {members.map((member) => {
                           const roleLabel = getLeagueMemberRoleLabel(member, league);
                           const canRemoveMember =
@@ -794,9 +785,12 @@ export default function LeagueTabs({
                           return (
                             <tr
                               key={member.id}
-                              className="bg-card transition-colors hover:bg-muted"
+                              className={cn(
+                                tableStyles.row,
+                                'bg-card transition-colors hover:bg-muted'
+                              )}
                             >
-                              <td className="px-4 py-4">
+                              <td className={tableStyles.td}>
                                 <div className="flex min-w-0 items-center gap-3">
                                   <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-sm font-semibold text-foreground">
                                     {getTeamInitials(member.teamName)}
@@ -811,12 +805,12 @@ export default function LeagueTabs({
                                   </div>
                                 </div>
                               </td>
-                              <td className="px-4 py-4">
+                              <td className={tableStyles.td}>
                                 <span className="inline-flex h-7 items-center rounded-full border border-border bg-muted px-3 text-xs font-semibold text-foreground">
                                   {roleLabel}
                                 </span>
                               </td>
-                              <td className="px-4 py-4">
+                              <td className={tableStyles.td}>
                                 <span className="inline-flex items-center gap-2 text-sm font-medium text-foreground">
                                   <span
                                     className={`size-2 rounded-full ${
@@ -826,10 +820,10 @@ export default function LeagueTabs({
                                   {member.isActive ? 'Active' : 'Inactive'}
                                 </span>
                               </td>
-                              <td className="px-4 py-4 text-sm text-muted-foreground">
+                              <td className={cn(tableStyles.td, 'text-muted-foreground')}>
                                 {formatLeagueMemberJoinedAt(member.joinedAt)}
                               </td>
-                              <td className="px-4 py-4">
+                              <td className={tableStyles.td}>
                                 <div className="flex justify-end">
                                   {canRemoveMember ? (
                                     pendingRemoveUserId === member.userId ? (

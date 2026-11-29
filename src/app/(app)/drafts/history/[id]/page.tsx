@@ -16,13 +16,14 @@ import {
 
 import { useAuth } from '@/AuthContext';
 import { fetchApi } from '@/lib/api';
+import { cn } from '@/lib/utils';
 import { buildPreferenceCookie, LAST_LEAGUE_ID_COOKIE } from '@/lib/uiPreferences';
 import type {
   DraftHistoryDetail,
   DraftHistoryParticipant,
   DraftHistoryPick,
 } from '@/server/draft/readModels/draftHistoryReadModel';
-import { alertStyles, buttonStyles, chipStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles, chipStyles, tableStyles } from '@/components/ui/controlStyles';
 import { Spinner } from '@/components/ui/Spinner';
 
 type DetailTab = 'rounds' | 'rosters' | 'timeline';
@@ -339,15 +340,15 @@ function RoundsView({ draft, query }: { draft: DraftHistoryDetail; query: string
               </p>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[920px] border-collapse text-left text-sm">
-                <thead className="bg-muted/50 text-xs uppercase tracking-[0.14em] text-muted-foreground">
-                  <tr>
-                    <th className="px-5 py-3 font-semibold">Pick</th>
-                    <th className="px-5 py-3 font-semibold">Player</th>
-                    <th className="px-5 py-3 font-semibold">Team</th>
-                    <th className="px-5 py-3 font-semibold">Slot</th>
-                    <th className="px-5 py-3 font-semibold">Mode</th>
-                    <th className="px-5 py-3 font-semibold">Time</th>
+              <table className={cn(tableStyles.table, 'min-w-[920px]')}>
+                <thead>
+                  <tr className={tableStyles.headRow}>
+                    <th className={cn(tableStyles.th, tableStyles.number, 'px-5')}>Pick</th>
+                    <th className={cn(tableStyles.th, 'px-5')}>Player</th>
+                    <th className={cn(tableStyles.th, 'px-5')}>Team</th>
+                    <th className={cn(tableStyles.th, tableStyles.number, 'px-5')}>Slot</th>
+                    <th className={cn(tableStyles.th, 'px-5')}>Mode</th>
+                    <th className={cn(tableStyles.th, 'px-5')}>Time</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -386,22 +387,28 @@ function RostersView({ participants }: { participants: DraftHistoryParticipant[]
             </span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] border-collapse text-left text-sm">
-              <thead className="bg-muted/50 text-xs uppercase tracking-[0.14em] text-muted-foreground">
-                <tr>
-                  <th className="px-5 py-3 font-semibold">Pick</th>
-                  <th className="px-5 py-3 font-semibold">Player</th>
-                  <th className="px-5 py-3 font-semibold">Position</th>
-                  <th className="px-5 py-3 font-semibold">Club</th>
+            <table className={cn(tableStyles.table, 'min-w-[640px]')}>
+              <thead>
+                <tr className={tableStyles.headRow}>
+                  <th className={cn(tableStyles.th, tableStyles.number, 'px-5')}>Pick</th>
+                  <th className={cn(tableStyles.th, 'px-5')}>Player</th>
+                  <th className={cn(tableStyles.th, 'px-5')}>Position</th>
+                  <th className={cn(tableStyles.th, 'px-5')}>Club</th>
                 </tr>
               </thead>
               <tbody>
                 {participant.picks.map((pick) => (
-                  <tr key={pick.id} className="border-t border-border">
-                    <td className="px-5 py-3 font-semibold">#{pick.overall}</td>
-                    <td className="px-5 py-3">{pick.player.name}</td>
-                    <td className="px-5 py-3 text-muted-foreground">{pick.player.position}</td>
-                    <td className="px-5 py-3 text-muted-foreground">{pick.player.club}</td>
+                  <tr key={pick.id} className={tableStyles.row}>
+                    <td className={cn(tableStyles.td, tableStyles.number, 'px-5 font-semibold')}>
+                      #{pick.overall}
+                    </td>
+                    <td className={cn(tableStyles.td, 'px-5')}>{pick.player.name}</td>
+                    <td className={cn(tableStyles.td, 'px-5 text-muted-foreground')}>
+                      {pick.player.position}
+                    </td>
+                    <td className={cn(tableStyles.td, 'px-5 text-muted-foreground')}>
+                      {pick.player.club}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -445,9 +452,11 @@ function TimelineView({ picks }: { picks: DraftHistoryPick[] }) {
 
 function PickRow({ pick }: { pick: DraftHistoryPick }) {
   return (
-    <tr className="border-t border-border">
-      <td className="px-5 py-4 font-semibold">#{pick.overall}</td>
-      <td className="px-5 py-4">
+    <tr className={tableStyles.row}>
+      <td className={cn(tableStyles.td, tableStyles.number, 'px-5 font-semibold')}>
+        #{pick.overall}
+      </td>
+      <td className={cn(tableStyles.td, 'px-5')}>
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-semibold text-muted-foreground">
             {getInitials(pick.player.club)}
@@ -460,14 +469,18 @@ function PickRow({ pick }: { pick: DraftHistoryPick }) {
           </div>
         </div>
       </td>
-      <td className="px-5 py-4">{pick.member.teamName}</td>
-      <td className="px-5 py-4 text-muted-foreground">{pick.slot}</td>
-      <td className="px-5 py-4">
+      <td className={cn(tableStyles.td, 'px-5')}>{pick.member.teamName}</td>
+      <td className={cn(tableStyles.td, tableStyles.number, 'px-5 text-muted-foreground')}>
+        {pick.slot}
+      </td>
+      <td className={cn(tableStyles.td, 'px-5')}>
         <span className="rounded-md border border-border px-2 py-1 text-xs font-semibold text-muted-foreground">
           {pick.auto ? 'Auto' : 'Manual'}
         </span>
       </td>
-      <td className="px-5 py-4 text-muted-foreground">{formatDate(pick.madeAt)}</td>
+      <td className={cn(tableStyles.td, 'px-5 text-muted-foreground')}>
+        {formatDate(pick.madeAt)}
+      </td>
     </tr>
   );
 }

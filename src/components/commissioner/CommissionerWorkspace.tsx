@@ -10,7 +10,7 @@ import type {
   CommissionerLeague,
   CommissionerLeagueMember,
 } from '@/server/leagues/commissionerReadModel';
-import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 interface CommissionerWorkspaceProps {
@@ -156,34 +156,34 @@ export default function CommissionerWorkspace({
           </p>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="text-xs font-semibold uppercase text-muted-foreground">
-              <tr>
-                <th scope="col" className="px-4 py-2">
+          <table className={tableStyles.table}>
+            <thead>
+              <tr className={tableStyles.headRow}>
+                <th scope="col" className={tableStyles.th}>
                   Team
                 </th>
-                <th scope="col" className="hidden px-4 py-2 sm:table-cell">
+                <th scope="col" className={cn(tableStyles.th, 'hidden sm:table-cell')}>
                   Joined
                 </th>
-                <th scope="col" className="px-4 py-2 text-right">
+                <th scope="col" className={cn(tableStyles.th, 'text-right')}>
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
             </thead>
             <tbody>
               {league.members.map((member) => (
-                <tr key={member.userId} className="border-t border-border">
-                  <th scope="row" className="px-4 py-3 font-normal">
+                <tr key={member.userId} className={tableStyles.row}>
+                  <th scope="row" className={cn(tableStyles.td, 'font-normal')}>
                     <span className="block font-semibold text-foreground">{member.teamName}</span>
                     <span className="block text-muted-foreground">
                       {member.managerName ?? 'Manager'}
                       {member.isOwner ? ' · Owner' : null}
                     </span>
                   </th>
-                  <td className="hidden px-4 py-3 text-muted-foreground sm:table-cell">
+                  <td className={cn(tableStyles.td, 'hidden text-muted-foreground sm:table-cell')}>
                     {dateFormatter.format(new Date(member.joinedAt))}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className={tableStyles.td}>
                     {member.isOwner ? null : (
                       <div className="flex flex-col items-end gap-2 sm:flex-row sm:justify-end">
                         <button

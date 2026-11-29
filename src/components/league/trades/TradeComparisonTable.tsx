@@ -3,6 +3,8 @@
 import { AlertTriangle } from 'lucide-react';
 import { useId } from 'react';
 
+import { tableStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, formatStatValue } from '@/types/fantasyCategories';
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
 
@@ -71,23 +73,29 @@ export function TradeComparisonTable({
         aria-label="Category comparison, horizontally scrollable"
         className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
-        <table className="w-full border-collapse text-left text-sm sm:min-w-[36rem]">
+        <table className={cn(tableStyles.table, 'sm:min-w-[36rem]')}>
           <caption className="sr-only">
             Per-game category comparison of the players {sendingTeamName} and {receivingTeamName}
             each give up.
           </caption>
-          <thead className="bg-muted text-xs text-muted-foreground">
-            <tr className="h-10 border-b border-border">
-              <th scope="col" className="px-3 py-2 font-semibold sm:px-4">
+          <thead>
+            <tr className={cn(tableStyles.headRow, 'h-10')}>
+              <th scope="col" className={cn(tableStyles.th, 'px-3 py-2 sm:px-4')}>
                 Category
               </th>
-              <th scope="col" className="px-2 py-2 text-right font-semibold sm:px-3">
+              <th
+                scope="col"
+                className={cn(tableStyles.th, tableStyles.number, 'px-2 py-2 sm:px-3')}
+              >
                 {sendingTeamName}
               </th>
-              <th scope="col" className="px-2 py-2 text-right font-semibold sm:px-3">
+              <th
+                scope="col"
+                className={cn(tableStyles.th, tableStyles.number, 'px-2 py-2 sm:px-3')}
+              >
                 {receivingTeamName}
               </th>
-              <th scope="col" className="px-3 py-2 font-semibold sm:px-4">
+              <th scope="col" className={cn(tableStyles.th, 'px-3 py-2 sm:px-4')}>
                 Gap
               </th>
             </tr>
@@ -97,13 +105,13 @@ export function TradeComparisonTable({
               const direction = comparison.column.direction === 'LOW_WINS' ? 'lower' : 'higher';
 
               return (
-                <tr
-                  key={comparison.column.key}
-                  className="h-11 border-b border-border last:border-0"
-                >
+                <tr key={comparison.column.key} className={cn(tableStyles.row, 'h-11')}>
                   <th
                     scope="row"
-                    className="px-3 py-2 text-sm font-semibold text-foreground sm:px-4"
+                    className={cn(
+                      tableStyles.td,
+                      'px-3 py-2 text-sm font-semibold text-foreground sm:px-4'
+                    )}
                   >
                     <abbr
                       title={`${comparison.column.label}, ${direction} is better`}
@@ -113,13 +121,25 @@ export function TradeComparisonTable({
                       {comparison.column.label}
                     </abbr>
                   </th>
-                  <td className="px-2 py-2 text-right text-sm tabular-nums text-foreground sm:px-3">
+                  <td
+                    className={cn(
+                      tableStyles.td,
+                      tableStyles.number,
+                      'px-2 py-2 text-sm text-foreground sm:px-3'
+                    )}
+                  >
                     {formatComparisonValue(comparison.sendingAverage, comparison.column.key)}
                   </td>
-                  <td className="px-2 py-2 text-right text-sm tabular-nums text-foreground sm:px-3">
+                  <td
+                    className={cn(
+                      tableStyles.td,
+                      tableStyles.number,
+                      'px-2 py-2 text-sm text-foreground sm:px-3'
+                    )}
+                  >
                     {formatComparisonValue(comparison.receivingAverage, comparison.column.key)}
                   </td>
-                  <td className="px-3 py-2 sm:px-4">
+                  <td className={cn(tableStyles.td, 'px-3 py-2 sm:px-4')}>
                     <PackageDifferenceLabel
                       outcome={comparison.outcome}
                       value={formatImpactValue(

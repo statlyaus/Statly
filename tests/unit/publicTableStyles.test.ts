@@ -26,3 +26,41 @@ describe('public tables', () => {
     expect(source).not.toMatch(/\b(?:odd|even):|text-center[^\n]*<\/t[hd]>/u);
   });
 });
+
+// The fantasy tables share the same recipe (ticket 14a, fantasy slice). Matrix grids and sticky
+// columns keep their own overrides through `cn`, so only the table itself and the no-stripes rule
+// are pinned here.
+const fantasyTables = [
+  'src/app/(app)/drafts/history/[id]/page.tsx',
+  'src/app/(app)/leagues/[id]/teams/[memberId]/page.tsx',
+  'src/app/(app)/players/PlayersPageClient.tsx',
+  'src/components/MatchLogTable.tsx',
+  'src/components/ModularDashboard.tsx',
+  'src/components/commissioner/CommissionerWorkspace.tsx',
+  'src/components/draft/PlayerGrid.tsx',
+  'src/components/league/LeagueTabs.tsx',
+  'src/components/league/matchups/LeagueMatchupsPanel.tsx',
+  'src/components/league/myteam/LeagueMyTeamPanel.tsx',
+  'src/components/league/overview/LeagueOverviewPanel.tsx',
+  'src/components/league/standings/StandingsLadder.tsx',
+  'src/components/league/standings/StandingsLadderCompact.tsx',
+  'src/components/league/standings/StandingsResults.tsx',
+  'src/components/league/tools/TeamCategoryProfileTable.tsx',
+  'src/components/league/trades/TradeComparisonTable.tsx',
+  'src/components/league/trades/TradeRosterTable.tsx',
+  'src/components/rankings/NineCategoryRankingsTable.tsx',
+  'src/components/scores/MatchupScore.tsx',
+  'src/components/waivers/WaiverFAABSystem.tsx',
+];
+
+describe('fantasy tables', () => {
+  it.each(fantasyTables)('%s builds every table from tableStyles', (path) => {
+    const source = readFileSync(join(process.cwd(), path), 'utf8');
+    const tables = source.match(/<table\b[\s\S]*?>/gu) ?? [];
+
+    expect(tables.length).toBeGreaterThan(0);
+    for (const table of tables) expect(table).toContain('tableStyles.table');
+    expect(source).toContain('tableStyles.th');
+    expect(source).not.toMatch(/\b(?:odd|even):bg-/u);
+  });
+});

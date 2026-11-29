@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { Fragment, useMemo, useState, type CSSProperties } from 'react';
 
 import { ResultChip, TeamMark } from '@/components/scores/MatchupScore';
-import { badgeStyles, resultFill } from '@/components/ui/controlStyles';
+import { badgeStyles, resultFill, tableStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 
 import {
   describeResult,
@@ -87,10 +88,13 @@ export function StandingsLadder({
   const headerProps = { sort, onSort: toggleSort };
 
   return (
-    <div className="overflow-hidden border border-border bg-card">
+    <div className={cn(tableStyles.frame, 'overflow-hidden')}>
       <div className="relative overflow-x-auto">
         <table
-          className="w-full min-w-[var(--ladder-min)] table-fixed text-sm sm:min-w-[var(--ladder-min-sm)]"
+          className={cn(
+            tableStyles.table,
+            'min-w-[var(--ladder-min)] table-fixed sm:min-w-[var(--ladder-min-sm)]'
+          )}
           style={LADDER_MIN_WIDTH_STYLE}
         >
           <caption className="sr-only">
@@ -98,22 +102,28 @@ export function StandingsLadder({
             results.
           </caption>
           <thead>
-            <tr className="border-b border-border text-xs text-muted-foreground">
+            <tr className={cn(tableStyles.headRow, 'bg-muted')}>
               <SortHeader
                 {...headerProps}
                 sortKey="rank"
                 align="left"
-                className="sticky left-0 z-10 w-[5.5rem] bg-card pl-2"
+                className="sticky left-0 z-10 w-[5.5rem] bg-muted pl-2"
               >
                 #
               </SortHeader>
               <th
                 scope="col"
-                className="sticky left-[5.5rem] z-10 bg-card py-2 pr-2 text-left font-semibold shadow-[1px_0_0_0_var(--border)]"
+                className={cn(
+                  tableStyles.th,
+                  'sticky left-[5.5rem] z-10 bg-muted py-2 pl-0 pr-2 align-middle shadow-[1px_0_0_0_var(--border)]'
+                )}
               >
                 Team
               </th>
-              <th scope="col" className="w-24 px-2 py-2 text-right font-semibold">
+              <th
+                scope="col"
+                className={cn(tableStyles.th, tableStyles.number, 'w-24 px-2 py-2 align-middle')}
+              >
                 W–L–D
               </th>
               <SortHeader {...headerProps} sortKey="winPct" className="w-20">
@@ -133,10 +143,10 @@ export function StandingsLadder({
               <SortHeader {...headerProps} sortKey="streak" className="w-20">
                 Streak
               </SortHeader>
-              <th scope="col" className="w-36 px-3 py-2 text-left font-semibold">
+              <th scope="col" className={cn(tableStyles.th, 'w-36 px-3 py-2 align-middle')}>
                 Last 5
               </th>
-              <th scope="col" className="w-44 px-3 py-2 text-left font-semibold">
+              <th scope="col" className={cn(tableStyles.th, 'w-44 px-3 py-2 align-middle')}>
                 {data.liveRound ? `Round ${data.liveRound}` : 'Next'}
               </th>
             </tr>
@@ -154,9 +164,9 @@ export function StandingsLadder({
                 <Fragment key={team.memberId}>
                   <tr
                     aria-label={`${team.rank}. ${team.teamName}${isYou ? ' (your team)' : ''}`}
-                    className={`h-14 border-b border-border ${rowBg}`}
+                    className={cn(tableStyles.row, 'h-14', rowBg)}
                   >
-                    <td className={`sticky left-0 z-10 pl-4 pr-2 ${rowBg}`}>
+                    <td className={cn(tableStyles.td, 'sticky left-0 z-10 py-0 pl-4 pr-2', rowBg)}>
                       <span className="flex items-center gap-2">
                         <span className="w-6 text-right font-sans text-lg font-bold tabular-nums text-foreground">
                           {team.rank}
@@ -165,7 +175,11 @@ export function StandingsLadder({
                       </span>
                     </td>
                     <td
-                      className={`sticky left-[5.5rem] z-10 py-1.5 pr-2 shadow-[1px_0_0_0_var(--border)] ${rowBg}`}
+                      className={cn(
+                        tableStyles.td,
+                        'sticky left-[5.5rem] z-10 py-1.5 pl-0 pr-2 shadow-[1px_0_0_0_var(--border)]',
+                        rowBg
+                      )}
                     >
                       <button
                         type="button"
@@ -200,30 +214,54 @@ export function StandingsLadder({
                         )}
                       </button>
                     </td>
-                    <td className="px-2 text-right font-semibold tabular-nums text-foreground">
+                    <td
+                      className={cn(
+                        tableStyles.td,
+                        tableStyles.number,
+                        'px-2 py-0 font-semibold text-foreground'
+                      )}
+                    >
                       {formatRecord(team.wins, team.losses, team.draws)}
                     </td>
-                    <td className="px-2 text-right tabular-nums text-foreground">
+                    <td
+                      className={cn(
+                        tableStyles.td,
+                        tableStyles.number,
+                        'px-2 py-0 text-foreground'
+                      )}
+                    >
                       {formatPct(team.winPct)}
                     </td>
-                    <td className="px-2 text-right tabular-nums text-muted-foreground">
+                    <td
+                      className={cn(
+                        tableStyles.td,
+                        tableStyles.number,
+                        'px-2 py-0 text-muted-foreground'
+                      )}
+                    >
                       {formatGamesBack(team.gamesBack)}
                     </td>
                     {hasOdds ? (
-                      <td className="px-2">
+                      <td className={cn(tableStyles.td, tableStyles.number, 'px-2 py-0')}>
                         <FinalsChance finals={team.finals} />
                       </td>
                     ) : null}
-                    <td className="px-2">
+                    <td className={cn(tableStyles.td, tableStyles.number, 'px-2 py-0')}>
                       <CategoryBar team={team} />
                     </td>
-                    <td className="px-2 text-right font-semibold tabular-nums text-foreground">
+                    <td
+                      className={cn(
+                        tableStyles.td,
+                        tableStyles.number,
+                        'px-2 py-0 font-semibold text-foreground'
+                      )}
+                    >
                       {formatStreak(team.streak)}
                     </td>
-                    <td className="px-3">
+                    <td className={cn(tableStyles.td, 'px-3 py-0')}>
                       <FormChips form={team.form} />
                     </td>
-                    <td className="px-3">
+                    <td className={cn(tableStyles.td, 'px-3 py-0')}>
                       {team.upcoming ? (
                         <span className="flex min-w-0 items-center gap-2">
                           {opponent ? (
@@ -259,7 +297,7 @@ export function StandingsLadder({
                   {isOpen ? (
                     <tr
                       id={`standings-detail-${team.memberId}`}
-                      className="border-b border-border bg-muted"
+                      className={cn(tableStyles.row, 'bg-muted')}
                     >
                       <td colSpan={columnCount} className="p-0">
                         <TeamDetail
@@ -272,7 +310,7 @@ export function StandingsLadder({
                     </tr>
                   ) : null}
                   {showFinalsLine && team.rank === data.finalsTeams ? (
-                    <tr aria-hidden="true" className="border-b border-border">
+                    <tr aria-hidden="true" className={tableStyles.row}>
                       <td colSpan={columnCount} className="bg-card p-0">
                         <div className="flex h-8 items-center gap-3">
                           <span className="sticky left-0 z-20 flex h-full items-center bg-card pl-4 pr-1">
@@ -323,7 +361,16 @@ function SortHeader({
   const highFirst = SORTS[sortKey].highFirst !== sort.flipped;
   const state = active ? (highFirst ? 'descending' : 'ascending') : 'none';
   return (
-    <th scope="col" aria-sort={state} className={`py-2 font-semibold ${className}`}>
+    <th
+      scope="col"
+      aria-sort={state}
+      className={cn(
+        tableStyles.th,
+        align === 'right' && tableStyles.number,
+        'px-0 py-2 align-middle',
+        className
+      )}
+    >
       <button
         type="button"
         onClick={() => onSort(sortKey)}
