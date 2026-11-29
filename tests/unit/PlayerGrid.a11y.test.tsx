@@ -441,7 +441,7 @@ describe('PlayerGrid accessibility', () => {
     expect(source).toContain('onClick={() => onSortChange(getCategorySortKey(category))}');
     expect(source).not.toContain('className="max-h-[680px] overflow-auto"');
     expect(source).toContain('grid grid-cols-[44px_44px_1fr] items-center gap-2 sm:grid-cols-3');
-    expect(source).toContain('h-11 w-full justify-center');
+    expect(source).toContain('min-h-11 w-full gap-1 px-1.5 text-xs');
     expect(source).toContain('inline-flex min-w-12 justify-center tabular-nums');
     expect(source).not.toContain('font-mono');
     expect(source).not.toMatch(/\btracking-\[-/);

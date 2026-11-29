@@ -5,6 +5,7 @@ import Image from 'next/image';
 
 import { CheckCircle2, Info, ListPlus, Star, X } from 'lucide-react';
 
+import { buttonStyles } from '@/components/ui/controlStyles';
 import Tooltip from '@/components/ui/Tooltip';
 import { getStatlyZPresentation, STATLY_Z_DESCRIPTION } from '@/lib/statlyZPresentation';
 import { cn } from '@/lib/utils';
@@ -59,12 +60,9 @@ const FALLBACK_TABLE_VIEWPORT_HEIGHT = 680;
 const FALLBACK_VIRTUALIZED_ROW_HEIGHT = 112;
 const VIRTUALIZED_ROW_OVERSCAN = 6;
 const VIRTUALIZED_ROW_THRESHOLD = 120;
-const ACTION_BUTTON_BASE_CLASS =
-  'inline-flex h-11 w-full justify-center items-center gap-1 rounded-cut px-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
-const ACTION_BUTTON_DISABLED_CLASS =
-  'cursor-not-allowed border border-border bg-muted/70 text-muted-foreground';
-const ACTION_BUTTON_OUTLINE_CLASS =
-  'border border-foreground bg-field text-foreground hover:bg-muted';
+// Row actions sit in a dense row (small recipe) but keep a 44px tap target and fit three across.
+const ROW_ACTION_LAYOUT_CLASS = 'min-h-11 w-full gap-1 px-1.5 text-xs';
+const ROW_ACTION_OUTLINE_CLASS = cn(buttonStyles({ size: 'sm' }), ROW_ACTION_LAYOUT_CLASS);
 
 interface VisibleRowRange {
   start: number;
@@ -103,34 +101,13 @@ function isPromiseLike(value: void | Promise<void>): value is Promise<void> {
   return Boolean(value && typeof value.then === 'function');
 }
 
-function getWatchActionClass(isDisabled: boolean, isWatched: boolean): string {
-  if (isDisabled) {
-    return `${ACTION_BUTTON_BASE_CLASS} font-medium ${ACTION_BUTTON_DISABLED_CLASS}`;
-  }
-
-  if (isWatched) {
-    return `${ACTION_BUTTON_BASE_CLASS} border border-border bg-accent font-medium text-accent-foreground hover:bg-accent/80`;
-  }
-
-  return `${ACTION_BUTTON_BASE_CLASS} ${ACTION_BUTTON_OUTLINE_CLASS} font-medium`;
-}
-
-function getQueueActionClass(isDisabled: boolean): string {
-  return `${ACTION_BUTTON_BASE_CLASS} font-medium ${
-    isDisabled ? ACTION_BUTTON_DISABLED_CLASS : ACTION_BUTTON_OUTLINE_CLASS
-  }`;
-}
-
-function getSelectActionClass(isDisabled: boolean, isArmed = false): string {
-  if (isDisabled) {
-    return `${ACTION_BUTTON_BASE_CLASS} font-semibold cursor-not-allowed bg-muted text-muted-foreground`;
-  }
-
-  return `${ACTION_BUTTON_BASE_CLASS} font-semibold ${
-    isArmed
-      ? 'bg-warning text-warning-foreground hover:bg-warning/90'
-      : 'bg-primary text-primary-foreground hover:bg-primary/90'
-  }`;
+// An armed pick turns sun, the brand's "picked" colour, so Confirm reads apart from Select.
+function getSelectActionClass(isArmed: boolean): string {
+  return cn(
+    buttonStyles({ variant: 'primary', size: 'sm' }),
+    ROW_ACTION_LAYOUT_CLASS,
+    isArmed && 'bg-warning text-warning-foreground hover:bg-warning/90'
+  );
 }
 
 /** Row clicks and Enter only choose a player; drafting needs the explicit Confirm pick button. */
@@ -316,7 +293,7 @@ function PlayerRowActions({
               event.stopPropagation();
               pickControls.onCancel();
             }}
-            className={`${ACTION_BUTTON_BASE_CLASS} ${ACTION_BUTTON_OUTLINE_CLASS} font-medium`}
+            className={ROW_ACTION_OUTLINE_CLASS}
             aria-label={`Cancel pick: ${player.name}`}
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -330,7 +307,7 @@ function PlayerRowActions({
               onToggleWatchlist(player);
             }}
             disabled={watchlistDisabled}
-            className={getWatchActionClass(watchlistDisabled, isWatched)}
+            className={ROW_ACTION_OUTLINE_CLASS}
             aria-label={`${isWatched ? 'Remove' : 'Add'} ${player.name} ${isWatched ? 'from' : 'to'} watchlist`}
           >
             <Star
@@ -348,7 +325,7 @@ function PlayerRowActions({
             onAddToQueue(player);
           }}
           disabled={queueDisabled}
-          className={getQueueActionClass(queueDisabled)}
+          className={ROW_ACTION_OUTLINE_CLASS}
           aria-label={isQueued ? `${player.name} already in queue` : `Add ${player.name} to queue`}
         >
           <ListPlus className="h-4 w-4" aria-hidden="true" />
@@ -365,7 +342,7 @@ function PlayerRowActions({
             }
           }}
           disabled={selectDisabled}
-          className={getSelectActionClass(selectDisabled, isArmed)}
+          className={getSelectActionClass(isArmed)}
           aria-label={isArmed ? `Confirm pick: ${player.name}` : `Select ${player.name}`}
         >
           <CheckCircle2 className="hidden h-4 w-4 sm:block" aria-hidden="true" />
@@ -653,15 +630,11 @@ function PlayerGridEmptyState({
           <button
             type="button"
             onClick={onClearFilters}
-            className="inline-flex items-center rounded-cut bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className={buttonStyles({ variant: 'primary' })}
           >
             Clear filters
           </button>
-          <button
-            type="button"
-            onClick={onScrollToTop}
-            className="inline-flex items-center rounded-cut border border-foreground bg-field px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-          >
+          <button type="button" onClick={onScrollToTop} className={buttonStyles()}>
             Scroll to top
           </button>
         </div>

@@ -38,6 +38,7 @@ import { useState, useEffect, useMemo, useRef, type ReactElement } from 'react';
 import { ClockIcon } from '@heroicons/react/24/outline';
 
 import DraftPickTrain from '@/components/draft/DraftPickTrain';
+import { buttonStyles } from '@/components/ui/controlStyles';
 import {
   toDraftPickTrainStateFromHeaderData,
   type LivePickHeaderData,
@@ -474,7 +475,7 @@ export default function LivePickHeader({
                     onClick={() => void makeOverduePick()}
                     disabled={overduePickPending}
                     aria-busy={overduePickPending}
-                    className="rounded-cut bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-60"
+                    className={buttonStyles({ variant: 'primary' })}
                   >
                     Make the pick now
                   </button>

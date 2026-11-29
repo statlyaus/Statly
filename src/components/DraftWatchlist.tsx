@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, Bookmark, Clock, ListPlus, Search, Trash2, X, Zap } from 'lucide-react';
 
+import { buttonStyles } from '@/components/ui/controlStyles';
 import type { DraftPlayer } from '@/types/draft';
 import { getStatlyZPresentation } from '@/lib/statlyZPresentation';
 import { cn } from '@/lib/utils';
@@ -180,14 +181,14 @@ function WatchlistRowActions({
             if (row.draftablePlayer) void onAddToQueue(row.draftablePlayer);
           }}
           disabled={!canActOnPlayer || row.isQueued || isQueueMutationPending}
-          className="inline-flex h-11 items-center justify-center gap-1 rounded-cut border border-primary/20 bg-primary/10 px-3 text-xs font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+          className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 gap-1 px-3 text-xs')}
           aria-label={
             row.isQueued
               ? `${row.player.name} is already in your draft queue`
               : `Add ${row.player.name} to draft queue`
           }
         >
-          <ListPlus className="h-3.5 w-3.5" aria-hidden="true" />
+          <ListPlus className="size-4" aria-hidden="true" />
           {row.isQueued ? 'Queued' : 'Queue'}
         </button>
       )}
@@ -205,7 +206,10 @@ function WatchlistRowActions({
           }
         }}
         disabled={draftDisabled}
-        className="inline-flex h-11 items-center justify-center gap-1 rounded-cut border border-brand-bar bg-brand-bar px-3 text-xs font-semibold text-brand-bar-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+        className={cn(
+          buttonStyles({ variant: 'primary', size: 'sm' }),
+          'min-h-11 gap-1 px-3 text-xs'
+        )}
         aria-label={
           isArmed
             ? `Confirm pick: ${row.player.name}`
@@ -214,7 +218,7 @@ function WatchlistRowActions({
               : `Cannot draft ${row.player.name} until you are on the clock`
         }
       >
-        <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+        <Zap className="size-4" aria-hidden="true" />
         {isArmed ? 'Confirm' : 'Draft'}
       </button>
 
@@ -222,10 +226,10 @@ function WatchlistRowActions({
         <button
           type="button"
           onClick={() => onArm(null)}
-          className="inline-flex h-11 items-center justify-center gap-1 rounded-cut border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 gap-1 px-3 text-xs')}
           aria-label={`Cancel pick: ${row.player.name}`}
         >
-          <X className="h-3.5 w-3.5" aria-hidden="true" />
+          <X className="size-4" aria-hidden="true" />
           Cancel
         </button>
       ) : null}
@@ -236,10 +240,10 @@ function WatchlistRowActions({
           void onRemoveFromWatchlist(String(row.item.playerId));
         }}
         disabled={isWatchlistPending}
-        className="ml-auto inline-flex h-11 w-11 items-center justify-center rounded-cut text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+        className={cn(buttonStyles(), 'ml-auto size-11 px-0')}
         aria-label={`Remove ${row.player.name} from watchlist`}
       >
-        <Trash2 className="h-4 w-4" aria-hidden="true" />
+        <Trash2 className="size-5" aria-hidden="true" />
       </button>
     </div>
   );

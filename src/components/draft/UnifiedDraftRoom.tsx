@@ -9,10 +9,12 @@ import DraftWatchlist from '@/components/DraftWatchlist';
 import LivePickHeader from '@/components/LivePickHeader';
 import PickFeed from '@/components/PickFeed';
 import { useLeagueSocialWidget } from '@/components/league/social';
+import { buttonStyles } from '@/components/ui/controlStyles';
 import { useConfirmation } from '@/components/ui/Modal';
 import DraftErrorBoundary from '@/components/ui/ErrorBoundary';
 import { useDraft, type DraftPickFeedback } from '@/contexts/DraftContext';
 import { useFocusTrap } from '@/hooks/useAccessibility';
+import { cn } from '@/lib/utils';
 import { isDraftBoardStale, PERSISTED_PICK_BACKFILL_INTERVAL_MS } from '@/lib/draftBoardFreshness';
 import {
   toLivePickHeaderData,
@@ -165,8 +167,7 @@ function PickStatusBanner({
   onDismiss: () => void;
 }): React.JSX.Element {
   const playerLabel = feedback.playerName ?? 'selected player';
-  const buttonClass =
-    'inline-flex h-10 shrink-0 items-center justify-center rounded-cut border border-foreground bg-background px-4 font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+  const buttonClass = buttonStyles({ className: 'shrink-0' });
 
   if (feedback.status === 'submitting') {
     return (
@@ -460,15 +461,13 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
           <h2 className="mb-4 text-2xl font-bold text-foreground">Draft Error</h2>
           <p className="mb-6 text-muted-foreground">{draft.error}</p>
           <button
+            type="button"
             onClick={() => draft.forceRefresh()}
-            className="mr-2 rounded-cut bg-primary px-4 py-2 text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className={buttonStyles({ variant: 'primary', className: 'mr-2' })}
           >
             Retry
           </button>
-          <button
-            onClick={() => window.location.reload()}
-            className="rounded-cut border border-border bg-background px-4 py-2 text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
+          <button type="button" onClick={() => window.location.reload()} className={buttonStyles()}>
             Refresh Page
           </button>
         </div>
@@ -607,7 +606,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                   onClick={() => void draft.startDraft()}
                   disabled={draft.isSaving}
                   aria-label="Try starting again"
-                  className="inline-flex h-10 shrink-0 items-center justify-center rounded-cut border border-foreground bg-card px-4 font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground disabled:cursor-wait disabled:opacity-60"
+                  className={buttonStyles({ className: 'shrink-0' })}
                 >
                   Try again
                 </button>
@@ -615,7 +614,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                   type="button"
                   onClick={draft.dismissStartFeedback}
                   aria-label="Dismiss draft start message"
-                  className="inline-flex h-10 shrink-0 items-center justify-center rounded-cut border border-foreground bg-card px-4 font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground"
+                  className={buttonStyles({ className: 'shrink-0' })}
                 >
                   Dismiss
                 </button>
@@ -747,22 +746,16 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                     <button
                       type="button"
                       onClick={() => openLeagueSocial({ view: 'chat' })}
-                      className="inline-flex min-h-11 items-center gap-2 rounded-cut border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className={buttonStyles()}
                     >
-                      <MessagesSquare className="size-4" aria-hidden="true" />
+                      <MessagesSquare className="size-5" aria-hidden="true" />
                       League chat
                     </button>
                   ) : null}
-                  <Link
-                    href="/drafts"
-                    className="inline-flex min-h-11 items-center gap-2 rounded-cut border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
+                  <Link href="/drafts" className={buttonStyles()}>
                     Back to drafts
                   </Link>
-                  <Link
-                    href={historyHref}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-cut border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
+                  <Link href={historyHref} className={buttonStyles()}>
                     {historyLinkLabel}
                   </Link>
                 </div>
@@ -832,7 +825,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                     }
                   }}
                   aria-disabled={isQueueMutationPending}
-                  className="inline-flex h-10 shrink-0 items-center justify-center rounded-cut border border-foreground bg-background px-4 font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-disabled:cursor-wait aria-disabled:opacity-60"
+                  className={buttonStyles({ className: 'shrink-0' })}
                 >
                   {queueMutationFeedback.kind === 'error' ? 'Retry queue update' : 'Dismiss'}
                 </button>
@@ -919,7 +912,10 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
         <button
           type="button"
           onClick={() => setIsPickFeedOpen(true)}
-          className="fixed bottom-6 left-6 z-40 inline-flex size-14 items-center justify-center rounded-cut-float border-[2.5px] border-foreground bg-brand-bar text-brand-bar-foreground shadow-hard transition-colors hover:bg-brand-bar-hover active:bg-brand-bar-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card lg:hidden"
+          className={cn(
+            buttonStyles({ variant: 'primary' }),
+            'fixed bottom-6 left-6 z-40 size-14 rounded-cut-float px-0 shadow-hard lg:hidden'
+          )}
           aria-label="Open Pick Feed"
         >
           <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -960,7 +956,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                 <button
                   type="button"
                   onClick={() => setIsPickFeedOpen(false)}
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-cut border border-border bg-muted text-muted-foreground transition-colors hover:bg-border hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className={cn(buttonStyles(), 'size-11 px-0')}
                   aria-label="Close Pick Feed"
                 >
                   <svg

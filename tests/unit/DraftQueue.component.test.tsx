@@ -201,7 +201,7 @@ describe('DraftQueue component', () => {
       ),
     ];
     for (const control of controls) {
-      expect(control.className).toMatch(/(^|\s)h-11(\s|$)/);
+      expect(control.className).toMatch(/(^|\s)(min-h-11|size-11)(\s|$)/);
     }
   });
 });

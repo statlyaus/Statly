@@ -3,6 +3,7 @@
 import type { KeyboardEvent, ReactElement, ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 
+import { chipStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 export type DraftLeftRailMode = 'roster' | 'queue' | 'watchlist';
@@ -223,8 +224,8 @@ export default function DraftLeftRail({
               onClick={() => selectMode(tab.mode)}
               onKeyDown={handleTabKeyDown}
               className={cn(
-                'inline-flex min-w-0 items-center justify-center gap-1 rounded-cut px-2 py-2 text-xs font-medium text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-                isActive && 'bg-background text-foreground'
+                chipStyles({ picked: isActive }),
+                'min-w-0 justify-center gap-1 px-2 text-xs'
               )}
             >
               <span className="truncate">{tab.label}</span>

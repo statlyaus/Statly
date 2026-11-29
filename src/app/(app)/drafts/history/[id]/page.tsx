@@ -22,7 +22,7 @@ import type {
   DraftHistoryParticipant,
   DraftHistoryPick,
 } from '@/server/draft/readModels/draftHistoryReadModel';
-import { alertStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles, chipStyles } from '@/components/ui/controlStyles';
 import { Spinner } from '@/components/ui/Spinner';
 
 type DetailTab = 'rounds' | 'rosters' | 'timeline';
@@ -133,7 +133,7 @@ export default function DraftHistoryDetailPage() {
           </p>
           <Link
             href="/login"
-            className="mt-5 inline-flex h-11 w-full items-center justify-center rounded-md bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className={buttonStyles({ variant: 'primary', className: 'mt-5 w-full' })}
           >
             Sign in
           </Link>
@@ -146,11 +146,8 @@ export default function DraftHistoryDetailPage() {
     <div className="min-h-screen bg-background text-foreground">
       <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-5 px-4 py-5 sm:px-6 lg:px-8">
         <section className="border border-border bg-card p-5">
-          <Link
-            href={backToHistoryHref}
-            className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-background px-3 text-sm font-semibold text-foreground transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <Link href={backToHistoryHref} className={buttonStyles()}>
+            <ArrowLeft className="size-5" aria-hidden="true" />
             Draft history
           </Link>
 
@@ -227,11 +224,10 @@ export default function DraftHistoryDetailPage() {
                         role="tab"
                         aria-selected={activeTab === tab.id}
                         onClick={() => setActiveTab(tab.id)}
-                        className={`inline-flex h-10 items-center justify-center gap-2 rounded-md px-3 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                          activeTab === tab.id
-                            ? 'bg-primary text-primary-foreground'
-                            : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                        }`}
+                        className={chipStyles({
+                          picked: activeTab === tab.id,
+                          className: 'justify-center',
+                        })}
                       >
                         <Icon className="h-4 w-4" aria-hidden="true" />
                         {tab.label}

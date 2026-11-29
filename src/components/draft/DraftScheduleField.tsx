@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { CalendarDays, CheckCircle2, Clock3, Plus, Sparkles, X } from 'lucide-react';
 
 import { Calendar } from '@/components/ui/calendar';
+import { buttonStyles, chipStyles } from '@/components/ui/controlStyles';
 import {
   calendarDateToDraftDate,
   draftScheduleDateForCalendar,
@@ -218,7 +219,7 @@ function ScheduleDetailsPane({
               type="button"
               aria-label={preset.ariaLabel}
               onClick={() => onApplyPreset(preset)}
-              className="min-h-10 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground transition-colors hover:border-brand-bar/50 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar focus-visible:ring-offset-2"
+              className={chipStyles()}
             >
               {preset.label}
             </button>
@@ -386,9 +387,9 @@ export function DraftScheduleField({
             ref={scheduleLaterButtonRef}
             type="button"
             onClick={clearSchedule}
-            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar focus-visible:ring-offset-2"
+            className={buttonStyles({ className: 'shrink-0' })}
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            <X className="size-5" aria-hidden="true" />
             Schedule later
           </button>
         )}
@@ -407,9 +408,9 @@ export function DraftScheduleField({
               ref={addScheduleButtonRef}
               type="button"
               onClick={expandSchedule}
-              className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-brand-bar px-4 text-sm font-semibold text-brand-bar-foreground transition-colors hover:bg-brand-bar-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar focus-visible:ring-offset-2"
+              className={buttonStyles({ variant: 'primary', className: 'shrink-0' })}
             >
-              <Plus className="h-4 w-4" aria-hidden="true" />
+              <Plus className="size-5" aria-hidden="true" />
               Add draft schedule
             </button>
           </div>

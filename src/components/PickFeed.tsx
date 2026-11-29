@@ -5,6 +5,7 @@ import { useState, useMemo, useEffect } from 'react';
 import Image from 'next/image';
 import { Clock3, Sparkles, User, Star } from 'lucide-react';
 
+import { chipStyles } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { getTeamLogo } from '@/lib/teamLogos';
 import { cn } from '@/lib/utils';
@@ -185,22 +186,13 @@ export default function PickFeed({
                 type="button"
                 onClick={() => setFilter(key)}
                 className={cn(
-                  'rounded-cut border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-                  selected
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-border bg-card text-card-foreground hover:bg-accent hover:text-accent-foreground'
+                  chipStyles({ picked: selected }),
+                  'flex-col items-start gap-0 px-3 py-2 text-left'
                 )}
                 aria-pressed={selected}
               >
                 <div className="text-xs font-medium">{label}</div>
-                <div
-                  className={cn(
-                    'mt-1 text-lg font-semibold leading-none',
-                    selected ? 'text-primary-foreground' : 'text-foreground'
-                  )}
-                >
-                  {count}
-                </div>
+                <div className="mt-1 text-lg font-semibold leading-none">{count}</div>
               </button>
             );
           })}

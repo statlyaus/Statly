@@ -8,6 +8,7 @@ import { AlertTriangle, LockKeyhole } from 'lucide-react';
 import { useAuth } from '@/AuthContext';
 import { DraftProvider } from '@/contexts/DraftContext';
 import UnifiedDraftRoom from '@/components/draft/UnifiedDraftRoom';
+import { buttonStyles } from '@/components/ui/controlStyles';
 import DraftErrorBoundary from '@/components/ui/ErrorBoundary';
 import AppLayout from '@/components/navigation/AppLayout';
 
@@ -31,7 +32,7 @@ function DraftAccessState({
           <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
           <Link
             href="/drafts"
-            className="mt-5 inline-flex h-11 w-full items-center justify-center rounded-full bg-brand-bar px-5 text-sm font-semibold text-brand-bar-foreground transition hover:bg-brand-bar-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar focus-visible:ring-offset-2"
+            className={buttonStyles({ variant: 'primary', className: 'mt-5 w-full' })}
           >
             Draft center
           </Link>
