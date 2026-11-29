@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
 import { buttonStyles, resultTone, textLinkStyles } from '@/components/ui/controlStyles';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { isDevelopmentToolsEnabled } from '@/server/developmentTools';
 
 import { ControlSpecimens } from './ControlSpecimens';
@@ -154,6 +155,34 @@ export default function StyleGuidePage() {
           <div className="ground-ink h-24 w-40 rounded-cut-float p-3 text-sm shadow-hard-cobalt">
             shadow-hard-cobalt
           </div>
+        </div>
+      </Section>
+
+      <Section
+        title="Empty states"
+        note="The Sherrin rolls in, rocks twice and rests. Why it is empty, then one way forward."
+      >
+        <div className="grid gap-6 md:grid-cols-2">
+          <EmptyState
+            className="border border-border bg-card"
+            message="No players match those filters."
+            action={
+              <button type="button" className={buttonStyles()}>
+                Clear filters
+              </button>
+            }
+          />
+          <EmptyState
+            title="Head-to-head history"
+            headingLevel={3}
+            comingSoon
+            message="Every result between two teams in your league will show here."
+            action={
+              <a href="/dev/styleguide" className={textLinkStyles}>
+                Back to standings
+              </a>
+            }
+          />
         </div>
       </Section>
 
