@@ -56,9 +56,13 @@ A chat event carries its conversation (`SocialOutboxEvent.conversationId`, the e
 `conversationId`). A DM's or group's event reaches only the sockets of that conversation's current
 members, read from `SocialConversationMember` at delivery (`privateConversationAudience`), never
 taken from the envelope; league chat and conversation-less events go to the whole league season
-room. League chat reads, its latest sequence and its read position ignore DM and group rows; the
-chat unread count adds each unmuted DM's and group's new messages after the member's own read
-position.
+room. League chat reads, its latest sequence and its read position ignore DM and group rows. The
+summary's `unread.chat` is league chat only; `unread.conversations` counts each unmuted DM's and
+group's new messages after the member's own read position, and the chat badges show the sum. The
+summary also carries `leagueConversationId`, read and never created (the first league message
+creates it). The hook ignores a `social:message`, `social:moderation` or `social:read-state`
+envelope whose `conversationId` names another conversation; while `leagueConversationId` is still
+null, an envelope that names one triggers a resync instead of being applied.
 
 While no live room is delivering (no Socket.IO process, a disconnected socket, or a join the server
 never answers), the hook requests `/summary` every 10 seconds while the tab is visible and reloads
@@ -74,7 +78,7 @@ shared by every league, so the browser cannot detect a gap from sequence numbers
 
 The unread badge (`LeagueSocialWidget`) joins the room itself, so it is live before chat is first
 opened, and requests `/summary` every 30 seconds while no live room is delivering. The chat
-button counts league chat only; Posts (the message board) and Activity have their own items and
+button counts league chat plus the member's DMs and groups; Posts (the message board) and Activity have their own items and
 badges in the league menu, and each opens the league social page on its one view
 (`/leagues/<id>/social`, `?view=board`, `?view=activity`). Unread counts are new content only (`social:message`, `social:activity`, `social:post`, `social:reply`); edits,
 removals and read receipts are in the same outbox but are never unread. A `social:read-state`
@@ -92,6 +96,17 @@ A member can edit and delete their own chat message (`PATCH` and `DELETE` on
 `/social/messages/<id>`; the author check is in `socialCommands`). Both publish `social:moderation`
 carrying the whole message, which other browsers apply in place, recomputing whose message it is;
 any other moderation event (posts, replies, restores, mutes) reloads the snapshot.
+
+Every path that finds a chat message by its id checks its conversation
+(`requireMessageConversationAccess` in `socialConversations`). A league chat message (or one with
+no conversation) is open to every member. A DM's or group's message exists only for its current
+members: anyone else gets `NOT_FOUND` from edit, delete, report and restore, so an outsider cannot
+learn it exists or take its retained copy through a report. Editing, or the author deleting, a DM
+message is refused (`FORBIDDEN`, "This coach has left the league") once the other coach's league
+membership is inactive; the DM stays readable. A commissioner who did not write a DM or group
+message can remove it only while an open report on it exists, and moderation never restores one.
+Reporting the same content again while the member's first report is open returns that report. An
+author whose league membership is inactive shows as "Former member".
 
 Chat GIFs persist only the GIPHY id (`SocialMessage.giphyId`); the browser resolves renditions with
 the public `NEXT_PUBLIC_GIPHY_WEB_SDK_KEY`, and the GIF picker is hidden while that key is unset.

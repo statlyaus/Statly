@@ -16,6 +16,7 @@ export const socialAuthorMemberSelect = {
   userId: true,
   teamName: true,
   teamLogoUrl: true,
+  isActive: true,
   user: {
     select: {
       displayName: true,
@@ -61,7 +62,8 @@ export function toSocialAuthor(
   return {
     userId: member?.userId ?? userId ?? '',
     ...(member?.id ? { memberId: member.id, teamId: member.id } : {}),
-    displayName: member?.user.displayName || 'Former league member',
+    // A coach who has left the league keeps their messages, under a neutral name.
+    displayName: (member?.isActive && member.user.displayName) || 'Former member',
     teamName: member?.teamName || 'Former team',
     ...(member?.teamLogoUrl ? { avatarUrl: member.teamLogoUrl } : {}),
   };

@@ -1,7 +1,9 @@
 /**
  * League chat stage 2: league chat runs on one LEAGUE conversation per season, and a DM's or group's
- * messages stay out of league chat, its unread count and its read position. No screen creates a DM
- * yet, so the tests insert one directly, as stage 3 will.
+ * messages stay out of league chat, its unread count and its read position. Stage 3a: the by-id
+ * message paths (edit, delete, report, restore) reach a DM only for its current members, and a
+ * commissioner outside it only through an open report. No screen creates a DM yet, so the tests
+ * insert one directly, as stage 3b will.
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,16 +12,19 @@ vi.mock('@/server/leagues/membership', () => ({
   getLeagueMembershipAccess: vi.fn(async (_leagueId: string, userId: string) => ({
     isMember: true,
     memberId: `${userId}-member`,
-    canManage: false,
+    // Ann (the owner, in the DM) and Cal (outside it) are commissioners.
+    canManage: userId === 'int-social-conv-ann' || userId === 'int-social-conv-cal',
   })),
 }));
 
 import { prisma } from '@/lib/prisma';
 import {
   createSocialMessage,
-  markSocialChannelRead,
-  reportSocialContent,
+  deleteSocialMessage,
   editSocialMessage,
+  markSocialChannelRead,
+  moderateSocialContent,
+  reportSocialContent,
 } from '@/server/leagues/social/socialCommands';
 import { privateConversationAudience } from '@/server/leagues/social/socialConversations';
 import { getLeagueSocialSummary, listSocialMessages } from '@/server/leagues/social/socialQueries';
@@ -164,12 +169,17 @@ describe('league chat conversations', () => {
     const page = await listSocialMessages(LEAGUE, CAL, { limit: 25 });
     expect(page.items.map((item) => item.content)).toEqual(['League hello']);
 
-    // Cal is not in the DM: one unread, league chat's. Ann is: league chat's plus the DM's.
+    // Cal is not in the DM: one unread, league chat's. Ann is: league chat's plus the DM's, apart.
+    const league = await prisma.socialConversation.findFirstOrThrow({
+      where: { seasonId, kind: 'LEAGUE' },
+    });
     await expect(getLeagueSocialSummary(LEAGUE, CAL)).resolves.toMatchObject({
-      unread: { chat: 1 },
+      leagueConversationId: league.id,
+      unread: { chat: 1, conversations: 0 },
     });
     await expect(getLeagueSocialSummary(LEAGUE, ANN)).resolves.toMatchObject({
-      unread: { chat: 2 },
+      leagueConversationId: league.id,
+      unread: { chat: 1, conversations: 1 },
     });
 
     // Reading league chat moves to league chat's newest event, not the newer DM one, and leaves the
@@ -182,7 +192,7 @@ describe('league chat conversations', () => {
       sequence: leagueEvent.sequence,
     });
     await expect(getLeagueSocialSummary(LEAGUE, ANN)).resolves.toMatchObject({
-      unread: { chat: 1 },
+      unread: { chat: 0, conversations: 1 },
       latestSequence: { chat: leagueEvent.sequence },
     });
   });
@@ -190,7 +200,7 @@ describe('league chat conversations', () => {
   it('leaves a muted DM out of the chat badge', async () => {
     await seedAnnBenDm({ annMuted: true });
     await expect(getLeagueSocialSummary(LEAGUE, ANN)).resolves.toMatchObject({
-      unread: { chat: 0 },
+      unread: { chat: 0, conversations: 0 },
     });
   });
 
@@ -232,5 +242,128 @@ describe('league chat conversations', () => {
     expect(stored.conversationId).toEqual(
       (await prisma.socialMessage.findUniqueOrThrow({ where: { id: message.id } })).conversationId
     );
+  });
+
+  it('reports no league conversation before the first league message, and never creates one', async () => {
+    await seedAnnBenDm();
+    await expect(getLeagueSocialSummary(LEAGUE, ANN)).resolves.toMatchObject({
+      leagueConversationId: null,
+    });
+    await expect(
+      prisma.socialConversation.count({ where: { seasonId, kind: 'LEAGUE' } })
+    ).resolves.toBe(0);
+  });
+
+  it('lets a commissioner outside a DM remove its message only through an open report', async () => {
+    const { message } = await seedAnnBenDm();
+
+    await expect(deleteSocialMessage(LEAGUE, CAL, message.id, 'Looks bad')).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    await expect(
+      moderateSocialContent(LEAGUE, CAL, {
+        action: 'remove',
+        contentType: 'message',
+        contentId: message.id,
+        reason: 'Looks bad',
+      })
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+
+    await reportSocialContent(LEAGUE, ANN, {
+      contentType: 'message',
+      contentId: message.id,
+      reason: 'harassment',
+    });
+    await expect(
+      moderateSocialContent(LEAGUE, CAL, {
+        action: 'remove',
+        contentType: 'message',
+        contentId: message.id,
+        reason: 'Reported harassment',
+      })
+    ).resolves.toMatchObject({ id: message.id, moderationStatus: 'removed' });
+    await expect(
+      prisma.socialMessage.findUniqueOrThrow({ where: { id: message.id } })
+    ).resolves.toMatchObject({ moderationStatus: 'REMOVED' });
+  });
+
+  it('refuses a report from outside a DM and keeps one open report per reporter', async () => {
+    const { message } = await seedAnnBenDm();
+    const input = { contentType: 'message', contentId: message.id, reason: 'spam' };
+
+    await expect(reportSocialContent(LEAGUE, CAL, input)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+
+    const first = await reportSocialContent(LEAGUE, ANN, input);
+    const second = await reportSocialContent(LEAGUE, ANN, { ...input, reason: 'other' });
+    expect(second.id).toBe(first.id);
+    await expect(
+      prisma.socialReport.count({ where: { contentType: 'message', contentId: message.id } })
+    ).resolves.toBe(1);
+  });
+
+  it('refuses an outsider’s edit, and makes a DM read-only once the other coach leaves', async () => {
+    const { message } = await seedAnnBenDm();
+
+    await expect(
+      editSocialMessage(LEAGUE, CAL, message.id, { content: 'Not mine' })
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+
+    await prisma.leagueMember.update({
+      where: { id: `${ANN}-member` },
+      data: { isActive: false },
+    });
+    await expect(
+      editSocialMessage(LEAGUE, BEN, message.id, { content: 'Changed' })
+    ).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'This coach has left the league' });
+    await expect(deleteSocialMessage(LEAGUE, BEN, message.id)).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      message: 'This coach has left the league',
+    });
+    await expect(
+      prisma.socialMessage.findUniqueOrThrow({ where: { id: message.id } })
+    ).resolves.toMatchObject({ content: 'Private offer', deletedAt: null });
+  });
+
+  it('does not restore a DM message through league moderation', async () => {
+    const { message } = await seedAnnBenDm();
+    await prisma.socialMessage.update({
+      where: { id: message.id },
+      data: { deletedAt: new Date(), moderationStatus: 'REMOVED' },
+    });
+    const restore = {
+      action: 'restore',
+      contentType: 'message',
+      contentId: message.id,
+      reason: 'Restore it',
+    };
+
+    // Not for a commissioner outside the DM, nor for one inside it.
+    await expect(moderateSocialContent(LEAGUE, CAL, restore)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    await expect(moderateSocialContent(LEAGUE, ANN, restore)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    await expect(
+      prisma.socialMessage.findUniqueOrThrow({ where: { id: message.id } })
+    ).resolves.toMatchObject({ moderationStatus: 'REMOVED' });
+  });
+
+  it('shows a coach who has left the league as a former member', async () => {
+    await createSocialMessage(LEAGUE, BEN, { content: 'Before I go', idempotencyKey: key() });
+    await prisma.leagueMember.update({
+      where: { id: `${BEN}-member` },
+      data: { isActive: false },
+    });
+
+    const page = await listSocialMessages(LEAGUE, CAL, { limit: 25 });
+    expect(page.items).toEqual([
+      expect.objectContaining({
+        content: 'Before I go',
+        author: expect.objectContaining({ displayName: 'Former member' }),
+      }),
+    ]);
   });
 });

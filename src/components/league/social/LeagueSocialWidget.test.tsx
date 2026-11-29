@@ -76,7 +76,8 @@ describe('LeagueSocialWidget', () => {
           ? {
               success: true,
               data: {
-                unread: { chat: 2, board: 3, activity: 0 },
+                // The chat button adds the coach's DMs and groups to league chat.
+                unread: { chat: 1, conversations: 1, board: 3, activity: 0 },
               },
             }
           : {

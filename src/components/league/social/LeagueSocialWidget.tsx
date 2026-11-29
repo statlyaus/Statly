@@ -156,7 +156,8 @@ export default function LeagueSocialWidget({
       setUnreadState({
         leagueId: requestedLeagueId,
         counts: {
-          chat: payload.data.unread.chat ?? 0,
+          // The chat button counts league chat plus the coach's DMs and groups.
+          chat: (payload.data.unread.chat ?? 0) + (payload.data.unread.conversations ?? 0),
           board: payload.data.unread.board ?? 0,
           activity: payload.data.unread.activity ?? 0,
         },

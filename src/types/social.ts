@@ -98,8 +98,13 @@ export interface LeagueSocialSummary {
   canPublish: boolean;
   standardsAccepted: boolean;
   mutedUntil: string | null;
+  /** The season's league chat conversation; null until its first message creates it. */
+  leagueConversationId: string | null;
   unread: {
+    /** League chat only. */
     chat: number;
+    /** Unmuted DMs and groups the member is in; the chat badge shows this plus `chat`. */
+    conversations: number;
     board: number;
     activity: number;
   };

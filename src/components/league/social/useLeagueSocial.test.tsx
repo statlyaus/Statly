@@ -43,7 +43,8 @@ const summary: LeagueSocialSummary = {
   canPublish: true,
   standardsAccepted: true,
   mutedUntil: null,
-  unread: { chat: 1, board: 0, activity: 0 },
+  leagueConversationId: 'league-chat',
+  unread: { chat: 1, conversations: 0, board: 0, activity: 0 },
   latestSequence: { chat: 10, board: 0, activity: 0 },
   preferences: {
     chatInApp: true,
@@ -105,13 +106,15 @@ function envelope(
   event: SocialRealtimeEnvelope['event'],
   channel: SocialRealtimeEnvelope['channel'],
   sequence: number,
-  payload: SocialRealtimeEnvelope['payload']
+  payload: SocialRealtimeEnvelope['payload'],
+  conversationId?: string | null
 ): SocialRealtimeEnvelope {
   return {
     id: `event-${sequence}`,
     sequence,
     leagueId: 'league-1',
     seasonId: 'season-1',
+    ...(conversationId === undefined ? {} : { conversationId }),
     channel,
     event,
     payload,
@@ -164,7 +167,12 @@ describe('useLeagueSocial', () => {
 
     expect(result.current.messages.map((item) => item.id)).toEqual(['message-1', 'message-2']);
     expect(result.current.activity.map((item) => item.id)).toEqual(['activity-1', 'activity-2']);
-    expect(result.current.summary?.unread).toEqual({ chat: 2, board: 0, activity: 1 });
+    expect(result.current.summary?.unread).toEqual({
+      chat: 2,
+      conversations: 0,
+      board: 0,
+      activity: 1,
+    });
 
     unmount();
     expect(mocks.socket.emit).toHaveBeenCalledWith('social:leave', { leagueId: 'league-1' });
@@ -593,6 +601,7 @@ describe('useLeagueSocial', () => {
     });
     expect(result.current.summary?.unread).toEqual({
       chat: 2,
+      conversations: 0,
       activity: 1,
       board: 1,
     });
@@ -691,5 +700,83 @@ describe('useLeagueSocial', () => {
       );
     });
     await waitFor(() => expect(mocks.authenticatedFetch).toHaveBeenCalledTimes(12));
+  });
+
+  it('keeps a DM’s message, moderation and read events out of league chat', async () => {
+    const { result } = renderHook(() => useLeagueSocial('league-1', 'user-1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() => expect(mocks.authenticatedFetch).toHaveBeenCalledTimes(8));
+
+    act(() => {
+      mocks.handlers.get('social:message')?.(
+        envelope('social:message', 'chat', 11, { ...memberMessage, id: 'dm-message' }, 'dm-1')
+      );
+      mocks.handlers.get('social:moderation')?.(
+        envelope(
+          'social:moderation',
+          'chat',
+          12,
+          { ...memberMessage, content: 'Edited in a DM' },
+          'dm-1'
+        )
+      );
+      mocks.handlers.get('social:read-state')?.(
+        envelope(
+          'social:read-state',
+          'chat',
+          13,
+          { userId: 'user-1', channel: 'chat', sequence: 13 },
+          'dm-1'
+        )
+      );
+    });
+
+    expect(result.current.messages).toEqual([
+      expect.objectContaining({ id: 'message-1', content: 'Member message' }),
+    ]);
+    expect(result.current.summary?.unread.chat).toBe(1);
+    expect(result.current.summary?.latestSequence.chat).toBe(10);
+    expect(mocks.authenticatedFetch).toHaveBeenCalledTimes(8);
+
+    // League chat's own events still apply.
+    act(() => {
+      mocks.handlers.get('social:message')?.(
+        envelope(
+          'social:message',
+          'chat',
+          14,
+          { ...memberMessage, id: 'league-message' },
+          'league-chat'
+        )
+      );
+    });
+    expect(result.current.messages.map((message) => message.id)).toEqual([
+      'message-1',
+      'league-message',
+    ]);
+    expect(result.current.summary?.unread.chat).toBe(2);
+  });
+
+  it('resyncs instead of inserting while league chat’s conversation is unknown', async () => {
+    mocks.authenticatedFetch.mockImplementation((url: string) =>
+      Promise.resolve(
+        url.endsWith('/summary')
+          ? response({ ...summary, leagueConversationId: null })
+          : initialResponse(url)
+      )
+    );
+    const { result } = renderHook(() => useLeagueSocial('league-1', 'user-1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() => expect(mocks.authenticatedFetch).toHaveBeenCalledTimes(8));
+
+    act(() => {
+      mocks.handlers.get('social:message')?.(
+        envelope('social:message', 'chat', 11, { ...memberMessage, id: 'unknown-chat' }, 'conv-1')
+      );
+    });
+
+    expect(result.current.messages.map((message) => message.id)).toEqual(['message-1']);
+    await waitFor(() => expect(mocks.authenticatedFetch).toHaveBeenCalledTimes(12));
+    expect(result.current.messages.map((message) => message.id)).toEqual(['message-1']);
   });
 });

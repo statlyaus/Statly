@@ -21,7 +21,11 @@ import {
   toSocialPost,
   toSocialReply,
 } from './socialDto';
-import { LEAGUE_CHAT_EVENTS, LEAGUE_CHAT_MESSAGES } from './socialConversations';
+import {
+  LEAGUE_CHAT_EVENTS,
+  LEAGUE_CHAT_MESSAGES,
+  LEAGUE_CONVERSATION_KEY,
+} from './socialConversations';
 import { SocialError } from './socialErrors';
 import { decodeSocialCursor, encodeSocialCursor, type SocialPageCursor } from './socialValidation';
 
@@ -39,57 +43,71 @@ export async function getLeagueSocialSummary(
   userId: string
 ): Promise<LeagueSocialSummary> {
   const access = await requireLeagueSocialAccess(leagueId, userId);
-  const [categories, readStates, latestChat, latestBoard, latestActivity, member] =
-    await Promise.all([
-      prisma.socialBoardCategory.findMany({
-        where: {
-          leagueId,
-          seasonId: access.seasonId,
-          archivedAt: null,
-        },
-        orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
-      }),
-      prisma.socialReadState.findMany({
-        where: {
-          leagueId,
-          seasonId: access.seasonId,
-          userId,
-        },
-        select: { channel: true, lastReadSequence: true },
-      }),
-      prisma.socialOutboxEvent.aggregate({
-        where: {
-          leagueId,
-          seasonId: access.seasonId,
-          channel: 'CHAT',
-          eventType: { not: 'social:read-state' },
-          ...LEAGUE_CHAT_EVENTS,
-        },
-        _max: { sequence: true },
-      }),
-      prisma.socialOutboxEvent.aggregate({
-        where: {
-          leagueId,
-          seasonId: access.seasonId,
-          channel: 'BOARD',
-          eventType: { not: 'social:read-state' },
-        },
-        _max: { sequence: true },
-      }),
-      prisma.socialOutboxEvent.aggregate({
-        where: {
-          leagueId,
-          seasonId: access.seasonId,
-          channel: 'ACTIVITY',
-          eventType: { not: 'social:read-state' },
-        },
-        _max: { sequence: true },
-      }),
-      prisma.leagueMember.findFirst({
-        where: { id: access.memberId, leagueId, isActive: true },
-        select: { notificationSettingsJson: true },
-      }),
-    ]);
+  const [
+    categories,
+    readStates,
+    latestChat,
+    latestBoard,
+    latestActivity,
+    member,
+    leagueConversation,
+  ] = await Promise.all([
+    prisma.socialBoardCategory.findMany({
+      where: {
+        leagueId,
+        seasonId: access.seasonId,
+        archivedAt: null,
+      },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    }),
+    prisma.socialReadState.findMany({
+      where: {
+        leagueId,
+        seasonId: access.seasonId,
+        userId,
+      },
+      select: { channel: true, lastReadSequence: true },
+    }),
+    prisma.socialOutboxEvent.aggregate({
+      where: {
+        leagueId,
+        seasonId: access.seasonId,
+        channel: 'CHAT',
+        eventType: { not: 'social:read-state' },
+        ...LEAGUE_CHAT_EVENTS,
+      },
+      _max: { sequence: true },
+    }),
+    prisma.socialOutboxEvent.aggregate({
+      where: {
+        leagueId,
+        seasonId: access.seasonId,
+        channel: 'BOARD',
+        eventType: { not: 'social:read-state' },
+      },
+      _max: { sequence: true },
+    }),
+    prisma.socialOutboxEvent.aggregate({
+      where: {
+        leagueId,
+        seasonId: access.seasonId,
+        channel: 'ACTIVITY',
+        eventType: { not: 'social:read-state' },
+      },
+      _max: { sequence: true },
+    }),
+    prisma.leagueMember.findFirst({
+      where: { id: access.memberId, leagueId, isActive: true },
+      select: { notificationSettingsJson: true },
+    }),
+    // A read: the league conversation is created by the first league message, never here.
+    prisma.socialConversation.findUnique({
+      where: {
+        seasonId_uniqueKey: { seasonId: access.seasonId, uniqueKey: LEAGUE_CONVERSATION_KEY },
+      },
+      select: { id: true },
+    }),
+  ]);
 
   const readSequence = new Map(readStates.map((state) => [state.channel, state.lastReadSequence]));
   const [unreadChat, unreadPrivate, unreadBoard, unreadActivity] = await Promise.all([
@@ -124,8 +142,10 @@ export async function getLeagueSocialSummary(
     canPublish: access.canPublish,
     standardsAccepted: access.standardsAccepted,
     mutedUntil: access.mutedUntil?.toISOString() ?? null,
+    leagueConversationId: leagueConversation?.id ?? null,
     unread: {
-      chat: unreadChat + unreadPrivate,
+      chat: unreadChat,
+      conversations: unreadPrivate,
       board: unreadBoard,
       activity: unreadActivity,
     },
