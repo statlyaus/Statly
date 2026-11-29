@@ -376,7 +376,7 @@ export const CAMERON_CHAPTERS: readonly StoryChapter[] = [
         Fit, firing, and <em>sure</em>
       </>
     ),
-    standfirst: 'By round 15 of 2022 he believed Geelong would win the flag.',
+    standfirst: 'After round 15 of 2022 he believed Geelong would win the flag.',
     collage: (
       <Stage label="Collage: ink sketches of the Geelong hooped guernsey and a football with notes on his 2022 awards and two close wins">
         <div

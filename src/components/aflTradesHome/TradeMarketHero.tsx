@@ -67,7 +67,7 @@ export function TradeMarketHero({ headingId }: { headingId: string }) {
         </h1>
         <p className="mh-lede">
           For a few weeks a year the game turns into a trading floor. Clubs trade players and draft
-          picks, some for drafts years away, and the biggest deals often go in on the last day.
+          picks, some for future drafts, and the biggest deals often go in on the last day.
         </p>
       </div>
     </div>
