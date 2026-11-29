@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   socialOutboxCount: vi.fn(),
   leagueMemberFindFirst: vi.fn(),
   socialConversationMemberFindMany: vi.fn(),
+  socialConversationFindUnique: vi.fn(),
 }));
 
 vi.mock('server-only', () => ({}));
@@ -28,6 +29,7 @@ vi.mock('@/lib/prisma', () => ({
     },
     leagueMember: { findFirst: mocks.leagueMemberFindFirst },
     socialConversationMember: { findMany: mocks.socialConversationMemberFindMany },
+    socialConversation: { findUnique: mocks.socialConversationFindUnique },
   },
 }));
 
@@ -73,6 +75,7 @@ describe('league social activity queries', () => {
     );
     mocks.leagueMemberFindFirst.mockResolvedValue({ notificationSettingsJson: null });
     mocks.socialConversationMemberFindMany.mockResolvedValue([]);
+    mocks.socialConversationFindUnique.mockResolvedValue({ id: 'league-chat' });
   });
 
   it('keeps member chat and automated activity in separate league-season queries', async () => {
@@ -101,7 +104,8 @@ describe('league social activity queries', () => {
 
   it('reports independent chat, board, and activity cursors and unread counts', async () => {
     await expect(getLeagueSocialSummary('league-1', 'user-1')).resolves.toMatchObject({
-      unread: { chat: 1, board: 2, activity: 3 },
+      leagueConversationId: 'league-chat',
+      unread: { chat: 1, conversations: 0, board: 2, activity: 3 },
       latestSequence: { chat: 10, board: 20, activity: 30 },
     });
 
@@ -122,5 +126,21 @@ describe('league social activity queries', () => {
         }),
       })
     );
+  });
+
+  it('counts DMs and groups apart from league chat, and only reads the league conversation', async () => {
+    mocks.socialConversationMemberFindMany.mockResolvedValue([
+      { conversationId: 'dm-1', lastReadSequence: 0 },
+    ]);
+    mocks.socialConversationFindUnique.mockResolvedValue(null);
+
+    await expect(getLeagueSocialSummary('league-1', 'user-1')).resolves.toMatchObject({
+      leagueConversationId: null,
+      unread: { chat: 1, conversations: 1 },
+    });
+    expect(mocks.socialConversationFindUnique).toHaveBeenCalledWith({
+      where: { seasonId_uniqueKey: { seasonId: 'season-1', uniqueKey: 'league' } },
+      select: { id: true },
+    });
   });
 });

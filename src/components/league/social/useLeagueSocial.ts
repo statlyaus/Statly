@@ -204,6 +204,22 @@ function getRealtimeSequence(
   return 'sequence' in value && Number.isInteger(value.sequence) ? value.sequence : null;
 }
 
+/**
+ * What league chat does with a realtime chat event. An event that names another conversation (a DM
+ * or group) is not league chat's: ignore it. While the summary has no league conversation (none
+ * existed when it loaded), an event naming one is resynced instead, which learns the id.
+ */
+function leagueChatEventAction(
+  value: unknown,
+  leagueConversationId: string | null
+): 'apply' | 'ignore' | 'resync' {
+  const conversationId =
+    value && typeof value === 'object' && 'conversationId' in value ? value.conversationId : null;
+  if (typeof conversationId !== 'string' || conversationId === '') return 'apply';
+  if (leagueConversationId === null) return 'resync';
+  return conversationId === leagueConversationId ? 'apply' : 'ignore';
+}
+
 function updateRealtimeSummary(
   summary: LeagueSocialSummary | null,
   channel: SocialChannel,
@@ -274,6 +290,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
   const resyncPromiseRef = useRef<Promise<void> | null>(null);
   const [realtimeLive, setRealtimeLive] = useState(false);
   const latestSequenceRef = useRef<LeagueSocialSummary['latestSequence'] | null>(null);
+  const leagueConversationIdRef = useRef<string | null>(null);
   const basePath = useMemo(() => `/api/leagues/${encodeURIComponent(leagueId)}/social`, [leagueId]);
 
   const apiRequest = useCallback(
@@ -378,6 +395,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
 
   useEffect(() => {
     latestSequenceRef.current = state.summary?.latestSequence ?? null;
+    leagueConversationIdRef.current = state.summary?.leagueConversationId ?? null;
   }, [state.summary]);
 
   const catchUp = useCallback(async (): Promise<void> => {
@@ -449,9 +467,17 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
       })();
     };
 
+    // Applies league chat's events; skips a DM's or group's; resyncs when league chat's id is unknown.
+    const isLeagueChatEvent = (value: unknown): boolean => {
+      const action = leagueChatEventAction(value, leagueConversationIdRef.current);
+      if (action === 'resync') void resync();
+      return action === 'apply';
+    };
+
     const handleMessage = (value: SocialMessage | SocialRealtimeEnvelope) => {
       const payload = getRealtimePayload<SocialMessage>(value, leagueId);
       if (!payload?.id || !payload.createdAt || payload.type === 'system') return;
+      if (!isLeagueChatEvent(value)) return;
       const sequence = getRealtimeSequence(value);
       const isOwn = Boolean(currentUserId && payload.author?.userId === currentUserId);
       const message = { ...payload, isOwn };
@@ -521,6 +547,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
     const handleModeration = (value?: SocialMessage | SocialRealtimeEnvelope) => {
       // An edited or removed chat message arrives whole: apply it in place. Anything else (posts,
       // replies, restores, mutes) reloads the snapshot.
+      if (value && !isLeagueChatEvent(value)) return;
       const payload = value ? getRealtimePayload<SocialMessage>(value, leagueId) : null;
       if (payload?.id && payload.createdAt && payload.type === 'member') {
         const isOwn = Boolean(currentUserId && payload.author?.userId === currentUserId);
@@ -543,6 +570,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
         sequence: number;
       }>(value, leagueId);
       if (!readState || readState.userId !== currentUserId) return;
+      if (!isLeagueChatEvent(value)) return;
       setState((current) => ({
         ...current,
         summary: current.summary

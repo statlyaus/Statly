@@ -18,7 +18,13 @@ import {
   requireSocialPublishingAccess,
   type LeagueSocialAccess,
 } from './socialAccess';
-import { ensureLeagueConversation, LEAGUE_CHAT_EVENTS } from './socialConversations';
+import {
+  ensureLeagueConversation,
+  hasOpenMessageReport,
+  LEAGUE_CHAT_EVENTS,
+  messageConversationKind,
+  requireMessageConversationAccess,
+} from './socialConversations';
 import {
   socialMessageInclude,
   socialPostInclude,
@@ -111,7 +117,14 @@ export async function editSocialMessage(
       select: { authorUserId: true, deletedAt: true, conversationId: true },
     });
     if (!existing) throw new SocialError('NOT_FOUND', 'Message not found');
-    if (existing.authorUserId !== userId) {
+    const isAuthor = existing.authorUserId === userId;
+    await requireMessageConversationAccess(
+      tx,
+      existing.conversationId,
+      userId,
+      isAuthor ? 'write' : 'read'
+    );
+    if (!isAuthor) {
       throw new SocialError('FORBIDDEN', 'You can only edit your own messages');
     }
     if (existing.deletedAt) throw new SocialError('CONFLICT', 'Removed messages cannot be edited');
@@ -153,7 +166,15 @@ export async function deleteSocialMessage(
       include: socialMessageInclude,
     });
     if (!existing) throw new SocialError('NOT_FOUND', 'Message not found');
-    if (existing.authorUserId !== userId && !access.canManage) {
+    if (existing.authorUserId === userId) {
+      await requireMessageConversationAccess(tx, existing.conversationId, userId, 'write');
+    } else if ((await messageConversationKind(tx, existing.conversationId)) !== 'LEAGUE') {
+      // Anyone but the author reaches a DM or group message only as a commissioner acting on an
+      // open report about it.
+      if (!access.canManage || !(await hasOpenMessageReport(tx, access, messageId))) {
+        throw new SocialError('NOT_FOUND', 'Message not found');
+      }
+    } else if (!access.canManage) {
       throw new SocialError('FORBIDDEN', 'You cannot remove this message');
     }
     if (existing.deletedAt) return toSocialMessage(existing, userId);
@@ -615,6 +636,20 @@ export async function reportSocialContent(
       parsed.data.contentType,
       parsed.data.contentId
     );
+    const openReport = await tx.socialReport.findFirst({
+      where: {
+        leagueId,
+        seasonId: access.seasonId,
+        reporterUserId: userId,
+        contentType: parsed.data.contentType,
+        contentId: parsed.data.contentId,
+        status: 'OPEN',
+      },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, status: true },
+    });
+    // Reporting the same content twice keeps the first open report.
+    if (openReport) return openReport;
     const report = await tx.socialReport.create({
       data: {
         leagueId,
@@ -701,12 +736,7 @@ export async function moderateSocialContent(
   }
   const contentAction = parsed.data;
 
-  const content = await findSocialContentAuthor(
-    prisma,
-    access,
-    contentAction.contentType,
-    contentAction.contentId
-  );
+  // Each delete finds the content and checks access itself; a DM or group message needs a report.
   if (contentAction.action === 'remove') {
     if (contentAction.contentType === 'message') {
       return deleteSocialMessage(leagueId, userId, contentAction.contentId, contentAction.reason);
@@ -716,6 +746,14 @@ export async function moderateSocialContent(
     }
     return deleteSocialReply(leagueId, userId, contentAction.contentId, contentAction.reason);
   }
+  const content = await findSocialContentAuthor(
+    prisma,
+    access,
+    contentAction.contentType,
+    contentAction.contentId
+  );
+  // Restoring is a league chat (and board) action; a DM's or group's message is not restored here.
+  if (content.privateConversation) throw new SocialError('NOT_FOUND', 'Message not found');
 
   return prisma.$transaction(async (tx) => {
     const now = new Date();
@@ -975,7 +1013,7 @@ async function retainModerationRecord(
 }
 
 async function findSocialContentAuthor(
-  client: Pick<Transaction, 'socialMessage' | 'socialPost' | 'socialReply'>,
+  client: Pick<Transaction, 'socialMessage' | 'socialPost' | 'socialReply' | 'socialConversation'>,
   access: LeagueSocialAccess,
   contentType: SocialContentType,
   contentId: string
@@ -983,6 +1021,8 @@ async function findSocialContentAuthor(
   authorUserId: string | null;
   authorMemberId: string | null;
   conversationId: string | null;
+  /** A DM's or group's message, which only its current members reach. */
+  privateConversation: boolean;
   retainedContent: Prisma.InputJsonValue;
 }> {
   const where = {
@@ -1002,10 +1042,18 @@ async function findSocialContentAuthor(
       },
     });
     if (!record) throw new SocialError('NOT_FOUND', 'Message not found');
+    // An outsider must not learn a DM message exists, or take its retained copy through a report.
+    const kind = await requireMessageConversationAccess(
+      client,
+      record.conversationId,
+      access.userId,
+      'read'
+    );
     return {
       authorUserId: record.authorUserId,
       authorMemberId: record.authorMemberId,
       conversationId: record.conversationId,
+      privateConversation: kind !== 'LEAGUE',
       retainedContent: { content: record.content, giphyId: record.giphyId },
     };
   }
@@ -1019,6 +1067,7 @@ async function findSocialContentAuthor(
       authorUserId: record.authorUserId,
       authorMemberId: record.authorMemberId,
       conversationId: null,
+      privateConversation: false,
       retainedContent: { title: record.title, body: record.body },
     };
   }
@@ -1031,6 +1080,7 @@ async function findSocialContentAuthor(
     authorUserId: record.authorUserId,
     authorMemberId: record.authorMemberId,
     conversationId: null,
+    privateConversation: false,
     retainedContent: { body: record.body },
   };
 }
