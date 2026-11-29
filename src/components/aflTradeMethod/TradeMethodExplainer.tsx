@@ -115,7 +115,7 @@ function Progress({ step, onPick }: { step: number; onPick: (n: number) => void 
           {STEPS.map((s, i) => (
             <i
               key={s.short}
-              className={`h-1.5 flex-1 ${i <= step ? 'bg-background' : 'bg-background/30'}`}
+              className={`h-1.5 flex-1 ${i <= step ? 'bg-background' : 'bg-background/40'}`}
             />
           ))}
         </span>
@@ -147,7 +147,7 @@ function Progress({ step, onPick }: { step: number; onPick: (n: number) => void 
                 {idx.map((i) => (
                   <i
                     key={i}
-                    className={`h-1.5 flex-1 ${i <= step ? (active ? 'bg-background' : 'bg-foreground') : active ? 'bg-background/30' : 'bg-border'}`}
+                    className={`h-1.5 flex-1 ${i <= step ? (active ? 'bg-background' : 'bg-foreground') : active ? 'bg-background/40' : 'bg-border'}`}
                   />
                 ))}
               </span>
