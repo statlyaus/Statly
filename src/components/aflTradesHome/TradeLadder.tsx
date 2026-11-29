@@ -158,7 +158,12 @@ export function TradeLadder({
                 }
               >
                 <Link
-                  href={tradesListHref({ year: onlyYear, club: row.slug, sort: 'newest' })}
+                  href={tradesListHref({
+                    year: onlyYear,
+                    years: all || onlyYear !== null ? undefined : [...picked].sort((a, b) => b - a),
+                    club: row.slug,
+                    sort: 'newest',
+                  })}
                   prefetch={false}
                   className={`${ROW} hover:bg-muted focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-ring focus-visible:outline-dashed`}
                 >

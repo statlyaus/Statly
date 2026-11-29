@@ -1,3 +1,4 @@
+import { getTeamName } from '@/lib/teamLogos';
 import type { AflTradeStorySampleSummary } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
 
 import { AFL_GENERAL_MANAGER_TENURES, type AflGeneralManagerTenure } from './generalManagers';
@@ -40,7 +41,8 @@ const tradePeriodMonth = (year: number) => `${year}-${year === 2020 ? '11' : '10
 /**
  * Who ran the club's football department in that year's trade period. Months are `YYYY-MM`, so they
  * compare as text. When one person leaves and another starts in the trade month, the one leaving ran
- * it: appointments are announced after the period.
+ * it: appointments are announced after the period. Clubs match by their canonical name, so "Geelong
+ * Cats" in a bundle finds the tenure table's "Geelong".
  */
 export function generalManagersAt(
   tenures: readonly AflGeneralManagerTenure[],
@@ -48,8 +50,12 @@ export function generalManagersAt(
   year: number
 ): AflGeneralManagerTenure[] {
   const month = tradePeriodMonth(year);
+  const canonical = getTeamName(club);
   const holders = tenures.filter(
-    (row) => row.club === club && row.start <= month && (row.end === null || month <= row.end)
+    (row) =>
+      getTeamName(row.club) === canonical &&
+      row.start <= month &&
+      (row.end === null || month <= row.end)
   );
   const leaving = holders.filter(({ end }) => end === month);
   return leaving.length > 0 ? holders.filter(({ start }) => start !== month) : holders;

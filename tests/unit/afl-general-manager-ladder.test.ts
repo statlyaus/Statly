@@ -6,6 +6,7 @@ import {
   generalManagersAt,
 } from '@/components/aflGeneralManagers/generalManagerLadder';
 import type { AflGeneralManagerTenure } from '@/components/aflGeneralManagers/generalManagers';
+import { teamLogos, getTeamName } from '@/lib/teamLogos';
 import type { AflTradeStorySampleSummary } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
 
 /**
@@ -156,6 +157,23 @@ describe('generalManagerLadder', () => {
     expect(ladder.rows.map(({ person }) => person)).toEqual(['Gee']);
     expect(ladder.uncredited).toBe(1);
   });
+
+  it('credits a club the bundle names differently from the tenure table', () => {
+    const ladder = generalManagerLadder(
+      [
+        trade('t1', 2023, [
+          ['Geelong Cats', 5],
+          ['Greater Western Sydney', -5],
+        ]),
+      ],
+      tenures
+    );
+    expect(ladder.rows.map(({ person, club }) => `${person} ${club}`)).toEqual([
+      'Gee Geelong',
+      'Giant GWS',
+    ]);
+    expect(ladder.uncredited).toBe(0);
+  });
 });
 
 describe('AFL_GENERAL_MANAGER_TENURES', () => {
@@ -168,6 +186,11 @@ describe('AFL_GENERAL_MANAGER_TENURES', () => {
       }
       expect(row.sources.length).toBeGreaterThan(0);
     }
+  });
+
+  it('names every club so it resolves to a known AFL club', () => {
+    for (const { club } of AFL_GENERAL_MANAGER_TENURES)
+      expect(Object.keys(teamLogos)).toContain(getTeamName(club));
   });
 
   it('names one person in the role for every club in every trade period, except Essendon 2020 and Port Adelaide 2025', () => {

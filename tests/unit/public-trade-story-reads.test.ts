@@ -121,6 +121,21 @@ describe('public trade story reads', () => {
     expect((await flaky.reads.listStories()).available).toBe(true);
   });
 
+  it('shares one load between reads that arrive together, as a page and its metadata do', async () => {
+    const { reads: r, load } = reads(approved);
+    const [list, story] = await Promise.all([r.listStories(), r.loadStory('x')]);
+    expect(list.available && story.available).toBe(true);
+    expect(load).toHaveBeenCalledTimes(1);
+
+    // A shared load that fails is not kept: the next read tries again.
+    let calls = 0;
+    const flaky = reads(approved, async () => (++calls === 1 ? null : text));
+    const both = await Promise.all([flaky.reads.listStories(), flaky.reads.listStories()]);
+    expect(both).toEqual([{ available: false }, { available: false }]);
+    expect((await flaky.reads.listStories()).available).toBe(true);
+    expect(flaky.load).toHaveBeenCalledTimes(2);
+  });
+
   describe('says why the switched-on pages are unavailable', () => {
     beforeEach(() => {
       logger.error.mockClear();
