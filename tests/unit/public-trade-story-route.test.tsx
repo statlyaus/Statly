@@ -33,7 +33,12 @@ vi.mock('@/server/aflTradeIntelligence/publication/publicTradeStoryReads', () =>
     loadClubChains: loadClubChainsMock,
   },
 }));
-vi.mock('next/navigation', () => ({ notFound: notFoundMock }));
+const redirectMock = vi.hoisted(() =>
+  vi.fn((href: string) => {
+    throw new Error(`NEXT_REDIRECT ${href}`);
+  })
+);
+vi.mock('next/navigation', () => ({ notFound: notFoundMock, redirect: redirectMock }));
 
 import PublicTradeStoryPage, {
   generateMetadata as storyMetadata,
@@ -332,12 +337,9 @@ describe('public trade pages', () => {
     expect(screen.queryByRole('heading', { name: 'Pick your club' })).toBeNull();
   });
 
-  it('links the AFL hub to the trade pages', () => {
-    render(AflHubPage());
-    expect(screen.getByRole('link', { name: /Trades/u })).toHaveAttribute('href', '/afl/trades');
-    // The draft record card is hidden until a reviewed factual release is published.
-    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
-      '/afl/trades',
-    ]);
+  it('sends the AFL hub to the trades while they are its only section', () => {
+    // The draft record is hidden until a reviewed factual release is published.
+    expect(() => AflHubPage()).toThrow('NEXT_REDIRECT /afl/trades');
+    expect(redirectMock).toHaveBeenCalledWith('/afl/trades');
   });
 });

@@ -11,8 +11,8 @@ export function TradesUnavailable() {
         Trade records are unavailable. This page cannot load until they are back.
       </p>
       <p className="mt-6">
-        <Link href="/afl" className={buttonStyles()}>
-          Back to AFL
+        <Link href="/" className={buttonStyles()}>
+          Go to the home page
         </Link>
       </p>
     </div>
