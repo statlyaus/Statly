@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const club = read.value.chains.clubName;
   return {
     title: `${club} trade chains | Statly`,
-    description: `Every chain of trades ${club} has made among the trades Statly has graded, and what each has returned in PAV.`,
+    description: `Every chain of trades ${club} has made since 2019, and what each has returned in PAV.`,
   };
 }
 

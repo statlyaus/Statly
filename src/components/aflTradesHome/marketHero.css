@@ -222,11 +222,6 @@
   width: 42cqw;
   padding: 11.8cqw 0 2cqw 4.44cqw;
 }
-.mh-kicker {
-  letter-spacing: 0.16em;
-  font-size: max(11px, 0.9cqw);
-  color: var(--muted-foreground);
-}
 .mh-title {
   margin: 0;
   font-weight: 600;
@@ -261,9 +256,6 @@
   .mh-words {
     gap: 1.25rem;
     padding: 2rem 0 0;
-  }
-  .mh-kicker {
-    font-size: 12px;
   }
   .mh-title {
     font-size: clamp(3rem, 14.5cqw, 5.25rem);

@@ -62,13 +62,12 @@ export function TradeMarketHero({ headingId }: { headingId: string }) {
         <span>The trade period</span>
       </div>
       <div className="mh-words">
-        <p className="mh-kicker mh-label">Players · Picks · Prices</p>
         <h1 id={headingId} className="mh-title mh-label">
           Every October, footy goes to market.
         </h1>
         <p className="mh-lede">
-          For a few weeks a year the game turns into a trading floor. Clubs bid in players, picks
-          and futures, and the biggest deals go down to the final seconds.
+          For a few weeks a year the game turns into a trading floor. Clubs trade players and draft
+          picks, some for drafts years away, and the biggest deals often go in on the last day.
         </p>
       </div>
     </div>

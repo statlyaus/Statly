@@ -81,7 +81,7 @@ export const CAMERON_CHAPTERS: readonly StoryChapter[] = [
       </>
     ),
     standfirst:
-      'Before he was anyone’s spearhead, Jeremy Cameron was a kid from the far south-west corner of Victoria.',
+      'Jeremy Cameron grew up in the far south-west corner of Victoria, a long way from any AFL club.',
     collage: (
       <Stage label="Collage: ink sketch of a country football ground, a one-way ticket from Dartmoor to Western Sydney, and a note that he was 17">
         <div
@@ -140,7 +140,7 @@ export const CAMERON_CHAPTERS: readonly StoryChapter[] = [
     ),
     body: [
       'Jeremy Cameron was born on 1 April 1993 and grew up in Dartmoor, a town of about 150 people between Portland and Mount Gambier. Football took him away early, to Ballarat and the North Ballarat Rebels in the TAC Cup.',
-      'In November 2010, aged 17, he was signed as an underage recruit by Greater Western Sydney, a club that was still a year away from playing its first AFL game. For a teenager from the edge of the state, the next stop was not Melbourne. It was Sydney’s west.',
+      'In November 2010, aged 17, he was signed as an underage recruit by Greater Western Sydney, a club that was still a year away from playing its first AFL game. Instead of a Melbourne club, the teenager from the edge of Victoria was off to Sydney’s west.',
     ],
   },
   {
@@ -155,7 +155,7 @@ export const CAMERON_CHAPTERS: readonly StoryChapter[] = [
       </>
     ),
     standfirst:
-      'An expansion team needed something to build around. It got nine straight seasons of goals.',
+      'GWS was a brand-new club, and he was its leading goalkicker for nine straight seasons.',
     collage: (
       <Stage label="Collage: ink sketch of the orange GWS guernsey with handwritten notes and three goal tallies">
         <div
@@ -196,7 +196,7 @@ export const CAMERON_CHAPTERS: readonly StoryChapter[] = [
     ),
     body: [
       'In 2012, the Giants’ first season, Cameron kicked 29 goals from 16 games, became the first GWS player to kick five in a match, and topped the club’s goalkicking. He would top it every year he was there: nine seasons in a row.',
-      'A year later he kicked 62, finished third in the Coleman Medal, was named All-Australian full-forward and won the Kevin Sheedy Medal as club champion. In 2015 he was runner-up for the Coleman with 63. As the Giants grew into a finals side from 2016, he was the constant.',
+      'A year later he kicked 62, finished third in the Coleman Medal, was named All-Australian full-forward and won the Kevin Sheedy Medal as club champion. In 2015 he was runner-up for the Coleman with 63. The Giants played finals every year from 2016 to 2019, and he led their goalkicking each time.',
       '2019 was the peak. He kicked 67 goals in the home-and-away season, nine of them in his 150th game against Gold Coast in the final round, to win the Coleman Medal. A month later he became the first Giant to kick a goal in a grand final.',
     ],
   },
@@ -305,8 +305,7 @@ export const CAMERON_CHAPTERS: readonly StoryChapter[] = [
         The weight of the <em>price tag</em>
       </>
     ),
-    standfirst:
-      'A record deal brings a record level of expectation, and year one didn’t go to plan.',
+    standfirst: 'Injury held him to 15 games in his first season at Geelong.',
     collage: (
       <Stage label="Collage: a price tag reading three first-round picks, strapping tape noting 15 games in 2021, and a sketch of a Kardinia Park light tower">
         <div
@@ -363,7 +362,7 @@ export const CAMERON_CHAPTERS: readonly StoryChapter[] = [
     ),
     body: [
       'Cameron arrived at Geelong to partner Tom Hawkins in attack, a pairing the Cats had paid heavily to put together.',
-      'His first season in the hoops was interrupted by injury, and he managed 15 games. In 2021 the move was still more promise than proof.',
+      'His first season in the hoops was interrupted by injury, and he managed 15 games.',
     ],
   },
   {
@@ -377,8 +376,7 @@ export const CAMERON_CHAPTERS: readonly StoryChapter[] = [
         Fit, firing, and <em>sure</em>
       </>
     ),
-    standfirst:
-      'Healthy again, he played some of the best football of his career and decided early that this team would win it.',
+    standfirst: 'By round 15 of 2022 he believed Geelong would win the flag.',
     collage: (
       <Stage label="Collage: ink sketches of the Geelong hooped guernsey and a football with notes on his 2022 awards and two close wins">
         <div
@@ -422,7 +420,7 @@ export const CAMERON_CHAPTERS: readonly StoryChapter[] = [
         Premiers, by <em>81</em> points
       </>
     ),
-    standfirst: 'Sixteen wins in a row, and the last one wasn’t close.',
+    standfirst: 'Geelong won its last 16 games of 2022, the grand final by 81 points.',
     collage: (
       <Stage label="Collage: ink sketch of a premiership cup in falling confetti, a scoreboard stub reading Geelong 20.13 (133), Sydney 8.4 (52), and PREMIERS in red marker">
         {CONFETTI.map(([left, top, width, height, background, rotate], index) => (
@@ -518,7 +516,7 @@ export const CAMERON_CHAPTERS: readonly StoryChapter[] = [
     ),
     body: [
       'Geelong finished its season with a 16th straight win, beating Sydney 20.13 (133) to 8.4 (52) in front of 100,024 people at the MCG. Cameron kicked two goals and had 18 disposals.',
-      'His family were there for all of it: the parade, the grand final from the stands, and the Cats’ family day back in Geelong. The club’s decision to pay a record price had been vindicated, and so had his own decision to leave.',
+      'His family were there for all of it: the parade, the grand final from the stands, and the Cats’ family day back in Geelong. The record price had paid off for Geelong, and so had his decision to leave GWS.',
       'In the rooms afterwards, he looked back on the decade in Sydney.',
     ],
     quote: {

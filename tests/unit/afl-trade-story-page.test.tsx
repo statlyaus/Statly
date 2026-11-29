@@ -342,8 +342,10 @@ describe('private trade page: values not in yet', () => {
     const chartNumbers = [...container.querySelectorAll('.tt-svg-num')].map(
       (node) => node.textContent
     );
-    expect(textOf(list)).toContain('not in yet');
-    expect(textOf(list)).not.toMatch(/pending|not in yet PAV/u);
+    expect(textOf(list)).toContain('Not in yet');
+    expect(textOf(list)).not.toMatch(/pending|not in yet PAV/iu);
+    // Each part after a full stop starts a sentence for screen readers.
+    expect(textOf(list)).not.toMatch(/\. [a-z]/u);
     expect(chartNumbers).toContain('not in yet');
     expect(chartNumbers).not.toContain('pending');
   });

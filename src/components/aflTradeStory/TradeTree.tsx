@@ -20,6 +20,9 @@ import {
 import { TradeTreePhone } from './TradeTreePhone';
 import { clip, pathText, textWidth, valueText } from './tradeTreeText';
 
+/** Starts a sentence: the path and value read after a full stop in the screen-reader list. */
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /**
  * "Where the trade went" (owner's design, 2026-11-17): the trade at the left branches to each club,
  * then to a lane per asset that runs through time to the player it became and his PAV. A lane is
@@ -796,7 +799,8 @@ export function TradeTree({ story, compact = false }: { story: AflTradeStory; co
                   {lane.player && lane.player.name !== lane.label
                     ? ` → ${lane.player.name}${lane.player.away ? `, at ${lane.player.clubName}` : ''}`
                     : ''}
-                  {pathText(lane) ? `. ${pathText(lane)}` : ''}. {valueText(lane)}
+                  {pathText(lane) ? `. ${sentence(pathText(lane))}` : ''}.{' '}
+                  {sentence(valueText(lane))}
                   {lane.value === null ? '' : ' PAV'}
                 </li>
               ))}
