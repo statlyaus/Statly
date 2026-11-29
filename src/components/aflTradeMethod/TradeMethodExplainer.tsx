@@ -107,7 +107,7 @@ function Progress({ step, onPick }: { step: number; onPick: (n: number) => void 
   const current = STEPS[step];
   return (
     <>
-      <div className="grid shrink-0 gap-1.5 border-b-2 border-foreground bg-warning px-4 py-2 text-warning-foreground md:hidden">
+      <div className="grid shrink-0 gap-1.5 border-b-2 border-foreground bg-foreground px-4 py-2 text-background md:hidden">
         <span className="font-display text-[13px] font-semibold">
           {STAGES.find((x) => x.stage === current?.stage)?.label}
         </span>
@@ -115,7 +115,7 @@ function Progress({ step, onPick }: { step: number; onPick: (n: number) => void 
           {STEPS.map((s, i) => (
             <i
               key={s.short}
-              className={`h-1.5 flex-1 ${i <= step ? 'bg-foreground' : 'bg-foreground/20'}`}
+              className={`h-1.5 flex-1 ${i <= step ? 'bg-background' : 'bg-background/30'}`}
             />
           ))}
         </span>
@@ -130,7 +130,7 @@ function Progress({ step, onPick }: { step: number; onPick: (n: number) => void 
           const lastIdx = idx[idx.length - 1] ?? 0;
           const active = idx.includes(step);
           const ground = active
-            ? 'bg-warning text-warning-foreground'
+            ? 'bg-foreground text-background'
             : lastIdx < step
               ? 'bg-accent'
               : 'bg-card hover:bg-muted';
@@ -147,7 +147,7 @@ function Progress({ step, onPick }: { step: number; onPick: (n: number) => void 
                 {idx.map((i) => (
                   <i
                     key={i}
-                    className={`h-1.5 flex-1 ${i <= step ? 'bg-foreground' : 'bg-border'}`}
+                    className={`h-1.5 flex-1 ${i <= step ? (active ? 'bg-background' : 'bg-foreground') : active ? 'bg-background/30' : 'bg-border'}`}
                   />
                 ))}
               </span>

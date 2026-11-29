@@ -103,7 +103,11 @@ function IntroWhat() {
           {roots.map(([year, who, sport, kind, note], i) => {
             const first = i === 0;
             const last = i === roots.length - 1;
-            const ground = first ? 'ground-tint col-span-2' : last ? 'ground-sun' : 'ground-white';
+            const ground = first
+              ? 'ground-tint col-span-2'
+              : last
+                ? 'ground-stone'
+                : 'ground-white';
             return (
               <li
                 key={year}
@@ -702,7 +706,7 @@ function SeasonView({ d }: { d: DawsonSeason }) {
             </div>
           ))}
           <div
-            className="absolute top-3 h-8 w-3 -translate-x-1/2 border-2 border-foreground bg-warning"
+            className="absolute top-3 h-8 w-3 -translate-x-1/2 border-2 border-foreground bg-primary"
             style={{ left: scale(d.dawson.total) }}
           />
         </div>
@@ -991,7 +995,7 @@ function Tally({
           </span>
         ))}
         {total && (
-          <span className="inline-flex items-center border border-foreground bg-warning px-2.5 py-1 font-semibold text-warning-foreground">
+          <span className="inline-flex items-center border border-foreground bg-foreground px-2.5 py-1 font-semibold text-background">
             Club total {total}
           </span>
         )}
