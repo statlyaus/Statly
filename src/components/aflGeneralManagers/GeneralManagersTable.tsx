@@ -56,7 +56,12 @@ export function GeneralManagersTable({ rows }: { rows: readonly GeneralManagerLa
           <th scope="col" className={cn(tableStyles.th, 'hidden px-1 sm:table-cell sm:px-2')}>
             Trade years
           </th>
-          <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'px-1 sm:px-2')}>
+          {/* Under 360px the trade count gives way so the table fits a 320px phone (WCAG 1.4.10);
+              per trade and PAV +/− still carry it. */}
+          <th
+            scope="col"
+            className={cn(tableStyles.th, tableStyles.number, 'px-1 max-[360px]:hidden sm:px-2')}
+          >
             Trades
           </th>
           <SortHeader sortKey="perDeal" sort={sort} onSort={sortBy} />
@@ -97,7 +102,11 @@ export function GeneralManagersTable({ rows }: { rows: readonly GeneralManagerLa
             >
               {row.firstYear === row.lastYear ? row.firstYear : `${row.firstYear}–${row.lastYear}`}
             </td>
-            <td className={cn(tableStyles.td, tableStyles.number, 'px-1 sm:px-2')}>{row.deals}</td>
+            <td
+              className={cn(tableStyles.td, tableStyles.number, 'px-1 max-[360px]:hidden sm:px-2')}
+            >
+              {row.deals}
+            </td>
             <td
               className={cn(
                 tableStyles.td,
@@ -144,9 +153,10 @@ function SortHeader({
       <button
         type="button"
         onClick={() => onSort(sortKey)}
-        className={`ml-auto flex min-h-11 items-center justify-end text-right sm:whitespace-nowrap ${
-          on ? 'text-foreground' : 'hover:text-foreground'
-        } ${focusRing}`}
+        // "Per trade" may wrap on a phone; "PAV +/−" stays whole rather than breaking after the slash.
+        className={`ml-auto flex min-h-11 items-center justify-end text-right ${
+          sortKey === 'net' ? 'whitespace-nowrap' : 'sm:whitespace-nowrap'
+        } ${on ? 'text-foreground' : 'hover:text-foreground'} ${focusRing}`}
       >
         {SORT_LABEL[sortKey]}
         <span aria-hidden="true" className="inline-block w-[1ch]">
