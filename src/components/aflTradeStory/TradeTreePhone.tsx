@@ -188,9 +188,12 @@ export function TradeTreePhone({
           strokeDasharray="2 4"
         />
       ))}
-      <text x={colX(0) - 4} y={HEAD} fontSize="12" fontWeight="600" fill={INK}>
-        {columnText(columns[0]!)}
-      </text>
+      {/* A trade with no season or draft since it yet has no columns to name. */}
+      {columns.length > 0 ? (
+        <text x={colX(0) - 4} y={HEAD} fontSize="12" fontWeight="600" fill={INK}>
+          {columnText(columns[0]!)}
+        </text>
+      ) : null}
       {columns.length > 1 ? (
         <text
           x={colX(columns.length - 1) + 4}

@@ -206,6 +206,7 @@ describe('realized trade story: the Cameron trade', () => {
       acquired: {
         tradeId: TRADE.cameron,
         fromClubId: CLUB.gws,
+        fromClubName: 'GWS',
         label: 'Jeremy Cameron',
         pickLabel: null,
       },
@@ -216,6 +217,7 @@ describe('realized trade story: the Cameron trade', () => {
     expect(knevitt.acquired).toEqual({
       tradeId: TRADE.geeWbd,
       fromClubId: CLUB.wbd,
+      fromClubName: 'Western Bulldogs',
       label: 'Pick 23 · 2021 (ADE)',
       pickLabel: 'Pick 23 · 2021 (ADE)',
     });

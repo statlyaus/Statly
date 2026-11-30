@@ -69,6 +69,24 @@ export function toSocialAuthor(
   };
 }
 
+/**
+ * The other coach of a DM. One who has left the league, or whose member row is gone, is a former
+ * member under the same neutral name their messages show, and the DM is read-only.
+ */
+export function toConversationCoach(
+  member: AuthorMember | null | undefined,
+  userId?: string | null
+): { otherCoach: SocialAuthor; isFormerMember: boolean } {
+  return {
+    otherCoach: toSocialAuthor(member ?? null, userId) ?? {
+      userId: '',
+      displayName: 'Former member',
+      teamName: 'Former team',
+    },
+    isFormerMember: !member?.isActive,
+  };
+}
+
 export function toSocialCategory(
   category: Pick<Prisma.SocialBoardCategoryGetPayload<object>, 'id' | 'slug' | 'name' | 'sortOrder'>
 ): SocialBoardCategory {
