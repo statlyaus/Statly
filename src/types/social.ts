@@ -117,6 +117,66 @@ export interface LeagueSocialSummary {
   categories: SocialBoardCategory[];
 }
 
+/** What every row of the conversation list carries, league chat and DMs alike. */
+interface SocialConversationSummaryBase {
+  /** The newest coach message; a removed one shows as removed, never its text. */
+  lastMessage: SocialMessage | null;
+  /** New messages from others after this coach's own read position. */
+  unread: number;
+  /**
+   * The conversation's newest outbox sequence (messages, edits, removals; read receipts excluded),
+   * 0 when it has none. A poll compares it to the last one it saw to know whether to reload.
+   */
+  latestSequence: number;
+  /** When that newest event happened; null when there is none. */
+  latestActivityAt: string | null;
+}
+
+export type SocialConversationSummary =
+  | (SocialConversationSummaryBase & {
+      kind: 'league';
+      /** Null until the season's first league message creates the conversation. */
+      id: string | null;
+    })
+  | (SocialConversationSummaryBase & {
+      kind: 'dm';
+      id: string;
+      /** The other coach; a coach who has left the league shows as "Former member". */
+      otherCoach: SocialAuthor;
+      /** The other coach has left the league: the DM is read-only. */
+      isFormerMember: boolean;
+    });
+
+export interface SocialConversationList {
+  leagueId: string;
+  seasonId: string;
+  /** League chat first, then the coach's DMs (hidden ones left out), newest activity first. */
+  conversations: SocialConversationSummary[];
+  /** The highest `latestSequence` in the list: one number for a poll to compare. */
+  latestSequence: number;
+}
+
+// Types, not interfaces: a message result is stored as the idempotent command's JSON response.
+export type SocialConversationMessageResult = {
+  conversationId: string;
+  message: SocialMessage;
+};
+
+export type SocialConversationReadResult = {
+  conversationId: string;
+  sequence: number;
+};
+
+/** Null when the coaches have no DM yet: opening never creates one. */
+export type SocialConversationOpenResult = {
+  conversationId: string | null;
+};
+
+export type SocialConversationHideResult = {
+  conversationId: string;
+  hidden: true;
+};
+
 export interface SocialPostThread {
   post: SocialPost;
   replies: SocialCursorPage<SocialReply>;

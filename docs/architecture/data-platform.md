@@ -41,8 +41,12 @@ league chat has no member rows and keeps its per-season `SocialReadState`. Conve
 season. Activity items (`SocialMessage.type` `SYSTEM`) sit in no conversation. A message may link
 the message it quotes (`replyToMessageId`) and carry emoji reactions (`SocialMessageReaction`). A
 report keeps the reported text in `SocialReport.retainedContentJson`, so a later edit or delete
-cannot change what the commissioner reviews. The tables arrived in league chat stage 2; DMs and
-groups are created from stage 3.
+cannot change what the commissioner reviews. The tables arrived in league chat stage 2. DMs are
+created from stage 3b, by their first message and only between two active coaches of the league.
+Only the DM's two coaches can read it; once the other coach leaves the league it is read-only, and a
+coach who rejoins gets the same DM back because rejoining reuses their member row. A coach hides a
+DM by setting their own `leftAt`; either coach sending clears it on both rows. Each coach's unread
+count comes from their own `lastReadSequence`, which only moves forward. Groups come later.
 
 Authentication is not authorization. A valid Firebase UID does not imply membership, commissioner
 rights, roster ownership, draft participation, or waiver eligibility.
