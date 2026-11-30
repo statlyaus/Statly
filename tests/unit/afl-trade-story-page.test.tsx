@@ -112,6 +112,37 @@ describe('private trade page: the Cameron trade (Geelong ⇄ GWS, 2020)', () => 
     expect(textOf(mcmahon)).toContain('Left Collingwood · value is final');
   });
 
+  it('names the club a player came from when it is in none of the lineage’s trades', () => {
+    // The live bug: a card read "From club:8eb9443d… in the 2022 trade." for Hawthorn, a club none
+    // of the story's trades name. The card reads the name the story resolved from the bundle.
+    const cameron = model(TRADE.cameron);
+    const withOutsider: AflTradePageModel = {
+      ...cameron,
+      story: {
+        ...cameron.story,
+        players: cameron.story.players.map((player) => ({
+          ...player,
+          acquired: {
+            ...player.acquired,
+            fromClubId: 'club:outside-the-lineage',
+            fromClubName: 'Hawthorn',
+          },
+        })),
+      },
+    };
+    const { container } = render(<AflTradeStoryPage model={withOutsider} />);
+    const players = section('Who they ended up with');
+    const cameronCard = within(players).getByRole('heading', {
+      name: /Jeremy Cameron/u,
+    }).parentElement!;
+    expect(textOf(cameronCard)).toContain('From Hawthorn in the 2020 trade.');
+    const away = within(players).getByRole('heading', {
+      name: 'Now at other clubs',
+    }).parentElement!;
+    expect(textOf(away)).toContain('From Hawthorn.');
+    expect(textOf(container)).not.toContain('club:');
+  });
+
   it('pins every trade and draft on the scarf, with no events until sourced ones exist', () => {
     renderPage(TRADE.cameron);
     const figure = screen.getByRole('figure', {
@@ -302,6 +333,18 @@ describe('private trade page: the headline', () => {
     expect(text.match(/what each player has given the club/gu)).toHaveLength(1);
     expect(text).toContain('A pick whose draft is to come is valued at its slot.');
     expect(text).toContain('A pick used to match a bid is worth its share of the player.');
+  });
+
+  it('lets a keyboard reach the year band in the public head, which scrolls sideways on a phone', () => {
+    const cameron = model(TRADE.cameron);
+    render(
+      <AflTradeStoryPage
+        model={{ ...cameron, source: { ...cameron.source, audience: 'public' } }}
+      />
+    );
+    const band = screen.getByRole('region', { name: /Who was ahead.*scrolls sideways/u });
+    expect(band).toHaveAttribute('tabindex', '0');
+    expect(within(band).getByRole('list', { name: 'Who was ahead, point by point' })).toBeVisible();
   });
 });
 

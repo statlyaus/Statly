@@ -187,7 +187,7 @@ export const SOCIAL_UNREAD_EVENT_TYPES = [
   'social:reply',
 ] as const;
 
-async function countUnreadEvents({
+export async function countUnreadEvents({
   leagueId,
   seasonId,
   userId,

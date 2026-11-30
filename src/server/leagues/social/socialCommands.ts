@@ -878,7 +878,8 @@ async function moderateSocialMute(
   });
 }
 
-async function executeIdempotentCommand<T extends Prisma.InputJsonValue>(
+/** Shared with `socialConversationCommands`, which scopes a DM message's key to its conversation. */
+export async function executeIdempotentCommand<T extends Prisma.InputJsonValue>(
   access: LeagueSocialAccess,
   idempotencyKey: string,
   commandType: string,
@@ -956,7 +957,7 @@ function readIdempotentResult<T>(
   return command.responseJson as T;
 }
 
-async function enqueueSocialEvent(
+export async function enqueueSocialEvent(
   tx: Transaction,
   access: LeagueSocialAccess,
   channel: SocialChannel,

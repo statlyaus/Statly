@@ -157,6 +157,7 @@ function storyPlayer(
     acquired: {
       tradeId: final.trade.transactionId,
       fromClubId: final.leg.sendingClubId,
+      fromClubName: index.club(final.leg.sendingClubId).clubName,
       label: asset.label,
       pickLabel: asset.assetKind === 'pick' ? asset.label : null,
     },
