@@ -10,6 +10,13 @@ import { enforceSocialRateLimit } from '@/server/leagues/social/socialRateLimit'
 // preferences), so no write route is unlimited. Routes that create content add a stricter limit.
 export const SOCIAL_WRITE_LIMIT = { maxRequests: 120, windowSeconds: 60 } as const;
 
+// One `message` bucket for every chat send: league chat, a DM's first message and any later one.
+export const SOCIAL_MESSAGE_LIMIT = {
+  action: 'message',
+  maxRequests: 20,
+  windowSeconds: 60,
+} as const;
+
 export interface LeagueSocialRouteContext {
   leagueId: string;
   userId: string;
