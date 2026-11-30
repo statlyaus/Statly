@@ -1,3 +1,4 @@
+/* eslint-disable jsx-a11y/no-noninteractive-tabindex -- The sideways year band needs a named keyboard-scroll target. */
 import type { CSSProperties } from 'react';
 
 import { STORY_COLLAGE_CLASS } from '@/components/aflStories/CameronMasthead';
@@ -77,7 +78,14 @@ function LeadBand({ story }: { story: AflTradeStory }) {
     };
   });
   return (
-    <div className="tc-band-scroll">
+    // On a phone the band scrolls sideways, so a keyboard has to be able to reach it (WCAG 2.1.1),
+    // as the scarf's timeline already can.
+    <div
+      className="tc-band-scroll ts-inset-focus"
+      tabIndex={0}
+      role="region"
+      aria-label="Who was ahead. It scrolls sideways."
+    >
       <ol
         className="tc-band"
         aria-label="Who was ahead, point by point"

@@ -334,6 +334,18 @@ describe('private trade page: the headline', () => {
     expect(text).toContain('A pick whose draft is to come is valued at its slot.');
     expect(text).toContain('A pick used to match a bid is worth its share of the player.');
   });
+
+  it('lets a keyboard reach the year band in the public head, which scrolls sideways on a phone', () => {
+    const cameron = model(TRADE.cameron);
+    render(
+      <AflTradeStoryPage
+        model={{ ...cameron, source: { ...cameron.source, audience: 'public' } }}
+      />
+    );
+    const band = screen.getByRole('region', { name: /Who was ahead.*scrolls sideways/u });
+    expect(band).toHaveAttribute('tabindex', '0');
+    expect(within(band).getByRole('list', { name: 'Who was ahead, point by point' })).toBeVisible();
+  });
 });
 
 describe('private trade page: values not in yet', () => {
