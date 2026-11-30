@@ -660,7 +660,11 @@ browser, dev-server, and database transport pressure cannot masquerade as a prod
 The server also serves the public trade pages (`/`, `/afl/trades`, `/afl/trades/general-managers`) from the synthetic sample bundle
 (`tests/fixtures/aflTradeStorySampleBundle.ts`), written to `test-results/` when the config loads.
 `tests/e2e/public-trades-brand.test.ts` audits those pages element by element against the style
-guide at 1280, 1024, 768 and 390px (SVG text at its rendered size), skipping `[data-collage]`. Locally, `PLAYWRIGHT_TRADE_BUNDLE_PATH` points
+guide at 1280, 1024, 768 and 390px (SVG text at its rendered size), skipping `[data-collage]`.
+`tests/e2e/public-narrow-reflow.test.ts` checks that the trade list, a club's trades and the general
+managers table neither scroll sideways nor run past the screen edge at 320 and 390px (WCAG 1.4.10).
+The sample bundle passed it before the fix too (the overflow came from a four-club trade and the
+genuine ladder), so run it against the genuine bundle as well after changing those pages. Locally, `PLAYWRIGHT_TRADE_BUNDLE_PATH` points
 the server at another stored bundle instead, such as the genuine one in `.statly-local`.
 
 Use `npm run test:e2e:draft-worker` for the real expiry-worker lifecycle; it requires an isolated Redis
