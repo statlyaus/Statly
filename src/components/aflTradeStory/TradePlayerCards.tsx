@@ -18,10 +18,9 @@ import {
 /** How the club got the player, in one sentence. */
 export function acquiredText(
   player: AflTradeStoryPlayer,
-  clubNames: ReadonlyMap<string, string>,
   tradeYears: ReadonlyMap<string, number>
 ): string {
-  const from = clubNames.get(player.acquired.fromClubId) ?? player.acquired.fromClubId;
+  const from = player.acquired.fromClubName;
   const { outcome } = player;
   const pick = player.acquired.pickLabel && inSentence(player.acquired.pickLabel);
   if (outcome.kind === 'not_used') return `From ${from}. Not used at the draft.`;
@@ -45,13 +44,11 @@ export function acquiredText(
 
 function PlayerCard({
   player,
-  clubNames,
   tradeYears,
   maxValue,
   shares,
 }: {
   player: AflTradeStoryPlayer;
-  clubNames: ReadonlyMap<string, string>;
   tradeYears: ReadonlyMap<string, number>;
   maxValue: number;
   shares: ReadonlyMap<string, AflTradePageBidShare>;
@@ -68,9 +65,7 @@ function PlayerCard({
         <ClubBadge clubName={player.clubName} />
         {name}
       </h4>
-      <p className="mt-1.5 ts-body text-muted-foreground">
-        {acquiredText(player, clubNames, tradeYears)}
-      </p>
+      <p className="mt-1.5 ts-body text-muted-foreground">{acquiredText(player, tradeYears)}</p>
       <p className="mt-2 flex flex-wrap items-baseline gap-x-1.5">
         <span className="ts-head font-semibold tabular-nums">
           {valueText(player.value, outcome) ?? '—'}
@@ -125,11 +120,9 @@ function PlayerCard({
 /** What each club ended up with along its chain, then the players now at other clubs. */
 export function TradePlayerCards({
   story,
-  clubNames,
   shares,
 }: {
   story: AflTradeStory;
-  clubNames: ReadonlyMap<string, string>;
   shares: ReadonlyMap<string, AflTradePageBidShare>;
 }) {
   const tradeYears = new Map(story.lineage.trades.map(({ tradeId, year }) => [tradeId, year]));
@@ -170,7 +163,6 @@ export function TradePlayerCards({
               <PlayerCard
                 key={`${player.group}:${player.clubId}:${player.assetId}`}
                 player={player}
-                clubNames={clubNames}
                 tradeYears={tradeYears}
                 maxValue={maxValue}
                 shares={shares}

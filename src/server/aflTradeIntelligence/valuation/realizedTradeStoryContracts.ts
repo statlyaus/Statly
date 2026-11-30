@@ -158,12 +158,14 @@ export interface AflTradeStoryPlayer extends AflTradeStoryClub {
   readonly group: 'ended_with' | 'got_away';
   readonly assetId: string;
   /**
-   * How the club got it: the trade, the club it came from, the asset's label (a player's name for a
-   * player leg), and the pick label for a pick.
+   * How the club got it: the trade, the club it came from (named from the bundle's full club list,
+   * since a later trade can bring in a club none of the story's trades name), the asset's label (a
+   * player's name for a player leg), and the pick label for a pick.
    */
   readonly acquired: {
     readonly tradeId: string;
     readonly fromClubId: string;
+    readonly fromClubName: string;
     readonly label: string;
     readonly pickLabel: string | null;
   };
