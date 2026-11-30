@@ -51,7 +51,8 @@ function TradeRow({
           <span className="ts-body font-medium">{story.clubNames.join(' ⇄ ')}</span>
         ) : (
           <>
-            <span className="flex items-center gap-2">
+            {/* Wraps so a three- or four-club trade fits a 320px phone (WCAG 1.4.10). */}
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <ClubBadge clubName={sides.lead.clubName} />
               {sides.others.map(({ clubId, clubName }) => (
                 <span key={clubId} className="flex items-center gap-2">
