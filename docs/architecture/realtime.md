@@ -108,6 +108,41 @@ message can remove it only while an open report on it exists, and moderation nev
 Reporting the same content again while the member's first report is open returns that report. An
 author whose league membership is inactive shows as "Former member".
 
+Direct messages have their own routes under `/social/conversations`, served by
+`socialConversationCommands` and `socialConversationQueries`. `GET` lists league chat and the
+member's DMs. `POST /direct` sends a message to a coach by league member id; the first one creates
+the DM, both member rows and the message in one transaction, so no route makes an empty DM, and two
+coaches writing first at the same moment still get one DM through its unique key. `GET` and `POST`
+on `/<conversationId>/messages` read and send by conversation id, and `POST /<conversationId>/read`
+and `/<conversationId>/hide` move the read position and hide the DM. Each route finds the
+conversation in the league's active season, so an earlier season's DM is `NOT_FOUND`, then applies
+`requireMessageConversationAccess`: reading needs a current member row, sending also needs the other
+coach to be an active member of the league. A DM opens only with another active coach of the same
+league. League chat's id works on the same routes and goes through the league chat commands; it
+cannot be hidden.
+
+Hiding a DM sets the coach's `leftAt`, which takes it out of their list, their unread badge and its
+realtime audience, and makes its messages `NOT_FOUND` to them. When either coach sends, or the DM is
+opened again, both rows' `leftAt` is cleared in the same transaction, before the message's event is
+queued, so both coaches receive it. `POST /direct/open` with `{ memberId }` opens the existing DM
+with that coach (hidden or not, and read-only if they have left) and returns its `conversationId`,
+so the new message picker can show the history first; with no DM yet it returns null and creates
+nothing. It counts only against the social write ceiling, not the `message` limit. A coach who rejoins the league
+gets their old member row back (`memberCommands`), so their DMs from this season come back as they
+were.
+
+A DM's read position is the coach's `SocialConversationMember.lastReadSequence`. `POST /read` only
+moves it forward (an older sequence changes nothing; one from another conversation is refused) and
+queues a `social:read-state` event carrying the `conversationId`, which reaches the reader's own
+sockets only. Each row of the conversation list carries `latestSequence` and `latestActivityAt`, the
+newest outbox event of that conversation other than read receipts, and the list carries the highest
+`latestSequence` of all. The 10-second poll compares that one number with the last it saw and
+reloads only when it moved. A read receipt never moves it, so a poll never learns that the other
+coach has read a message. DM sends count against the same `message` limit as league chat (20 a
+minute). A DM message's idempotency key is stored behind the season and the DM's key, and the
+conversation is part of the request hash, so one client key used in two DMs sends two messages and
+a retry by member id or by conversation id returns the first result.
+
 Chat GIFs persist only the GIPHY id (`SocialMessage.giphyId`); the browser resolves renditions with
 the public `NEXT_PUBLIC_GIPHY_WEB_SDK_KEY`, and the GIF picker is hidden while that key is unset.
 GIPHY's API terms forbid caching or proxying media URLs, so the server stores none. A beta key is
