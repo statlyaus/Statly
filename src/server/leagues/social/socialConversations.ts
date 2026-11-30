@@ -6,6 +6,11 @@ import { SocialError } from './socialErrors';
 /** `uniqueKey` of a season's league chat; a DM's is `dm:<memberId>:<memberId>`, a group has none. */
 export const LEAGUE_CONVERSATION_KEY = 'league';
 
+/** A DM's `uniqueKey`: both coaches' league member ids, sorted, so either coach finds the same DM. */
+export function directConversationKey(memberId: string, otherMemberId: string): string {
+  return `dm:${[memberId, otherMemberId].sort().join(':')}`;
+}
+
 /**
  * League chat rows: messages and events in the league conversation, plus those written before
  * conversations existed (null). Never a DM's or a group's.

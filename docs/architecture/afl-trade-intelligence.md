@@ -4000,7 +4000,9 @@ It returns, for one trade:
 - **Players:** what each club of the trade ended up with along its chain, then the ones that got away:
   assets those clubs gave that none of them kept. Each has its club, how it was acquired, its value and
   whether the stint (or a matched-bid nominee's) is still open. Its acquired label is the asset's label
-  (a player's name for a player leg), so a pending traded player is still named.
+  (a player's name for a player leg), so a pending traded player is still named. The club it came from
+  is named from the full club list, since a later trade can bring in a club none of the story's trades
+  name; a missing name fails the build, and the page never prints a club id.
 - **Lineage:** the linked trades plus each later trade an asset of the trade passed through, with
   per-trade nets, and each asset's hops from its first hop in the structure to its final leg, following
   the structure's onward links (a pick trail, or a special entitlement's reviewed custody successor). An

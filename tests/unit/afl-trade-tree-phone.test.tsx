@@ -45,6 +45,29 @@ describe('trade tree on a phone', () => {
     }
   });
 
+  it('draws a trade that has no season or draft since it yet', () => {
+    // Live 2026 trades of future picks and players had no columns, and reading the first one crashed
+    // the whole page ("This page could not load").
+    const sample = aflTradeStorySamples.load(trades[0]!)!.story;
+    const story = {
+      ...sample,
+      lineage: {
+        ...sample.lineage,
+        assets: sample.lineage.assets.map((asset) => ({
+          ...asset,
+          line: asset.line.filter(({ checkpoint }) => checkpoint.kind === 'trade'),
+        })),
+      },
+    };
+    expect(tradeTree(story).columns).toEqual([]);
+    for (const compact of [false, true]) {
+      const { container, unmount } = render(<TradeTree story={story} compact={compact} />);
+      const drawn = texts(container.querySelector('svg.tt-phone')!);
+      expect(drawn.some((text) => /^\d{4}( draft)?$/u.test(text))).toBe(false);
+      unmount();
+    }
+  });
+
   it('keeps the list for screen readers', () => {
     const story = aflTradeStorySamples.load(trades[0]!)!.story;
     render(<TradeTree story={story} />);

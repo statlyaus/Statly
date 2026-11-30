@@ -114,7 +114,7 @@ export function AflTradeStoryPage({ model }: { model: AflTradePageModel }) {
         {/* Keyed by trade: a client navigation to another trade starts at its latest point. */}
         <TradeValueLine key={story.trade.id} story={story} />
         <TradeDetails story={story} clubNames={clubNames} shares={shares} audience={audience} />
-        <TradePlayerCards story={story} clubNames={clubNames} shares={shares} />
+        <TradePlayerCards story={story} shares={shares} />
         {audience === 'public' ? null : (
           <TradeLineage story={story} bidMatches={bidMatches} audience={audience} />
         )}

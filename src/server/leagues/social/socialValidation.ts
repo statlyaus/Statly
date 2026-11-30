@@ -69,23 +69,48 @@ export const socialDiscussionContextSchema = z
   })
   .strict();
 
+const createMessageShape = {
+  content: socialMessageText,
+  context: socialDiscussionContextSchema.optional(),
+  gif: socialGifSchema.optional(),
+  idempotencyKey: idempotencyKeySchema,
+};
+
+function requireContentOrGif<T extends { content: string; gif?: unknown }>(
+  value: T,
+  context: z.core.$RefinementCtx<T>
+): void {
+  if (!value.content && !value.gif) {
+    context.addIssue({
+      code: 'custom',
+      path: ['content'],
+      message: 'A message or GIF is required',
+    });
+  }
+}
+
 export const createMessageSchema = z
-  .object({
-    content: socialMessageText,
-    context: socialDiscussionContextSchema.optional(),
-    gif: socialGifSchema.optional(),
-    idempotencyKey: idempotencyKeySchema,
-  })
+  .object(createMessageShape)
   .strict()
-  .superRefine((value, context) => {
-    if (!value.content && !value.gif) {
-      context.addIssue({
-        code: 'custom',
-        path: ['content'],
-        message: 'A message or GIF is required',
-      });
-    }
-  });
+  .superRefine(requireContentOrGif);
+
+/** A league member or conversation id. */
+const socialIdSchema = z.string().trim().min(1).max(128);
+
+/** A DM's first message (or any message to a coach): to their league member id, not a conversation. */
+export const createDirectMessageSchema = z
+  .object({ ...createMessageShape, memberId: socialIdSchema })
+  .strict()
+  .superRefine(requireContentOrGif);
+
+export const conversationIdParamSchema = socialIdSchema;
+
+/** Reopening an existing DM with a coach, by their league member id. */
+export const openDirectConversationSchema = z.object({ memberId: socialIdSchema }).strict();
+
+export const markConversationReadSchema = z
+  .object({ sequence: z.number().int().nonnegative().optional() })
+  .strict();
 
 export const editMessageSchema = z.object({
   content: nonEmptyText(SOCIAL_MESSAGE_MAX_LENGTH),
