@@ -4,6 +4,7 @@ import Link from 'next/link';
 
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import { PublicNavigation } from '@/components/navigation/PublicNavigation';
+import { focusOutline } from '@/components/ui/controlStyles';
 
 /** Footer: logo, then secondary navigation, then legal pages, each its own labelled group. */
 const footerGroups = [
@@ -28,9 +29,11 @@ const footerGroups = [
 export default function PublicRouteLayout({ children }: { readonly children: ReactNode }) {
   return (
     <>
+      {/* The skip link opens over the cobalt bar but sits outside its ground, so it takes the bar's
+          white for its outline: the root focus colour is cobalt and would vanish there. */}
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-cut focus:border focus:border-border focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-cut focus:border focus:border-border focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-brand-bar-foreground focus-visible:outline-offset-4"
       >
         Skip to content
       </a>
@@ -43,7 +46,7 @@ export default function PublicRouteLayout({ children }: { readonly children: Rea
           >
             <Link
               href="/"
-              className="inline-flex min-h-11 shrink-0 items-center transition hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={`inline-flex min-h-11 shrink-0 items-center transition hover:opacity-85 ${focusOutline}`}
               aria-label="Statly home"
             >
               <StatlyWordmark className="mr-4 py-3" />
@@ -73,7 +76,7 @@ export default function PublicRouteLayout({ children }: { readonly children: Rea
                     <li key={link.href}>
                       <Link
                         href={link.href}
-                        className="-mx-2 inline-flex min-h-11 items-center rounded-cut px-2 font-medium underline-offset-4 transition hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className={`-mx-2 inline-flex min-h-11 items-center rounded-cut px-2 font-medium underline-offset-4 transition hover:underline ${focusOutline}`}
                       >
                         {link.label}
                       </Link>
