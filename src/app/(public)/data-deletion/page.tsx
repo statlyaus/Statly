@@ -1,8 +1,13 @@
+import { publicPageMetadata } from '@/app/siteMetadata';
+
 import { PUBLIC_CONTACT_EMAIL } from '@/lib/publicContact';
 
 export const metadata = {
-  title: 'Data Deletion | Statly',
-  description: 'How to delete your Statly account and personal data.',
+  ...publicPageMetadata({
+    title: 'Data Deletion | Statly',
+    description: 'How to delete your Statly account and personal data.',
+    path: '/data-deletion',
+  }),
   robots: { index: true, follow: true },
 };
 
