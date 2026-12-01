@@ -72,3 +72,47 @@ for (const viewport of [
     });
   });
 }
+
+// Outside forced colours the masthead stops open over the cobalt bar, so their outline needs 3:1
+// against it (WCAG 1.4.11). The skip link sits outside the bar's ground, where the root focus colour
+// is cobalt itself.
+test('masthead focus outlines stand out from the cobalt bar', async ({ page }) => {
+  await page.goto('/');
+  const stops: { name: string; outline: string; bar: string; ratio: number }[] = [];
+  for (let index = 0; index < 5; index += 1) {
+    await page.keyboard.press('Tab');
+    stops.push(
+      await page.evaluate(() => {
+        const luminance = (colour: string) => {
+          const [r, g, b] = (colour.match(/[\d.]+/g) ?? []).slice(0, 3).map((part) => {
+            const channel = Number(part) / 255;
+            return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const element = document.activeElement as HTMLElement;
+        const outline = getComputedStyle(element).outlineColor;
+        const bar = getComputedStyle(document.querySelector('header')!).backgroundColor;
+        const [light, dark] = [luminance(outline), luminance(bar)].sort((a, b) => b - a);
+        return {
+          name: (element.getAttribute('aria-label') ?? element.textContent ?? '').trim(),
+          outline,
+          bar,
+          ratio: Math.round(((light + 0.05) / (dark + 0.05)) * 10) / 10,
+        };
+      })
+    );
+  }
+
+  expect(stops.map((stop) => stop.name)).toEqual([
+    'Skip to content',
+    'Statly home',
+    'Home',
+    'Trades',
+    'General managers',
+  ]);
+  const weak = stops
+    .filter((stop) => stop.outline === stop.bar || stop.ratio < 3)
+    .map((stop) => `${stop.name}: ${stop.outline} on ${stop.bar} (${stop.ratio}:1)`);
+  expect(weak).toEqual([]);
+});

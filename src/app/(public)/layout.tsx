@@ -29,9 +29,11 @@ const footerGroups = [
 export default function PublicRouteLayout({ children }: { readonly children: ReactNode }) {
   return (
     <>
+      {/* The skip link opens over the cobalt bar but sits outside its ground, so it takes the bar's
+          white for its outline: the root focus colour is cobalt and would vanish there. */}
       <a
         href="#main-content"
-        className={`sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-cut focus:border focus:border-border focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground ${focusOutline}`}
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-cut focus:border focus:border-border focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-brand-bar-foreground focus-visible:outline-offset-4"
       >
         Skip to content
       </a>
