@@ -1,15 +1,18 @@
 import type { Metadata } from 'next';
 
+import { publicPageMetadata } from '@/app/siteMetadata';
 import { CameronStoryPage } from '@/components/aflStories/CameronStoryPage';
 import { publicTradeStoryReads } from '@/server/aflTradeIntelligence/publication/publicTradeStoryReads';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = publicPageMetadata({
   title: 'From Giant to Cat: the Jeremy Cameron story | Statly',
   description:
     'How a 17-year-old from a town of 150 became a new club’s first great forward, then went home at a record price and won a premiership.',
-};
+  path: '/afl/stories/jeremy-cameron',
+  type: 'article',
+});
 
 /** The address of the trade that sent Jeremy Cameron to Geelong, while the trade pages are served. */
 async function cameronTradeHref(): Promise<string | null> {
