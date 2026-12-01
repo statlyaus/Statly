@@ -13,20 +13,53 @@ const PUBLIC_PAGE_SOURCES = [
   '/sitemap.xml',
 ];
 
+// The public pages rendered on every request (`export const dynamic = 'force-dynamic'`). Next.js
+// sends those with `Cache-Control: private, no-cache, no-store`, and `no-store` keeps the browser
+// from restoring the page from its back/forward cache. Prerendered pages (/afl/trades/method, the
+// methodology and legal pages) stay off this list: Netlify's runtime builds their CDN rule from the
+// Cache-Control Next.js gives them, so replacing it would stop the CDN caching them.
+// tests/unit/public-page-caching.test.ts checks this list against the page files.
+const DYNAMIC_PUBLIC_PAGE_SOURCES = [
+  '/',
+  '/afl/trades',
+  '/afl/trades/general-managers',
+  '/afl/trades/clubs/:clubId',
+  '/afl/trades/:tradeId((?!method$|general-managers$)[^/]+)',
+  '/afl/stories/jeremy-cameron',
+  '/draft/trades',
+  '/draft/trades/:tradeId((?!methodology$)[^/]+)',
+  '/draft/drafts',
+  '/draft/drafts/:year',
+  '/draft/clubs',
+  '/draft/clubs/:clubSlug',
+  '/draft/outcomes',
+];
+
 // One hour at the CDN, then served stale for up to a day while one request renders a fresh copy.
 // An hour also bounds how long a transient "trades unavailable" page can stick.
 export const PUBLIC_PAGE_CDN_CACHE_CONTROL =
   'public, durable, s-maxage=3600, stale-while-revalidate=86400';
 
-/** Header rules for `next.config.mjs`. The browser's own Cache-Control is left as Next.js sets it. */
+// The browser may keep the page, so back and forward can restore it, but asks the server again
+// before reusing it for a new visit. Netlify's CDN follows Netlify-CDN-Cache-Control, not this.
+export const PUBLIC_PAGE_BROWSER_CACHE_CONTROL = 'public, max-age=0, must-revalidate';
+
+/** Header rules for `next.config.mjs`. */
 export function buildPublicPageCachingHeaders() {
-  return PUBLIC_PAGE_SOURCES.map((source) => ({
-    source,
-    headers: [
-      { key: 'Netlify-CDN-Cache-Control', value: PUBLIC_PAGE_CDN_CACHE_CONTROL },
-      // Filters such as ?club= and ?year= change the page. Netlify's Next.js runtime otherwise keys
-      // the cache on its own router parameters only, so this makes every query string its own entry.
-      { key: 'Netlify-Vary', value: 'query' },
-    ],
-  }));
+  return [
+    ...PUBLIC_PAGE_SOURCES.map((source) => ({
+      source,
+      headers: [
+        { key: 'Netlify-CDN-Cache-Control', value: PUBLIC_PAGE_CDN_CACHE_CONTROL },
+        // Filters such as ?club= and ?year= change the page. Netlify's Next.js runtime otherwise
+        // keys the cache on its own router parameters only, so this makes every query string its
+        // own entry.
+        { key: 'Netlify-Vary', value: 'query' },
+      ],
+    })),
+    ...DYNAMIC_PUBLIC_PAGE_SOURCES.map((source) => ({
+      source,
+      headers: [{ key: 'Cache-Control', value: PUBLIC_PAGE_BROWSER_CACHE_CONTROL }],
+    })),
+  ];
 }
