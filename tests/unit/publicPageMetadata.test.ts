@@ -38,16 +38,19 @@ import { generateMetadata as tradesMetadata } from '@/app/(public)/afl/trades/pa
 import { metadata as methodMetadata } from '@/app/(public)/afl/trades/method/page';
 import { generateMetadata as managersMetadata } from '@/app/(public)/afl/trades/general-managers/page';
 import { generateMetadata as tradeMetadata } from '@/app/(public)/afl/trades/[tradeId]/page';
-import { generateMetadata as clubMetadata } from '@/app/(public)/afl/trades/clubs/[clubId]/page';
+import { generateMetadata as clubMetadata } from '@/app/(public)/afl/trades/clubs/[clubSlug]/page';
 import { metadata as cameronMetadata } from '@/app/(public)/afl/stories/jeremy-cameron/page';
 import { metadata as privacyMetadata } from '@/app/(public)/privacy/page';
 import { metadata as termsMetadata } from '@/app/(public)/terms/page';
 import { metadata as deletionMetadata } from '@/app/(public)/data-deletion/page';
 import { SITE_ORIGIN } from '@/app/siteMetadata';
+import { tradesListClubs } from '@/components/aflTradeStory/tradesListQuery';
 
 const source = createAflTradeStoryBundleSource(sampleTradeStoryBundle(), { audience: 'public' });
 const first = source.list().stories[0]!;
-const clubId = first.clubIds[0]!;
+const clubSlug = tradesListClubs(source.list().stories).find(
+  ({ clubId }) => clubId === first.clubIds[0]
+)!.slug;
 const available = <T>(value: T) => ({ available: true as const, value });
 const params = <T>(value: T) => ({ params: Promise.resolve(value) });
 
@@ -67,7 +70,7 @@ async function everyPage(): Promise<[string, Metadata][]> {
       `/afl/trades/${encodeURIComponent(first.tradeId)}`,
       await tradeMetadata(params({ tradeId: first.tradeId })),
     ],
-    [`/afl/trades/clubs/${encodeURIComponent(clubId)}`, await clubMetadata(params({ clubId }))],
+    [`/afl/trades/clubs/${clubSlug}`, await clubMetadata(params({ clubSlug }))],
     ['/afl/stories/jeremy-cameron', cameronMetadata],
     ['/privacy', privacyMetadata],
     ['/terms', termsMetadata],
@@ -117,6 +120,6 @@ describe('public page metadata', () => {
     loadStory.mockResolvedValue(available(null));
     loadClubChains.mockResolvedValue(available(null));
     expect((await tradeMetadata(params({ tradeId: 'missing' }))).alternates).toBeUndefined();
-    expect((await clubMetadata(params({ clubId: 'missing' }))).alternates).toBeUndefined();
+    expect((await clubMetadata(params({ clubSlug: 'missing' }))).alternates).toBeUndefined();
   });
 });

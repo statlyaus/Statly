@@ -152,7 +152,7 @@ export function TradesListPage({
           </h2>
           {club ? (
             <Link
-              href={clubChainsHref(club.clubId, 'public')}
+              href={clubChainsHref(club.clubId, club.name, 'public')}
               prefetch={false}
               className={`ts-small ${underline}`}
             >

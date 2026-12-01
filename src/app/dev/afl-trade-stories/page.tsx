@@ -34,7 +34,7 @@ export default async function PrivateTradeStoriesPage() {
       <ul className="mt-2 flex flex-wrap gap-2">
         {clubs.map(([clubId, clubName]) => (
           <li key={clubId}>
-            <Link href={clubChainsHref(clubId)} className={chipStyles()}>
+            <Link href={clubChainsHref(clubId, clubName)} className={chipStyles()}>
               {clubName}
             </Link>
           </li>

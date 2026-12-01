@@ -221,8 +221,11 @@ A trade has two sides, not a good side and a bad side: trade charts never use gr
   reduced-motion rule and `MotionConfig` stay. Never flash, pulse or shake a clock.
 - **Focus:** a 3px dashed ring, 4px out, in the ground's focus colour (cobalt on light grounds, white
   on cobalt, sun on ink, ink on sun) (done 2026-11-20 in the control and floating recipes; the
-  rest moves screen by screen). Sticky headers set
-  `scroll-padding-top` so focus is never hidden behind them.
+  rest moves screen by screen). Draw it as an outline (`focusOutline` in `controlStyles.ts`), never
+  as a box-shadow ring: forced colours (Windows high contrast) remove box-shadows, so a shadow ring
+  leaves no focus at all. Whole-row links and the public tabs, which fill their bar, draw it 3px
+  inside their edge instead. Sticky headers set `scroll-padding-top` so focus is never hidden
+  behind them.
 - **Targets:** at least 24px; 44px for every phone control, including the app nav.
 
 ### Icons

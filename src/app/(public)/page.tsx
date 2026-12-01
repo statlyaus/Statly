@@ -7,7 +7,7 @@ import { ArrowRight } from 'lucide-react';
 import { publicPageMetadata } from '@/app/siteMetadata';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import { TradesFrontPage } from '@/components/aflTradesHome/TradesFrontPage';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import { publicTradeStoryReads } from '@/server/aflTradeIntelligence/publication/publicTradeStoryReads';
 
 export const dynamic = 'force-dynamic';
@@ -72,9 +72,6 @@ function Masthead() {
   );
 }
 
-const focusRing =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
-
 /**
  * The public home page. Statly is AFL trades for now; the fantasy app is not linked from here. While
  * the trade pages are being served it is their front page: the trade ladder, the biggest win and each
@@ -109,7 +106,7 @@ export default async function HomePage(): Promise<ReactElement> {
               </Link>
               <Link
                 href="/afl/trades/method"
-                className={`inline-flex min-h-11 items-center rounded-cut text-sm font-semibold text-foreground underline decoration-muted-foreground/50 underline-offset-4 transition hover:decoration-foreground ${focusRing}`}
+                className={`inline-flex min-h-11 items-center rounded-cut text-sm font-semibold text-foreground underline decoration-muted-foreground/50 underline-offset-4 transition hover:decoration-foreground ${focusOutline}`}
               >
                 How this works
               </Link>
