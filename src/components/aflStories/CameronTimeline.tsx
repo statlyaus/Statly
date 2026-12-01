@@ -155,6 +155,7 @@ export function CameronTimeline({
                   style={{ gridColumn: column }}
                 >
                   <Sketch
+                    lazy
                     name={stop.sketch}
                     style={{ position: 'static', width: stop.sketchWidth }}
                   />
