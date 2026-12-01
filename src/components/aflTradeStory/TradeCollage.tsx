@@ -1,5 +1,6 @@
 /* eslint-disable jsx-a11y/no-noninteractive-tabindex -- The sideways year band needs a named keyboard-scroll target. */
 import type { CSSProperties } from 'react';
+import { preload } from 'react-dom';
 
 import { STORY_COLLAGE_CLASS } from '@/components/aflStories/CameronMasthead';
 import { GUERNSEY_SKETCH, GUERNSEY_VIEW_BOX } from '@/components/aflStories/guernseySketch';
@@ -115,7 +116,13 @@ function LeadBand({ story }: { story: AflTradeStory }) {
   );
 }
 
+/** The collage's paper texture, the `.sc` background in storyCollage.css. */
+const PAPER_GRAIN = '/Assets/stories/cameron/paper-grain.svg';
+
 export function TradeCollage({ story, headline }: { story: AflTradeStory; headline: string }) {
+  // On a phone this header, painted with the paper grain, is the page's largest paint. The browser
+  // only finds the grain inside the stylesheet, so it is asked for up front.
+  preload(PAPER_GRAIN, { as: 'image', fetchPriority: 'high' });
   const nets = story.nets.tradeAlone;
   const leader = tradeLeader(story);
   const leaderStyle = leader ? clubStyle(leader.clubName) : null;
