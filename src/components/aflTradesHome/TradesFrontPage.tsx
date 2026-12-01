@@ -17,6 +17,7 @@ import {
   CameronTitle,
   STORY_COLLAGE_CLASS,
 } from '@/components/aflStories/CameronMasthead';
+import { focusOutline } from '@/components/ui/controlStyles';
 import { GeneralManagerBoard } from './GeneralManagerBoard';
 import { TradeLadder } from './TradeLadder';
 import { RecordBanner } from './RecordBanner';
@@ -32,8 +33,9 @@ import type { AflTradeStorySampleList } from '@/server/aflTradeIntelligence/deve
  * numbers only, club colours only, original sketches, and no player or club imagery.
  */
 
-const focusRing =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
+// Whole-row links draw the dashed outline just inside their edge, as the trade ladder's rows do.
+const rowFocusOutline =
+  'focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-dashed focus-visible:outline-ring';
 const container = 'mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-10';
 const sectionTitle = 'font-display text-5xl font-extrabold leading-none sm:text-6xl';
 export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
@@ -116,7 +118,7 @@ export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
               </h2>
               <Link
                 href={tradesListHref({ year: null, club: null, sort: 'biggest' })}
-                className={`inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 ${focusRing}`}
+                className={`inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 ${focusOutline}`}
               >
                 Every trade, biggest result first
               </Link>
@@ -131,7 +133,7 @@ export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
                   <li key={win.story.tradeId} className="border-b border-border">
                     <Link
                       href={tradeStoryHref(win.story.tradeId, 'public')}
-                      className={`grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 py-5 transition hover:bg-muted sm:grid-cols-[7rem_minmax(0,1fr)_minmax(0,1.4fr)] sm:gap-x-6 ${focusRing}`}
+                      className={`grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 py-5 transition hover:bg-muted sm:grid-cols-[7rem_minmax(0,1fr)_minmax(0,1.4fr)] sm:gap-x-6 ${rowFocusOutline}`}
                     >
                       <span
                         aria-hidden="true"
@@ -188,7 +190,7 @@ export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
                   <Link
                     href={tradesListHref({ year, club: null, sort: 'newest' })}
                     style={{ '--share': share } as CSSProperties}
-                    className={`grid h-full grid-cols-[5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 transition hover:bg-muted sm:flex sm:flex-col sm:justify-end sm:gap-0 ${focusRing}`}
+                    className={`grid h-full grid-cols-[5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 transition hover:bg-muted sm:flex sm:flex-col sm:justify-end sm:gap-0 ${rowFocusOutline}`}
                   >
                     <span className="col-start-1 row-span-2 row-start-1 sm:order-last sm:w-full sm:border-t-4 sm:border-foreground sm:px-1.5 sm:pt-2.5">
                       <span className="block font-display text-3xl font-extrabold leading-none tabular-nums">

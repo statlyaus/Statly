@@ -5,6 +5,7 @@ import type {
   GeneralManagerLadderRow,
 } from '@/components/aflGeneralManagers/generalManagerLadder';
 import { formatSigned } from '@/components/aflTradeStory/tradePageModel';
+import { focusOutline } from '@/components/ui/controlStyles';
 import { clubSquareBackground } from '@/lib/clubGuernseys';
 
 /**
@@ -13,8 +14,6 @@ import { clubSquareBackground } from '@/lib/clubGuernseys';
  */
 
 const SHOWN = 5;
-const focusRing =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
 function Column({
   id,
@@ -86,7 +85,7 @@ export function GeneralManagerBoard({
         </h2>
         <Link
           href="/afl/trades/general-managers"
-          className={`inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 ${focusRing}`}
+          className={`inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 ${focusOutline}`}
         >
           Every general manager
         </Link>
