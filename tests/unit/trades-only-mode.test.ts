@@ -33,6 +33,7 @@ describe('trades-only mode', () => {
     '/afl/trades',
     '/afl/trades/external-transaction:abc',
     '/afl/trades/external-transaction:abc/share-card',
+    '/afl/trades/clubs/richmond',
     '/afl/trades/clubs/club:abc',
     '/afl/trades/method',
     '/afl/trades/general-managers',
