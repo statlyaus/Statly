@@ -18,13 +18,21 @@ describe('/sitemap.xml', () => {
     ]);
   });
 
-  it('adds the trade list, method, every trade and every club once while the trades are available', async () => {
+  it('adds the trade list, method, every trade and every club once, by its name, while the trades are available', async () => {
     listStories.mockResolvedValue({
       available: true,
       value: {
         stories: [
-          { tradeId: 'external-transaction:40cb6950', clubIds: ['gws', 'geelong'] },
-          { tradeId: 'external-transaction:a1', clubIds: ['geelong', 'fremantle'] },
+          {
+            tradeId: 'external-transaction:40cb6950',
+            clubIds: ['club:9d1', 'club:d45'],
+            clubNames: ['GWS', 'Geelong'],
+          },
+          {
+            tradeId: 'external-transaction:a1',
+            clubIds: ['club:d45', 'club:f3c'],
+            clubNames: ['Geelong', 'Fremantle'],
+          },
         ],
       },
     });
@@ -36,9 +44,9 @@ describe('/sitemap.xml', () => {
       'https://statly.com.au/afl/trades/general-managers',
       'https://statly.com.au/afl/trades/external-transaction%3A40cb6950',
       'https://statly.com.au/afl/trades/external-transaction%3Aa1',
-      'https://statly.com.au/afl/trades/clubs/gws',
-      'https://statly.com.au/afl/trades/clubs/geelong',
       'https://statly.com.au/afl/trades/clubs/fremantle',
+      'https://statly.com.au/afl/trades/clubs/geelong',
+      'https://statly.com.au/afl/trades/clubs/gws',
     ]);
   });
 });

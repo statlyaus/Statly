@@ -219,7 +219,7 @@ describe('publication boundary', () => {
       .map((file) => relative(join(root, 'app'), file))
       .filter((file) => readFileSync(join(root, 'app', file), 'utf8').includes('ClubChainsPage'));
     expect(clubRoutes.sort()).toEqual([
-      join('(public)', 'afl', 'trades', 'clubs', '[clubId]', 'page.tsx'),
+      join('(public)', 'afl', 'trades', 'clubs', '[clubSlug]', 'page.tsx'),
       join('dev', 'afl-trade-stories', 'clubs', '[clubId]', 'page.tsx'),
     ]);
   });

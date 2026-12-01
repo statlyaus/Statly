@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
 
 import { clubChainsHref, tradeStoryHref } from '@/components/aflTradeStory/tradePageModel';
+import { tradesListClubs } from '@/components/aflTradeStory/tradesListQuery';
 import { publicTradeStoryReads } from '@/server/aflTradeIntelligence/publication/publicTradeStoryReads';
 
 // Read at request time, like the trade pages: the approved bundle lives in Netlify Blobs, not the
@@ -19,13 +20,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const read = await publicTradeStoryReads.listStories();
   if (read.available) {
     const { stories } = read.value;
-    const clubIds = new Set(stories.flatMap((story) => story.clubIds));
     paths.push(
       '/afl/trades',
       '/afl/trades/method',
       '/afl/trades/general-managers',
       ...stories.map((story) => tradeStoryHref(story.tradeId, 'public')),
-      ...[...clubIds].map((clubId) => clubChainsHref(clubId, 'public'))
+      ...tradesListClubs(stories).map(({ clubId, name }) => clubChainsHref(clubId, name, 'public'))
     );
   }
   return paths.map((path) => ({ url: `${ORIGIN}${path}` }));

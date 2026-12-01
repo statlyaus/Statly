@@ -197,7 +197,7 @@ export function TradeDetails({
                       ? 'no later trade'
                       : `${formatSigned(later)} from ${trades} later trade${trades === 1 ? '' : 's'}`
                   }
-                  href={clubChainsHref(net.clubId, audience)}
+                  href={clubChainsHref(net.clubId, net.clubName, audience)}
                 />
               );
             })}

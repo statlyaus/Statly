@@ -17,6 +17,8 @@ import type {
   AflTradeStoryValue,
 } from '@/server/aflTradeIntelligence/valuation/realizedTradeStory';
 
+import { clubSlug } from './tradesListQuery';
+
 export type {
   AflTradePageAudience,
   AflTradePageBidMatch,
@@ -37,9 +39,17 @@ export const tradeStoriesHref = (audience: AflTradePageAudience = 'private') =>
 export const tradeStoryHref = (tradeId: string, audience: AflTradePageAudience = 'private') =>
   `${tradeStoriesHref(audience)}/${encodeURIComponent(tradeId)}`;
 
-/** Every chain of one club (#1051). */
-export const clubChainsHref = (clubId: string, audience: AflTradePageAudience = 'private') =>
-  `${tradeStoriesHref(audience)}/clubs/${encodeURIComponent(clubId)}`;
+/**
+ * Every chain of one club (#1051). The public page is addressed by the club's name as an address word
+ * (`/afl/trades/clubs/western-bulldogs`), the same word as the list's `?club=` filter. The private
+ * reader keeps the bundle's club id.
+ */
+export const clubChainsHref = (
+  clubId: string,
+  clubName: string,
+  audience: AflTradePageAudience = 'private'
+) =>
+  `${tradeStoriesHref(audience)}/clubs/${encodeURIComponent(audience === 'public' ? clubSlug(clubName) : clubId)}`;
 
 /** The lineage hash for one trade, so a trade opens from a link. */
 export const tradeHash = (tradeId: string) => `#trade=${encodeURIComponent(tradeId)}`;

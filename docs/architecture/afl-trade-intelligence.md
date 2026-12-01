@@ -4503,7 +4503,14 @@ Putting fantasy back in the public navigation is an owner decision at fantasy go
 
 **Pages.** `/afl` (redirects to `/afl/trades` while the trades are its only section), `/afl/trades` (every trade by year and club, with one open beside the list),
 `/afl/trades/<trade>`,
-`/afl/trades/clubs/<club>`, `/afl/trades/method` and `/afl/trades/general-managers`. The trade and club pages are the private pages'
+`/afl/trades/clubs/<club>`, `/afl/trades/method` and `/afl/trades/general-managers`. A club page's
+address is the club's display name as an address word (lower case, every run of other characters
+one hyphen: `richmond`, `western-bulldogs`, `gws`), the same word as the list's `?club=` filter. The
+page finds the club through the list and answers not found for a word two clubs share. The first
+addresses used the bundle's club id (`/afl/trades/clubs/club%3A03f9…`); those still work and move
+with a 308 to the club's word. The redirect comes from the page, not a static rule, because the ids
+live in the bundle, not the build; it carries the same CDN cache header as the page. The private
+reader keeps the club id. The trade and club pages are the private pages'
 components: the bundle source marks its models `audience: public`, which swaps the private notice for
 the public one, points every link at `/afl/trades`, and drops the component's own `<main>` (the public
 layout has one). While the reader is unavailable every page says so; an unknown trade or club is not
