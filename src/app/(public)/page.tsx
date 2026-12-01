@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 
+import { publicPageMetadata } from '@/app/siteMetadata';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import { TradesFrontPage } from '@/components/aflTradesHome/TradesFrontPage';
 import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
@@ -11,11 +12,12 @@ import { publicTradeStoryReads } from '@/server/aflTradeIntelligence/publication
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = publicPageMetadata({
   title: 'Statly | AFL trades, valued',
   description:
     'Every AFL trade since 2019: what each club gave and got, valued by what the players and picks went on to do.',
-};
+  path: '/',
+});
 
 // "The draft and trade record" section (Trade archive, Draft history, Club histories under /draft) is
 // hidden while no reviewed factual release is active: those pages are empty. It returns when one is
