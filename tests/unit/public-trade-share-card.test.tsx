@@ -79,7 +79,7 @@ describe('trade share card', () => {
       height: 630,
       alt: expect.stringMatching(new RegExp(`^Share card for the ${first.year} `, 'u')),
     };
-    expect(metadata.metadataBase?.toString()).toBe('https://statly.com.au/');
+    // The root layout's metadataBase makes the path absolute (tests/unit/publicPageMetadata.test.ts).
     expect(metadata.openGraph).toMatchObject({ images: [image] });
     expect(metadata.twitter).toMatchObject({ card: 'summary_large_image', images: [image] });
   });
