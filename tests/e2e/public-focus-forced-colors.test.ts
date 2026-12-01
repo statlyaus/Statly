@@ -57,6 +57,8 @@ for (const viewport of [
       const names = stops.map((stop) => stop.name);
       expect(names).toContain('a "Statly home"');
       expect(names).toContain('a "Trades"');
+      // The trade front page rendered, not the plain fallback.
+      expect(names).toContain('a "Every trade, biggest result first"');
       expect(names).toContain('a "Privacy Policy"');
 
       const missing = stops
