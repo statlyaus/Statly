@@ -1,8 +1,12 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, sep } from 'node:path';
+
 import { getPathMatch } from 'next/dist/shared/lib/router/utils/path-match';
 import { describe, expect, it } from 'vitest';
 
 import {
   buildPublicPageCachingHeaders,
+  PUBLIC_PAGE_BROWSER_CACHE_CONTROL,
   PUBLIC_PAGE_CDN_CACHE_CONTROL,
 } from '../../config/publicPageCaching.mjs';
 
@@ -21,6 +25,33 @@ const headersFor = (pathname: string) =>
         getPathMatch(rule.source, { strict: true, removeUnnamedParams: true })(pathname) !== false
     )
     .flatMap((rule) => rule.headers);
+
+const cdnHeadersFor = (pathname: string) =>
+  headersFor(pathname).filter(({ key }) => key.startsWith('Netlify-'));
+
+const browserCacheControlFor = (pathname: string) =>
+  headersFor(pathname)
+    .filter(({ key }) => key.toLowerCase() === 'cache-control')
+    .map(({ value }) => value);
+
+/** Every page under src/app/(public), with a sample address and whether it renders per request. */
+function publicPages() {
+  const root = join(process.cwd(), 'src', 'app', '(public)');
+  return readdirSync(root, { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.split(sep).at(-1) === 'page.tsx')
+    .map((file) => {
+      const segments = file
+        .split(sep)
+        .slice(0, -1)
+        .map((segment) => (segment.startsWith('[') ? '2019' : segment));
+      return {
+        pathname: `/${segments.join('/')}`,
+        dynamic: /export const dynamic = 'force-dynamic'/.test(
+          readFileSync(join(root, file), 'utf8')
+        ),
+      };
+    });
+}
 
 describe('public page CDN caching', () => {
   it.each([
@@ -43,7 +74,7 @@ describe('public page CDN caching', () => {
     '/data-deletion',
     '/sitemap.xml',
   ])('caches %s at the CDN, keyed on its query string', (pathname) => {
-    expect(headersFor(pathname)).toEqual([
+    expect(cdnHeadersFor(pathname)).toEqual([
       { key: 'Netlify-CDN-Cache-Control', value: PUBLIC_PAGE_CDN_CACHE_CONTROL },
       { key: 'Netlify-Vary', value: 'query' },
     ]);
@@ -66,5 +97,42 @@ describe('public page CDN caching', () => {
     expect(PUBLIC_PAGE_CDN_CACHE_CONTROL).toMatch(/^public, durable, /);
     expect(PUBLIC_PAGE_CDN_CACHE_CONTROL).toContain('s-maxage=3600');
     expect(PUBLIC_PAGE_CDN_CACHE_CONTROL).not.toMatch(/private|no-store|no-cache/);
+  });
+});
+
+describe('public page browser caching', () => {
+  it('lets the browser keep the page for back and forward, but revalidate it for a new visit', () => {
+    expect(PUBLIC_PAGE_BROWSER_CACHE_CONTROL).toBe('public, max-age=0, must-revalidate');
+  });
+
+  // Next.js sends no-store for per-request pages, which rules out the back/forward cache. A
+  // prerendered page must keep the Cache-Control Next.js gives it, because Netlify's runtime turns
+  // that header into the page's CDN rule.
+  it.each(publicPages())('$pathname: browser rule matches how the page renders', (page) => {
+    expect(cdnHeadersFor(page.pathname)).toHaveLength(2);
+    expect(browserCacheControlFor(page.pathname)).toEqual(
+      page.dynamic ? [PUBLIC_PAGE_BROWSER_CACHE_CONTROL] : []
+    );
+  });
+
+  it.each([
+    '/afl/trades/method',
+    '/draft/trades/methodology',
+    '/draft/outcomes/methodology',
+    '/afl/trades/external-transaction:40cb6950/share-card',
+    '/sitemap.xml',
+    '/privacy',
+  ])('leaves the Cache-Control of %s to Next.js', (pathname) => {
+    expect(browserCacheControlFor(pathname)).toEqual([]);
+  });
+
+  it.each([
+    '/',
+    '/afl/trades',
+    '/afl/trades/external-transaction:40cb6950',
+    '/afl/trades/methodical-trade',
+    '/draft/trades/4512',
+  ])('sends %s without no-store', (pathname) => {
+    expect(browserCacheControlFor(pathname)).toEqual([PUBLIC_PAGE_BROWSER_CACHE_CONTROL]);
   });
 });
