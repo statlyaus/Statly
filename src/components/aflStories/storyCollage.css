@@ -892,7 +892,7 @@ a.sc-line-slot:focus-visible {
   /* The style guide's 11px floor: the year shrinks to 1.6rem on a phone, and 0.42em of it is 10.75px. */
   font-size: max(11px, 0.42em);
   letter-spacing: 0.1em;
-  opacity: 0.9;
+  /* No opacity: the club ink holds 4.5:1 only at full strength (white on Sydney red is 4.69:1). */
 }
 .tc-boxed {
   padding: 0 0.3em;
