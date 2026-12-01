@@ -139,6 +139,13 @@ A trade with more than two clubs, or with a value still to come, gets a card wit
 cached at the CDN like the pages; while the bundle is unavailable it answers 503.
 The fonts are TTF files in `src/assets/fonts/` (SIL Open Font License, copies beside them), shipped
 with the server function by `outputFileTracingIncludes` in `next.config.mjs`.
+Every other public page (home, the trade list, method, general managers, club pages, the Cameron
+story and the legal pages) shares as a text card with its title and description, because the site
+has no default share image. Each public page also names its own path as its canonical address
+(`src/app/siteMetadata.ts`, resolved against the root layout's `metadataBase`), so a filtered
+list such as `/afl/trades?year=2024` points back at `/afl/trades`. A trade page's title lists its
+clubs and what moved, for example "Richmond and GWS trade, 2022: Jacob Hopper"
+(`tradeTitle.ts`), so two trades between the same clubs in one year have different titles.
 
 Seven player names reach the bundle without their apostrophe. The public reader restores them by
 player id after the bundle verifies (`publication/playerNameCorrections.ts`, owner 2026-11-29), and
