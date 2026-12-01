@@ -35,14 +35,23 @@ export function Stage({ label, children }: { label: string; children: ReactNode 
   );
 }
 
-/** An original ink sketch from /Assets/stories/cameron. */
-export function Sketch({ name, style, ...box }: Place & { name: string; style?: CSSProperties }) {
+/**
+ * An original ink sketch from /Assets/stories/cameron. `lazy` is for sketches below the fold: React
+ * then does not preload them ahead of the page's stylesheet and fonts.
+ */
+export function Sketch({
+  name,
+  style,
+  lazy = false,
+  ...box
+}: Place & { name: string; style?: CSSProperties; lazy?: boolean }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element -- a decorative SVG placed by percentages
     <img
       src={`/Assets/stories/cameron/${name}.svg`}
       alt=""
       aria-hidden="true"
+      loading={lazy ? 'lazy' : undefined}
       className={`sc-sk-${name}`}
       style={{ ...place(box), ...style }}
     />

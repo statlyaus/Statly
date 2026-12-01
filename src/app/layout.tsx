@@ -7,6 +7,8 @@ import '@/index.css';
 import { PageErrorBoundary } from '@/components/ui/ErrorBoundary';
 import MotionPreferenceProvider from '@/providers/MotionPreferenceProvider';
 
+import { SITE_ORIGIN } from './siteMetadata';
+
 // The three brand typefaces (docs/product/style-guide.md, "Type"): Geist for display and UI, Saira
 // for reading and table numbers, Caveat for one hand note per view.
 const geist = Geist({
@@ -22,10 +24,14 @@ const caveat = Caveat({
   subsets: ['latin'],
   weight: ['700'],
   variable: '--font-caveat',
-  // The home masthead's hand note uses it above the fold.
+  // Only a few notes far down the home page use it, so it is not preloaded: a page without a hand
+  // note never downloads it.
+  preload: false,
 });
 
 export const metadata: Metadata = {
+  // Page paths in canonical links and share cards resolve against the public site.
+  metadataBase: new URL(SITE_ORIGIN),
   title: 'Statly',
   description: 'AFL trades, valued by what the players and picks went on to do.',
   // The brand board's Sherrin tile. The PNG is the fallback for browsers without SVG favicons.

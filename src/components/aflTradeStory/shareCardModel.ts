@@ -4,7 +4,14 @@ import type {
   AflTradeStoryAsset,
 } from '@/server/aflTradeIntelligence/valuation/realizedTradeStory';
 
-import { formatSigned, headline, isProjection, netText, tradeLeader } from './tradePageModel';
+import {
+  formatSigned,
+  headline,
+  isProjection,
+  nameList,
+  netText,
+  tradeLeader,
+} from './tradePageModel';
 
 /**
  * The share card of one trade (owner-approved design, 2026-11-21): the 1200 × 630 picture Reddit,
@@ -191,7 +198,7 @@ export function tradeShareCardModel(model: AflTradePageModel): ShareCardModel {
     chart,
     footer: `${projection ? 'Projected values' : `Values to the end of ${throughSeason}`} · statly.com.au/afl/trades`,
     alt:
-      `Share card for the ${story.trade.year} ${clubs.join(' and ')} trade. ${gotText}. ` +
+      `Share card for the ${story.trade.year} ${nameList(clubs)} trade. ${gotText}. ` +
       `${what}${when}` +
       (chart.kind === 'lines' ? ', shown as the PAV value of what each club got, over time.' : '.'),
   };

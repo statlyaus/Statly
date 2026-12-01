@@ -6,17 +6,29 @@ import './storyCollage.css';
 
 /** The top of the Jeremy Cameron story, shared by its own page and the home page that leads to it. */
 
+// Only the two heading faces are preloaded: Oswald and Permanent Marker set the titles at the top of
+// every collage. The serif (two files) and the hand come to about 200 KB, and preloading them made
+// them compete with the stylesheet and the first paint on a slow phone connection. Now the browser
+// fetches them when the page first lays out. The trade page head and the home hero lede use them
+// above the fold, so there the fallback face shows a little longer before they swap in (next/font's
+// size-matched fallback keeps the shift small). Once loaded, the page looks the same.
 const marker = Permanent_Marker({
   weight: '400',
   subsets: ['latin'],
   variable: '--font-sc-marker',
 });
-const hand = Caveat({ weight: ['600', '700'], subsets: ['latin'], variable: '--font-sc-hand' });
+const hand = Caveat({
+  weight: ['600', '700'],
+  subsets: ['latin'],
+  variable: '--font-sc-hand',
+  preload: false,
+});
 const serif = Newsreader({
   weight: ['400', '500'],
   style: ['normal', 'italic'],
   subsets: ['latin'],
   variable: '--font-sc-serif',
+  preload: false,
 });
 const label = Oswald({ weight: ['500', '600'], subsets: ['latin'], variable: '--font-sc-label' });
 
