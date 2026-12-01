@@ -22,7 +22,9 @@ const caveat = Caveat({
   subsets: ['latin'],
   weight: ['700'],
   variable: '--font-caveat',
-  // The home masthead's hand note uses it above the fold.
+  // Only a few notes far down the home page use it, so it is not preloaded: a page without a hand
+  // note never downloads it.
+  preload: false,
 });
 
 export const metadata: Metadata = {

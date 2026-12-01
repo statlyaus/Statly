@@ -7,6 +7,10 @@ import './marketHero.css';
  * caption them (2026-11-17). On load the leaper climbs into the mark and the traders pump their slips
  * (owner, 2026-11-18); with reduced motion everything stays still. The record deal sits in a paper
  * strip under the hero (`RecordBanner`), not in it (owner, 2026-11-18).
+ *
+ * Only the stadium loads eagerly. The other cut-outs are lazy, so React does not preload them ahead of
+ * the stylesheet; on a phone they sit below the words, and on a desktop they load as soon as the page
+ * is laid out.
  */
 
 const ART = '/Assets/stories/market';
@@ -18,7 +22,13 @@ export function TradeMarketHero({ headingId }: { headingId: string }) {
     <div className="mh-stage">
       {/* eslint-disable @next/next/no-img-element -- cut-outs placed by shares of the stage */}
       <div className="mh-art">
-        <img className="mh-chart" src={`${ART}/price-chart.svg`} alt="" aria-hidden="true" />
+        <img
+          className="mh-chart"
+          src={`${ART}/price-chart.svg`}
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+        />
         <img
           className="mh-stadium"
           src={`${ART}/stadium.webp`}
@@ -30,12 +40,17 @@ export function TradeMarketHero({ headingId }: { headingId: string }) {
           role="img"
           aria-label="Vintage halftone cut-out of a footballer leaping over another player’s back to take a one-handed mark"
         >
-          <img className="mh-layer" src={`${LAYERS}/mark-base.webp`} alt="" />
+          <img className="mh-layer" src={`${LAYERS}/mark-base.webp`} alt="" loading="lazy" />
           <div className="mh-layer mh-leap">
             <div className="mh-layer mh-hang">
-              <img className="mh-layer" src={`${LAYERS}/mark-leaper.webp`} alt="" />
+              <img className="mh-layer" src={`${LAYERS}/mark-leaper.webp`} alt="" loading="lazy" />
               <div className="mh-layer mh-reach">
-                <img className="mh-layer mh-reach-hang" src={`${LAYERS}/mark-arm.webp`} alt="" />
+                <img
+                  className="mh-layer mh-reach-hang"
+                  src={`${LAYERS}/mark-arm.webp`}
+                  alt=""
+                  loading="lazy"
+                />
               </div>
             </div>
           </div>
@@ -45,13 +60,14 @@ export function TradeMarketHero({ headingId }: { headingId: string }) {
           role="img"
           aria-label="Vintage halftone cut-out of four traders in suits shouting bids, arms up waving trade slips"
         >
-          <img className="mh-layer" src={`${LAYERS}/traders-base.webp`} alt="" />
+          <img className="mh-layer" src={`${LAYERS}/traders-base.webp`} alt="" loading="lazy" />
           {TRADER_ARMS.map((arm) => (
             <img
               key={arm}
               className={`mh-layer mh-pump mh-pump-${arm}`}
               src={`${LAYERS}/traders-arm-${arm}.webp`}
               alt=""
+              loading="lazy"
             />
           ))}
         </div>
