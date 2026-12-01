@@ -1,8 +1,13 @@
+import { publicPageMetadata } from '@/app/siteMetadata';
+
 import { PUBLIC_CONTACT_EMAIL } from '@/lib/publicContact';
 
 export const metadata = {
-  title: 'Privacy Policy | Statly',
-  description: 'How Statly collects, uses, and protects your information.',
+  ...publicPageMetadata({
+    title: 'Privacy Policy | Statly',
+    description: 'How Statly collects, uses, and protects your information.',
+    path: '/privacy',
+  }),
   robots: { index: true, follow: true },
 };
 

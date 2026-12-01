@@ -1,8 +1,13 @@
+import { publicPageMetadata } from '@/app/siteMetadata';
+
 import { PUBLIC_CONTACT_EMAIL } from '@/lib/publicContact';
 
 export const metadata = {
-  title: 'Terms of Service | Statly',
-  description: 'The terms and conditions for using Statly.',
+  ...publicPageMetadata({
+    title: 'Terms of Service | Statly',
+    description: 'The terms and conditions for using Statly.',
+    path: '/terms',
+  }),
   robots: { index: true, follow: true },
 };
 

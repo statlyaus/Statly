@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 
+import { publicPageMetadata } from '@/app/siteMetadata';
 import { ClubChainsPage } from '@/components/aflTradeStory/ClubChainsPage';
+import { clubChainsHref } from '@/components/aflTradeStory/tradePageModel';
 
 import { TradesUnavailable } from '../../TradesUnavailable';
 import { resolvePublicClubRoute } from '../publicClubRoute';
@@ -15,10 +17,12 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   if (route.kind !== 'club')
     return { title: 'AFL club trades | Statly', robots: { index: false, follow: false } };
   const club = route.model.chains.clubName;
-  return {
+  return publicPageMetadata({
     title: `${club} trade chains | Statly`,
     description: `Every chain of trades ${club} has made since 2019, and what each has returned in PAV.`,
-  };
+    // The club page's address, as the sitemap lists it.
+    path: clubChainsHref(route.model.chains.clubId, club, 'public'),
+  });
 }
 
 /** Every trade chain of one club, from the owner-approved bundle. */

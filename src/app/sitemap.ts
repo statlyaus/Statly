@@ -4,11 +4,11 @@ import { clubChainsHref, tradeStoryHref } from '@/components/aflTradeStory/trade
 import { tradesListClubs } from '@/components/aflTradeStory/tradesListQuery';
 import { publicTradeStoryReads } from '@/server/aflTradeIntelligence/publication/publicTradeStoryReads';
 
+import { SITE_ORIGIN } from './siteMetadata';
+
 // Read at request time, like the trade pages: the approved bundle lives in Netlify Blobs, not the
 // build. The CDN caches the answer (config/publicPageCaching.mjs).
 export const dynamic = 'force-dynamic';
-
-const ORIGIN = 'https://statly.com.au';
 
 /**
  * Every public page a search engine should know about, so the graded trades get indexed from one
@@ -28,5 +28,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ...tradesListClubs(stories).map(({ clubId, name }) => clubChainsHref(clubId, name, 'public'))
     );
   }
-  return paths.map((path) => ({ url: `${ORIGIN}${path}` }));
+  return paths.map((path) => ({ url: `${SITE_ORIGIN}${path}` }));
 }
