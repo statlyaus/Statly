@@ -35,14 +35,16 @@ function currentSection(pathname: string): string | undefined {
  * Text tabs on the cobalt bar: tint labels, the current section in bold white with a 3px white
  * underline the width of the word, sitting on the bar's bottom edge. Phones put the tabs on their own row under the
  * logo and scroll sideways when they do not fit (style guide, "Navigation"); from `sm` up they sit
- * beside it.
+ * beside it. Focus is the dashed outline drawn just inside each tab: the bar is the tabs' full
+ * height, so an outline outside them would be cut off. The tabs pad 8px each side for it, and the
+ * row on phones pads the same so the first tab's outline is not clipped by the scroll.
  */
 export function PublicNavigation() {
   const pathname = usePathname() ?? '';
   const current = currentSection(pathname);
 
   return (
-    <div className="-my-1 flex basis-full gap-6 overflow-x-auto py-1 [scrollbar-width:none] sm:my-0 sm:basis-auto sm:gap-7 sm:self-stretch sm:overflow-visible sm:py-0">
+    <div className="-mx-2 -my-1 flex basis-[calc(100%+1rem)] gap-6 overflow-x-auto px-2 py-1 [scrollbar-width:none] sm:mx-0 sm:my-0 sm:basis-auto sm:gap-7 sm:self-stretch sm:overflow-visible sm:px-0 sm:py-0">
       {publicLinks.map((link) => {
         const { href, label, section } = link;
         const phoneLabel = 'phoneLabel' in link ? link.phoneLabel : null;
@@ -54,7 +56,7 @@ export function PublicNavigation() {
             href={href}
             aria-current={active ? 'page' : undefined}
             aria-label={phoneLabel ? label : undefined}
-            className={`relative inline-flex min-h-11 items-center text-[15px] whitespace-nowrap transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+            className={`relative -mx-2 inline-flex min-h-11 items-center px-2 text-[15px] whitespace-nowrap transition focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-dashed focus-visible:outline-ring ${
               active ? 'font-bold text-foreground' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -69,7 +71,7 @@ export function PublicNavigation() {
             {active ? (
               <span
                 aria-hidden="true"
-                className="absolute inset-x-0 bottom-0 h-[3px] bg-foreground"
+                className="absolute inset-x-2 bottom-0 h-[3px] bg-foreground"
               />
             ) : null}
           </Link>

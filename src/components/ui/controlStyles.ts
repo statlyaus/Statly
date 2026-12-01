@@ -11,7 +11,8 @@ import { cva, type VariantProps } from 'class-variance-authority';
  * only in the style variants; nothing in a base string is overridden by a variant.
  */
 
-const focusOutline =
+// An outline, not a box-shadow ring: forced colours (Windows high contrast) drop box-shadows.
+export const focusOutline =
   'focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:outline-offset-4';
 
 // Disabled controls are dashed and muted, with no tilt. `aria-disabled` covers links styled as
