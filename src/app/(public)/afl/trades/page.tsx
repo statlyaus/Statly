@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 
+import { publicPageMetadata } from '@/app/siteMetadata';
 import { TradesListPage } from '@/components/aflTradeStory/TradesListPage';
 import {
   filterTrades,
@@ -13,11 +14,13 @@ import { TradesUnavailable } from './TradesUnavailable';
 
 export const dynamic = 'force-dynamic';
 
-const metadata: Metadata = {
+// Filtered and previewing copies (?year=, ?club=, ?trade=) point back at the list itself.
+const metadata: Metadata = publicPageMetadata({
   title: 'AFL trades, valued | Statly',
   description:
     'Every AFL trade since 2019: what each club gave and got, valued by what the players went on to do.',
-};
+  path: '/afl/trades',
+});
 
 /** While the pages are off, the "not available" answer is not for search engines to index. */
 export async function generateMetadata(): Promise<Metadata> {
