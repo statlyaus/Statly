@@ -228,3 +228,54 @@ describe('the paper surface', () => {
     }
   });
 });
+
+// Two 11px labels inside `[data-collage]`, which the axe check skips (UI audit 6, 2026-12-01). Each
+// needs 4.5:1 on the ground it is painted on, for every club.
+describe('small labels in the story collage', () => {
+  const collageCss = readFileSync(
+    join(process.cwd(), 'src/components/aflStories/storyCollage.css'),
+    'utf8'
+  );
+  const heroCss = readFileSync(
+    join(process.cwd(), 'src/components/aflTradesHome/marketHero.css'),
+    'utf8'
+  );
+  const collage = new Map([...tokens, ...readTokenBlock(collageCss, '.sc')]);
+  /** One declaration in the first `selector {` rule, or null when that rule does not set it. */
+  const declared = (sheet: string, selector: string, property: string) => {
+    const start = sheet.indexOf(`${selector} {`);
+    if (start < 0) throw new Error(`Missing ${selector} rule.`);
+    const body = sheet.slice(start, sheet.indexOf('}', start));
+    return new RegExp(`\\n\\s*${property}\\s*:\\s*([^;]+);`).exec(body)?.[1]?.trim() ?? null;
+  };
+  /** The text colour as painted: the ink over its ground at the label's opacity. */
+  const painted = (ink: string, ground: string, opacity: number) => {
+    const channel = (hex: string, at: number) => Number.parseInt(hex.slice(at, at + 2), 16);
+    return `#${[1, 3, 5]
+      .map((at) =>
+        Math.round(channel(ink, at) * opacity + channel(ground, at) * (1 - opacity))
+          .toString(16)
+          .padStart(2, '0')
+      )
+      .join('')}`;
+  };
+
+  // The "draft" under a year in a trade page head: the leading club's ink on its colour, or paper on
+  // grey when the clubs are level (TradeCollage.tsx).
+  it.each([
+    ...CLUBS.map((club) => [club, clubStyle(club).ink, clubStyle(club).fill] as const),
+    ['level', resolveColour(collage, '--sc-paper'), resolveColour(collage, '--sc-grey')] as const,
+  ])('the draft label holds 4.5:1 on %s', (_ground, ink, fill) => {
+    const opacity = Number(declared(collageCss, '.tc-stop-year small', 'opacity') ?? 1);
+    expect(contrastRatio(painted(ink, fill, opacity), fill)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('keeps the labels on the home trade slip readable on its paper', () => {
+    const colour = declared(heroCss, '.mh-slip-label', 'color');
+    expect(colour, 'the slip label sets its own colour').not.toBeNull();
+    // resolveColour throws on a translucent colour such as a color-mix with transparent.
+    expect(
+      contrastRatio(resolveColour(collage, colour!), resolveColour(collage, '--sc-paper'))
+    ).toBeGreaterThanOrEqual(4.5);
+  });
+});

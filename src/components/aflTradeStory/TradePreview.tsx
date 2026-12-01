@@ -10,6 +10,7 @@ import {
   checkpointText,
   formatSigned,
   headline,
+  nameList,
   netText,
   tradeStoryHref,
   type AflTradePageModel,
@@ -122,7 +123,7 @@ export function TradePreview({
                 })}
                 meta={lead ? `${lead.clubName} ${formatSigned(lead.net)}` : ''}
               >
-                {player}’s {other.year} trade, {other.clubNames.join(' and ')}
+                {player}’s {other.year} trade, {nameList(other.clubNames)}
               </NextLink>
             );
           })}
