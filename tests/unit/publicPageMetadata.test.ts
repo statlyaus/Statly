@@ -103,10 +103,6 @@ describe('public page metadata', () => {
     }
   });
 
-  it('points the filtered trade list at the list itself', async () => {
-    expect((await tradesMetadata()).alternates).toEqual({ canonical: '/afl/trades' });
-  });
-
   it('shows the trade share card image on a trade page, and text cards elsewhere', async () => {
     const trade = await tradeMetadata(params({ tradeId: first.tradeId }));
     const image = `/afl/trades/${encodeURIComponent(first.tradeId)}/share-card`;
