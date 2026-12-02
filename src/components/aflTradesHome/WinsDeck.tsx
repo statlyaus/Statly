@@ -12,6 +12,7 @@ import {
   type WinsDeckPaint,
 } from './winsDeckDraw';
 import type { WinsDeckCard } from './winsDeckModel';
+import { cardFades, deckLayout, hoverTarget, springTo } from './winsDeckMotion';
 import { ClubBadge } from '@/components/aflTradeStory/ClubBadge';
 import { focusOutline } from '@/components/ui/controlStyles';
 
@@ -29,7 +30,6 @@ import { focusOutline } from '@/components/ui/controlStyles';
 const insetOutline =
   'focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-dashed focus-visible:outline-ring';
 
-const GROW = 3.6;
 const GAP = 12;
 const TURN_MS = 5200;
 
@@ -98,72 +98,36 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
         items.forEach((item) => item.style.removeProperty('flex-grow'));
         return;
       }
-      // Where the focus wants to be: the card under the pointer (sticky by 28px), leaning a little
-      // towards the pointer's side, or the chosen card when the pointer is off the deck.
+      // Off the deck, the focus heads for the chosen card.
       let target = (live.current.open + 0.5) / n;
       if (pointer.current.on) {
-        const rects = items.map((item) => item.getBoundingClientRect());
-        const x = pointer.current.x;
-        const current = hovered === null ? undefined : rects[hovered];
-        if (!current || x < current.left - 28 || x > current.right + 28) {
-          const hit = rects.findIndex((rect) => x >= rect.left + 6 && x <= rect.right - 6);
-          if (hit >= 0) hovered = hit;
-        }
-        const at = hovered ?? live.current.open;
-        const rect = rects[at];
-        const lean = rect?.width
-          ? Math.max(-0.5, Math.min(0.5, (x - rect.left - rect.width / 2) / rect.width)) * 0.3
-          : 0;
-        target = (at + 0.5 + lean) / n;
+        const spans = items.map((item) => item.getBoundingClientRect());
+        ({ hovered, target } = hoverTarget(spans, pointer.current.x, hovered, live.current.open));
       } else {
         hovered = null;
       }
-      if (snap) {
-        focus = target;
-        speed = 0;
-      } else {
-        const omega = pointer.current.on ? 4.2 : 3;
-        const steps = Math.max(1, Math.ceil(dt / 0.008));
-        for (let step = 0; step < steps; step++) {
-          speed += (-2 * omega * speed - omega * omega * (focus - target)) * (dt / steps);
-          focus += speed * (dt / steps);
-        }
-      }
-      const sigma = 0.78 / n;
-      const grow = items.map((_, j) => {
-        const d = focus - (j + 0.5) / n;
-        return 1 + GROW * Math.exp(-(d * d) / (sigma * sigma));
-      });
-      const total = grow.reduce((sum, value) => sum + value, 0);
-      const room = list.clientWidth - GAP * (n - 1);
-      // The open panel is as wide as a card gets when the focus rests on a middle card, so its words
-      // are never cut off on a narrower screen.
-      const middle = Math.floor(n / 2);
-      const rest = Array.from({ length: n }, (_, j) => {
-        const d = (j - middle) / n;
-        return 1 + GROW * Math.exp(-(d * d) / (sigma * sigma));
-      });
-      const restOpen = (room * (rest[middle] ?? 1)) / rest.reduce((sum, value) => sum + value, 0);
-      list.style.setProperty('--panel', `${Math.floor(restOpen)}px`);
+      [focus, speed] = snap
+        ? [target, 0]
+        : springTo(focus, speed, target, dt, pointer.current.on ? 4.2 : 3);
+      const layout = deckLayout(focus, n, list.clientWidth - GAP * (n - 1));
+      list.style.setProperty('--panel', `${Math.floor(layout.open)}px`);
       let biggest = 0;
       items.forEach((item, j) => {
-        const value = grow[j] ?? 1;
-        if (value > (grow[biggest] ?? 1)) biggest = j;
-        item.style.flexGrow = value.toFixed(4);
-        const width = (room * value) / total;
-        const t = Math.max(0, Math.min(1, (width - restOpen * 0.9) / (restOpen * 0.1)));
-        const shown = t * t * (3 - 2 * t);
+        if ((layout.grow[j] ?? 1) > (layout.grow[biggest] ?? 1)) biggest = j;
+        item.style.flexGrow = (layout.grow[j] ?? 1).toFixed(4);
+        const { shown, face } = cardFades(layout.widths[j] ?? 0, layout.open);
         item.style.setProperty('--shown', shown.toFixed(3));
-        item.style.setProperty(
-          '--hidden',
-          Math.max(0, Math.min(1, (restOpen * 0.8 - width) / (restOpen * 0.3))).toFixed(3)
-        );
+        item.style.setProperty('--hidden', face.toFixed(3));
         item.dataset.shown = shown > 0.6 ? 'true' : 'false';
         // Hidden panels leave the tab order and the accessibility tree, not just the eye.
         item.dataset.visible = shown > 0.01 ? 'true' : 'false';
       });
       if (pointer.current.on && biggest !== live.current.open) setOpen(biggest);
-      // The open card's chart: the strands part under the pointer and the reading follows it.
+      drawCharts(items, dt, snap);
+    };
+
+    // The open card's chart: the strands part under the pointer and the reading follows it.
+    const drawCharts = (items: HTMLElement[], dt: number, snap: boolean) => {
       const canvas = items[live.current.open]?.querySelector('canvas');
       let local: number | null = null;
       if (pointer.current.on && canvas) {
