@@ -48,6 +48,14 @@ describe('PublicNavigation', () => {
     expect(current('/')).toEqual(['Home']);
   });
 
+  it('marks no tab when told the page is in no section', () => {
+    navigation.pathname = '/afl/trades/no-such-trade';
+    render(<PublicNavigation markCurrentPage={false} />);
+    for (const link of screen.getAllByRole('link')) {
+      expect(link).not.toHaveAttribute('aria-current');
+    }
+  });
+
   it('hides the draft record until a reviewed factual release is published', () => {
     navigation.pathname = '/draft/trades';
     render(<PublicNavigation />);

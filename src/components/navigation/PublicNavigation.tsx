@@ -38,10 +38,13 @@ function currentSection(pathname: string): string | undefined {
  * beside it. Focus is the dashed outline drawn just inside each tab: the bar is the tabs' full
  * height, so an outline outside them would be cut off. The tabs pad 8px each side for it, and the
  * row on phones pads the same so the first tab's outline is not clipped by the scroll.
+ *
+ * `markCurrentPage={false}` marks no tab: the not-found page belongs to no section, even when the
+ * missing address starts like one (/afl/trades/no-such-trade).
  */
-export function PublicNavigation() {
+export function PublicNavigation({ markCurrentPage = true }: { markCurrentPage?: boolean } = {}) {
   const pathname = usePathname() ?? '';
-  const current = currentSection(pathname);
+  const current = markCurrentPage ? currentSection(pathname) : undefined;
 
   return (
     <div className="-mx-2 -my-1 flex basis-[calc(100%+1rem)] gap-6 overflow-x-auto px-2 py-1 [scrollbar-width:none] sm:mx-0 sm:my-0 sm:basis-auto sm:gap-7 sm:self-stretch sm:overflow-visible sm:px-0 sm:py-0">

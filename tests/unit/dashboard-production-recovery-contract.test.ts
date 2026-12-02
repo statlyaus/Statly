@@ -41,8 +41,9 @@ describe('dashboard production recovery route contract', () => {
     expect(publicHome).not.toContain('/dashboard');
     expect(publicHome).not.toContain('Draft & Trade Hub');
 
-    const publicLayout = readRepoFile('src/app/(public)/layout.tsx');
+    const publicLayout = readRepoFile('src/components/navigation/PublicSiteShell.tsx');
     const publicNavigation = readRepoFile('src/components/navigation/PublicNavigation.tsx');
+    expect(readRepoFile('src/app/(public)/layout.tsx')).toContain('PublicSiteShell');
     expect(publicLayout).toContain('PublicNavigation');
     expect(publicNavigation).toContain("href: '/afl/trades'");
     expect(publicNavigation).not.toContain("href: '/draft/trades'");

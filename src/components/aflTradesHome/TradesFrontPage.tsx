@@ -95,7 +95,7 @@ export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
               </div>
             </div>
           </div>
-          <CameronTimeline base={CAMERON_STORY_PATH} hint="Pick a year to read that chapter ↓" />
+          <CameronTimeline base={CAMERON_STORY_PATH} hint="Pick a year to read that chapter" />
           <p className="flex flex-wrap gap-x-6 gap-y-1 text-lg">
             <Link href="/afl/trades" className="inline-flex min-h-11 items-center">
               See every trade

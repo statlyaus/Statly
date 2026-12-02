@@ -16,6 +16,10 @@ import {
 const signed = (net: number, provisional: boolean, projected: boolean) =>
   `${formatSigned(net)}${provisional ? '*' : ''}${projected ? ' projected' : ''}`;
 
+/** "2021–2024", or one year when a chain starts and ends in it. */
+const yearSpan = (first: number, last: number) =>
+  first === last ? `${first}` : `${first}–${last}`;
+
 function TradeRow({
   trade,
   audience,
@@ -92,8 +96,8 @@ export function ClubChainsPage({ model }: { model: AflTradeClubChainsModel }) {
                 <li key={chain.trades[0]!.tradeId} className="border border-border bg-card">
                   <div className="flex items-center justify-between gap-4 border-b border-border px-4 py-3">
                     <span className="ts-body font-medium">
-                      {chain.trades.length} trades, {chain.trades[0]!.year}–
-                      {chain.trades.at(-1)!.year}
+                      {chain.trades.length} trades,{' '}
+                      {yearSpan(chain.trades[0]!.year, chain.trades.at(-1)!.year)}
                     </span>
                     <b className="ts-head font-semibold tabular-nums text-foreground">
                       {signed(chain.net, chain.provisional, chain.projected)}

@@ -4,9 +4,10 @@ import './marketHero.css';
  * The top of the home page (owner's concept E, 2026-11-16): "Every October, footy goes to market."
  * A vintage cut-out collage of a high mark over a stadium, a price chart behind it and pit traders
  * in front. The pictures were generated with AI and show invented people; the owner chose not to
- * caption them (2026-11-17). On load the leaper climbs into the mark and the traders pump their slips
- * (owner, 2026-11-18); with reduced motion everything stays still. The record deal sits in a paper
- * strip under the hero (`RecordBanner`), not in it (owner, 2026-11-18).
+ * caption them (2026-11-17). The art is decoration (owner, 2026-12-02), so screen readers skip it and
+ * go straight to the heading and the words under it. On load the leaper climbs into the mark and the
+ * traders pump their slips (owner, 2026-11-18); with reduced motion everything stays still. The
+ * record deal sits in a paper strip under the hero (`RecordBanner`), not in it (owner, 2026-11-18).
  *
  * Only the stadium loads eagerly. The other cut-outs are lazy, so React does not preload them ahead of
  * the stylesheet; on a phone they sit below the words, and on a desktop they load as soon as the page
@@ -21,25 +22,11 @@ export function TradeMarketHero({ headingId }: { headingId: string }) {
   return (
     <div className="mh-stage">
       {/* eslint-disable @next/next/no-img-element -- cut-outs placed by shares of the stage */}
-      <div className="mh-art">
-        <img
-          className="mh-chart"
-          src={`${ART}/price-chart.svg`}
-          alt=""
-          aria-hidden="true"
-          loading="lazy"
-        />
-        <img
-          className="mh-stadium"
-          src={`${ART}/stadium.webp`}
-          alt="Vintage halftone aerial view of a huge oval football stadium with light towers, its grass tinted green"
-        />
+      <div className="mh-art" aria-hidden="true">
+        <img className="mh-chart" src={`${ART}/price-chart.svg`} alt="" loading="lazy" />
+        <img className="mh-stadium" src={`${ART}/stadium.webp`} alt="" />
         {/* Paper puppets cut by Scripts/design/slice-market-hero.mjs; at rest they make the original cut-outs. */}
-        <div
-          className="mh-mark"
-          role="img"
-          aria-label="Vintage halftone cut-out of a footballer leaping over another player’s back to take a one-handed mark"
-        >
+        <div className="mh-mark">
           <img className="mh-layer" src={`${LAYERS}/mark-base.webp`} alt="" loading="lazy" />
           <div className="mh-layer mh-leap">
             <div className="mh-layer mh-hang">
@@ -55,11 +42,7 @@ export function TradeMarketHero({ headingId }: { headingId: string }) {
             </div>
           </div>
         </div>
-        <div
-          className="mh-traders"
-          role="img"
-          aria-label="Vintage halftone cut-out of four traders in suits shouting bids, arms up waving trade slips"
-        >
+        <div className="mh-traders">
           <img className="mh-layer" src={`${LAYERS}/traders-base.webp`} alt="" loading="lazy" />
           {TRADER_ARMS.map((arm) => (
             <img
