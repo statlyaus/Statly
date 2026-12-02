@@ -159,6 +159,8 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
           Math.max(0, Math.min(1, (restOpen * 0.8 - width) / (restOpen * 0.3))).toFixed(3)
         );
         item.dataset.shown = shown > 0.6 ? 'true' : 'false';
+        // Hidden panels leave the tab order and the accessibility tree, not just the eye.
+        item.dataset.visible = shown > 0.01 ? 'true' : 'false';
       });
       if (pointer.current.on && biggest !== live.current.open) setOpen(biggest);
       // The open card's chart: the strands part under the pointer and the reading follows it.
@@ -239,6 +241,8 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
   }, [cards]);
 
   const choose = (index: number) => {
+    // A choice from the keyboard or a button wins over where the mouse happens to rest.
+    pointer.current = { ...pointer.current, on: false };
     setHeld(true);
     setOpen((index + cards.length) % cards.length);
   };
@@ -253,6 +257,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
           pointer.current = { x: event.clientX, on: true };
           if (!held) setHeld(true);
         }}
+        onFocus={() => setHeld(true)}
         onPointerLeave={() => {
           pointer.current = { ...pointer.current, on: false };
         }}
@@ -261,6 +266,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
           <li
             key={card.tradeId}
             data-shown={index === 0 ? 'true' : 'false'}
+            data-visible={index === 0 ? 'true' : 'false'}
             style={
               { '--shown': index === 0 ? 1 : 0, '--hidden': index === 0 ? 0 : 1 } as CSSProperties
             }
@@ -295,7 +301,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
             </button>
             <div
               id={`win-${card.tradeId}`}
-              className="relative z-[1] flex flex-col md:absolute md:inset-y-0 md:left-0 md:w-[var(--panel,404px)] md:translate-x-[calc((1_-_var(--shown))_*_-18px)] md:opacity-[var(--shown)] md:group-data-[shown=false]:pointer-events-none"
+              className="relative z-[1] flex flex-col md:absolute md:inset-y-0 md:left-0 md:w-[var(--panel,404px)] md:translate-x-[calc((1_-_var(--shown))_*_-18px)] md:opacity-[var(--shown)] md:group-data-[shown=false]:pointer-events-none md:group-data-[visible=false]:invisible"
             >
               <canvas
                 aria-hidden="true"
@@ -322,7 +328,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
                 </span>
                 <dl className="m-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 text-sm">
                   {card.rows.map((row) => (
-                    <div key={row.label} className="contents">
+                    <div key={`${row.label}-${row.value}`} className="contents">
                       <dt className={row.other ? 'text-muted-foreground' : ''}>{row.label}</dt>
                       <dd
                         className={`m-0 text-right font-semibold tabular-nums ${row.other ? 'text-muted-foreground' : ''}`}
@@ -336,7 +342,12 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
                   href={card.href}
                   className={`mt-auto inline-flex min-h-11 items-center gap-2 self-start text-sm font-semibold underline underline-offset-4 ${focusOutline}`}
                 >
-                  Open the trade <ArrowRight className="size-4" aria-hidden="true" />
+                  Open the trade
+                  <span className="sr-only">
+                    {' '}
+                    {card.year} {card.clubName}
+                  </span>{' '}
+                  <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </div>
             </div>
@@ -346,7 +357,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
       <div className="mt-5 hidden items-center gap-4 md:flex">
         <span
           className="min-w-16 font-display text-sm font-semibold tabular-nums"
-          aria-live="polite"
+          aria-live={held ? 'polite' : 'off'}
         >
           {String(open + 1).padStart(2, '0')} / {String(cards.length).padStart(2, '0')}
         </span>

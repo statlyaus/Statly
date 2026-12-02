@@ -126,9 +126,8 @@ export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
               </Link>
             </div>
             <p className="mt-4 max-w-[60ch] text-lg leading-relaxed text-muted-foreground">
-              Behind Jeremy Cameron&apos;s move to Geelong, these six trades paid off most for one
-              club. Each band starts at the trade, then widens or narrows with that club&apos;s net
-              PAV at the end of every season.{' '}
+              These trades paid off most for one club. Each band starts at the trade, then widens or
+              narrows with that club&apos;s net PAV at the end of every season.{' '}
               <span className="max-md:hidden">Point at a season to read it.</span>
             </p>
             {/* The deal deck (owner, 2026-12-02, canvas "E. Trade motion"): it magnifies like the
