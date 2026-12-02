@@ -140,6 +140,7 @@ rescrapes
 retargeted
 retargets
 reweighting
+rooyen
 rostered
 roundoff
 rscript
