@@ -224,10 +224,10 @@ describe('private trade page: Geelong ⇄ Western Bulldogs, 2021', () => {
       name: /Pick 42$/u,
     }).parentElement!;
     expect(textOf(pick42)).toContain('6.8 PAV, share of Sam Darcy');
-    // Pick 42 came to the Bulldogs in their next trade: its share card is on the page too. Its
-    // points table repeats pick 34's, so only pick 34's is read out.
+    // Pick 42 came to the Bulldogs in their next trade: its share card is on the page too. Each
+    // card reads its own table, as its "this pick" row can say what nothing else does.
     const pick42Card = screen.getByRole('article', { name: 'Pick 42 became a share of Sam Darcy' });
-    expect(within(pick42Card).queryByRole('table')).toBeNull();
+    expect(within(pick42Card).getByRole('table')).toBeInTheDocument();
     const pick34Card = screen.getByRole('article', {
       name: 'Pick 34 · 2021 (GEE) became a share of Sam Darcy',
     });

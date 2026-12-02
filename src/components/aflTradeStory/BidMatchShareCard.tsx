@@ -113,27 +113,13 @@ function ShareValue({
   );
 }
 
-/**
- * Each spent pick's points and share, and the points short when the club ran short. Every pick
- * spent on one bid has a card with this same table, so only the first is read out (`read`).
- */
-function ShareTable({
-  label,
-  share,
-  read,
-}: {
-  label: string;
-  share: AflTradePageBidShare;
-  read: boolean;
-}) {
+/** Each spent pick's points and share, and the points short when the club ran short. */
+function ShareTable({ label, share }: { label: string; share: AflTradePageBidShare }) {
   const { bid, spentIndex } = share;
   const { match, nomineeName } = bid;
   const { price, short } = pricingOf(match);
   return (
-    <table
-      className={cn(tableStyles.compactTable, 'mt-3 ts-body')}
-      aria-hidden={!read || undefined}
-    >
+    <table className={cn(tableStyles.compactTable, 'mt-3 ts-body')}>
       <caption className="sr-only">
         Points each pick covered of the price, and its share of {nomineeName}
       </caption>
@@ -229,7 +215,6 @@ export function BidMatchShareCard({
   share,
   value,
   checkpoint,
-  tableRead = true,
 }: {
   assetId: string;
   label: string;
@@ -238,8 +223,6 @@ export function BidMatchShareCard({
   value: AflTradeStoryValue;
   /** The story's checkpoint: before the end of the season after the draft, the nominee is unplayed. */
   checkpoint: AflTradeStory['checkpoint'];
-  /** False when an earlier card on the page already reads out this bid's table. */
-  tableRead?: boolean;
 }) {
   const { bid, spentIndex } = share;
   const { match, nomineeName, clubName } = bid;
@@ -291,7 +274,7 @@ export function BidMatchShareCard({
         </div>
       ) : null}
 
-      <ShareTable label={label} share={share} read={tableRead} />
+      <ShareTable label={label} share={share} />
 
       <LeftoverNote bid={bid} />
     </article>

@@ -4449,8 +4449,7 @@ code change. Top to bottom:
   read as projected from the bid slot, as an unplayed draftee's is. A 2026 spent pick is named by its
   live slot and route ("Pick 13 (from Melbourne via Port Adelaide)"). A draft board's label shows the
   site's club abbreviation and is read with the club's name ("R3 (GC) - Pick 42" is read "Round 3 (Gold
-  Coast), pick 42"). The share is in the totals, to one decimal like every other value. Every pick
-  spent on one bid has its own card with the same table, so only the first card's table is read out.
+  Coast), pick 42"). The share is in the totals, to one decimal like every other value.
 - **Players:** what each club ended up with, then the ones that got away, each with a still-at-club
   marker.
 - **Lineage:** each asset of the trade followed through every later trade to what it became, with a
