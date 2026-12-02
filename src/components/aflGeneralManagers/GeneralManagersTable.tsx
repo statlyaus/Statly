@@ -16,6 +16,8 @@ import { getTeamAbbreviation } from '@/lib/teamLogos';
 
 type SortKey = 'net' | 'perDeal';
 const SORT_LABEL: Record<SortKey, string> = { net: 'PAV +/−', perDeal: 'Per trade' };
+// What a screen reader says, since "+/−" reads differently with each punctuation setting.
+const SORT_SPOKEN: Record<SortKey, string> = { net: 'PAV net', perDeal: 'Per trade' };
 type Sort = { readonly key: SortKey; readonly dir: 1 | -1 };
 
 const focusRing =
@@ -36,101 +38,116 @@ export function GeneralManagersTable({ rows }: { rows: readonly GeneralManagerLa
     setSort((current) => ({ key, dir: current.key === key ? (-current.dir as 1 | -1) : -1 }));
   const sorted = sortRows(rows, sort);
   const order = sort.dir === -1 ? 'highest' : 'lowest';
+  const sortedBy = `General managers of football, by ${SORT_SPOKEN[sort.key]}, ${order} first`;
 
   return (
-    <table className={cn(tableStyles.table, 'tabular-nums sm:text-base')}>
-      <caption className="sr-only">
-        {`General managers of football, by ${SORT_LABEL[sort.key]}, ${order} first`}
-      </caption>
-      <thead>
-        <tr className={tableStyles.headRow}>
-          <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'w-[3ch] px-1')}>
-            #
-          </th>
-          <th scope="col" className={cn(tableStyles.th, 'px-1 sm:px-2')}>
-            General manager
-          </th>
-          <th scope="col" className={cn(tableStyles.th, 'px-1 sm:px-2')}>
-            Club
-          </th>
-          <th scope="col" className={cn(tableStyles.th, 'hidden px-1 sm:table-cell sm:px-2')}>
-            Trade years
-          </th>
-          {/* Under 360px the trade count gives way so the table fits a 320px phone (WCAG 1.4.10);
-              per trade and PAV +/− still carry it. */}
-          <th
-            scope="col"
-            className={cn(tableStyles.th, tableStyles.number, 'px-1 max-[360px]:hidden sm:px-2')}
-          >
-            Trades
-          </th>
-          <SortHeader sortKey="perDeal" sort={sort} onSort={sortBy} />
-          <SortHeader sortKey="net" sort={sort} onSort={sortBy} />
-        </tr>
-      </thead>
-      <tbody>
-        {sorted.map((row, index) => (
-          <tr key={`${row.person}|${row.club}`} className={tableStyles.row}>
-            <td className={cn(tableStyles.td, tableStyles.number, 'px-1 text-muted-foreground')}>
-              {index + 1}
-            </td>
-            <th scope="row" className={cn(tableStyles.td, 'px-1 font-display font-bold sm:px-2')}>
-              {row.person}
-              {row.unconfirmed ? (
-                <>
-                  <span aria-hidden="true">*</span>
-                  <span className="sr-only"> (dates in the role not confirmed yet)</span>
-                </>
-              ) : null}
+    <>
+      {/* Says the new order when a sort button changes it, as the home ladder does (WCAG 4.1.3). */}
+      <p className="sr-only" aria-live="polite">
+        {`${sortedBy}.`}
+      </p>
+      <table className={cn(tableStyles.table, 'tabular-nums sm:text-base')}>
+        <caption className="sr-only">{sortedBy}</caption>
+        <thead>
+          <tr className={tableStyles.headRow}>
+            <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'w-[3ch] px-1')}>
+              #
             </th>
-            <td className={cn(tableStyles.td, 'px-1 sm:px-2')}>
-              <span className="flex items-center gap-1.5 whitespace-nowrap sm:gap-2">
-                <span
-                  aria-hidden="true"
-                  data-club-square=""
-                  className="size-[13px] flex-none border border-foreground"
-                  style={{ background: clubSquareBackground(row.club) }}
-                />
-                <span className="hidden sm:inline">{row.club}</span>
-                <abbr title={row.club} className="no-underline sm:hidden">
-                  {getTeamAbbreviation(row.club)}
-                </abbr>
-              </span>
-            </td>
-            <td
-              className={cn(tableStyles.td, 'hidden whitespace-nowrap px-1 sm:table-cell sm:px-2')}
+            <th scope="col" className={cn(tableStyles.th, 'px-1 sm:px-2')}>
+              General manager
+            </th>
+            <th scope="col" className={cn(tableStyles.th, 'px-1 sm:px-2')}>
+              Club
+            </th>
+            <th scope="col" className={cn(tableStyles.th, 'hidden px-1 sm:table-cell sm:px-2')}>
+              Trade years
+            </th>
+            {/* Under 360px the trade count gives way so the table fits a 320px phone (WCAG 1.4.10);
+              per trade and PAV +/− still carry it. */}
+            <th
+              scope="col"
+              className={cn(tableStyles.th, tableStyles.number, 'px-1 max-[360px]:hidden sm:px-2')}
             >
-              {row.firstYear === row.lastYear ? row.firstYear : `${row.firstYear}–${row.lastYear}`}
-            </td>
-            <td
-              className={cn(tableStyles.td, tableStyles.number, 'px-1 max-[360px]:hidden sm:px-2')}
-            >
-              {row.deals}
-            </td>
-            <td
-              className={cn(
-                tableStyles.td,
-                tableStyles.number,
-                'px-1 sm:px-2',
-                sort.key === 'perDeal' && 'font-semibold'
-              )}
-            >
-              {formatSigned(row.perDeal)}
-            </td>
-            <td
-              className={cn(
-                tableStyles.td,
-                tableStyles.number,
-                'px-1 sm:px-2',
-                sort.key === 'net' && 'font-semibold'
-              )}
-            >
-              {formatSigned(row.net)}
-            </td>
+              Trades
+            </th>
+            <SortHeader sortKey="perDeal" sort={sort} onSort={sortBy} />
+            <SortHeader sortKey="net" sort={sort} onSort={sortBy} />
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {sorted.map((row, index) => (
+            <tr key={`${row.person}|${row.club}`} className={tableStyles.row}>
+              <td className={cn(tableStyles.td, tableStyles.number, 'px-1 text-muted-foreground')}>
+                {index + 1}
+              </td>
+              <th scope="row" className={cn(tableStyles.td, 'px-1 font-display font-bold sm:px-2')}>
+                {row.person}
+                {row.unconfirmed ? (
+                  <>
+                    <span aria-hidden="true">*</span>
+                    <span className="sr-only"> (dates in the role not confirmed yet)</span>
+                  </>
+                ) : null}
+              </th>
+              <td className={cn(tableStyles.td, 'px-1 sm:px-2')}>
+                <span className="flex items-center gap-1.5 whitespace-nowrap sm:gap-2">
+                  <span
+                    aria-hidden="true"
+                    data-club-square=""
+                    className="size-[13px] flex-none border border-foreground"
+                    style={{ background: clubSquareBackground(row.club) }}
+                  />
+                  {/* A phone shows the short name; a screen reader always reads the full one. */}
+                  <span className="max-sm:sr-only">{row.club}</span>
+                  <span aria-hidden="true" className="sm:hidden">
+                    {getTeamAbbreviation(row.club)}
+                  </span>
+                </span>
+              </td>
+              <td
+                className={cn(
+                  tableStyles.td,
+                  'hidden whitespace-nowrap px-1 sm:table-cell sm:px-2'
+                )}
+              >
+                {row.firstYear === row.lastYear
+                  ? row.firstYear
+                  : `${row.firstYear}–${row.lastYear}`}
+              </td>
+              <td
+                className={cn(
+                  tableStyles.td,
+                  tableStyles.number,
+                  'px-1 max-[360px]:hidden sm:px-2'
+                )}
+              >
+                {row.deals}
+              </td>
+              <td
+                className={cn(
+                  tableStyles.td,
+                  tableStyles.number,
+                  'px-1 sm:px-2',
+                  sort.key === 'perDeal' && 'font-semibold'
+                )}
+              >
+                {formatSigned(row.perDeal)}
+              </td>
+              <td
+                className={cn(
+                  tableStyles.td,
+                  tableStyles.number,
+                  'px-1 sm:px-2',
+                  sort.key === 'net' && 'font-semibold'
+                )}
+              >
+                {formatSigned(row.net)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
   );
 }
 
@@ -158,7 +175,8 @@ function SortHeader({
           sortKey === 'net' ? 'whitespace-nowrap' : 'sm:whitespace-nowrap'
         } ${on ? 'text-foreground' : 'hover:text-foreground'} ${focusRing}`}
       >
-        {SORT_LABEL[sortKey]}
+        <span aria-hidden="true">{SORT_LABEL[sortKey]}</span>
+        <span className="sr-only">{SORT_SPOKEN[sortKey]}</span>
         <span aria-hidden="true" className="inline-block w-[1ch]">
           {on ? (sort.dir === -1 ? '↓' : '↑') : ''}
         </span>

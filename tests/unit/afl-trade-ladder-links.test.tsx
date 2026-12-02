@@ -37,3 +37,31 @@ describe('TradeLadder links', () => {
     expect(geelongHref()).toBe('/afl/trades?year=2024%2C2023&club=geelong');
   });
 });
+
+describe('TradeLadder for screen readers', () => {
+  it('reads each row as words: the full club name and the wins and losses', () => {
+    render(<TradeLadder years={years} />);
+    const geelong = screen.getByRole('link', { name: /Geelong/u });
+    expect(geelong).toHaveAccessibleName(/won 3, lost 0 so far/u);
+    // The phone's short name and the dashed score are shown but not read.
+    expect(geelong).not.toHaveAccessibleName(/GEE|3–0/u);
+    expect(within(geelong).getByText('GEE')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('names the columns in words and says the new order', () => {
+    const { container } = render(<TradeLadder years={years} />);
+    const status = container.querySelector('[aria-live="polite"]');
+    expect(status).toHaveTextContent('Trades from every year, by PAV net, highest first.');
+    // Each button's name starts with the words it shows, for speech control (WCAG 2.5.3).
+    fireEvent.click(
+      screen.getByRole('button', { name: 'W L so far, wins and losses, sort by this' })
+    );
+    expect(status).toHaveTextContent(
+      'Trades from every year, by wins and losses so far, highest first.'
+    );
+    expect(
+      screen.getByRole('button', { name: 'W L so far, wins and losses, sorted highest first' })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'PAV net, sort by this' })).toBeInTheDocument();
+  });
+});

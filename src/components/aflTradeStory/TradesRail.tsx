@@ -49,156 +49,167 @@ function RailLink({
   );
 }
 
-/**
- * The list's filters. From 1280px a rail of years and clubs, each with its count under the other
- * filter; narrower, a plain form of two selects that works without scripts. Changing a filter closes
- * the preview, so the first row of the new list opens.
- */
-export function TradesRail({
-  stories,
-  query,
-}: {
+type FilterProps = {
   stories: readonly AflTradeStorySampleSummary[];
   query: TradesListQuery;
-}) {
-  const years = tradesListYears(stories);
-  const clubs = tradesListClubs(stories);
-  const perYear = yearCounts(stories, query.club);
-  const perClub = clubCounts(stories, query.years ?? query.year);
+};
+
+/** Each filter's choices, with its count under the other filter. */
+function filterChoices({ stories, query }: FilterProps) {
+  return {
+    years: tradesListYears(stories),
+    clubs: tradesListClubs(stories),
+    perYear: yearCounts(stories, query.club),
+    perClub: clubCounts(stories, query.years ?? query.year),
+  };
+}
+
+/**
+ * The list's filters from 1280px: a rail of years and clubs, each with its count under the other
+ * filter. Changing a filter closes the preview, so the first row of the new list opens. The page puts
+ * it after the list in reading order and back on the left by grid placement.
+ */
+export function TradesRail({ stories, query }: FilterProps) {
+  const { years, clubs, perYear, perClub } = filterChoices({ stories, query });
   const at = { ...query, trade: null };
   // A year link picks one year, or every year, in place of the several picked on the front page.
   const atYear = { ...at, years: undefined };
   const allYears = query.year === null && query.years === undefined;
 
   return (
-    <>
-      <nav
-        aria-label="Filter the trades"
-        className="hidden min-h-0 flex-1 flex-col gap-4 overflow-y-auto border-r border-border bg-muted px-3 py-4 xl:flex"
-      >
-        <div>
-          <h2 className={`${label} px-2 pb-1`}>Year</h2>
-          <ul>
-            <RailLink
-              href={tradesListHref({ ...atYear, year: null })}
-              active={allYears}
-              n={perYear.all}
-            >
-              All years
-            </RailLink>
-            {years.map((year) => (
-              <RailLink
-                key={year}
-                href={tradesListHref({ ...atYear, year })}
-                active={query.year === year || (query.years?.includes(year) ?? false)}
-                n={perYear.byYear.get(year) ?? 0}
-              >
-                {year}
-              </RailLink>
-            ))}
-          </ul>
-        </div>
-        <div>
-          <div className="flex items-baseline justify-between px-2 pb-1">
-            <h2 className={label}>Club</h2>
-            {query.club === null ? null : (
-              <Link
-                href={tradesListHref({ ...at, club: null })}
-                prefetch={false}
-                className="font-display ts-small font-semibold text-primary underline underline-offset-2"
-              >
-                Clear
-              </Link>
-            )}
-          </div>
-          <ul>
-            <RailLink
-              href={tradesListHref({ ...at, club: null })}
-              active={query.club === null}
-              n={perClub.all}
-            >
-              All clubs
-            </RailLink>
-            {clubs.map(({ slug, name }) => {
-              return (
-                <RailLink
-                  key={slug}
-                  href={tradesListHref({ ...at, club: slug })}
-                  active={query.club === slug}
-                  n={perClub.bySlug.get(slug) ?? 0}
-                >
-                  <span
-                    aria-hidden="true"
-                    className="size-[13px] flex-none border border-foreground"
-                    style={{ background: clubSquareBackground(name) }}
-                  />
-                  <span className="truncate">{name}</span>
-                </RailLink>
-              );
-            })}
-          </ul>
-        </div>
-        <div>
-          <h2 className={`${label} px-2 pb-1`}>Order</h2>
-          <ul>
-            {(['newest', 'biggest'] as const).map((sort) => (
-              <li key={sort}>
-                <Link
-                  href={tradesListHref({ ...at, sort })}
-                  prefetch={false}
-                  aria-current={query.sort === sort ? 'true' : undefined}
-                  className={item}
-                >
-                  <span className={query.sort === sort ? marked : ''}>
-                    {sort === 'newest' ? 'Newest first' : 'Biggest result first'}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </nav>
-
-      <form
-        action="/afl/trades"
-        method="get"
-        aria-label="Filter the trades"
-        className="flex flex-wrap items-end gap-3 border-b border-border bg-muted px-4 py-3 xl:hidden"
-      >
-        <label className="grid gap-1">
-          <span className={label}>Year</span>
-          <select
-            name="year"
-            defaultValue={query.years?.join(',') ?? query.year ?? 'all'}
-            className={fieldStyles()}
+    <nav
+      aria-label="Filter the trades"
+      className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto border-r border-border bg-muted px-3 py-4"
+    >
+      <div>
+        <h2 className={`${label} px-2 pb-1`}>Year</h2>
+        <ul>
+          <RailLink
+            href={tradesListHref({ ...atYear, year: null })}
+            active={allYears}
+            n={perYear.all}
           >
-            {query.years ? (
-              <option value={query.years.join(',')}>{query.years.join(', ')}</option>
-            ) : null}
-            <option value="all">All years ({perYear.all})</option>
-            {years.map((year) => (
-              <option key={year} value={year}>
-                {year} ({perYear.byYear.get(year) ?? 0})
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="grid gap-1">
-          <span className={label}>Club</span>
-          <select name="club" defaultValue={query.club ?? ''} className={fieldStyles()}>
-            <option value="">All clubs ({perClub.all})</option>
-            {clubs.map(({ slug, name }) => (
-              <option key={slug} value={slug}>
-                {name} ({perClub.bySlug.get(slug) ?? 0})
-              </option>
-            ))}
-          </select>
-        </label>
-        {query.sort === 'biggest' ? <input type="hidden" name="sort" value="biggest" /> : null}
-        <button type="submit" className={buttonStyles({ variant: 'outline', size: 'md' })}>
-          Show trades
-        </button>
-      </form>
-    </>
+            All years
+          </RailLink>
+          {years.map((year) => (
+            <RailLink
+              key={year}
+              href={tradesListHref({ ...atYear, year })}
+              active={query.year === year || (query.years?.includes(year) ?? false)}
+              n={perYear.byYear.get(year) ?? 0}
+            >
+              {year}
+            </RailLink>
+          ))}
+        </ul>
+      </div>
+      <div>
+        <div className="flex items-baseline justify-between px-2 pb-1">
+          <h2 className={label}>Club</h2>
+          {query.club === null ? null : (
+            <Link
+              href={tradesListHref({ ...at, club: null })}
+              prefetch={false}
+              className="font-display ts-small font-semibold text-primary underline underline-offset-2"
+            >
+              Clear
+            </Link>
+          )}
+        </div>
+        <ul>
+          <RailLink
+            href={tradesListHref({ ...at, club: null })}
+            active={query.club === null}
+            n={perClub.all}
+          >
+            All clubs
+          </RailLink>
+          {clubs.map(({ slug, name }) => {
+            return (
+              <RailLink
+                key={slug}
+                href={tradesListHref({ ...at, club: slug })}
+                active={query.club === slug}
+                n={perClub.bySlug.get(slug) ?? 0}
+              >
+                <span
+                  aria-hidden="true"
+                  className="size-[13px] flex-none border border-foreground"
+                  style={{ background: clubSquareBackground(name) }}
+                />
+                <span className="truncate">{name}</span>
+              </RailLink>
+            );
+          })}
+        </ul>
+      </div>
+      <div>
+        <h2 className={`${label} px-2 pb-1`}>Order</h2>
+        <ul>
+          {(['newest', 'biggest'] as const).map((sort) => (
+            <li key={sort}>
+              <Link
+                href={tradesListHref({ ...at, sort })}
+                prefetch={false}
+                aria-current={query.sort === sort ? 'true' : undefined}
+                className={item}
+              >
+                <span className={query.sort === sort ? marked : ''}>
+                  {sort === 'newest' ? 'Newest first' : 'Biggest result first'}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </nav>
+  );
+}
+
+/** The list's filters below 1280px: a plain form of two selects that works without scripts. */
+export function TradesFilterForm({ stories, query }: FilterProps) {
+  const { years, clubs, perYear, perClub } = filterChoices({ stories, query });
+
+  return (
+    <form
+      action="/afl/trades"
+      method="get"
+      aria-label="Filter the trades"
+      className="flex flex-wrap items-end gap-3 border-b border-border bg-muted px-4 py-3"
+    >
+      <label className="grid gap-1">
+        <span className={label}>Year</span>
+        <select
+          name="year"
+          defaultValue={query.years?.join(',') ?? query.year ?? 'all'}
+          className={fieldStyles()}
+        >
+          {query.years ? (
+            <option value={query.years.join(',')}>{query.years.join(', ')}</option>
+          ) : null}
+          <option value="all">All years ({perYear.all})</option>
+          {years.map((year) => (
+            <option key={year} value={year}>
+              {year} ({perYear.byYear.get(year) ?? 0})
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="grid gap-1">
+        <span className={label}>Club</span>
+        <select name="club" defaultValue={query.club ?? ''} className={fieldStyles()}>
+          <option value="">All clubs ({perClub.all})</option>
+          {clubs.map(({ slug, name }) => (
+            <option key={slug} value={slug}>
+              {name} ({perClub.bySlug.get(slug) ?? 0})
+            </option>
+          ))}
+        </select>
+      </label>
+      {query.sort === 'biggest' ? <input type="hidden" name="sort" value="biggest" /> : null}
+      <button type="submit" className={buttonStyles({ variant: 'outline', size: 'md' })}>
+        Show trades
+      </button>
+    </form>
   );
 }
