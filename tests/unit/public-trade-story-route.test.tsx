@@ -185,6 +185,58 @@ describe('public trade pages', () => {
     expect(railLink('All years')).toHaveAttribute('href', `/afl/trades?year=all&club=${slug}`);
   });
 
+  it('says what the list shows and which trade is open, for screen readers', async () => {
+    listStoriesMock.mockResolvedValue(available(list));
+    const status = () => document.querySelector('[aria-live="polite"]');
+    const { unmount } = render(await listPage({ year: 'all' }));
+    const [top] = tradeLinksOnPage();
+    const open = list.stories.find(
+      ({ tradeId }) =>
+        tradeId === new URLSearchParams(top!.getAttribute('href')!.split('?')[1]).get('trade')
+    )!;
+    const lead = [...open.results!].sort((left, right) => right.net - left.net)[0]!;
+    expect(status()).toHaveTextContent(
+      `${list.stories.length} trades from every year, newest first. Showing ${lead.clubName} v`
+    );
+    expect(status()).toHaveTextContent(new RegExp(`, ${open.year}\\.$`, 'u'));
+    unmount();
+
+    const clubName = first.clubNames[0]!;
+    render(await listPage({ club: clubSlug(clubName), year: String(first.year), sort: 'biggest' }));
+    const count = tradeLinksOnPage().length;
+    expect(status()).toHaveTextContent(
+      `${count} ${clubName} trade${count === 1 ? '' : 's'} from ${first.year}, biggest result first. Showing ${clubName} v`
+    );
+  });
+
+  it('reads the heading before the filter rail, with a skip to the open trade', async () => {
+    listStoriesMock.mockResolvedValue(available(list));
+    render(await listPage({ year: 'all' }));
+    const heading = screen.getByRole('heading', { level: 1 });
+    const rail = screen.getByRole('navigation', { name: 'Filter the trades' });
+    expect(heading.compareDocumentPosition(rail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Skip to the selected trade' })).toHaveAttribute(
+      'href',
+      '#trade-preview'
+    );
+    expect(document.getElementById('trade-preview')).not.toBeNull();
+  });
+
+  it('spells out a result that is not all valued yet', async () => {
+    const provisional = {
+      ...list,
+      stories: list.stories.map((story) => ({
+        ...story,
+        results: story.results?.map((result) => ({ ...result, provisional: true })),
+      })),
+    };
+    listStoriesMock.mockResolvedValue(available(provisional));
+    render(await listPage({ year: 'all' }));
+    const [top] = tradeLinksOnPage();
+    expect(top).toHaveTextContent('part not valued yet');
+    expect(within(top!).getByText('*')).toHaveAttribute('aria-hidden', 'true');
+  });
+
   it('shows one trade without private wording or private links', async () => {
     loadStoryMock.mockResolvedValue(available(source.load(first.tradeId)));
     render(await PublicTradeStoryPage(params({ tradeId: encodeURIComponent(first.tradeId) })));

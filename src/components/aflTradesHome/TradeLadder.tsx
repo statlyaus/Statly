@@ -23,6 +23,15 @@ import { getTeamAbbreviation } from '@/lib/teamLogos';
 
 type SortKey = 'wl' | 'pct' | 'net';
 const SORT_LABEL: Record<SortKey, string> = { wl: 'W–L so far', pct: 'Win %', net: 'PAV +/−' };
+// What a screen reader says for each column, since "W–L" and "+/−" read differently with each
+// punctuation setting.
+const SORT_SPOKEN: Record<SortKey, string> = {
+  wl: 'wins and losses so far',
+  pct: 'Win %',
+  net: 'PAV net',
+};
+// A button's name starts with the words it shows, so speech control can reach it (WCAG 2.5.3).
+const BUTTON_NAME: Record<SortKey, string> = { ...SORT_SPOKEN, wl: 'W L so far, wins and losses' };
 
 const winShare = ({ ahead, behind }: TradeLadderRow) =>
   ahead + behind > 0 ? ahead / (ahead + behind) : null;
@@ -130,7 +139,7 @@ export function TradeLadder({
       </div>
 
       <p className="sr-only" aria-live="polite">
-        {`Trades from ${shownYears}, by ${SORT_LABEL[sort.key]}, ${order}.`}
+        {`Trades from ${shownYears}, by ${SORT_SPOKEN[sort.key]}, ${order}.`}
       </p>
 
       <div className="tabular-nums">
@@ -175,12 +184,17 @@ export function TradeLadder({
                       className="size-[13px] flex-none border border-foreground"
                       style={{ background: clubSquareBackground(row.name) }}
                     />
-                    <span className="hidden truncate sm:inline">{row.name}</span>
-                    <span className="sm:hidden">{getTeamAbbreviation(row.name)}</span>
+                    {/* A phone shows the short name; a screen reader always reads the full one. */}
+                    <span className="truncate max-sm:sr-only">{row.name}</span>
+                    <span aria-hidden="true" className="sm:hidden">
+                      {getTeamAbbreviation(row.name)}
+                    </span>
                   </span>
                   <span className="text-center whitespace-nowrap">
-                    {row.ahead}–{row.behind}
-                    <span className="sr-only"> so far,</span>
+                    <span aria-hidden="true">
+                      {row.ahead}–{row.behind}
+                    </span>
+                    <span className="sr-only">{`won ${row.ahead}, lost ${row.behind} so far,`}</span>
                   </span>
                   <span className="text-center">
                     {percent(row)}
@@ -215,7 +229,7 @@ export function TradeLadder({
 
       {rows.some(({ provisional }) => provisional) ? (
         <p className="text-sm text-muted-foreground">
-          * Part of these trades isn’t valued yet, so it’s left out.
+          <span aria-hidden="true">* </span>Part of these trades isn’t valued yet, so it’s left out.
         </p>
       ) : null}
     </section>
@@ -242,12 +256,14 @@ function SortButton({
         align === 'end' ? 'justify-end' : 'justify-center'
       } ${on ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'} focus-visible:outline-[3px] focus-visible:outline-ring focus-visible:outline-dashed`}
     >
-      {SORT_LABEL[sortKey]}
+      <span aria-hidden="true">{SORT_LABEL[sortKey]}</span>
       <span aria-hidden="true" className="inline-block w-[1ch]">
         {on ? (sort.dir === -1 ? '↓' : '↑') : ''}
       </span>
       <span className="sr-only">
-        {on ? `, sorted ${sort.dir === -1 ? 'highest' : 'lowest'} first` : ', sort by this'}
+        {`${BUTTON_NAME[sortKey]}, ${
+          on ? `sorted ${sort.dir === -1 ? 'highest' : 'lowest'} first` : 'sort by this'
+        }`}
       </span>
     </button>
   );

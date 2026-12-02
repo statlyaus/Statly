@@ -53,4 +53,22 @@ describe('general managers table', () => {
       'ascending'
     );
   });
+
+  it('says the new order when a sort changes it, in words a screen reader reads cleanly', () => {
+    const { container } = render(<GeneralManagersTable rows={rows} />);
+    const status = container.querySelector('[aria-live="polite"]');
+    expect(status).toHaveTextContent('General managers of football, by PAV net, highest first.');
+    expect(screen.getByRole('button', { name: 'PAV net' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'PAV net' }));
+    expect(status).toHaveTextContent('General managers of football, by PAV net, lowest first.');
+    fireEvent.click(screen.getByRole('button', { name: 'Per trade' }));
+    expect(status).toHaveTextContent('General managers of football, by Per trade, highest first.');
+  });
+
+  it('reads the full club name where a phone shows the short one', () => {
+    render(<GeneralManagersTable rows={[{ ...rows[0]!, club: 'Brisbane Lions' }]} />);
+    const cell = screen.getAllByRole('cell')[1]!;
+    expect(cell).toHaveTextContent('Brisbane Lions');
+    expect(within(cell).getByText('BRI')).toHaveAttribute('aria-hidden', 'true');
+  });
 });
