@@ -13,8 +13,13 @@ import {
   inSentence,
   leftoverPlayersOf,
   nameList,
+  pickLabelText,
   type AflTradePageBidShare,
 } from './tradePageModel';
+import { ReadAs } from './ReadAs';
+
+/** A spent pick's label as the draft board gives it, read out with its club's name. */
+const PickLabel = ({ label }: { label: string }) => <ReadAs {...pickLabelText(label)} />;
 
 export const bidShareAnchor = (assetId: string) =>
   `bid-${assetId.replace(/[^a-zA-Z0-9_-]/gu, '-')}`;
@@ -24,11 +29,21 @@ export const bidShareAnchor = (assetId: string) =>
  * draft night, the row says both, so it reads as the same pick as the heading: "Pick 13 on the night
  * (traded as pick 12)".
  */
-function ownRowLabel(label: string, spent: { label: string; asPick?: number }): string {
+function OwnRowLabel({
+  label,
+  spent,
+}: {
+  label: string;
+  spent: { label: string; asPick?: number };
+}) {
   const traded = /\bpick (\d+)\b/iu.exec(label)?.[1];
-  return spent.asPick !== undefined && traded !== undefined && Number(traded) !== spent.asPick
-    ? `Pick ${spent.asPick} on the night (traded as pick ${traded}) · this pick`
-    : `${spent.label} (this pick)`;
+  return spent.asPick !== undefined && traded !== undefined && Number(traded) !== spent.asPick ? (
+    `Pick ${spent.asPick} on the night (traded as pick ${traded}) · this pick`
+  ) : (
+    <>
+      <PickLabel label={spent.label} /> (this pick)
+    </>
+  );
 }
 
 type BidMatch = AflTradePageBidShare['bid']['match'];
@@ -80,7 +95,7 @@ function ShareValue({
   return (
     <>
       <p className="mt-3 flex flex-wrap items-baseline gap-x-2">
-        <span className="ts-head font-semibold tabular-nums">{formatPav(value.pav, 2)}</span>
+        <span className="ts-head font-semibold tabular-nums">{formatPav(value.pav)}</span>
         <span className="ts-body text-muted-foreground">
           {label}&rsquo;s share: {formatPercent(spent.share)} of {nomineeName}&rsquo;s{' '}
           {projected ? 'projected value' : 'value'}
@@ -98,13 +113,27 @@ function ShareValue({
   );
 }
 
-/** Each spent pick's points and share, and the points short when the club ran short. */
-function ShareTable({ label, share }: { label: string; share: AflTradePageBidShare }) {
+/**
+ * Each spent pick's points and share, and the points short when the club ran short. Every pick
+ * spent on one bid has a card with this same table, so only the first is read out (`read`).
+ */
+function ShareTable({
+  label,
+  share,
+  read,
+}: {
+  label: string;
+  share: AflTradePageBidShare;
+  read: boolean;
+}) {
   const { bid, spentIndex } = share;
   const { match, nomineeName } = bid;
   const { price, short } = pricingOf(match);
   return (
-    <table className={cn(tableStyles.compactTable, 'mt-3 ts-body')}>
+    <table
+      className={cn(tableStyles.compactTable, 'mt-3 ts-body')}
+      aria-hidden={!read || undefined}
+    >
       <caption className="sr-only">
         Points each pick covered of the price, and its share of {nomineeName}
       </caption>
@@ -129,7 +158,11 @@ function ShareTable({ label, share }: { label: string; share: AflTradePageBidSha
             aria-current={index === spentIndex ? 'true' : undefined}
           >
             <th scope="row" className={cn(tableStyles.compactTd, 'font-[inherit]')}>
-              {index === spentIndex ? ownRowLabel(label, pick) : pick.label}
+              {index === spentIndex ? (
+                <OwnRowLabel label={label} spent={pick} />
+              ) : (
+                <PickLabel label={pick.label} />
+              )}
               {pick.use === 'partial' ? ' · part used' : ''}
             </th>
             <td className={cn(tableStyles.compactTd, tableStyles.number, 'whitespace-nowrap')}>
@@ -171,7 +204,8 @@ function LeftoverNote({ bid }: { bid: AflTradePageBidShare['bid'] }) {
   const uncounted = (bid.leftoverPlayers ?? []).length === 0 && leftover.use?.status !== 'not_used';
   return (
     <p className="mt-2 ts-body text-muted-foreground">
-      {last?.label ?? 'The last pick'} had {formatPoints(leftover.remainderPoints)} points left over
+      {last ? <PickLabel label={last.label} /> : 'The last pick'} had{' '}
+      {formatPoints(leftover.remainderPoints)} points left over
       {bid.leftoverLabels.length > 0
         ? `, which became ${bid.leftoverLabels.map(inSentence).join(' and ')}.`
         : '.'}
@@ -195,6 +229,7 @@ export function BidMatchShareCard({
   share,
   value,
   checkpoint,
+  tableRead = true,
 }: {
   assetId: string;
   label: string;
@@ -203,6 +238,8 @@ export function BidMatchShareCard({
   value: AflTradeStoryValue;
   /** The story's checkpoint: before the end of the season after the draft, the nominee is unplayed. */
   checkpoint: AflTradeStory['checkpoint'];
+  /** False when an earlier card on the page already reads out this bid's table. */
+  tableRead?: boolean;
 }) {
   const { bid, spentIndex } = share;
   const { match, nomineeName, clubName } = bid;
@@ -254,7 +291,7 @@ export function BidMatchShareCard({
         </div>
       ) : null}
 
-      <ShareTable label={label} share={share} />
+      <ShareTable label={label} share={share} read={tableRead} />
 
       <LeftoverNote bid={bid} />
     </article>

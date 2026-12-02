@@ -65,10 +65,14 @@ function AssetRow({
             )}
           </>
         ) : null}
-        {' · at the trade '}
+        {' · '}
+        {/* The right-hand column has no heading on screen, so each number is labelled for readers. */}
+        <span className="sr-only">PAV </span>
+        {'at the trade '}
         <AssetValue asset={asset} view="atTrade" />
       </span>
       <span className="col-start-2 row-span-2 row-start-1 self-center text-right font-semibold tabular-nums">
+        <span className="sr-only">, PAV now </span>
         <AssetValue asset={asset} />
       </span>
     </li>
@@ -79,7 +83,10 @@ function NetRow({ net, note, href }: { net: AflTradeStoryNet; note?: string; hre
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1">
       <ClubBadge clubName={net.clubName} />
-      <span className="ts-head font-semibold tabular-nums text-foreground">{netText(net)}</span>
+      <span className="ts-head font-semibold tabular-nums text-foreground">
+        <span className="sr-only">net now </span>
+        {netText(net)}
+      </span>
       {note ? <span className="ts-small text-muted-foreground">{note}</span> : null}
       {href ? (
         <Link href={href} className="ts-small underline underline-offset-2 text-muted-foreground">
@@ -121,7 +128,15 @@ export function TradeDetails({
     })
     .filter(
       (item, index, all) => all.findIndex(({ assetId }) => assetId === item.assetId) === index
-    );
+    )
+    // Picks spent on the same bid share one points table: only the first card's is read out.
+    .map((item, index, all) => ({
+      ...item,
+      tableRead:
+        all.findIndex(
+          ({ share }) => share.bid.match.bidMatchId === item.share.bid.match.bidMatchId
+        ) === index,
+    }));
 
   return (
     <section aria-labelledby="details-title" className="mt-12">
@@ -212,7 +227,7 @@ export function TradeDetails({
             A pick spent on a bid is swapped for a share of the player, by the points it covered.
           </p>
           <div className="mt-3 grid gap-4 md:grid-cols-2">
-            {bidAssets.map(({ assetId, label, share, value }) => (
+            {bidAssets.map(({ assetId, label, share, value, tableRead }) => (
               <BidMatchShareCard
                 key={assetId}
                 assetId={assetId}
@@ -220,6 +235,7 @@ export function TradeDetails({
                 share={share}
                 value={value}
                 checkpoint={story.checkpoint}
+                tableRead={tableRead}
               />
             ))}
           </div>

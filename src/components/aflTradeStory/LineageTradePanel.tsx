@@ -6,6 +6,7 @@ import type { AflTradeStoryLineageTrade } from '@/server/aflTradeIntelligence/va
 
 import { ClubBadge } from './ClubBadge';
 import { AssetValue } from './AssetValue';
+import { ReadAs } from './ReadAs';
 import {
   becameText,
   netText,
@@ -13,6 +14,7 @@ import {
   tradeStoryHref,
   type AflTradePageAudience,
 } from './tradePageModel';
+import { clubList } from './tradeTitle';
 
 export const panelId = (tradeId: string) =>
   `trade-panel-${tradeId.replace(/[^a-zA-Z0-9_-]/gu, '-')}`;
@@ -37,7 +39,8 @@ export function LineageTradePanel({
   audience?: AflTradePageAudience;
 }) {
   const id = panelId(trade.tradeId);
-  const name = `${tradeName(trade.clubs)}, ${trade.year}`;
+  // Read with the clubs' names joined in words; the heading shows the swap mark.
+  const name = `${clubList(trade.clubs)}, ${trade.year}`;
   const container = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const element = container.current;
@@ -64,7 +67,7 @@ export function LineageTradePanel({
           tabIndex={-1}
           className="ts-body font-semibold focus:outline-none focus-visible:outline-2"
         >
-          {name}
+          <ReadAs shown={`${tradeName(trade.clubs)}, ${trade.year}`} spoken={name} />
           {isThisTrade ? (
             <span className="ml-2 ts-body font-normal text-muted-foreground">(this trade)</span>
           ) : null}

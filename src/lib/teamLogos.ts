@@ -34,13 +34,13 @@ const teams: readonly TeamDefinition[] = [
     name: 'Adelaide',
     logo: teamLogos.Adelaide,
     abbreviation: 'ADL',
-    aliases: ['Adelaide Crows', 'Crows', 'ADEL'],
+    aliases: ['Adelaide Crows', 'Crows', 'ADEL', 'ADE'],
   },
   {
     name: 'Brisbane',
     logo: teamLogos.Brisbane,
     abbreviation: 'BRI',
-    aliases: ['Brisbane Lions', 'Lions', 'BL'],
+    aliases: ['Brisbane Lions', 'Lions', 'BL', 'BRL'],
   },
   {
     name: 'Carlton',
@@ -106,13 +106,13 @@ const teams: readonly TeamDefinition[] = [
     name: 'Port Adelaide',
     logo: teamLogos['Port Adelaide'],
     abbreviation: 'PA',
-    aliases: ['Port Adelaide Power', 'Power', 'PORT'],
+    aliases: ['Port Adelaide Power', 'Power', 'PORT', 'PAD'],
   },
   {
     name: 'Richmond',
     logo: teamLogos.Richmond,
     abbreviation: 'RIC',
-    aliases: ['Richmond Tigers', 'Tigers', 'RICH'],
+    aliases: ['Richmond Tigers', 'Tigers', 'RICH', 'RCH'],
   },
   {
     name: 'St Kilda',
@@ -154,6 +154,11 @@ const teamByNormalizedName = teams.reduce<Record<string, TeamDefinition>>((looku
 const getTeamDefinition = (teamName: string): TeamDefinition | undefined => {
   return teamByNormalizedName[normalizeTeamKey(teamName)];
 };
+
+/** Whether a name, alias or abbreviation is one of the 18 clubs. */
+export function isKnownTeam(teamName: string): boolean {
+  return getTeamDefinition(teamName) !== undefined;
+}
 
 /**
  * Get team logo path with fallback
