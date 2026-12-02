@@ -1,5 +1,5 @@
 import { guernseyFor } from '@/lib/clubGuernseys';
-import { getTeamAbbreviation } from '@/lib/teamLogos';
+import { getTeamAbbreviation, getTeamName, isKnownTeam } from '@/lib/teamLogos';
 import type {
   AflTradePageAudience,
   AflTradePageBidMatch,
@@ -162,10 +162,9 @@ export function bidShareOf(
   return shares.get(asset.assetId) ?? null;
 }
 
-/** A value: a known PAV (a matched-bid share to 2 decimals), else null. */
-export function valueText(value: AflTradeStoryValue, outcome?: AflTradeStoryAsset['outcome']) {
-  if (value.kind !== 'known') return null;
-  return formatPav(value.pav, outcome?.kind === 'bid_share' ? 2 : 1);
+/** A value: a known PAV to one decimal, as everywhere else on the site, else null. */
+export function valueText(value: AflTradeStoryValue) {
+  return value.kind === 'known' ? formatPav(value.pav) : null;
 }
 
 /** A pick label inside a sentence: "pick 13", capitalised only where a label starts a line. */
@@ -245,7 +244,7 @@ export function bidPriceText(bid: AflTradePageBidMatch): string {
   return `The price was ${formatPoints(price)} points (${how}). They ${paid}.`;
 }
 
-/** "Geelong ⇄ GWS". */
+/** "Geelong ⇄ GWS": shown only. A screen reader hears `clubList` ("Geelong and GWS") instead. */
 export const tradeName = (clubs: readonly { clubName: string }[]) =>
   clubs.map(({ clubName }) => clubName).join(' ⇄ ');
 
@@ -271,9 +270,27 @@ export function storyClubNames(story: AflTradeStory): ReadonlyMap<string, string
   return names;
 }
 
-/** "GEE ⇄ WBD". */
+/** "GEE ⇄ WBD": shown only, where a full name does not fit. */
 export const tradeShortName = (clubs: readonly { clubName: string }[]) =>
   clubs.map(({ clubName }) => clubStyle(clubName).abbreviation).join(' ⇄ ');
+
+/**
+ * A draft board's pick label, "R3 (GCS) - Pick 42", shown with the site's own club abbreviation
+ * ("R3 (GC) - Pick 42") and read out in words ("Round 3 (Gold Coast), pick 42"), as a screen reader
+ * spells an abbreviation letter by letter. A label without a board club code reads as it is.
+ */
+export function pickLabelText(label: string): { shown: string; spoken: string } {
+  const code = /\(([A-Z]{2,4})\)/u.exec(label)?.[1];
+  if (code === undefined || !isKnownTeam(code)) return { shown: label, spoken: label };
+  const club = getTeamName(code);
+  return {
+    shown: label.replace(`(${code})`, `(${getTeamAbbreviation(club)})`),
+    spoken: label
+      .replace(`(${code})`, `(${club})`)
+      .replace(/^R(\d+)\b/u, 'Round $1')
+      .replace(/ - Pick\b/u, ', pick'),
+  };
+}
 
 /** What an asset became, in a few words. */
 export function becameText(asset: AflTradeStoryAsset, clubNames: ReadonlyMap<string, string>) {

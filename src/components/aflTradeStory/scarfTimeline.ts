@@ -5,7 +5,8 @@ import type {
   AflTradeStoryPlayer,
 } from '@/server/aflTradeIntelligence/valuation/realizedTradeStory';
 
-import { formatPav, inSentence, knownPav, tradeShortName } from './tradePageModel';
+import { formatPav, inSentence, knownPav, nameList, tradeShortName } from './tradePageModel';
+import { clubList } from './tradeTitle';
 
 /**
  * The scarf timeline's content, from the story alone: the biggest values, each trade and
@@ -30,6 +31,11 @@ export interface ScarfStep {
   readonly label: string;
   readonly title: string;
   readonly text: string;
+  /**
+   * The step as the timeline's text alternative reads it: clubs by name, as a screen reader spells
+   * the picture's abbreviations ("ADL ⇄ SYD") letter by letter.
+   */
+  readonly spoken: string;
 }
 
 const ORDER: Record<ScarfStepKind, number> = {
@@ -40,7 +46,16 @@ const ORDER: Record<ScarfStepKind, number> = {
   milestone: 3,
 };
 
-const surname = (name: string) => name.split(' ').at(-1) ?? name;
+/**
+ * A player's surname: every word after his first name, so "Jacob van Rooyen" is "van Rooyen" and
+ * "Callum Ah Chee" is "Ah Chee", not "Rooyen" or "Chee".
+ */
+export function surname(name: string): string {
+  const words = name.trim().split(/\s+/u);
+  return words.length > 1 ? words.slice(1).join(' ') : name.trim();
+}
+
+const spokenStep = (label: string, title: string, text: string) => `${label}. ${title}. ${text}`;
 
 /** The highest-value players along the chain, in the order they arrived. */
 export function scarfPlayers(story: AflTradeStory, limit = 3): ScarfPlayer[] {
@@ -75,6 +90,8 @@ function listText(items: readonly string[], limit: number): string {
 }
 
 const abbreviations = (trade: AflTradeStoryLineageTrade) => tradeShortName(trade.clubs);
+/** "the Hawthorn and Sydney trade". */
+const named = (trade: AflTradeStoryLineageTrade) => `the ${clubList(trade.clubs)} trade`;
 
 /** A trade a club of the story is a party to: what each club got. */
 function tradeStep(story: AflTradeStory, trade: AflTradeStoryLineageTrade): ScarfStep {
@@ -85,25 +102,39 @@ function tradeStep(story: AflTradeStory, trade: AflTradeStoryLineageTrade): Scar
       .map((asset) => inSentence(asset.label));
     return `${club.clubName} get ${listText(received, 1)}.`;
   });
+  const text = got.join(' ');
   return {
     key: `trade:${trade.tradeId}`,
     kind: isThis ? 'this_trade' : 'trade',
     year: trade.year,
     label: String(trade.year),
     title: isThis ? 'This trade' : abbreviations(trade),
-    text: got.join(' '),
+    text,
+    spoken: spokenStep(
+      String(trade.year),
+      isThis ? 'This trade' : `${clubList(trade.clubs)} trade`,
+      text
+    ),
   };
 }
 
 /** A year's trades between other clubs, one step: where the story's picks moved on. */
 function laterDealsStep(year: number, trades: readonly AflTradeStoryLineageTrade[]): ScarfStep {
+  const one = trades.length === 1 ? trades[0]! : null;
   return {
     key: `later:${year}`,
     kind: 'trade',
     year,
     label: String(year),
-    title: trades.length === 1 ? abbreviations(trades[0]!) : 'Other deals',
-    text: `Picks moved on${trades.length === 1 ? '' : `: ${trades.map(abbreviations).join(', ')}`}.`,
+    title: one ? abbreviations(one) : 'Other deals',
+    text: `Picks moved on${one ? '' : `: ${trades.map(abbreviations).join(', ')}`}.`,
+    spoken: one
+      ? spokenStep(String(year), `${clubList(one.clubs)} trade`, 'Picks moved on.')
+      : spokenStep(
+          String(year),
+          'Other deals',
+          `Picks moved on in ${nameList(trades.map(named))}.`
+        ),
   };
 }
 
@@ -140,13 +171,8 @@ function draftSteps(story: AflTradeStory): ScarfStep[] {
     });
     byYear.set(outcome.selection.draftYear, year);
   }
-  return [...byYear].map(([year, taken]) => ({
-    key: `draft:${year}`,
-    kind: 'draft' as const,
-    year,
-    label: String(year),
-    title: 'Draft',
-    text: `${listText(
+  return [...byYear].map(([year, taken]) => {
+    const text = `${listText(
       [...taken.values()]
         .sort(
           (left, right) =>
@@ -156,8 +182,17 @@ function draftSteps(story: AflTradeStory): ScarfStep[] {
         )
         .map(({ name, selection }) => `${name} (pick ${selection})`),
       3
-    )}.`,
-  }));
+    )}.`;
+    return {
+      key: `draft:${year}`,
+      kind: 'draft' as const,
+      year,
+      label: String(year),
+      title: 'Draft',
+      text,
+      spoken: spokenStep(String(year), 'Draft', text),
+    };
+  });
 }
 
 function eventStep(event: AflTradeStoryEvent): ScarfStep {
@@ -168,6 +203,7 @@ function eventStep(event: AflTradeStoryEvent): ScarfStep {
     label: event.date,
     title: event.title,
     text: event.detail ?? '',
+    spoken: spokenStep(event.date, event.title, event.detail ?? ''),
   };
 }
 

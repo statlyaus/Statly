@@ -6,6 +6,7 @@ import { STORY_COLLAGE_CLASS } from '@/components/aflStories/CameronMasthead';
 import { GUERNSEY_SKETCH, GUERNSEY_VIEW_BOX } from '@/components/aflStories/guernseySketch';
 import type { AflTradeStory } from '@/server/aflTradeIntelligence/valuation/realizedTradeStory';
 
+import { TradeName } from './ReadAs';
 import {
   clubStyle,
   formatSigned,
@@ -13,7 +14,6 @@ import {
   isProjection,
   netText,
   tradeLeader,
-  tradeName,
   verdictTail,
 } from './tradePageModel';
 
@@ -132,7 +132,9 @@ export function TradeCollage({ story, headline }: { story: AflTradeStory; headli
     <header className={`${STORY_COLLAGE_CLASS} tc`} data-collage>
       <div className="sc-bar sc-label" style={{ fontSize: 15 }}>
         <span>AFL trades · {story.trade.year}</span>
-        <span>{tradeName(story.trade.clubs)}</span>
+        <span>
+          <TradeName clubs={story.trade.clubs} />
+        </span>
       </div>
       <h1 className="sc-marker tc-title">
         {!leader || !leaderStyle ? (

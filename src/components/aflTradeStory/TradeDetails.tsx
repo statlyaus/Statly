@@ -65,10 +65,14 @@ function AssetRow({
             )}
           </>
         ) : null}
-        {' · at the trade '}
+        {' · '}
+        {/* The right-hand column has no heading on screen, so each number is labelled for readers. */}
+        <span className="sr-only">PAV </span>
+        {'at the trade '}
         <AssetValue asset={asset} view="atTrade" />
       </span>
       <span className="col-start-2 row-span-2 row-start-1 self-center text-right font-semibold tabular-nums">
+        <span className="sr-only">, PAV now </span>
         <AssetValue asset={asset} />
       </span>
     </li>
@@ -79,7 +83,10 @@ function NetRow({ net, note, href }: { net: AflTradeStoryNet; note?: string; hre
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1">
       <ClubBadge clubName={net.clubName} />
-      <span className="ts-head font-semibold tabular-nums text-foreground">{netText(net)}</span>
+      <span className="ts-head font-semibold tabular-nums text-foreground">
+        <span className="sr-only">net now </span>
+        {netText(net)}
+      </span>
       {note ? <span className="ts-small text-muted-foreground">{note}</span> : null}
       {href ? (
         <Link href={href} className="ts-small underline underline-offset-2 text-muted-foreground">

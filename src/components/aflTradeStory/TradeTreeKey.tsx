@@ -9,6 +9,10 @@ import type { MarkKind } from './TradeTree';
  * focusing it, shows what it means and lights up its marks in the chart; a click or tap pins it, a
  * second click or Escape clears it. The chart's highlighter is drawn by the server and shown by the
  * stylesheet from this row's `data-active`, so the chart itself stays a server component.
+ *
+ * The chart is hidden from screen readers (the tree's text list stands in for it), so a highlight
+ * means nothing to them: each button is read with its meaning, with no pressed state, and the
+ * pointing instruction is hidden from them too.
  */
 
 const ORDER: readonly MarkKind[] = ['received', 'other', 'away', 'pick', 'traded'];
@@ -140,8 +144,7 @@ export function TradeTreeKey({ kinds }: { kinds: readonly MarkKind[] }) {
             key={kind}
             type="button"
             className="ttk-btn"
-            aria-pressed={pinned === kind}
-            aria-describedby={`${id}-says`}
+            aria-describedby={`${id}-${kind}`}
             style={{ '--ttk-at': at } as CSSProperties}
             onPointerEnter={onEnter(kind)}
             onPointerLeave={onLeave}
@@ -158,6 +161,9 @@ export function TradeTreeKey({ kinds }: { kinds: readonly MarkKind[] }) {
           >
             <KeyIcon kind={kind} hatch={`${id}-hatch`} />
             <span className="sr-only">{MEANING[kind].name}</span>
+            <span id={`${id}-${kind}`} hidden>
+              {MEANING[kind].says}
+            </span>
           </button>
         ))}
         {active ? (
@@ -168,7 +174,7 @@ export function TradeTreeKey({ kinds }: { kinds: readonly MarkKind[] }) {
           />
         ) : null}
       </div>
-      <p className="ttk-says" id={`${id}-says`}>
+      <p className="ttk-says" aria-hidden="true">
         {active ? MEANING[active].says : IDLE}
       </p>
     </div>

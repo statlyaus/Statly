@@ -119,7 +119,8 @@ export function TradeValueLine({ story }: { story: AflTradeStory }) {
       </p>
 
       <div className="mt-4 border border-border bg-card p-4">
-        <div aria-live="polite">
+        {/* Not a live region: the slider's value text already reads this out as it moves. */}
+        <div>
           <p className="ts-small text-muted-foreground">
             {checkpointName(chart.checkpoints[active]!)}
           </p>

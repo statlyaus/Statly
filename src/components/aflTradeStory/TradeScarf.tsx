@@ -15,7 +15,8 @@ import {
   topEdge,
 } from './ScarfParts';
 import { scarfPlayers, scarfSteps } from './scarfTimeline';
-import { clubStyle, formatPav, netText, tradeName } from './tradePageModel';
+import { clubStyle, formatPav, netText } from './tradePageModel';
+import { clubList } from './tradeTitle';
 
 /**
  * The scarf timeline hero: the biggest values, as club-coloured panels in the order they
@@ -52,7 +53,7 @@ export function TradeScarf({
 
   return (
     <figure
-      aria-label={`Timeline of the ${tradeName(story.trade.clubs)} trade, ${story.trade.year}`}
+      aria-label={`Timeline of the ${clubList(story.trade.clubs)} trade, ${story.trade.year}`}
       className="overflow-hidden rounded-2xl lg:grid lg:grid-cols-[220px_1fr]"
       // The scarf is a story graphic the owner is redesigning (ticket 06h).
       data-collage
@@ -72,7 +73,9 @@ export function TradeScarf({
         <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-1">
           <p className="flex flex-col">
             <span className="ts-head font-bold tabular-nums">{story.lineage.trades.length}</span>
-            <span className="ts-small text-muted-foreground">trades in the chain</span>
+            <span className="ts-small text-muted-foreground">
+              {story.lineage.trades.length === 1 ? 'trade' : 'trades'} in the chain
+            </span>
           </p>
           <p className="flex flex-col">
             <span className="ts-head font-bold tabular-nums">{clubs.size}</span>
@@ -175,9 +178,7 @@ export function TradeScarf({
         <p>Timeline, oldest first.</p>
         <ol>
           {steps.map((step) => (
-            <li key={step.key}>
-              {step.label}. {step.title}. {step.text}
-            </li>
+            <li key={step.key}>{step.spoken}</li>
           ))}
           <li>
             {throughSeason}:{' '}

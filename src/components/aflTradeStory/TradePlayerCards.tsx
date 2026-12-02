@@ -67,9 +67,7 @@ function PlayerCard({
       </h4>
       <p className="mt-1.5 ts-body text-muted-foreground">{acquiredText(player, tradeYears)}</p>
       <p className="mt-2 flex flex-wrap items-baseline gap-x-1.5">
-        <span className="ts-head font-semibold tabular-nums">
-          {valueText(player.value, outcome) ?? '—'}
-        </span>
+        <span className="ts-head font-semibold tabular-nums">{valueText(player.value) ?? '—'}</span>
         <span className="ts-small text-muted-foreground">
           {value === null ? (
             'value not in yet'
