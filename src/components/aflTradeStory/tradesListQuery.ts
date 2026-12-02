@@ -1,3 +1,4 @@
+import type { AflTradeStoryListResult } from '@/server/aflTradeIntelligence/development/tradeStoryListResults';
 import type { AflTradeStorySampleSummary } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
 
 /**
@@ -156,11 +157,13 @@ export function filterTrades(
     : [...shown].sort((left, right) => right.year - left.year);
 }
 
-interface TradeWin {
+export interface TradeWin {
   readonly story: AflTradeStorySampleSummary;
   readonly clubName: string;
   readonly net: number;
   readonly received: readonly string[];
+  /** The winning club's whole result: what each received asset earned, and its net season by season. */
+  readonly result: AflTradeStoryListResult;
 }
 
 /**
@@ -188,7 +191,9 @@ export function biggestWins(
       )
         return [];
       const best = results.reduce((top, result) => (result.net > top.net ? result : top));
-      return [{ story, clubName: best.clubName, net: best.net, received: best.received }];
+      return [
+        { story, clubName: best.clubName, net: best.net, received: best.received, result: best },
+      ];
     })
     .sort((left, right) => right.net - left.net)
     .slice(0, count);
@@ -285,7 +290,13 @@ const biggestProjectedWin = (stories: readonly AflTradeStorySampleSummary[]): Tr
       const best = (story.results ?? []).reduce((top, result) =>
         result.net > top.net ? result : top
       );
-      return { story, clubName: best.clubName, net: best.net, received: best.received };
+      return {
+        story,
+        clubName: best.clubName,
+        net: best.net,
+        received: best.received,
+        result: best,
+      };
     })
     .reduce<TradeWin | null>((top, win) => (top === null || win.net > top.net ? win : top), null);
 

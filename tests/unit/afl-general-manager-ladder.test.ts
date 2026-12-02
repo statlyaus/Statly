@@ -31,6 +31,8 @@ const trade = (
     provisional: false,
     projected,
     received: [],
+    receivedValues: [],
+    line: [{ season: null, net }],
   })),
 });
 

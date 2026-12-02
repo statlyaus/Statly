@@ -29,6 +29,8 @@ const trade = (
     provisional: false,
     projected: false,
     received,
+    receivedValues: received.map(() => null),
+    line: [{ season: null, net }],
   })),
 });
 

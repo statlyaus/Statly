@@ -398,10 +398,11 @@ describe('public trade pages', () => {
     expect(rows).toHaveLength(clubs.size);
     for (const row of rows)
       expect(row.getAttribute('href')).toMatch(/^\/afl\/trades\?year=all&club=[a-z0-9-]+$/u);
-    // The biggest wins are a ranked scoreboard, each row opening its trade.
+    // The biggest wins are a deck of cards, each opening its trade.
     const wins = screen.getByRole('heading', { name: 'The next biggest wins' }).closest('section')!;
-    for (const row of wins.querySelectorAll('ol > li > a'))
-      expect(row.getAttribute('href')).toMatch(/^\/afl\/trades\//u);
+    const opens = within(wins as HTMLElement).getAllByRole('link', { name: /Open the trade/u });
+    expect(opens.length).toBeGreaterThan(0);
+    for (const open of opens) expect(open.getAttribute('href')).toMatch(/^\/afl\/trades\//u);
     // The season chart has one bar per trade year, oldest first.
     const seasons = screen.getByRole('heading', { name: 'Season by season' }).closest('section')!;
     const years = [...new Set(list.stories.map(({ year }) => year))].sort((a, b) => a - b);
