@@ -1,0 +1,125 @@
+import type { WinsDeckPoint } from './winsDeckModel';
+
+/**
+ * One deal drawn as fine lines (owner, 2026-12-02): they come in from the left in the other club's
+ * colour, pinch at the trade, then run through each season as a ribbon whose half-height is the
+ * winner's net PAV at that season's end. They drift a little; near the pointer they part and a reading
+ * shows the season under it.
+ */
+
+export const CHART_WIDTH = 404;
+export const CHART_HEIGHT = 200;
+
+const X0 = 44;
+const X1 = CHART_WIDTH - 30;
+const MID = 98;
+const HALF_MAX = 66;
+const STRANDS = 38;
+
+export interface WinsDeckPaint {
+  readonly ground: string;
+  readonly ink: string;
+  readonly quiet: string;
+  readonly font: string;
+}
+
+export interface WinsDeckPointer {
+  /** Pointer x on the chart, eased; meaningful only while `strength` is above zero. */
+  readonly x: number;
+  /** 0 with no pointer on the chart, easing up to 1 while there is one. */
+  readonly strength: number;
+  /** The season the reading sits on, eased between seasons; null for no reading. */
+  readonly season: number | null;
+}
+
+/** Where on the chart season index `k` of `n` sits. */
+export const seasonX = (k: number, n: number) => X0 + (n > 1 ? (k * (X1 - X0)) / (n - 1) : 0);
+
+/** The season index nearest a pointer x, pulled a little towards the middle of each season. */
+export function seasonUnder(x: number, n: number): number {
+  if (n <= 1) return 0;
+  const want = Math.max(0, Math.min(n - 1, ((x - X0) / (X1 - X0)) * (n - 1)));
+  return Math.round(want) + (want - Math.round(want)) * 0.6;
+}
+
+export function drawDeal(
+  ctx: CanvasRenderingContext2D,
+  points: readonly WinsDeckPoint[],
+  colours: { readonly from: string; readonly to: string },
+  scale: number,
+  clock: number,
+  pointer: WinsDeckPointer,
+  paint: WinsDeckPaint
+): void {
+  const n = points.length;
+  const top = Math.max(180.5, ...points.map(({ net }) => Math.abs(net)));
+  const half = (x: number) => {
+    const first = (Math.max(0, points[0]?.net ?? 0) / top) * HALF_MAX;
+    if (x <= X0 || n < 2) {
+      const t = Math.max(0, Math.min(1, x / X0));
+      const e = t * t * (3 - 2 * t);
+      return 84 * (1 - e) + first * e;
+    }
+    const f = Math.min(n - 1, ((Math.min(x, X1) - X0) / (X1 - X0)) * (n - 1));
+    const k = Math.min(n - 2, Math.floor(f));
+    const e = (1 - Math.cos((f - k) * Math.PI)) / 2;
+    const value = (points[k]?.net ?? 0) * (1 - e) + (points[k + 1]?.net ?? 0) * e;
+    return (Math.max(0, value) / top) * HALF_MAX;
+  };
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.fillStyle = paint.ground;
+  ctx.fillRect(0, 0, CHART_WIDTH, CHART_HEIGHT);
+  const gradient = ctx.createLinearGradient(0, 0, CHART_WIDTH, 0);
+  gradient.addColorStop(0, `${colours.from}55`);
+  gradient.addColorStop(X0 / CHART_WIDTH, `${colours.to}80`);
+  gradient.addColorStop(1, `${colours.to}e6`);
+  ctx.strokeStyle = gradient;
+  ctx.lineWidth = 0.75;
+  for (let strand = 0; strand < STRANDS; strand++) {
+    const u = (strand / (STRANDS - 1)) * 2 - 1;
+    ctx.beginPath();
+    for (let x = 0; x <= CHART_WIDTH; x += 4) {
+      const h = half(x);
+      const dx = x - pointer.x;
+      const near = Math.exp(-(dx * dx) / 4200) * pointer.strength;
+      const drift =
+        Math.sin(x * 0.028 + clock * 1.6 + u * 3.1) * (1.2 + 1.6 * near + (x < X0 ? 2 : 0));
+      const y = MID + u * h * (1 + near * 0.12) + drift;
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.font = `500 10px ${paint.font}`;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = paint.quiet;
+  points.forEach(({ mark }, k) => ctx.fillText(mark, seasonX(k, n), CHART_HEIGHT - 6));
+  if (pointer.season === null || pointer.strength <= 0.03) return;
+  const k = Math.max(0, Math.min(n - 1, Math.round(pointer.season)));
+  const x = X0 + (n > 1 ? (pointer.season * (X1 - X0)) / (n - 1) : 0);
+  const h = half(x);
+  const point = points[k];
+  if (!point) return;
+  ctx.globalAlpha = Math.min(1, pointer.strength * 1.2);
+  ctx.strokeStyle = paint.quiet;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x, MID - h - 6);
+  ctx.lineTo(x, MID + h + 6);
+  ctx.stroke();
+  ctx.fillStyle = paint.ink;
+  ctx.beginPath();
+  ctx.arc(x, MID - h, 2.5, 0, Math.PI * 2);
+  ctx.arc(x, MID + h, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+  const sign = point.net < 0 ? '−' : '+';
+  const text = `${point.reading}: ${sign}${Math.abs(point.net).toFixed(1)}`;
+  ctx.font = `600 12px ${paint.font}`;
+  const width = ctx.measureText(text).width + 14;
+  const left = Math.max(4, Math.min(CHART_WIDTH - width - 4, x - width / 2));
+  ctx.fillRect(left, 6, width, 20);
+  ctx.fillStyle = paint.ground;
+  ctx.textAlign = 'left';
+  ctx.fillText(text, left + 7, 20);
+  ctx.globalAlpha = 1;
+}

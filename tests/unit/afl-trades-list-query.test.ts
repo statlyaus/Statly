@@ -37,6 +37,8 @@ const trade = (
     provisional,
     projected,
     received: [`asset for ${clubName}`],
+    receivedValues: [net],
+    line: [{ season: null, net }],
   })),
 });
 

@@ -18,6 +18,15 @@ export interface AflTradeStoryListResult {
   /** No season has been played since the trade, so the net is a projection. */
   readonly projected: boolean;
   readonly received: readonly string[];
+  /** What each received asset is worth to the club at the latest checkpoint, in `received`'s order; null while pending. */
+  readonly receivedValues: readonly (number | null)[];
+  /** The club's net at the trade (`season` null), then at each season end since: the shape of the deal. */
+  readonly line: readonly AflTradeStoryListLinePoint[];
+}
+
+export interface AflTradeStoryListLinePoint {
+  readonly season: number | null;
+  readonly net: number;
 }
 
 export interface AflTradeStoryListNames {
@@ -44,6 +53,7 @@ export function aflTradeStoryListResults(
       const lines = valued.get(trade.transactionId);
       if (!lines) throw new Error(`The value lines have no trade ${trade.transactionId}.`);
       const assetKeys = new Map(lines.legs.map((leg) => [leg.transferId, leg.assetKey] as const));
+      const valuedLegs = new Map(lines.legs.map((leg) => [leg.transferId, leg] as const));
       const label = (transferId: string): string => {
         const playerId = playerIds.get(assetKeys.get(transferId) ?? '');
         const name =
@@ -53,15 +63,30 @@ export function aflTradeStoryListResults(
       };
       const results = lines.clubs.map((club): AflTradeStoryListResult => {
         const latest = club.points.at(-1) ?? club.atTrade;
+        const receivedLegs = trade.legs.filter((leg) => leg.receivingClubId === club.clubId);
+        // A value line's points line up with each club's, so its latest value sits at the club's last index.
+        const legValue = (transferId: string) => {
+          const line = valuedLegs.get(transferId);
+          if (!line) return null;
+          return (
+            (club.points.length === 0 ? line.atTrade : line.points[club.points.length - 1])
+              ?.value ?? null
+          );
+        };
         return {
           clubId: club.clubId,
           clubName: names.clubs.get(club.clubId) ?? club.clubId,
           net: latest.net,
           provisional: latest.provisional || latest.pending.length > 0,
           projected: aflTradeValueLineProjected(club.points),
-          received: trade.legs
-            .filter((leg) => leg.receivingClubId === club.clubId)
-            .map((leg) => label(leg.transferId)),
+          received: receivedLegs.map((leg) => label(leg.transferId)),
+          receivedValues: receivedLegs.map((leg) => legValue(leg.transferId)),
+          line: [
+            { season: null, net: club.atTrade.net },
+            ...club.points
+              .filter(({ checkpoint }) => checkpoint.kind === 'season_end')
+              .map(({ checkpoint, net }) => ({ season: checkpoint.season, net })),
+          ],
         };
       });
       return [trade.transactionId, results] as const;
