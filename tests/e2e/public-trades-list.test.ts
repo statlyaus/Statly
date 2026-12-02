@@ -30,6 +30,27 @@ test.describe('trade list with a preview at 1280px', () => {
     await expect(
       page.locator(preview).getByRole('link', { name: 'Open the full trade' })
     ).toBeVisible();
+    // The page keeps its title, so a polite line says which trade is now open.
+    await expect(page.locator('.afl-trade-story > p[aria-live="polite"]')).toContainText('Showing');
+  });
+
+  test('reads the heading before the rail but keeps the rail on the left', async ({ page }) => {
+    await page.goto('/afl/trades?year=all');
+    const rail = page.getByRole('navigation', { name: 'Filter the trades' });
+    const heading = page.getByRole('heading', { level: 1 });
+    const headingFirst = await heading.evaluate(
+      (h1, nav) => Boolean(h1.compareDocumentPosition(nav!) & Node.DOCUMENT_POSITION_FOLLOWING),
+      await rail.elementHandle()
+    );
+    expect(headingFirst, 'the h1 comes before the rail in reading order').toBe(true);
+    const [railBox, headingBox, previewBox] = await Promise.all([
+      rail.boundingBox(),
+      heading.boundingBox(),
+      page.locator(preview).boundingBox(),
+    ]);
+    expect(railBox!.x).toBeLessThan(headingBox!.x);
+    expect(headingBox!.x).toBeLessThan(previewBox!.x);
+    expect(railBox!.y).toBeLessThan(headingBox!.y + headingBox!.height);
   });
 
   test('narrows the list to a club from the rail', async ({ page }) => {
