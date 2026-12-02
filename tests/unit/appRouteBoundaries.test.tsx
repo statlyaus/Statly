@@ -1,18 +1,20 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
 const { captureError, captureException } = vi.hoisted(() => ({
   captureError: vi.fn(),
   captureException: vi.fn(),
 }));
 vi.mock('@/lib/sentry-utils', () => ({ captureError, captureException }));
+const navigation = vi.hoisted(() => ({ pathname: '/' }));
+vi.mock('next/navigation', () => ({ usePathname: () => navigation.pathname }));
 
 import AppRouteError from '@/app/(app)/error';
 import AppNotFound from '@/app/(app)/not-found';
 import AuthRouteError from '@/app/(auth)/error';
 import PublicRouteError from '@/app/(public)/error';
 import GlobalError from '@/app/global-error';
-import NotFound from '@/app/not-found';
+import NotFound, { metadata as notFoundMetadata } from '@/app/not-found';
 
 describe('app route error boundary', () => {
   it('reports the error, keeps raw details hidden and retries through reset', () => {
@@ -97,6 +99,26 @@ describe('not-found page', () => {
     render(<NotFound />);
 
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(screen.getByText('There is no page at this address.')).toBeInTheDocument();
+    // The public site has no sign-in, so there is no page a visitor lacks access to.
+    expect(screen.queryByText(/access/u)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Go home' })).toHaveAttribute('href', '/');
+  });
+
+  it('keeps the public header, navigation and footer, with no tab current', () => {
+    navigation.pathname = '/afl/trades/no-such-trade';
+    render(<NotFound />);
+
+    expect(screen.getByRole('banner')).toBeInTheDocument();
+    expect(screen.getByRole('main')).toBeInTheDocument();
+    expect(screen.getByRole('contentinfo')).toBeInTheDocument();
+    const primary = screen.getByRole('navigation', { name: 'Primary' });
+    for (const link of within(primary).getAllByRole('link')) {
+      expect(link).not.toHaveAttribute('aria-current');
+    }
+  });
+
+  it('titles the page the way the rest of the site does', () => {
+    expect(notFoundMetadata.title).toBe('Page not found | Statly');
   });
 });

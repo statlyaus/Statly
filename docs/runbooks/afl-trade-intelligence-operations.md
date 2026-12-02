@@ -172,7 +172,7 @@ make these changes in one pull request, then deploy:
    "Draft record" (`/draft`) cards, and add `/afl` back to `src/app/sitemap.ts`.
 3. Restore the home page's "The draft and trade record" section (Trade archive, Draft history, Club
    histories) in `src/app/(public)/page.tsx`, and the footer's "Outcomes methodology" link
-   (`/draft/outcomes/methodology`) in `src/app/(public)/layout.tsx`.
+   (`/draft/outcomes/methodology`) in `src/components/navigation/PublicSiteShell.tsx`.
 4. Drop `robots: { index: false, follow: true }` from `src/app/(public)/draft/layout.tsx`, and add the
    `/draft` pages to `src/app/sitemap.ts` if they should be listed.
 5. Update `tests/unit/public-navigation.test.tsx`, `tests/unit/public-draft-trade-routing.test.tsx`,
