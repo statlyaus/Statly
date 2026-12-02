@@ -240,7 +240,6 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
               type="button"
               aria-expanded={open === index}
               aria-controls={`win-${card.tradeId}`}
-              aria-label={`${index + 1}. ${card.clubName} ${card.net}, ${card.year}`}
               onClick={() => choose(index)}
               className={`absolute inset-0 z-[2] hidden w-full cursor-pointer text-left group-data-[shown=true]:z-0 md:block ${insetOutline}`}
             >
@@ -250,16 +249,15 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
               >
                 {String(index + 1).padStart(2, '0')}.
               </span>
-              <span
-                aria-hidden="true"
-                className="absolute inset-x-0 bottom-5 top-24 flex flex-col items-center justify-between gap-4 opacity-[var(--hidden)]"
-              >
-                <ClubBadge clubName={card.clubName} />
+              {/* The button is named by what it shows: the club and its result, then the year. */}
+              <span className="absolute inset-x-0 bottom-5 top-24 flex flex-col items-center justify-between gap-4 opacity-[var(--hidden)]">
+                <ClubBadge clubName={card.clubName} named />
                 <span className="rotate-180 whitespace-nowrap font-display text-2xl font-semibold leading-none [writing-mode:vertical-rl]">
                   {card.clubName}
                 </span>
                 <span className="font-display text-xl font-semibold tabular-nums text-primary">
                   {card.net}
+                  <span className="sr-only">, {card.year}</span>
                 </span>
               </span>
             </button>
