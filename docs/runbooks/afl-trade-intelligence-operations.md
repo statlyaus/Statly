@@ -116,7 +116,9 @@ command cancels them. "Deploy" in the steps above means running the **Deploy pro
 (Actions > Deploy production > Run workflow). It also runs on days 1, 4, 7 and so on of each month at
 about 5 am Melbourne time. It calls the Netlify build hook kept in the `NETLIFY_PRODUCTION_BUILD_HOOK`
 repository secret (Netlify: Project configuration > Build & deploy > Build hooks, branch `main`).
-Netlify's own **Trigger deploy** button may be cancelled by the `ignore` command; use the workflow.
+Netlify's own **Trigger deploy** button may be cancelled by the `ignore` command; use the workflow. The workflow then waits up to 25 minutes for the new deploy to go live (the `dpl=` deployment id on the
+home page changes) and checks that the five public pages answer 200 with a `<main>`. A red run means the
+deploy never went live or a page broke; there is no need to check the pages by hand.
 
 **Caching.** The home, `/afl`, `/draft`, legal pages and `/sitemap.xml` are cached at Netlify's CDN for an hour and
 served stale for up to a day while a fresh copy renders (`config/publicPageCaching.mjs`). Every deploy

@@ -4,6 +4,8 @@ name: Deploy production
 # plan's monthly credits and main takes dozens of merges a week, so netlify.toml cancels the build a
 # merge starts. This workflow starts one through a Netlify build hook, which the ignore command cannot
 # cancel. To ship sooner, run it by hand: Actions > Deploy production > Run workflow.
+# It then waits for the new deploy to go live and checks the public pages, so nobody has to curl them
+# by hand afterwards (2026-12-04: about 80 hand checks across recent sessions).
 
 on:
   schedule:
@@ -17,13 +19,24 @@ concurrency:
   group: deploy-production
   cancel-in-progress: false
 
+env:
+  SITE: https://statly.com.au
+
 jobs:
   deploy:
-    name: Start a Netlify production deploy
+    name: Deploy to Netlify and check the live site
     if: github.repository == 'statlyaus/Statly'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 35
     steps:
+      - name: Note the live deploy
+        id: before
+        run: |
+          # Next.js tags its asset URLs with the deployment id (?dpl=...), which changes on every deploy.
+          dpl=$(curl --fail --silent --show-error "$SITE/" | grep -oE 'dpl=[A-Za-z0-9]+' | head -1 || true)
+          echo "Live now: ${dpl:-unknown}"
+          echo "dpl=$dpl" >> "$GITHUB_OUTPUT"
+
       - name: Call the production build hook
         env:
           BUILD_HOOK: ${{ secrets.NETLIFY_PRODUCTION_BUILD_HOOK }}
@@ -34,3 +47,33 @@ jobs:
           fi
           curl --fail --silent --show-error -X POST -d '{}' \
             "$BUILD_HOOK?trigger_title=Deploy+production+workflow"
+
+      - name: Wait for the new deploy to go live
+        env:
+          BEFORE: ${{ steps.before.outputs.dpl }}
+        run: |
+          for i in $(seq 1 50); do
+            sleep 30
+            # No cache-busting query: each distinct query is a fresh render, and renders cost credits.
+            now=$(curl --silent "$SITE/" | grep -oE 'dpl=[A-Za-z0-9]+' | head -1 || true)
+            if [ -n "$now" ] && [ "$now" != "$BEFORE" ]; then
+              echo "Live after about $((i / 2)) minutes: $now"
+              exit 0
+            fi
+          done
+          echo "::error::No new deploy went live within 25 minutes. Check the deploy log on Netlify."
+          exit 1
+
+      - name: Check the public pages
+        run: |
+          failed=0
+          for path in / /afl/trades /afl/trades/method /afl/trades/general-managers /draft/trades; do
+            code=$(curl --silent --output page.html --write-out '%{http_code}' "$SITE$path")
+            if [ "$code" = 200 ] && grep -q '<main' page.html; then
+              echo "ok   $code $path"
+            else
+              echo "::error::$path answered $code$(grep -q '<main' page.html || echo ' with no <main>')."
+              failed=1
+            fi
+          done
+          exit "$failed"
