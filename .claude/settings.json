@@ -1,0 +1,33 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx tsc --noEmit)",
+      "Bash(npm run docs:check)",
+      "Bash(npm run typecheck)",
+      "Bash(npm run typecheck:tests)",
+      "Bash(npm run lint)",
+      "Bash(npm run lint:ci)",
+      "Bash(statly-vm status)",
+      "Bash(gcloud compute instances list *)",
+      "Bash(gcloud compute snapshots list *)",
+      "Bash(gcloud compute snapshots describe *)",
+      "Bash(gcloud compute disks list *)",
+      "Bash(gh run watch *)",
+      "Bash(shasum *)",
+      "mcp__ccd_pr__get_status",
+      "mcp__ccd_session_mgmt__list_events",
+      "mcp__ccd_session_mgmt__list_sessions",
+      "mcp__ccd_session_mgmt__search_session_transcripts",
+      "mcp__ccd_session_mgmt__get_session",
+      "mcp__00023429-d42e-494c-a126-e3eb19e3bf96__read_file",
+      "mcp__00023429-d42e-494c-a126-e3eb19e3bf96__check",
+      "mcp__00023429-d42e-494c-a126-e3eb19e3bf96__list_files",
+      "mcp__00023429-d42e-494c-a126-e3eb19e3bf96__read_os_guide",
+      "mcp__edfd590b-619a-4933-a1e9-bde03a763b2f__netlify-project-services-reader",
+      "mcp__edfd590b-619a-4933-a1e9-bde03a763b2f__netlify-deploy-services-reader",
+      "mcp__edfd590b-619a-4933-a1e9-bde03a763b2f__netlify-observability-services-reader",
+      "mcp__chrome-devtools-ego__list_pages",
+      "mcp__scheduled-tasks__list_task_runs"
+    ]
+  }
+}
