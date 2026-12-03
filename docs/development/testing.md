@@ -681,6 +681,12 @@ Realtime and routing changes also need direct-load/refresh evidence, not only cl
 
 ## Flaky-test quarantine
 
+Every Monday the **Flaky test report** workflow (`Scripts/ci/flaky-report.mjs`) lists what failed in
+CI runs that then passed on a rerun of the same commit, and replaces the body of the open issue titled
+"Weekly flaky-test report" with that list. A test that flaked in two or more runs is marked as a
+quarantine candidate, and the workflow comments on the issue so it notifies. Run it locally with
+`node Scripts/ci/flaky-report.mjs --days 14`.
+
 A known flaky test stays in the suite but stops blocking merges. `tests/quarantine.json` lists the
 quarantined tests. In CI, each test job runs twice through `Scripts/ci/quarantine.mjs`: a blocking step
 runs everything except the listed tests, then a non-blocking step runs only the listed tests. A
