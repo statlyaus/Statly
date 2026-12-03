@@ -65,8 +65,8 @@ export function TradeMarketHero({ headingId }: { headingId: string }) {
           Every October, footy goes to market.
         </h1>
         <p className="mh-lede">
-          For a few weeks a year the game turns into a trading floor. Clubs trade players and draft
-          picks, some for future drafts, and the biggest deals often go in on the last day.
+          For a few weeks each October, clubs trade players and draft picks, some for future drafts,
+          and the biggest deals often go in on the last day.
         </p>
       </div>
     </div>

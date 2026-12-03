@@ -96,8 +96,7 @@ export default async function HomePage(): Promise<ReactElement> {
               AFL trades, valued by what happened next
             </h1>
             <p className="mt-3 max-w-2xl text-base leading-7 text-muted-foreground">
-              What each club gave and got, valued by what the players and picks went on to do for
-              the club that got them.
+              What each club gave and got in every trade since 2019.
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1">
               <Link href="/afl/trades" className={buttonStyles({ variant: 'primary' })}>
