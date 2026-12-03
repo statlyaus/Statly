@@ -43,24 +43,29 @@
   line-height: 1.5;
   color: var(--muted-foreground);
 }
-/* The key (owner, 2026-11-28): icon tiles with sun edges; the one in use turns ink with the
-   hand-cut edge, an ink marker slides under it, and its meaning shows below. */
+/* The key (owner, 2026-11-28): icon tiles with sun edges, each with its name under the icon (UI
+   audit, 2026-12-03); the one in use turns ink with an ink marker under it, and its meaning shows
+   below. Named tiles differ in width and wrap on a phone, so each tile draws its own marker. */
 .ttk {
   margin: 1.25rem 0 0;
 }
 .ttk-row {
-  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding-bottom: 10px;
 }
 .ttk-btn {
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 44px;
-  padding: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* Names share one baseline though the ring icon is taller than the bars. */
+  justify-content: flex-end;
+  gap: 5px;
+  min-width: 52px;
+  min-height: 52px;
+  margin-bottom: 10px;
+  padding: 6px 10px;
   border: 2px solid var(--warning);
   background: var(--card);
   color: var(--foreground);
@@ -76,19 +81,34 @@
   outline: 3px solid var(--ring);
   outline-offset: 2px;
 }
-.ttk-btn[aria-pressed='true'] {
+.ttk-btn[data-on] {
+  border-color: var(--foreground);
+}
+/* The hand-cut edge is for a pressed tile only, not a hover or focus preview. */
+.ttk-btn[data-pinned] {
   border-color: var(--foreground);
   border-radius: var(--radius-cut);
 }
-.ttk-marker {
+.ttk-btn::after {
+  content: '';
   position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 52px;
+  left: -2px;
+  right: -2px;
+  bottom: -12px;
   height: 4px;
   background: var(--foreground);
-  transform: translateX(calc(var(--ttk-at) * 58px));
+  transform: scaleX(0);
   transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.ttk-btn[data-on]::after {
+  transform: scaleX(1);
+}
+.ttk-name {
+  font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 .ttk-says {
   min-height: 3em;
@@ -110,8 +130,8 @@
   visibility: visible;
 }
 @media (prefers-reduced-motion: reduce) {
-  .ttk-marker,
-  .ttk-btn {
+  .ttk-btn,
+  .ttk-btn::after {
     transition: none;
   }
 }

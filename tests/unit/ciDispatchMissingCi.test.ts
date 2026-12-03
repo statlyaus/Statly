@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   hasCiRun,
   loadPullRequests,
+  requiredChecksState,
   stalledPullRequests,
 } from '../../Scripts/ci/dispatch-missing-ci.mjs';
 
@@ -119,5 +120,65 @@ describe('loadPullRequests', () => {
     expect(calls).toHaveLength(2);
     expect(calls[0]).not.toContain('after=cursor-1');
     expect(calls[1]).toContain('after=cursor-1');
+  });
+});
+
+const check = (name: string, conclusion: string | null = 'SUCCESS', status = 'COMPLETED') => ({
+  name,
+  status,
+  conclusion,
+  startedAt: '2026-11-08T00:00:00Z',
+});
+const ciJob = (name: string, conclusion: string | null = 'SUCCESS', status = 'COMPLETED') => ({
+  ...check(name, conclusion, status),
+  checkSuite: { workflowRun: { workflow: { name: 'CI' } } },
+});
+const status = (context: string, state: string) => ({ context, state });
+
+describe('requiredChecksState', () => {
+  it('reads no CI job as null, so the dispatch grace applies', () => {
+    expect(requiredChecksState([])).toBeNull();
+    expect(requiredChecksState([check('GitGuardian Security Checks')])).toBeNull();
+  });
+
+  it('counts only CI Gate and GitGuardian, not DeepSource or CodeFactor', () => {
+    expect(
+      requiredChecksState([
+        ciJob('CI Gate'),
+        check('GitGuardian Security Checks'),
+        status('DeepSource: JavaScript', 'FAILURE'),
+        check('CodeFactor', 'FAILURE'),
+      ])
+    ).toBe('SUCCESS');
+  });
+
+  it('is PENDING while CI jobs run and CI Gate has not reported', () => {
+    expect(
+      requiredChecksState([ciJob('Lint', 'FAILURE'), check('GitGuardian Security Checks')])
+    ).toBe('PENDING');
+    expect(
+      requiredChecksState([
+        ciJob('CI Gate'),
+        check('GitGuardian Security Checks', null, 'IN_PROGRESS'),
+      ])
+    ).toBe('PENDING');
+  });
+
+  it('is FAILURE when a required check failed or never reported', () => {
+    expect(
+      requiredChecksState([ciJob('CI Gate'), check('GitGuardian Security Checks', 'FAILURE')])
+    ).toBe('FAILURE');
+    expect(requiredChecksState([ciJob('CI Gate')])).toBe('FAILURE');
+  });
+
+  it('judges a re-run required check by its latest run', () => {
+    const rerun = { ...ciJob('CI Gate'), startedAt: '2026-11-08T01:00:00Z' };
+    expect(
+      requiredChecksState([
+        ciJob('CI Gate', 'FAILURE'),
+        rerun,
+        check('GitGuardian Security Checks'),
+      ])
+    ).toBe('SUCCESS');
   });
 });

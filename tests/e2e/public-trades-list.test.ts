@@ -114,8 +114,20 @@ test.describe('trade list on a phone', () => {
     await expect(page).toHaveURL(/trade=/u);
     await expect(page.locator(preview)).toBeVisible();
     await expect(page.locator(rows).first()).toBeHidden();
+    // The list's h1 went with the list: the trade keeps one, and focus moves to the trade.
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect(page.locator('#trade-preview-title')).toBeFocused();
     await page.getByRole('link', { name: '← All trades' }).click();
     await expect(page).not.toHaveURL(/trade=/u);
     await expect(page.locator(rows).first()).toBeVisible();
+  });
+
+  test('leaves focus alone when the page loads with a trade already open', async ({ page }) => {
+    await page.goto('/afl/trades?year=all');
+    const href = await page.locator(rows).first().getAttribute('href');
+    await page.goto(href!);
+    await expect(page.locator(preview)).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect(page.locator('#trade-preview-title')).not.toBeFocused();
   });
 });

@@ -16,6 +16,45 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const NO_CHECKS_GRACE_MS = 10 * 60 * 1000;
+const RUNNING = new Set(['PENDING', 'EXPECTED']);
+// The Main ruleset's required checks. CodeQL also reports on every pull request
+// but is informational, so GitHub's overall rollup can read FAILURE while the ruleset is satisfied.
+const CI_GATE = 'CI Gate';
+export const REQUIRED_CHECKS = [CI_GATE, 'GitGuardian Security Checks'];
+const PASSED = new Set(['SUCCESS', 'NEUTRAL', 'SKIPPED']);
+
+/**
+ * The head commit's required checks, from its rollup contexts (CheckRun nodes with
+ * `name status conclusion startedAt` and the CI workflow name; StatusContext nodes with
+ * `context state`). Only the required checks count. Null when no CI job has reported; PENDING until
+ * CI Gate and every other required check finish; FAILURE when a required check failed or never
+ * reported; otherwise SUCCESS.
+ */
+export function requiredChecksState(contexts) {
+  if (!hasCiRun(contexts)) return null;
+
+  const latest = new Map();
+  for (const check of contexts) {
+    const name = check.name ?? check.context;
+    if (!REQUIRED_CHECKS.includes(name)) continue;
+    const seen = latest.get(name);
+    if (!seen || (check.startedAt ?? '') > (seen.startedAt ?? '')) latest.set(name, check);
+  }
+  const outcome = (check) => {
+    if (!check) return 'MISSING';
+    if (check.state !== undefined) return PASSED.has(check.state) ? 'SUCCESS' : check.state;
+    if (check.status !== 'COMPLETED') return 'PENDING';
+    return PASSED.has(check.conclusion) ? 'SUCCESS' : 'FAILURE';
+  };
+  const outcomes = REQUIRED_CHECKS.map((name) => outcome(latest.get(name)));
+
+  if (outcomes.some((state) => state === 'FAILURE' || state === 'ERROR')) return 'FAILURE';
+  // CI Gate appears only once every CI job has finished; until then the run is still going.
+  if (outcome(latest.get(CI_GATE)) === 'MISSING' || outcomes.some((state) => RUNNING.has(state)))
+    return 'PENDING';
+  return outcomes.every((state) => state === 'SUCCESS') ? 'SUCCESS' : 'FAILURE';
+}
+
 // DIRTY needs a person to resolve conflicts; UNKNOWN means GitHub has not worked the state out yet.
 const SKIPPED_MERGE_STATES = new Set(['DIRTY', 'UNKNOWN']);
 
@@ -59,7 +98,11 @@ const QUERY = `query($owner: String!, $name: String!, $after: String) {
         commits(last: 1) { nodes { commit {
           committedDate
           statusCheckRollup { contexts(first: 100) { nodes {
-            ... on CheckRun { checkSuite { workflowRun { workflow { name } } } }
+            ... on CheckRun {
+              name status conclusion startedAt
+              checkSuite { workflowRun { workflow { name } } }
+            }
+            ... on StatusContext { context state }
           } } }
         } } }
       }
@@ -85,6 +128,7 @@ export function loadPullRequests(repo, run = gh) {
   } while (after);
   return nodes.map((node) => {
     const commit = node.commits.nodes[0]?.commit;
+    const contexts = commit?.statusCheckRollup?.contexts.nodes ?? [];
     return {
       number: node.number,
       createdAt: node.createdAt,
@@ -92,7 +136,9 @@ export function loadPullRequests(repo, run = gh) {
       autoMerge: node.autoMergeRequest !== null,
       sameRepository: !node.isCrossRepository,
       mergeStateStatus: node.mergeStateStatus,
-      hasCi: hasCiRun(commit?.statusCheckRollup?.contexts.nodes ?? []),
+      hasCi: hasCiRun(contexts),
+      // Read by Scripts/ci/pr-status.mjs.
+      checks: requiredChecksState(contexts),
       headRefName: node.headRefName,
       headCommittedAt: commit?.committedDate,
     };

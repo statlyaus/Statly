@@ -56,8 +56,7 @@ Decide each finding explicitly, as `docs/development/delivery.md` requires:
   not re-raise it;
 - **out of scope**: name the boundary it belongs to and record it as a follow-up.
 
-CodeRabbit is advisory. Treat its findings like any other finding, but never wait for it and never
-hold a merge for it. Use `leaving-pr-comments` for every comment posted on the user's behalf, and
+Use `leaving-pr-comments` for every comment posted on the user's behalf, and
 resolve a thread only after its reply was posted successfully.
 
 Keep the pull request at the size the user's goal needs. Review loops tend to grow a pull request

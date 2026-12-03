@@ -1,0 +1,52 @@
+name: Flaky test report
+
+# Once a week, lists what failed in CI runs that then passed on a rerun of the same commit, and keeps
+# the result in one open issue titled "Weekly flaky-test report" (body replaced each week). A comment
+# is added only when a test flaked in two or more runs, so the issue notifies only when there is
+# something to quarantine. See Scripts/ci/flaky-report.mjs and "Flaky-test quarantine" in
+# docs/development/testing.md.
+
+on:
+  schedule:
+    # Monday about 8 am Melbourne.
+    - cron: '0 21 * * 0'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  report:
+    name: Report flaky tests
+    if: github.repository == 'statlyaus/Statly'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Write the report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node Scripts/ci/flaky-report.mjs --days 7 > report.md
+      - name: Update the report issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          title='Weekly flaky-test report'
+          number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
+            --jq ".[] | select(.title == \"$title\") | .number" | head -1)
+          if [ -z "$number" ]; then
+            gh issue create --title "$title" --body-file report.md
+          else
+            gh issue edit "$number" --body-file report.md
+            candidates=$(grep -c 'quarantine candidate |' report.md || true)
+            if [ "$candidates" -gt 0 ]; then
+              gh issue comment "$number" --body "$candidates quarantine candidate(s) this week; see the table above."
+            fi
+          fi
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
