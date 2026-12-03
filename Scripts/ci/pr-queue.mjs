@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 const NO_CHECKS_GRACE_MS = 10 * 60 * 1000;
 const RUNNING = new Set(['PENDING', 'EXPECTED']);
 const MERGEABLE = new Set(['CLEAN', 'HAS_HOOKS', 'UNSTABLE']);
-// The Main ruleset's required checks. CodeFactor and CodeQL also report on every pull request
+// The Main ruleset's required checks. CodeQL also reports on every pull request
 // but are informational, so GitHub's overall rollup can read FAILURE while the ruleset is satisfied.
 const CI_GATE = 'CI Gate';
 export const REQUIRED_CHECKS = [CI_GATE, 'GitGuardian Security Checks'];
