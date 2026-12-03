@@ -99,7 +99,7 @@ else
 fi
 
 echo
-# A comment's summary is its first line that is not blank, an _emphasis-only_ badge line (CodeRabbit) or HTML.
+# A comment's summary is its first line that is not blank, an _emphasis-only_ badge line (review bots) or HTML.
 if [[ "$mode" == graphql ]]; then
   # shellcheck disable=SC2016 # GraphQL variables, not shell ones.
   threads="$(gh api graphql -F owner="$owner" -F name="$name" -F pr="$pr" -f query='
