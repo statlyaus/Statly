@@ -667,6 +667,10 @@ The sample bundle passed it before the fix too (the overflow came from a four-cl
 genuine ladder), so run it against the genuine bundle as well after changing those pages. Locally, `PLAYWRIGHT_TRADE_BUNDLE_PATH` points
 the server at another stored bundle instead, such as the genuine one in `.statly-local`.
 
+To check a page or mockup that no test covers yet, run `npm run brand:audit -- <url or HTML file>`. It
+applies the same rules at 1280 and 390px (`--widths` changes them; `--exclude <selector>` skips an
+area) and exits 1 when it finds anything.
+
 Use `npm run test:e2e:draft-worker` for the real expiry-worker lifecycle; it requires an isolated Redis
 instance and a migrated disposable database. Never combine worker expiry with another progression
 authority against the same database or Redis namespace.

@@ -47,7 +47,7 @@ export const EMPTY: Findings = {
 };
 
 // Runs in the page: everything it uses is defined inside it.
-function audit(exclusions: readonly string[]): AuditResult {
+export function audit(exclusions: readonly string[]): AuditResult {
   const out: Findings = {
     pills: [],
     roundedBlocks: [],
