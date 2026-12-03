@@ -116,7 +116,7 @@ export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
           <section aria-labelledby="next-wins">
             <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2 border-b-4 border-foreground pb-3">
               <h2 id="next-wins" className={sectionTitle}>
-                The next biggest wins
+                The biggest wins
               </h2>
               <Link
                 href={tradesListHref({ year: null, club: null, sort: 'biggest' })}
