@@ -3,7 +3,7 @@
 // Every open pull request on one screen: where it stands, what it waits on, and the local worktree
 // that holds its branch, if any. It answers "where are we?" without a round of gh calls per pull
 // request (2026-12-04: about 30 such questions across recent sessions). Read-only.
-// It judges CI by the ruleset's required checks only, as the PR queue does (Scripts/ci/pr-queue.mjs).
+// It judges CI by the ruleset's required checks only, see requiredChecksState in Scripts/ci/dispatch-missing-ci.mjs.
 //
 //   npm run -s pr:status
 
@@ -11,7 +11,7 @@ import { spawnSync } from 'node:child_process';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { loadPullRequests } from './pr-queue.mjs';
+import { loadPullRequests } from './dispatch-missing-ci.mjs';
 
 /** What a pull request is waiting on, in a few words. */
 export function describe(pr) {

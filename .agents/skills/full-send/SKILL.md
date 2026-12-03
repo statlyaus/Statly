@@ -40,9 +40,7 @@ request you did not open.
 6. **Handle every wake** with `pr-findings`: fix real findings and CI failures, with proof for each
    fix before you push it; decline the rest with a written reason.
 7. **Report** in your final message: the pull request link, the head SHA, your proof, each decision
-   you made for the user, and that auto-merge lands it once the merge gate passes. Say that if `main`
-   moves first, the pull request goes BEHIND and waits: the monitor does not wake for that, so the
-   user's next message ("babysit" is enough) gets it updated.
+   you made for the user, and that auto-merge lands it once the merge gate passes.
 
 End the turn only when the pull request is bound with auto-merge on and nothing is left for you to
 fix. A pending check is not a reason to stay; a wake is. There is no merge commit when the turn
@@ -70,8 +68,8 @@ Full confidence means all of these are true on the latest commit:
 - Required checks are green.
 - Review bots have finished, and each finding is fixed or dismissed with a written reason.
 - No human review still requests changes.
-- The branch is up to date with `main` and GitHub reports it as mergeable. If it is BEHIND, update
-  it as `pr-findings` says; never rebase or force-push.
+- GitHub reports the branch as mergeable. BEHIND is fine; DIRTY is not. Resolve conflicts as
+  `pr-findings` says; never rebase or force-push.
 
 The repository merges by squash auto-merge through branch protection. Never use `--admin` or
 another bypass. Auto-merge enforces only required checks and resolved conversations; the rest of

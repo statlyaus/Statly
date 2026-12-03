@@ -4,14 +4,14 @@
 #   MERGED <sha>             merged; <sha> is the merge commit on main            (exit 0)
 #   FAILED <check>, <check>  a check failed and blocks the merge                 (exit 1)
 #   CHANGES_REQUESTED        a reviewer requested changes                          (exit 1)
-#   BEHIND                   behind main and auto-merge is off, so nobody updates it (exit 1)
 #   DIRTY                    merge conflicts with main                            (exit 1)
 #   CLOSED                   closed without merging                               (exit 1)
 #   TIMEOUT                  none of the above within --timeout-min               (exit 2)
 #
-# A BEHIND pull request with auto-merge on is the PR queue workflow's job (docs/development/delivery.md),
-# so the script keeps waiting. Failing checks that do not block the merge (GitHub's UNSTABLE state,
-# such as an advisory bot) do not end the wait either.
+# BEHIND does not end the wait: the ruleset no longer requires branches to be up to date with main
+# (docs/development/delivery.md), so a BEHIND pull request merges once its checks pass. Failing
+# checks that do not block the merge (GitHub's UNSTABLE state, such as an advisory bot) do not end
+# the wait either.
 #
 # It polls once every 60 seconds: one GraphQL call per poll, or a few REST calls when the GraphQL
 # limit is used up. A failed poll (network, rate limit) is retried at the next tick, never in a loop.
@@ -39,12 +39,12 @@ repo="${GH_REPO:-statlyaus/Statly}"
 interval=60
 failing='["FAILURE","TIMED_OUT","CANCELLED","ACTION_REQUIRED","STARTUP_FAILURE","ERROR"]'
 
-# Each poll prints "<state> <merge_state> <review> <auto_merge> <merge_sha>\t<failed checks>".
+# Each poll prints "<state> <merge_state> <review> <merge_sha>\t<failed checks>".
 poll_graphql() {
   local json
   json="$(gh pr view "$pr" --repo "$repo" \
-    --json state,mergeCommit,mergeStateStatus,reviewDecision,autoMergeRequest,statusCheckRollup 2>/dev/null)" || return 1
-  jq -r --argjson f "$failing" '"\(.state) \(.mergeStateStatus) \(if (.reviewDecision // "") == "" then "NONE" else .reviewDecision end) \(if .autoMergeRequest then "on" else "off" end) \(.mergeCommit.oid // "-")\t\([.statusCheckRollup[] | select((.conclusion // .state) as $c | $f | index($c)) | .name // .context] | unique | join(", "))"' <<<"$json"
+    --json state,mergeCommit,mergeStateStatus,reviewDecision,statusCheckRollup 2>/dev/null)" || return 1
+  jq -r --argjson f "$failing" '"\(.state) \(.mergeStateStatus) \(if (.reviewDecision // "") == "" then "NONE" else .reviewDecision end) \(.mergeCommit.oid // "-")\t\([.statusCheckRollup[] | select((.conclusion // .state) as $c | $f | index($c)) | .name // .context] | unique | join(", "))"' <<<"$json"
 }
 
 poll_rest() {
@@ -66,13 +66,13 @@ poll_rest() {
     } 2>/dev/null | sort -u | paste -sd, - | sed 's/,/, /g'
   )"
   jq -r --arg state "$state" --arg review "$review" --arg failed "$failed" \
-    '"\($state) \(.mergeable_state | ascii_upcase) \($review) \(if .auto_merge then "on" else "off" end) \(.merge_commit_sha // "-")\t\($failed)"' <<<"$json"
+    '"\($state) \(.mergeable_state | ascii_upcase) \($review) \(.merge_commit_sha // "-")\t\($failed)"' <<<"$json"
 }
 
 deadline=$(($(date +%s) + timeout_min * 60))
 while :; do
   if line="$(poll_graphql || poll_rest)" && [[ -n "$line" ]]; then
-    read -r state merge_state review auto_merge merge_sha <<<"${line%%$'\t'*}"
+    read -r state merge_state review merge_sha <<<"${line%%$'\t'*}"
     failed="${line#*$'\t'}"
     case "$state" in
       MERGED) echo "MERGED $merge_sha"; exit 0 ;;
@@ -81,7 +81,6 @@ while :; do
     if [[ -n "$failed" && "$merge_state" != UNSTABLE ]]; then echo "FAILED $failed"; exit 1; fi
     if [[ "$review" == CHANGES_REQUESTED ]]; then echo "CHANGES_REQUESTED"; exit 1; fi
     if [[ "$merge_state" == DIRTY ]]; then echo "DIRTY"; exit 1; fi
-    if [[ "$merge_state" == BEHIND && "$auto_merge" == off ]]; then echo "BEHIND"; exit 1; fi
   fi
   if (($(date +%s) + interval > deadline)); then echo "TIMEOUT"; exit 2; fi
   sleep "$interval"

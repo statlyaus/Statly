@@ -1,0 +1,37 @@
+name: Dispatch missing CI
+
+# Every 15 minutes, dispatches CI for an auto-merge pull request whose head has had no CI run for
+# ten minutes, and for a main tip with no CI run (merges enabled by GITHUB_TOKEN do not trigger push
+# workflows). It never updates a branch. See Scripts/ci/dispatch-missing-ci.mjs and "Missing CI
+# runs" in docs/development/delivery.md.
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: dispatch-missing-ci
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  dispatch:
+    name: Dispatch missing CI
+    if: github.repository == 'statlyaus/Statly'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+      pull-requests: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: node Scripts/ci/dispatch-missing-ci.mjs
