@@ -39,6 +39,20 @@ describe('the Cameron story band', () => {
     expect(dartmoor).toHaveAttribute('href', '/afl/stories/jeremy-cameron#ch1');
   });
 
+  it('shows a different chapter tag on every stop, so the eye never meets two "Ch. 2"s', () => {
+    links();
+    const tags = [...document.querySelectorAll('.sc-line-chapter')].map((tag) => tag.textContent);
+    expect(tags).toEqual([
+      'Ch. 1',
+      'Ch. 2',
+      'Ch. 2, cont.',
+      'Ch. 3: the break',
+      'Ch. 4',
+      'Ch. 5',
+      'Ch. 6',
+    ]);
+  });
+
   it('hides the chapter tag, the read arrow and the hint arrow from readers', () => {
     links();
     for (const text of ['Ch. 1', 'Read →', '~', '↓']) {
