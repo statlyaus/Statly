@@ -18,14 +18,17 @@ This skill makes the answer short, checked and actionable.
 
 ## 2. Gather live facts
 
-Check, don't remember. Memory files, local instructions and handoffs are leads; the live state wins where they
-disagree. A relayed number that turns out wrong costs more than the minute it takes to check.
+Check, don't remember. Memory files, local instructions and handoffs are leads; the live state wins
+where they disagree. A relayed number that turns out wrong costs more than the minute it takes to check.
 
 - This session: the task list, background agents and tasks still running (never predict their
-  result; say they are running), and sessions you started (`list_sessions` with `linked: true`, where the desktop app offers it).
-- Pull requests: `bash .agents/skills/statly-status/pr-board.sh` prints one line per open pull
-  request (merge state, auto-merge, failed and pending checks) and the last five merges. For the
-  pull request bound to this session, `get_status` adds review comments and why it is blocked.
+  result; say they are running), and sessions you started (`list_sessions` with `linked: true`,
+  where the desktop app offers it).
+- Pull requests: `npm run -s pr:status` prints one line per open pull request with what it waits
+  on in plain words (judged by the required checks only) and the worktree holding its branch. If a
+  line says GitHub is still checking mergeability, run it again before reporting. Recent merges:
+  `gh pr list --repo statlyaus/Statly --state merged --limit 5`. For the pull request bound to this
+  session, `get_status` adds review comments and why it is blocked.
 - Deploys, only when asked or when a merge should have gone live: the latest run of the Deploy
   production workflow (`gh run list --repo statlyaus/Statly --workflow "Deploy production" --limit 3`).
 - The grading VM, snapshot or genuine database: load `statly-grading-vm` first; it says what exists.
@@ -39,11 +42,6 @@ Put every item in one of three groups, and drop items that need nothing from any
 - Needs the owner: a decision, an approval, a login, a payment, a key only he holds.
 - Blocked on something else: CI running, a failed check, a merge conflict, another session, Google.
 - Moving on its own: auto-merge on and checks passing, a deploy running.
-
-Merge states from `pr-board.sh`: `CLEAN` can merge (and will, if auto-merge is on); `BLOCKED` waits
-on required checks or review; `DIRTY` has a conflict; `BEHIND` is behind `main`; `UNSTABLE` has a
-non-required check failing or still running; `UNKNOWN` is not computed yet, so re-run before
-reporting it; `DRAFT` and `HAS_HOOKS` are rare and mean what they say.
 
 ## 4. Reply in the owner's format
 
