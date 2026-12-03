@@ -93,11 +93,8 @@ export default async function HomePage(): Promise<ReactElement> {
         <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
           <header className="max-w-3xl">
             <h1 className="text-balance font-display text-4xl font-bold leading-tight text-foreground sm:text-5xl">
-              AFL trades, valued by what happened next
+              Which club came out ahead in every AFL trade since 2019
             </h1>
-            <p className="mt-3 max-w-2xl text-base leading-7 text-muted-foreground">
-              What each club gave and got in every trade since 2019.
-            </p>
             <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1">
               <Link href="/afl/trades" className={buttonStyles({ variant: 'primary' })}>
                 See every trade
