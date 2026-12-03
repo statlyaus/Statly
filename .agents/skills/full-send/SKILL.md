@@ -69,7 +69,6 @@ Full confidence means all of these are true on the latest commit:
 - Your proof covers every change in the diff.
 - Required checks are green.
 - Review bots have finished, and each finding is fixed or dismissed with a written reason.
-  CodeRabbit is advisory: never wait for it and never hold a merge for it.
 - No human review still requests changes.
 - The branch is up to date with `main` and GitHub reports it as mergeable. If it is BEHIND, update
   it as `pr-findings` says; never rebase or force-push.
