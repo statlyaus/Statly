@@ -3,7 +3,7 @@ import type { TradeWin } from '@/components/aflTradeStory/tradesListQuery';
 import { clubSquare } from '@/lib/clubGuernseys';
 
 /**
- * The home page's deck of the next biggest wins (owner, 2026-12-02, canvas "E. Trade motion"): one card
+ * The home page's deck of the biggest wins (owner, 2026-12-02, canvas "E. Trade motion"): one card
  * per trade, its chart the winning club's net PAV at the trade and at each season end since, its rows
  * what came in and what the other side got. Pure, so the numbers are tested apart from the drawing.
  */

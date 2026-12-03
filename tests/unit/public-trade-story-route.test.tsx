@@ -399,7 +399,7 @@ describe('public trade pages', () => {
     for (const row of rows)
       expect(row.getAttribute('href')).toMatch(/^\/afl\/trades\?year=all&club=[a-z0-9-]+$/u);
     // The biggest wins are a deck of cards, each opening its trade.
-    const wins = screen.getByRole('heading', { name: 'The next biggest wins' }).closest('section')!;
+    const wins = screen.getByRole('heading', { name: 'The biggest wins' }).closest('section')!;
     const opens = within(wins as HTMLElement).getAllByRole('link', { name: /Open the trade/u });
     expect(opens.length).toBeGreaterThan(0);
     for (const open of opens) expect(open.getAttribute('href')).toMatch(/^\/afl\/trades\//u);

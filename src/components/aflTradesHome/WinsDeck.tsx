@@ -17,7 +17,7 @@ import { ClubBadge } from '@/components/aflTradeStory/ClubBadge';
 import { focusOutline } from '@/components/ui/controlStyles';
 
 /**
- * The next biggest wins as a deck that magnifies like the macOS Dock (owner, 2026-12-02): every card's
+ * The biggest wins as a deck that magnifies like the macOS Dock (owner, 2026-12-02): every card's
  * width is a smooth function of one focus point, which follows the pointer on a critically damped
  * spring and settles on the chosen card when the pointer leaves. The pointer is hit-tested against
  * where the cards really are, with a sticky margin, so nearing the edge of the wide open card does not

@@ -8,7 +8,7 @@ import type { AflTradeStorySampleSummary } from '@/server/aflTradeIntelligence/d
 
 import { sampleTradeStoryBundle } from '../fixtures/aflTradeStorySampleBundle';
 
-/** The home page's deck of the next biggest wins: what each card says and draws. */
+/** The home page's deck of the biggest wins: what each card says and draws. */
 
 const result = (
   clubName: string,
@@ -72,7 +72,7 @@ const adelaide = story('ade-22', 2022, [
   result('North Melbourne', -123.8, [['2022 pick 23 (Adelaide)', 0]], [[null, 0]]),
 ]);
 
-describe('the deck of the next biggest wins', () => {
+describe('the deck of the biggest wins', () => {
   const [stk, ade] = winsDeckCards(biggestWins([stKilda, adelaide], 6));
 
   it('names the trade, the winner and its result', () => {
