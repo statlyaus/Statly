@@ -48,6 +48,7 @@ vi.mock('next/navigation', () => ({
   notFound: notFoundMock,
   redirect: redirectMock,
   permanentRedirect: permanentRedirectMock,
+  useRouter: () => ({ push: vi.fn() }),
 }));
 
 import PublicTradeStoryPage, {
