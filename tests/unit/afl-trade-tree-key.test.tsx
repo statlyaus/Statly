@@ -63,6 +63,28 @@ describe('trade tree key', () => {
     expect(key.getAttribute('data-active')).toBeNull();
   });
 
+  it('names each icon in words on screen, and reads it by that name', () => {
+    const story = aflTradeStorySamples.load(trades[0]!)!.story;
+    const { container } = render(<TradeTree story={story} />);
+    const buttons = [...container.querySelectorAll<HTMLButtonElement>('.ttk-btn')];
+    expect(buttons.length).toBeGreaterThan(0);
+    for (const button of buttons) {
+      const word = button.querySelector('.ttk-name');
+      expect(word?.textContent).toBeTruthy();
+      expect(word?.closest('.sr-only, [hidden]')).toBeNull();
+      expect(button).toHaveAccessibleName(word!.textContent!);
+    }
+  });
+
+  it('marks the kind in use under its own icon', () => {
+    const story = aflTradeStorySamples.load(trades[0]!)!.story;
+    const { container } = render(<TradeTree story={story} />);
+    const [first, second] = container.querySelectorAll<HTMLButtonElement>('.ttk-btn');
+    fireEvent.click(first!);
+    expect(first).toHaveAttribute('data-on');
+    expect(second).not.toHaveAttribute('data-on');
+  });
+
   it('reads each icon with its meaning, and no pressed state or pointing instruction', () => {
     const story = aflTradeStorySamples.load(trades[0]!)!.story;
     const { container } = render(<TradeTree story={story} />);
