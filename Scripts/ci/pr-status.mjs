@@ -18,10 +18,10 @@ export function describe(pr) {
   if (pr.isDraft) return 'draft';
   if (pr.mergeStateStatus === 'DIRTY') return 'conflicts with main';
   if (pr.checks === 'FAILURE') return 'CI failed';
+  // GitHub answers UNKNOWN on the first query after main moves; it may be behind or conflicting.
+  if (pr.mergeStateStatus === 'UNKNOWN') return 'GitHub is still checking mergeability: run again';
   if (pr.mergeStateStatus === 'BEHIND')
-    return pr.autoMerge
-      ? 'behind main (the PR queue updates it)'
-      : 'behind main: update the branch';
+    return pr.autoMerge ? 'behind main, auto-merge on' : 'behind main: update the branch';
   if (pr.checks === null) return 'no CI yet';
   if (pr.checks === 'PENDING') return 'CI running';
   if (pr.mergeStateStatus === 'BLOCKED') return 'blocked: a review or required check';

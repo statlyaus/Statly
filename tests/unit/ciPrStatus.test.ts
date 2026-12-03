@@ -17,11 +17,12 @@ group('pr-status', () => {
       'conflicts with main'
     );
     expect(describe(pr({ mergeStateStatus: 'BEHIND', checks: 'FAILURE' }))).toBe('CI failed');
-    expect(describe(pr({ mergeStateStatus: 'BEHIND' }))).toBe(
-      'behind main (the PR queue updates it)'
-    );
+    expect(describe(pr({ mergeStateStatus: 'BEHIND' }))).toBe('behind main, auto-merge on');
     expect(describe(pr({ mergeStateStatus: 'BEHIND', autoMerge: false }))).toBe(
       'behind main: update the branch'
+    );
+    expect(describe(pr({ mergeStateStatus: 'UNKNOWN' }))).toBe(
+      'GitHub is still checking mergeability: run again'
     );
     expect(describe(pr({ checks: null }))).toBe('no CI yet');
     expect(describe(pr({ checks: 'PENDING', mergeStateStatus: 'BLOCKED' }))).toBe('CI running');
