@@ -22,6 +22,8 @@ Use these supported routes:
 - Architecture and module design: `codebase-design`, with `docs/agents/domain.md` where terminology
   or ownership is involved.
 - Review: `review-loop`; use `product-design-review` for product-level UI review.
+- Status questions ("progress?", "where are we?", "what's next?"): `statly-status`, which checks
+  live state and answers in the owner's short reply format.
 - Writing or reviewing React and Next.js code (components, hooks, effects, data fetching, bundle
   size): `vercel-react-best-practices`. Writing or reviewing TypeScript types (casts, `any`,
   narrowing, exhaustiveness): `ts-best-practices`, with `zod` as the boundary validator.
@@ -56,9 +58,9 @@ Claude Code loads skills only from `.claude/skills/`, which holds one symlink pe
 into `.agents/skills/`. Registered: `statly-engineering-workflow`, `grilling`, `to-spec`,
 `to-tickets`, `ponytail`, `tdd`, `diagnosing-bugs`, `resolving-merge-conflicts`, `codebase-design`,
 `prototype`, `docs-sweep-loop`, `draft-reliability-loop`, `product-design-review`,
-`unslop-design`, `review-loop`, `council`, `file-pr`, `pr-findings`, `modernize`, `takeover`,
-`leaving-pr-comments`, `full-send`, `full-stop`, `vercel-react-best-practices`, and
-`ts-best-practices`.
+`unslop-design`, `statly-status`, `review-loop`, `council`, `file-pr`, `pr-findings`,
+`modernize`, `takeover`, `leaving-pr-comments`, `full-send`, `full-stop`,
+`vercel-react-best-practices`, and `ts-best-practices`.
 
 Every installed skill is registered. To register a new one, add its symlink:
 `ln -s ../../.agents/skills/<name> .claude/skills/<name>`.
