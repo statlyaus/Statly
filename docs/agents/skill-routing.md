@@ -22,6 +22,9 @@ Use these supported routes:
 - Architecture and module design: `codebase-design`, with `docs/agents/domain.md` where terminology
   or ownership is involved.
 - Review: `review-loop`; use `product-design-review` for product-level UI review.
+- Before the owner sees any visual or user-facing wording (mockup, page, screenshot, preview,
+  explainer, empty or error state): `statly-brand-gate`, which runs `npm run brand:audit`, the
+  manual brand checks and the copy pass, and reports one receipt line.
 - Writing or reviewing React and Next.js code (components, hooks, effects, data fetching, bundle
   size): `vercel-react-best-practices`. Writing or reviewing TypeScript types (casts, `any`,
   narrowing, exhaustiveness): `ts-best-practices`, with `zod` as the boundary validator.
@@ -56,9 +59,9 @@ Claude Code loads skills only from `.claude/skills/`, which holds one symlink pe
 into `.agents/skills/`. Registered: `statly-engineering-workflow`, `grilling`, `to-spec`,
 `to-tickets`, `ponytail`, `tdd`, `diagnosing-bugs`, `resolving-merge-conflicts`, `codebase-design`,
 `prototype`, `docs-sweep-loop`, `draft-reliability-loop`, `product-design-review`,
-`unslop-design`, `review-loop`, `council`, `file-pr`, `pr-findings`, `modernize`, `takeover`,
-`leaving-pr-comments`, `full-send`, `full-stop`, `vercel-react-best-practices`, and
-`ts-best-practices`.
+`unslop-design`, `statly-brand-gate`, `review-loop`, `council`, `file-pr`, `pr-findings`,
+`modernize`, `takeover`, `leaving-pr-comments`, `full-send`, `full-stop`,
+`vercel-react-best-practices`, and `ts-best-practices`.
 
 Every installed skill is registered. To register a new one, add its symlink:
 `ln -s ../../.agents/skills/<name> .claude/skills/<name>`.
@@ -82,5 +85,6 @@ changes with `ponytail`, `codebase-design`, `unslop-design`, `product-design-rev
 workflow. The owner's local scheduled task `statly-repo-steward-weekly` runs it every Monday.
 
 It may load the owner's `unslop:unslop` plugin skill when the session lists it. That is an
-owner-approved exception to the availability rule above; the copy rules in
+owner-approved exception to the availability rule above, as is the owner's `humanizer` skill, which
+`statly-brand-gate` runs for its copy pass; the copy rules in
 `docs/product/style-guide.md` are the tracked baseline.
