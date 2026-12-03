@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import teamLogosDefault, { getTeamAbbreviation, getTeamLogo, getTeamName, teamLogos } from './teamLogos';
+import teamLogosDefault, {
+  getTeamAbbreviation,
+  getTeamLogo,
+  getTeamName,
+  teamLogos,
+} from './teamLogos';
 
 const logoCases = [
   ['Adelaide Crows', '/logos/Adelaide.svg'],
@@ -86,6 +91,11 @@ const abbreviationCases = [
   ['Saints', 'STK'],
   ['WCE', 'WC'],
   ['WB', 'WBD'],
+  // Draft board codes (Footyinfo) the trade pages turn into the site's own.
+  ['ADE', 'ADL'],
+  ['BRL', 'BRI'],
+  ['PAD', 'PA'],
+  ['RCH', 'RIC'],
 ] as const;
 
 describe('teamLogos', () => {

@@ -1,0 +1,353 @@
+'use client';
+
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import Link from 'next/link';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
+
+import {
+  CHART_HEIGHT,
+  CHART_WIDTH,
+  drawDeal,
+  seasonUnder,
+  type WinsDeckPaint,
+} from './winsDeckDraw';
+import type { WinsDeckCard } from './winsDeckModel';
+import { cardFades, deckLayout, hoverTarget, springTo } from './winsDeckMotion';
+import { ClubBadge } from '@/components/aflTradeStory/ClubBadge';
+import { focusOutline } from '@/components/ui/controlStyles';
+
+/**
+ * The biggest wins as a deck that magnifies like the macOS Dock (owner, 2026-12-02): every card's
+ * width is a smooth function of one focus point, which follows the pointer on a critically damped
+ * spring and settles on the chosen card when the pointer leaves. The pointer is hit-tested against
+ * where the cards really are, with a sticky margin, so nearing the edge of the wide open card does not
+ * tip the deck over. A card's chart and words fade in as it reaches full width. Until someone touches
+ * it, the deck turns over every few seconds. Below 48rem the cards stack, all open, and nothing moves;
+ * with reduced motion the deck snaps instead of gliding and never turns by itself.
+ */
+
+// The card fills its box, so its outline sits just inside the edge, as the trade ladder's rows do.
+const insetOutline =
+  'focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-dashed focus-visible:outline-ring';
+
+const GAP = 12;
+const TURN_MS = 5200;
+
+/** Size a chart's pixels to how big it is on screen, so its fine lines stay crisp; returns the scale. */
+function sharpen(chart: HTMLCanvasElement): number {
+  const width = Math.round(chart.getBoundingClientRect().width * (window.devicePixelRatio || 1));
+  if (width > 0 && chart.width !== width) {
+    chart.width = width;
+    chart.height = Math.round((width * CHART_HEIGHT) / CHART_WIDTH);
+  }
+  return chart.width / CHART_WIDTH;
+}
+
+export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
+  const [open, setOpen] = useState(0);
+  const [held, setHeld] = useState(false);
+  const live = useRef({ open: 0, held: false });
+  live.current = { open, held };
+  const deck = useRef<HTMLOListElement>(null);
+  const pointer = useRef({ x: 0, on: false });
+
+  useEffect(() => {
+    const list = deck.current;
+    // Without these (an old browser, a test page) the deck stays as it was first drawn: card one open.
+    if (
+      !list ||
+      typeof window.matchMedia !== 'function' ||
+      typeof IntersectionObserver !== 'function'
+    )
+      return;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const wide = window.matchMedia('(min-width: 48rem)');
+    const style = getComputedStyle(list);
+    const paint: WinsDeckPaint = {
+      ground: style.getPropertyValue('--muted').trim() || 'Canvas',
+      ink: style.getPropertyValue('--foreground').trim() || 'CanvasText',
+      quiet: style.getPropertyValue('--muted-foreground').trim() || 'GrayText',
+      font: style.fontFamily,
+    };
+    const n = cards.length;
+    let focus = 0.5 / n;
+    let speed = 0;
+    let hovered: number | null = null;
+    let strength = 0;
+    let chartX = 0;
+    let season: number | null = null;
+    let clock = 0;
+    let last = 0;
+    let frame = 0;
+    let readingFor = -1;
+    // Off screen, the deck does no work.
+    let visible = true;
+    const watch = new IntersectionObserver(([entry]) => {
+      visible = entry?.isIntersecting ?? true;
+    });
+    watch.observe(list);
+
+    const tick = (now: number) => {
+      frame = requestAnimationFrame(tick);
+      const dt = Math.min(0.05, last ? (now - last) / 1000 : 0);
+      last = now;
+      const items = Array.from(list.children) as HTMLElement[];
+      const snap = still.matches;
+      if (!visible) return;
+      if (!wide.matches) {
+        items.forEach((item) => item.style.removeProperty('flex-grow'));
+        return;
+      }
+      // Off the deck, the focus heads for the chosen card.
+      let target = (live.current.open + 0.5) / n;
+      if (pointer.current.on) {
+        const spans = items.map((item) => item.getBoundingClientRect());
+        ({ hovered, target } = hoverTarget(spans, pointer.current.x, hovered, live.current.open));
+      } else {
+        hovered = null;
+      }
+      [focus, speed] = snap
+        ? [target, 0]
+        : springTo(focus, speed, target, dt, pointer.current.on ? 4.2 : 3);
+      const layout = deckLayout(focus, n, list.clientWidth - GAP * (n - 1));
+      list.style.setProperty('--panel', `${Math.floor(layout.open)}px`);
+      let biggest = 0;
+      items.forEach((item, j) => {
+        if ((layout.grow[j] ?? 1) > (layout.grow[biggest] ?? 1)) biggest = j;
+        item.style.flexGrow = (layout.grow[j] ?? 1).toFixed(4);
+        const { shown, face } = cardFades(layout.widths[j] ?? 0, layout.open);
+        item.style.setProperty('--shown', shown.toFixed(3));
+        item.style.setProperty('--hidden', face.toFixed(3));
+        item.dataset.shown = shown > 0.6 ? 'true' : 'false';
+        // Hidden panels leave the tab order and the accessibility tree, not just the eye.
+        item.dataset.visible = shown > 0.01 ? 'true' : 'false';
+      });
+      if (pointer.current.on && biggest !== live.current.open) setOpen(biggest);
+      drawCharts(items, dt, snap);
+    };
+
+    // The open card's chart: the strands part under the pointer and the reading follows it.
+    const drawCharts = (items: HTMLElement[], dt: number, snap: boolean) => {
+      const canvas = items[live.current.open]?.querySelector('canvas');
+      let local: number | null = null;
+      if (pointer.current.on && canvas) {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width) local = ((pointer.current.x - rect.left) * CHART_WIDTH) / rect.width;
+      }
+      const onChart = local !== null && local >= 0 && local <= CHART_WIDTH;
+      const ease = (rate: number) => (snap ? 1 : 1 - Math.exp(-dt * rate));
+      strength += ((onChart ? 1 : 0) - strength) * ease(8);
+      if (local !== null) chartX += (local - chartX) * ease(20);
+      clock += snap ? 0 : dt * (0.4 + strength * 0.6);
+      items.forEach((item, j) => {
+        const card = cards[j];
+        const chart = item.querySelector('canvas');
+        const context = chart?.getContext('2d');
+        if (!card || !chart || !context || Number(item.style.getPropertyValue('--shown')) <= 0.01)
+          return;
+        const scale = sharpen(chart);
+        let reading: number | null = null;
+        if (j === live.current.open) {
+          if (readingFor !== j) {
+            readingFor = j;
+            season = null;
+          }
+          const goal = seasonUnder(chartX, card.points.length);
+          season = season === null ? goal : season + (goal - season) * ease(24);
+          reading = season;
+        }
+        drawDeal(
+          context,
+          card.points,
+          { from: card.fromColour, to: card.toColour },
+          scale,
+          clock,
+          {
+            x: j === live.current.open ? chartX : -999,
+            strength: j === live.current.open ? strength : 0,
+            season: reading,
+          },
+          paint
+        );
+      });
+    };
+    frame = requestAnimationFrame(tick);
+    // Stacked on a phone: draw every chart once, still.
+    const drawStill = () => {
+      if (wide.matches) return;
+      Array.from(list.querySelectorAll('canvas')).forEach((chart, j) => {
+        const card = cards[j];
+        const context = chart.getContext('2d');
+        const scale = sharpen(chart);
+        if (card && context)
+          drawDeal(
+            context,
+            card.points,
+            { from: card.fromColour, to: card.toColour },
+            scale,
+            0,
+            { x: -999, strength: 0, season: null },
+            paint
+          );
+      });
+    };
+    drawStill();
+    wide.addEventListener('change', drawStill);
+    const turn = window.setInterval(() => {
+      if (!live.current.held && !still.matches && wide.matches) setOpen((value) => (value + 1) % n);
+    }, TURN_MS);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearInterval(turn);
+      watch.disconnect();
+      wide.removeEventListener('change', drawStill);
+    };
+  }, [cards]);
+
+  const choose = (index: number) => {
+    // A choice from the keyboard or a button wins over where the mouse happens to rest.
+    pointer.current = { ...pointer.current, on: false };
+    setHeld(true);
+    setOpen((index + cards.length) % cards.length);
+  };
+
+  return (
+    <>
+      <ol
+        ref={deck}
+        className="mt-8 grid gap-3 md:flex md:h-[440px]"
+        onPointerMove={(event) => {
+          if (event.pointerType !== 'mouse') return;
+          pointer.current = { x: event.clientX, on: true };
+          if (!held) setHeld(true);
+        }}
+        onFocus={() => setHeld(true)}
+        onPointerLeave={() => {
+          pointer.current = { ...pointer.current, on: false };
+        }}
+      >
+        {cards.map((card, index) => (
+          <li
+            key={card.tradeId}
+            data-shown={index === 0 ? 'true' : 'false'}
+            data-visible={index === 0 ? 'true' : 'false'}
+            style={
+              { '--shown': index === 0 ? 1 : 0, '--hidden': index === 0 ? 0 : 1 } as CSSProperties
+            }
+            className="group relative min-w-0 overflow-hidden bg-card md:flex-[1_1_0]"
+          >
+            <button
+              type="button"
+              aria-expanded={open === index}
+              aria-controls={`win-${card.tradeId}`}
+              onClick={() => choose(index)}
+              className={`absolute inset-0 z-[2] hidden w-full cursor-pointer text-left group-data-[shown=true]:z-0 md:block ${insetOutline}`}
+            >
+              <span
+                aria-hidden="true"
+                className="absolute left-5 top-6 font-display text-5xl font-light leading-none text-muted-foreground opacity-[var(--hidden)]"
+              >
+                {String(index + 1).padStart(2, '0')}.
+              </span>
+              {/* The button is named by what it shows: the club and its result, then the year. */}
+              <span className="absolute inset-x-0 bottom-5 top-24 flex flex-col items-center justify-between gap-4 opacity-[var(--hidden)]">
+                <ClubBadge clubName={card.clubName} named />
+                <span className="rotate-180 whitespace-nowrap font-display text-2xl font-semibold leading-none [writing-mode:vertical-rl]">
+                  {card.clubName}
+                </span>
+                <span className="font-display text-xl font-semibold tabular-nums text-primary">
+                  {card.net}
+                  <span className="sr-only">, {card.year}</span>
+                </span>
+              </span>
+            </button>
+            <div
+              id={`win-${card.tradeId}`}
+              className="relative z-[1] flex flex-col md:absolute md:inset-y-0 md:left-0 md:w-[var(--panel,404px)] md:translate-x-[calc((1_-_var(--shown))_*_-18px)] md:opacity-[var(--shown)] md:group-data-[shown=false]:pointer-events-none md:group-data-[visible=false]:invisible"
+            >
+              <canvas
+                aria-hidden="true"
+                data-illustration=""
+                width={CHART_WIDTH * 2}
+                height={CHART_HEIGHT * 2}
+                className="block aspect-[404/200] w-full bg-muted"
+              />
+              <div className="flex flex-1 flex-col gap-2.5 px-6 pb-3 pt-4">
+                <span className="text-sm text-muted-foreground">{card.heading}</span>
+                <span className="flex items-baseline justify-between gap-3 font-display text-3xl font-semibold leading-none">
+                  <span className="flex items-center gap-2.5">
+                    <ClubBadge clubName={card.clubName} named />
+                    <b className="font-semibold">{card.clubName}</b>
+                  </span>
+                  <span className="tabular-nums text-primary">{card.net}</span>
+                </span>
+                <span className="sr-only">
+                  Net PAV{' '}
+                  {card.points
+                    .map(({ reading, net }) => `${reading.toLowerCase()} ${net.toFixed(1)}`)
+                    .join(', ')}
+                  .
+                </span>
+                <dl className="m-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 text-sm">
+                  {card.rows.map((row) => (
+                    <div key={`${row.label}-${row.value}`} className="contents">
+                      <dt className={row.other ? 'text-muted-foreground' : ''}>{row.label}</dt>
+                      <dd
+                        className={`m-0 text-right font-semibold tabular-nums ${row.other ? 'text-muted-foreground' : ''}`}
+                      >
+                        {row.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <Link
+                  href={card.href}
+                  className={`mt-auto inline-flex min-h-11 items-center gap-2 self-start text-sm font-semibold underline underline-offset-4 ${focusOutline}`}
+                >
+                  Open the trade
+                  <span className="sr-only">
+                    {' '}
+                    {card.year} {card.clubName}
+                  </span>{' '}
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-5 hidden items-center gap-4 md:flex">
+        <span
+          className="min-w-16 font-display text-sm font-semibold tabular-nums"
+          aria-live={held ? 'polite' : 'off'}
+        >
+          {String(open + 1).padStart(2, '0')} / {String(cards.length).padStart(2, '0')}
+        </span>
+        <span className="flex flex-1 gap-2" aria-hidden="true">
+          {cards.map((card, index) => (
+            <span
+              key={card.tradeId}
+              className={`h-0.5 flex-1 ${index <= open ? 'bg-primary' : 'bg-border'}`}
+            />
+          ))}
+        </span>
+        <button
+          type="button"
+          aria-label="Previous win"
+          onClick={() => choose(open - 1)}
+          className={`inline-flex size-11 items-center justify-center rounded-cut border border-foreground hover:bg-foreground hover:text-background ${focusOutline}`}
+        >
+          <ArrowLeft className="size-5" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          aria-label="Next win"
+          onClick={() => choose(open + 1)}
+          className={`inline-flex size-11 items-center justify-center rounded-cut border border-foreground hover:bg-foreground hover:text-background ${focusOutline}`}
+        >
+          <ArrowRight className="size-5" aria-hidden="true" />
+        </button>
+      </div>
+    </>
+  );
+}

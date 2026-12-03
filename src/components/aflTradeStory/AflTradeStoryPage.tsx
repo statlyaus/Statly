@@ -3,6 +3,7 @@ import Link from 'next/link';
 import './tradeStory.css';
 
 import { ClubBadge } from './ClubBadge';
+import { TradeName } from './ReadAs';
 import { TradeCollage } from './TradeCollage';
 import { TradeDetails } from './TradeDetails';
 import { TradeLineage } from './TradeLineage';
@@ -17,7 +18,6 @@ import {
   isProjection,
   netText,
   storyClubNames,
-  tradeName,
   tradeStoriesHref,
   type AflTradePageModel,
   headline,
@@ -52,7 +52,7 @@ export function AflTradeStoryPage({ model }: { model: AflTradePageModel }) {
           <Link href={tradeStoriesHref(audience)} className="underline underline-offset-2">
             {audience === 'public' ? 'AFL trades' : 'Private trades'}
           </Link>{' '}
-          / {story.trade.year} / {tradeName(story.trade.clubs)}
+          / {story.trade.year} / <TradeName clubs={story.trade.clubs} />
         </nav>
 
         {audience === 'public' ? (
@@ -67,7 +67,7 @@ export function AflTradeStoryPage({ model }: { model: AflTradePageModel }) {
             <>
               <h1 className="max-w-[24ch] text-balance ts-head font-semibold">{headline(model)}</h1>
               <p className="mt-1 ts-body text-muted-foreground">
-                {tradeName(story.trade.clubs)} trade, {story.trade.year}
+                <TradeName clubs={story.trade.clubs} /> trade, {story.trade.year}
               </p>
             </>
           )}

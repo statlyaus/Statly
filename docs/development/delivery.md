@@ -122,8 +122,8 @@ at a time. It runs on every push to `main`, after every `CI` run and every 15 mi
   Contents, Pull requests and Actions read/write). The update counts as the owner, so the pull
   request's own `CI` run starts as for any push and its `CI Gate` satisfies the ruleset;
 - it judges a pull request by the ruleset's required checks only,
-  `CI Gate` and `GitGuardian Security Checks`, never by GitHub's overall check rollup: DeepSource and
-  CodeFactor are informational and often fail on declined style findings, and reading the rollup left
+  `CI Gate` and `GitGuardian Security Checks`, never by GitHub's overall check rollup: CodeFactor and
+  CodeQL are informational (DeepSource was too, until it was removed in December 2026), and reading the rollup left
   #1231, #1236 and #1206 BEHIND for good (8 November 2026). A pull request counts as running while
   `CI` jobs exist and `CI Gate` has not reported, and as failed when a required check failed or never
   reported;

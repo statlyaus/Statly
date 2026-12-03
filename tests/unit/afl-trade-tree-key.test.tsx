@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { TradeTree } from '@/components/aflTradeStory/TradeTree';
@@ -52,16 +52,26 @@ describe('trade tree key', () => {
     const story = aflTradeStorySamples.load(trades[0]!)!.story;
     const { container } = render(<TradeTree story={story} />);
     const key = container.querySelector('.ttk')!;
-    const first = screen.getAllByRole('button', { pressed: false })[0]!;
+    const first = container.querySelector<HTMLButtonElement>('.ttk-btn')!;
     fireEvent.click(first);
-    expect(first).toHaveAttribute('aria-pressed', 'true');
     expect(key.getAttribute('data-active')).toBeTruthy();
     expect(container.querySelector('.ttk-says')!.textContent).not.toMatch(/Point at or tap/u);
     fireEvent.click(first);
-    expect(first).toHaveAttribute('aria-pressed', 'false');
+    expect(key.getAttribute('data-active')).toBeNull();
     fireEvent.click(first);
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(first).toHaveAttribute('aria-pressed', 'false');
     expect(key.getAttribute('data-active')).toBeNull();
+  });
+
+  it('reads each icon with its meaning, and no pressed state or pointing instruction', () => {
+    const story = aflTradeStorySamples.load(trades[0]!)!.story;
+    const { container } = render(<TradeTree story={story} />);
+    const buttons = within(screen.getByRole('group', { name: 'Key' })).getAllByRole('button');
+    expect(buttons.length).toBeGreaterThan(0);
+    for (const button of buttons) {
+      expect(button).not.toHaveAttribute('aria-pressed');
+      expect(button).toHaveAccessibleDescription(/\./u);
+    }
+    expect(container.querySelector('.ttk-says')).toHaveAttribute('aria-hidden', 'true');
   });
 });

@@ -121,7 +121,12 @@ Netlify's own **Trigger deploy** button may be cancelled by the `ignore` command
 **Caching.** The home, `/afl`, `/draft`, legal pages and `/sitemap.xml` are cached at Netlify's CDN for an hour and
 served stale for up to a day while a fresh copy renders (`config/publicPageCaching.mjs`). Every deploy
 empties the cache. A page cached while the bundle was missing can say "not available" for up to an
-hour after the upload; deploy again to clear it at once. `public/robots.txt` keeps crawlers off API
+hour after the upload; deploy again to clear it at once. The pages that render on every request
+(`force-dynamic`) also tell the browser `public, max-age=0, must-revalidate` in place of Next.js's
+`no-store`, so back and forward can restore them from the browser's back/forward cache. Pre-rendered
+pages such as `/afl/trades/method` keep the header Next.js gives them, because Netlify's runtime
+builds their CDN rule from it. A unit test fails if a public `page.tsx` gains or drops
+`force-dynamic` without the list in `config/publicPageCaching.mjs` changing too. `public/robots.txt` keeps crawlers off API
 routes and off filtered copies of the lists (`?year=`, `?club=`), and points them at
 `/sitemap.xml` (`src/app/sitemap.ts`): home, the Cameron story and, while the bundle is
 available, the trade list, method, every trade and every club page.
@@ -167,7 +172,7 @@ make these changes in one pull request, then deploy:
    "Draft record" (`/draft`) cards, and add `/afl` back to `src/app/sitemap.ts`.
 3. Restore the home page's "The draft and trade record" section (Trade archive, Draft history, Club
    histories) in `src/app/(public)/page.tsx`, and the footer's "Outcomes methodology" link
-   (`/draft/outcomes/methodology`) in `src/app/(public)/layout.tsx`.
+   (`/draft/outcomes/methodology`) in `src/components/navigation/PublicSiteShell.tsx`.
 4. Drop `robots: { index: false, follow: true }` from `src/app/(public)/draft/layout.tsx`, and add the
    `/draft` pages to `src/app/sitemap.ts` if they should be listed.
 5. Update `tests/unit/public-navigation.test.tsx`, `tests/unit/public-draft-trade-routing.test.tsx`,

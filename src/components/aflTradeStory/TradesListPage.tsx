@@ -11,7 +11,7 @@ import { textLinkStyles } from '@/components/ui/controlStyles';
 import './tradeStory.css';
 import { ClubBadge } from './ClubBadge';
 import { TradePreview } from './TradePreview';
-import { TradesRail } from './TradesRail';
+import { TradesFilterForm, TradesRail } from './TradesRail';
 import { clubChainsHref, formatSigned, nameList, type AflTradePageModel } from './tradePageModel';
 import {
   filterTrades,
@@ -62,7 +62,12 @@ function TradeRow({
               ))}
               <b className="ml-auto text-right font-semibold tabular-nums">
                 {formatSigned(sides.lead.net)}
-                {sides.lead.provisional ? '*' : ''}
+                {sides.lead.provisional ? (
+                  <>
+                    <span aria-hidden="true">*</span>
+                    <span className="sr-only">, part not valued yet</span>
+                  </>
+                ) : null}
               </b>
             </span>
             <span className="ts-small text-pretty text-muted-foreground lg:group-aria-[current=true]:text-foreground">
@@ -75,6 +80,15 @@ function TradeRow({
       </Link>
     </li>
   );
+}
+
+/** A trade as the list names it, the lead side first: "Richmond v Geelong, 2020". */
+function tradeName(story: AflTradeStorySampleSummary, club: string | null) {
+  const sides = rowSides(story, club);
+  const clubs = sides
+    ? [sides.lead, ...sides.others].map(({ clubName }) => clubName)
+    : story.clubNames;
+  return `${clubs.join(' v ')}, ${story.year}`;
 }
 
 /**
@@ -114,19 +128,30 @@ export function TradesListPage({
     story.results?.some(({ provisional }) => provisional)
   );
   const anyProjected = shown.some((story) => story.results?.some(({ projected }) => projected));
+  // Picking a trade or a filter changes the page in place and keeps its title, so this line says
+  // what is now shown (WCAG 4.1.3).
+  const open = shown.find(({ tradeId }) => tradeId === selectedId);
+  const count = `${shown.length === 0 ? 'No' : shown.length} ${club ? `${club.name} ` : ''}${
+    shown.length === 1 ? 'trade' : 'trades'
+  }`;
+  const from = query.years ? nameList(query.years.map(String)) : (query.year ?? 'every year');
+  const order = query.sort === 'biggest' ? 'biggest result first' : 'newest first';
+  const status = `${count} from ${from}, ${order}.${open ? ` Showing ${tradeName(open, query.club)}.` : ''}`;
 
   return (
     <div
       className="afl-trade-story grid min-h-screen lg:h-[calc(100dvh-4rem)] lg:min-h-0 lg:grid-cols-[20rem_minmax(0,1fr)] lg:grid-rows-[auto_minmax(0,1fr)] xl:grid-cols-[14rem_20rem_minmax(0,1fr)] xl:grid-rows-[minmax(0,1fr)]"
       data-surface="paper"
     >
-      <div className="lg:col-span-2 xl:col-span-1 xl:flex xl:min-h-0 xl:flex-col">
-        <TradesRail stories={stories} query={query} />
+      <div className="lg:col-span-2 xl:hidden">
+        <TradesFilterForm stories={stories} query={query} />
       </div>
 
+      {/* From 1280px the rail sits on the left but comes after the list in reading order, so the
+          heading is read first (WCAG 1.3.2). */}
       <section
         aria-labelledby="results-heading"
-        className={`relative bg-card lg:min-h-0 lg:overflow-y-auto lg:border-r lg:border-border ${previewing ? 'max-lg:hidden' : ''}`}
+        className={`relative bg-card lg:min-h-0 lg:overflow-y-auto lg:border-r lg:border-border xl:col-start-2 xl:row-start-1 ${previewing ? 'max-lg:hidden' : ''}`}
       >
         <div className="px-4 pt-4 pb-3">
           <h1 className="font-display ts-head font-extrabold tracking-tight">AFL trades, valued</h1>
@@ -152,7 +177,7 @@ export function TradesListPage({
           </h2>
           {club ? (
             <Link
-              href={clubChainsHref(club.clubId, 'public')}
+              href={clubChainsHref(club.clubId, club.name, 'public')}
               prefetch={false}
               className={`ts-small ${underline}`}
             >
@@ -160,6 +185,14 @@ export function TradesListPage({
             </Link>
           ) : null}
         </div>
+        {preview ? (
+          <a
+            href="#trade-preview"
+            className={`sr-only focus:not-sr-only focus:mx-4 focus:mt-3 focus:inline-flex focus:min-h-11 focus:items-center ts-small max-lg:hidden ${underline}`}
+          >
+            Skip to the selected trade
+          </a>
+        ) : null}
         {shown.length === 0 ? (
           <EmptyState
             message={`No trades match. ${club?.name ?? 'No club'} made no trade in ${yearsShown ?? ''}.`}
@@ -187,7 +220,7 @@ export function TradesListPage({
         )}
         {anyProvisional ? (
           <p className="px-4 pt-4 ts-small text-muted-foreground">
-            * A value is not in yet, so this result will change.
+            <span aria-hidden="true">* </span>A value is not in yet, so this result will change.
           </p>
         ) : null}
         {anyProjected ? (
@@ -198,9 +231,13 @@ export function TradesListPage({
         ) : null}
       </section>
 
+      <div className="hidden xl:col-start-1 xl:row-start-1 xl:flex xl:min-h-0 xl:flex-col">
+        <TradesRail stories={stories} query={query} />
+      </div>
+
       {preview ? (
         <div
-          className={`relative px-4 py-4 lg:min-h-0 lg:overflow-y-auto lg:px-6 ${previewing ? '' : 'max-lg:hidden'}`}
+          className={`relative px-4 py-4 lg:min-h-0 lg:overflow-y-auto lg:px-6 xl:col-start-3 xl:row-start-1 ${previewing ? '' : 'max-lg:hidden'}`}
         >
           {previewing ? (
             <Link
@@ -214,6 +251,10 @@ export function TradesListPage({
           <TradePreview model={preview} stories={stories} query={query} />
         </div>
       ) : null}
+
+      <p aria-live="polite" className="sr-only">
+        {status}
+      </p>
     </div>
   );
 }

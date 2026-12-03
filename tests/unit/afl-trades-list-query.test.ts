@@ -14,6 +14,7 @@ import {
   tradesListYears,
   tradeYearSummaries,
 } from '@/components/aflTradeStory/tradesListQuery';
+import { clubChainsHref } from '@/components/aflTradeStory/tradePageModel';
 import type { AflTradeStorySampleSummary } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
 
 /** The public trade list's filters: year and club combine, and the address says what is shown. */
@@ -36,6 +37,8 @@ const trade = (
     provisional,
     projected,
     received: [`asset for ${clubName}`],
+    receivedValues: [net],
+    line: [{ season: null, net }],
   })),
 });
 
@@ -75,6 +78,41 @@ describe('trade list query', () => {
       'sydney',
       'western-bulldogs',
     ]);
+  });
+
+  it('gives each of the 18 clubs its own address word, the same every time', () => {
+    // The display names of every club in the approved bundle (trade-story-bundle:f9d841e0…), with
+    // Footscray already shown as Western Bulldogs.
+    const expected: Record<string, string> = {
+      Adelaide: 'adelaide',
+      'Brisbane Lions': 'brisbane-lions',
+      Carlton: 'carlton',
+      Collingwood: 'collingwood',
+      Essendon: 'essendon',
+      Fremantle: 'fremantle',
+      Geelong: 'geelong',
+      'Gold Coast': 'gold-coast',
+      GWS: 'gws',
+      Hawthorn: 'hawthorn',
+      Melbourne: 'melbourne',
+      'North Melbourne': 'north-melbourne',
+      'Port Adelaide': 'port-adelaide',
+      Richmond: 'richmond',
+      'St Kilda': 'st-kilda',
+      Sydney: 'sydney',
+      'West Coast': 'west-coast',
+      'Western Bulldogs': 'western-bulldogs',
+    };
+    const slugs = Object.keys(expected).map(clubSlug);
+    expect(slugs).toEqual(Object.values(expected));
+    expect(new Set(slugs).size).toBe(18);
+    for (const slug of slugs) expect(slug).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u);
+    expect(clubChainsHref('club:4b85a7ef', 'Richmond', 'public')).toBe(
+      '/afl/trades/clubs/richmond'
+    );
+    expect(clubChainsHref('club:4b85a7ef', 'Richmond')).toBe(
+      '/dev/afl-trade-stories/clubs/club%3A4b85a7ef'
+    );
   });
 
   it('shows the latest year by default, and every year once a club is chosen', () => {

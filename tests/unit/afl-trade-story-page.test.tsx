@@ -72,10 +72,12 @@ describe('private trade page: the Cameron trade (Geelong ⇄ GWS, 2020)', () => 
     renderPage(TRADE.cameron);
     const details = section('Trade details');
     const gws = within(details).getByRole('heading', { name: /GWS gave Geelong/u }).parentElement!;
-    // Each asset's value at the trade sits beside its value now.
-    expect(textOf(gws)).toContain('Jeremy Cameron first stint at Geelong · at the trade 70.0 95.3');
+    // Each asset's value at the trade sits beside its value now, and a reader hears which is which.
     expect(textOf(gws)).toContain(
-      '2021 2nd round (GWS) became Paul Curtis (at North Melbourne) · at the trade 14.9 51.6'
+      'Jeremy Cameron first stint at Geelong · PAV at the trade 70.0, PAV now 95.3'
+    );
+    expect(textOf(gws)).toContain(
+      '2021 2nd round (GWS) became Paul Curtis (at North Melbourne) · PAV at the trade 14.9, PAV now 51.6'
     );
     expect(textOf(gws)).toContain('Geelong received 146.9');
     const geelong = within(details).getByRole('heading', {
@@ -83,11 +85,11 @@ describe('private trade page: the Cameron trade (Geelong ⇄ GWS, 2020)', () => 
     }).parentElement!;
     expect(textOf(geelong)).toContain('GWS received 96.0');
     expect(textOf(details)).toContain(
-      'On this trade alone Geelong +50.9 at the trade +28.1* GWS −50.9 at the trade −28.1*'
+      'On this trade alone Geelong net now +50.9 at the trade +28.1* GWS net now −50.9 at the trade −28.1*'
     );
     // The chain is secondary: shown, never the headline.
     expect(textOf(details)).toContain(
-      'With what each club did next Geelong −1.6 −52.5 from 1 later trade'
+      'With what each club did next Geelong net now −1.6 −52.5 from 1 later trade'
     );
   });
 
@@ -146,7 +148,7 @@ describe('private trade page: the Cameron trade (Geelong ⇄ GWS, 2020)', () => 
   it('pins every trade and draft on the scarf, with no events until sourced ones exist', () => {
     renderPage(TRADE.cameron);
     const figure = screen.getByRole('figure', {
-      name: 'Timeline of the Geelong ⇄ GWS trade, 2020',
+      name: 'Timeline of the Geelong and GWS trade, 2020',
     });
     const steps = within(figure)
       .getAllByRole('listitem')
@@ -154,11 +156,11 @@ describe('private trade page: the Cameron trade (Geelong ⇄ GWS, 2020)', () => 
       .filter((text) => /^\d{4}\./u.test(text));
     expect(steps.map((step) => step.split('.').slice(0, 2).join('.'))).toEqual([
       '2020. This trade',
-      '2020. COL ⇄ GWS',
+      '2020. Collingwood and GWS trade',
       '2020. Other deals',
       '2020. Draft',
-      '2021. GEE ⇄ WBD',
-      '2021. NM ⇄ WBD',
+      '2021. Geelong and Western Bulldogs trade',
+      '2021. North Melbourne and Western Bulldogs trade',
       '2021. Draft',
       '2022. Draft',
     ]);
@@ -185,7 +187,7 @@ describe('private trade page: Geelong ⇄ Western Bulldogs, 2021', () => {
     expect(textOf(card)).toContain(
       'Western Bulldogs matched a bid for Sam Darcy at pick 2 in 2021. The price was 2,013.6 points, paid with 5 picks.'
     );
-    expect(textOf(card)).toContain('9.34 Pick 34 · 2021 (GEE)’s share: 26.9% of Sam Darcy’s value');
+    expect(textOf(card)).toContain('9.3 Pick 34 · 2021 (GEE)’s share: 26.9% of Sam Darcy’s value');
     const rows = within(card)
       .getAllByRole('row')
       .slice(1)
@@ -214,25 +216,29 @@ describe('private trade page: Geelong ⇄ Western Bulldogs, 2021', () => {
     // Each matched-bid pick's value is its value line: its share of the nominee.
     const details = section('Trade details');
     expect(textOf(details)).toMatch(
-      /Pick 34 · 2021 \(GEE\) used to match a bid · share of Sam Darcy · at the trade \d+\.\d 9\.34/u
+      /Pick 34 · 2021 \(GEE\) used to match a bid · share of Sam Darcy · PAV at the trade \d+\.\d, PAV now 9\.3 /u
     );
     // The chain still shows the unpriced 2022 bid as pending.
-    expect(textOf(details)).toContain('Western Bulldogs +32.0* −20.6 from 1 later trade');
+    expect(textOf(details)).toContain('Western Bulldogs net now +32.0* −20.6 from 1 later trade');
     const pick42 = within(section('Who they ended up with')).getByRole('heading', {
       name: /Pick 42$/u,
     }).parentElement!;
-    expect(textOf(pick42)).toContain('6.81 PAV, share of Sam Darcy');
-    // Pick 42 came to the Bulldogs in their next trade: its share card is on the page too.
-    expect(
-      screen.getByRole('article', { name: 'Pick 42 became a share of Sam Darcy' })
-    ).toBeInTheDocument();
+    expect(textOf(pick42)).toContain('6.8 PAV, share of Sam Darcy');
+    // Pick 42 came to the Bulldogs in their next trade: its share card is on the page too. Each
+    // card reads its own table, as its "this pick" row can say what nothing else does.
+    const pick42Card = screen.getByRole('article', { name: 'Pick 42 became a share of Sam Darcy' });
+    expect(within(pick42Card).getByRole('table')).toBeInTheDocument();
+    const pick34Card = screen.getByRole('article', {
+      name: 'Pick 34 · 2021 (GEE) became a share of Sam Darcy',
+    });
+    expect(within(pick34Card).getByRole('table')).toBeInTheDocument();
   });
 
   it('adds a BID MATCH node to the lineage that links to the share card', () => {
     renderPage(TRADE.geeWbd);
     const lineage = section('Lineage');
     expect(within(lineage).getByText('BID MATCH')).toBeInTheDocument();
-    const link = within(lineage).getByRole('link', { name: 'Share of Sam Darcy: 9.34' });
+    const link = within(lineage).getByRole('link', { name: 'Share of Sam Darcy: 9.3' });
     expect(link).toHaveAttribute('href', '#bid-pick-2021-34-gee');
     expect(document.getElementById('bid-pick-2021-34-gee')).not.toBeNull();
   });
@@ -412,12 +418,12 @@ describe('private trade page: the lineage map', () => {
     renderPage(TRADE.cameron);
     const lineage = section('Lineage');
     const open = within(lineage).getAllByRole('button', {
-      name: 'Show the Geelong ⇄ Western Bulldogs, 2021 trade',
+      name: 'Show the Geelong and Western Bulldogs, 2021 trade',
     })[0]!;
     fireEvent.click(open);
 
     const panel = within(lineage).getByRole('region', {
-      name: /Geelong ⇄ Western Bulldogs, 2021/u,
+      name: /Geelong and Western Bulldogs, 2021/u,
     });
     expect(open).toHaveAttribute('aria-expanded', 'true');
     expect(open).toHaveAttribute('aria-controls', panel.id);
@@ -427,7 +433,7 @@ describe('private trade page: the lineage map', () => {
       'Pick 32 · 2021 (GWS) · became Paul Curtis (at North Melbourne) 51.6'
     );
     expect(
-      within(panel).getByRole('link', { name: 'Trade page for Geelong ⇄ Western Bulldogs, 2021' })
+      within(panel).getByRole('link', { name: 'Trade page for Geelong and Western Bulldogs, 2021' })
     ).toHaveAttribute('href', '/dev/afl-trade-stories/trade%3A2021-gee-wbd');
 
     fireEvent.keyDown(panel, { key: 'Escape' });
@@ -440,7 +446,7 @@ describe('private trade page: the lineage map', () => {
   it('opens the trade a hash names when the page loads', () => {
     window.history.replaceState(null, '', '/#trade=trade%3A2020-col-pta');
     renderPage(TRADE.cameron);
-    const panel = screen.getByRole('region', { name: /Collingwood ⇄ Port Adelaide, 2020/u });
+    const panel = screen.getByRole('region', { name: /Collingwood and Port Adelaide, 2020/u });
     expect(within(panel).getByRole('heading')).toHaveFocus();
   });
 
@@ -455,7 +461,7 @@ describe('private trade page: the lineage map', () => {
       window.history.replaceState(null, '', '/#trade=trade%3A2020-gws-gee');
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
-    const panel = screen.getByRole('region', { name: /Geelong ⇄ GWS, 2020 \(this trade\)/u });
+    const panel = screen.getByRole('region', { name: /Geelong and GWS, 2020 \(this trade\)/u });
     expect(within(panel).queryByRole('link', { name: /Trade page/u })).toBeNull();
   });
 });
@@ -596,7 +602,7 @@ describe('bid match card: a 2026 Draftguru order bid (owner, 2026-11-24)', () =>
       ['Points short (off the 2027 first-round pick)', '355', '13.1%'],
     ]);
     expect(textOf(card)).toContain(
-      '21.30 Pick 22 (from Richmond)’s share: 25.4% of Dougie Cochrane’s projected value'
+      '21.3 Pick 22 (from Richmond)’s share: 25.4% of Dougie Cochrane’s projected value'
     );
     expect(textOf(card)).toContain(
       'Dougie Cochrane has not played a season yet, so his value is projected from pick 1.'
@@ -669,7 +675,7 @@ describe('bid match card: a 2026 Draftguru order bid (owner, 2026-11-24)', () =>
     );
     expect(textOf(card)).not.toContain('adds nothing');
     expect(textOf(card)).toContain(
-      '4.10 2026 pick 12 (Melbourne)’s share: 3.4% of Ethan Matthews’s projected value, plus all of Jake Eime’s'
+      '4.1 2026 pick 12 (Melbourne)’s share: 3.4% of Ethan Matthews’s projected value, plus all of Jake Eime’s'
     );
     expect(textOf(card)).toContain(
       'Ethan Matthews and Jake Eime have not played a season yet, so their values are projected from their draft picks.'

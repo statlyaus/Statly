@@ -1,0 +1,151 @@
+import { describe, expect, it } from 'vitest';
+
+import { biggestWins } from '@/components/aflTradeStory/tradesListQuery';
+import { clubLineColour, winsDeckCards } from '@/components/aflTradesHome/winsDeckModel';
+import { createAflTradeStoryBundleSource } from '@/server/aflTradeIntelligence/development/tradeStoryBundle';
+import type { AflTradeStoryListResult } from '@/server/aflTradeIntelligence/development/tradeStoryListResults';
+import type { AflTradeStorySampleSummary } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
+
+import { sampleTradeStoryBundle } from '../fixtures/aflTradeStorySampleBundle';
+
+/** The home page's deck of the biggest wins: what each card says and draws. */
+
+const result = (
+  clubName: string,
+  net: number,
+  received: [string, number | null][],
+  line: [number | null, number][]
+): AflTradeStoryListResult => ({
+  clubId: `club:${clubName}`,
+  clubName,
+  net,
+  provisional: false,
+  projected: false,
+  received: received.map(([label]) => label),
+  receivedValues: received.map(([, value]) => value),
+  line: line.map(([season, value]) => ({ season, net: value })),
+});
+
+const story = (
+  tradeId: string,
+  year: number,
+  results: AflTradeStoryListResult[]
+): AflTradeStorySampleSummary => ({
+  tradeId,
+  year,
+  clubNames: results.map(({ clubName }) => clubName),
+  clubIds: results.map(({ clubId }) => clubId),
+  results,
+});
+
+const stKilda = story('stk-19', 2019, [
+  result(
+    'St Kilda',
+    180.4,
+    [
+      ['Dougal Howard', 79.2],
+      ['2019 pick 10 (Port Adelaide)', 196.8],
+      ['Paddy Ryder', 33],
+      ['2020 round 4 (Port Adelaide)', 0],
+    ],
+    [
+      [null, 35.4],
+      [2020, 112.4],
+      [2021, 149.3],
+    ]
+  ),
+  result('Port Adelaide', -180.4, [['2019 pick 12 (Essendon)', 128.6]], [[null, -35.4]]),
+]);
+
+const adelaide = story('ade-22', 2022, [
+  result('Brisbane Lions', -35.1, [['2023 round 4 (Fremantle)', 0]], [[null, 0]]),
+  result(
+    'Adelaide',
+    158.8,
+    [
+      ['2023 round 2 (North Melbourne)', 99],
+      ['2022 pick 59 (North Melbourne)', 24.7],
+      ['2022 pick 56 (Collingwood)', 35.1],
+    ],
+    [[null, 22.7]]
+  ),
+  result('North Melbourne', -123.8, [['2022 pick 23 (Adelaide)', 0]], [[null, 0]]),
+]);
+
+describe('the deck of the biggest wins', () => {
+  const [stk, ade] = winsDeckCards(biggestWins([stKilda, adelaide], 6));
+
+  it('names the trade, the winner and its result', () => {
+    expect(stk).toMatchObject({
+      clubName: 'St Kilda',
+      net: '+180.4',
+      year: 2019,
+      heading: '2019 trade with Port Adelaide',
+      href: expect.stringMatching(/^\/afl\/trades\//u),
+    });
+    expect(ade?.heading).toBe('2022 trade with Brisbane Lions and North Melbourne');
+  });
+
+  it('lists what came in, biggest first, sharing a row past three, then what went the other way', () => {
+    expect(stk?.rows).toEqual([
+      { label: '2019 pick 10 (Port Adelaide)', value: '+196.8', other: false },
+      { label: 'Dougal Howard', value: '+79.2', other: false },
+      { label: '2 more', value: '+33.0', other: false },
+      // What came in (309.0) less the net (180.4): exactly what Port Adelaide's assets earned.
+      { label: 'What Port Adelaide got', value: '−128.6', other: true },
+    ]);
+    // With more than one other club, the row is what the winner gave, not what they all got.
+    expect(ade?.rows.at(-1)).toEqual({ label: 'What Adelaide gave', value: '0.0', other: true });
+  });
+
+  it('draws the net at the trade and at each season end, read as words', () => {
+    expect(stk?.points).toEqual([
+      { mark: 'Trade', reading: 'At the trade', net: 35.4 },
+      { mark: "'20", reading: 'After 2020', net: 112.4 },
+      { mark: "'21", reading: 'After 2021', net: 149.3 },
+    ]);
+  });
+
+  it('draws the lines from the other club in to the winner, black clubs by their second colour', () => {
+    expect(stk?.fromColour).toBe(clubLineColour('Port Adelaide'));
+    expect(stk?.toColour).toBe(clubLineColour('St Kilda'));
+    expect(clubLineColour('St Kilda')).not.toBe('#000000');
+    expect(clubLineColour('Collingwood')).toBe('#000000');
+  });
+});
+
+describe('the trade list results the deck reads', () => {
+  const { stories } = createAflTradeStoryBundleSource(sampleTradeStoryBundle(), {
+    audience: 'public',
+  }).list();
+
+  it("give each received asset its value, and the club's net at the trade and each season end", () => {
+    for (const { results } of stories) {
+      for (const result of results ?? []) {
+        expect(result.receivedValues).toHaveLength(result.received.length);
+        expect(result.line[0]?.season).toBeNull();
+        const seasons = result.line.slice(1).map(({ season }) => season);
+        expect(seasons).toEqual([...seasons].sort());
+        if (seasons.length > 0 && !result.provisional)
+          expect(result.line.at(-1)?.net).toBeCloseTo(result.net, 6);
+      }
+    }
+  });
+
+  it('values both sides of a two-club trade alike: what one gave is what the other got', () => {
+    const settled = stories.filter(
+      ({ results }) =>
+        results?.length === 2 &&
+        results.every(
+          ({ provisional, receivedValues }) => !provisional && !receivedValues.includes(null)
+        )
+    );
+    expect(settled.length).toBeGreaterThan(0);
+    for (const { results } of settled) {
+      const [one, other] = results!;
+      const got = (result: AflTradeStoryListResult) =>
+        result.receivedValues.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+      expect(got(one!) - one!.net).toBeCloseTo(got(other!), 6);
+    }
+  });
+});

@@ -15,11 +15,11 @@ import {
   storyClubNames,
   tradeHash,
   tradeIdFromHash,
-  tradeName,
   tradeShortName,
   type AflTradePageAudience,
   type AflTradePageBidMatch,
 } from './tradePageModel';
+import { clubList } from './tradeTitle';
 
 /** Where an open trade shows: under the row that opened it, or under the trade list. */
 interface OpenTrade {
@@ -124,7 +124,7 @@ export function TradeLineage({
     return (
       <TradeButton
         label={label}
-        name={`${tradeName(trade.clubs)}, ${trade.year}`}
+        name={`${clubList(trade.clubs)}, ${trade.year}`}
         open={open?.tradeId === tradeId && open.anchor === anchor}
         controls={panelId(tradeId)}
         onToggle={() => toggle(tradeId, anchor, key)}

@@ -69,7 +69,7 @@ export function CameronStoryPage({ tradeHref }: { tradeHref: string | null }) {
           </div>
         </div>
         <CameronTimeline
-          hint="Pick a year, or scroll for the story ↓"
+          hint="Pick a year, or scroll for the story"
           onOpen={(chapter) => set(chapter, true)}
         />
       </header>

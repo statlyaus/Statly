@@ -4418,12 +4418,15 @@ code change. Top to bottom:
 - **Scarf timeline:** a sidebar with each club's net on this trade now (as of the model's season), the
   chain's trade and club counts and its biggest values; then the trade's highest-value players as
   club-coloured panels in the order they arrived, each trade, other clubs' deals and draft of the chain
-  pinned along it, and each club's net on this trade at the end. It is a static SVG drawn on the server, with the same facts listed for screen readers. Its
+  pinned along it, and each club's net on this trade at the end. It is a static SVG drawn on the server, with the same facts listed for screen readers. That list
+  names clubs in full where the picture abbreviates them, and keeps a surname of more than one word
+  whole ("van Rooyen"). Its
   events slot shows the story's sourced events, which are empty for now.
 - **This trade over time** (value-line method step 7): each club's line on this trade as a chart, at the
   trade, each draft and each season end, symmetric about zero so above the middle line is ahead. A
   point whose net leaves out a pending value is hollow. A readout above the chart is its legend: it
   rests on the latest checkpoint and follows the pointer, or the arrow keys on the chart's slider.
+  The slider's value text reads each point out, so the readout is not a live region as well.
   Every point is also in a values table. A two-club trade draws its two sides: cobalt for the club
   first by name, ink for the other, never by who leads. On a trade of three or four clubs each line
   is the club's guernsey colour, else its trim, else the page ink, whichever first reaches 3:1 on the
@@ -4436,13 +4439,17 @@ code change. Top to bottom:
   asset is starred, the at-trade net included, and the footer explains the star. An at-trade value not
   in yet gives the line's reason. A net that reads 0.0 is in neutral ink, and the headline is "Level so
   far" when the top two nets read the same to one decimal. The header names the checkpoint the values
-  were read at (the end of a season, or a draft or trade period of the last season).
+  were read at (the end of a season, or a draft or trade period of the last season). The value-now
+  column has no heading on screen, so screen readers hear each number with its name ("PAV at the
+  trade 61.9, PAV now 96.7", "net now +50.9").
 - **Matched bids:** a pick spent matching a bid is shown as a swap. Its card gives the AFL price, a
   points bar and table of the points and share of the price each spent pick covered, the pick's value
   (its value line: its share of the nominee's line), any leftover pick, and any deficit, which comes off
   the club's first-round pick in the next draft. Before the nominee's first season ends his value is
   read as projected from the bid slot, as an unplayed draftee's is. A 2026 spent pick is named by its
-  live slot and route ("Pick 13 (from Melbourne via Port Adelaide)"). The share is in the totals.
+  live slot and route ("Pick 13 (from Melbourne via Port Adelaide)"). A draft board's label shows the
+  site's club abbreviation and is read with the club's name ("R3 (GC) - Pick 42" is read "Round 3 (Gold
+  Coast), pick 42"). The share is in the totals, to one decimal like every other value.
 - **Players:** what each club ended up with, then the ones that got away, each with a still-at-club
   marker.
 - **Lineage:** each asset of the trade followed through every later trade to what it became, with a
@@ -4503,7 +4510,14 @@ Putting fantasy back in the public navigation is an owner decision at fantasy go
 
 **Pages.** `/afl` (redirects to `/afl/trades` while the trades are its only section), `/afl/trades` (every trade by year and club, with one open beside the list),
 `/afl/trades/<trade>`,
-`/afl/trades/clubs/<club>`, `/afl/trades/method` and `/afl/trades/general-managers`. The trade and club pages are the private pages'
+`/afl/trades/clubs/<club>`, `/afl/trades/method` and `/afl/trades/general-managers`. A club page's
+address is the club's display name as an address word (lower case, every run of other characters
+one hyphen: `richmond`, `western-bulldogs`, `gws`), the same word as the list's `?club=` filter. The
+page finds the club through the list and answers not found for a word two clubs share. The first
+addresses used the bundle's club id (`/afl/trades/clubs/club%3A03f9…`); those still work and move
+with a 308 to the club's word. The redirect comes from the page, not a static rule, because the ids
+live in the bundle, not the build; it carries the same CDN cache header as the page. The private
+reader keeps the club id. The trade and club pages are the private pages'
 components: the bundle source marks its models `audience: public`, which swaps the private notice for
 the public one, points every link at `/afl/trades`, and drops the component's own `<main>` (the public
 layout has one). While the reader is unavailable every page says so; an unknown trade or club is not
@@ -4560,7 +4574,9 @@ shows alone with a link back to the list. Every list link has `prefetch={false}`
 **Home page and stories.** While the reader is available the home page (`components/aflTradesHome/`)
 is the trade pages' front page: the owner's "Every October, footy goes to market" collage, the Jeremy
 Cameron year band, the trade ladder (every club's combined net, W–L so far and Win %, for the trade
-years picked on its strip in the browser, sortable by column), the next biggest wins as a ranked scoreboard, and a chart of each season's
+years picked on its strip in the browser, sortable by column), the biggest wins as a deck of cards that
+magnifies under the pointer like the macOS Dock (each card draws the winner's net PAV at the trade and at every
+season end since, from the list's `line`, and lists what came in by `receivedValues`), and a chart of each season's
 biggest win (a year with no season played since draws its biggest projected win dashed), all from the
 same reader's list. `/afl/stories/jeremy-cameron` (`components/aflStories/`) is a
 hand-written story, not bundle data: its facts are in `cameronChapters.tsx` with the sources named at
@@ -4595,7 +4611,9 @@ map at the foot of the page.
 
 Its key (`TradeTreeKey.tsx`, owner, 2026-11-28) is a row of icon buttons, one per kind of mark the
 trade draws. Hovering with a mouse or focusing one previews it and a press pins it: its meaning shows
-under the row and its marks light up. Every bar, branch and trade ring carries a `data-key`, and a
+under the row and its marks light up. The chart is hidden from screen readers, so a highlight means
+nothing to them: each button is read with its meaning, with no pressed state, and the line under the
+row is hidden from them. Every bar, branch and trade ring carries a `data-key`, and a
 sun copy of each sits in the chart's `tt-halo` layer, shown by the stylesheet for the kind in use, so
 the chart stays server-rendered. A two-club trade's full tree also gets the margin rail
 (`TradeTreeRail.tsx`, `marginMotion.ts`): the upper club's `nets.tradeAlone` line, the same net the

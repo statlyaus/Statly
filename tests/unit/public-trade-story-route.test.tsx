@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { clubSlug } from '@/components/aflTradeStory/tradesListQuery';
 import { createAflTradeStoryBundleSource } from '@/server/aflTradeIntelligence/development/tradeStoryBundle';
 
 import { sampleTradeStoryBundle } from '../fixtures/aflTradeStorySampleBundle';
@@ -38,14 +39,23 @@ const redirectMock = vi.hoisted(() =>
     throw new Error(`NEXT_REDIRECT ${href}`);
   })
 );
-vi.mock('next/navigation', () => ({ notFound: notFoundMock, redirect: redirectMock }));
+const permanentRedirectMock = vi.hoisted(() =>
+  vi.fn((href: string) => {
+    throw new Error(`NEXT_PERMANENT_REDIRECT ${href}`);
+  })
+);
+vi.mock('next/navigation', () => ({
+  notFound: notFoundMock,
+  redirect: redirectMock,
+  permanentRedirect: permanentRedirectMock,
+}));
 
 import PublicTradeStoryPage, {
   generateMetadata as storyMetadata,
 } from '../../src/app/(public)/afl/trades/[tradeId]/page';
 import PublicClubChainsPage, {
   generateMetadata as clubMetadata,
-} from '../../src/app/(public)/afl/trades/clubs/[clubId]/page';
+} from '../../src/app/(public)/afl/trades/clubs/[clubSlug]/page';
 import TradeMethodPage from '../../src/app/(public)/afl/trades/method/page';
 import PublicTradesPage from '../../src/app/(public)/afl/trades/page';
 import AflHubPage from '../../src/app/(public)/afl/page';
@@ -57,6 +67,14 @@ const first = list.stories[0]!;
 const available = <T,>(value: T) => ({ available: true as const, value });
 const UNAVAILABLE = { available: false as const };
 const params = <T,>(value: T) => ({ params: Promise.resolve(value) });
+/** The club pages read the list to find a club by its address word, then that club's chains. */
+const serveClubs = (stories = list) => {
+  listStoriesMock.mockResolvedValue(available(stories));
+  loadClubChainsMock.mockImplementation(async (clubId: string) =>
+    available(source.loadClub(clubId))
+  );
+};
+const firstClub = { id: first.clubIds[0]!, slug: clubSlug(first.clubNames[0]!) };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -167,6 +185,58 @@ describe('public trade pages', () => {
     expect(railLink('All years')).toHaveAttribute('href', `/afl/trades?year=all&club=${slug}`);
   });
 
+  it('says what the list shows and which trade is open, for screen readers', async () => {
+    listStoriesMock.mockResolvedValue(available(list));
+    const status = () => document.querySelector('[aria-live="polite"]');
+    const { unmount } = render(await listPage({ year: 'all' }));
+    const [top] = tradeLinksOnPage();
+    const open = list.stories.find(
+      ({ tradeId }) =>
+        tradeId === new URLSearchParams(top!.getAttribute('href')!.split('?')[1]).get('trade')
+    )!;
+    const lead = [...open.results!].sort((left, right) => right.net - left.net)[0]!;
+    expect(status()).toHaveTextContent(
+      `${list.stories.length} trades from every year, newest first. Showing ${lead.clubName} v`
+    );
+    expect(status()).toHaveTextContent(new RegExp(`, ${open.year}\\.$`, 'u'));
+    unmount();
+
+    const clubName = first.clubNames[0]!;
+    render(await listPage({ club: clubSlug(clubName), year: String(first.year), sort: 'biggest' }));
+    const count = tradeLinksOnPage().length;
+    expect(status()).toHaveTextContent(
+      `${count} ${clubName} trade${count === 1 ? '' : 's'} from ${first.year}, biggest result first. Showing ${clubName} v`
+    );
+  });
+
+  it('reads the heading before the filter rail, with a skip to the open trade', async () => {
+    listStoriesMock.mockResolvedValue(available(list));
+    render(await listPage({ year: 'all' }));
+    const heading = screen.getByRole('heading', { level: 1 });
+    const rail = screen.getByRole('navigation', { name: 'Filter the trades' });
+    expect(heading.compareDocumentPosition(rail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Skip to the selected trade' })).toHaveAttribute(
+      'href',
+      '#trade-preview'
+    );
+    expect(document.getElementById('trade-preview')).not.toBeNull();
+  });
+
+  it('spells out a result that is not all valued yet', async () => {
+    const provisional = {
+      ...list,
+      stories: list.stories.map((story) => ({
+        ...story,
+        results: story.results?.map((result) => ({ ...result, provisional: true })),
+      })),
+    };
+    listStoriesMock.mockResolvedValue(available(provisional));
+    render(await listPage({ year: 'all' }));
+    const [top] = tradeLinksOnPage();
+    expect(top).toHaveTextContent('part not valued yet');
+    expect(within(top!).getByText('*')).toHaveAttribute('aria-hidden', 'true');
+  });
+
   it('shows one trade without private wording or private links', async () => {
     loadStoryMock.mockResolvedValue(available(source.load(first.tradeId)));
     render(await PublicTradeStoryPage(params({ tradeId: encodeURIComponent(first.tradeId) })));
@@ -207,10 +277,34 @@ describe('public trade pages', () => {
   });
 
   it('shows a club’s chains with public links', async () => {
-    loadClubChainsMock.mockResolvedValue(available(source.loadClub(first.clubIds[0]!)));
-    render(await PublicClubChainsPage(params({ clubId: encodeURIComponent(first.clubIds[0]!) })));
+    serveClubs();
+    render(await PublicClubChainsPage(params({ clubSlug: firstClub.slug })));
+    expect(loadClubChainsMock).toHaveBeenCalledWith(firstClub.id);
     expect(document.body.innerHTML).not.toMatch(/\/dev\/afl-trade-stories|Private page/u);
     expect(document.querySelector('main')).toBeNull();
+  });
+
+  it('moves a club page’s old id address to its name for good', async () => {
+    serveClubs();
+    await expect(
+      PublicClubChainsPage(params({ clubSlug: encodeURIComponent(firstClub.id) }))
+    ).rejects.toThrow(`NEXT_PERMANENT_REDIRECT /afl/trades/clubs/${firstClub.slug}`);
+    expect(notFoundMock).not.toHaveBeenCalled();
+  });
+
+  it('finds no club by an address word two clubs share, or one no club has', async () => {
+    serveClubs({
+      ...list,
+      stories: [{ ...first, clubNames: ['Geelong', 'Geelong'], clubIds: ['club:a', 'club:b'] }],
+    });
+    await expect(PublicClubChainsPage(params({ clubSlug: 'geelong' }))).rejects.toThrow(
+      'NEXT_NOT_FOUND'
+    );
+    serveClubs();
+    await expect(PublicClubChainsPage(params({ clubSlug: 'richmond-tigers' }))).rejects.toThrow(
+      'NEXT_NOT_FOUND'
+    );
+    expect(permanentRedirectMock).not.toHaveBeenCalled();
   });
 
   it('says unavailable on every page while no approved bundle is served', async () => {
@@ -220,7 +314,7 @@ describe('public trade pages', () => {
     for (const page of [
       await PublicTradesPage({ searchParams: Promise.resolve({}) }),
       await PublicTradeStoryPage(params({ tradeId: 'x' })),
-      await PublicClubChainsPage(params({ clubId: 'x' })),
+      await PublicClubChainsPage(params({ clubSlug: 'x' })),
     ]) {
       const { unmount } = render(page);
       expect(
@@ -235,11 +329,11 @@ describe('public trade pages', () => {
 
   it('answers not found for an unknown or malformed trade or club', async () => {
     loadStoryMock.mockResolvedValue(available(null));
-    loadClubChainsMock.mockResolvedValue(available(null));
+    serveClubs();
     await expect(PublicTradeStoryPage(params({ tradeId: 'unknown' }))).rejects.toThrow(
       'NEXT_NOT_FOUND'
     );
-    await expect(PublicClubChainsPage(params({ clubId: 'unknown' }))).rejects.toThrow(
+    await expect(PublicClubChainsPage(params({ clubSlug: 'unknown' }))).rejects.toThrow(
       'NEXT_NOT_FOUND'
     );
     await expect(PublicTradeStoryPage(params({ tradeId: '%E0%A4%A' }))).rejects.toThrow(
@@ -256,8 +350,8 @@ describe('public trade pages', () => {
     const story = await storyMetadata(params({ tradeId: first.tradeId }));
     expect(story.title).toContain(String(first.year));
     expect(story.robots).toBeUndefined();
-    loadClubChainsMock.mockResolvedValue(available(source.loadClub(first.clubIds[0]!)));
-    expect((await clubMetadata(params({ clubId: first.clubIds[0]! }))).title).toContain(
+    serveClubs();
+    expect((await clubMetadata(params({ clubSlug: firstClub.slug }))).title).toContain(
       'trade chains'
     );
     loadStoryMock.mockResolvedValue(UNAVAILABLE);
@@ -304,10 +398,11 @@ describe('public trade pages', () => {
     expect(rows).toHaveLength(clubs.size);
     for (const row of rows)
       expect(row.getAttribute('href')).toMatch(/^\/afl\/trades\?year=all&club=[a-z0-9-]+$/u);
-    // The biggest wins are a ranked scoreboard, each row opening its trade.
-    const wins = screen.getByRole('heading', { name: 'The next biggest wins' }).closest('section')!;
-    for (const row of wins.querySelectorAll('ol > li > a'))
-      expect(row.getAttribute('href')).toMatch(/^\/afl\/trades\//u);
+    // The biggest wins are a deck of cards, each opening its trade.
+    const wins = screen.getByRole('heading', { name: 'The biggest wins' }).closest('section')!;
+    const opens = within(wins as HTMLElement).getAllByRole('link', { name: /Open the trade/u });
+    expect(opens.length).toBeGreaterThan(0);
+    for (const open of opens) expect(open.getAttribute('href')).toMatch(/^\/afl\/trades\//u);
     // The season chart has one bar per trade year, oldest first.
     const seasons = screen.getByRole('heading', { name: 'Season by season' }).closest('section')!;
     const years = [...new Set(list.stories.map(({ year }) => year))].sort((a, b) => a - b);

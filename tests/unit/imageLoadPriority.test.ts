@@ -12,7 +12,7 @@ function read(path: string) {
 // inline SVG (`StatlyWordmark`), so no logo image competes for loading there.
 const wordmarkPages = [
   'src/components/navigation/MainNavigation.tsx',
-  'src/app/(public)/layout.tsx',
+  'src/components/navigation/PublicSiteShell.tsx',
   'src/app/(auth)/login/page.tsx',
   'src/app/(auth)/register/page.tsx',
 ];

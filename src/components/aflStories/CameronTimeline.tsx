@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, useId, type ReactNode } from 'react';
 
 import { Sketch } from './collageParts';
 
@@ -6,35 +6,52 @@ import { Sketch } from './collageParts';
  * The Jeremy Cameron story as one band read left to right (owner's design, 2026-11-16): orange while
  * he was a Giant, navy hoops once he was a Cat, the change at the 2020 trade. Each year has a sketch
  * on one side of the band and its chapter on the other; picking a year goes to that chapter.
+ *
+ * A screen reader hears each stop by its name and when it happened ("Premiers, 24 September 2022"),
+ * then the stop's words as the link's description. The chapter tag, the year on the band and the
+ * "Read" arrow are only for the eye: two stops share chapter 2, and "24.09" reads as a decimal.
  */
 
 interface Stop {
+  /** The year on the band. */
   readonly year: string;
+  /** The same moment as a screen reader should say it. */
+  readonly spoken: string;
   readonly boxed?: boolean;
   /** Which chapter (1 to 6) the stop opens. */
   readonly chapter: number;
   readonly label: string;
   readonly name: string;
-  readonly words: string;
+  readonly words: ReactNode;
   /** Where the words sit; the sketch takes the other side. */
   readonly wordsSide: 'top' | 'bottom';
   readonly sketch: string;
   readonly sketchWidth: string;
 }
 
+/** Shows "~" but says "about": a screen reader would read out the tilde. */
+const about = (
+  <>
+    <span aria-hidden="true">~</span>
+    <span className="sr-only">about </span>
+  </>
+);
+
 const STOPS: readonly Stop[] = [
   {
     year: '2010',
+    spoken: '2010',
     chapter: 1,
     label: 'Ch. 1',
     name: 'Dartmoor',
-    words: 'Town of ~150. Signed by GWS at 17.',
+    words: <>Town of {about}150. Signed by GWS at 17.</>,
     wordsSide: 'bottom',
     sketch: 'country-ground',
     sketchWidth: '112%',
   },
   {
     year: '2012',
+    spoken: '2012',
     chapter: 2,
     label: 'Ch. 2',
     name: 'Giants orange',
@@ -45,6 +62,7 @@ const STOPS: readonly Stop[] = [
   },
   {
     year: '2019',
+    spoken: '2019',
     chapter: 2,
     label: 'Ch. 2',
     name: 'Coleman Medal',
@@ -55,6 +73,7 @@ const STOPS: readonly Stop[] = [
   },
   {
     year: '2020',
+    spoken: '2020',
     boxed: true,
     chapter: 3,
     label: 'Ch. 3: the break',
@@ -66,6 +85,7 @@ const STOPS: readonly Stop[] = [
   },
   {
     year: '2021',
+    spoken: '2021',
     chapter: 4,
     label: 'Ch. 4',
     name: 'New stripes',
@@ -76,6 +96,7 @@ const STOPS: readonly Stop[] = [
   },
   {
     year: '2022',
+    spoken: '2022',
     chapter: 5,
     label: 'Ch. 5',
     name: 'Best & fairest',
@@ -86,6 +107,7 @@ const STOPS: readonly Stop[] = [
   },
   {
     year: '24.09',
+    spoken: '24 September 2022',
     boxed: true,
     chapter: 6,
     label: 'Ch. 6',
@@ -107,10 +129,12 @@ export function CameronTimeline({
   hint: string;
   onOpen?: (chapter: number) => void;
 }) {
+  const id = useId();
   return (
     <nav aria-label="The story, year by year">
       <p className="sc-hand" style={{ fontSize: '2rem', color: 'var(--sc-red)' }}>
         {hint}
+        <span aria-hidden="true"> ↓</span>
       </p>
       <div className="sc-line-scroll">
         <div className="sc-line">
@@ -127,19 +151,26 @@ export function CameronTimeline({
           {STOPS.map((stop, index) => {
             const column = index + 1;
             const artSide = stop.wordsSide === 'top' ? 'bottom' : 'top';
+            const wordsId = `${id}-words-${index}`;
             return (
               <Fragment key={stop.year}>
                 <a
                   href={`${base}#ch${stop.chapter}`}
                   className={`sc-line-slot sc-line-slot-${stop.wordsSide}`}
                   style={{ gridColumn: column }}
+                  aria-label={`${stop.name}, ${stop.spoken}`}
+                  aria-describedby={wordsId}
                   onClick={onOpen ? () => onOpen(stop.chapter - 1) : undefined}
                 >
-                  <span className="sc-line-chapter">{stop.label}</span>
+                  <span aria-hidden="true" className="sc-line-chapter">
+                    {stop.label}
+                  </span>
                   <b className="sc-label sc-line-name">{stop.name}</b>
-                  <span className="sc-line-words">{stop.words}</span>
-                  <span className="sc-label sc-line-read">
-                    Read →<span className="sr-only"> the {stop.year} chapter</span>
+                  <span id={wordsId} className="sc-line-words">
+                    {stop.words}
+                  </span>
+                  <span aria-hidden="true" className="sc-label sc-line-read">
+                    Read →
                   </span>
                 </a>
                 <b
@@ -155,6 +186,7 @@ export function CameronTimeline({
                   style={{ gridColumn: column }}
                 >
                   <Sketch
+                    lazy
                     name={stop.sketch}
                     style={{ position: 'static', width: stop.sketchWidth }}
                   />

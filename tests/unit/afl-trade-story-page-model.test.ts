@@ -3,7 +3,13 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { clampLines, wrapText } from '@/components/aflTradeStory/scarfTimeline';
+import {
+  clampLines,
+  scarfPanelTitle,
+  surname,
+  wrapText,
+} from '@/components/aflTradeStory/scarfTimeline';
+import { clubList } from '@/components/aflTradeStory/tradeTitle';
 import type { AflTradePageBidShare } from '@/components/aflTradeStory/tradePageModel';
 import {
   clubSquare,
@@ -14,6 +20,7 @@ import {
   inkOn,
   nameList,
   ordinal,
+  pickLabelText,
   shareSubject,
   tradeHash,
   tradeIdFromHash,
@@ -146,6 +153,58 @@ describe('trade page model helpers', () => {
     ]);
     expect(clampLines(['one', 'two,', 'three'], 2)).toEqual(['one', 'two…']);
     expect(clampLines(['one'], 2)).toEqual(['one']);
+  });
+
+  it('keeps a surname that has more than one word whole', () => {
+    expect(surname('Jacob van Rooyen')).toBe('van Rooyen');
+    expect(surname('Archie Van Dyk')).toBe('Van Dyk');
+    expect(surname('Callum Ah Chee')).toBe('Ah Chee');
+    expect(surname('Jeremy Cameron')).toBe('Cameron');
+    expect(surname('Cameron')).toBe('Cameron');
+    const player = {
+      key: 'k',
+      name: 'Jacob van Rooyen',
+      clubName: 'Melbourne',
+      value: 96.7,
+      gotAway: false,
+      arrivalYear: 2021,
+    };
+    expect(scarfPanelTitle(player)).toBe('VAN ROOYEN');
+  });
+
+  it('reads a trade’s clubs in words, not with the swap mark', () => {
+    expect(clubList([{ clubName: 'Richmond' }, { clubName: 'Geelong' }])).toBe(
+      'Richmond and Geelong'
+    );
+    expect(
+      clubList(
+        ['Western Bulldogs', 'Adelaide', 'Melbourne', 'St Kilda'].map((clubName) => ({ clubName }))
+      )
+    ).toBe('Western Bulldogs, Adelaide, Melbourne and St Kilda');
+  });
+
+  it('shows a board pick label with the site’s abbreviation and reads it with the club’s name', () => {
+    expect(pickLabelText('R3 (GCS) - Pick 42')).toEqual({
+      shown: 'R3 (GC) - Pick 42',
+      spoken: 'Round 3 (Gold Coast), pick 42',
+    });
+    expect(pickLabelText('R2 (RCH) - Pick 38')).toEqual({
+      shown: 'R2 (RIC) - Pick 38',
+      spoken: 'Round 2 (Richmond), pick 38',
+    });
+    expect(pickLabelText('R2 (BRL)').spoken).toBe('Round 2 (Brisbane)');
+    // GWS is the club's own name on the site, so only the round and pick change.
+    expect(pickLabelText('R3 (GWS) - Pick 41')).toEqual({
+      shown: 'R3 (GWS) - Pick 41',
+      spoken: 'Round 3 (GWS), pick 41',
+    });
+    for (const code of ['ADE', 'NTH', 'PAD', 'WCE', 'STK', 'WBD'])
+      expect(pickLabelText(`R1 (${code}) - Pick 1`).spoken).not.toContain(code);
+    expect(pickLabelText('Pick 34')).toEqual({ shown: 'Pick 34', spoken: 'Pick 34' });
+    expect(pickLabelText('R1 (XYZ) - Pick 9')).toEqual({
+      shown: 'R1 (XYZ) - Pick 9',
+      spoken: 'R1 (XYZ) - Pick 9',
+    });
   });
 });
 

@@ -17,23 +17,27 @@ import {
   CameronTitle,
   STORY_COLLAGE_CLASS,
 } from '@/components/aflStories/CameronMasthead';
+import { focusOutline } from '@/components/ui/controlStyles';
 import { GeneralManagerBoard } from './GeneralManagerBoard';
 import { TradeLadder } from './TradeLadder';
 import { RecordBanner } from './RecordBanner';
 import { TradeMarketHero } from './TradeMarketHero';
+import { WinsDeck } from './WinsDeck';
+import { winsDeckCards } from './winsDeckModel';
 import { CameronTimeline } from '@/components/aflStories/CameronTimeline';
 import type { AflTradeStorySampleList } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
 
 /**
  * The home page while the trade pages are live (owner, 2026-11-16: "a home page that draws someone
  * in"). It opens on the owner's paper collage of one trade, the Jeremy Cameron story, which leads to
- * that story and, through the record strip under the hero, to the trade itself; then the trade ladder with years to pick, the biggest wins as a scoreboard and a chart of each
+ * that story and, through the record strip under the hero, to the trade itself; then the trade ladder with years to pick, the biggest wins as a deck of deal cards and a chart of each
  * season's biggest win. Real
  * numbers only, club colours only, original sketches, and no player or club imagery.
  */
 
-const focusRing =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
+// Whole-row links draw the dashed outline just inside their edge, as the trade ladder's rows do.
+const rowFocusOutline =
+  'focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-dashed focus-visible:outline-ring';
 const container = 'mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-10';
 const sectionTitle = 'font-display text-5xl font-extrabold leading-none sm:text-6xl';
 export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
@@ -93,7 +97,7 @@ export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
               </div>
             </div>
           </div>
-          <CameronTimeline base={CAMERON_STORY_PATH} hint="Pick a year to read that chapter ↓" />
+          <CameronTimeline base={CAMERON_STORY_PATH} hint="Pick a year to read that chapter" />
           <p className="flex flex-wrap gap-x-6 gap-y-1 text-lg">
             <Link href="/afl/trades" className="inline-flex min-h-11 items-center">
               See every trade
@@ -112,63 +116,23 @@ export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
           <section aria-labelledby="next-wins">
             <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2 border-b-4 border-foreground pb-3">
               <h2 id="next-wins" className={sectionTitle}>
-                The next biggest wins
+                The biggest wins
               </h2>
               <Link
                 href={tradesListHref({ year: null, club: null, sort: 'biggest' })}
-                className={`inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 ${focusRing}`}
+                className={`inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 ${focusOutline}`}
               >
-                Every trade, biggest result first
+                Every trade
               </Link>
             </div>
-            {/* A scoreboard (owner, 2026-11-27): rank, club over result, then what the club got. */}
-            <ol className="mt-2">
-              {nextWins.map((win, index) => {
-                const others = (win.story.results ?? []).filter(
-                  (result) => result.clubName !== win.clubName
-                );
-                return (
-                  <li key={win.story.tradeId} className="border-b border-border">
-                    <Link
-                      href={tradeStoryHref(win.story.tradeId, 'public')}
-                      className={`grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 py-5 transition hover:bg-muted sm:grid-cols-[7rem_minmax(0,1fr)_minmax(0,1.4fr)] sm:gap-x-6 ${focusRing}`}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={`row-span-2 self-start font-display text-7xl font-extrabold leading-[0.8] tabular-nums sm:row-span-1 sm:self-center sm:text-8xl ${
-                          index === 0
-                            ? 'text-primary'
-                            : // Ink outline, hollow: the colour stays ink so the stroke reads.
-                              'text-foreground [-webkit-text-fill-color:transparent] [-webkit-text-stroke:2px_currentColor]'
-                        }`}
-                      >
-                        {index + 1}
-                      </span>
-                      <span className="flex flex-col gap-2">
-                        <span className="flex items-center gap-2.5">
-                          <ClubBadge clubName={win.clubName} named />
-                          <span className="font-display text-2xl font-bold leading-none">
-                            {win.clubName}
-                          </span>
-                        </span>
-                        <b className="font-display text-5xl font-extrabold leading-none tabular-nums text-foreground sm:text-6xl">
-                          {formatSigned(win.net)}
-                        </b>
-                      </span>
-                      <span className="col-start-2 text-base leading-relaxed sm:col-start-3">
-                        <span className="block text-sm text-muted-foreground">
-                          {win.story.year} · over{' '}
-                          {others
-                            .map((other) => `${other.clubName} ${formatSigned(other.net)}`)
-                            .join(', ')}
-                        </span>
-                        got {win.received.join(', ')}
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ol>
+            <p className="mt-4 max-w-[60ch] text-lg leading-relaxed text-muted-foreground">
+              These trades paid off most for one club. Each band starts at the trade, then widens or
+              narrows with that club&apos;s net PAV at the end of every season.{' '}
+              <span className="max-md:hidden">Point at a season to read it.</span>
+            </p>
+            {/* The deal deck (owner, 2026-12-02, canvas "E. Trade motion"): it magnifies like the
+                Dock, and each card draws its deal as fine lines in the two clubs' colours. */}
+            <WinsDeck cards={winsDeckCards(nextWins)} />
           </section>
         ) : null}
 
@@ -188,7 +152,7 @@ export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
                   <Link
                     href={tradesListHref({ year, club: null, sort: 'newest' })}
                     style={{ '--share': share } as CSSProperties}
-                    className={`grid h-full grid-cols-[5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 transition hover:bg-muted sm:flex sm:flex-col sm:justify-end sm:gap-0 ${focusRing}`}
+                    className={`grid h-full grid-cols-[5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 transition hover:bg-muted sm:flex sm:flex-col sm:justify-end sm:gap-0 ${rowFocusOutline}`}
                   >
                     <span className="col-start-1 row-span-2 row-start-1 sm:order-last sm:w-full sm:border-t-4 sm:border-foreground sm:px-1.5 sm:pt-2.5">
                       <span className="block font-display text-3xl font-extrabold leading-none tabular-nums">

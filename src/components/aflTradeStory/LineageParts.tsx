@@ -80,11 +80,11 @@ export function Outcome({
               href={`#${bidShareAnchor(asset.assetId)}`}
               className="text-primary underline underline-offset-2"
             >
-              Share of {shareSubject(outcome.playerName, share)}: {formatPav(value, 2)}
+              Share of {shareSubject(outcome.playerName, share)}: {formatPav(value)}
             </a>
           ) : (
             <span>
-              Share of {outcome.playerName}: {formatPav(value, 2)}
+              Share of {outcome.playerName}: {formatPav(value)}
             </span>
           )
         ) : (
