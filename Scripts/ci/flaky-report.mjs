@@ -35,7 +35,8 @@ export function failedTests(log) {
 
 /**
  * Count flakes. `failures` holds one entry per failed job in an attempt that a later attempt of the
- * same run fixed: `{ job, step, tests, branch }`. A test counts once per run.
+ * same run fixed: `{ run, job, step, tests, branch }`. A key counts once per run, however many
+ * attempts or jobs it failed in.
  */
 export function tally(failures, quarantined = new Set()) {
   const counts = new Map();
@@ -47,16 +48,20 @@ export function tally(failures, quarantined = new Set()) {
       const entry = counts.get(key) ?? {
         key,
         test: failure.tests.length > 0,
-        runs: 0,
+        runIds: new Set(),
         branches: new Set(),
       };
-      entry.runs += 1;
+      entry.runIds.add(failure.run);
       entry.branches.add(failure.branch);
       counts.set(key, entry);
     }
   }
   return [...counts.values()]
-    .map((entry) => ({ ...entry, quarantined: quarantined.has(entry.key) }))
+    .map(({ runIds, ...entry }) => ({
+      ...entry,
+      runs: runIds.size,
+      quarantined: quarantined.has(entry.key),
+    }))
     .sort((a, b) => b.runs - a.runs || a.key.localeCompare(b.key));
 }
 
@@ -80,7 +85,7 @@ export function toMarkdown(rows, { days, runs, since }) {
         : '';
     const branches = [...row.branches].slice(0, 3).join(', ');
     lines.push(
-      `| ${row.runs} | \`${row.key}\` | ${row.test ? 'test' : 'job step'} | ${branches} | ${note} |`
+      `| ${row.runs} | \`${row.key.replaceAll('|', '\\|')}\` | ${row.test ? 'test' : 'job step'} | ${branches} | ${note} |`
     );
   }
   lines.push(
@@ -102,7 +107,7 @@ function collect(repo, since) {
       'api',
       '--paginate',
       '--slurp',
-      `repos/${repo}/actions/workflows/ci.yml/runs?created=>=${since}&per_page=100`,
+      `repos/${repo}/actions/workflows/ci.yml/runs?created=>=${since}&status=success&per_page=100`,
     ])
   )
     .flatMap((page) => page.workflow_runs)
@@ -122,7 +127,13 @@ function collect(repo, since) {
         } catch {
           // Logs expire after the retention period; the job and step still count.
         }
-        failures.push({ job: job.name, step, tests: failedTests(log), branch: run.head_branch });
+        failures.push({
+          run: run.id,
+          job: job.name,
+          step,
+          tests: failedTests(log),
+          branch: run.head_branch,
+        });
       }
     }
   }
