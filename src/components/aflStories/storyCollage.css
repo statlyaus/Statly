@@ -706,8 +706,8 @@
     mask-image: linear-gradient(
       to right,
       transparent,
-      #000 var(--sc-line-fade-left),
-      #000 calc(100% - var(--sc-line-fade-right)),
+      black var(--sc-line-fade-left),
+      black calc(100% - var(--sc-line-fade-right)),
       transparent
     );
   }
