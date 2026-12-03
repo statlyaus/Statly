@@ -19,10 +19,11 @@ Statly-owned.
 - Before touching the branch, check with `list_sessions` and `get_status` for a live or bound
   session that owns it; if one does, leave the branch to that session and tell the user. One
   session per branch.
-- This repository never rebases or force-pushes a pushed branch and never amends a committed one.
-  A branch with no conflicts and at most 20 commits behind updates in place by a merge, as
-  `pr-findings` says for BEHIND. One that conflicts with `main` or is more than 20 commits behind
-  is rebuilt: a new branch from `origin/main`, carrying only the commits not already on `main`.
+- This repository never rebases or force-pushes a pushed branch and never amends a committed one. A
+  branch with no conflicts and at most 20 commits behind updates in place by a merge, as
+  `pr-findings` says for a branch that needs `main`. One that conflicts with `main` or is more than
+  20 commits behind is rebuilt: a new branch from `origin/main`, carrying only the commits not
+  already on `main`.
 - Never build on an `archive/*`, `local/*`, `backup/*` or `rescue/*` branch. Never carry commits
   from `local/*`, `backup/*` or `rescue/*` without asking the user first: most are local because
   they commit `.env.production`, `prisma/dev.db` or a live password, the repository is public, and
@@ -81,7 +82,7 @@ For a `MODERNIZE` disposition:
 1. Check out the pull request's branch in a clean worktree at the recorded head. If the branch is
    checked out elsewhere, use a detached worktree there and push with `git push origin HEAD:<branch>`.
 2. No conflicts and at most 20 commits behind: update in place by a merge, as `pr-findings` says
-   for BEHIND, so the local head is the pushed head.
+   for a branch that needs `main`, so the local head is the pushed head.
 3. Conflicting with `main` or more than 20 commits behind: check each commit's files as the
    guardrails say, then rebuild on a new branch from `origin/main` with `git cherry origin/main <branch> | awk '$1=="+"{print $2}' | xargs git cherry-pick`, which skips merge commits and patches already on `main`.
    Resolve conflicts with `resolving-merge-conflicts`, according to the pull request's intent and
