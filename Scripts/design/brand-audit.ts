@@ -13,13 +13,15 @@ function parseArgs(argv: string[]) {
   let target = '';
   let widths = [1280, 390];
   const exclusions: string[] = [];
+  let bad = false;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--widths') widths = (argv[++i] ?? '').split(',').map(Number);
     else if (arg === '--exclude') exclusions.push(argv[++i] ?? '');
-    else if (!target) target = arg;
+    else if (!target && !arg.startsWith('-')) target = arg;
+    else bad = true;
   }
-  if (!target || widths.some((w) => !Number.isInteger(w) || w < 200)) {
+  if (bad || !target || widths.some((w) => !Number.isInteger(w) || w < 200)) {
     console.error(
       'Usage: npm run brand:audit -- <url | html file> [--widths 1280,390] [--exclude <selector>]...'
     );
@@ -44,6 +46,11 @@ async function main() {
       const response = await page.goto(url, { waitUntil: 'networkidle' });
       if (response && !response.ok()) {
         console.error(`${url} answered ${response.status()}.`);
+        process.exit(2);
+      }
+      // The rules walk `main *`, so a page without one would pass with nothing checked.
+      if ((await page.locator('main').count()) === 0) {
+        console.error(`${url} has no <main> element: nothing to audit. Wrap the mockup in <main>.`);
         process.exit(2);
       }
       await page.evaluate(() => document.fonts.ready);
