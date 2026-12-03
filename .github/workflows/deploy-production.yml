@@ -34,6 +34,8 @@ jobs:
         run: |
           # Next.js tags its asset URLs with the deployment id (?dpl=...), which changes on every deploy.
           dpl=$(curl --fail --silent --show-error "$SITE/" | grep -oE 'dpl=[A-Za-z0-9]+' | head -1 || true)
+          # A site that is down must still be deployable: warn, and the wait below falls back to time.
+          [ -n "$dpl" ] || echo "::warning::Could not read the live deployment id from $SITE/."
           echo "Live now: ${dpl:-unknown}"
           echo "dpl=$dpl" >> "$GITHUB_OUTPUT"
 
@@ -55,7 +57,9 @@ jobs:
           for i in $(seq 1 50); do
             sleep 30
             # No cache-busting query: each distinct query is a fresh render, and renders cost credits.
-            now=$(curl --silent "$SITE/" | grep -oE 'dpl=[A-Za-z0-9]+' | head -1 || true)
+            now=$(curl --silent --max-time 30 "$SITE/" | grep -oE 'dpl=[A-Za-z0-9]+' | head -1 || true)
+            # With no id to compare against, a build takes minutes: do not take the old site for the new.
+            if [ -z "$BEFORE" ] && [ "$i" -lt 8 ]; then continue; fi
             if [ -n "$now" ] && [ "$now" != "$BEFORE" ]; then
               echo "Live after about $((i / 2)) minutes: $now"
               exit 0
@@ -68,7 +72,7 @@ jobs:
         run: |
           failed=0
           for path in / /afl/trades /afl/trades/method /afl/trades/general-managers /draft/trades; do
-            code=$(curl --silent --output page.html --write-out '%{http_code}' "$SITE$path")
+            code=$(curl --silent --retry 2 --max-time 60 --output page.html --write-out '%{http_code}' "$SITE$path" || true)
             if [ "$code" = 200 ] && grep -q '<main' page.html; then
               echo "ok   $code $path"
             else
