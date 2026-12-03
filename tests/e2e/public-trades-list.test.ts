@@ -131,3 +131,40 @@ test.describe('trade list on a phone', () => {
     await expect(page.locator('#trade-preview-title')).not.toBeFocused();
   });
 });
+
+test.describe('trade list filters on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('applies a year as soon as it is chosen, with no button to press', async ({ page }) => {
+    await page.goto('/afl/trades?year=all');
+    const filters = page.getByRole('form', { name: 'Filter the trades' });
+    await expect(filters.getByRole('button', { name: 'Show trades' })).toHaveCount(0);
+    const year = filters.getByRole('combobox', { name: 'Year' });
+    const choice = await year.locator('option').nth(1).getAttribute('value');
+    expect(choice, 'the sample bundle has a trade year').toMatch(/^\d{4}$/u);
+    await year.focus();
+    await year.selectOption(choice!);
+    await expect(page).toHaveURL(new RegExp(`year=${choice}`, 'u'));
+    await expect(page.locator('.afl-trade-story > p[aria-live="polite"]')).toContainText(
+      `from ${choice}`
+    );
+    await expect(year).toBeFocused();
+  });
+});
+
+test.describe('trade list filters on a phone with JavaScript off', () => {
+  test.use({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+
+  test('keeps the button that applies the filters', async ({ page }) => {
+    await page.goto('/afl/trades?year=all');
+    const filters = page.getByRole('form', { name: 'Filter the trades' });
+    const year = filters.getByRole('combobox', { name: 'Year' });
+    const choice = await year.locator('option').nth(1).getAttribute('value');
+    await year.selectOption(choice!);
+    await filters.getByRole('button', { name: 'Show trades' }).click();
+    await expect(page).toHaveURL(new RegExp(`year=${choice}`, 'u'));
+    await expect(page.locator('.afl-trade-story > p[aria-live="polite"]')).toContainText(
+      `from ${choice}`
+    );
+  });
+});
