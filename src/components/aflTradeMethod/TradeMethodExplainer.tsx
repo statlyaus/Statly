@@ -171,7 +171,8 @@ function Progress({ step, onPick }: { step: number; onPick: (n: number) => void 
 
 /** Layout classes by mode; each string is literal so Tailwind sees it. */
 // Footer buttons keep their label on one line; on phones they trade side padding for that room.
-const footerButton = 'shrink-0 whitespace-nowrap max-sm:px-3';
+// Linux fonts run wider than macOS ones, so "Start again" plus "Step 18 of 18" needs this slack at 320px.
+const footerButton = 'shrink-0 whitespace-nowrap max-sm:px-2.5';
 
 const LAYOUT = {
   unmeasured: {
@@ -287,7 +288,7 @@ export function TradeMethodExplainer() {
           </div>
 
           <div
-            className={`flex shrink-0 items-center justify-between gap-2 border-t-2 border-foreground bg-card px-3 py-3 sm:gap-4 sm:px-5 md:px-8 ${layout.footer}`}
+            className={`flex shrink-0 items-center justify-between gap-1.5 border-t-2 border-foreground bg-card px-2 py-3 sm:gap-4 sm:px-5 md:px-8 ${layout.footer}`}
           >
             <button
               type="button"
