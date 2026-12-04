@@ -7,7 +7,7 @@ import './marketHero.css';
  * caption them (2026-11-17). The art is decoration (owner, 2026-12-02), so screen readers skip it and
  * go straight to the heading and the words under it. On load the leaper climbs into the mark and the
  * traders pump their slips (owner, 2026-11-18); with reduced motion everything stays still. The
- * record deal sits in a paper strip under the hero (`RecordBanner`), not in it (owner, 2026-11-18).
+ * record deal is a trade slip further down the page (`RecordBanner`), not in it (owner, 2026-11-18).
  *
  * Only the stadium loads eagerly. The other cut-outs are lazy, so React does not preload them ahead of
  * the stylesheet; on a phone they sit below the words, and on a desktop they load as soon as the page
