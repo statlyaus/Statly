@@ -4508,7 +4508,7 @@ page (`/`), header and footer are about AFL trades and the draft record only. No
 the fantasy app (`/login`, `/dashboard`, leagues); those routes still exist and are reached by address.
 Putting fantasy back in the public navigation is an owner decision at fantasy go-live.
 
-**Pages.** `/afl` (redirects to `/afl/trades` while the trades are its only section), `/afl/trades` (every trade by year and club, with one open beside the list),
+**Pages.** `/afl` (redirects to `/afl/trades` while the trades are its only section), `/afl/trades` (every trade by year and club, with one open beside the list; under 1024px the open trade replaces the list, keeps an h1 for screen readers and takes focus on its heading),
 `/afl/trades/<trade>`,
 `/afl/trades/clubs/<club>`, `/afl/trades/method` and `/afl/trades/general-managers`. A club page's
 address is the club's display name as an address word (lower case, every run of other characters
@@ -4610,10 +4610,11 @@ collage, before the club summary and the scarf (owner, 2026-11-22). The private 
 map at the foot of the page.
 
 Its key (`TradeTreeKey.tsx`, owner, 2026-11-28) is a row of icon buttons, one per kind of mark the
-trade draws. Hovering with a mouse or focusing one previews it and a press pins it: its meaning shows
-under the row and its marks light up. The chart is hidden from screen readers, so a highlight means
-nothing to them: each button is read with its meaning, with no pressed state, and the line under the
-row is hidden from them. Every bar, branch and trade ring carries a `data-key`, and a
+trade draws, each named in a word or two under its icon ("Receiving club", "Other club", "Left both
+clubs", "Still a pick", "Traded on"; UI audit, 2026-12-03). Hovering with a mouse or focusing one
+previews it and a press pins it: its meaning shows in full under the row and its marks light up. The
+chart is hidden from screen readers, so a highlight means nothing to them: each button is read by its
+name with its meaning, with no pressed state, and the line under the row is hidden from them. Every bar, branch and trade ring carries a `data-key`, and a
 sun copy of each sits in the chart's `tt-halo` layer, shown by the stylesheet for the kind in use, so
 the chart stays server-rendered. A two-club trade's full tree also gets the margin rail
 (`TradeTreeRail.tsx`, `marginMotion.ts`): the upper club's `nets.tradeAlone` line, the same net the

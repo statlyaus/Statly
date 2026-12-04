@@ -62,11 +62,11 @@ export function GeneralManagersTable({ rows }: { rows: readonly GeneralManagerLa
             <th scope="col" className={cn(tableStyles.th, 'hidden px-1 sm:table-cell sm:px-2')}>
               Trade years
             </th>
-            {/* Under 360px the trade count gives way so the table fits a 320px phone (WCAG 1.4.10);
-              per trade and PAV +/− still carry it. */}
+            {/* On a phone the trade count gives way so names and headers stay on one line and the
+              table fits a 320px screen (WCAG 1.4.10); a screen reader still hears it with per trade. */}
             <th
               scope="col"
-              className={cn(tableStyles.th, tableStyles.number, 'px-1 max-[360px]:hidden sm:px-2')}
+              className={cn(tableStyles.th, tableStyles.number, 'px-1 max-[420px]:hidden sm:px-2')}
             >
               Trades
             </th>
@@ -118,7 +118,7 @@ export function GeneralManagersTable({ rows }: { rows: readonly GeneralManagerLa
                 className={cn(
                   tableStyles.td,
                   tableStyles.number,
-                  'px-1 max-[360px]:hidden sm:px-2'
+                  'px-1 max-[420px]:hidden sm:px-2'
                 )}
               >
                 {row.deals}
@@ -132,6 +132,9 @@ export function GeneralManagersTable({ rows }: { rows: readonly GeneralManagerLa
                 )}
               >
                 {formatSigned(row.perDeal)}
+                <span className="hidden max-[420px]:sr-only max-[420px]:inline">
+                  {`, from ${row.deals} ${row.deals === 1 ? 'trade' : 'trades'}`}
+                </span>
               </td>
               <td
                 className={cn(
@@ -170,10 +173,9 @@ function SortHeader({
       <button
         type="button"
         onClick={() => onSort(sortKey)}
-        // "Per trade" may wrap on a phone; "PAV +/−" stays whole rather than breaking after the slash.
-        className={`ml-auto flex min-h-11 items-center justify-end text-right ${
-          sortKey === 'net' ? 'whitespace-nowrap' : 'sm:whitespace-nowrap'
-        } ${on ? 'text-foreground' : 'hover:text-foreground'} ${focusRing}`}
+        className={`ml-auto flex min-h-11 items-center justify-end text-right whitespace-nowrap ${
+          on ? 'text-foreground' : 'hover:text-foreground'
+        } ${focusRing}`}
       >
         <span aria-hidden="true">{SORT_LABEL[sortKey]}</span>
         <span className="sr-only">{SORT_SPOKEN[sortKey]}</span>

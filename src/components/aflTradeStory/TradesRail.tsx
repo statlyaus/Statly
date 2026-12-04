@@ -5,6 +5,7 @@ import type { AflTradeStorySampleSummary } from '@/server/aflTradeIntelligence/d
 import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
 
 import { clubSquareBackground } from '@/lib/clubGuernseys';
+import { ApplyOnChangeForm } from './ApplyOnChangeForm';
 import {
   tradesListClubs,
   tradesListHref,
@@ -166,24 +167,25 @@ export function TradesRail({ stories, query }: FilterProps) {
   );
 }
 
-/** The list's filters below 1280px: a plain form of two selects that works without scripts. */
+/**
+ * The list's filters below 1280px: two selects that apply as soon as one is chosen. Without scripts
+ * it is a plain form with a button.
+ */
 export function TradesFilterForm({ stories, query }: FilterProps) {
   const { years, clubs, perYear, perClub } = filterChoices({ stories, query });
+  const year = String(query.years?.join(',') ?? query.year ?? 'all');
+  const club = query.club ?? '';
 
   return (
-    <form
+    <ApplyOnChangeForm
       action="/afl/trades"
-      method="get"
+      values={{ year, club }}
       aria-label="Filter the trades"
       className="flex flex-wrap items-end gap-3 border-b border-border bg-muted px-4 py-3"
     >
       <label className="grid gap-1">
         <span className={label}>Year</span>
-        <select
-          name="year"
-          defaultValue={query.years?.join(',') ?? query.year ?? 'all'}
-          className={fieldStyles()}
-        >
+        <select name="year" defaultValue={year} className={fieldStyles()}>
           {query.years ? (
             <option value={query.years.join(',')}>{query.years.join(', ')}</option>
           ) : null}
@@ -197,7 +199,7 @@ export function TradesFilterForm({ stories, query }: FilterProps) {
       </label>
       <label className="grid gap-1">
         <span className={label}>Club</span>
-        <select name="club" defaultValue={query.club ?? ''} className={fieldStyles()}>
+        <select name="club" defaultValue={club} className={fieldStyles()}>
           <option value="">All clubs ({perClub.all})</option>
           {clubs.map(({ slug, name }) => (
             <option key={slug} value={slug}>
@@ -207,9 +209,11 @@ export function TradesFilterForm({ stories, query }: FilterProps) {
         </select>
       </label>
       {query.sort === 'biggest' ? <input type="hidden" name="sort" value="biggest" /> : null}
-      <button type="submit" className={buttonStyles({ variant: 'outline', size: 'md' })}>
-        Show trades
-      </button>
-    </form>
+      <noscript>
+        <button type="submit" className={buttonStyles({ variant: 'outline', size: 'md' })}>
+          Show trades
+        </button>
+      </noscript>
+    </ApplyOnChangeForm>
   );
 }

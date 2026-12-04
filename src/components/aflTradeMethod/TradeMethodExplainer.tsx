@@ -67,7 +67,17 @@ function cite(text: string): ReactNode {
         {nums.map((n, j) => (
           <Fragment key={n}>
             {j > 0 && ','}
-            <a href={`#ref-${n}`} aria-label={`Reference ${n}`}>
+            {/* A 24px hit area around the small number, without moving the text (UI audit,
+                2026-12-03). */}
+            <a
+              href={`#ref-${n}`}
+              aria-label={`Reference ${n}`}
+              // In a group ("1,2,4") only the outer edges reach out, so one number's area never
+              // covers the next.
+              className={`relative before:absolute before:-inset-y-[5px] before:content-[''] ${
+                j === 0 ? 'before:-left-[9px]' : 'before:left-0'
+              } ${j === nums.length - 1 ? 'before:-right-[9px]' : 'before:right-0'}`}
+            >
               {n}
             </a>
           </Fragment>
@@ -160,6 +170,10 @@ function Progress({ step, onPick }: { step: number; onPick: (n: number) => void 
 }
 
 /** Layout classes by mode; each string is literal so Tailwind sees it. */
+// Footer buttons keep their label on one line; on phones they trade side padding for that room.
+// Linux fonts run wider than macOS ones, so "Start again" plus "Step 18 of 18" needs this slack at 320px.
+const footerButton = 'shrink-0 whitespace-nowrap max-sm:px-2.5';
+
 const LAYOUT = {
   unmeasured: {
     outer: 'md:h-[calc(100dvh-4rem-1px)] md:overflow-hidden',
@@ -219,18 +233,23 @@ export function TradeMethodExplainer() {
           <h1 className="font-display text-[30px] font-extrabold leading-none tracking-[-0.03em] md:text-[36px]">
             How Statly values trades
           </h1>
-          <div className="grid gap-2" role="group" aria-label="Season to follow">
+          <div className="grid gap-2 max-sm:w-full" role="group" aria-label="Season to follow">
             <span className="font-display text-[12px] font-semibold text-muted-foreground">
               Follow Jordan Dawson&apos;s season
             </span>
-            <div className="flex flex-wrap gap-2">
+            {/* One row on a phone: the chips share the width instead of wrapping one season alone
+                onto a second row (UI audit, 2026-12-03). */}
+            <div className="grid auto-cols-fr grid-flow-col gap-2 sm:flex sm:flex-wrap">
               {DAWSON_SEASONS.map(({ season: y }) => (
                 <button
                   key={y}
                   type="button"
                   aria-pressed={season === y}
                   onClick={() => setSeason(y)}
-                  className={chipStyles({ picked: season === y })}
+                  className={chipStyles({
+                    picked: season === y,
+                    className: 'max-sm:justify-center max-sm:px-0',
+                  })}
                 >
                   {y}
                 </button>
@@ -269,24 +288,27 @@ export function TradeMethodExplainer() {
           </div>
 
           <div
-            className={`flex shrink-0 items-center justify-between gap-4 border-t-2 border-foreground bg-card px-5 py-3 md:px-8 ${layout.footer}`}
+            className={`flex shrink-0 items-center justify-between gap-1.5 border-t-2 border-foreground bg-card px-2 py-3 sm:gap-4 sm:px-5 md:px-8 ${layout.footer}`}
           >
             <button
               type="button"
               onClick={() => go(step - 1)}
               disabled={step === 0}
-              className={buttonStyles({ className: 'disabled:invisible' })}
+              className={buttonStyles({ className: `disabled:invisible ${footerButton}` })}
             >
               ← Back
             </button>
-            <span className="text-[14px] text-muted-foreground" aria-live="polite">
+            <span
+              className="whitespace-nowrap text-[13px] text-muted-foreground sm:text-[14px]"
+              aria-live="polite"
+            >
               Step {step + 1} of {STEPS.length}
               <span className="sr-only">: {title}</span>
             </span>
             <button
               type="button"
               onClick={() => go(last ? 0 : step + 1)}
-              className={buttonStyles({ variant: 'primary' })}
+              className={buttonStyles({ variant: 'primary', className: footerButton })}
             >
               {last || !next ? (
                 'Start again'

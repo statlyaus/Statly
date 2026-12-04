@@ -4,8 +4,8 @@ name: Dependabot auto-merge
 # as CI Gate and GitGuardian pass instead of waiting for the owner. Majors (only security updates
 # open them, see .github/dependabot.yml) stay manual. Auto-merge never bypasses the ruleset.
 #
-# A merge enabled by GITHUB_TOKEN does not trigger push workflows on main, so the PR queue
-# workflow dispatches CI for an unverified main tip on its schedule.
+# A merge enabled by GITHUB_TOKEN does not trigger push workflows on main, so the Dispatch missing
+# CI workflow dispatches CI for an unverified main tip on its schedule.
 
 on:
   pull_request:

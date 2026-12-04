@@ -667,6 +667,11 @@ The sample bundle passed it before the fix too (the overflow came from a four-cl
 genuine ladder), so run it against the genuine bundle as well after changing those pages. Locally, `PLAYWRIGHT_TRADE_BUNDLE_PATH` points
 the server at another stored bundle instead, such as the genuine one in `.statly-local`.
 
+To check a page or mockup that no test covers yet, run `npm run brand:audit -- <url or HTML file>`. It
+applies the same rules to everything inside `<main>` at 1280 and 390px (`--widths` changes them;
+`--exclude <selector>` skips an area) and exits 1 when it finds anything. A page with no `<main>` is
+refused rather than passed.
+
 Use `npm run test:e2e:draft-worker` for the real expiry-worker lifecycle; it requires an isolated Redis
 instance and a migrated disposable database. Never combine worker expiry with another progression
 authority against the same database or Redis namespace.
@@ -675,6 +680,12 @@ For responsive changes, verify at least a phone viewport (390px) and the affecte
 Realtime and routing changes also need direct-load/refresh evidence, not only client navigation.
 
 ## Flaky-test quarantine
+
+Every Monday the **Flaky test report** workflow (`Scripts/ci/flaky-report.mjs`) lists what failed in
+CI runs that then passed on a rerun of the same commit, and replaces the body of the open issue titled
+"Weekly flaky-test report" with that list. A test that flaked in two or more runs is marked as a
+quarantine candidate, and the workflow comments on the issue so it notifies. Run it locally with
+`node Scripts/ci/flaky-report.mjs --days 14`.
 
 A known flaky test stays in the suite but stops blocking merges. `tests/quarantine.json` lists the
 quarantined tests. In CI, each test job runs twice through `Scripts/ci/quarantine.mjs`: a blocking step

@@ -18,6 +18,5 @@
     "typescript",
     "typescriptreact"
   ],
-  "coderabbit.autoReviewMode": "auto",
   "debug.javascript.autoAttachFilter": "onlyWithFlag"
 }

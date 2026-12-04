@@ -42,20 +42,20 @@ pull request merges, `council` costs three reviewers per round, and a rebuild ca
 request's content.
 
 **Limits.** The app wakes a session on a failing check, a conflict or a review comment. It does not
-wake one when checks go green or the branch falls BEHIND. The PR queue workflow updates green BEHIND
-auto-merge pull requests one at a time (see "Pull request queue" in `docs/development/delivery.md`);
-one without auto-merge still needs one word from you: "babysit".
+wake one when checks go green or the branch falls BEHIND. BEHIND needs nothing: the ruleset no
+longer requires an up-to-date branch (see "Missing CI runs" in `docs/development/delivery.md`).
 
-**Two scripts for pull requests.** `Scripts/ci/pr-failures.sh <n>` prints a pull request's merge
+**Scripts for pull requests.** `npm run -s pr:status` lists every open pull request with what it
+waits on (CI running or failed, behind main, conflicts, green) and the local worktree holding its
+branch, in one call; use it to answer "where are we?". `Scripts/ci/pr-failures.sh <n>` prints a pull request's merge
 state, each failing check with the first error lines of its log, and its unresolved review threads,
 in one call; `pr-findings` runs it first on every wake instead of `gh pr checks` and `gh run view`.
 `Scripts/ci/await-pr.sh <n> [--timeout-min N]` is how a session waits for its own pull request to
 merge before running post-merge steps: started with Bash `run_in_background` (or the Monitor tool,
 with `--timeout-min` within the monitor's deadline), it polls once a minute and exits printing one
-line: `MERGED <sha>`, `FAILED <checks>`, `CHANGES_REQUESTED`, `BEHIND` (only when auto-merge is
-off; the PR queue updates the rest), `DIRTY`, `CLOSED` or `TIMEOUT` (default 60 minutes). Do not
-write `sleep` loops or ask the owner whether it merged. Both fall back to REST when GitHub's
-GraphQL limit is used up.
+line: `MERGED <sha>`, `FAILED <checks>`, `CHANGES_REQUESTED`, `DIRTY`, `CLOSED` or `TIMEOUT`
+(default 60 minutes). Do not write `sleep` loops or ask the owner whether it merged. Both fall back
+to REST when GitHub's GraphQL limit is used up.
 
 ## Learning them
 
@@ -74,8 +74,8 @@ GraphQL limit is used up.
 - "The other session got halfway through #853." Say **take over**. New branch from `origin/main`,
   original commits carried over with their authorship, fixes on top, credit in the PR.
 - A CI monitor event arrives. No trigger needed: `pr-findings` decides each finding as
-  `docs/development/delivery.md` requires, re-runs only failed jobs, and updates a BEHIND branch
-  without asking.
+  `docs/development/delivery.md` requires, re-runs only failed jobs, and merges `main` into a
+  conflicting branch without asking.
 
 ## What changed from upstream
 

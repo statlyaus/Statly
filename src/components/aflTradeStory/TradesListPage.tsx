@@ -10,6 +10,7 @@ import { textLinkStyles } from '@/components/ui/controlStyles';
 
 import './tradeStory.css';
 import { ClubBadge } from './ClubBadge';
+import { FocusOnOpen } from './FocusOnOpen';
 import { TradePreview } from './TradePreview';
 import { TradesFilterForm, TradesRail } from './TradesRail';
 import { clubChainsHref, formatSigned, nameList, type AflTradePageModel } from './tradePageModel';
@@ -240,18 +241,23 @@ export function TradesListPage({
           className={`relative px-4 py-4 lg:min-h-0 lg:overflow-y-auto lg:px-6 xl:col-start-3 xl:row-start-1 ${previewing ? '' : 'max-lg:hidden'}`}
         >
           {previewing ? (
-            <Link
-              href={tradesListHref({ ...query, trade: null })}
-              prefetch={false}
-              className={`mb-3 inline-flex min-h-11 items-center ts-body lg:hidden ${underline}`}
-            >
-              ← All trades
-            </Link>
+            <>
+              {/* The list and its h1 are hidden below 1024px while a trade is open. */}
+              <h1 className="sr-only lg:hidden">AFL trades, valued</h1>
+              <Link
+                href={tradesListHref({ ...query, trade: null })}
+                prefetch={false}
+                className={`mb-3 inline-flex min-h-11 items-center ts-body lg:hidden ${underline}`}
+              >
+                ← All trades
+              </Link>
+            </>
           ) : null}
           <TradePreview model={preview} stories={stories} query={query} />
         </div>
       ) : null}
 
+      <FocusOnOpen openId={previewing ? selectedId : null} targetId="trade-preview-title" />
       <p aria-live="polite" className="sr-only">
         {status}
       </p>

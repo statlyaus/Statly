@@ -1,18 +1,19 @@
 'use client';
 
-import { useEffect, useId, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useEffect, useId, useState, type PointerEvent } from 'react';
 
 import type { MarkKind } from './TradeTree';
 
 /**
- * The trade tree's key (owner, 2026-11-28): a row of icon buttons. Pointing at one with a mouse, or
- * focusing it, shows what it means and lights up its marks in the chart; a click or tap pins it, a
- * second click or Escape clears it. The chart's highlighter is drawn by the server and shown by the
+ * The trade tree's key (owner, 2026-11-28): a row of icon buttons, each named in a word or two under
+ * its icon (UI audit, 2026-12-03: bare icons left you guessing). Pointing at one with a mouse, or
+ * focusing it, shows what it means in full and lights up its marks in the chart; a click or tap pins
+ * it, a second click or Escape clears it. The chart's highlighter is drawn by the server and shown by the
  * stylesheet from this row's `data-active`, so the chart itself stays a server component.
  *
  * The chart is hidden from screen readers (the tree's text list stands in for it), so a highlight
- * means nothing to them: each button is read with its meaning, with no pressed state, and the
- * pointing instruction is hidden from them too.
+ * means nothing to them: each button is read by its name with its meaning, with no pressed state,
+ * and the pointing instruction is hidden from them too.
  */
 
 const ORDER: readonly MarkKind[] = ['received', 'other', 'away', 'pick', 'traded'];
@@ -20,15 +21,15 @@ const ORDER: readonly MarkKind[] = ['received', 'other', 'away', 'pick', 'traded
 /** One plain sentence per mark: no bold run-in (owner, 2026-11-28). */
 const MEANING: Record<MarkKind, { readonly name: string; readonly says: string }> = {
   received: {
-    name: 'Held by the club that received it',
+    name: 'Receiving club',
     says: 'Solid ink is held by the club that received it in this trade, so its PAV counts for that side.',
   },
   other: {
-    name: 'Held by the other club in the trade',
+    name: 'Other club',
     says: 'Grey is held by the other club in the trade.',
   },
   away: {
-    name: 'At another club',
+    name: 'Left both clubs',
     says: 'Hatched is at another club: it left both clubs in the trade, and its PAV counts for neither side.',
   },
   pick: {
@@ -139,13 +140,14 @@ export function TradeTreeKey({ kinds }: { kinds: readonly MarkKind[] }) {
   return (
     <div className="ttk" data-active={active ?? undefined}>
       <div className="ttk-row" role="group" aria-label="Key">
-        {shown.map((kind, at) => (
+        {shown.map((kind) => (
           <button
             key={kind}
             type="button"
             className="ttk-btn"
+            data-on={active === kind ? '' : undefined}
+            data-pinned={pinned === kind ? '' : undefined}
             aria-describedby={`${id}-${kind}`}
-            style={{ '--ttk-at': at } as CSSProperties}
             onPointerEnter={onEnter(kind)}
             onPointerLeave={onLeave}
             // Keyboard focus previews; the focus a click leaves behind does not.
@@ -160,19 +162,12 @@ export function TradeTreeKey({ kinds }: { kinds: readonly MarkKind[] }) {
             }}
           >
             <KeyIcon kind={kind} hatch={`${id}-hatch`} />
-            <span className="sr-only">{MEANING[kind].name}</span>
+            <span className="ttk-name">{MEANING[kind].name}</span>
             <span id={`${id}-${kind}`} hidden>
               {MEANING[kind].says}
             </span>
           </button>
         ))}
-        {active ? (
-          <span
-            aria-hidden="true"
-            className="ttk-marker"
-            style={{ '--ttk-at': shown.indexOf(active) } as CSSProperties}
-          />
-        ) : null}
       </div>
       <p className="ttk-says" aria-hidden="true">
         {active ? MEANING[active].says : IDLE}
