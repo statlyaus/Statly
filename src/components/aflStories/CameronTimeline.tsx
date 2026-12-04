@@ -9,7 +9,9 @@ import { Sketch } from './collageParts';
  *
  * A screen reader hears each stop by its name and when it happened ("Premiers, 24 September 2022"),
  * then the stop's words as the link's description. The chapter tag, the year on the band and the
- * "Read" arrow are only for the eye: two stops share chapter 2, and "24.09" reads as a decimal.
+ * "Read" arrow are only for the eye: two stops share chapter 2 (the second is tagged "cont."), and
+ * "24.09" reads as a decimal. The band scrolls sideways when the page is narrower than it; the
+ * scroller fades out at the edge that has more to show.
  */
 
 interface Stop {
@@ -64,7 +66,7 @@ const STOPS: readonly Stop[] = [
     year: '2019',
     spoken: '2019',
     chapter: 2,
-    label: 'Ch. 2',
+    label: 'Ch. 2, cont.',
     name: 'Coleman Medal',
     words: '67 goals, nine of them in his 150th game.',
     wordsSide: 'bottom',
@@ -132,7 +134,7 @@ export function CameronTimeline({
   const id = useId();
   return (
     <nav aria-label="The story, year by year">
-      <p className="sc-hand" style={{ fontSize: '2rem', color: 'var(--sc-red)' }}>
+      <p className="sc-hand sc-line-hint">
         {hint}
         <span aria-hidden="true"> ↓</span>
       </p>

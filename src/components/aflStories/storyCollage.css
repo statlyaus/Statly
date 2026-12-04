@@ -659,9 +659,58 @@
 }
 
 /* The story as one left-to-right band: club colours change at the trade, sketches sit on the band. */
+.sc-line-hint {
+  margin-bottom: 1.25rem;
+  font-size: 2rem;
+  color: var(--sc-red);
+}
 .sc-line-scroll {
   overflow-x: auto;
   padding-bottom: 0.5rem;
+}
+/* When the band is wider than the page, fade the edge that has more to show, so the stops past it
+   read as "scroll for more" and not as a clipped glyph. Browsers without scroll timelines show the
+   plain scroller. */
+@property --sc-line-fade-left {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --sc-line-fade-right {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes sc-line-fade {
+  from {
+    --sc-line-fade-left: 0px;
+    --sc-line-fade-right: 4rem;
+  }
+  10% {
+    --sc-line-fade-left: 4rem;
+  }
+  90% {
+    --sc-line-fade-right: 4rem;
+  }
+  to {
+    --sc-line-fade-left: 4rem;
+    --sc-line-fade-right: 0px;
+  }
+}
+@supports (animation-timeline: scroll()) {
+  .sc-line-scroll {
+    animation: sc-line-fade linear both;
+    animation-timeline: scroll(self inline);
+    /* Tabbing to a stop scrolls it clear of the fade. */
+    scroll-padding-inline: 4rem;
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      black var(--sc-line-fade-left),
+      black calc(100% - var(--sc-line-fade-right)),
+      transparent
+    );
+  }
 }
 .sc-line {
   position: relative;
