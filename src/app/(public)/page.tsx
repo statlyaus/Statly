@@ -6,9 +6,7 @@ import { ArrowRight } from 'lucide-react';
 
 import { publicPageMetadata } from '@/app/siteMetadata';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
-import { ClubMenu } from '@/components/aflTradesHome/ClubMenu';
 import { TradesFrontPage } from '@/components/aflTradesHome/TradesFrontPage';
-import { tradesListClubs } from '@/components/aflTradeStory/tradesListQuery';
 import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import { publicTradeStoryReads } from '@/server/aflTradeIntelligence/publication/publicTradeStoryReads';
 
@@ -34,10 +32,9 @@ export const metadata: Metadata = publicPageMetadata({
  * and the suburb roofline that runs behind the letters. It is a drawing, so it sits in
  * `data-illustration`, cropped from the bottom centre. On phones the whole scene would sit under the
  * promise, so they show its right end (the city and the MCG) behind the wordmark alone (owner,
- * 2026-11-27). Under the promise, a menu of the clubs is the way in for a club fan (owner, 2026-12-04),
- * while the trade pages are served.
+ * 2026-11-27).
  */
-function Masthead({ clubs }: { clubs: readonly { slug: string; name: string }[] }) {
+function Masthead() {
   return (
     <section
       aria-label="Statly"
@@ -70,7 +67,6 @@ function Masthead({ clubs }: { clubs: readonly { slug: string; name: string }[] 
           Every AFL trade, valued by what the players and picks went on to do for the club that got
           them.
         </p>
-        {clubs.length > 0 ? <ClubMenu clubs={clubs} /> : null}
       </div>
     </section>
   );
@@ -90,7 +86,7 @@ export default async function HomePage(): Promise<ReactElement> {
       className={trades.available ? 'bg-background text-foreground' : 'bg-muted text-foreground'}
       data-surface={trades.available ? 'paper' : undefined}
     >
-      <Masthead clubs={trades.available ? tradesListClubs(trades.value.stories) : []} />
+      <Masthead />
       {trades.available ? (
         <TradesFrontPage list={trades.value} />
       ) : (

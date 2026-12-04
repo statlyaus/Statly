@@ -1,0 +1,51 @@
+import Link from 'next/link';
+
+import { clubChainsHref, clubStyle } from '@/components/aflTradeStory/tradePageModel';
+import { focusOutline } from '@/components/ui/controlStyles';
+import { clubSquareBackground } from '@/lib/clubGuernseys';
+
+/**
+ * The home page's way in for a club fan (owner, 2026-12-04): under the hero, a badge for every club,
+ * each a link to that club's trades. A badge is the club square drawn large and round (both guernsey
+ * colours split on the diagonal, inside an ink edge) with the abbreviation in ink beneath it: text
+ * never sits on club colour, and these are Statly's drawings, not the clubs' logos. The row is a
+ * `data-illustration`, so the brand check lets its drawings be round and wear club colour. One row
+ * on a laptop, two on a tablet, three on a phone.
+ */
+export function ClubLogoRow({ clubs }: { clubs: readonly { clubId: string; name: string }[] }) {
+  if (clubs.length === 0) return null;
+  return (
+    <nav
+      aria-labelledby="club-logos"
+      data-illustration
+      className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-10"
+    >
+      <h2 id="club-logos" className="font-display text-2xl font-extrabold leading-none">
+        See your club’s trades
+      </h2>
+      <ul className="m-0 mt-5 grid list-none grid-cols-6 gap-x-2 gap-y-4 p-0 sm:grid-cols-9 lg:grid-cols-18">
+        {clubs.map(({ clubId, name }) => (
+          <li key={clubId}>
+            <Link
+              href={clubChainsHref(clubId, name, 'public')}
+              className={`group flex min-h-11 flex-col items-center gap-1.5 rounded-cut py-1 ${focusOutline}`}
+            >
+              <span
+                aria-hidden="true"
+                className="size-11 rounded-full border-2 border-foreground transition-transform group-hover:-translate-y-0.5 sm:size-12"
+                style={{ background: clubSquareBackground(name) }}
+              />
+              <span
+                aria-hidden="true"
+                className="font-display text-xs font-extrabold tracking-wide group-hover:underline"
+              >
+                {clubStyle(name).abbreviation}
+              </span>
+              <span className="sr-only">{name}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
