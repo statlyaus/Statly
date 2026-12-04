@@ -16,7 +16,8 @@ import { clubSquareBackground } from '@/lib/clubGuernseys';
  * shadow inside a sun halo (a see-through ring with no blur, as shadows stay hard) and its
  * abbreviation turns from grey to ink; with reduced motion nothing moves. Its ground fades from the
  * hero's white to the record deal's paper (`.sc-fade-in`), so the sections meet without a seam, and it
- * keeps the hero's edges (`.mh-edge`).
+ * keeps the hero's edges (`.mh-edge`). Its heading is a small label on a hairline, like the hero's
+ * own top rule, so the badges carry the row (owner, 2026-12-04: the big heading was busy).
  */
 export function ClubLogoRow({ clubs }: { clubs: readonly { clubId: string; name: string }[] }) {
   if (clubs.length === 0) return null;
@@ -27,10 +28,13 @@ export function ClubLogoRow({ clubs }: { clubs: readonly { clubId: string; name:
         data-illustration
         className="mh-edge py-12 font-sans text-foreground sm:py-16 lg:py-20"
       >
-        <h2 id="club-logos" className="font-display text-2xl font-extrabold leading-none">
+        <h2
+          id="club-logos"
+          className="m-0 border-b border-foreground pb-2 font-display text-[13px] font-semibold uppercase leading-none tracking-[0.14em]"
+        >
           See your club’s trades
         </h2>
-        <ul className="m-0 mt-5 grid list-none grid-cols-6 gap-x-2 gap-y-4 p-0 sm:grid-cols-9 lg:grid-cols-18">
+        <ul className="m-0 mt-6 grid list-none grid-cols-6 gap-x-2 gap-y-4 p-0 sm:grid-cols-9 lg:grid-cols-18">
           {clubs.map(({ clubId, name }) => (
             <li key={clubId}>
               <Link
