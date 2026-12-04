@@ -899,3 +899,26 @@ a.sc-line-slot:focus-visible {
   background: var(--sc-ink);
   color: var(--sc-paper);
 }
+
+/*
+ * The home page's club badge row sits between the hero's white sheet and the record deal's paper
+ * (owner, 2026-12-04: "the transition needs to be a bit more natural"). It starts white and ends on
+ * the collage ground, and the grain fades in with it, so the two sections meet without a seam.
+ */
+.sc.sc-fade-in {
+  position: relative;
+  background-color: transparent;
+  background-image: linear-gradient(to bottom, var(--card), var(--sc-bg));
+}
+.sc.sc-fade-in::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: url('/Assets/stories/cameron/paper-grain.svg');
+  /* A mask reads only alpha, so any solid colour will do. */
+  mask-image: linear-gradient(to bottom, transparent, var(--sc-ink));
+}
+.sc.sc-fade-in > * {
+  position: relative;
+}
