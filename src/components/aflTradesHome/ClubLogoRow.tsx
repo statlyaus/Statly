@@ -25,7 +25,7 @@ export function ClubLogoRow({ clubs }: { clubs: readonly { clubId: string; name:
       <nav
         aria-labelledby="club-logos"
         data-illustration
-        className="mh-edge pt-8 pb-10 font-sans text-foreground"
+        className="mh-edge py-12 font-sans text-foreground sm:py-16 lg:py-20"
       >
         <h2 id="club-logos" className="font-display text-2xl font-extrabold leading-none">
           See your club’s trades
