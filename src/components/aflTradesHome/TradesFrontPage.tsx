@@ -7,6 +7,7 @@ import { formatSigned, tradeStoryHref } from '@/components/aflTradeStory/tradePa
 import {
   biggestWins,
   tradeLadderByYear,
+  tradesListClubs,
   tradesListHref,
   tradeYearSummaries,
 } from '@/components/aflTradeStory/tradesListQuery';
@@ -18,6 +19,7 @@ import {
   STORY_COLLAGE_CLASS,
 } from '@/components/aflStories/CameronMasthead';
 import { focusOutline } from '@/components/ui/controlStyles';
+import { ClubLogoRow } from './ClubLogoRow';
 import { GeneralManagerBoard } from './GeneralManagerBoard';
 import { TradeLadder } from './TradeLadder';
 import { RecordBanner } from './RecordBanner';
@@ -30,15 +32,18 @@ import type { AflTradeStorySampleList } from '@/server/aflTradeIntelligence/deve
 /**
  * The home page while the trade pages are live (owner, 2026-11-16: "a home page that draws someone
  * in"). It opens on the owner's paper collage of one trade, the Jeremy Cameron story, which leads to
- * that story and, through the record strip under the hero, to the trade itself; then the trade ladder with years to pick, the biggest wins as a deck of deal cards and a chart of each
- * season's biggest win. Real
- * numbers only, club colours only, original sketches, and no player or club imagery.
+ * that story. Under it sits every club's badge, each a link to that club's trades (owner,
+ * 2026-12-04); then the story's years, with the record deal's trade slip under them (owner,
+ * 2026-12-04), which leads to the trade itself; then the trade ladder with years to pick, the
+ * biggest wins as a deck of deal cards and a chart of each season's biggest win. Real numbers only,
+ * original sketches and badges, and no player imagery or club logos.
  */
 
 // Whole-row links draw the dashed outline just inside their edge, as the trade ladder's rows do.
 const rowFocusOutline =
   'focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-dashed focus-visible:outline-ring';
-const container = 'mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-10';
+// The hero's edges (`.mh-edge` in marketHero.css), so every section lines up with its words.
+const container = 'mh-edge';
 const sectionTitle = 'font-display text-5xl font-extrabold leading-none sm:text-6xl';
 export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
   const { stories } = list;
@@ -71,18 +76,13 @@ export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
         <TradeMarketHero headingId="front-heading" />
       </section>
 
+      <ClubLogoRow clubs={tradesListClubs(stories)} />
+
       <section aria-label="The record deal" className={STORY_COLLAGE_CLASS} data-collage>
-        <div className="sc-wrap flex flex-col gap-12 pt-4 pb-12">
-          {cameron ? (
-            <RecordBanner
-              href={tradeStoryHref(cameron.story.tradeId, 'public')}
-              clubName={cameron.result.clubName}
-              result={formatSigned(cameron.result.net)}
-            />
-          ) : null}
+        <div className="mh-edge flex flex-col gap-12 pt-4 pb-12">
           <div
             id="record-deal"
-            className="flex scroll-mt-20 flex-wrap items-end gap-x-12 gap-y-6 pt-8"
+            className="flex scroll-mt-20 flex-wrap items-end gap-x-12 gap-y-6 pt-4"
           >
             <div className="[--sc-title-size:clamp(44px,4.8vw,78px)]">
               <CameronTitle as="p" />
@@ -98,6 +98,13 @@ export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
             </div>
           </div>
           <CameronTimeline base={CAMERON_STORY_PATH} hint="Pick a year to read that chapter" />
+          {cameron ? (
+            <RecordBanner
+              href={tradeStoryHref(cameron.story.tradeId, 'public')}
+              clubName={cameron.result.clubName}
+              result={formatSigned(cameron.result.net)}
+            />
+          ) : null}
           <p className="flex flex-wrap gap-x-6 gap-y-1 text-lg">
             <Link href="/afl/trades" className="inline-flex min-h-11 items-center">
               See every trade

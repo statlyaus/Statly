@@ -304,6 +304,13 @@ square and abbreviation, the trade tree is ink with a club square beside each cl
 still use club colours: the owner is redesigning them (ticket 06h), so they carry `data-collage` and
 the brand check skips them, like the story collage on the home page.
 
+The home page's club badges, under the hero (owner, 2026-12-04), are the one other place: each club
+square drawn large and round, centred under a small "Pick your club" label, with the abbreviation in
+ink beneath it (on hover where a pointer can hover, always on touch) and never on the colour. They
+link to the club pages and are Statly's drawings, not the clubs' logos. The row carries
+`data-illustration`, so the brand check allows the round, club-coloured drawing and still fails text
+on a club fill (`src/components/aflTradesHome/ClubLogoRow.tsx`).
+
 In the fantasy app the My Team squad list and player search show `ClubSquare` (the square and the
 abbreviation, no club logo). **Exception (owner, 2026-11-21):** the My Team field is an
 illustration: its guernseys wear club colours. It carries `data-illustration`, and the brand check

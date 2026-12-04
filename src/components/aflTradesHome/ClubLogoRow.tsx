@@ -1,0 +1,65 @@
+import Link from 'next/link';
+
+import { STORY_COLLAGE_CLASS } from '@/components/aflStories/CameronMasthead';
+import '@/components/aflTradesHome/marketHero.css';
+import { clubChainsHref, clubStyle } from '@/components/aflTradeStory/tradePageModel';
+import { focusOutline } from '@/components/ui/controlStyles';
+import { clubSquareBackground } from '@/lib/clubGuernseys';
+
+/**
+ * The home page's way in for a club fan (owner, 2026-12-04): under the hero, a badge for every club,
+ * each a link to that club's trades. A badge is the club square drawn large and round (both guernsey
+ * colours split on the diagonal, inside an ink edge), and these are Statly's drawings, not the clubs'
+ * logos. The row is a `data-illustration`, so the brand check lets its drawings be round and wear
+ * club colour.
+ *
+ * The owner's pick of five mockups (option 3, "centred, quiet"): a small centred "Pick your club"
+ * label and the badges centred under it, wrapping on narrower screens. Where a pointer can hover, a
+ * badge's abbreviation shows only on hover or focus, in ink under the badge and never on its colour;
+ * on a touch screen, with no hover, the abbreviations always show. On hover or focus a badge lifts
+ * onto a hard ink shadow inside a sun halo (a see-through ring with no blur, as shadows stay hard);
+ * with reduced motion nothing moves. The ground fades from the hero's white to the record deal's
+ * paper (`.sc-fade-in`) and keeps the hero's edges (`.mh-edge`).
+ */
+export function ClubLogoRow({ clubs }: { clubs: readonly { clubId: string; name: string }[] }) {
+  if (clubs.length === 0) return null;
+  return (
+    <div className={`${STORY_COLLAGE_CLASS} sc-fade-in`}>
+      <nav
+        aria-labelledby="club-logos"
+        data-illustration
+        className="mh-edge py-12 font-sans text-foreground sm:py-16 lg:py-20"
+      >
+        <h2
+          id="club-logos"
+          className="m-0 text-center font-display text-[13px] font-semibold uppercase leading-none tracking-[0.14em] text-muted-foreground"
+        >
+          Pick your club
+        </h2>
+        <ul className="m-0 mt-5 flex list-none flex-wrap justify-center gap-x-3 gap-y-2 p-0 sm:gap-x-4">
+          {clubs.map(({ clubId, name }) => (
+            <li key={clubId}>
+              <Link
+                href={clubChainsHref(clubId, name, 'public')}
+                className={`group flex min-h-11 flex-col items-center gap-1.5 rounded-cut py-1 ${focusOutline}`}
+              >
+                <span
+                  aria-hidden="true"
+                  className="size-11 rounded-full border-2 border-foreground shadow-[0_0_0_var(--foreground),0_0_0_0_transparent] transition-[translate,box-shadow] duration-200 ease-out group-hover:-translate-y-1 group-hover:shadow-[0_4px_0_var(--foreground),0_0_0_6px_color-mix(in_srgb,var(--brand-sun)_55%,transparent)] group-focus-visible:-translate-y-1 group-focus-visible:shadow-[0_4px_0_var(--foreground),0_0_0_6px_color-mix(in_srgb,var(--brand-sun)_55%,transparent)] motion-reduce:transition-none sm:size-12"
+                  style={{ background: clubSquareBackground(name) }}
+                />
+                <span
+                  aria-hidden="true"
+                  className="font-display text-xs font-extrabold tracking-wide text-muted-foreground transition-[color,opacity] duration-200 group-hover:text-foreground group-hover:opacity-100 group-focus-visible:text-foreground group-focus-visible:opacity-100 [@media(hover:hover)]:opacity-0"
+                >
+                  {clubStyle(name).abbreviation}
+                </span>
+                <span className="sr-only">{name}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </div>
+  );
+}
