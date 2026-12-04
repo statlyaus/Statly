@@ -10,6 +10,7 @@ import { textLinkStyles } from '@/components/ui/controlStyles';
 
 import './tradeStory.css';
 import { ClubBadge } from './ClubBadge';
+import { FilterPending } from './FilterPending';
 import { FocusOnOpen } from './FocusOnOpen';
 import { TradePreview } from './TradePreview';
 import { TradesFilterForm, TradesRail } from './TradesRail';
@@ -46,7 +47,7 @@ function TradeRow({
         href={tradesListHref({ ...query, trade: story.tradeId })}
         prefetch={false}
         aria-current={selected ? 'true' : undefined}
-        className="group ts-inset-focus grid min-h-11 gap-1 px-4 py-3 hover:bg-muted lg:aria-[current=true]:bg-warning lg:aria-[current=true]:text-warning-foreground"
+        className="trade-row group ts-inset-focus grid min-h-11 gap-1 px-4 py-3 hover:bg-muted lg:aria-[current=true]:bg-warning lg:aria-[current=true]:text-warning-foreground"
       >
         {sides === null ? (
           <span className="ts-body font-medium">{story.clubNames.join(' ⇄ ')}</span>
@@ -78,6 +79,7 @@ function TradeRow({
             </span>
           </>
         )}
+        <FilterPending scope="trade" />
       </Link>
     </li>
   );
@@ -137,6 +139,8 @@ export function TradesListPage({
   }`;
   const from = query.years ? nameList(query.years.map(String)) : (query.year ?? 'every year');
   const order = query.sort === 'biggest' ? 'biggest result first' : 'newest first';
+  // A new filter is a new list: keying it on the filters fades it in rather than swapping it at once.
+  const listKey = [query.year, query.years?.join(','), query.club, query.sort].join('|');
   const status = `${count} from ${from}, ${order}.${open ? ` Showing ${tradeName(open, query.club)}.` : ''}`;
 
   return (
@@ -208,7 +212,10 @@ export function TradesListPage({
             }
           />
         ) : (
-          <ul className="divide-y divide-border border-b border-border">
+          <ul
+            key={listKey}
+            className="trades-results trades-enter divide-y divide-border border-b border-border"
+          >
             {shown.map((story) => (
               <TradeRow
                 key={story.tradeId}
@@ -253,7 +260,9 @@ export function TradesListPage({
               </Link>
             </>
           ) : null}
-          <TradePreview model={preview} stories={stories} query={query} />
+          <div key={selectedId} className="trades-preview trades-enter">
+            <TradePreview model={preview} stories={stories} query={query} />
+          </div>
         </div>
       ) : null}
 

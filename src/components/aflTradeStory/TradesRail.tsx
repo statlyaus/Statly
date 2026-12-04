@@ -6,6 +6,7 @@ import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
 
 import { clubSquareBackground } from '@/lib/clubGuernseys';
 import { ApplyOnChangeForm } from './ApplyOnChangeForm';
+import { FilterPending } from './FilterPending';
 import {
   tradesListClubs,
   tradesListHref,
@@ -15,8 +16,9 @@ import {
 import { clubCounts, yearCounts } from './tradesPreviewModel';
 
 const label = 'font-display ts-small font-bold tracking-[0.1em] text-muted-foreground uppercase';
+// `rail-item` and `rail-label` carry the hover underline and the pending mark (tradeStory.css).
 const item =
-  'flex min-h-6 items-center justify-between gap-2 px-2 font-display ts-small font-medium hover:bg-card aria-[current=true]:font-extrabold';
+  'rail-item flex min-h-6 items-center justify-between gap-2 px-2 font-display ts-small font-medium transition-colors duration-100 hover:bg-card active:bg-border aria-[current=true]:font-extrabold';
 // The current place is heavier type and a 3px cobalt underline (style guide, "Navigation"); sun is
 // kept for the previewed trade, the one "yours and now" on the screen.
 const marked = 'underline decoration-primary decoration-[3px] underline-offset-4';
@@ -41,10 +43,11 @@ function RailLink({
         aria-current={active ? 'true' : undefined}
         className={item}
       >
-        <span className={`flex min-w-0 items-center gap-1.5 ${active ? marked : ''}`}>
+        <span className={`rail-label flex min-w-0 items-center gap-1.5 ${active ? marked : ''}`}>
           {children}
         </span>
         <span className={count}>{n}</span>
+        <FilterPending />
       </Link>
     </li>
   );
@@ -82,7 +85,7 @@ export function TradesRail({ stories, query }: FilterProps) {
       aria-label="Filter the trades"
       className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto border-r border-border bg-muted px-3 py-4"
     >
-      <div>
+      <div className="rail-group">
         <h2 className={`${label} px-2 pb-1`}>Year</h2>
         <ul>
           <RailLink
@@ -104,7 +107,7 @@ export function TradesRail({ stories, query }: FilterProps) {
           ))}
         </ul>
       </div>
-      <div>
+      <div className="rail-group">
         <div className="flex items-baseline justify-between px-2 pb-1">
           <h2 className={label}>Club</h2>
           {query.club === null ? null : (
@@ -114,6 +117,7 @@ export function TradesRail({ stories, query }: FilterProps) {
               className="font-display ts-small font-semibold text-primary underline underline-offset-2"
             >
               Clear
+              <FilterPending />
             </Link>
           )}
         </div>
@@ -144,7 +148,7 @@ export function TradesRail({ stories, query }: FilterProps) {
           })}
         </ul>
       </div>
-      <div>
+      <div className="rail-group">
         <h2 className={`${label} px-2 pb-1`}>Order</h2>
         <ul>
           {(['newest', 'biggest'] as const).map((sort) => (
@@ -155,9 +159,10 @@ export function TradesRail({ stories, query }: FilterProps) {
                 aria-current={query.sort === sort ? 'true' : undefined}
                 className={item}
               >
-                <span className={query.sort === sort ? marked : ''}>
+                <span className={`rail-label ${query.sort === sort ? marked : ''}`}>
                   {sort === 'newest' ? 'Newest first' : 'Biggest result first'}
                 </span>
+                <FilterPending />
               </Link>
             </li>
           ))}

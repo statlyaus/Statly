@@ -41,3 +41,61 @@
 .afl-trade-story svg text {
   font-family: inherit;
 }
+
+/* Trades list feedback. FilterPending.tsx marks a link whose page is on the way; until it lands the
+   clicked choice takes the current mark and what will change dims, so a click never looks ignored.
+   The new list and preview then fade in rather than swapping at once. */
+.afl-trade-story .rail-item:not([aria-current='true']):hover .rail-label {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.afl-trade-story .rail-item:has([data-filter-pending]) {
+  background: var(--card);
+  font-weight: 800;
+}
+
+.afl-trade-story .rail-item:has([data-filter-pending]) .rail-label {
+  text-decoration-line: underline;
+  text-decoration-color: var(--primary);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 4px;
+}
+
+/* The old choice in the same group gives up its mark while the new one loads. */
+.afl-trade-story .rail-group:has([data-filter-pending]) .rail-item[aria-current='true'] {
+  font-weight: 500;
+}
+
+.afl-trade-story
+  .rail-group:has([data-filter-pending])
+  .rail-item[aria-current='true']
+  .rail-label {
+  text-decoration-line: none;
+}
+
+.afl-trade-story .trade-row:has([data-filter-pending]) {
+  background: var(--muted);
+}
+
+.afl-trade-story .trades-results,
+.afl-trade-story .trades-preview {
+  transition: opacity 150ms ease-out;
+}
+
+.afl-trade-story:has([data-filter-pending='list']) .trades-results,
+.afl-trade-story:has([data-filter-pending]) .trades-preview {
+  opacity: 0.4;
+}
+
+.afl-trade-story .trades-enter {
+  animation: trades-enter 220ms ease-out;
+}
+
+@keyframes trades-enter {
+  from {
+    opacity: 0.4;
+    transform: translateY(6px);
+  }
+}

@@ -51,6 +51,14 @@ describe('ApplyOnChangeForm', () => {
     });
   });
 
+  it('marks itself pending from the moment a choice is made', () => {
+    render(filters());
+    const form = screen.getByRole('form', { name: 'Filter the trades' });
+    expect(form.querySelector('[data-filter-pending]')).toBeNull();
+    choose(screen.getByRole('combobox', { name: 'Club' }), 'geelong');
+    expect(form.querySelector('[data-filter-pending="list"]')).not.toBeNull();
+  });
+
   it('makes one page from choices stepped through in quick succession', () => {
     render(filters());
     const year = screen.getByRole('combobox', { name: 'Year' });
