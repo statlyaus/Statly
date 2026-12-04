@@ -18,6 +18,9 @@
   max-width: 1440px;
   margin: 0 auto;
   overflow: hidden;
+  /* The cut-outs run past the stage's foot; fade them out instead of cropping them on a hard line
+     (owner, 2026-12-04), into the white the club badge row starts on. A mask reads only alpha. */
+  mask-image: linear-gradient(to bottom, var(--foreground) calc(100% - 7rem), transparent);
 }
 /* The artboard's 1440 by 820 shape as a minimum: the stage grows when the words need more room. */
 .mh-stage::before {
