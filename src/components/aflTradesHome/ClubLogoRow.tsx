@@ -9,15 +9,17 @@ import { clubSquareBackground } from '@/lib/clubGuernseys';
 /**
  * The home page's way in for a club fan (owner, 2026-12-04): under the hero, a badge for every club,
  * each a link to that club's trades. A badge is the club square drawn large and round (both guernsey
- * colours split on the diagonal, inside an ink edge) with the abbreviation in ink beneath it: text
- * never sits on club colour, and these are Statly's drawings, not the clubs' logos. The row is a
- * `data-illustration`, so the brand check lets its drawings be round and wear club colour. One row
- * on a laptop, two on a tablet, three on a phone. On hover or focus a badge lifts onto a hard ink
- * shadow inside a sun halo (a see-through ring with no blur, as shadows stay hard) and its
- * abbreviation turns from grey to ink; with reduced motion nothing moves. Its ground fades from the
- * hero's white to the record deal's paper (`.sc-fade-in`), so the sections meet without a seam, and it
- * keeps the hero's edges (`.mh-edge`). Its heading is a small label on a hairline, like the hero's
- * own top rule, so the badges carry the row (owner, 2026-12-04: the big heading was busy).
+ * colours split on the diagonal, inside an ink edge), and these are Statly's drawings, not the clubs'
+ * logos. The row is a `data-illustration`, so the brand check lets its drawings be round and wear
+ * club colour.
+ *
+ * The owner's pick of five mockups (option 3, "centred, quiet"): a small centred "Pick your club"
+ * label and the badges centred under it, wrapping on narrower screens. Where a pointer can hover, a
+ * badge's abbreviation shows only on hover or focus, in ink under the badge and never on its colour;
+ * on a touch screen, with no hover, the abbreviations always show. On hover or focus a badge lifts
+ * onto a hard ink shadow inside a sun halo (a see-through ring with no blur, as shadows stay hard);
+ * with reduced motion nothing moves. The ground fades from the hero's white to the record deal's
+ * paper (`.sc-fade-in`) and keeps the hero's edges (`.mh-edge`).
  */
 export function ClubLogoRow({ clubs }: { clubs: readonly { clubId: string; name: string }[] }) {
   if (clubs.length === 0) return null;
@@ -30,11 +32,11 @@ export function ClubLogoRow({ clubs }: { clubs: readonly { clubId: string; name:
       >
         <h2
           id="club-logos"
-          className="m-0 border-b border-foreground pb-2 font-display text-[13px] font-semibold uppercase leading-none tracking-[0.14em]"
+          className="m-0 text-center font-display text-[13px] font-semibold uppercase leading-none tracking-[0.14em] text-muted-foreground"
         >
-          See your club’s trades
+          Pick your club
         </h2>
-        <ul className="m-0 mt-6 grid list-none grid-cols-6 gap-x-2 gap-y-4 p-0 sm:grid-cols-9 lg:grid-cols-18">
+        <ul className="m-0 mt-5 flex list-none flex-wrap justify-center gap-x-3 gap-y-2 p-0 sm:gap-x-4">
           {clubs.map(({ clubId, name }) => (
             <li key={clubId}>
               <Link
@@ -48,7 +50,7 @@ export function ClubLogoRow({ clubs }: { clubs: readonly { clubId: string; name:
                 />
                 <span
                   aria-hidden="true"
-                  className="font-display text-xs font-extrabold tracking-wide text-muted-foreground transition-colors duration-200 group-hover:text-foreground group-focus-visible:text-foreground"
+                  className="font-display text-xs font-extrabold tracking-wide text-muted-foreground transition-[color,opacity] duration-200 group-hover:text-foreground group-hover:opacity-100 group-focus-visible:text-foreground group-focus-visible:opacity-100 [@media(hover:hover)]:opacity-0"
                 >
                   {clubStyle(name).abbreviation}
                 </span>

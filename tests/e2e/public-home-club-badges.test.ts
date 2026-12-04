@@ -12,7 +12,7 @@ for (const width of [320, 1280]) {
 
     test('18 badges fit, each at least 44px tall, and a badge opens its club', async ({ page }) => {
       await page.goto('/');
-      const row = page.getByRole('navigation', { name: 'See your club’s trades' });
+      const row = page.getByRole('navigation', { name: 'Pick your club' });
       const links = row.getByRole('link');
       await expect(links.first()).toBeVisible();
       const first = await links.first().getAttribute('href');

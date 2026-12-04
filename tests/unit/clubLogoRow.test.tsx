@@ -28,7 +28,7 @@ const CLUBS = [
 describe('the home page club badges', () => {
   it('links every club to its public club page, named in full', () => {
     render(<ClubLogoRow clubs={CLUBS} />);
-    const nav = screen.getByRole('navigation', { name: 'See your club’s trades' });
+    const nav = screen.getByRole('navigation', { name: 'Pick your club' });
     const links = within(nav).getAllByRole('link');
     expect(links).toHaveLength(18);
     expect(within(nav).getByRole('link', { name: 'Brisbane Lions' })).toHaveAttribute(
