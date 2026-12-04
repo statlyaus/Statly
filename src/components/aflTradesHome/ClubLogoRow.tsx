@@ -11,7 +11,8 @@ import { clubSquareBackground } from '@/lib/clubGuernseys';
  * colours split on the diagonal, inside an ink edge) with the abbreviation in ink beneath it: text
  * never sits on club colour, and these are Statly's drawings, not the clubs' logos. The row is a
  * `data-illustration`, so the brand check lets its drawings be round and wear club colour. One row
- * on a laptop, two on a tablet, three on a phone. Its ground fades from the hero's white to the
+ * on a laptop, two on a tablet, three on a phone. On hover or focus a badge lifts onto a hard ink
+ * shadow and its abbreviation turns from grey to ink; with reduced motion it only changes. Its ground fades from the hero's white to the
  * record deal's paper (`.sc-fade-in`), so the sections meet without a seam.
  */
 export function ClubLogoRow({ clubs }: { clubs: readonly { clubId: string; name: string }[] }) {
@@ -35,12 +36,12 @@ export function ClubLogoRow({ clubs }: { clubs: readonly { clubId: string; name:
               >
                 <span
                   aria-hidden="true"
-                  className="size-11 rounded-full border-2 border-foreground transition-transform group-hover:-translate-y-0.5 sm:size-12"
+                  className="size-11 rounded-full border-2 border-foreground shadow-[0_0_0_var(--foreground)] transition-[translate,box-shadow] duration-200 ease-out group-hover:-translate-y-1 group-hover:shadow-[0_4px_0_var(--foreground)] group-focus-visible:-translate-y-1 group-focus-visible:shadow-[0_4px_0_var(--foreground)] motion-reduce:transition-none sm:size-12"
                   style={{ background: clubSquareBackground(name) }}
                 />
                 <span
                   aria-hidden="true"
-                  className="font-display text-xs font-extrabold tracking-wide group-hover:underline"
+                  className="font-display text-xs font-extrabold tracking-wide text-muted-foreground transition-colors duration-200 group-hover:text-foreground group-focus-visible:text-foreground"
                 >
                   {clubStyle(name).abbreviation}
                 </span>
