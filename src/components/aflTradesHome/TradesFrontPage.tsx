@@ -42,7 +42,8 @@ import type { AflTradeStorySampleList } from '@/server/aflTradeIntelligence/deve
 // Whole-row links draw the dashed outline just inside their edge, as the trade ladder's rows do.
 const rowFocusOutline =
   'focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-dashed focus-visible:outline-ring';
-const container = 'mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-10';
+// The hero's edges (`.mh-edge` in marketHero.css), so every section lines up with its words.
+const container = 'mh-edge';
 const sectionTitle = 'font-display text-5xl font-extrabold leading-none sm:text-6xl';
 export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
   const { stories } = list;
@@ -78,7 +79,7 @@ export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
       <ClubLogoRow clubs={tradesListClubs(stories)} />
 
       <section aria-label="The record deal" className={STORY_COLLAGE_CLASS} data-collage>
-        <div className="sc-wrap flex flex-col gap-12 pt-4 pb-12">
+        <div className="mh-edge flex flex-col gap-12 pt-4 pb-12">
           <div
             id="record-deal"
             className="flex scroll-mt-20 flex-wrap items-end gap-x-12 gap-y-6 pt-4"

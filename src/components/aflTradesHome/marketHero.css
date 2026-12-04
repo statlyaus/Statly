@@ -297,6 +297,24 @@
 }
 
 /*
+ * One left and right edge for the home page's top sections (owner, 2026-12-04: "none of these widths
+ * match"): the hero's own inset, 4.44% of the 1440px artboard, so the club badges and the record
+ * deal line up with the hero's words. Below 1024px the hero stacks with a 1rem inset, and so do they.
+ */
+.mh-edge {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+@media (min-width: 1024px) {
+  .mh-edge {
+    padding-inline: min(4.44%, 64px);
+  }
+}
+
+/*
  * The record deal's trade slip under the hero (RecordBanner, owner's pick 2026-11-18): a stub, the
  * filled-in fields with the picks ringed in red, and the result with a SOLD stamp. The whole slip is
  * one link to the trade. Phone first; it spreads into three columns from 768px.
@@ -304,8 +322,7 @@
 .sc a.mh-slip {
   display: flex;
   flex-direction: column;
-  max-width: 1180px;
-  margin: 1.75rem auto 0.5rem;
+  margin: 1.75rem 0 0.5rem;
   width: 100%;
   background: var(--sc-paper);
   color: var(--sc-ink);

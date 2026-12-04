@@ -1,6 +1,7 @@
 import Link from 'next/link';
 
 import { STORY_COLLAGE_CLASS } from '@/components/aflStories/CameronMasthead';
+import '@/components/aflTradesHome/marketHero.css';
 import { clubChainsHref, clubStyle } from '@/components/aflTradeStory/tradePageModel';
 import { focusOutline } from '@/components/ui/controlStyles';
 import { clubSquareBackground } from '@/lib/clubGuernseys';
@@ -14,7 +15,8 @@ import { clubSquareBackground } from '@/lib/clubGuernseys';
  * on a laptop, two on a tablet, three on a phone. On hover or focus a badge lifts onto a hard ink
  * shadow inside a sun halo (a see-through ring with no blur, as shadows stay hard) and its
  * abbreviation turns from grey to ink; with reduced motion nothing moves. Its ground fades from the
- * hero's white to the record deal's paper (`.sc-fade-in`), so the sections meet without a seam.
+ * hero's white to the record deal's paper (`.sc-fade-in`), so the sections meet without a seam, and it
+ * keeps the hero's edges (`.mh-edge`).
  */
 export function ClubLogoRow({ clubs }: { clubs: readonly { clubId: string; name: string }[] }) {
   if (clubs.length === 0) return null;
@@ -23,7 +25,7 @@ export function ClubLogoRow({ clubs }: { clubs: readonly { clubId: string; name:
       <nav
         aria-labelledby="club-logos"
         data-illustration
-        className="mx-auto w-full max-w-6xl px-4 pt-8 pb-10 font-sans text-foreground sm:px-6 lg:px-10"
+        className="mh-edge pt-8 pb-10 font-sans text-foreground"
       >
         <h2 id="club-logos" className="font-display text-2xl font-extrabold leading-none">
           See your club’s trades
