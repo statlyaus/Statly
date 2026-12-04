@@ -25,7 +25,7 @@ export interface TradesListQuery {
 /** A query without a preview: what filtering and every link from outside the list need. */
 type TradesListFilter = Omit<TradesListQuery, 'trade'> & { readonly trade?: string | null };
 
-interface TradesListClub {
+export interface TradesListClub {
   readonly clubId: string;
   readonly name: string;
   readonly slug: string;

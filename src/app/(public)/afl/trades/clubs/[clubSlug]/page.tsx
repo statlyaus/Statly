@@ -31,5 +31,5 @@ export default async function PublicClubChainsPage({ params }: Params) {
   if (route.kind === 'unavailable') return <TradesUnavailable />;
   if (route.kind === 'missing') notFound();
   if (route.kind === 'moved') permanentRedirect(route.href);
-  return <ClubChainsPage model={route.model} />;
+  return <ClubChainsPage model={route.model} clubs={route.clubs} />;
 }
