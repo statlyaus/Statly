@@ -3,9 +3,7 @@
 // need NEXT_PUBLIC_ENABLE_DEVELOPMENT_SENTRY=true.
 export type SentryClient = typeof import('@sentry/nextjs');
 export type SentryClientOptions = Parameters<SentryClient['init']>[0];
-export type RouterTransitionArguments = Parameters<
-  SentryClient['captureRouterTransitionStart']
->;
+export type RouterTransitionArguments = Parameters<SentryClient['captureRouterTransitionStart']>;
 
 let sentryClient: SentryClient | null = null;
 let sentryClientPromise: Promise<SentryClient | null> | null = null;
