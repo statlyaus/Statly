@@ -127,6 +127,18 @@ describe('trade story bundle (#1052)', () => {
     expect(bundle.content.publicationProhibited).toBe(true);
   });
 
+  it('builds each trade and club once, and keeps nothing for an unknown id', () => {
+    const bundle = verifyAflTradeStoryBundle(JSON.parse(JSON.stringify(sampleBundle())));
+    const source = createAflTradeStoryBundleSource(bundle);
+    const [{ tradeId, clubIds }] = source.list().stories;
+    expect(source.load(tradeId)).not.toBeNull();
+    expect(source.load(tradeId)).toBe(source.load(tradeId));
+    expect(source.loadClub(clubIds[0])).not.toBeNull();
+    expect(source.loadClub(clubIds[0])).toBe(source.loadClub(clubIds[0]));
+    expect(source.load('transaction:not-a-trade')).toBeNull();
+    expect(source.loadClub('club:not-a-club')).toBeNull();
+  });
+
   it('refuses a tampered bundle, other value lines, and lines from another structure', () => {
     const bundle = sampleBundle();
     const tampered = JSON.parse(JSON.stringify(bundle));
