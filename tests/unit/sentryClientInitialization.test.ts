@@ -3,17 +3,13 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 describe('Sentry client initialization', () => {
-  it('uses a compile-time adapter while keeping the Next client entry synchronous', () => {
+  it('keeps the SDK out of the client entry and loads it lazily from one adapter', () => {
     const instrumentationSource = readFileSync(
       join(process.cwd(), 'src/instrumentation-client.ts'),
       'utf8'
     );
     const productionAdapterSource = readFileSync(
       join(process.cwd(), 'src/lib/sentry/clientInstrumentation.ts'),
-      'utf8'
-    );
-    const developmentAdapterSource = readFileSync(
-      join(process.cwd(), 'src/lib/sentry/clientInstrumentation.dev.ts'),
       'utf8'
     );
     const nextConfigSource = readFileSync(join(process.cwd(), 'next.config.mjs'), 'utf8');
@@ -29,19 +25,16 @@ describe('Sentry client initialization', () => {
     expect(instrumentationSource).not.toContain('sendDefaultPii: true');
     expect(instrumentationSource).not.toContain('export async function register');
 
-    expect(productionAdapterSource).toContain("import * as Sentry from '@sentry/nextjs'");
-    expect(productionAdapterSource).toContain('Sentry.init(options)');
-    expect(productionAdapterSource).not.toMatch(/=\s*import\('@sentry\/nextjs'\)/);
+    // A static import would put the whole SDK in every page's first-load JavaScript.
+    expect(productionAdapterSource).toContain("import('@sentry/nextjs')");
+    expect(productionAdapterSource).not.toMatch(/^import [^\n]*from '@sentry\/nextjs'/m);
+    expect(productionAdapterSource).toContain('NEXT_PUBLIC_ENABLE_DEVELOPMENT_SENTRY');
+    expect(productionAdapterSource).toContain('.catch((error: unknown) =>');
 
-    expect(developmentAdapterSource).toContain("import('@sentry/nextjs')");
-    expect(developmentAdapterSource).toContain('NEXT_PUBLIC_ENABLE_DEVELOPMENT_SENTRY');
-    expect(developmentAdapterSource).toContain('.catch((error: unknown) =>');
-    expect(developmentAdapterSource).not.toContain("import * as Sentry from '@sentry/nextjs'");
-
-    expect(nextConfigSource).toContain('turbopack:');
-    expect(nextConfigSource).toContain('resolveAlias:');
-    expect(nextConfigSource).toContain('clientInstrumentation.dev.ts');
-    expect(nextConfigSource).toContain('clientInstrumentation.ts');
+    expect(existsSync(join(process.cwd(), 'src/lib/sentry/clientInstrumentation.dev.ts'))).toBe(
+      false
+    );
+    expect(nextConfigSource).not.toContain('clientInstrumentation');
 
     expect(existsSync(join(process.cwd(), 'src/components/ClientSentryWrapper.tsx'))).toBe(false);
     expect(existsSync(join(process.cwd(), 'src/lib/sentry-init.ts'))).toBe(false);
