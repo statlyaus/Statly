@@ -13,8 +13,9 @@ import { clubSquareBackground } from '@/lib/clubGuernseys';
  * logos. The row is a `data-illustration`, so the brand check lets its drawings be round and wear
  * club colour.
  *
- * The owner's pick of five mockups (option 3, "centred, quiet"): a small centred "Pick your club"
- * label and the badges centred under it, wrapping on narrower screens. Where a pointer can hover, a
+ * A small "Pick your club" label and the badges under it, spread across the page's column so the
+ * first badge starts on the page's left edge and the last ends on its right (owner, 2026-12-05:
+ * everything on one edge): one row of 18 on a desktop, two of 9 on a tablet, three of 6 on a phone. Where a pointer can hover, a
  * badge's abbreviation shows only on hover or focus, in ink under the badge and never on its colour;
  * on a touch screen, with no hover, the abbreviations always show. On hover or focus a badge lifts
  * onto a hard ink shadow inside a sun halo (a see-through ring with no blur, as shadows stay hard);
@@ -32,11 +33,11 @@ export function ClubLogoRow({ clubs }: { clubs: readonly { clubId: string; name:
       >
         <h2
           id="club-logos"
-          className="m-0 text-center font-display text-[13px] font-semibold uppercase leading-none tracking-[0.14em] text-muted-foreground"
+          className="m-0 font-display text-[13px] font-semibold uppercase leading-none tracking-[0.14em] text-muted-foreground"
         >
           Pick your club
         </h2>
-        <ul className="m-0 mt-5 flex list-none flex-wrap justify-center gap-x-3 gap-y-2 p-0 sm:gap-x-4">
+        <ul className="m-0 mt-5 grid list-none grid-cols-[repeat(6,auto)] justify-between gap-y-2 p-0 sm:grid-cols-[repeat(9,auto)] lg:grid-cols-[repeat(18,auto)]">
           {clubs.map(({ clubId, name }) => (
             <li key={clubId}>
               <Link

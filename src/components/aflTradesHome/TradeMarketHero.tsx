@@ -8,6 +8,8 @@ import './marketHero.css';
  * go straight to the heading and the words under it. On load the leaper climbs into the mark and the
  * traders pump their slips (owner, 2026-11-18); with reduced motion everything stays still. The
  * record deal is a trade slip further down the page (`RecordBanner`), not in it (owner, 2026-11-18).
+ * The "AFL stories / The trade period" rule over it was dropped (owner, 2026-12-05), so the art
+ * starts at the stage's top edge.
  *
  * Only the stadium loads eagerly. The other cut-outs are lazy, so React does not preload them ahead of
  * the stylesheet; on a phone they sit below the words, and on a desktop they load as soon as the page
@@ -56,10 +58,6 @@ export function TradeMarketHero({ headingId }: { headingId: string }) {
         </div>
       </div>
       {/* eslint-enable @next/next/no-img-element */}
-      <div className="mh-rule mh-label">
-        <span>AFL stories</span>
-        <span>The trade period</span>
-      </div>
       <div className="mh-words">
         <h1 id={headingId} className="mh-title mh-label">
           Every October, footy goes to market.
