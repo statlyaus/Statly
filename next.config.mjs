@@ -1,13 +1,5 @@
-import path from 'node:path';
-
 import { buildContentSecurityPolicyReportOnlyHeaders } from './config/contentSecurityPolicy.mjs';
 import { buildPublicPageCachingHeaders } from './config/publicPageCaching.mjs';
-
-const sentryClientAdapterModule = '@/lib/sentry/clientInstrumentation';
-const sentryClientAdapterPath =
-  process.env.NODE_ENV === 'production'
-    ? './src/lib/sentry/clientInstrumentation.ts'
-    : './src/lib/sentry/clientInstrumentation.dev.ts';
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -15,17 +7,6 @@ const nextConfig = {
 
   turbopack: {
     root: process.cwd(),
-    resolveAlias: {
-      [sentryClientAdapterModule]: sentryClientAdapterPath,
-    },
-  },
-
-  webpack(config) {
-    config.resolve.alias[sentryClientAdapterModule] = path.resolve(
-      process.cwd(),
-      sentryClientAdapterPath
-    );
-    return config;
   },
 
   images: {

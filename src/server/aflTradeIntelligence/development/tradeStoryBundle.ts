@@ -22,7 +22,7 @@ import {
   type AflTradeValueLines,
 } from '../valuation/valueLineContracts';
 import { aflTradeStoryListResults } from './tradeStoryListResults';
-import type { AflTradeStorySampleSource } from './tradeStorySamples';
+import type { AflTradeClubChainsModel, AflTradeStorySampleSource } from './tradeStorySamples';
 
 /**
  * The private trade page's genuine source (statlyaus/Statly#789, #1052): one sealed bundle of the
@@ -354,8 +354,20 @@ export function createAflTradeStoryBundleSource(
         : `Genuine value lines ${valueLines.valueLinesId.slice(0, 24)}…, values to ${throughSeason}; private, not for publication`,
   };
   const trades = new Set(structure.content.trades.map(({ transactionId }) => transactionId));
-  // Computed on the first list and kept: the bundle never changes.
+  const clubs = new Set(
+    structure.content.trades.flatMap((trade) => trade.clubs.map(({ clubId }) => clubId))
+  );
+  // Computed on first use and kept: the bundle never changes. Building one trade's story takes
+  // about a tenth of a second, and a page asks twice (once for its metadata), so a warm server
+  // builds each trade and club once. Only known ids are kept, so made-up addresses add nothing.
   let results: ReturnType<typeof aflTradeStoryListResults> | null = null;
+  const builtStories = new Map<string, AflTradePageModel>();
+  const builtClubs = new Map<string, AflTradeClubChainsModel>();
+  const remember = <T>(built: Map<string, T>, key: string, build: () => T): T => {
+    const kept = built.get(key) ?? build();
+    built.set(key, kept);
+    return kept;
+  };
   return {
     list: () => ({
       source,
@@ -370,23 +382,28 @@ export function createAflTradeStoryBundleSource(
       })),
     }),
     loadClub: (clubId) =>
-      structure.content.trades.some((trade) => trade.clubs.some((club) => club.clubId === clubId))
-        ? { chains: buildAflTradeClubChains({ structure, valueLines }, clubId, storyNames), source }
+      clubs.has(clubId)
+        ? remember(builtClubs, clubId, () => ({
+            chains: buildAflTradeClubChains({ structure, valueLines }, clubId, storyNames),
+            source,
+          }))
         : null,
-    load(tradeId) {
-      if (!trades.has(tradeId)) return null;
-      const story = buildAflTradeStory({ structure, valueLines }, tradeId, storyNames);
-      const pickIds = new Set(
-        story.lineage.trades.flatMap(({ assets }) => assets.map(({ assetId }) => assetId))
-      );
-      return {
-        story,
-        source,
-        throughSeason,
-        bidMatches: bidMatches.filter(({ match }) =>
-          match.spentPicks.some(({ pickId }) => pickId !== null && pickIds.has(pickId))
-        ),
-      };
-    },
+    load: (tradeId) =>
+      trades.has(tradeId) ? remember(builtStories, tradeId, () => buildStory(tradeId)) : null,
   };
+
+  function buildStory(tradeId: string): AflTradePageModel {
+    const story = buildAflTradeStory({ structure, valueLines }, tradeId, storyNames);
+    const pickIds = new Set(
+      story.lineage.trades.flatMap(({ assets }) => assets.map(({ assetId }) => assetId))
+    );
+    return {
+      story,
+      source,
+      throughSeason,
+      bidMatches: bidMatches.filter(({ match }) =>
+        match.spentPicks.some(({ pickId }) => pickId !== null && pickIds.has(pickId))
+      ),
+    };
+  }
 }
