@@ -39,7 +39,7 @@ function Masthead() {
     <section
       aria-label="Statly"
       data-illustration
-      className="ground-cobalt relative overflow-hidden px-4 sm:px-6 lg:px-10"
+      className="ground-cobalt relative overflow-hidden"
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- a decorative SVG cropped by CSS */}
       <img
@@ -48,7 +48,7 @@ function Masthead() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 hidden h-full w-full object-cover object-bottom sm:block"
       />
-      <div className="relative mx-auto grid max-w-6xl gap-4 py-8">
+      <div className="relative mx-auto grid max-w-6xl gap-4 px-4 py-8 sm:px-6 lg:px-10">
         {/* Phones get the scene's right end (the city and the MCG) behind the wordmark only, so
             the promise below stays on plain cobalt. */}
         <div className="relative">
@@ -60,7 +60,8 @@ function Masthead() {
             className="pointer-events-none absolute -top-8 bottom-0 -right-4 -left-4 h-[calc(100%+2rem)] w-[calc(100%+2rem)] max-w-none object-cover object-right-bottom sm:hidden"
           />
           <p className="relative m-0 justify-self-start pt-[0.3em]">
-            <StatlyWordmark size="mast" className="mb-[0.12em]" />
+            {/* Pulled left by the s glyph's side bearing, so its ink starts on the page edge. */}
+            <StatlyWordmark size="mast" className="mb-[0.12em] -ml-[0.034em]" />
           </p>
         </div>
         <p className="m-0 max-w-[56ch] font-sans text-base leading-normal">

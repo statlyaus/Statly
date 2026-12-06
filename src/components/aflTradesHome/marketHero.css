@@ -201,20 +201,6 @@
     animation: none;
   }
 }
-.mh-rule {
-  position: absolute;
-  left: 4.44cqw;
-  right: 4.44cqw;
-  top: 2.5cqw;
-  z-index: 5;
-  display: flex;
-  justify-content: space-between;
-  padding-bottom: 0.83cqw;
-  border-bottom: 1px solid var(--foreground);
-  letter-spacing: 0.14em;
-  font-size: max(11px, 0.9cqw);
-  font-weight: 500;
-}
 .mh-words {
   position: relative;
   z-index: 5;
@@ -247,18 +233,16 @@
     padding: 1.25rem 1rem 0;
     box-sizing: border-box;
   }
-  .mh-rule,
+  @media (min-width: 640px) {
+    .mh-stage {
+      padding-inline: 1.5rem;
+    }
+  }
   .mh-words {
     position: static;
     width: auto;
-  }
-  .mh-rule {
-    padding-bottom: 0.75rem;
-    font-size: 12px;
-  }
-  .mh-words {
     gap: 1.25rem;
-    padding: 2rem 0 0;
+    padding: 1rem 0 0;
   }
   .mh-title {
     font-size: clamp(3rem, 14.5cqw, 5.25rem);
@@ -297,20 +281,67 @@
 }
 
 /*
- * One left and right edge for the home page's top sections (owner, 2026-12-04: "none of these widths
- * match"): the hero's own inset, 4.44% of the 1440px artboard, so the club badges and the record
- * deal line up with the hero's words. Below 1024px the hero stacks with a 1rem inset, and so do they.
+ * On a desktop the stage takes what is left of the screen under the site header and the masthead
+ * (owner, 2026-12-04: the masthead and this collage fit on one desktop screen). 413px is where the
+ * stage starts on a desktop (64px header, 349px masthead). The art keeps the artboard's shape,
+ * sized by the stage's height and pinned to its right; the words take the width on its left, so the
+ * title runs to two lines.
+ */
+@media (min-width: 1024px) {
+  .mh-stage {
+    container-type: size;
+    height: clamp(320px, calc(100svh - 413px), 480px);
+    mask-image: linear-gradient(to bottom, var(--foreground) calc(100% - 3rem), transparent);
+  }
+  .mh-stage::before {
+    content: none;
+  }
+  .mh-art {
+    position: absolute;
+    top: 0;
+    right: 0;
+    height: 100%;
+    aspect-ratio: 1440 / 820;
+  }
+  .mh-words {
+    box-sizing: border-box;
+    height: 100%;
+    justify-content: center;
+    gap: clamp(16px, 5cqh, 28px);
+    width: 54cqw;
+    /* The site header's edge (.mh-edge): the stage is up to 1440px wide, the column 1152px. */
+    padding: 1.5rem 0 1.5rem max(2.5rem, calc((100cqw - 1152px) / 2 + 2.5rem));
+  }
+  .mh-title {
+    font-size: clamp(40px, 14cqh, 76px);
+  }
+  .mh-lede {
+    max-width: 38rem;
+    font-size: clamp(15px, 4.2cqh, 19px);
+  }
+}
+
+/*
+ * One left and right edge for the home page (owner, 2026-12-04: "none of these widths match", and
+ * 2026-12-05: "none of these elements are aligned"): the site header's, a 1152px column with a 1rem,
+ * 1.5rem or 2.5rem inset (`mx-auto max-w-6xl px-4 sm:px-6 lg:px-10`). The masthead, the hero's words,
+ * the club badges and the record deal all start where the Statly logo does.
  */
 .mh-edge {
   box-sizing: border-box;
   width: 100%;
-  max-width: 1440px;
+  max-width: 1152px;
   margin-inline: auto;
   padding-inline: 1rem;
 }
+@media (min-width: 640px) {
+  .mh-edge {
+    padding-inline: 1.5rem;
+  }
+}
 @media (min-width: 1024px) {
   .mh-edge {
-    padding-inline: min(4.44%, 64px);
+    padding-inline: 2.5rem;
   }
 }
 
