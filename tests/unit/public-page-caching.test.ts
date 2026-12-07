@@ -120,19 +120,19 @@ describe('public page browser caching', () => {
     '/draft/trades/methodology',
     '/draft/outcomes/methodology',
     '/afl/trades/external-transaction:40cb6950/share-card',
+    // Built on first visit and kept until the next deploy: Next.js sends no no-store for those.
+    '/afl/trades/external-transaction:40cb6950',
+    '/afl/trades/clubs/gold-coast',
     '/sitemap.xml',
     '/privacy',
   ])('leaves the Cache-Control of %s to Next.js', (pathname) => {
     expect(browserCacheControlFor(pathname)).toEqual([]);
   });
 
-  it.each([
-    '/',
-    '/afl/trades',
-    '/afl/trades/external-transaction:40cb6950',
-    '/afl/trades/methodical-trade',
-    '/draft/trades/4512',
-  ])('sends %s without no-store', (pathname) => {
-    expect(browserCacheControlFor(pathname)).toEqual([PUBLIC_PAGE_BROWSER_CACHE_CONTROL]);
-  });
+  it.each(['/', '/afl/trades', '/afl/trades/general-managers', '/draft/trades/4512'])(
+    'sends %s without no-store',
+    (pathname) => {
+      expect(browserCacheControlFor(pathname)).toEqual([PUBLIC_PAGE_BROWSER_CACHE_CONTROL]);
+    }
+  );
 });

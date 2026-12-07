@@ -37,8 +37,17 @@ export interface PublicTradeStoryReadDependencies {
 }
 
 /** `available: false` is the whole surface being off; `value: null` is one trade or club not found. */
+/**
+ * Why the trades are not being served. `off`: switched off, or no well-formed approved id; only a
+ * configuration change, which needs a deploy, changes that, so a page may be kept until the next
+ * deploy. `failed`: switched on but the approved bundle could not be loaded; that can clear without
+ * a deploy, so a page showing it must not be kept.
+ */
+export type PublicTradeStoryUnavailableReason = 'off' | 'failed';
+
 export type PublicTradeStoryRead<T> =
-  { readonly available: false } | { readonly available: true; readonly value: T };
+  | { readonly available: false; readonly reason: PublicTradeStoryUnavailableReason }
+  | { readonly available: true; readonly value: T };
 
 export interface PublicTradeStoryReads {
   listStories(): Promise<PublicTradeStoryRead<AflTradeStorySampleList>>;
@@ -46,7 +55,8 @@ export interface PublicTradeStoryReads {
   loadClubChains(clubId: string): Promise<PublicTradeStoryRead<AflTradeClubChainsModel | null>>;
 }
 
-const UNAVAILABLE = { available: false } as const;
+const OFF = { available: false, reason: 'off' } as const;
+const FAILED = { available: false, reason: 'failed' } as const;
 const BUNDLE_ID = /^trade-story-bundle:[a-f0-9]{64}$/u;
 
 export function createPublicTradeStoryReads(
@@ -96,29 +106,31 @@ export function createPublicTradeStoryReads(
     }
   }
 
-  async function source(): Promise<AflTradeStorySampleSource | null> {
+  async function source(): Promise<AflTradeStorySampleSource | 'off' | 'failed'> {
     const environment = dependencies.environment();
-    if (environment.AFL_TRADE_STORY_PUBLIC_ENABLED?.trim().toLowerCase() !== 'true') return null;
+    if (environment.AFL_TRADE_STORY_PUBLIC_ENABLED?.trim().toLowerCase() !== 'true') return 'off';
     const approvedId = environment.AFL_TRADE_STORY_PUBLIC_BUNDLE_ID?.trim() ?? '';
     if (!BUNDLE_ID.test(approvedId)) {
       logger.warn('Public trade pages are on but the approved bundle id is malformed', {
         approvedId,
       });
-      return null;
+      return 'off';
     }
-    if (loaded?.approvedId === approvedId) return loaded.source;
+    if (loaded?.approvedId === approvedId) return (await loaded.source) ?? 'failed';
     const pending = load(approvedId);
     loaded = { approvedId, source: pending };
     const result = await pending;
     if (result === null && loaded?.source === pending) loaded = null;
-    return result;
+    return result ?? 'failed';
   }
 
   async function read<T>(
     select: (from: AflTradeStorySampleSource) => T
   ): Promise<PublicTradeStoryRead<T>> {
     const from = await source();
-    return from === null ? UNAVAILABLE : { available: true, value: select(from) };
+    if (from === 'off') return OFF;
+    if (from === 'failed') return FAILED;
+    return { available: true, value: select(from) };
   }
 
   return {

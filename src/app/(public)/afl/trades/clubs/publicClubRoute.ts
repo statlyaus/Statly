@@ -7,6 +7,7 @@ import { parseTradeRouteId } from '../tradeRouteParams';
 
 export type PublicClubRoute =
   | { readonly kind: 'unavailable' }
+  | { readonly kind: 'failed' }
   | { readonly kind: 'missing' }
   | { readonly kind: 'moved'; readonly href: string }
   | { readonly kind: 'club'; readonly model: AflTradeClubChainsModel };
@@ -21,11 +22,11 @@ export async function resolvePublicClubRoute(value: string): Promise<PublicClubR
   const key = parseTradeRouteId(value);
   if (key === null) return { kind: 'missing' };
   const list = await publicTradeStoryReads.listStories();
-  if (!list.available) return { kind: 'unavailable' };
+  if (!list.available) return { kind: list.reason === 'failed' ? 'failed' : 'unavailable' };
   const named = tradesListClubs(list.value.stories).filter(({ slug }) => slug === key);
   const club = named.length === 1 ? named[0]! : null;
   const read = await publicTradeStoryReads.loadClubChains(club?.clubId ?? key);
-  if (!read.available) return { kind: 'unavailable' };
+  if (!read.available) return { kind: read.reason === 'failed' ? 'failed' : 'unavailable' };
   if (read.value === null) return { kind: 'missing' };
   if (club !== null) return { kind: 'club', model: read.value };
   const { clubId, clubName } = read.value.chains;

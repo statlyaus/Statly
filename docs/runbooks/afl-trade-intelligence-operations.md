@@ -118,12 +118,18 @@ about 5 am Melbourne time. It calls the Netlify build hook kept in the `NETLIFY_
 repository secret (Netlify: Project configuration > Build & deploy > Build hooks, branch `main`).
 Netlify's own **Trigger deploy** button may be cancelled by the `ignore` command; use the workflow. The workflow then waits up to 25 minutes for the new deploy to go live (the `dpl=` deployment id on the
 home page changes) and checks that the five public pages answer 200 with a `<main>`. A red run means the
-deploy never went live or a page broke; there is no need to check the pages by hand.
+deploy never went live or a page broke; there is no need to check the pages by hand. Last, it visits
+every page in `/sitemap.xml` once (about 350, four at a time), so no visitor waits for a trade or club
+page's first build; pages that do not answer 200 are listed as a warning and do not fail the run.
 
 **Caching.** The home, `/afl`, `/draft`, legal pages and `/sitemap.xml` are cached at Netlify's CDN for an hour and
 served stale for up to a day while a fresh copy renders (`config/publicPageCaching.mjs`). Every deploy
 empties the cache. A page cached while the bundle was missing can say "not available" for up to an
-hour after the upload; deploy again to clear it at once. The pages that render on every request
+hour after the upload; deploy again to clear it at once. Each trade page and each club page is built on its
+first visit after a deploy and kept until the next deploy (`generateStaticParams` returning `[]`), so a
+click from a club page or the list reuses it. Those two pages never keep a load failure: while the
+trades are switched on but the bundle cannot be loaded they answer with the error page, which is not
+kept, and the next visit tries again. Switched off, they say "not available" until the next deploy. The pages that render on every request
 (`force-dynamic`) also tell the browser `public, max-age=0, must-revalidate` in place of Next.js's
 `no-store`, so back and forward can restore them from the browser's back/forward cache. Pre-rendered
 pages such as `/afl/trades/method` keep the header Next.js gives them, because Netlify's runtime

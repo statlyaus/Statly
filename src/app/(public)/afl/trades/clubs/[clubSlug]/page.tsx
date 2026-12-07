@@ -5,10 +5,14 @@ import { publicPageMetadata } from '@/app/siteMetadata';
 import { ClubChainsPage } from '@/components/aflTradeStory/ClubChainsPage';
 import { clubChainsHref } from '@/components/aflTradeStory/tradePageModel';
 
+import { tradeBundleLoadFailed } from '../../tradeBundleLoadFailed';
 import { TradesUnavailable } from '../../TradesUnavailable';
 import { resolvePublicClubRoute } from '../publicClubRoute';
 
-export const dynamic = 'force-dynamic';
+// Built on its first visit after a deploy and kept until the next one, like each trade page.
+export function generateStaticParams() {
+  return [];
+}
 
 type Params = { params: Promise<{ clubSlug: string }> };
 
@@ -28,6 +32,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 /** Every trade chain of one club, from the owner-approved bundle. */
 export default async function PublicClubChainsPage({ params }: Params) {
   const route = await resolvePublicClubRoute((await params).clubSlug);
+  if (route.kind === 'failed') tradeBundleLoadFailed();
   if (route.kind === 'unavailable') return <TradesUnavailable />;
   if (route.kind === 'missing') notFound();
   if (route.kind === 'moved') permanentRedirect(route.href);

@@ -66,7 +66,8 @@ const source = createAflTradeStoryBundleSource(sampleTradeStoryBundle(), { audie
 const list = source.list();
 const first = list.stories[0]!;
 const available = <T,>(value: T) => ({ available: true as const, value });
-const UNAVAILABLE = { available: false as const };
+const UNAVAILABLE = { available: false as const, reason: 'off' as const };
+const FAILED = { available: false as const, reason: 'failed' as const };
 const params = <T,>(value: T) => ({ params: Promise.resolve(value) });
 /** The club pages read the list to find a club by its address word, then that club's chains. */
 const serveClubs = (stories = list) => {
@@ -325,6 +326,21 @@ describe('public trade pages', () => {
       ).toBeVisible();
       unmount();
     }
+    expect(notFoundMock).not.toHaveBeenCalled();
+  });
+
+  // A trade or club page is built once per deploy and kept, so a load that failed for a moment must
+  // fail the request instead of being kept as the page until the next deploy.
+  it('fails a trade or club page, instead of keeping "unavailable", when the bundle cannot load', async () => {
+    listStoriesMock.mockResolvedValue(FAILED);
+    loadStoryMock.mockResolvedValue(FAILED);
+    loadClubChainsMock.mockResolvedValue(FAILED);
+    await expect(PublicTradeStoryPage(params({ tradeId: 'x' }))).rejects.toThrow(
+      'could not be loaded'
+    );
+    await expect(PublicClubChainsPage(params({ clubSlug: 'x' }))).rejects.toThrow(
+      'could not be loaded'
+    );
     expect(notFoundMock).not.toHaveBeenCalled();
   });
 
