@@ -16,15 +16,14 @@ const PUBLIC_PAGE_SOURCES = [
 // The public pages rendered on every request (`export const dynamic = 'force-dynamic'`). Next.js
 // sends those with `Cache-Control: private, no-cache, no-store`, and `no-store` keeps the browser
 // from restoring the page from its back/forward cache. Prerendered pages (/afl/trades/method, the
-// methodology and legal pages) stay off this list: Netlify's runtime builds their CDN rule from the
+// methodology and legal pages) and the pages built on first visit and kept until the next deploy
+// (each trade and each club, 2026-12-07) stay off this list: Netlify's runtime builds their CDN rule from the
 // Cache-Control Next.js gives them, so replacing it would stop the CDN caching them.
 // tests/unit/public-page-caching.test.ts checks this list against the page files.
 const DYNAMIC_PUBLIC_PAGE_SOURCES = [
   '/',
   '/afl/trades',
   '/afl/trades/general-managers',
-  '/afl/trades/clubs/:clubId',
-  '/afl/trades/:tradeId((?!method$|general-managers$)[^/]+)',
   '/afl/stories/jeremy-cameron',
   '/draft/trades',
   '/draft/trades/:tradeId((?!methodology$)[^/]+)',

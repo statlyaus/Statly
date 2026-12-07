@@ -9,9 +9,14 @@ import { publicPageMetadata } from '@/app/siteMetadata';
 import { publicTradeStoryReads } from '@/server/aflTradeIntelligence/publication/publicTradeStoryReads';
 
 import { parseTradeRouteId } from '../tradeRouteParams';
+import { tradeBundleLoadFailed } from '../tradeBundleLoadFailed';
 import { TradesUnavailable } from '../TradesUnavailable';
 
-export const dynamic = 'force-dynamic';
+// Built on its first visit after a deploy and kept until the next one, so a click from a club page
+// reuses it instead of building the trade again. The approved bundle only changes with a deploy.
+export function generateStaticParams() {
+  return [];
+}
 
 type Params = { params: Promise<{ tradeId: string }> };
 
@@ -42,7 +47,8 @@ export default async function PublicTradeStoryPage({ params }: Params) {
   const tradeId = parseTradeRouteId((await params).tradeId);
   if (tradeId === null) notFound();
   const read = await publicTradeStoryReads.loadStory(tradeId);
-  if (!read.available) return <TradesUnavailable />;
+  if (!read.available)
+    return read.reason === 'failed' ? tradeBundleLoadFailed() : <TradesUnavailable />;
   if (read.value === null) notFound();
   return <AflTradeStoryPage model={read.value} />;
 }

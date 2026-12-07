@@ -19,6 +19,8 @@ vi.mock('@/lib/logger', () => ({ logger }));
 
 const bundle = sampleTradeStoryBundle();
 const text = JSON.stringify(bundle);
+const OFF = { available: false, reason: 'off' } as const;
+const FAILED = { available: false, reason: 'failed' } as const;
 const approved: PublicTradeStoryReadEnvironment = {
   AFL_TRADE_STORY_PUBLIC_ENABLED: 'true',
   AFL_TRADE_STORY_PUBLIC_BUNDLE_ID: bundle.bundleId,
@@ -64,47 +66,49 @@ describe('public trade story reads', () => {
     expect(await r.loadClubChains('club:missing')).toEqual({ available: true, value: null });
   });
 
-  it('is unavailable and never loads the bundle while switched off', async () => {
+  it('is off and never loads the bundle while switched off', async () => {
     for (const flag of [undefined, 'false', '1', '']) {
       const { reads: r, load } = reads({ ...approved, AFL_TRADE_STORY_PUBLIC_ENABLED: flag });
-      expect(await r.listStories()).toEqual({ available: false });
-      expect(await r.loadStory('x')).toEqual({ available: false });
-      expect(await r.loadClubChains('x')).toEqual({ available: false });
+      expect(await r.listStories()).toEqual(OFF);
+      expect(await r.loadStory('x')).toEqual(OFF);
+      expect(await r.loadClubChains('x')).toEqual(OFF);
       expect(load).not.toHaveBeenCalled();
     }
   });
 
-  it('is unavailable with no approved bundle id', async () => {
+  // Only a configuration change, which needs a deploy, can turn these on, so a page may keep them.
+  it('is off with no approved bundle id, or a malformed one', async () => {
     const { reads: r, load } = reads({ AFL_TRADE_STORY_PUBLIC_ENABLED: 'true' });
-    expect(await r.listStories()).toEqual({ available: false });
+    expect(await r.listStories()).toEqual(OFF);
+    const malformed = reads({ ...approved, AFL_TRADE_STORY_PUBLIC_BUNDLE_ID: 'not-a-bundle-id' });
+    expect(await malformed.reads.loadStory('x')).toEqual(OFF);
     expect(load).not.toHaveBeenCalled();
+    expect(malformed.load).not.toHaveBeenCalled();
   });
 
-  it('is unavailable when the stored bundle is not the approved one', async () => {
+  // A load can fail for a while (storage down, a bundle not yet stored) and then work without a
+  // deploy, so a page must not keep this answer.
+  it('failed when the stored bundle is not the approved one', async () => {
     const { reads: r } = reads({
       ...approved,
       AFL_TRADE_STORY_PUBLIC_BUNDLE_ID: `trade-story-bundle:${'0'.repeat(64)}`,
     });
-    expect(await r.listStories()).toEqual({ available: false });
+    expect(await r.listStories()).toEqual(FAILED);
   });
 
-  it('is unavailable when the bundle is missing, unreadable or altered', async () => {
-    expect(await reads(approved, async () => null).reads.listStories()).toEqual({
-      available: false,
-    });
-    expect(await reads(approved, async () => '{not json').reads.listStories()).toEqual({
-      available: false,
-    });
+  it('failed when the bundle is missing, unreadable or altered', async () => {
+    expect(await reads(approved, async () => null).reads.listStories()).toEqual(FAILED);
+    expect(await reads(approved, async () => '{not json').reads.listStories()).toEqual(FAILED);
     expect(
       await reads(approved, async () => {
         throw new Error('storage down');
       }).reads.listStories()
-    ).toEqual({ available: false });
+    ).toEqual(FAILED);
     const altered = JSON.parse(text) as { content: { names: { clubs: [string, string][] } } };
     altered.content.names.clubs[0]![1] = 'Altered';
-    expect(await reads(approved, async () => JSON.stringify(altered)).reads.listStories()).toEqual({
-      available: false,
-    });
+    expect(await reads(approved, async () => JSON.stringify(altered)).reads.listStories()).toEqual(
+      FAILED
+    );
   });
 
   it('loads and verifies the bundle once, and retries after a failed load', async () => {
@@ -117,7 +121,7 @@ describe('public trade story reads', () => {
 
     let calls = 0;
     const flaky = reads(approved, async () => (++calls === 1 ? null : text));
-    expect(await flaky.reads.listStories()).toEqual({ available: false });
+    expect(await flaky.reads.listStories()).toEqual(FAILED);
     expect((await flaky.reads.listStories()).available).toBe(true);
   });
 
@@ -131,7 +135,7 @@ describe('public trade story reads', () => {
     let calls = 0;
     const flaky = reads(approved, async () => (++calls === 1 ? null : text));
     const both = await Promise.all([flaky.reads.listStories(), flaky.reads.listStories()]);
-    expect(both).toEqual([{ available: false }, { available: false }]);
+    expect(both).toEqual([FAILED, FAILED]);
     expect((await flaky.reads.listStories()).available).toBe(true);
     expect(flaky.load).toHaveBeenCalledTimes(2);
   });
