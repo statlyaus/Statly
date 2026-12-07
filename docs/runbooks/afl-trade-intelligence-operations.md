@@ -128,8 +128,8 @@ empties the cache. A page cached while the bundle was missing can say "not avail
 hour after the upload; deploy again to clear it at once. Each trade page and each club page is built on its
 first visit after a deploy and kept until the next deploy (`generateStaticParams` returning `[]`), so a
 click from a club page or the list reuses it. Those two pages never keep a load failure: while the
-trades are switched on but the bundle cannot be loaded they answer with the error page, which is not
-kept, and the next visit tries again. Switched off, they say "not available" until the next deploy. The pages that render on every request
+trades are switched on but the bundle cannot be loaded they answer with the error page, which Next.js does
+not keep, so a later visit tries again (Netlify's CDN may hold that answer for up to an hour). Switched off, they say "not available" until the next deploy. The pages that render on every request
 (`force-dynamic`) also tell the browser `public, max-age=0, must-revalidate` in place of Next.js's
 `no-store`, so back and forward can restore them from the browser's back/forward cache. Pre-rendered
 pages such as `/afl/trades/method` keep the header Next.js gives them, because Netlify's runtime

@@ -87,14 +87,18 @@ jobs:
       # that first build. About 350 builds per deploy; a page that fails is reported, not retried, and
       # does not fail the deploy, since the next visit builds it.
       - name: Build every public page once
+        timeout-minutes: 8
+        continue-on-error: true
         run: |
           curl --fail --silent --show-error --max-time 60 "$SITE/sitemap.xml" \
             | grep -oE '<loc>[^<]+</loc>' | sed -E 's#</?loc>##g' > urls.txt
           total=$(wc -l < urls.txt | tr -d ' ')
           [ "$total" -gt 0 ] || { echo "::warning::The sitemap listed no pages to build."; exit 0; }
+          # The sitemap lists every trade only while the bundle loads; a handful means it did not.
+          [ "$total" -ge 50 ] || echo "::warning::The sitemap listed only $total pages: are the trades being served?"
           # Four at a time, so the site is never asked for more than a visitor or two would.
           xargs -P 4 -I {} curl --silent --max-time 60 --output /dev/null \
-            --write-out '%{http_code} {}\n' {} < urls.txt > results.txt || true
+            --write-out '%{http_code} %{url}\n' {} < urls.txt > results.txt || true
           bad=$(grep -cv '^200 ' results.txt || true)
           echo "Built $((total - bad)) of $total pages."
           if [ "$bad" -gt 0 ]; then
