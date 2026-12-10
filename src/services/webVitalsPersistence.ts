@@ -4,14 +4,6 @@ import { adminDb } from '@/lib/firebaseAdmin';
 // Lightweight interfaces to avoid explicit any and to support optional deps
 type BulkWriterLike = { create: (ref: unknown, data: unknown) => void; close: () => Promise<void> };
 type PgPoolLike = { query: (sql: string, params?: unknown[]) => Promise<unknown> };
-type ClickHouseClientLike = {
-  insert: (args: {
-    table: string;
-    values: unknown[] | unknown;
-    format?: string;
-  }) => Promise<unknown>;
-};
-
 export type WebVitalRecord = {
   name: 'CLS' | 'FID' | 'FCP' | 'INP' | 'LCP' | 'TTFB';
   value: number;
@@ -40,28 +32,6 @@ function supportsBulkWriter(db: unknown): db is { bulkWriter: () => BulkWriterLi
   if (typeof db !== 'object' || db === null) return false;
   const maybe = db as { bulkWriter?: unknown };
   return typeof maybe.bulkWriter === 'function';
-}
-
-// Format Date to ClickHouse-friendly local time string without timezone suffix.
-// Requires ClickHouse column to be DateTime/DateTime64 with the same timezone to avoid misinterpretation.
-const CLICKHOUSE_TZ = process.env.CLICKHOUSE_TZ || 'Australia/Sydney';
-function formatClickHouseLocalDateTime(ms: number, timeZone: string = CLICKHOUSE_TZ): string {
-  const d = new Date(ms);
-  const dtf = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  });
-  const parts = dtf.formatToParts(d);
-  const get = (t: string) => parts.find((p) => p.type === t)?.value || '00';
-  const msPart = String(ms % 1000).padStart(3, '0');
-  // YYYY-MM-DD HH:mm:ss.mmm (no timezone)
-  return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}:${get('second')}.${msPart}`;
 }
 
 function createFirestoreWriter(): WebVitalsWriter {
@@ -198,81 +168,11 @@ function createTimescaleWriter(): WebVitalsWriter {
   };
 }
 
-function createClickHouseWriter(): WebVitalsWriter {
-  let client: ClickHouseClientLike | undefined;
-  const init = async () => {
-    if (!client) {
-      const clickhouseModuleName = '@clickhouse/client';
-      const mod = (await import(clickhouseModuleName)) as unknown as {
-        createClient: (cfg: {
-          host: string;
-          username?: string;
-          password?: string;
-          clickhouse_settings?: Record<string, string | number | boolean>;
-        }) => ClickHouseClientLike;
-      };
-      client = mod.createClient({
-        host: process.env.CLICKHOUSE_HOST!,
-        username: process.env.CLICKHOUSE_USER || 'default',
-        password: process.env.CLICKHOUSE_PASSWORD || '',
-        clickhouse_settings: { session_timezone: CLICKHOUSE_TZ },
-      });
-    }
-    return client;
-  };
-
-  return {
-    async write(record: WebVitalRecord) {
-      const ch = await init();
-      await ch.insert({
-        table: 'web_vitals',
-        values: [
-          {
-            // Store local Australia/Sydney wall time; ensure ClickHouse column timezone matches CLICKHOUSE_TZ
-            ts: formatClickHouseLocalDateTime(record.timestamp),
-            session_id_hash: record.sessionIdHash,
-            name: record.name,
-            value: record.value,
-            rating: record.rating,
-            delta: record.delta ?? null,
-            id: record.id,
-            nav_type: record.navigationType ?? null,
-            url: record.url,
-            user_agent: record.userAgent,
-          },
-        ],
-        format: 'JSONEachRow',
-      });
-    },
-    async writeMany(records: WebVitalRecord[]) {
-      if (records.length === 0) return;
-      const ch = await init();
-      const values = records.map((r) => ({
-        // Store local Australia/Sydney wall time; ensure ClickHouse column timezone matches CLICKHOUSE_TZ
-        ts: formatClickHouseLocalDateTime(r.timestamp),
-        session_id_hash: r.sessionIdHash,
-        name: r.name,
-        value: r.value,
-        rating: r.rating,
-        delta: r.delta ?? null,
-        id: r.id,
-        nav_type: r.navigationType ?? null,
-        url: r.url,
-        user_agent: r.userAgent,
-      }));
-      await ch.insert({ table: 'web_vitals', values, format: 'JSONEachRow' });
-    },
-  };
-}
-
 export function getWebVitalsWriter(): WebVitalsWriter {
   const backend = (process.env.METRICS_BACKEND || 'firestore').toLowerCase();
   try {
     if (backend === 'timescale' || backend === 'timescaledb' || backend === 'postgres') {
       return createTimescaleWriter();
-    }
-    if (backend === 'clickhouse') {
-      return createClickHouseWriter();
     }
     return createFirestoreWriter();
   } catch (err) {
