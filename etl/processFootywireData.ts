@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
-import { FieldValue, getFirestore } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore, type DocumentReference } from 'firebase-admin/firestore';
 import { createHash } from 'crypto';
 import * as readline from 'readline';
 
@@ -97,9 +97,7 @@ function computeChecksum(data: any): string {
   return createHash('md5').update(JSON.stringify(data)).digest('hex');
 }
 
-function addJitter(baseMs: number, jitterMs: number = 6000): number {
-  return baseMs + Math.random() * jitterMs;
-}
+const FIRESTORE_BATCH_LIMIT = 400;
 
 type StoredFixtureMatch = Pick<FixtureMatch, 'match_uid' | 'home_team' | 'away_team' | 'status'>;
 
@@ -139,7 +137,16 @@ async function resolveFixtureMatch(
   return match;
 }
 
-async function processPlayerRow(row: PlayerRow): Promise<void> {
+interface PreparedPlayerDoc {
+  docId: string;
+  docRef: DocumentReference;
+  rawChecksum: string;
+  documentData: Record<string, unknown>;
+  playerName: string;
+  team: string;
+}
+
+async function preparePlayerDocument(row: PlayerRow): Promise<PreparedPlayerDoc | null> {
   const teamAbbr = getTeamAbbr(row.team);
   const oppAbbr = row.opposition ? getTeamAbbr(row.opposition) : 'UNK';
 
@@ -151,51 +158,82 @@ async function processPlayerRow(row: PlayerRow): Promise<void> {
   // Live runs store live and final games only; backfill stores historical games whatever their status.
   if (!shouldStoreMatchStats(match.status, process.env.BACKFILL_MODE === 'true')) {
     console.log(`Skipping ${docId} - match status: ${match.status ?? 'missing'}`);
-    return;
+    return null;
   }
 
   // Compute checksum of raw data
   const rawChecksum = computeChecksum(row);
 
-  // Check if document exists and has same checksum
-  const docRef = db.collection('player_match_stats').doc(docId);
-  const existingDoc = await docRef.get();
-
-  if (existingDoc.exists) {
-    const existingData = existingDoc.data();
-    if (existingData?.raw_checksum === rawChecksum) {
-      console.log(`Skipping ${docId} - no changes detected`);
-      return;
-    }
-  }
-
   // Missing stats stay null; a row missing a category stat throws before anything is written.
   const stats = toProcessedStats(row);
 
-  // Prepare document for upsert
-  const documentData = {
-    match_uid: matchUid,
-    player_uid: playerUid,
-    season: row.season,
-    round: row.round,
+  return {
+    docId,
+    docRef: db.collection('player_match_stats').doc(docId),
+    rawChecksum,
+    playerName: row.player_name,
     team: row.team,
-    team_abbr: teamAbbr,
-    opposition: row.opposition || 'Unknown',
-    opposition_abbr: oppAbbr,
-    player_name: row.player_name,
-    stats,
-    raw_row: row, // Store original data
-    raw_checksum: rawChecksum,
-    last_updated: FieldValue.serverTimestamp(),
-    data_source: 'footywire_fitzroy',
+    documentData: {
+      match_uid: matchUid,
+      player_uid: playerUid,
+      season: row.season,
+      round: row.round,
+      team: row.team,
+      team_abbr: teamAbbr,
+      opposition: row.opposition || 'Unknown',
+      opposition_abbr: oppAbbr,
+      player_name: row.player_name,
+      stats,
+      raw_row: row, // Store original data
+      raw_checksum: rawChecksum,
+      last_updated: FieldValue.serverTimestamp(),
+      data_source: 'footywire_fitzroy',
+    },
   };
+}
 
-  await docRef.set(documentData, { merge: true });
-  console.log(`✓ Updated ${docId} - ${row.player_name} (${row.team})`);
+async function processPlayerRow(row: PlayerRow): Promise<void> {
+  const prepared = await preparePlayerDocument(row);
+  if (!prepared) return;
 
-  // Add jitter delay
-  const delay = addJitter(0, 6000);
-  await new Promise((resolve) => setTimeout(resolve, delay));
+  const existingDoc = await prepared.docRef.get();
+  if (existingDoc.exists && existingDoc.data()?.raw_checksum === prepared.rawChecksum) {
+    console.log(`Skipping ${prepared.docId} - no changes detected`);
+    return;
+  }
+
+  await prepared.docRef.set(prepared.documentData, { merge: true });
+  console.log(`✓ Updated ${prepared.docId} - ${prepared.playerName} (${prepared.team})`);
+}
+
+async function flushPreparedBatch(items: PreparedPlayerDoc[]): Promise<void> {
+  if (items.length === 0) return;
+
+  const existingDocs = await db.getAll(...items.map((item) => item.docRef));
+  const changed: PreparedPlayerDoc[] = [];
+
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    const existingDoc = existingDocs[i];
+    if (existingDoc?.exists && existingDoc.data()?.raw_checksum === item.rawChecksum) {
+      console.log(`Skipping ${item.docId} - no changes detected`);
+      continue;
+    }
+    changed.push(item);
+  }
+
+  if (changed.length === 0) return;
+
+  // Firestore batches hold at most 500 writes.
+  const batch = db.batch();
+  for (const item of changed) {
+    batch.set(item.docRef, item.documentData, { merge: true });
+  }
+  await batch.commit();
+
+  for (const item of changed) {
+    console.log(`✓ Updated ${item.docId} - ${item.playerName} (${item.team})`);
+  }
 }
 
 async function main(): Promise<void> {
@@ -210,18 +248,31 @@ async function main(): Promise<void> {
 
   let processedCount = 0;
   let errorCount = 0;
+  const pendingByDocId = new Map<string, PreparedPlayerDoc>();
 
   for await (const line of rl) {
     if (!line.trim()) continue;
 
     try {
       const row = normalizePlayerRow(JSON.parse(line));
-      await processPlayerRow(row);
+      const prepared = await preparePlayerDocument(row);
+      if (prepared) {
+        pendingByDocId.set(prepared.docId, prepared);
+        if (pendingByDocId.size >= FIRESTORE_BATCH_LIMIT) {
+          await flushPreparedBatch(Array.from(pendingByDocId.values()));
+          pendingByDocId.clear();
+        }
+      }
       processedCount++;
     } catch (error) {
       console.error(`Error processing line: ${line}`, error);
       errorCount++;
     }
+  }
+
+  if (pendingByDocId.size > 0) {
+    await flushPreparedBatch(Array.from(pendingByDocId.values()));
+    pendingByDocId.clear();
   }
 
   console.log(`\nETL Complete: ${processedCount} processed, ${errorCount} errors`);

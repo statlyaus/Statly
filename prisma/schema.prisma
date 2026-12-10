@@ -153,7 +153,6 @@ model LeagueMember {
   lobbyActivities LobbyActivity[]
   queueItems      QueueItem[]
 
-  @@index([leagueId])
   @@index([userId])
   @@index([leagueId, userId])
   @@index([leagueId, isActive])
@@ -415,9 +414,7 @@ model Draft {
   events          DraftEvent[]
 
   @@index([status])
-  @@index([leagueId])
   @@index([createdAt])
-  @@index([leagueId, status])
 }
 
 model DraftEvent {
@@ -477,7 +474,6 @@ model DraftWatchlist {
   player Player       @relation(fields: [playerId], references: [id], onDelete: Cascade)
 
   @@unique([draftId, memberId, playerId])
-  @@index([draftId, memberId])
   @@index([playerId])
 }
 
@@ -496,7 +492,6 @@ model PreDraftQueue {
   player Player       @relation(fields: [playerId], references: [id], onDelete: Cascade)
 
   @@unique([draftId, memberId, playerId])
-  @@index([draftId, memberId])
   @@index([draftId, playerId])
   @@index([rank])
 }
@@ -746,7 +741,6 @@ model Pick {
 
   @@unique([draftId, playerId])
   @@unique([draftId, overall])
-  @@index([draftId])
   @@index([memberId])
   @@index([playerId])
   @@index([overall])
@@ -1333,6 +1327,7 @@ model SocialOutboxEvent {
   conversation   SocialConversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
   @@index([status, availableAt, createdAt])
+  @@index([status, lockedBy])
   @@index([conversationId, sequence])
   @@index([leagueId, seasonId, createdAt])
   @@index([leagueId, seasonId, channel, sequence])
@@ -1491,6 +1486,7 @@ model LeagueTradeThread {
   @@index([seasonId, status, updatedAt])
   @@index([memberOneId, status, updatedAt])
   @@index([memberTwoId, status, updatedAt])
+  @@index([status, reviewEndsAt])
 }
 
 model LeagueTradeOffer {
@@ -1624,6 +1620,7 @@ model LeagueTradeOutboxEvent {
   offer       LeagueTradeOffer?  @relation(fields: [offerId], references: [id], onDelete: SetNull)
 
   @@index([status, availableAt, createdAt])
+  @@index([status, lockedBy])
   @@index([leagueId, seasonId, createdAt])
   @@index([threadId, sequence])
   @@index([lockedAt, createdAt])

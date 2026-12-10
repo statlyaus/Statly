@@ -2100,6 +2100,8 @@ export function DraftProvider({
   const fetchPersistedPickBackfill = useCallback(async () => {
     if (!state.draft) return;
 
+    if (state.connection.protocol === 2 && state.connection.status === 'connected') return;
+
     if (!isDraftReconciliationStatus(state.draft.status)) return;
 
     const shouldLoadInitialPersistedPicks =
@@ -2144,10 +2146,15 @@ export function DraftProvider({
     draftId,
     forceRefresh,
     state.connection.lastEventAt,
+    state.connection.protocol,
+    state.connection.status,
     state.draft,
     state.participants,
     state.picks,
   ]);
+
+  const fetchPersistedPickBackfillRef = useRef(fetchPersistedPickBackfill);
+  fetchPersistedPickBackfillRef.current = fetchPersistedPickBackfill;
 
   useEffect(() => {
     if (initialHydrateStartedRef.current || initialSnapshot || state.draft) return;
@@ -2156,18 +2163,25 @@ export function DraftProvider({
     void forceRefresh();
   }, [forceRefresh, initialSnapshot, state.draft]);
 
-  useEffect(() => {
-    if (!state.draft) return;
+  const draftReconciliationStatus = String(state.draft?.status ?? '').toUpperCase();
+  const isV2SocketConnected =
+    state.connection.protocol === 2 && state.connection.status === 'connected';
 
-    const status = String(state.draft.status ?? '').toUpperCase();
-    if (!isDraftReconciliationStatus(status)) return;
+  useEffect(() => {
+    if (!draftReconciliationStatus || !isDraftReconciliationStatus(draftReconciliationStatus)) {
+      return;
+    }
+    if (isV2SocketConnected) return;
 
     const intervalId = window.setInterval(() => {
-      void fetchPersistedPickBackfill();
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+        return;
+      }
+      void fetchPersistedPickBackfillRef.current();
     }, PERSISTED_PICK_BACKFILL_INTERVAL_MS);
 
     return () => window.clearInterval(intervalId);
-  }, [fetchPersistedPickBackfill, state.draft]);
+  }, [draftReconciliationStatus, isV2SocketConnected]);
 
   const startDraft = useCallback(async () => {
     dispatch({ type: 'SET_START_FEEDBACK', feedback: null });

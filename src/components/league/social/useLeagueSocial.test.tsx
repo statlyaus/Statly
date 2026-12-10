@@ -779,4 +779,24 @@ describe('useLeagueSocial', () => {
     await waitFor(() => expect(mocks.authenticatedFetch).toHaveBeenCalledTimes(12));
     expect(result.current.messages.map((message) => message.id)).toEqual(['message-1']);
   });
+
+  it('changes post sort without tearing down and rejoining the socket room', async () => {
+    const { result } = renderHook(() => useLeagueSocial('league-1', 'user-1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() => expect(mocks.authenticatedFetch).toHaveBeenCalledTimes(8));
+
+    const joinsBefore = mocks.socket.emit.mock.calls.filter(([e]) => e === 'social:join').length;
+    const leavesBefore = mocks.socket.emit.mock.calls.filter(([e]) => e === 'social:leave').length;
+
+    act(() => {
+      result.current.setPostSort('createdAt');
+    });
+
+    await waitFor(() => expect(mocks.authenticatedFetch).toHaveBeenCalledTimes(12));
+    const joinsAfter = mocks.socket.emit.mock.calls.filter(([e]) => e === 'social:join').length;
+    const leavesAfter = mocks.socket.emit.mock.calls.filter(([e]) => e === 'social:leave').length;
+
+    expect(joinsAfter).toBe(joinsBefore);
+    expect(leavesAfter).toBe(leavesBefore);
+  });
 });

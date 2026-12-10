@@ -79,7 +79,7 @@ const nextConfig = {
 
   // Experimental features
   experimental: {
-    // Enable if you want to use experimental features
+    optimizePackageImports: ['lucide-react', '@heroicons/react', 'date-fns', 'framer-motion'],
   },
 };
 
