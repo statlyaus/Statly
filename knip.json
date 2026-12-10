@@ -4,8 +4,11 @@
     "netlify/functions/*.{ts,mts}",
     "Scripts/**/*.{ts,mts,js,mjs,cjs}",
     "src/server/workers/*.ts",
-    "src/workers/**/*.ts"
+    "src/workers/**/*.ts",
+    "tests/testUtils/adoptOutcomesTemplateSchema.mjs"
   ],
   "ignore": [".claude/**", "etl/**", "functions/**"],
+  "ignoreBinaries": ["Rscript"],
+  "ignoreDependencies": ["@netlify/plugin-nextjs", "sharp"],
   "ignoreWorkspaces": ["etl", "functions"]
 }
