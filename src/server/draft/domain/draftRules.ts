@@ -30,13 +30,6 @@ function calculateTurn(
   };
 }
 
-export function calculateSnakeTurn(
-  currentPick: number,
-  participants: DraftParticipantSnapshot[]
-): DraftTurn {
-  return calculateTurn('SNAKE', currentPick, participants);
-}
-
 export function calculateDraftTurn(
   draftType: DraftTypeValue,
   currentPick: number,

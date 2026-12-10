@@ -1,7 +1,5 @@
 import { z } from 'zod';
 
-import type { SocialReportReason } from '@/types/social';
-
 export const SOCIAL_MESSAGE_MAX_LENGTH = 1_000;
 export const SOCIAL_POST_TITLE_MAX_LENGTH = 150;
 export const SOCIAL_POST_BODY_MAX_LENGTH = 10_000;
@@ -224,8 +222,4 @@ export function parseSocialPageSize(value: string | null): number {
   const parsed = Number.parseInt(value, 10);
   if (!Number.isFinite(parsed) || parsed < 1) return SOCIAL_PAGE_DEFAULT_SIZE;
   return Math.min(parsed, SOCIAL_PAGE_MAX_SIZE);
-}
-
-export function isSocialReportReason(value: string): value is SocialReportReason {
-  return ['harassment', 'hate', 'spam', 'threats', 'unsafe-link', 'other'].includes(value);
 }

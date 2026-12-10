@@ -5,12 +5,6 @@ import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 
 export type DraftTypeValue = 'SNAKE' | 'LINEAR';
 
-export interface DraftActor {
-  userId: string;
-  memberId: string;
-  role?: string;
-}
-
 export interface DraftParticipantSnapshot {
   memberId: string;
   userId: string;

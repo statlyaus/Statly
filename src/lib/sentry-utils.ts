@@ -1,7 +1,4 @@
-import {
-  getSentryClient,
-  type SentryClient,
-} from '@/lib/sentry/clientInstrumentation';
+import { getSentryClient, type SentryClient } from '@/lib/sentry/clientInstrumentation';
 
 type SentryLevel = 'fatal' | 'error' | 'warning' | 'log' | 'info' | 'debug';
 
@@ -44,15 +41,6 @@ export const setUser = (user: {
 }): void => {
   withSentryClient((sentry) => {
     sentry.setUser(user);
-  });
-};
-
-/**
- * Clear user context
- */
-export const clearUser = (): void => {
-  withSentryClient((sentry) => {
-    sentry.setUser(null);
   });
 };
 

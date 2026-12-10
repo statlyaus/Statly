@@ -7,8 +7,6 @@ import { z } from 'zod';
 
 const IsoTimestampSchema = z.iso.datetime();
 
-export const DRAFT_REALTIME_PROTOCOLS = [2, 1] as const;
-
 export const DraftRealtimeProtocolSchema = z.union([z.literal(1), z.literal(2)]);
 export type DraftRealtimeProtocol = z.infer<typeof DraftRealtimeProtocolSchema>;
 
@@ -18,8 +16,6 @@ export const DraftRealtimeJoinRequestSchema = z
     realtimeProtocols: z.array(DraftRealtimeProtocolSchema).min(1).max(2).optional(),
   })
   .passthrough();
-
-export type DraftRealtimeJoinRequest = z.infer<typeof DraftRealtimeJoinRequestSchema>;
 
 export const DraftRealtimeJoinV2RequestSchema = z
   .object({
@@ -74,19 +70,6 @@ export function selectDraftRealtimeProtocol(
   return offered.find((protocol) => supported.has(protocol)) ?? null;
 }
 
-export const DRAFT_PUBLIC_COMMAND_EVENTS = [
-  'draft:started',
-  'draft:pick-made',
-  'draft:auto-pick',
-  'draft:paused',
-  'draft:resumed',
-  'draft:completed',
-  'draft:clock-repaired',
-] as const;
-
-export const DraftPublicCommandEventSchema = z.enum(DRAFT_PUBLIC_COMMAND_EVENTS);
-export type DraftPublicCommandEvent = z.infer<typeof DraftPublicCommandEventSchema>;
-
 export const DraftRealtimeStatePayloadV2Schema = DraftRealtimeStatePayloadSchema.extend({
   throughSequence: z.number().int().nonnegative(),
 }).superRefine((state, context) => {
@@ -114,8 +97,6 @@ export const DraftRealtimeStatePayloadV2Schema = DraftRealtimeStatePayloadSchema
     });
   }
 });
-
-export type DraftRealtimeStatePayloadV2 = z.infer<typeof DraftRealtimeStatePayloadV2Schema>;
 
 export const DraftPickEventPayloadV2Schema = z
   .object({

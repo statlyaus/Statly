@@ -6,8 +6,6 @@
 // Bloodsucker member) locks once the draft has started (`hasDraftStarted`): picks already made were
 // made against it, including a SCHEDULED draft that somehow holds picks.
 
-export type LeagueSettingsLockCode = 'SCORING_SETTINGS_LOCKED' | 'DRAFT_STRUCTURE_LOCKED';
-
 export interface LeagueSettingsLocks {
   scoring: string | null;
   draftStructure: string | null;

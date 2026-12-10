@@ -220,9 +220,3 @@ export async function upsertCanonicalPlayer(
 
   return upsertCanonicalPlayerWithClient(client, input);
 }
-
-export async function upsertCanonicalPlayerInTransaction(
-  input: CanonicalPlayerInput
-): Promise<Player> {
-  return upsertCanonicalPlayer(prisma, input);
-}

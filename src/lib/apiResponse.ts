@@ -23,8 +23,6 @@ export interface ApiErrorResponse {
   timestamp: string;
 }
 
-export type ApiResponse<T = unknown> = ApiSuccessResponse<T> | ApiErrorResponse;
-
 /**
  * Creates a standardized success response
  */
@@ -119,29 +117,3 @@ export const commonErrors = {
   serviceUnavailable: (message = 'Service Unavailable') =>
     errorResponse(message, 503, 'SERVICE_UNAVAILABLE'),
 };
-
-/**
- * Wraps an API handler with error handling and logging
- */
-export function withApiHandler<T>(
-  handler: () => Promise<T>,
-  operation: string
-): Promise<NextResponse<ApiSuccessResponse<T> | ApiErrorResponse>> {
-  return handler()
-    .then((data) => successResponse(data))
-    .catch((error) => {
-      logger.apiError('unknown', operation, error);
-
-      if (error instanceof Error) {
-        return commonErrors.internalServerError(
-          error.message,
-          {
-            stack: process.env.NODE_ENV === 'development' ? error.stack : undefined,
-          },
-          error
-        );
-      }
-
-      return commonErrors.internalServerError('An unexpected error occurred');
-    });
-}

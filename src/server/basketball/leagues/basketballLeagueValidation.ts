@@ -156,7 +156,6 @@ export const leagueSettingsSchema = z.strictObject(settingsShape).superRefine(ch
 export type BasketballLeagueSettings = z.output<typeof leagueSettingsSchema>;
 
 export const leaguePatchSchema = z.strictObject(settingsShape).partial();
-export type BasketballLeaguePatch = z.output<typeof leaguePatchSchema>;
 
 export const createLeagueSchema = z
   .strictObject({
@@ -184,7 +183,6 @@ export const createLeagueSchema = z
       });
     }
   });
-export type CreateBasketballLeagueInput = z.output<typeof createLeagueSchema>;
 
 export const teamsSchema = z
   .strictObject({
@@ -212,7 +210,6 @@ export const teamsSchema = z
       }
     });
   });
-export type BasketballTeamsInput = z.output<typeof teamsSchema>;
 
 export const rosterEntriesSchema = z
   .strictObject({
@@ -240,7 +237,6 @@ export const rosterEntriesSchema = z
       }
     });
   });
-export type BasketballRosterEntriesInput = z.output<typeof rosterEntriesSchema>;
 
 export const rosterSpotPatchSchema = z
   .strictObject({
@@ -249,7 +245,6 @@ export const rosterSpotPatchSchema = z
     acquiredOn: easternDate.optional(),
   })
   .refine((value) => Object.keys(value).length > 0, 'Change at least one field');
-export type BasketballRosterSpotPatch = z.output<typeof rosterSpotPatchSchema>;
 
 /** A fantasy week: a number, or the digits of a URL segment. */
 export const weekSchema = z

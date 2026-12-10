@@ -13,7 +13,7 @@ import type { Firestore } from 'firebase-admin/firestore';
 import { adminDb } from '@/lib/firebaseAdmin';
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
-import { buildExternalUserEmail } from '@/lib/prismaLeagueBridge';
+import { buildExternalUserEmail } from '@/lib/externalUserEmail';
 import { getLeagueMemberDocId, toCanonicalLeagueMembershipData } from '@/lib/leagueMembership';
 import {
   normalizeCreateLeagueInput,

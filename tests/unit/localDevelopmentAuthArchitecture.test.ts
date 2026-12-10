@@ -9,7 +9,6 @@ describe('local development auth architecture', () => {
     const fetchApi = read('src/lib/api.ts');
     const authenticatedFetch = read('src/lib/authenticatedFetch.ts');
     const serverAuth = read('src/lib/serverAuth.ts');
-    const nextApiAuth = read('src/lib/nextApiAuth.ts');
     const proxy = read('src/proxy.ts');
     const socketServer = read('src/server/socketioServer.ts');
     const pickCommand = read('src/server/draft/api/handlePickCommand.ts');
@@ -32,7 +31,6 @@ describe('local development auth architecture', () => {
     expect(serverAuth).toContain("token.startsWith('dev:')");
     expect(serverAuth).toContain('isServerDevelopmentAuthEnabled()');
     expect(serverAuth).toContain('request.cookies.get(DEVELOPMENT_AUTH_COOKIE)');
-    expect(nextApiAuth).toContain('resolveAuthenticatedUserId');
     expect(proxy).toContain('isServerDevelopmentAuthEnabled()');
     // The socket server hands every token, dev ones included, to validateAuthToken (serverAuth),
     // which applies the dev-auth gate; it no longer trusts dev tokens itself.

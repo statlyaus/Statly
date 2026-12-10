@@ -1,4 +1,3 @@
-import type { NextApiRequest } from 'next';
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -28,8 +27,6 @@ vi.mock('@/lib/firebaseAdmin', () => ({
   },
 }));
 
-import { getAuthenticatedUserIdFromApiRequest } from '@/lib/nextApiAuth';
-import { requireUser } from '@/lib/requireUser';
 import {
   getExplicitAuthenticatedUserIdFromServerContext,
   getAuthenticatedUserId,
@@ -196,17 +193,6 @@ describe('server authentication boundary', () => {
     expect(mocks.verifyIdToken).toHaveBeenCalledWith('request-token', true);
   });
 
-  it('applies the same precedence to a Pages Router request', async () => {
-    mocks.verifyIdToken.mockResolvedValue({ uid: 'pages-user' });
-    const request = {
-      headers: { authorization: 'Bearer pages-token' },
-      cookies: { statly_session: 'legacy-session' },
-    } as unknown as NextApiRequest;
-
-    await expect(getAuthenticatedUserIdFromApiRequest(request)).resolves.toBe('pages-user');
-    expect(mocks.verifyIdToken).toHaveBeenCalledWith('pages-token', true);
-  });
-
   it('applies the same precedence to server components', async () => {
     mocks.verifyIdToken.mockResolvedValue({ uid: 'server-component-user' });
     mocks.headers.mockResolvedValue(new Headers({ authorization: 'Bearer navigation-token' }));
@@ -252,16 +238,6 @@ describe('server authentication boundary', () => {
     );
 
     expect(mocks.verifySessionCookie).toHaveBeenCalledWith('verified-session', true);
-  });
-
-  it('makes requireUser consume the canonical server-component identity', async () => {
-    mocks.verifySessionCookie.mockResolvedValue({ uid: 'required-user' });
-    mocks.cookies.mockResolvedValue(store({ statly_session: 'legacy-session' }));
-
-    await expect(requireUser()).resolves.toBe('required-user');
-
-    mocks.verifySessionCookie.mockRejectedValue(firebaseError('auth/session-cookie-revoked'));
-    await expect(requireUser()).rejects.toThrow('Authenticated user not found');
   });
 
   describe('revocation check cache', () => {
