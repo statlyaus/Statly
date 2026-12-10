@@ -372,8 +372,8 @@ mean that a historical source is approved, object storage or managed PostgreSQL 
 reconciled factual corpus exists, a factual outcome release is reviewed, a model is approved, a
 publication is active, or the feature is release-ready.
 
-The protected fantasy Prisma schema currently targets SQLite. Its platform-wide PostgreSQL cutover is
-planned and unexecuted, but it is not the migration path for this public capability. The trade engine
+The protected fantasy Prisma schema runs on PostgreSQL 16 in development and CI (statlyaus/Statly#760); its
+production cutover is unexecuted, and it is not the migration path for this public capability. The trade engine
 now has a separate normalized Prisma schema and forward-only PostgreSQL migration history, but no
 deployed or authoritative relational store. Its selected deployment target is an independently
 migrated managed PostgreSQL database, or an isolated database and role on an approved managed
@@ -613,7 +613,7 @@ PostgreSQL target, production registry, or trusted external decision-evidence re
 capability. These local contracts and rehearsals do not establish production durability, approve any
 fixture decision, or make a release active in the application. Do not describe the analytical
 PostgreSQL target, object storage, factual release views, or valuation artifact source as ready; do not
-apply the protected fantasy schema or SQLite migration history to them or introduce the public schema
+apply the protected fantasy schema or its migration history to them or introduce the public schema
 into an unapproved target.
 
 The source-independent Stage 2A rehearsal now exercises two explicit fitzRoy factual layers in the
@@ -1032,7 +1032,7 @@ Every Gate 1 package references an exact `architecture-current-state:` snapshot.
 repository revision, inspection commands, evidence references, one current observation for every
 authority concern, unresolved questions, and the following required findings:
 
-- the protected fantasy relational provider is currently SQLite and is not the engine's target;
+- the protected fantasy relational provider is a separate PostgreSQL database and is not the engine's target;
 - the legacy archive uses a cached Firestore pointer and default-collection fallback;
 - malformed or missing legacy numerical fields may be coerced to zero;
 - search performs a separate pointer lookup and fallback;
