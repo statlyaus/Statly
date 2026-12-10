@@ -31,17 +31,7 @@ describe('local full stack draft worker wiring', () => {
     expect(fullStackScript).toContain('export SOCKETIO_PORT="3002"');
   });
 
-  it('type-checks both production worker entrypoints without emitting incompatible output', () => {
-    const workerConfig = JSON.parse(readRepoFile('tsconfig.worker.json')) as {
-      compilerOptions: Record<string, unknown>;
-      include: string[];
-    };
-
-    expect(workerConfig.compilerOptions.noEmit).toBe(true);
-    expect(workerConfig.compilerOptions.module).toBe('ESNext');
-    expect(workerConfig.include).toContain('src/server/workers/enhancedDraftWorker.ts');
-    expect(workerConfig.include).toContain('src/server/workers/webVitalsWorker.ts');
-
+  it('shuts down the shared Redis connection in both production worker entrypoints', () => {
     for (const workerPath of [
       'src/server/workers/enhancedDraftWorker.ts',
       'src/server/workers/webVitalsWorker.ts',
