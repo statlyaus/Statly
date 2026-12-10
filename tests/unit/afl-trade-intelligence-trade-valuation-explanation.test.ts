@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import type { DraftTradeDetail } from '@/lib/draftTrades/firestore';
+import type { DraftTradeDetail } from '@/lib/draftTrades/types';
 import { createAflTradeContentAddress } from '@/server/aflTradeIntelligence/artifacts/contentAddress';
 import { prepareLocalWorkbookSyntheticValuation } from '@/server/aflTradeIntelligence/development/localWorkbookSyntheticValuation';
 import {
@@ -189,9 +189,7 @@ describe('AFL trade valuation explanation document', () => {
       },
       confidenceLevel: 'unavailable',
     });
-    expect(result.document.valuationCalculationId).toMatch(
-      /^valuation-calculation:[a-f0-9]{64}$/
-    );
+    expect(result.document.valuationCalculationId).toMatch(/^valuation-calculation:[a-f0-9]{64}$/);
     const current = result.document.views.find(({ view }) => view === 'current')!;
     expect(current.clubs.map(({ aflClubId }) => aflClubId)).toEqual([
       'club:alpha',

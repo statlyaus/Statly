@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { DraftTradeDetail } from '@/lib/draftTrades/firestore';
+import type { DraftTradeDetail } from '@/lib/draftTrades/types';
 import { prepareLocalWorkbookSyntheticValuation } from '@/server/aflTradeIntelligence/development/localWorkbookSyntheticValuation';
 
 const valuationBundleId = `valuation-bundle:${'c'.repeat(64)}`;

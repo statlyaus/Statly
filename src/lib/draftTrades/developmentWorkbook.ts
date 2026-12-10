@@ -26,7 +26,7 @@ import type {
   DraftClubTradeRefItem,
   DraftTradeDetail,
   DraftTradeListItem,
-} from './firestore';
+} from './types';
 
 export interface DraftTradeReadRepository {
   listTradesByYear(

@@ -20,8 +20,8 @@ function rowSearchBlob(ref: DraftClubTradeRefRow): string {
 
 /**
  * Client-side filter for club trade history. Tokens are ANDed (all must appear).
- * Suitable while ref counts stay in the low thousands; for global / typo-tolerant search,
- * use a dedicated index (see `scalePolicy.ts`).
+ * Suitable while ref counts stay in the low thousands; global or typo-tolerant search needs a
+ * dedicated index.
  */
 export function filterClubTradeRefs(
   refs: DraftClubTradeRefRow[],

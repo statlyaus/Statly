@@ -7,7 +7,7 @@ import type {
   DraftClubTradeRefItem,
   DraftTradeDetail,
   DraftTradeListItem,
-} from './firestore';
+} from './types';
 
 export type {
   DraftClubListItem,
@@ -16,7 +16,7 @@ export type {
   DraftTradeDetail,
   DraftTradeListItem,
   DraftTradePartyItem,
-} from './firestore';
+} from './types';
 
 /**
  * Why the public archive is (or is not) serving records. `active` means a governed release is
