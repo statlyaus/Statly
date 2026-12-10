@@ -151,8 +151,8 @@ export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
           {/* One chart of each year's biggest win, oldest first (owner, 2026-11-27): columns from
               sm up, bars on phones. Each bar wears the winning club's guernsey (owner,
               2026-12-10), so the chart is an illustration. A year with no season played since
-              draws its biggest projected win faded with a dashed edge, the style guide's "not
-              there yet". */}
+              draws its biggest projected win in full colour with a dashed cobalt edge (owner,
+              2026-12-10: a faded jumper lost the club), and the word "projected". */}
           <ol data-illustration className="mt-6 grid gap-4 sm:mt-10 sm:grid-cols-8 sm:gap-0">
             {seasons.map(({ year, trades, biggest, projectedBiggest }) => {
               const win = biggest ?? projectedBiggest;
@@ -191,9 +191,7 @@ export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
                     )}
                     <span
                       aria-hidden="true"
-                      style={
-                        win === null ? undefined : barBackground(win.clubName, biggest === null)
-                      }
+                      style={win === null ? undefined : barBackground(win.clubName)}
                       className={`col-start-2 row-start-2 block h-6 [background:var(--bar-across)] sm:[background:var(--bar-up)] w-[calc(var(--share)*100%)] border-2 sm:mx-1.5 sm:h-[calc(var(--share)*14rem)] sm:w-auto sm:self-stretch sm:border-b-0 ${
                         biggest === null ? 'border-dashed border-primary' : 'border-foreground'
                       }`}
@@ -214,15 +212,12 @@ export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
 }
 
 /**
- * A season's bar in the winning club's guernsey, lying down on phones and standing from sm up; a
- * projected win shows it faded under paper. Set as two custom properties the bar's classes pick from.
+ * A season's bar in the winning club's guernsey, lying down on phones and standing from sm up. Set as
+ * two custom properties the bar's classes pick from.
  */
-function barBackground(clubName: string, projected: boolean): CSSProperties {
-  const fade = projected
-    ? 'linear-gradient(color-mix(in srgb, var(--background) 55%, transparent) 0 0), '
-    : '';
+function barBackground(clubName: string): CSSProperties {
   return {
-    '--bar-across': fade + guernseyBackground(clubName, 'across'),
-    '--bar-up': fade + guernseyBackground(clubName, 'up'),
+    '--bar-across': guernseyBackground(clubName, 'across'),
+    '--bar-up': guernseyBackground(clubName, 'up'),
   } as CSSProperties;
 }

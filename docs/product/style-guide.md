@@ -326,7 +326,8 @@ shape is not caught yet, so check that by eye. Every other rule applies inside i
 **Exception (owner, 2026-12-10):** the home page's Season by season chart is an illustration: each
 year's bar wears the winning club's guernsey (`guernseyBackground` in `src/lib/clubGuernseys.ts`),
 standing from sm up and lying down on phones, with a 2px ink edge so white jumpers hold their shape.
-A projected year's bar wears the guernsey faded under paper with a dashed cobalt edge instead. The
+A projected year's bar wears the guernsey in full colour with a dashed cobalt edge instead and the
+word "projected"; a faded jumper lost the club. The
 chart carries `data-illustration`; labels sit beside the bars and never on a jumper.
 
 **Exception (owner, 2026-11-21):** the Google and Facebook marks on the sign-in buttons keep their
