@@ -53,7 +53,7 @@ is given.
 | Trade verdicts                    | Public trade pages show values, not letter grades or verdict labels (as built for #789).                                                                                                                                                                                                                                                                                                   |
 | Two sides                         | One side cobalt, the other ink, on card edges, chart lines and bars alike. Never good and bad colours.                                                                                                                                                                                                                                                                                     |
 | Match results                     | Win solid (cobalt on light grounds), loss outlined in ink, draw stone, always with W, L or D. Never green and red.                                                                                                                                                                                                                                                                         |
-| Club colours                      | Only in the 13px club square beside the abbreviation. Never stripes, card edges, page-head blocks or large fills. The My Team field is an illustration exception (2026-11-21); text is never set on a club colour there either.                                                                                                                                                            |
+| Club colours                      | Only in the 13px club square beside the abbreviation. Never stripes, card edges, page-head blocks or large fills. The My Team field (2026-11-21) and the Season by season chart's guernsey bars (2026-12-10) are illustration exceptions; text is never set on a club colour there either.                                                                                                 |
 | Imagery                           | Licensed black-and-white photo cutouts plus the hand marks. No generated people outside the story collage exception.                                                                                                                                                                                                                                                                       |
 | Story collage                     | Permanent exception, scoped to the home hero and `/afl/stories` (owner, 2026-11-16). Paper, ink and grey text use the brand tokens; its art colours (newsprint, stamp red, tape, notebook rule, sky, slips, club orange and navy) are named once at the top of `storyCollage.css`, the hero's ticket stub once in `marketHero.css`, and both sheets are counted like any other stylesheet. |
 | Time zones and stat abbreviations | AEST or AEDT by date, as `formatLeagueTime` prints. One Statly abbreviation table beside `src/types/fantasyCategories.ts` (phase 5).                                                                                                                                                                                                                                                       |
@@ -287,7 +287,8 @@ One primitive per job, in `src/components/ui/`.
   props carry the destructive-copy rules.
 - **Charts:** two series at most, cobalt and ink, labelled directly; a key only for two-series bars.
   Sun marks the moment that matters; tint and a dashed line mark what is still provisional, with the
-  word. Club identity as the club square and abbreviation, never hue alone. Fantasy charts (standings
+  word. Club identity as the club square and abbreviation, never hue alone (the Season by season
+  chart's guernsey bars are the one exception, under Club colours). Fantasy charts (standings
   race, category bars, trade centre) done 2026-11-20; the public value-line chart waits on the owner's
   call on trades with more than two clubs.
 
@@ -321,6 +322,12 @@ illustration: its guernseys wear club colours. It carries `data-illustration`, a
 lets club colour through there and lets its decorative (`aria-hidden`) drawing be round. It still
 fails an element whose own text sits on its own club-colour fill; text in a child of a filled
 shape is not caught yet, so check that by eye. Every other rule applies inside it.
+
+**Exception (owner, 2026-12-10):** the home page's Season by season chart is an illustration: each
+year's bar wears the winning club's guernsey (`guernseyBackground` in `src/lib/clubGuernseys.ts`),
+standing from sm up and lying down on phones, with a 2px ink edge so white jumpers hold their shape.
+A projected year's bar wears the guernsey faded under paper with a dashed cobalt edge instead. The
+chart carries `data-illustration`; labels sit beside the bars and never on a jumper.
 
 **Exception (owner, 2026-11-21):** the Google and Facebook marks on the sign-in buttons keep their
 owners' colours, as their sign-in rules require. They carry `data-provider-logo`, and the brand

@@ -71,3 +71,46 @@ export function clubSquareBackground(club: string): string {
   const { main, second } = clubSquare(club);
   return `linear-gradient(135deg, ${main} 50%, ${second} 50%)`;
 }
+
+/**
+ * A club's guernsey as a CSS background for a bar, its pattern anchored to the jumper's neck: the
+ * Season by season chart paints each year's bar in the winning club's jumper (owner, 2026-12-10).
+ * `up` is a standing bar with the neck at the top; `across` lies the jumper down with the neck on the
+ * left, for the phone's horizontal bars. Hoops, bands and yokes use fixed lengths so a short bar and
+ * a long one read as the same jumper; a very short bar shows only the neck.
+ */
+export function guernseyBackground(
+  club: string | null | undefined,
+  direction: 'up' | 'across' = 'up'
+): string {
+  const { base, trim, accent = trim, pattern } = guernseyFor(club);
+  const up = direction === 'up';
+  // Down the jumper from the neck, and across it from one side to the other.
+  const along = up ? '180deg' : '90deg';
+  const side = up ? '90deg' : '180deg';
+  const vee = (depth: number, colour: string) =>
+    `conic-gradient(from ${up ? '-60deg' : '210deg'} at ${up ? `50% ${depth}px` : `${depth}px 50%`}, ${colour} 0 120deg, transparent 0)`;
+  switch (pattern) {
+    case 'plain':
+      return base;
+    case 'hoops':
+      return `repeating-linear-gradient(${along}, ${base} 0 18px, ${trim} 18px 26px, ${accent} 26px 30px)`;
+    case 'band':
+      return `linear-gradient(${along}, ${base} 0 40px, ${accent} 40px 46px, ${trim} 46px 64px, ${base} 64px)`;
+    case 'stripes':
+      // A lying-down bar is only 20px deep, so its stripes are narrower.
+      return up
+        ? `repeating-linear-gradient(${side}, ${base} 0 14px, ${trim} 14px 24px)`
+        : `repeating-linear-gradient(${side}, ${base} 0 5px, ${trim} 5px 9px)`;
+    case 'sash':
+      return `linear-gradient(${up ? '120deg' : '150deg'}, ${base} 0 32%, ${trim} 32% 48%, ${base} 48%)`;
+    case 'yoke':
+      return `linear-gradient(${along}, ${trim} 0 36px, ${accent} 36px 40px, ${base} 40px)`;
+    case 'vee':
+      return [vee(30, base), vee(44, accent), vee(52, trim), base].join(', ');
+    case 'halves':
+      return `linear-gradient(${side}, ${base} 0 50%, ${trim} 50%)`;
+    case 'panels':
+      return `linear-gradient(${side}, ${trim} 0 33.3%, ${accent} 33.3% 66.6%, ${base} 66.6%)`;
+  }
+}
