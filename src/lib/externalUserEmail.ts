@@ -6,6 +6,6 @@ import { createHash } from 'crypto';
  * basketball) don't load the Firestore bridge.
  */
 export function buildExternalUserEmail(userId: string): string {
-  const digest = createHash('sha1').update(userId).digest('hex').slice(0, 20);
+  const digest = createHash('sha256').update(userId).digest('hex').slice(0, 20);
   return `firebase_${digest}@statly.local`;
 }
