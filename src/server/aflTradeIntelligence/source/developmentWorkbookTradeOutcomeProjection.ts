@@ -1,4 +1,4 @@
-import type { DraftTradeAssetItem } from '@/lib/draftTrades/firestore';
+import type { DraftTradeAssetItem } from '@/lib/draftTrades/types';
 
 import type {
   AflOutcomesDevelopmentAcquisitionCategory,
@@ -21,8 +21,7 @@ export const AFL_OUTCOMES_DEVELOPMENT_GRADE_VALUES = [
   'D',
 ] as const;
 
-export type AflOutcomesDevelopmentGrade =
-  (typeof AFL_OUTCOMES_DEVELOPMENT_GRADE_VALUES)[number];
+export type AflOutcomesDevelopmentGrade = (typeof AFL_OUTCOMES_DEVELOPMENT_GRADE_VALUES)[number];
 
 export type AflOutcomesDevelopmentTradeGradeReason =
   | 'future_pick_unresolved'
@@ -33,8 +32,7 @@ export type AflOutcomesDevelopmentTradeGradeReason =
   | 'grade_not_recognized';
 
 export type AflOutcomesDevelopmentTradeGradeMatchMethod =
-  | 'receiving_club_trade_player'
-  | 'receiving_club_draft_selection';
+  'receiving_club_trade_player' | 'receiving_club_draft_selection';
 
 export interface AflOutcomesDevelopmentTradeGradeOutcome {
   eventId: string;
@@ -99,7 +97,9 @@ function normalizeIdentityText(value: string): string {
 function matchesRecordedName(canonicalName: string, recordedName: string): boolean {
   const canonical = normalizeIdentityText(canonicalName);
   const recorded = normalizeIdentityText(recordedName);
-  return Boolean(canonical && recorded && (canonical === recorded || canonical.endsWith(` ${recorded}`)));
+  return Boolean(
+    canonical && recorded && (canonical === recorded || canonical.endsWith(` ${recorded}`))
+  );
 }
 
 function exactInteger(value: string | null): number | null {
@@ -150,7 +150,8 @@ function matchDraftSelection(
       return false;
     }
     return (
-      acquisition.draftNumber === selectionNumber || exactInteger(acquisition.pick) === selectionNumber
+      acquisition.draftNumber === selectionNumber ||
+      exactInteger(acquisition.pick) === selectionNumber
     );
   });
 }
@@ -178,11 +179,12 @@ function projectMatchedAsset(
   matchMethod: AflOutcomesDevelopmentTradeGradeMatchMethod
 ): AflOutcomesDevelopmentTradeGradeAsset {
   const grade = isRecognizedGrade(acquisition.grade) ? acquisition.grade : null;
-  const reasonCode = acquisition.grade === null
-    ? 'grade_not_recorded'
-    : grade === null
-      ? 'grade_not_recognized'
-      : null;
+  const reasonCode =
+    acquisition.grade === null
+      ? 'grade_not_recorded'
+      : grade === null
+        ? 'grade_not_recognized'
+        : null;
 
   return {
     assetId: asset.id,
@@ -220,12 +222,11 @@ function projectAsset(
   }
 
   const matchMethod: AflOutcomesDevelopmentTradeGradeMatchMethod =
+    asset.assetType === 'player' ? 'receiving_club_trade_player' : 'receiving_club_draft_selection';
+  const candidates =
     asset.assetType === 'player'
-      ? 'receiving_club_trade_player'
-      : 'receiving_club_draft_selection';
-  const candidates = asset.assetType === 'player'
-    ? matchPlayerAcquisition(asset, acquisitions)
-    : matchDraftSelection(asset, acquisitions);
+      ? matchPlayerAcquisition(asset, acquisitions)
+      : matchDraftSelection(asset, acquisitions);
 
   if (candidates.length !== 1) {
     return unresolvedAsset(
@@ -256,11 +257,7 @@ export function projectAflOutcomesDevelopmentWorkbookTradeGrades(
       schemaVersion: AFL_OUTCOMES_DEVELOPMENT_TRADE_GRADE_SCHEMA_VERSION,
       tradeId,
       status:
-        gradedAssets === assets.length
-          ? 'complete'
-          : gradedAssets > 0
-            ? 'partial'
-            : 'unavailable',
+        gradedAssets === assets.length ? 'complete' : gradedAssets > 0 ? 'partial' : 'unavailable',
       source: {
         originalFilename: workbook.report.source.originalFilename,
         sha256: workbook.report.source.sha256,

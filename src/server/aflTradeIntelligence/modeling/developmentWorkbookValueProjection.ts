@@ -17,7 +17,7 @@ import type {
   AflOutcomesDevelopmentAcquisitionProjection,
 } from '../source/developmentWorkbookAcquisitionProjection';
 import type { AflOutcomesDevelopmentTradeProjection } from '../source/developmentWorkbookTradeProjection';
-import type { DraftTradeAssetItem } from '@/lib/draftTrades/firestore';
+import type { DraftTradeAssetItem } from '@/lib/draftTrades/types';
 
 export interface AflTradeDevelopmentWorkbookAssetLink {
   assetId: string;

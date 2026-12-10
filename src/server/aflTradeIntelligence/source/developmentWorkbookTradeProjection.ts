@@ -7,7 +7,7 @@ import type {
   DraftTradeDetail,
   DraftTradeListItem,
   DraftTradePartyItem,
-} from '@/lib/draftTrades/firestore';
+} from '@/lib/draftTrades/types';
 
 import {
   AflOutcomesDevelopmentWorkbookError,

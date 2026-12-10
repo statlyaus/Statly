@@ -1,4 +1,4 @@
-import type { DraftTradeDetail } from '@/lib/draftTrades/firestore';
+import type { DraftTradeDetail } from '@/lib/draftTrades/types';
 
 import {
   createAflTradeValuationExplanation,

@@ -26,7 +26,7 @@ import type {
   DraftClubTradeRefItem,
   DraftTradeDetail,
   DraftTradeListItem,
-} from './firestore';
+} from './types';
 
 export const AFL_OUTCOMES_DEVELOPMENT_WORKBOOK_READ_ENABLED_ENV =
   'AFL_OUTCOMES_DEV_WORKBOOK_READ_ENABLED' as const;

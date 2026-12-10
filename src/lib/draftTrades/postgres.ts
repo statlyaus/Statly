@@ -16,7 +16,7 @@ import type {
   DraftTradeDetail,
   DraftTradeListItem,
   DraftTradePartyItem,
-} from './firestore';
+} from './types';
 
 type Transfer = Extract<
   AflTradePromotionBackedPublicArchiveRecordInput,
@@ -124,12 +124,14 @@ function buildBundle(
       const selected = realization?.draftSelectionId
         ? selections.get(realization.draftSelectionId)
         : undefined;
-      if (realization && (
-        realization.pickId !== asset.pick?.pickId ||
-        (realization.draftSelectionId !== null
-          ? !selected || selected.pickId !== asset.pick?.pickId
-          : !realization.terminalOutcome || realization.relationKind !== realization.terminalOutcome.kind)
-      )) {
+      if (
+        realization &&
+        (realization.pickId !== asset.pick?.pickId ||
+          (realization.draftSelectionId !== null
+            ? !selected || selected.pickId !== asset.pick?.pickId
+            : !realization.terminalOutcome ||
+              realization.relationKind !== realization.terminalOutcome.kind))
+      ) {
         throw new Error(
           `Released trade asset ${asset.assetVersionId} has incomplete pick realization.`
         );
