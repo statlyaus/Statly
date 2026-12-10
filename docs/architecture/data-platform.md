@@ -126,15 +126,11 @@ Authentication emulator setup must finish before auth listeners or sign-in comma
 authentication service worker is a separate JavaScript realm and intentionally performs its own Auth
 initialization with IndexedDB persistence; it must not import the browser boundary.
 
-`src/lib/etlIntegration.ts` is a documented transitional exception: browser live-data consumers and
-server competition/read-model consumers currently share its Firestore client implementation. The
-Match Centre (`/matches`) is no longer one of them: it reads `GET /api/matches/live`, an
-authenticated route that reads in-progress `matches` and their `player_match_stats` through the
-Admin SDK (`src/server/etl/etlRoundData.ts`), because the Firestore rules give the browser no read
-of `player_match_stats`. The
-client boundary split must preserve this behavior, not disguise it with a `client-only` marker. Moving
-server ETL reads to an Admin, Prisma, or repository-owned boundary requires a separate data-ownership
-migration with parity evidence.
+`src/lib/etlIntegration.ts` holds only the ETL record types and the transform into the legacy
+player-stat format; it no longer reads Firestore. Server ETL reads go through the Admin SDK in
+`src/server/etl/etlRoundData.ts`, and the Match Centre (`/matches`) reads `GET /api/matches/live`,
+an authenticated route over the same module, because the Firestore rules give the browser no read of
+`player_match_stats`.
 
 Firestore is not the long-term authority for transactional fantasy state. Every remaining fallback or
 dual-write path needs an owner, parity check, removal condition, and failure policy. A projection

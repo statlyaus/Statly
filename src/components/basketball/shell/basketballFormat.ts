@@ -35,12 +35,6 @@ export function formatEasternDate(date: EasternDate): string {
   return `${weekday} ${day} ${month}`;
 }
 
-/** "2 Nov 2026" */
-export function formatLongDate(date: EasternDate): string {
-  const { day, month, year } = parts(date);
-  return `${day} ${month} ${year}`;
-}
-
 /** "2–8 Nov", or "26 Oct – 1 Nov" across a month end. */
 export function formatDateSpan(start: EasternDate, end: EasternDate): string {
   const from = parts(start);

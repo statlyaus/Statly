@@ -191,14 +191,3 @@ export function useSocket(): Socket | null {
 export function useSocketReconnectExhausted(): boolean {
   return useContext(SocketReconnectExhaustedContext);
 }
-
-export function useSocketChannel<T>(channel: string, handler: (data: T) => void): void {
-  const socket = useSocket();
-  useEffect(() => {
-    if (!socket) return;
-    socket.on(channel, handler);
-    return () => {
-      socket.off(channel, handler);
-    };
-  }, [socket, channel, handler]);
-}

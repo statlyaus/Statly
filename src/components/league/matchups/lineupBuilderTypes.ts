@@ -1,16 +1,4 @@
-import type {
-  ActiveLineupSlot,
-  LeagueLineupSlot,
-  LineupSlotSettings,
-} from '@/server/leagues/scoringTypes';
-
-export const LINEUP_BUILDER_SLOT_ORDER = [
-  'FWD',
-  'MID',
-  'RUC',
-  'DEF',
-  'UTIL',
-] as const satisfies readonly ActiveLineupSlot[];
+import type { LeagueLineupSlot, LineupSlotSettings } from '@/server/leagues/scoringTypes';
 
 export const DEFAULT_LINEUP_BUILDER_SLOTS: LineupSlotSettings = {
   FWD: 5,
