@@ -135,19 +135,7 @@ export async function fingerprintAflOutcomesDevelopmentWorkbook(input: {
   };
 }
 
-export async function loadAflOutcomesDevelopmentWorkbook(
-  input: LoadAflOutcomesDevelopmentWorkbookInput
-): Promise<AflOutcomesDevelopmentWorkbook> {
-  return (await loadAflOutcomesDevelopmentWorkbookEvidence(input)).workbook;
-}
-
-/**
- * Loads the private normalized workbook and immutable staging package from one authenticated byte
- * snapshot. Callers must not re-read the path to construct review evidence.
- */
-export async function loadAflOutcomesDevelopmentWorkbookEvidence(
-  input: LoadAflOutcomesDevelopmentWorkbookInput
-): Promise<AflOutcomesDevelopmentWorkbookEvidence> {
+async function loadNormalizedWorkbookSnapshot(input: LoadAflOutcomesDevelopmentWorkbookInput) {
   assertAflOutcomesDevelopmentWorkbookRuntime(input.runtimeEnvironment ?? process.env.NODE_ENV);
   const expectedSha256 = validateExpectedDigest(input.expectedSha256);
   const { bytes, fileStat, resolvedPath } = await readDevelopmentWorkbookFile(input.workbookPath);
@@ -165,6 +153,7 @@ export async function loadAflOutcomesDevelopmentWorkbookEvidence(
     AFL_OUTCOMES_DEVELOPMENT_WORKBOOK_MEDIA_TYPE,
     observedAt
   );
+  const originalFilename = basename(resolvedPath);
 
   try {
     const sheets = await readExcelFile<string>(bytes, {
@@ -175,12 +164,38 @@ export async function loadAflOutcomesDevelopmentWorkbookEvidence(
     const workbook = normalizeAflOutcomesDevelopmentWorkbook({
       sheets,
       sourceArtifact,
-      originalFilename: basename(resolvedPath),
+      originalFilename,
     });
+    return { bytes, sourceArtifact, originalFilename, workbook };
+  } catch (error) {
+    if (error instanceof AflOutcomesDevelopmentWorkbookError) throw error;
+    throw new AflOutcomesDevelopmentWorkbookError(
+      'INVALID_WORKBOOK',
+      'The development workbook could not be parsed as a valid XLSX file.'
+    );
+  }
+}
+
+export async function loadAflOutcomesDevelopmentWorkbook(
+  input: LoadAflOutcomesDevelopmentWorkbookInput
+): Promise<AflOutcomesDevelopmentWorkbook> {
+  return (await loadNormalizedWorkbookSnapshot(input)).workbook;
+}
+
+/**
+ * Loads the private normalized workbook and immutable staging package from one authenticated byte
+ * snapshot. Callers must not re-read the path to construct review evidence.
+ */
+export async function loadAflOutcomesDevelopmentWorkbookEvidence(
+  input: LoadAflOutcomesDevelopmentWorkbookInput
+): Promise<AflOutcomesDevelopmentWorkbookEvidence> {
+  const { bytes, sourceArtifact, originalFilename, workbook } =
+    await loadNormalizedWorkbookSnapshot(input);
+  try {
     const staging = await parseAflTradeWorkbookForStaging({
       bytes,
       sourceArtifact,
-      originalFilename: basename(resolvedPath),
+      originalFilename,
     });
     return { workbook, staging };
   } catch (error) {

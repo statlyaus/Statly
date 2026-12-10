@@ -13,7 +13,11 @@ import {
   choosePlayerClub,
 } from './hpnCurrentResolution';
 import { asObject, decodedScalar, nonnegativeInteger } from './hpnDecodedScalar';
-import { canonicalizeAflTradeJson, sha256AflTradeCanonicalJson } from '../artifacts/contentAddress';
+import {
+  canonicalizeAflTradeJson,
+  canonicalizeAndSha256AflTradeJson,
+  sha256AflTradeCanonicalJson,
+} from '../artifacts/contentAddress';
 import type {
   AflOutcomeSqlClient,
   AflOutcomeSqlTransaction,
@@ -758,31 +762,45 @@ function requireFactualUniverseCoverage(
       'Result rows do not equal the approved completed-match universe.'
     );
   }
-  const providers = new Set(
-    rows
-      .filter((row) => row.kind === 'player_match_stats')
-      .map(({ source }) => contexts.get(source.normalizationRunId)?.map.content.provider)
-  );
+  const providers = new Set<string | undefined>();
+  const actualByMatchClubProvider = new Map<string, string[]>();
+  for (const row of rows) {
+    if (row.kind !== 'player_match_stats') continue;
+    const provider = contexts.get(row.source.normalizationRunId)?.map.content.provider;
+    providers.add(provider);
+    if (!provider) continue;
+    const key = `${row.match.canonicalId}|${row.club.canonicalId}|${provider}`;
+    let players = actualByMatchClubProvider.get(key);
+    if (!players) {
+      players = [];
+      actualByMatchClubProvider.set(key, players);
+    }
+    players.push(row.player.canonicalId);
+  }
+  const expectedByMatchClub = new Map<string, string[]>();
+  for (const appearance of universe.playerAppearanceFacts) {
+    const key = `${appearance.matchId}|${appearance.clubId}`;
+    let players = expectedByMatchClub.get(key);
+    if (!players) {
+      players = [];
+      expectedByMatchClub.set(key, players);
+    }
+    players.push(appearance.playerId);
+  }
   for (const match of universe.completedMatchFacts) {
     for (const clubId of [match.homeClubId, match.awayClubId]) {
-      const expected = universe.playerAppearanceFacts
-        .filter(
-          (appearance) => appearance.matchId === match.matchId && appearance.clubId === clubId
-        )
-        .map(({ playerId }) => playerId)
-        .sort();
+      const expected = [...(expectedByMatchClub.get(`${match.matchId}|${clubId}`) ?? [])].sort();
       for (const provider of providers) {
-        const actual = rows
-          .filter(
-            (row) =>
-              row.kind === 'player_match_stats' &&
-              contexts.get(row.source.normalizationRunId)?.map.content.provider === provider &&
-              row.match.canonicalId === match.matchId &&
-              row.club.canonicalId === clubId
-          )
-          .map((row) => (row.kind === 'player_match_stats' ? row.player.canonicalId : ''))
-          .sort();
-        if (!provider || !exactSet(expected, actual)) {
+        if (!provider) {
+          throw new AflTradeHpnPavInputError(
+            'FACTUAL_UNIVERSE_MISMATCH',
+            'Every selected provider must equal the approved player-appearance universe.'
+          );
+        }
+        const actual = [
+          ...(actualByMatchClubProvider.get(`${match.matchId}|${clubId}|${provider}`) ?? []),
+        ].sort();
+        if (!exactSet(expected, actual)) {
           throw new AflTradeHpnPavInputError(
             'FACTUAL_UNIVERSE_MISMATCH',
             'Every selected provider must equal the approved player-appearance universe.'
@@ -866,19 +884,22 @@ async function persistInputSet(
   for (let start = 0; start < content.rows.length; start += HPN_INPUT_ROW_BATCH_SIZE) {
     const rowRows = content.rows
       .slice(start, start + HPN_INPUT_ROW_BATCH_SIZE)
-      .map((row, offset) => ({
-        inputSetId: inputSet.inputSetId,
-        ordinal: start + offset,
-        normalizationRunId: row.source.normalizationRunId,
-        providerDecodedRowId: row.source.providerDecodedRowId,
-        rowKind: row.kind,
-        role: row.kind === 'player_match_stats' ? row.role : null,
-        sourceRowSha256: row.source.sourceRowSha256,
-        typedPayloadSha256: row.source.typedPayloadSha256,
-        rowSha256: sha256AflTradeCanonicalJson(row),
-        rowCanonicalJson: canonicalizeAflTradeJson(row),
-        row,
-      }));
+      .map((row, offset) => {
+        const { canonicalJson, sha256 } = canonicalizeAndSha256AflTradeJson(row);
+        return {
+          inputSetId: inputSet.inputSetId,
+          ordinal: start + offset,
+          normalizationRunId: row.source.normalizationRunId,
+          providerDecodedRowId: row.source.providerDecodedRowId,
+          rowKind: row.kind,
+          role: row.kind === 'player_match_stats' ? row.role : null,
+          sourceRowSha256: row.source.sourceRowSha256,
+          typedPayloadSha256: row.source.typedPayloadSha256,
+          rowSha256: sha256,
+          rowCanonicalJson: canonicalJson,
+          row,
+        };
+      });
     await transaction.query(
       `INSERT INTO outcome_hpn_pav_input_row
         (input_set_id,ordinal,normalization_run_id,provider_decoded_row_id,row_kind,role,
@@ -902,24 +923,32 @@ async function persistInputSet(
          "providerDecodedRowId" text,"reviewDecisionId" text,"rowSha256" text,"rowCanonicalJson" text,row jsonb)`,
       [
         canonicalizeAflTradeJson(
-          excluded.map((row, ordinal) => ({
-            inputSetId: inputSet.inputSetId,
-            ordinal,
-            normalizationRunId: row.source.normalizationRunId,
-            providerDecodedRowId: row.source.providerDecodedRowId,
-            reviewDecisionId: row.review.decision.id,
-            rowSha256: sha256AflTradeCanonicalJson(row),
-            rowCanonicalJson: canonicalizeAflTradeJson(row),
-            row,
-          }))
+          excluded.map((row, ordinal) => {
+            const { canonicalJson, sha256 } = canonicalizeAndSha256AflTradeJson(row);
+            return {
+              inputSetId: inputSet.inputSetId,
+              ordinal,
+              normalizationRunId: row.source.normalizationRunId,
+              providerDecodedRowId: row.source.providerDecodedRowId,
+              reviewDecisionId: row.review.decision.id,
+              rowSha256: sha256,
+              rowCanonicalJson: canonicalJson,
+              row,
+            };
+          })
         ),
       ]
     );
+  const resultRowByMatchId = new Map<string, (typeof content.rows)[number]>();
+  for (const row of content.rows) {
+    if (row.kind === 'completed_match_result' && !resultRowByMatchId.has(row.match.canonicalId)) {
+      resultRowByMatchId.set(row.match.canonicalId, row);
+    }
+  }
   const matchRows = content.completedMatches.map((match, ordinal) => {
-    const result = content.rows.find(
-      (row) => row.kind === 'completed_match_result' && row.match.canonicalId === match.matchId
-    );
+    const result = resultRowByMatchId.get(match.matchId);
     if (!result) throw new AflTradeHpnPavInputError('PERSISTENCE_REJECTED', 'Result row vanished.');
+    const { canonicalJson, sha256 } = canonicalizeAndSha256AflTradeJson(match);
     return {
       inputSetId: inputSet.inputSetId,
       ordinal,
@@ -928,8 +957,8 @@ async function persistInputSet(
       effectiveAt: match.effectiveAt,
       homeClubId: match.homeClubId,
       awayClubId: match.awayClubId,
-      matchSha256: sha256AflTradeCanonicalJson(match),
-      matchCanonicalJson: canonicalizeAflTradeJson(match),
+      matchSha256: sha256,
+      matchCanonicalJson: canonicalJson,
     };
   });
   await transaction.query(
@@ -964,13 +993,16 @@ async function persistInputSet(
     [canonicalizeAflTradeJson(factualAppearanceMembers)]
   );
   if (content.schemaVersion === 'afl-trade-hpn-pav-input-set/v5') {
-    const statisticalMembers = content.statisticalSelections.membership.map((member, ordinal) => ({
-      inputSetId: inputSet.inputSetId,
-      ordinal,
-      ...member,
-      selectionSha256: sha256AflTradeCanonicalJson(member),
-      selectionCanonicalJson: canonicalizeAflTradeJson(member),
-    }));
+    const statisticalMembers = content.statisticalSelections.membership.map((member, ordinal) => {
+      const { canonicalJson, sha256 } = canonicalizeAndSha256AflTradeJson(member);
+      return {
+        inputSetId: inputSet.inputSetId,
+        ordinal,
+        ...member,
+        selectionSha256: sha256,
+        selectionCanonicalJson: canonicalJson,
+      };
+    });
     await transaction.query(
       `INSERT INTO outcome_hpn_pav_input_statistical_selection
         (input_set_id,ordinal,scope_key,candidate_id,decision_id,support_review_id,revision,
@@ -1064,9 +1096,11 @@ async function loadFinalizedInputSetInTransaction(
     inputSet.content.schemaVersion === 'afl-trade-hpn-pav-input-set/v5'
       ? inputSet.content.statisticalSelections.membership.length
       : 0;
+  const { canonicalJson: inputSetContentCanonicalJson, sha256: inputSetContentSha256 } =
+    canonicalizeAndSha256AflTradeJson(inputSet.content);
   if (
-    canonicalizeAflTradeJson(inputSet.content) !== row.input_set_canonical_json ||
-    sha256AflTradeCanonicalJson(inputSet.content) !== row.input_set_sha256 ||
+    inputSetContentCanonicalJson !== row.input_set_canonical_json ||
+    inputSetContentSha256 !== row.input_set_sha256 ||
     inputSet.inputSetId !== request.inputSetId ||
     inputSet.content.sourceRuns.length !== row.source_run_count ||
     inputSet.content.rows.length + excluded.length !== row.source_row_count ||

@@ -3,12 +3,12 @@ import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const storeMock = vi.fn();
-const loadMock = vi.fn();
+const hasMock = vi.fn();
 
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), error: vi.fn() } }));
 vi.mock('@/server/aflTradeIntelligence/publication/publicTradeBundleStore', () => ({
   storeApprovedTradeStoryBundle: (...args: unknown[]) => storeMock(...args),
-  loadStoredTradeStoryBundle: (...args: unknown[]) => loadMock(...args),
+  hasStoredTradeStoryBundle: (...args: unknown[]) => hasMock(...args),
 }));
 
 const { GET, POST } = await import('./route');
@@ -25,7 +25,7 @@ describe('/api/admin/afl-trade-story-bundle', () => {
     vi.stubEnv('CRON_SECRET', 'secret');
     vi.stubEnv('AFL_TRADE_STORY_PUBLIC_BUNDLE_ID', ID);
     storeMock.mockReset();
-    loadMock.mockReset();
+    hasMock.mockReset();
   });
 
   afterEach(() => {
@@ -37,7 +37,7 @@ describe('/api/admin/afl-trade-story-bundle', () => {
     expect((await post({ authorization: 'Bearer wrong' })).status).toBe(401);
     expect((await GET(new NextRequest(URL_BASE))).status).toBe(401);
     expect(storeMock).not.toHaveBeenCalled();
-    expect(loadMock).not.toHaveBeenCalled();
+    expect(hasMock).not.toHaveBeenCalled();
   });
 
   it('stores the upload against the approved id and says what it stored', async () => {
@@ -65,16 +65,16 @@ describe('/api/admin/afl-trade-story-bundle', () => {
   it('answers 503 when the blob store cannot be reached', async () => {
     storeMock.mockRejectedValue(new Error('no blobs here'));
     expect((await post(authorized)).status).toBe(503);
-    loadMock.mockRejectedValue(new Error('no blobs here'));
+    hasMock.mockRejectedValue(new Error('no blobs here'));
     expect((await GET(new NextRequest(URL_BASE, { headers: authorized }))).status).toBe(503);
   });
 
   it('reports whether the approved bundle is stored', async () => {
-    loadMock.mockResolvedValue('{}');
+    hasMock.mockResolvedValue(true);
     const there = await GET(new NextRequest(URL_BASE, { headers: authorized }));
     expect(await there.json()).toEqual({ ok: true, approvedBundleId: ID, stored: true });
-    expect(loadMock).toHaveBeenCalledWith(ID, {});
-    loadMock.mockResolvedValue(null);
+    expect(hasMock).toHaveBeenCalledWith(ID, {});
+    hasMock.mockResolvedValue(false);
     const missing = await GET(new NextRequest(URL_BASE, { headers: authorized }));
     expect(await missing.json()).toEqual({ ok: true, approvedBundleId: ID, stored: false });
   });
