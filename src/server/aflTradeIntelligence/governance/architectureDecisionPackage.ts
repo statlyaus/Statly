@@ -9,7 +9,6 @@ import {
   addAflTradeExactSetIssues,
   aflTradeArchitectureCurrentStateSchema,
   type AflTradeArchitectureCurrentState,
-  type AflTradeAuthorityConcern,
 } from './architectureCurrentState';
 
 export const AFL_TRADE_ARCHITECTURE_PACKAGE_SECTIONS = [
@@ -189,11 +188,6 @@ export const aflTradeArchitectureDecisionPackageSchema = z
     );
   });
 
-export type AflTradeArchitecturePackageSection =
-  (typeof AFL_TRADE_ARCHITECTURE_PACKAGE_SECTIONS)[number];
-export type AflTradeArchitectureAuthorityMatrixEntry = z.infer<
-  typeof authorityMatrixEntrySchema
-> & { concern: AflTradeAuthorityConcern };
 export type AflTradeArchitectureDecisionPackage = z.infer<
   typeof aflTradeArchitectureDecisionPackageSchema
 >;

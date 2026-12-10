@@ -92,7 +92,6 @@ export const AFL_TRADE_VALUATION_OUTPUT_INVENTORY_LIMITATION =
   'Immutable detached output membership inventory only; it does not prove artifact-repository persistence, source approval, upstream calculation provenance, model calibration, Gate approval, or publication readiness.' as const;
 
 export const AFL_TRADE_VALUATION_OUTPUT_INVENTORY_REQUIRED_SHARD_COUNT = 12;
-export const AFL_TRADE_VALUATION_OUTPUT_INVENTORY_OPTIONAL_SHARD_COUNT = 4;
 export const AFL_TRADE_VALUATION_OUTPUT_INVENTORY_MAX_SHARD_COUNT = 16;
 export const AFL_TRADE_VALUATION_OUTPUT_INVENTORY_MAX_SUBJECTS_PER_SHARD = 1_818;
 export const AFL_TRADE_VALUATION_OUTPUT_INVENTORY_MAX_DISTRIBUTION_COUNT = 29_088;
@@ -167,27 +166,6 @@ export const aflTradeValuationOutputInventoryExplanationInputSchema = z
     artifactRef: canonicalJsonArtifactRefSchema,
   })
   .strict();
-
-export const aflTradeValuationOutputInventoryCreateInputSchema = z
-  .object({
-    valuationBundle: aflTradeValuationOutputInventoryBundleInputSchema,
-    valuationCase: aflTradeValuationOutputInventoryCaseInputSchema,
-    valuationCalculation: aflTradeValuationOutputInventoryCalculationInputSchema,
-    valuationDistributions: z
-      .array(aflTradeValuationOutputInventoryDistributionInputSchema)
-      .min(1)
-      .max(AFL_TRADE_VALUATION_OUTPUT_INVENTORY_MAX_DISTRIBUTION_COUNT),
-    valuationComparisons: z
-      .array(aflTradeValuationOutputInventoryComparisonInputSchema)
-      .length(AFL_TRADE_VALUATION_OUTPUT_INVENTORY_COMPARISON_COUNT),
-    structuredExplanation: aflTradeValuationOutputInventoryExplanationInputSchema,
-    materializedAt: aflTradeIsoDateTimeSchema,
-  })
-  .strict();
-
-export type AflTradeValuationOutputInventoryCreateInput = z.infer<
-  typeof aflTradeValuationOutputInventoryCreateInputSchema
->;
 
 const shardDistributionBindingSchema = z
   .object({
@@ -326,13 +304,6 @@ export const aflTradeValuationOutputInventoryShardSchema = z
       ['valuationOutputInventoryShardId']
     );
   });
-
-export type AflTradeValuationOutputInventoryShardContent = z.infer<
-  typeof aflTradeValuationOutputInventoryShardContentSchema
->;
-export type AflTradeValuationOutputInventoryShard = z.infer<
-  typeof aflTradeValuationOutputInventoryShardSchema
->;
 
 const parentBundleBindingSchema = z
   .object({
@@ -643,9 +614,6 @@ export const aflTradeValuationOutputInventorySchema = z
     );
   });
 
-export type AflTradeValuationOutputInventoryContent = z.infer<
-  typeof aflTradeValuationOutputInventoryContentSchema
->;
 export type AflTradeValuationOutputInventory = z.infer<
   typeof aflTradeValuationOutputInventorySchema
 >;

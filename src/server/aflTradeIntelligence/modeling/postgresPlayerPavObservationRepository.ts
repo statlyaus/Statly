@@ -895,9 +895,3 @@ export class PostgresAflTradePlayerPavObservationRepository implements AflTradeP
     });
   }
 }
-
-export function createPostgresAflTradePlayerPavObservationRepository(
-  client: AflOutcomeSqlClient
-): AflTradePlayerPavObservationRepository {
-  return new PostgresAflTradePlayerPavObservationRepository(client);
-}

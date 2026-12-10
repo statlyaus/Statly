@@ -29,10 +29,6 @@ export function localPlayerDecisionId(playerId: string): string {
   return `local-review-${playerId}`;
 }
 
-export function localDraftPlayerAssetVersionId(pickId: string): string {
-  return `${pickId}-selected-player-v1`;
-}
-
 export function localAcquisitionSpellVersionId(playerId: string, clubId: string): string {
   return createAflTradeContentAddress('acquisition-spell-version', {
     fixture: 'local-source-native-acquisition',

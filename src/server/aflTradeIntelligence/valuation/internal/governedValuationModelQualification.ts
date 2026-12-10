@@ -520,12 +520,6 @@ export function createGovernedValuationModelQualification(
   });
 }
 
-export function authenticateGovernedValuationModelQualification(
-  input: unknown
-): GovernedValuationModelQualification {
-  return governedValuationModelQualificationSchema.parse(input);
-}
-
 export type GovernedValuationModelQualificationGateRecord = Readonly<{
   proposal: AflTradeGateDecisionProposal;
   decision: AflTradeGateDecisionRecord;

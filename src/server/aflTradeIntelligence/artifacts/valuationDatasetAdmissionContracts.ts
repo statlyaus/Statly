@@ -1111,24 +1111,10 @@ export function createAflTradeValuationDatasetAdmissionReceipt(
   });
 }
 
-export function createAflTradeDatasetOperationAuthorization(
-  content: z.input<typeof datasetOperationAuthorizationContentSchema>
-) {
-  const parsed = datasetOperationAuthorizationContentSchema.parse(content);
-  return aflTradeDatasetOperationAuthorizationSchema.parse({
-    receiptId: createAflTradeContentAddress('architecture-operation-receipt', parsed),
-    content: parsed,
-  });
-}
-
 export function parseAflTradeAnyDatasetManifest(value: unknown) {
   return aflTradeAnyDatasetManifestSchema.parse(value);
 }
 
-export type AflTradeValuationDatasetSpecification = z.infer<
-  typeof aflTradeValuationDatasetSpecificationSchema
->;
-export type AflTradeValuationDatasetRow = z.infer<typeof aflTradeValuationDatasetRowSchema>;
 export type AflTradeValuationDatasetCandidate = z.infer<
   typeof aflTradeValuationDatasetCandidateSchema
 >;

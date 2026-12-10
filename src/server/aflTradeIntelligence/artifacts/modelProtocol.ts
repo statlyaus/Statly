@@ -432,9 +432,6 @@ export const aflTradeAnyPlayerContributionModelProtocolSchema = z.union([
   aflTradePlayerContributionModelProtocolV2Schema,
 ]);
 
-export type AflTradePlayerContributionModelProtocol = z.infer<
-  typeof aflTradePlayerContributionModelProtocolSchema
->;
 export type AflTradePlayerContributionModelProtocolV2 = z.infer<
   typeof aflTradePlayerContributionModelProtocolV2Schema
 >;
@@ -606,10 +603,6 @@ export const aflTradePickDistributionModelProtocolSchema = z
       ['protocolId']
     );
   });
-
-export type AflTradePickDistributionModelProtocol = z.infer<
-  typeof aflTradePickDistributionModelProtocolSchema
->;
 
 export const aflTradeModelProtocolSchema = z.union([
   aflTradePlayerContributionModelProtocolSchema,

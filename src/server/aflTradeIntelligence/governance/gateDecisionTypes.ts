@@ -448,10 +448,8 @@ export const aflTradeGateDecisionRecordSchema = z
   });
 
 export type AflTradeGateCode = (typeof AFL_TRADE_GATE_CODES)[number];
-export type AflTradeGateDecisionState = (typeof AFL_TRADE_GATE_DECISION_STATES)[number];
 export type AflTradeDecisionEnvironment = (typeof AFL_TRADE_DECISION_ENVIRONMENTS)[number];
 export type AflTradeGovernedArtifactKind = (typeof AFL_TRADE_GOVERNED_ARTIFACT_KINDS)[number];
 export type AflTradeGovernedArtifactRef = z.infer<typeof aflTradeGovernedArtifactRefSchema>;
-export type AflTradeGateScope = z.infer<typeof aflTradeGateScopeSchema>;
 export type AflTradeGateDecisionProposal = z.infer<typeof aflTradeGateDecisionProposalSchema>;
 export type AflTradeGateDecisionRecord = z.infer<typeof aflTradeGateDecisionRecordSchema>;

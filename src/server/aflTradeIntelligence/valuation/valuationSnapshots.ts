@@ -346,7 +346,6 @@ export const aflTradeValuationSnapshotSetSchema = z
     );
   });
 
-export type AflTradeValuationSnapshot = z.infer<typeof aflTradeValuationSnapshotSchema>;
 export type AflTradeValuationSnapshotSet = z.infer<typeof aflTradeValuationSnapshotSetSchema>;
 
 interface WeightedValue {

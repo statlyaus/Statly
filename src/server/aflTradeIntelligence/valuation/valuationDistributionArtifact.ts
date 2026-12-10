@@ -372,15 +372,6 @@ export function isAflTradeValuationDistributionConstructionError(
   return value !== null && typeof value === 'object' && TRUSTED_CONSTRUCTION_ERRORS.has(value);
 }
 
-export interface CreateAflTradeValuationDistributionInput {
-  valuationCase: unknown;
-  valuationCalculation: unknown;
-  view: unknown;
-  subject: unknown;
-  measure: unknown;
-  policy: unknown;
-}
-
 const CREATE_INPUT_KEYS = [
   'valuationCase',
   'valuationCalculation',

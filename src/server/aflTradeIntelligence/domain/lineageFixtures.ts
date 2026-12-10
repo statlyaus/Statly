@@ -607,7 +607,3 @@ export function buildAflTradeLineageFixture(
       return invalidOrphanFixture();
   }
 }
-
-export function buildAllAflTradeLineageFixtures(): AflTradeLineageFixture[] {
-  return AFL_TRADE_LINEAGE_FIXTURE_KINDS.map(buildAflTradeLineageFixture);
-}

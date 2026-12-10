@@ -539,10 +539,6 @@ export const aflTradeExternalCanonicalPromotionApprovalEvidenceSchema = z
     }
   });
 
-export type AflTradeExternalCanonicalPromotionApprovalEvidence = z.infer<
-  typeof aflTradeExternalCanonicalPromotionApprovalEvidenceSchema
->;
-
 /**
  * Recorded on the receipt of a promotion whose candidate carries a pick-side deferral (#869): one
  * that deferred pick-side issues, or since migration 0282 one that deferred none but re-syncs or

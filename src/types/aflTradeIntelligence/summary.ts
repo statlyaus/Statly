@@ -98,7 +98,9 @@ interface NumericSummaryForValidation {
 
 function validateNumericSummary(value: NumericSummaryForValidation, context: z.RefinementCtx) {
   const clubIds = value.clubValues.map((club) => club.aflClubId);
-  addAflTradeUniqueArrayIssue(clubIds, context, 'Summary AFL clubs must be unique.', ['clubValues']);
+  addAflTradeUniqueArrayIssue(clubIds, context, 'Summary AFL clubs must be unique.', [
+    'clubValues',
+  ]);
 
   const probabilityTotal =
     value.clubValues.reduce((sum, club) => sum + club.finishesAheadProbability, 0) +
@@ -143,8 +145,7 @@ function validateNumericSummary(value: NumericSummaryForValidation, context: z.R
       favoured === null ||
       favouredProbability === undefined ||
       value.clubValues.some(
-        (club) =>
-          club.aflClubId !== favoured && club.finishesAheadProbability > favouredProbability
+        (club) => club.aflClubId !== favoured && club.finishesAheadProbability > favouredProbability
       )
     ) {
       context.addIssue({
@@ -244,6 +245,5 @@ export const aflTradeValueSummarySchema = z.union([
   aflTradeValueUnavailableSchema,
 ]);
 
-export type AflTradeClubValueSummary = z.infer<typeof aflTradeClubValueSummarySchema>;
 export type AflTradeValueBearingSummary = z.infer<typeof aflTradeValueBearingSummarySchema>;
 export type AflTradeValueSummary = z.infer<typeof aflTradeValueSummarySchema>;

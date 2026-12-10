@@ -123,10 +123,6 @@ export const aflTradeProjectionPublicEvidenceIndexCreateInputSchema = z
     }
   });
 
-export type AflTradeProjectionPublicEvidenceIndexCreateInput = z.infer<
-  typeof aflTradeProjectionPublicEvidenceIndexCreateInputSchema
->;
-
 const publicationBindingSchema = z
   .object({
     schemaVersion: z.enum(['afl-trade-publication/v3', 'afl-trade-publication/v4']),
@@ -364,9 +360,6 @@ export const aflTradeProjectionPublicEvidenceIndexSchema = z
 export type AflTradeProjectionPublicEvidenceIndexContent = z.infer<
   typeof aflTradeProjectionPublicEvidenceIndexContentSchema
 >;
-export type AflTradeProjectionPublicEvidenceIndex = z.infer<
-  typeof aflTradeProjectionPublicEvidenceIndexSchema
->;
 
 export const aflTradeProjectionPublicEvidenceIndexResultSchema = z
   .object({
@@ -418,10 +411,6 @@ export const aflTradeProjectionPublicEvidenceIndexVerifyInputSchema = z
     output: aflTradeProjectionPublicEvidenceIndexResultSchema,
   })
   .strict();
-
-export type AflTradeProjectionPublicEvidenceIndexVerifyInput = z.infer<
-  typeof aflTradeProjectionPublicEvidenceIndexVerifyInputSchema
->;
 
 export const AFL_TRADE_PROJECTION_PUBLIC_EVIDENCE_INDEX_CONSTRUCTION_ERROR_CODES = Object.freeze([
   'INVALID_INPUT_ENVELOPE',

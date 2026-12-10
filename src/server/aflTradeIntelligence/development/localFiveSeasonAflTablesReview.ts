@@ -189,12 +189,6 @@ function summarizeReviewRows(
   };
 }
 
-export async function inspectLocalFiveSeasonAflTablesReviewEvidence(
-  client: AflOutcomeSqlTransaction
-): Promise<LocalFiveSeasonAflTablesReviewEvidence> {
-  return summarizeReviewRows(await loadReviewRows(client));
-}
-
 async function insertIdentityReviews(
   transaction: AflOutcomeSqlTransaction,
   evidenceSet: LocalFiveSeasonAflTablesReviewEvidence,

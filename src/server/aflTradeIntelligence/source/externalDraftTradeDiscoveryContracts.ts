@@ -588,14 +588,9 @@ export const aflTradeRetainedExternalCapturePlanSchema = z
       ['planId']
     );
   });
-export const aflTradeAnyExternalHistoricalCapturePlanSchema = z.union([
-  aflTradeExternalHistoricalCapturePlanSchema,
-  aflTradeRetainedExternalCapturePlanSchema,
-]);
 export type AflTradeRetainedExternalCapturePlan = z.infer<
   typeof aflTradeRetainedExternalCapturePlanSchema
 >;
-export type AflTradeRetainedExternalCaptureTarget = z.infer<typeof retainedTargetSchema>;
 export function createAflTradeRetainedExternalCapturePlan(input: {
   environment: AflTradeRetainedExternalCapturePlan['content']['environment'];
   competition: 'AFLM';

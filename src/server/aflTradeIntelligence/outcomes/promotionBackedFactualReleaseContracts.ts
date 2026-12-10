@@ -309,9 +309,6 @@ export const aflTradePromotionBackedFactualCandidateSchema = z
     }
   });
 
-export type AflTradePromotionBackedFactualRelease = z.infer<
-  typeof aflTradePromotionBackedFactualReleaseSchema
->;
 export type AflTradePromotionBackedFactualCandidate = z.infer<
   typeof aflTradePromotionBackedFactualCandidateSchema
 >;

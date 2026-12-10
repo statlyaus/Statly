@@ -88,10 +88,6 @@ export const aflTradeValuationOutputInventoryIndexCreateInputSchema = z
   })
   .strict();
 
-export type AflTradeValuationOutputInventoryIndexCreateInput = z.infer<
-  typeof aflTradeValuationOutputInventoryIndexCreateInputSchema
->;
-
 export const aflTradeValuationOutputInventoryIndexEntryOutputCountsSchema = z
   .object({
     valuationCalculationCount: z.literal(1),
@@ -177,10 +173,6 @@ export const aflTradeValuationOutputInventoryIndexAggregateOutputCountsSchema = 
       ),
   })
   .strict();
-
-export type AflTradeValuationOutputInventoryIndexAggregateOutputCounts = z.infer<
-  typeof aflTradeValuationOutputInventoryIndexAggregateOutputCountsSchema
->;
 
 export const aflTradeValuationOutputInventoryIndexEntrySchema = z
   .object({
@@ -401,9 +393,6 @@ export const aflTradeValuationOutputInventoryIndexSchema = z
     );
   });
 
-export type AflTradeValuationOutputInventoryIndexContent = z.infer<
-  typeof aflTradeValuationOutputInventoryIndexContentSchema
->;
 export type AflTradeValuationOutputInventoryIndex = z.infer<
   typeof aflTradeValuationOutputInventoryIndexSchema
 >;
@@ -460,10 +449,6 @@ export const aflTradeValuationOutputInventoryIndexVerifyInputSchema = z
     output: aflTradeValuationOutputInventoryIndexResultSchema,
   })
   .strict();
-
-export type AflTradeValuationOutputInventoryIndexVerifyInput = z.infer<
-  typeof aflTradeValuationOutputInventoryIndexVerifyInputSchema
->;
 
 export const AFL_TRADE_VALUATION_OUTPUT_INVENTORY_INDEX_CONSTRUCTION_ERROR_CODES = [
   'INVALID_INPUT_ENVELOPE',

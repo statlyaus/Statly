@@ -605,7 +605,6 @@ export type AflDraftTradeOutcomeMetricDefinition = z.infer<
 export type AflDraftTradeOutcomeMetricCheck = z.infer<typeof aflDraftTradeOutcomeMetricCheckSchema>;
 export type AflDraftTradeOutcomeListItem = z.infer<typeof aflDraftTradeOutcomeListItemSchema>;
 export type AflDraftTradeOutcomeReleaseRef = z.infer<typeof aflDraftTradeOutcomeReleaseRefSchema>;
-export type AflDraftTradeOutcomeConsistency = z.infer<typeof aflDraftTradeOutcomeConsistencySchema>;
 export type AflDraftTradeOutcomeListResponse = z.infer<
   typeof aflDraftTradeOutcomeListResponseSchema
 >;

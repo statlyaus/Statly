@@ -534,9 +534,6 @@ export const aflTradeStructuredExplanationV2Schema = z
     );
   });
 
-export type AflTradeStructuredExplanationV2Content = z.infer<
-  typeof aflTradeStructuredExplanationV2ContentSchema
->;
 export type AflTradeStructuredExplanationV2 = z.infer<typeof aflTradeStructuredExplanationV2Schema>;
 
 export const AFL_TRADE_STRUCTURED_EXPLANATION_V2_CONSTRUCTION_ERROR_CODES = [
@@ -609,14 +606,6 @@ export function isAflTradeStructuredExplanationV2ConstructionError(
   value: unknown
 ): value is AflTradeStructuredExplanationV2ConstructionError {
   return value !== null && typeof value === 'object' && TRUSTED_CONSTRUCTION_ERRORS.has(value);
-}
-
-export interface CreateAflTradeStructuredExplanationV2Input {
-  valuationBundleManifest: unknown;
-  valuationCase: unknown;
-  valuationCalculation: unknown;
-  valuationDistributions: unknown;
-  valuationComparisons: unknown;
 }
 
 const CREATE_INPUT_KEYS = [

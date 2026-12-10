@@ -408,20 +408,6 @@ export const aflTradeProjectionSchemaBundleV2Schema = z
     );
   });
 
-export type AflTradeProjectionSchemaBundleDescriptor = z.infer<
-  typeof aflTradeProjectionSchemaBundleDescriptorSchema
->;
-export type AflTradeProjectionSchemaBundleContent = z.infer<
-  typeof aflTradeProjectionSchemaBundleContentSchema
->;
-export type AflTradeProjectionSchemaBundle = z.infer<typeof aflTradeProjectionSchemaBundleSchema>;
-export type AflTradeProjectionSchemaBundleV2Content = z.infer<
-  typeof aflTradeProjectionSchemaBundleV2ContentSchema
->;
-export type AflTradeProjectionSchemaBundleV2 = z.infer<
-  typeof aflTradeProjectionSchemaBundleV2Schema
->;
-
 export const aflTradeProjectionSchemaBundleResultSchema = z
   .object({
     projectionSchemaBundle: aflTradeProjectionSchemaBundleSchema,
@@ -730,19 +716,6 @@ export function verifyAflTradeProjectionSchemaBundleDerivation(input: unknown): 
     const output = aflTradeProjectionSchemaBundleResultSchema.safeParse(snapshot.output);
     if (!output.success) return false;
     const replayed = createAflTradeProjectionSchemaBundle({ createdAt: snapshot.createdAt });
-    return canonicalizeAflTradeJson(replayed) === canonicalizeAflTradeJson(output.data);
-  } catch {
-    return false;
-  }
-}
-
-export function verifyAflTradeProjectionSchemaBundleV2Derivation(input: unknown): boolean {
-  try {
-    const snapshot = snapshotExactInput(input, VERIFY_INPUT_KEYS);
-    if (snapshot === null) return false;
-    const output = aflTradeProjectionSchemaBundleV2ResultSchema.safeParse(snapshot.output);
-    if (!output.success) return false;
-    const replayed = createAflTradeProjectionSchemaBundleV2({ createdAt: snapshot.createdAt });
     return canonicalizeAflTradeJson(replayed) === canonicalizeAflTradeJson(output.data);
   } catch {
     return false;

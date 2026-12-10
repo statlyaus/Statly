@@ -1,9 +1,6 @@
 import { z } from 'zod';
 
-import {
-  AFL_TRADE_DECISION_ENVIRONMENTS,
-  type AflTradeDecisionEnvironment,
-} from '../governance/gateDecisionTypes';
+import { AFL_TRADE_DECISION_ENVIRONMENTS } from '../governance/gateDecisionTypes';
 import {
   aflTradeDataSufficiencyProtocolSchema,
   aflTradeExactRatioSchema,
@@ -396,6 +393,4 @@ export function validateAflTradeCoverageAgainstProtocol(
   return { valid, approvalEligible, issues, outcomes };
 }
 
-export type AflTradeCoverageObservation = z.infer<typeof aflTradeCoverageObservationSchema>;
 export type AflTradeCoverageReport = z.infer<typeof aflTradeCoverageReportSchema>;
-export type AflTradeCoverageEnvironment = AflTradeDecisionEnvironment;

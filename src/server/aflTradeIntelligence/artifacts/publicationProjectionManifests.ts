@@ -781,30 +781,16 @@ export const aflTradeProjectionManifestSchema = z.union([
   aflTradeProjectionManifestV3Schema,
 ]);
 
-export type AflTradePublicationManifestV2Content = z.infer<
-  typeof aflTradePublicationManifestV2ContentSchema
->;
 export type AflTradePublicationManifestV3Content = z.infer<
   typeof aflTradePublicationManifestV3ContentSchema
 >;
-export type AflTradePublicationManifestV4Content = z.infer<
-  typeof aflTradePublicationManifestV4ContentSchema
->;
-export type AflTradePublicationManifestV2 = z.infer<typeof aflTradePublicationManifestV2Schema>;
 export type AflTradePublicationManifestV3 = z.infer<typeof aflTradePublicationManifestV3Schema>;
 export type AflTradePublicationManifestV4 = z.infer<typeof aflTradePublicationManifestV4Schema>;
 export type AflTradePublicationManifest = z.infer<typeof aflTradePublicationManifestSchema>;
 
-export type AflTradeProjectionManifestV1Content = z.infer<
-  typeof aflTradeProjectionManifestV1ContentSchema
->;
 export type AflTradeProjectionManifestV2Content = z.infer<
   typeof aflTradeProjectionManifestV2ContentSchema
 >;
-export type AflTradeProjectionManifestV3Content = z.infer<
-  typeof aflTradeProjectionManifestV3ContentSchema
->;
-export type AflTradeProjectionManifestV1 = z.infer<typeof aflTradeProjectionManifestV1Schema>;
 export type AflTradeProjectionManifestV2 = z.infer<typeof aflTradeProjectionManifestV2Schema>;
 export type AflTradeProjectionManifestV3 = z.infer<typeof aflTradeProjectionManifestV3Schema>;
 export type AflTradeProjectionManifest = z.infer<typeof aflTradeProjectionManifestSchema>;
@@ -823,10 +809,6 @@ export const aflTradePublicationProjectionManifestPairSchema = z.union([
     })
     .strict(),
 ]);
-
-export type AflTradePublicationProjectionManifestPair = z.infer<
-  typeof aflTradePublicationProjectionManifestPairSchema
->;
 
 export const AFL_TRADE_PUBLICATION_PROJECTION_PAIR_ISSUE_CODES = [
   'INVALID_INPUT',

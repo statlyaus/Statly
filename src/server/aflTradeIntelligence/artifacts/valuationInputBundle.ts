@@ -160,7 +160,4 @@ export const aflTradeValuationInputBundleSchema = z
     );
   });
 
-export type AflTradeValuationInputBundleContent = z.infer<
-  typeof aflTradeValuationInputBundleContentSchema
->;
 export type AflTradeValuationInputBundle = z.infer<typeof aflTradeValuationInputBundleSchema>;

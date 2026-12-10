@@ -422,7 +422,6 @@ export type AflTradeProjectionParityFailureDetail = z.infer<
 export type AflTradeProjectionParityReportContent = z.infer<
   typeof aflTradeProjectionParityReportContentSchema
 >;
-export type AflTradeProjectionParityReport = z.infer<typeof aflTradeProjectionParityReportSchema>;
 export type AflTradeProjectionParityReportResult = z.infer<
   typeof aflTradeProjectionParityReportResultSchema
 >;

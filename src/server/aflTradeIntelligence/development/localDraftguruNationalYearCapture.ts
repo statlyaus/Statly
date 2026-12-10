@@ -18,12 +18,6 @@ import {
 export const DRAFTGURU_NATIONAL_YEAR_CAPABILITY = 'draftguru-national-year-page';
 
 /**
- * The parser identity the owner's recorded national-year source rights name. National-only capture
- * keeps this separate contract; it is never the general `draftguru-event-year` year-page parser.
- */
-export const DRAFTGURU_NATIONAL_YEAR_V1_PARSER_VERSION = 'draftguru-national-year-page/v1';
-
-/**
  * v2 added each selection's access category (open, academy or father-son) from the year page; v3 also
  * reads the 2019 club-qualified academy forms. New captures use v3 for 2017 onward; v2 captures stay
  * valid.

@@ -4,7 +4,6 @@ import {
   aflTradeArtifactRefSchema,
   createAflTradeCanonicalJsonArtifactRef,
   doesAflTradeArtifactRefMatchCanonicalJson,
-  type AflTradeArtifactRef,
 } from '../artifacts/artifactReference';
 import {
   canonicalizeAflTradeJson,
@@ -277,7 +276,6 @@ export const aflTradeFreshnessEvaluationSchema = z
     }
   });
 
-export type AflTradeFreshnessPolicy = z.infer<typeof aflTradeFreshnessPolicySchema>;
 export type AflTradeFreshnessPolicyResult = z.infer<typeof aflTradeFreshnessPolicyResultSchema>;
 export type AflTradeFreshnessActivePriorPublication = z.infer<
   typeof aflTradeFreshnessActivePriorPublicationSchema
@@ -411,14 +409,6 @@ function snapshotExactEnvelope<const Keys extends readonly string[]>(
   } catch {
     return null;
   }
-}
-
-export interface CreateAflTradeFreshnessPolicyInput {
-  scopeKey: unknown;
-  valueUnitId: unknown;
-  currentDurationSeconds: unknown;
-  staleServeDurationSeconds: unknown;
-  createdAt: unknown;
 }
 
 const CREATE_KEYS = [
@@ -803,5 +793,3 @@ export function verifyAflTradePublicationFreshnessEvaluation(value: unknown): bo
     return false;
   }
 }
-
-export type AflTradeFreshnessPolicyArtifactRef = AflTradeArtifactRef;
