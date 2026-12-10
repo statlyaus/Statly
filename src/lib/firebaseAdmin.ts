@@ -129,5 +129,3 @@ if (firebaseAdminIsDisabled()) {
 // Back-compat exports used around the codebase
 export const adminDb = db;
 export const adminAuth = auth;
-// Backwards-compatible alias for legacy imports expecting { db }
-export { db };

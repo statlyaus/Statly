@@ -1,14 +1,14 @@
 import { NextResponse, type NextRequest } from 'next/server';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-import { getUserIdFromRequest } from '@/lib/serverAuth';
+import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import type { CreateLeagueRequest } from '@/types/leagues';
 import { createLeague, LeagueCreationError } from '@/server/leagues/createLeagueService';
 
 // POST /api/leagues - Create new league
 export async function POST(req: NextRequest) {
   try {
-    const userId = await getUserIdFromRequest(req);
+    const userId = await getAuthenticatedUserId(req);
     if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const body = (await req.json()) as CreateLeagueRequest;
     const creation = await createLeague({ userId, input: body });

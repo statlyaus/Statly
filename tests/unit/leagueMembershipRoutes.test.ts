@@ -4,7 +4,7 @@ import type { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const authMocks = vi.hoisted(() => ({
-  getUserIdFromRequest: vi.fn(),
+  getAuthenticatedUserId: vi.fn(),
 }));
 
 const firestoreMocks = vi.hoisted(() => ({
@@ -34,11 +34,11 @@ const prismaMocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/serverAuth', () => ({
-  getUserIdFromRequest: authMocks.getUserIdFromRequest,
+  getAuthenticatedUserId: authMocks.getAuthenticatedUserId,
 }));
 
 vi.mock('../../src/lib/serverAuth', () => ({
-  getUserIdFromRequest: authMocks.getUserIdFromRequest,
+  getAuthenticatedUserId: authMocks.getAuthenticatedUserId,
 }));
 
 vi.mock('@/lib/firebaseAdmin', () => ({
@@ -125,7 +125,7 @@ describe('league membership route Firestore architecture', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
-    authMocks.getUserIdFromRequest.mockResolvedValue('request-user');
+    authMocks.getAuthenticatedUserId.mockResolvedValue('request-user');
     membershipMocks.getLeagueMemberDocId.mockImplementation(
       (leagueId: string, userId: string) => `${leagueId}_${userId}`
     );
@@ -179,7 +179,7 @@ describe('league membership route Firestore architecture', () => {
   });
 
   it('does not expose league samples when a join code is missing', async () => {
-    authMocks.getUserIdFromRequest.mockResolvedValue('joining-user');
+    authMocks.getAuthenticatedUserId.mockResolvedValue('joining-user');
 
     const { POST: joinLeague } = await import('../../src/app/api/leagues/join/route');
     const response = await joinLeague(
@@ -194,7 +194,7 @@ describe('league membership route Firestore architecture', () => {
 
   it('updates a Prisma league member through the command, then projects it to Firestore', async () => {
     const batch = { commit: vi.fn().mockResolvedValue(undefined), set: vi.fn(), update: vi.fn() };
-    authMocks.getUserIdFromRequest.mockResolvedValue('owner-user');
+    authMocks.getAuthenticatedUserId.mockResolvedValue('owner-user');
     memberCommandMocks.updateLeagueMember.mockResolvedValue({
       ok: true,
       data: { userId: 'target-user', teamName: 'Renamed Team', role: 'member' },
@@ -238,7 +238,7 @@ describe('league membership route Firestore architecture', () => {
       code: 'league-not-found',
       message: 'League not found.',
     });
-    authMocks.getUserIdFromRequest.mockResolvedValue('owner-user');
+    authMocks.getAuthenticatedUserId.mockResolvedValue('owner-user');
     firestoreMocks.collection.mockImplementation(() => {
       throw new Error('Unexpected Firestore read for a league with no Prisma row');
     });
@@ -281,7 +281,7 @@ describe('league membership route Firestore architecture', () => {
       doc: vi.fn(() => leagueDocRef),
     };
 
-    authMocks.getUserIdFromRequest.mockResolvedValue('owner-user');
+    authMocks.getAuthenticatedUserId.mockResolvedValue('owner-user');
     memberCommandMocks.removeLeagueMember.mockResolvedValue({
       ok: true,
       data: { removedUserId: 'target-user', memberCount: 2 },
@@ -341,7 +341,7 @@ describe('league membership route Firestore architecture', () => {
   });
 
   it('refuses removal after the draft starts without writing the Firestore projection', async () => {
-    authMocks.getUserIdFromRequest.mockResolvedValue('owner-user');
+    authMocks.getAuthenticatedUserId.mockResolvedValue('owner-user');
     memberCommandMocks.removeLeagueMember.mockResolvedValue({
       ok: false,
       code: 'draft-started',
@@ -373,7 +373,7 @@ describe('league membership route Firestore architecture', () => {
   it('transfers ownership through the Prisma command, then projects the new owner', async () => {
     const batch = { commit: vi.fn().mockResolvedValue(undefined), set: vi.fn(), update: vi.fn() };
     const leagueDocRef = { get: vi.fn() };
-    authMocks.getUserIdFromRequest.mockResolvedValue('owner-user');
+    authMocks.getAuthenticatedUserId.mockResolvedValue('owner-user');
     memberCommandMocks.transferLeagueOwnership.mockResolvedValue({
       ok: true,
       data: { ownerUserId: 'target-user' },
@@ -499,7 +499,7 @@ describe('league membership route Firestore architecture', () => {
   });
 
   it('rejects member list reads when the requester is not a member, without reading Firestore', async () => {
-    authMocks.getUserIdFromRequest.mockResolvedValue('outside-user');
+    authMocks.getAuthenticatedUserId.mockResolvedValue('outside-user');
     membershipMocks.verifyLeagueMembership.mockResolvedValue({ isMember: false, source: 'none' });
     firestoreMocks.collection.mockImplementation(() => {
       throw new Error('Unexpected Firestore league read');

@@ -1,13 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getUserIdFromRequest } from '@/lib/serverAuth';
+import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { z } from 'zod';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
-  const uid = await getUserIdFromRequest(request);
+  const uid = await getAuthenticatedUserId(request);
   if (!uid) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const members = await prisma.leagueMember.findMany({
@@ -32,7 +32,7 @@ const PostSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
-  const uid = await getUserIdFromRequest(request);
+  const uid = await getAuthenticatedUserId(request);
   if (!uid) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   // Basic CSRF guard: check Origin against expected

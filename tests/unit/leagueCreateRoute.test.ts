@@ -5,7 +5,7 @@ import { LeagueCreationError } from '@/server/leagues/createLeagueService';
 import { REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
 
 const authMocks = vi.hoisted(() => ({
-  getUserIdFromRequest: vi.fn(),
+  getAuthenticatedUserId: vi.fn(),
 }));
 
 const serviceMocks = vi.hoisted(() => ({
@@ -13,7 +13,7 @@ const serviceMocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/serverAuth', () => ({
-  getUserIdFromRequest: authMocks.getUserIdFromRequest,
+  getAuthenticatedUserId: authMocks.getAuthenticatedUserId,
 }));
 
 vi.mock('@/lib/firebaseAdmin', () => ({
@@ -31,7 +31,7 @@ describe('league creation route', () => {
     vi.clearAllMocks();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-    authMocks.getUserIdFromRequest.mockResolvedValue('owner-user');
+    authMocks.getAuthenticatedUserId.mockResolvedValue('owner-user');
     serviceMocks.createLeague.mockResolvedValue({
       league: {
         id: 'league-1',
@@ -58,7 +58,7 @@ describe('league creation route', () => {
   });
 
   it('rejects unauthenticated creation before invoking the domain service', async () => {
-    authMocks.getUserIdFromRequest.mockResolvedValue(null);
+    authMocks.getAuthenticatedUserId.mockResolvedValue(null);
     const { POST } = await import('@/app/api/leagues/route');
     const response = await POST(jsonRequest('/api/leagues', createBody()));
 

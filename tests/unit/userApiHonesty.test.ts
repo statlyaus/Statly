@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   findFirst: vi.fn(),
 }));
 
-vi.mock('@/lib/serverAuth', () => ({ getUserIdFromRequest: mocks.authenticate }));
+vi.mock('@/lib/serverAuth', () => ({ getAuthenticatedUserId: mocks.authenticate }));
 vi.mock('@/lib/prisma', () => ({
   prisma: { leagueMember: { findMany: mocks.findMany, findFirst: mocks.findFirst } },
 }));

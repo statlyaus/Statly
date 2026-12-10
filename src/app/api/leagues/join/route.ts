@@ -1,4 +1,4 @@
-import { getUserIdFromRequest } from '@/lib/serverAuth';
+import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { adminDb } from '@/lib/firebaseAdmin';
@@ -76,7 +76,7 @@ async function projectJoinToFirestoreBestEffort(data: JoinLeagueData) {
 
 // POST /api/leagues/join - Join league by code
 export async function POST(req: NextRequest) {
-  const userId = await getUserIdFromRequest(req);
+  const userId = await getAuthenticatedUserId(req);
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   try {

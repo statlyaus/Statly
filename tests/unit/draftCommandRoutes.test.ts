@@ -59,7 +59,6 @@ describe('draft command routes', () => {
 
     expect(pickCommand).toContain("import { getAuthenticatedUserId } from '@/lib/serverAuth'");
     expect(pickCommand).toContain('let userId = await getAuthenticatedUserId(request)');
-    expect(pickCommand).not.toContain('getUserIdFromRequest');
   });
 
   it('does not block HTTP pick responses on realtime side effects', () => {
