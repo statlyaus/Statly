@@ -332,23 +332,6 @@ export function ConfirmationModal({
   );
 }
 
-// Hook for managing modal state
-export function useModal(initialState = false) {
-  const [isOpen, setIsOpen] = React.useState(initialState);
-
-  const open = React.useCallback(() => setIsOpen(true), []);
-  const close = React.useCallback(() => setIsOpen(false), []);
-  const toggle = React.useCallback(() => setIsOpen((prev) => !prev), []);
-
-  return {
-    isOpen,
-    open,
-    close,
-    toggle,
-    setIsOpen,
-  };
-}
-
 // Hook for confirmation modals
 export function useConfirmation() {
   const [confirmationState, setConfirmationState] = React.useState<{

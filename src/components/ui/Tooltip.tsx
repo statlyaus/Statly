@@ -334,20 +334,3 @@ export default function Tooltip({
     </>
   );
 }
-
-// Simple tooltip hook for manual control
-export function useTooltip() {
-  const [isVisible, setIsVisible] = useState(false);
-
-  const show = React.useCallback(() => setIsVisible(true), []);
-  const hide = React.useCallback(() => setIsVisible(false), []);
-  const toggle = React.useCallback(() => setIsVisible((prev) => !prev), []);
-
-  return {
-    isVisible,
-    show,
-    hide,
-    toggle,
-    setIsVisible,
-  };
-}

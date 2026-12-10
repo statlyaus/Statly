@@ -6,15 +6,10 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-import {
-  badgeStyles,
-  buttonStyles,
-  resultTone,
-  textLinkStyles,
-} from '@/components/ui/controlStyles';
+import { badgeStyles, buttonStyles, resultTone } from '@/components/ui/controlStyles';
 import type { PlayerOwner, PoolPlayerInjury } from '@/server/basketball/readModels/playerPool';
 
-import { formatAge, formatGameDate, formatSigned } from './format';
+import { formatAge, formatGameDate } from './format';
 
 export function PageHeading({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -187,10 +182,6 @@ export function zHeatClass(z: number): string {
   return Z_HEAT.find((band) => z >= band.min)?.className ?? '';
 }
 
-export function SignedNumber({ value, digits = 1 }: { value: number; digits?: number }) {
-  return <span className="tabular-nums">{formatSigned(value, digits)}</span>;
-}
-
 /** A column header that sorts by linking to the same page with new search params. */
 export function SortHeaderLink({
   href,
@@ -224,13 +215,5 @@ export function SortHeaderLink({
         )}
       </Link>
     </th>
-  );
-}
-
-export function InlineLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <Link href={href} className={textLinkStyles}>
-      {children}
-    </Link>
   );
 }

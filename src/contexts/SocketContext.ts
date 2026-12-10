@@ -1,5 +1,1 @@
-export {
-  useSocket,
-  useSocketChannel,
-  useSocketReconnectExhausted,
-} from '@/providers/SocketProvider';
+export { useSocket, useSocketReconnectExhausted } from '@/providers/SocketProvider';
