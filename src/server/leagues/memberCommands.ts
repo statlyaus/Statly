@@ -1,7 +1,7 @@
 import { LeagueRole, type Prisma, type PrismaClient } from '@prisma/client';
 
 import { prisma as defaultPrisma } from '@/lib/prisma';
-import { buildExternalUserEmail } from '@/lib/prismaLeagueBridge';
+import { buildExternalUserEmail } from '@/lib/externalUserEmail';
 import { generateDeterministicMemberId } from '@/utils/firestore';
 
 import { isActivePrismaMembership } from './activeMembership';

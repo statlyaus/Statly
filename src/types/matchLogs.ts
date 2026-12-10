@@ -29,26 +29,3 @@ export interface MatchLog {
   totalValue?: number;
   fantasyScore?: number; // For backward compatibility
 }
-
-// Legacy interface for chart compatibility
-export interface MatchData {
-  season?: number;
-  round: number;
-  totalValue: number;
-  opposition: string;
-  fantasyScore?: number;
-}
-
-// Statistics calculation interface
-export interface MatchLogStats {
-  totalMatches: number;
-  avgFantasyPoints: number;
-  bestFantasyPoints: number;
-  worstFantasyPoints: number;
-  totalGoals: number;
-  avgGoals: string;
-  avgDisposals: number;
-  wins: number;
-  losses: number;
-  draws: number;
-}

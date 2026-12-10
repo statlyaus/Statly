@@ -244,29 +244,3 @@ export function initializePerformanceMonitoring(config?: PerformanceConfig): Per
 
   return performanceMonitor;
 }
-
-export function getPerformanceMonitor(): PerformanceMonitor | null {
-  return performanceMonitor;
-}
-
-// Utility functions for common measurements
-export function measurePageLoad(): () => void {
-  const monitor = getPerformanceMonitor();
-  if (!monitor) return () => {};
-
-  return monitor.startTimer('page_load');
-}
-
-export function measureAPICall(endpoint: string): () => void {
-  const monitor = getPerformanceMonitor();
-  if (!monitor) return () => {};
-
-  return monitor.startTimer(`api_${endpoint.replace(/[^a-zA-Z0-9]/g, '_')}`);
-}
-
-export function measureComponentRender(componentName: string): () => void {
-  const monitor = getPerformanceMonitor();
-  if (!monitor) return () => {};
-
-  return monitor.startTimer(`component_${componentName}`);
-}

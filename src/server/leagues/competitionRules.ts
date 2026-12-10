@@ -7,14 +7,10 @@ import type { LineupSlotSettings } from './scoringTypes';
 
 export const MIN_COMPETITION_TEAMS = 4;
 export const MAX_COMPETITION_TEAMS = 18;
-export const MAX_CO_COMMISSIONERS = 3;
 export const MAX_AFL_SEASON_ROUND = 24;
 export const SUPPORTED_FINALS_TEAM_COUNTS = [0, 4, 6, 8] as const;
 
 export type CompetitionLockPolicy = 'INDIVIDUAL_GAME_START' | 'THURSDAY_7PM_AEST';
-export type CompetitionStatus = 'SETUP' | 'PUBLISHED' | 'PENDING' | 'ACTIVE' | 'COMPLETE';
-export type CompetitionPhase = 'REGULAR' | 'FINALS';
-export type CompetitionRoundStatus = 'SCHEDULED' | 'NO_MATCHUP' | 'PENDING' | 'LOCKED' | 'FINAL';
 export type CompetitionRulesIssueCode =
   | 'TEAM_COUNT'
   | 'REGULAR_SEASON_ROUNDS'

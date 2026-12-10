@@ -1,28 +1,6 @@
 // Shared Firebase/Firestore utilities
 
 /**
- * Safely convert a Firestore Timestamp-like value to a JS Date.
- * Accepts Firestore Timestamp (with toDate), JS Date, or null/undefined.
- */
-export function firestoreTimestampToDate(
-  timestamp: { toDate(): Date } | Date | null | undefined
-): Date | null {
-  function hasToDate(value: unknown): value is { toDate(): Date } {
-    return !!value && typeof (value as { toDate?: unknown }).toDate === 'function';
-  }
-  // Firestore Timestamp has a toDate method
-  if (hasToDate(timestamp)) {
-    return timestamp.toDate();
-  }
-  // Already a Date
-  if (timestamp instanceof Date) {
-    return timestamp;
-  }
-  // Invalid/null
-  return null;
-}
-
-/**
  * Create runtime-safe base64url encoding helper
  */
 function base64urlEncode(input: string): string {

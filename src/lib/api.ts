@@ -1,9 +1,3 @@
-export interface ApiErrorShape {
-  error?: string | { message?: unknown; code?: unknown; details?: unknown };
-  message?: string;
-  details?: unknown;
-}
-
 export function getApiErrorMessage(errorData: unknown, status: number, statusText: string): string {
   const body =
     typeof errorData === 'object' && errorData !== null
@@ -166,32 +160,4 @@ export async function fetchApi(endpoint: string, options: RequestInit = {}) {
       `HTTP ${response.status}: ${response.statusText} - Invalid JSON response from server`
     );
   }
-}
-
-/**
- * Fetch all pages from a paginated endpoint that accepts `page` and `limit` query params.
- * - Calls the provided URL builder for each page starting at 1
- * - Uses `fetchJson` to perform the request
- * - Uses `extractItems` to pull an array of items from the response
- * - Continues until a page returns fewer than `perPage` items
- *
- * A `maxPages` safeguard prevents infinite loops if the API misbehaves.
- */
-export async function fetchAllPages<T>(
-  buildUrlForPage: (page: number) => string,
-  extractItems: (response: unknown) => T[],
-  perPage = 1000,
-  maxPages = 100
-): Promise<T[]> {
-  const aggregated: T[] = [];
-  let page = 1;
-  while (page <= maxPages) {
-    const url = buildUrlForPage(page);
-    const data = await fetchJson<unknown>(url);
-    const items = extractItems(data) ?? [];
-    aggregated.push(...items);
-    if (items.length < perPage) break;
-    page += 1;
-  }
-  return aggregated;
 }

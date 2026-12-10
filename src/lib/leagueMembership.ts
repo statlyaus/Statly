@@ -415,23 +415,6 @@ export async function verifyLeagueMembership(
   };
 }
 
-/**
- * Ensures membership or throws a standard error. Useful when callers prefer exceptions.
- */
-export async function assertLeagueMember(
-  leagueId: string,
-  userId: string
-): Promise<Exclude<MembershipCheckResult, { isMember: false }>> {
-  const result = await verifyLeagueMembership(leagueId, userId);
-  if (!result.isMember) {
-    const error = new Error('FORBIDDEN_NOT_LEAGUE_MEMBER');
-    // @ts-expect-error attach metadata for upstream handlers
-    error.status = 403;
-    throw error;
-  }
-  return result as Exclude<MembershipCheckResult, { isMember: false }>;
-}
-
 function isInactiveStatus(status: unknown): boolean {
   return (
     typeof status === 'string' &&

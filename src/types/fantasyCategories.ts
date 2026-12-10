@@ -428,11 +428,3 @@ export function formatCategoryValue(value: number | null | undefined, category: 
   }
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
-
-/**
- * Get stat value from PlayerStats object
- */
-export function getStatValue(stats: PlayerStats | undefined, category: FantasyCategoryKey): number {
-  if (!stats) return 0;
-  return stats[category] || 0;
-}
