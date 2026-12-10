@@ -56,8 +56,8 @@ function hidePlayers(players: readonly SVGGElement[]) {
   }
 }
 
-/** Each player fades up in turn, top to bottom, its PAV counting up from 0. Returns the timers. */
-function showPlayers(players: readonly SVGGElement[]): number[] {
+/** Each player fades up in turn, top to bottom, its PAV counting up from 0. Tracks timers & frames. */
+function showPlayers(players: readonly SVGGElement[], countFrames: Set<number>): number[] {
   return players.map((player, at) =>
     window.setTimeout(() => {
       player.style.transition =
@@ -69,12 +69,18 @@ function showPlayers(players: readonly SVGGElement[]): number[] {
       const value = Number.parseFloat(text);
       if (!number || Number.isNaN(value)) return;
       const start = performance.now();
+      let activeFrame = 0;
       const count = (now: number) => {
+        countFrames.delete(activeFrame);
         const q = Math.min(1, (now - start) / 700);
         number.textContent = q < 1 ? (value * (1 - (1 - q) ** 3)).toFixed(1) : text;
-        if (q < 1) requestAnimationFrame(count);
+        if (q < 1) {
+          activeFrame = requestAnimationFrame(count);
+          countFrames.add(activeFrame);
+        }
       };
-      requestAnimationFrame(count);
+      activeFrame = requestAnimationFrame(count);
+      countFrames.add(activeFrame);
     }, at * 70)
   );
 }
@@ -116,6 +122,7 @@ export function TradeTreeRail({
   const ticks = useRef<(SVGGElement | null)[]>([]);
   const frame = useRef(0);
   const timers = useRef<number[]>([]);
+  const countFrames = useRef(new Set<number>());
 
   const values = margin.points.map(({ value }) => value);
   const last = margin.points.at(-1)!;
@@ -168,6 +175,9 @@ export function TradeTreeRail({
     const { clip, players } = treeParts(root);
     cancelAnimationFrame(frame.current);
     timers.current.forEach((timer) => window.clearTimeout(timer));
+    timers.current = [];
+    countFrames.current.forEach((id) => cancelAnimationFrame(id));
+    countFrames.current.clear();
     hidePlayers(players);
     let started: number | null = null;
     let arrived = false;
@@ -179,7 +189,7 @@ export function TradeTreeRail({
       clip?.setAttribute('width', String(q < 1 ? linearAt(reveal, at) : width));
       if (!arrived && q > ARRIVE) {
         arrived = true;
-        timers.current = showPlayers(players);
+        timers.current = showPlayers(players, countFrames.current);
       }
       if (q < 1) frame.current = requestAnimationFrame(tick);
     };
@@ -212,6 +222,10 @@ export function TradeTreeRail({
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame.current);
+      timers.current.forEach((timer) => window.clearTimeout(timer));
+      timers.current = [];
+      countFrames.current.forEach((id) => cancelAnimationFrame(id));
+      countFrames.current.clear();
     };
     // Once per page view.
     // eslint-disable-next-line react-hooks/exhaustive-deps

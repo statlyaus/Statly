@@ -361,6 +361,7 @@ export function createAflTradeStoryBundleSource(
   // about a tenth of a second, and a page asks twice (once for its metadata), so a warm server
   // builds each trade and club once. Only known ids are kept, so made-up addresses add nothing.
   let results: ReturnType<typeof aflTradeStoryListResults> | null = null;
+  let builtList: ReturnType<AflTradeStorySampleSource['list']> | null = null;
   const builtStories = new Map<string, AflTradePageModel>();
   const builtClubs = new Map<string, AflTradeClubChainsModel>();
   const remember = <T>(built: Map<string, T>, key: string, build: () => T): T => {
@@ -369,18 +370,19 @@ export function createAflTradeStoryBundleSource(
     return kept;
   };
   return {
-    list: () => ({
-      source,
-      stories: structure.content.trades.map((trade) => ({
-        tradeId: trade.transactionId,
-        year: trade.tradeYear,
-        clubNames: trade.clubs.map(({ clubId }) => storyNames.clubs.get(clubId) ?? clubId),
-        clubIds: trade.clubs.map(({ clubId }) => clubId),
-        results: (results ??= aflTradeStoryListResults(structure, valueLines, storyNames)).get(
-          trade.transactionId
-        ),
-      })),
-    }),
+    list: () =>
+      (builtList ??= {
+        source,
+        stories: structure.content.trades.map((trade) => ({
+          tradeId: trade.transactionId,
+          year: trade.tradeYear,
+          clubNames: trade.clubs.map(({ clubId }) => storyNames.clubs.get(clubId) ?? clubId),
+          clubIds: trade.clubs.map(({ clubId }) => clubId),
+          results: (results ??= aflTradeStoryListResults(structure, valueLines, storyNames)).get(
+            trade.transactionId
+          ),
+        })),
+      }),
     loadClub: (clubId) =>
       clubs.has(clubId)
         ? remember(builtClubs, clubId, () => ({

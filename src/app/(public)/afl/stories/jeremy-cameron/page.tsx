@@ -17,10 +17,15 @@ export const metadata: Metadata = publicPageMetadata({
 /** The address of the trade that sent Jeremy Cameron to Geelong, while the trade pages are served. */
 async function cameronTradeHref(): Promise<string | null> {
   // The story does not need the trade data: if the reader is slow, the page goes out without the link.
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const trades = await Promise.race([
     publicTradeStoryReads.listStories(),
-    new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000)),
-  ]);
+    new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), 3000);
+    }),
+  ]).finally(() => {
+    if (timer !== undefined) clearTimeout(timer);
+  });
   if (!trades?.available) return null;
   const trade = trades.value.stories.find((story) =>
     (story.results ?? []).some(({ received }) =>

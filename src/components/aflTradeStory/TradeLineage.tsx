@@ -45,12 +45,24 @@ export function TradeLineage({
   audience?: AflTradePageAudience;
 }) {
   const clubNames = useMemo(() => storyClubNames(story), [story]);
-  const shares = useMemo(() => bidSharesByPickId(bidMatches), [bidMatches]);
+  const isPublic = audience === 'public';
+  const shares = useMemo(
+    () => (isPublic ? new Map() : bidSharesByPickId(bidMatches)),
+    [bidMatches, isPublic]
+  );
   const trades = useMemo(
     () => new Map(story.lineage.trades.map((trade) => [trade.tradeId, trade])),
     [story]
   );
-  const maxValue = Math.max(0, ...story.lineage.assets.map(({ value }) => knownPav(value) ?? 0));
+  const maxValue = useMemo(
+    () =>
+      isPublic ? 0 : Math.max(0, ...story.lineage.assets.map(({ value }) => knownPav(value) ?? 0)),
+    [isPublic, story]
+  );
+  const tradeTreeElement = useMemo(
+    () => (isPublic ? <TradeTree story={story} /> : null),
+    [isPublic, story]
+  );
   const [open, setOpen] = useState<OpenTrade | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const triggers = useRef(new Map<string, HTMLButtonElement>());
@@ -136,18 +148,24 @@ export function TradeLineage({
     );
   };
 
-  const groups = story.trade.clubs.map((club, index) => ({
-    club,
-    tint: index % 2 === 0 ? 'border border-border bg-card' : 'bg-muted',
-    assets: story.lineage.assets.filter(
-      ({ hops }) => hops.find(({ relation }) => relation === 'this')?.clubId === club.clubId
-    ),
-  }));
+  const groups = useMemo(
+    () =>
+      isPublic
+        ? []
+        : story.trade.clubs.map((club, index) => ({
+            club,
+            tint: index % 2 === 0 ? 'border border-border bg-card' : 'bg-muted',
+            assets: story.lineage.assets.filter(
+              ({ hops }) => hops.find(({ relation }) => relation === 'this')?.clubId === club.clubId
+            ),
+          })),
+    [isPublic, story]
+  );
 
-  if (audience === 'public')
+  if (isPublic)
     return (
       <div>
-        <TradeTree story={story} />
+        {tradeTreeElement}
         <div className="tt-trades">
           <h3>Every trade in this map</h3>
           <ul>
