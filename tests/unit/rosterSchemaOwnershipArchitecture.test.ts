@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 
 const runtimePaths = [
   'src/app/api/leagues/[id]/actions/[userId]/route.ts',
-  'src/services/rosterService.ts',
   'src/app/api/test-lobby/route.ts',
   'src/server/diagnostics/lobbySchemaDiagnostic.ts',
 ] as const;

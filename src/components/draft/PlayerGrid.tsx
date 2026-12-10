@@ -1066,7 +1066,7 @@ export default function PlayerGrid({
     setVirtualizedRowHeight((currentHeight) =>
       Math.abs(currentHeight - measuredAverage) > 0.5 ? measuredAverage : currentHeight
     );
-  }, [shouldWindowRows, visibleCategories.length, visibleRange.end, visibleRange.start]);
+  }, [shouldWindowRows, visibleCategories.length]);
 
   // Handle player selection
   const handlePlayerSelect = useCallback(
@@ -1196,7 +1196,7 @@ export default function PlayerGrid({
     setFocusedRow(null);
     setScrollTop(0);
     scrollContainerRef.current?.scrollTo?.({ top: 0, behavior: 'auto' });
-  }, [searchQuery, positionFilter, sortBy, filteredPlayers.length]);
+  }, [searchQuery, positionFilter, sortBy]);
 
   // Empty state
   if (filteredPlayers.length === 0) {

@@ -389,6 +389,11 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
     return request;
   }, [loadInitial]);
 
+  const loadInitialRef = useRef(loadInitial);
+  loadInitialRef.current = loadInitial;
+  const resyncRef = useRef(resync);
+  resyncRef.current = resync;
+
   useEffect(() => {
     void resync();
   }, [resync]);
@@ -463,14 +468,14 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
           await preAuthorizationResync;
         }
         if (cancelled) return;
-        await resync();
+        await resyncRef.current();
       })();
     };
 
     // Applies league chat's events; skips a DM's or group's; resyncs when league chat's id is unknown.
     const isLeagueChatEvent = (value: unknown): boolean => {
       const action = leagueChatEventAction(value, leagueConversationIdRef.current);
-      if (action === 'resync') void resync();
+      if (action === 'resync') void resyncRef.current();
       return action === 'apply';
     };
 
@@ -561,7 +566,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
         );
         return;
       }
-      void loadInitial();
+      void loadInitialRef.current();
     };
     const handleReadState = (value: SocialRealtimeEnvelope) => {
       const readState = getRealtimePayload<{
@@ -609,7 +614,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
       socket.off('social:read-state', handleReadState);
       leaveRoom();
     };
-  }, [currentUserId, leagueId, loadInitial, resync, socket]);
+  }, [currentUserId, leagueId, socket]);
 
   const loadEarlierMessages = useCallback(async (): Promise<void> => {
     if (!state.messagesCursor || state.loadingEarlierMessages) return;

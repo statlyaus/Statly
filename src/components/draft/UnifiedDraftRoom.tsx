@@ -8,7 +8,7 @@ import { MessagesSquare } from 'lucide-react';
 import DraftWatchlist from '@/components/DraftWatchlist';
 import LivePickHeader from '@/components/LivePickHeader';
 import PickFeed from '@/components/PickFeed';
-import { useLeagueSocialWidget } from '@/components/league/social';
+import { useLeagueSocialWidget } from '@/components/league/social/LeagueSocialWidgetProvider';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { useConfirmation } from '@/components/ui/Modal';
 import DraftErrorBoundary from '@/components/ui/ErrorBoundary';

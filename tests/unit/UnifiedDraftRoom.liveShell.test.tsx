@@ -93,7 +93,7 @@ vi.mock('@/components/ui/Modal', () => ({
   }),
 }));
 
-vi.mock('@/components/league/social', () => ({
+vi.mock('@/components/league/social/LeagueSocialWidgetProvider', () => ({
   useLeagueSocialWidget: () => ({
     open: openLeagueSocialSpy,
     setLeagueContext: setLeagueContextSpy,
