@@ -203,12 +203,16 @@ export const aflTradeValuationCalculationContentSchema = z
       });
     }
 
+    const isStrictlyAscendingUnique = (values: readonly string[]): boolean => {
+      for (let i = 1; i < values.length; i++) {
+        if (values[i - 1]! >= values[i]!) return false;
+      }
+      return true;
+    };
+
     for (const [drawIndex, draw] of calculation.draws.entries()) {
       const clubIds = draw.parties.map((party) => party.aflClubId);
-      if (
-        new Set(clubIds).size !== clubIds.length ||
-        clubIds.some((clubId, index) => clubId !== [...clubIds].sort()[index])
-      ) {
+      if (!isStrictlyAscendingUnique(clubIds)) {
         context.addIssue({
           code: 'custom',
           path: ['draws', drawIndex, 'parties'],
@@ -226,10 +230,7 @@ export const aflTradeValuationCalculationContentSchema = z
         }
         for (const [viewIndex, view] of party.views.entries()) {
           const assetIds = view.roots.map((root) => root.assetId);
-          if (
-            new Set(assetIds).size !== assetIds.length ||
-            assetIds.some((assetId, index) => assetId !== [...assetIds].sort()[index])
-          ) {
+          if (!isStrictlyAscendingUnique(assetIds)) {
             context.addIssue({
               code: 'custom',
               path: ['draws', drawIndex, 'parties', partyIndex, 'views', viewIndex, 'roots'],

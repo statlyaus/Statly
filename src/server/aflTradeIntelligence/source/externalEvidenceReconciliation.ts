@@ -3698,19 +3698,20 @@ export function reconcileAflTradeExternalEvidence(input: {
   // A boundary session states a range; a number in it that a reviewed re-listing holds (Draftguru
   // prints no row for it) is reached, not missing. An enumerated session lists its selections.
   const relistedNumbers = aflTradeReviewedRelistedNumbers(evidence);
+  const selectionClaimKeys = new Set(
+    selectionClaims.map(
+      ({ content }) =>
+        `${content.claim.draftYear}|${content.claim.draftType}|${content.claim.selectionNumber}`
+    )
+  );
   for (const session of sessionClaims) {
     const claim = session.content.claim;
     const boundary = isDraftBoundarySession(session);
     if (
-      claim.selectionNumbers.some(
-        (number) =>
-          !selectionClaims.some(
-            ({ content }) =>
-              content.claim.draftYear === claim.draftYear &&
-              content.claim.draftType === claim.draftType &&
-              content.claim.selectionNumber === number
-          ) && !(boundary && relistedNumbers.has(`${claim.draftYear}|${claim.draftType}|${number}`))
-      )
+      claim.selectionNumbers.some((number) => {
+        const key = `${claim.draftYear}|${claim.draftType}|${number}`;
+        return !selectionClaimKeys.has(key) && !(boundary && relistedNumbers.has(key));
+      })
     ) {
       issues.push({
         code: 'selection_conflict',
@@ -4150,16 +4151,21 @@ export function reconcileAflTradeExternalEvidence(input: {
           })),
         facts,
       });
+      const draftSelectionById = new Map(
+        draftSelections.map((selection) => [selection.selectionId, selection])
+      );
+      const pickCustodyKeys = new Set(
+        pickCustody.map(
+          (custody) => `${custody.draftYear}|${custody.draftType}|${custody.recordedPickNumber}`
+        )
+      );
       for (const session of sessions) {
-        for (const selection of draftSelections.filter(({ selectionId }) =>
-          session.selectionIds.includes(selectionId)
-        )) {
+        for (const selectionId of session.selectionIds) {
+          const selection = draftSelectionById.get(selectionId);
+          if (!selection) continue;
           selection.evidenceIds = sortedUnique([...selection.evidenceIds, ...session.evidenceIds]);
-          const hasCustody = pickCustody.some(
-            (custody) =>
-              custody.draftYear === selection.draftYear &&
-              custody.draftType === selection.draftType &&
-              custody.recordedPickNumber === selection.selectionNumber
+          const hasCustody = pickCustodyKeys.has(
+            `${selection.draftYear}|${selection.draftType}|${selection.selectionNumber}`
           );
           if (
             selection.status === 'unresolved' &&
