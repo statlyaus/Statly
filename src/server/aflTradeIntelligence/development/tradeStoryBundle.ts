@@ -314,8 +314,13 @@ function verifyLines(structure: AflTradeStructure, valueLines: AflTradeValueLine
     );
 }
 
-/** Checks a read bundle: its content address, the structure's and the value lines'. */
-export function verifyAflTradeStoryBundle(value: unknown): AflTradeStoryBundle {
+/**
+ * Checks a bundle's shape header and top-level content address hash without re-running Zod or
+ * hashing sub-artifacts a second time. Because `bundleId` hashes the full `bundle.content`
+ * (including `structure` and `valueLines`), matching an owner-approved `bundleId` already proves
+ * integrity on the hot public read path.
+ */
+export function verifyAflTradeStoryBundleAddress(value: unknown): AflTradeStoryBundle {
   const bundle = value as AflTradeStoryBundle;
   if (
     typeof bundle !== 'object' ||
@@ -326,6 +331,12 @@ export function verifyAflTradeStoryBundle(value: unknown): AflTradeStoryBundle {
     throw new TypeError(`Not an ${AFL_TRADE_STORY_BUNDLE_SCHEMA_VERSION} bundle.`);
   if (createAflTradeContentAddress(BUNDLE_PREFIX, bundle.content) !== bundle.bundleId)
     throw new Error('The trade story bundle id does not match its content.');
+  return bundle;
+}
+
+/** Checks a read bundle: its content address, the structure's and the value lines'. */
+export function verifyAflTradeStoryBundle(value: unknown): AflTradeStoryBundle {
+  const bundle = verifyAflTradeStoryBundleAddress(value);
   verifyLines(bundle.content.structure, bundle.content.valueLines);
   return bundle;
 }
@@ -361,6 +372,7 @@ export function createAflTradeStoryBundleSource(
   // about a tenth of a second, and a page asks twice (once for its metadata), so a warm server
   // builds each trade and club once. Only known ids are kept, so made-up addresses add nothing.
   let results: ReturnType<typeof aflTradeStoryListResults> | null = null;
+  let builtList: ReturnType<AflTradeStorySampleSource['list']> | null = null;
   const builtStories = new Map<string, AflTradePageModel>();
   const builtClubs = new Map<string, AflTradeClubChainsModel>();
   const remember = <T>(built: Map<string, T>, key: string, build: () => T): T => {
@@ -369,18 +381,19 @@ export function createAflTradeStoryBundleSource(
     return kept;
   };
   return {
-    list: () => ({
-      source,
-      stories: structure.content.trades.map((trade) => ({
-        tradeId: trade.transactionId,
-        year: trade.tradeYear,
-        clubNames: trade.clubs.map(({ clubId }) => storyNames.clubs.get(clubId) ?? clubId),
-        clubIds: trade.clubs.map(({ clubId }) => clubId),
-        results: (results ??= aflTradeStoryListResults(structure, valueLines, storyNames)).get(
-          trade.transactionId
-        ),
-      })),
-    }),
+    list: () =>
+      (builtList ??= {
+        source,
+        stories: structure.content.trades.map((trade) => ({
+          tradeId: trade.transactionId,
+          year: trade.tradeYear,
+          clubNames: trade.clubs.map(({ clubId }) => storyNames.clubs.get(clubId) ?? clubId),
+          clubIds: trade.clubs.map(({ clubId }) => clubId),
+          results: (results ??= aflTradeStoryListResults(structure, valueLines, storyNames)).get(
+            trade.transactionId
+          ),
+        })),
+      }),
     loadClub: (clubId) =>
       clubs.has(clubId)
         ? remember(builtClubs, clubId, () => ({

@@ -8,6 +8,7 @@ import {
   buildPublicPageCachingHeaders,
   PUBLIC_PAGE_BROWSER_CACHE_CONTROL,
   PUBLIC_PAGE_CDN_CACHE_CONTROL,
+  STATIC_ASSET_CACHE_CONTROL,
 } from '../../config/publicPageCaching.mjs';
 
 /**
@@ -96,8 +97,16 @@ describe('public page CDN caching', () => {
   it('lets the shared cache store the page, but only for a bounded time', () => {
     expect(PUBLIC_PAGE_CDN_CACHE_CONTROL).toMatch(/^public, durable, /);
     expect(PUBLIC_PAGE_CDN_CACHE_CONTROL).toContain('s-maxage=3600');
+    expect(PUBLIC_PAGE_CDN_CACHE_CONTROL).toContain('stale-while-revalidate=31536000');
     expect(PUBLIC_PAGE_CDN_CACHE_CONTROL).not.toMatch(/private|no-store|no-cache/);
   });
+
+  it.each(['/Assets/stories/market/stadium.webp', '/brand/masthead-mcg.svg'])(
+    'caches static public media %s in the browser and CDN',
+    (pathname) => {
+      expect(browserCacheControlFor(pathname)).toEqual([STATIC_ASSET_CACHE_CONTROL]);
+    }
+  );
 });
 
 describe('public page browser caching', () => {
