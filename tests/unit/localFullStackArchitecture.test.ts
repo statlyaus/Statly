@@ -46,7 +46,6 @@ describe('local full stack development architecture', () => {
     const nextConfig = read('next.config.mjs');
     const firebaseConfig = read('src/lib/firebase/clientConfig.ts');
     const firebaseAuth = read('src/lib/firebase/clientAuth.ts');
-    const firebaseFirestore = read('src/lib/firebase/clientFirestore.ts');
     const executableLines = source
       .split('\n')
       .map((line) => line.trim())
@@ -83,7 +82,6 @@ describe('local full stack development architecture', () => {
     expect(nextConfig).toContain('root: process.cwd()');
     expect(firebaseConfig).toContain('const useFirebaseEmulators');
     expect(firebaseAuth).toContain('if (!useFirebaseEmulators || !authInstance)');
-    expect(firebaseFirestore).toContain('if (useFirebaseEmulators)');
   });
 
   it('reuses only an explicitly supplied disposable outcomes database for workbook evaluation', () => {

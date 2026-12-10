@@ -36,16 +36,12 @@ describe('Firebase auth persistence architecture', () => {
   it('reuses the default Firebase app and keeps emulator wiring idempotent', () => {
     const browserApp = read('src/lib/firebase/clientApp.ts');
     const browserAuth = read('src/lib/firebase/clientAuth.ts');
-    const browserFirestore = read('src/lib/firebase/clientFirestore.ts');
 
     expect(browserApp).toMatch(
       /getApps\(\)\.length\s*===\s*0\s*\?\s*initializeApp\(firebaseClientConfig\)\s*:\s*getApp\(\)/
     );
     expect(browserAuth).toMatch(/if\s*\(!authInstance\.emulatorConfig\)\s*{/);
     expect(browserAuth).toMatch(/connectAuthEmulator\(authInstance,\s*authUrl,/);
-    expect(browserFirestore).toMatch(
-      /try\s*{\s*connectFirestoreEmulator\(firestore,\s*host,\s*port\);\s*}\s*catch\s*{/
-    );
   });
 
   it('does not recreate a Firebase app inside feature components or expose a combined client', () => {

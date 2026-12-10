@@ -19,7 +19,6 @@ vi.mock('firebase/firestore', () => ({
   doc: vi.fn(),
   getDoc: vi.fn(),
 }));
-vi.mock('@/lib/firebase/clientFirestore', () => ({ db: {} }));
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn() } }));
 
 import { useLiveData } from '@/hooks/useLiveData';
