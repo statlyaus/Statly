@@ -350,6 +350,3 @@ export function createPostgresAflTradeCurrentValuationModelEvidenceCoordinator(i
     clock: input.clock ?? { now: () => new Date().toISOString() },
   });
 }
-
-export type AflTradePostgresCurrentValuationModelEvidenceRequest =
-  AflTradeCurrentValuationModelEvidenceRequest;

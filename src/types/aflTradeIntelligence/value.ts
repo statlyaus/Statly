@@ -39,11 +39,12 @@ export const AFL_TRADE_VALUE_BEARING_AVAILABILITY = [
 ] as const;
 
 type AflTradeValueAvailabilityValue = (typeof AFL_TRADE_VALUE_AVAILABILITY)[number];
-type AflTradeValueBearingAvailabilityValue =
-  (typeof AFL_TRADE_VALUE_BEARING_AVAILABILITY)[number];
+type AflTradeValueBearingAvailabilityValue = (typeof AFL_TRADE_VALUE_BEARING_AVAILABILITY)[number];
 
 export const AFL_TRADE_VALUE_UNAVAILABLE_AVAILABILITY = AFL_TRADE_VALUE_AVAILABILITY.filter(
-  (availability): availability is Exclude<
+  (
+    availability
+  ): availability is Exclude<
     AflTradeValueAvailabilityValue,
     AflTradeValueBearingAvailabilityValue
   > => !(AFL_TRADE_VALUE_BEARING_AVAILABILITY as readonly string[]).includes(availability)
@@ -121,9 +122,10 @@ export const aflTradeConfidenceDimensionSchema = z
 export const aflTradeConfidenceSchema = z
   .object({
     level: z.enum(AFL_TRADE_CONFIDENCE_LEVELS),
-    dimensions: z.array(aflTradeConfidenceDimensionSchema).min(1).max(
-      AFL_TRADE_CONFIDENCE_DIMENSIONS.length
-    ),
+    dimensions: z
+      .array(aflTradeConfidenceDimensionSchema)
+      .min(1)
+      .max(AFL_TRADE_CONFIDENCE_DIMENSIONS.length),
   })
   .strict()
   .superRefine((value, context) => {
@@ -139,8 +141,7 @@ export const aflTradeConfidenceSchema = z
       high: 2,
     };
     const weakestLevel = value.dimensions.reduce(
-      (weakest, dimension) =>
-        rank[dimension.level] < rank[weakest] ? dimension.level : weakest,
+      (weakest, dimension) => (rank[dimension.level] < rank[weakest] ? dimension.level : weakest),
       value.dimensions[0].level
     );
     if (value.level !== weakestLevel) {
@@ -468,10 +469,7 @@ interface NumericValueForValidation {
   coverage: { excludedAssets: Array<{ assetId: string }> };
 }
 
-function validateNumericModelVintage(
-  value: NumericValueForValidation,
-  context: z.RefinementCtx
-) {
+function validateNumericModelVintage(value: NumericValueForValidation, context: z.RefinementCtx) {
   if (value.view === 'at_trade' && value.modelVintage === 'current') {
     context.addIssue({
       code: 'custom',
@@ -488,10 +486,7 @@ function validateNumericModelVintage(
   }
 }
 
-function validateNumericClubAlignment(
-  value: NumericValueForValidation,
-  context: z.RefinementCtx
-) {
+function validateNumericClubAlignment(value: NumericValueForValidation, context: z.RefinementCtx) {
   const clubIds = value.clubValues.map((club) => club.aflClubId);
   addAflTradeUniqueArrayIssue(clubIds, context, 'AFL clubs must not be duplicated.', [
     'clubValues',
@@ -569,10 +564,7 @@ function validateNumericAssessmentScope(
   }
 }
 
-function validateNumericFavouredClub(
-  value: NumericValueForValidation,
-  context: z.RefinementCtx
-) {
+function validateNumericFavouredClub(value: NumericValueForValidation, context: z.RefinementCtx) {
   const favoured = value.assessment.favouredAflClubId;
   if (value.assessment.interpretation === 'balanced_within_uncertainty') {
     if (favoured !== null) {
@@ -739,18 +731,7 @@ export type AflTradeValuationView = z.infer<typeof aflTradeValuationViewSchema>;
 export type AflTradeValueAvailability = z.infer<typeof aflTradeValueAvailabilitySchema>;
 export type AflTradeValueBearingAvailability =
   (typeof AFL_TRADE_VALUE_BEARING_AVAILABILITY)[number];
-export type AflTradeValueUnavailableAvailability =
-  (typeof AFL_TRADE_VALUE_UNAVAILABLE_AVAILABILITY)[number];
-export type AflTradeModelVintage = z.infer<typeof aflTradeModelVintageSchema>;
-export type AflTradeUncertainty = z.infer<typeof aflTradeUncertaintySchema>;
-export type AflTradeConfidence = z.infer<typeof aflTradeConfidenceSchema>;
-export type AflTradeOutcomeDistributionSummary = z.infer<
-  typeof aflTradeOutcomeDistributionSummarySchema
->;
 export type AflTradeClubValue = z.infer<typeof aflTradeClubValueSchema>;
-export type AflTradeComparison = z.infer<typeof aflTradeComparisonSchema>;
-export type AflTradeValueAvailable = z.infer<typeof aflTradeValueAvailableSchema>;
-export type AflTradeValueAvailablePartial = z.infer<typeof aflTradeValueAvailablePartialSchema>;
 export type AflTradeValueBearing = z.infer<typeof aflTradeValueBearingSchema>;
 export type AflTradeValueUnavailable = z.infer<typeof aflTradeValueUnavailableSchema>;
 export type AflTradeValueResult = z.infer<typeof aflTradeValueResultSchema>;

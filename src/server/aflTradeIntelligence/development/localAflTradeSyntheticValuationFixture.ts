@@ -8,13 +8,9 @@ import {
 } from '../valuation/completeTradeAssessment';
 import {
   createLocalArchiveValuationPublicationFixtureArtifacts,
-  LOCAL_SYNTHETIC_VALUATION_EVIDENCE_CLASSIFICATION,
   type LocalSyntheticTradeDefinition,
   type LocalSyntheticValuationScenario,
 } from './localSyntheticValuationScenario';
-
-export const LOCAL_AFL_TRADE_SYNTHETIC_VALUATION_EVIDENCE_CLASSIFICATION =
-  LOCAL_SYNTHETIC_VALUATION_EVIDENCE_CLASSIFICATION;
 
 export type LocalAflTradeSyntheticValuationScenario = LocalSyntheticValuationScenario;
 

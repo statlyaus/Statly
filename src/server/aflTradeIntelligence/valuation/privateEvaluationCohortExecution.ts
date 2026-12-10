@@ -41,10 +41,6 @@ export const aflTradePrivateEvaluationCohortExecutionAuthoritySchema = z.union([
   privateAuthoritySchema,
 ]);
 
-export type AflTradePrivateEvaluationCohortExecutionAuthority = z.infer<
-  typeof aflTradePrivateEvaluationCohortExecutionAuthoritySchema
->;
-
 /**
  * The retry schedule is deliberately absent from this policy. The persisted backoff is the body of
  * `complete_outcome_private_evaluation_work` in `0068_durable_private_evaluation_execution`, and
@@ -81,8 +77,7 @@ export interface AflTradePrivateEvaluationCohortExecutionPolicyShape {
  * policy directly rather than mocking this module.
  */
 export function resolveAflTradePrivateEvaluationCohortExecutionLimits(
-  policy: AflTradePrivateEvaluationCohortExecutionPolicyShape =
-    AFL_TRADE_PRIVATE_EVALUATION_COHORT_EXECUTION_POLICY
+  policy: AflTradePrivateEvaluationCohortExecutionPolicyShape = AFL_TRADE_PRIVATE_EVALUATION_COHORT_EXECUTION_POLICY
 ): AflTradePrivateEvaluationCohortExecutionLimits {
   const { maximumConcurrency, heartbeatSeconds } = policy;
   if (

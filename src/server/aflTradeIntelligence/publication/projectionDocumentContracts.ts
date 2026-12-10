@@ -593,15 +593,6 @@ export const aflTradeProjectionDocumentSchema = z
   .strict()
   .superRefine(addProjectionDocumentContentAddressIssue);
 
-export type AflTradeProjectionDocumentCommon = z.infer<
-  typeof aflTradeProjectionDocumentCommonSchema
->;
-export type AflTradeProjectionViewGlobalFactors = z.infer<
-  typeof aflTradeProjectionViewGlobalFactorsSchema
->;
-export type AflTradeProjectionExportSelectedClubOutcome = z.infer<
-  typeof aflTradeProjectionExportSelectedClubOutcomeSchema
->;
 export type AflTradeProjectionSummaryDocumentContent = z.infer<
   typeof aflTradeProjectionSummaryDocumentContentSchema
 >;

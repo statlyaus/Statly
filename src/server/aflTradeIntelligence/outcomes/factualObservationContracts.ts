@@ -1273,9 +1273,6 @@ export type AflTradeSourceFactContent = z.infer<typeof aflTradeSourceFactContent
 export type AflTradeSourceFact = z.infer<typeof aflTradeSourceFactSchema>;
 export type AflTradeSourceFactBatchContent = z.infer<typeof aflTradeSourceFactBatchContentSchema>;
 export type AflTradeSourceFactBatch = z.infer<typeof aflTradeSourceFactBatchSchema>;
-export type AflTradeProviderAppearanceCandidateContent = z.infer<
-  typeof aflTradeProviderAppearanceCandidateContentSchema
->;
 export type AflTradeProviderAppearanceCandidate = z.infer<
   typeof aflTradeProviderAppearanceCandidateSchema
 >;

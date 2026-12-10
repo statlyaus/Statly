@@ -648,9 +648,6 @@ export const aflTradeStructuralWeightedDistributionSchema = z
     }
   });
 
-export type AflTradeStructuralWeightedDistributionValueScope = z.infer<
-  typeof aflTradeStructuralWeightedDistributionValueScopeSchema
->;
 export type AflTradeStructuralWeightedDistributionPolicy = z.infer<
   typeof aflTradeStructuralWeightedDistributionPolicySchema
 >;

@@ -316,10 +316,6 @@ export const aflTradeProjectionDocumentSetShardSchema = z
     );
   });
 
-export type AflTradeProjectionDocumentSetShard = z.infer<
-  typeof aflTradeProjectionDocumentSetShardSchema
->;
-
 export const aflTradeProjectionDocumentSetShardArtifactSchema = z
   .object({
     projectionDocumentSetShard: aflTradeProjectionDocumentSetShardSchema,
@@ -537,8 +533,6 @@ export const aflTradeProjectionDocumentSetSchema = z
       ['projectionDocumentSetId']
     );
   });
-
-export type AflTradeProjectionDocumentSet = z.infer<typeof aflTradeProjectionDocumentSetSchema>;
 
 function bindingsHaveCompleteCoordinateLattice(
   bindings: readonly AflTradeProjectionDocumentSetBinding[],
@@ -928,13 +922,6 @@ export const aflTradeProjectionDocumentSetVerifyInputSchema =
   aflTradeProjectionDocumentSetCreateInputSchema.safeExtend({
     output: aflTradeProjectionDocumentSetResultSchema,
   });
-
-export type AflTradeProjectionDocumentSetCreateInput = z.infer<
-  typeof aflTradeProjectionDocumentSetCreateInputSchema
->;
-export type AflTradeProjectionDocumentSetVerifyInput = z.infer<
-  typeof aflTradeProjectionDocumentSetVerifyInputSchema
->;
 
 function parseOrThrow<T>(
   schema: z.ZodType<T>,

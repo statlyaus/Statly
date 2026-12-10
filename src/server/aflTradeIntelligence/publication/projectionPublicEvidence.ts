@@ -759,25 +759,7 @@ export const aflTradeProjectionPublicEvidenceResultSchema = z
     }
   });
 
-export type AflTradeProjectionPublicEvidenceConfidenceDimension = z.infer<
-  typeof aflTradeProjectionPublicEvidenceConfidenceDimensionSchema
->;
-export type AflTradeProjectionPublicEvidenceViewContext = z.infer<
-  typeof aflTradeProjectionPublicEvidenceViewContextSchema
->;
 export type AflTradeProjectionPublicEvidenceSourceBinding = SourceBinding;
-export type AflTradeProjectionPublicEvidenceConfidenceView = z.infer<
-  typeof aflTradeProjectionPublicEvidenceConfidenceViewSchema
->;
-export type AflTradeProjectionPublicEvidenceCoverageView = z.infer<
-  typeof aflTradeProjectionPublicEvidenceCoverageViewSchema
->;
-export type AflTradeProjectionPublicEvidenceAsset = z.infer<
-  typeof aflTradeProjectionPublicEvidenceAssetSchema
->;
-export type AflTradeProjectionPublicEvidenceFactor = z.infer<
-  typeof aflTradeProjectionPublicEvidenceFactorSchema
->;
 export type AflTradeProjectionPublicEvidenceContent = z.infer<
   typeof aflTradeProjectionPublicEvidenceContentSchema
 >;

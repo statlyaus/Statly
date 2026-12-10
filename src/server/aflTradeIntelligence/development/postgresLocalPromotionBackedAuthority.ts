@@ -5,11 +5,9 @@ import type { AflTradeExternalReconciliationCandidateRecord } from '../source/ex
 import { PostgresAflTradeExternalCanonicalPromotionReviewRepository } from '../source/postgresExternalCanonicalPromotionReviewRepository';
 import type {
   createLocalAflTradeCanonicalPromotionAuthority,
-  createLocalAflTradePromotionBackedAuthority,
   createLocalAflTradePromotionBackedPublicationAuthority,
 } from './localPromotionBackedAuthority';
 
-type LocalAuthority = ReturnType<typeof createLocalAflTradePromotionBackedAuthority>;
 type LocalPromotionAuthority = ReturnType<typeof createLocalAflTradeCanonicalPromotionAuthority>;
 type LocalPublicationAuthority = ReturnType<
   typeof createLocalAflTradePromotionBackedPublicationAuthority
@@ -203,29 +201,6 @@ export async function persistLocalAflTradePromotionBackedPublicationAuthority(in
     gateLedger: stored.ledger,
     gateLedgerRevision: stored.revision,
     idempotentReplay: gateReplays.every((replay) => replay),
-    authoritySha256: sha256AflTradeCanonicalJson(input.authority),
-  };
-}
-
-export async function persistLocalAflTradePromotionBackedAuthority(input: {
-  client: AflOutcomeSqlClient;
-  candidate: AflTradeExternalReconciliationCandidateRecord;
-  authority: LocalAuthority;
-}) {
-  const promotion = await persistLocalAflTradeCanonicalPromotionAuthority({
-    client: input.client,
-    candidate: input.candidate,
-    authority: input.authority.promotion,
-  });
-  const publication = await persistLocalAflTradePromotionBackedPublicationAuthority({
-    client: input.client,
-    authority: input.authority,
-  });
-  return {
-    promotionReview: promotion.promotionReview,
-    gateLedger: publication.gateLedger,
-    gateLedgerRevision: publication.gateLedgerRevision,
-    idempotentReplay: promotion.idempotentReplay && publication.idempotentReplay,
     authoritySha256: sha256AflTradeCanonicalJson(input.authority),
   };
 }

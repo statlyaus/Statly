@@ -448,14 +448,6 @@ export function createAflTradeArrivalSpell(
   return { ...registration, content };
 }
 
-export function isAflTradeArrivalSpell(
-  spell: AflTradeAcquisitionSpellRegistration
-): spell is AflTradeAcquisitionSpellRegistration & {
-  content: z.infer<typeof arrivalSpellContent>;
-} {
-  return spell.content.schemaVersion === 'afl-trade-acquisition-registration/v4';
-}
-
 export function isAflTradeAppearanceMembershipSpell(
   spell: AflTradeAcquisitionSpellRegistration
 ): spell is AflTradeAcquisitionSpellRegistration & {

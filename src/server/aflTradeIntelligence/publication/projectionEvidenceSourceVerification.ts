@@ -85,10 +85,6 @@ export const aflTradeProjectionEvidenceSourceVerificationCreateInputSchema = z
   })
   .strict();
 
-export type AflTradeProjectionEvidenceSourceVerificationCreateInput = z.infer<
-  typeof aflTradeProjectionEvidenceSourceVerificationCreateInputSchema
->;
-
 export const AFL_TRADE_PROJECTION_EVIDENCE_SOURCE_VERIFICATION_ISSUE_CODES = [
   'EVIDENCE_AFTER_VERIFICATION',
   'DUPLICATE_SOURCE_IDENTITY',
@@ -269,10 +265,6 @@ export const aflTradeProjectionEvidenceSourceVerificationSchema = z
       ['projectionEvidenceSourceVerificationId']
     );
   });
-
-export type AflTradeProjectionEvidenceSourceVerification = z.infer<
-  typeof aflTradeProjectionEvidenceSourceVerificationSchema
->;
 
 export const aflTradeProjectionEvidenceSourceVerificationResultSchema = z
   .object({

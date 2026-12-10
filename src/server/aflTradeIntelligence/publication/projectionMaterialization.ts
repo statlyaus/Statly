@@ -374,13 +374,6 @@ export const aflTradeProjectionMaterializationShardSchema = z
     );
   });
 
-export type AflTradeProjectionMaterializationShardContent = z.infer<
-  typeof aflTradeProjectionMaterializationShardContentSchema
->;
-export type AflTradeProjectionMaterializationShard = z.infer<
-  typeof aflTradeProjectionMaterializationShardSchema
->;
-
 export const aflTradeProjectionMaterializationShardResultSchema = z
   .object({
     projectionMaterializationShard: aflTradeProjectionMaterializationShardSchema,
@@ -438,10 +431,6 @@ export const aflTradeProjectionMaterializationShardBindingSchema = z
     lastTradeId: aflTradePublicIdSchema,
   })
   .strict();
-
-export type AflTradeProjectionMaterializationShardBinding = z.infer<
-  typeof aflTradeProjectionMaterializationShardBindingSchema
->;
 
 export const aflTradeProjectionMaterializationContentSchema = z
   .object({
@@ -543,13 +532,6 @@ export const aflTradeProjectionMaterializationSchema = z
     );
   });
 
-export type AflTradeProjectionMaterializationContent = z.infer<
-  typeof aflTradeProjectionMaterializationContentSchema
->;
-export type AflTradeProjectionMaterialization = z.infer<
-  typeof aflTradeProjectionMaterializationSchema
->;
-
 export const aflTradeProjectionMaterializationResultSchema = z
   .object({
     projectionMaterialization: aflTradeProjectionMaterializationSchema,
@@ -640,9 +622,6 @@ export const aflTradeProjectionMaterializationVerifyInputSchema =
 
 export type AflTradeProjectionMaterializationShardVerifyInput = z.infer<
   typeof aflTradeProjectionMaterializationShardVerifyInputSchema
->;
-export type AflTradeProjectionMaterializationVerifyInput = z.infer<
-  typeof aflTradeProjectionMaterializationVerifyInputSchema
 >;
 
 export const AFL_TRADE_PROJECTION_MATERIALIZATION_ERROR_CODES = [

@@ -100,10 +100,6 @@ const valuationOutputInventoryContractPayloadShape = {
   publicationRequirement: z.literal(AFL_TRADE_VALUATION_OUTPUT_INVENTORY_PUBLICATION_REQUIREMENT),
 } as const;
 
-export const aflTradeValuationOutputInventoryContractPayloadSchema = z
-  .object(valuationOutputInventoryContractPayloadShape)
-  .strict();
-
 export const aflTradeValuationOutputInventoryContractSchema = z
   .object({
     ...valuationOutputInventoryContractPayloadShape,
@@ -379,11 +375,6 @@ export const aflTradeValuationBundleManifestV2ContentSchema = z
     }
   });
 
-export const aflTradeValuationBundleManifestContentSchema = z.discriminatedUnion('schemaVersion', [
-  aflTradeValuationBundleManifestV1ContentSchema,
-  aflTradeValuationBundleManifestV2ContentSchema,
-]);
-
 function addValuationBundleManifestContentAddressIssue(
   bundle: { valuationBundleId: string; content: unknown },
   context: z.RefinementCtx
@@ -418,18 +409,6 @@ export const aflTradeValuationBundleManifestSchema = z.union([
   aflTradeValuationBundleManifestV2Schema,
 ]);
 
-export type AflTradeValuationBundleManifestV1Content = z.infer<
-  typeof aflTradeValuationBundleManifestV1ContentSchema
->;
-export type AflTradeValuationBundleManifestV2Content = z.infer<
-  typeof aflTradeValuationBundleManifestV2ContentSchema
->;
-export type AflTradeValuationBundleManifestContent = z.infer<
-  typeof aflTradeValuationBundleManifestContentSchema
->;
-export type AflTradeValuationBundleManifestV1 = z.infer<
-  typeof aflTradeValuationBundleManifestV1Schema
->;
 export type AflTradeValuationBundleManifestV2 = z.infer<
   typeof aflTradeValuationBundleManifestV2Schema
 >;

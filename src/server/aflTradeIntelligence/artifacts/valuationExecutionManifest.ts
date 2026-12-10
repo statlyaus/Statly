@@ -128,10 +128,3 @@ export const aflTradeValuationExecutionManifestSchema = z
       ['valuationExecutionId']
     );
   });
-
-export type AflTradeValuationExecutionManifestContent = z.infer<
-  typeof aflTradeValuationExecutionManifestContentSchema
->;
-export type AflTradeValuationExecutionManifest = z.infer<
-  typeof aflTradeValuationExecutionManifestSchema
->;

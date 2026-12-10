@@ -48,8 +48,6 @@ export const reviewedPlayerDepartureInputSchema = z
     }
   });
 
-export type ReviewedPlayerDepartureInput = z.infer<typeof reviewedPlayerDepartureInputSchema>;
-
 export function prepareReviewedPlayerDeparture(input: unknown) {
   const parsed = reviewedPlayerDepartureInputSchema.parse(input);
   const content = {

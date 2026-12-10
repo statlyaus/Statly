@@ -710,8 +710,6 @@ const resolutionContentSchema = z
     }
   });
 
-export type AflTradeProviderResolutionContent = z.infer<typeof resolutionContentSchema>;
-
 export const aflTradeProviderResolutionDecisionSchema = z
   .object({
     decisionId: aflTradeContentAddressedIdSchema('provider-resolution-decision'),
@@ -901,10 +899,6 @@ export const aflTradeCanonicalTargetRegistrationSchema = z
     }
   });
 
-export type AflTradeCanonicalTargetRegistration = z.infer<
-  typeof aflTradeCanonicalTargetRegistrationSchema
->;
-
 /** External source observations establish identity; they do not fabricate normalization ancestry. */
 export const aflTradeExternalCanonicalTargetSnapshotSchema = z
   .object({
@@ -1021,9 +1015,6 @@ export const aflTradeExternalCanonicalTargetRegistrationSchema = z
     }
   });
 
-export type AflTradeExternalCanonicalTargetRegistration = z.infer<
-  typeof aflTradeExternalCanonicalTargetRegistrationSchema
->;
 export const aflTradeAnyCanonicalTargetRegistrationSchema = z.union([
   aflTradeCanonicalTargetRegistrationSchema,
   aflTradeExternalCanonicalTargetRegistrationSchema,

@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 import {
-  aflTradePickPavPolicySchema,
   type AflTradePickPavObservationSet,
   type AflTradePickPavPolicy,
 } from './pickOutcomeContracts';
@@ -123,8 +122,4 @@ export interface AflTradePickPavObservationRepository {
     request: unknown,
     execution: AflTradePickPavExecutionContext
   ): Promise<AflTradePickPavObservationSet>;
-}
-
-export function parseAflTradePickPavPolicy(input: unknown): AflTradePickPavPolicy {
-  return aflTradePickPavPolicySchema.parse(input);
 }

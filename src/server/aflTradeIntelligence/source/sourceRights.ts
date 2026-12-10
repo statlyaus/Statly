@@ -36,7 +36,6 @@ export const AFL_TRADE_SOURCE_OPERATIONS = [
 ] as const;
 
 export type AflTradeSourceUse = (typeof AFL_TRADE_SOURCE_USES)[number];
-export type AflTradeSourceFieldDisposition = (typeof AFL_TRADE_SOURCE_FIELD_DISPOSITIONS)[number];
 export type AflTradeSourceOperation = (typeof AFL_TRADE_SOURCE_OPERATIONS)[number];
 
 const publicIdSchema = z

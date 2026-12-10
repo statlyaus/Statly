@@ -20,5 +20,3 @@ export const pickTerminalOutcomeSchema = z.discriminatedUnion('kind', [
   ...nonPlayerPickOutcomeSchema.options,
   rookieElevationOutcomeSchema,
 ]);
-
-export type PickTerminalOutcome = z.infer<typeof pickTerminalOutcomeSchema>;

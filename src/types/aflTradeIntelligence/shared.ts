@@ -123,5 +123,3 @@ export type AflTradePublicationState = z.infer<typeof aflTradePublicationStateSc
 export type AflTradeTemporalContext = z.infer<typeof aflTradeTemporalContextSchema>;
 export type AflTradePublicationRef = z.infer<typeof aflTradePublicationRefSchema>;
 export type AflTradePublicWarning = z.infer<typeof aflTradePublicWarningSchema>;
-export type AflTradeNextAction = z.infer<typeof aflTradeNextActionSchema>;
-export type AflTradeValueUnit = z.infer<typeof aflTradeValueUnitSchema>;

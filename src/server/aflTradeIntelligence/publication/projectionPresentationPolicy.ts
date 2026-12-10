@@ -650,12 +650,6 @@ export const aflTradeProjectionPresentationPolicySchema = z
     );
   });
 
-export type AflTradeProjectionPresentationUniversalLayer = z.infer<
-  typeof aflTradeProjectionPresentationUniversalLayerSchema
->;
-export type AflTradeProjectionPresentationPolicyContent = z.infer<
-  typeof aflTradeProjectionPresentationPolicyContentSchema
->;
 export type AflTradeProjectionPresentationPolicy = z.infer<
   typeof aflTradeProjectionPresentationPolicySchema
 >;
@@ -730,20 +724,12 @@ export const aflTradeProjectionPresentationPolicyVerifyInputSchema =
     output: aflTradeProjectionPresentationPolicyResultSchema,
   });
 
-export type AflTradeProjectionPresentationPolicyVerifyInput = z.infer<
-  typeof aflTradeProjectionPresentationPolicyVerifyInputSchema
->;
-
 export const aflTradeProjectionAssessmentEvaluationInputSchema = z
   .object({
     policy: aflTradeProjectionPresentationPolicySchema,
     comparisonProbabilities: aflTradeJointOutcomeProbabilitiesSchema,
   })
   .strict();
-
-export type AflTradeProjectionAssessmentEvaluationInput = z.infer<
-  typeof aflTradeProjectionAssessmentEvaluationInputSchema
->;
 
 export const aflTradeProjectionFailClosedInputSchema = z
   .object({
@@ -752,10 +738,6 @@ export const aflTradeProjectionFailClosedInputSchema = z
     view: aflTradeValuationViewSchema,
   })
   .strict();
-
-export type AflTradeProjectionFailClosedInput = z.infer<
-  typeof aflTradeProjectionFailClosedInputSchema
->;
 
 const evidenceSourceVerificationReplaySchema = z
   .object({
@@ -773,10 +755,6 @@ export const aflTradeProjectionFactorEvidenceInputSchema = z
     evidenceSourceVerification: evidenceSourceVerificationReplaySchema,
   })
   .strict();
-
-export type AflTradeProjectionFactorEvidenceInput = z.infer<
-  typeof aflTradeProjectionFactorEvidenceInputSchema
->;
 
 export const aflTradeProjectionPublicationPredicateFactsSchema = z
   .object({
@@ -853,17 +831,8 @@ export const aflTradeProjectionPublicFactorSelectionResultSchema = z
   })
   .strict();
 
-export type AflTradeProjectionPublicationEligibilityInput = z.infer<
-  typeof aflTradeProjectionPublicationEligibilityInputSchema
->;
-export type AflTradeProjectionPublicationPredicateFacts = z.infer<
-  typeof aflTradeProjectionPublicationPredicateFactsSchema
->;
 export type AflTradeProjectionPublicationEligibilityResult = z.infer<
   typeof aflTradeProjectionPublicationEligibilityResultSchema
->;
-export type AflTradeProjectionUncertaintyComponentSelectionInput = z.infer<
-  typeof aflTradeProjectionUncertaintyComponentSelectionInputSchema
 >;
 export type AflTradeProjectionUncertaintyComponentSelectionResult = z.infer<
   typeof aflTradeProjectionUncertaintyComponentSelectionResultSchema

@@ -14,21 +14,6 @@ import type { AflTradeHpnPrivateCalculationSourceUseAssessment } from '../modeli
 
 const identityFields = new Set(['player', 'match', 'club', 'homeClub', 'awayClub']);
 
-export function createMissingLocalAflTradeHpnFields(
-  inputKind: 'completed_match_result' | 'player_match_stats',
-  evidenceRef: AflTradeArtifactRef
-): readonly AflTradeHpnCalculationFieldAssessmentInput[] {
-  return listAflTradeHpnRequiredSemanticFields(inputKind).map((semanticField) => ({
-    semanticField,
-    sourceFields: [semanticField],
-    rawAvailability: { state: 'missing', evidenceRefs: [evidenceRef] },
-    fieldMapReview: { state: 'missing', evidenceRefs: [evidenceRef] },
-    sourceUse: { state: 'unreviewed', evidenceRefs: [evidenceRef] },
-    factualReview: { state: 'missing', evidenceRefs: [evidenceRef] },
-    canonicalIdentity: { state: 'incomplete', evidenceRefs: [evidenceRef] },
-  }));
-}
-
 function candidateBinding(
   candidate: AflTradeHpnFieldMapCandidate,
   semanticField: AflTradeHpnRequiredSemanticField
@@ -53,22 +38,26 @@ function approvedSourceFields(
 function exactStringSet(left: readonly string[], right: readonly string[]): boolean {
   const leftSorted = [...left].sort();
   const rightSorted = [...right].sort();
-  return leftSorted.length === rightSorted.length &&
-    leftSorted.every((value, index) => value === rightSorted[index]);
+  return (
+    leftSorted.length === rightSorted.length &&
+    leftSorted.every((value, index) => value === rightSorted[index])
+  );
 }
 
-export function createSelectedLocalAflTradeHpnFields(input: Readonly<{
-  candidate: AflTradeHpnFieldMapCandidate;
-  candidateArtifact: AflTradeArtifactRef;
-  decodeMapArtifact: AflTradeArtifactRef;
-  sourceUseAssessment: AflTradeHpnPrivateCalculationSourceUseAssessment;
-  sourceUseAssessmentArtifact: AflTradeArtifactRef;
-  currentMap: AflTradeHpnProjectedFieldMap | null;
-  currentMapArtifact: AflTradeArtifactRef | null;
-  factualRunId: string | null;
-  hpnResolutionsCurrent: boolean;
-  authoritySnapshotArtifact: AflTradeArtifactRef;
-}>): readonly AflTradeHpnCalculationFieldAssessmentInput[] {
+export function createSelectedLocalAflTradeHpnFields(
+  input: Readonly<{
+    candidate: AflTradeHpnFieldMapCandidate;
+    candidateArtifact: AflTradeArtifactRef;
+    decodeMapArtifact: AflTradeArtifactRef;
+    sourceUseAssessment: AflTradeHpnPrivateCalculationSourceUseAssessment;
+    sourceUseAssessmentArtifact: AflTradeArtifactRef;
+    currentMap: AflTradeHpnProjectedFieldMap | null;
+    currentMapArtifact: AflTradeArtifactRef | null;
+    factualRunId: string | null;
+    hpnResolutionsCurrent: boolean;
+    authoritySnapshotArtifact: AflTradeArtifactRef;
+  }>
+): readonly AflTradeHpnCalculationFieldAssessmentInput[] {
   return listAflTradeHpnRequiredSemanticFields(input.candidate.content.inputKind).map(
     (semanticField): AflTradeHpnCalculationFieldAssessmentInput => {
       const sourceFields = listAflTradeHpnCandidateSourceFields(
@@ -83,8 +72,8 @@ export function createSelectedLocalAflTradeHpnFields(input: Readonly<{
       }
       const sourceUsePermitted = sourceFields.every((sourceField) =>
         input.sourceUseAssessment.content.fields.some(
-          (field) => field.sourceField === sourceField &&
-            field.state === 'permitted_private_calculation'
+          (field) =>
+            field.sourceField === sourceField && field.state === 'permitted_private_calculation'
         )
       );
       const identity = identityFields.has(semanticField);
@@ -92,13 +81,14 @@ export function createSelectedLocalAflTradeHpnFields(input: Readonly<{
         semanticField,
         sourceFields: [...sourceFields],
         rawAvailability: { state: 'available', evidenceRefs: [input.decodeMapArtifact] },
-        fieldMapReview: input.currentMap && input.currentMapArtifact
-          ? {
-              state: 'current_approved',
-              fieldMapId: input.currentMap.fieldMapId,
-              evidenceRefs: [input.currentMapArtifact],
-            }
-          : { state: 'missing', evidenceRefs: [input.candidateArtifact] },
+        fieldMapReview:
+          input.currentMap && input.currentMapArtifact
+            ? {
+                state: 'current_approved',
+                fieldMapId: input.currentMap.fieldMapId,
+                evidenceRefs: [input.currentMapArtifact],
+              }
+            : { state: 'missing', evidenceRefs: [input.candidateArtifact] },
         sourceUse: {
           state: sourceUsePermitted ? 'permitted_private_calculation' : 'not_permitted',
           evidenceRefs: [input.sourceUseAssessmentArtifact],
@@ -109,7 +99,9 @@ export function createSelectedLocalAflTradeHpnFields(input: Readonly<{
         },
         canonicalIdentity: {
           state: identity
-            ? input.hpnResolutionsCurrent ? 'current_approved' : 'incomplete'
+            ? input.hpnResolutionsCurrent
+              ? 'current_approved'
+              : 'incomplete'
             : 'not_applicable',
           evidenceRefs: [input.authoritySnapshotArtifact],
         },

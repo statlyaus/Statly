@@ -439,11 +439,6 @@ export const aflTradePlayerObservationSetV2Schema = z
     );
   });
 
-export const aflTradeAnyPlayerObservationSetSchema = z.union([
-  aflTradePlayerObservationSetSchema,
-  aflTradePlayerObservationSetV2Schema,
-]);
-
 const admittedPavObservationContentSchema = z
   .object({
     datasetRowId: aflTradeContentAddressedIdSchema('valuation-dataset-row'),

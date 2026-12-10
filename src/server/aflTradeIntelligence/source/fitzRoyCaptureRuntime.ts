@@ -1,9 +1,3 @@
-import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
-import { promisify } from 'node:util';
-
 import {
   createAflTradeByteArtifactRef,
   createAflTradeCanonicalJsonArtifactRef,
@@ -44,7 +38,6 @@ import type { AflTradeGate0ARequest } from './gate0aEvaluation';
 import { createAflTradeGate0AReceipt } from './gate0aReceipt';
 import type { AflTradeSourceRightsProposal } from './sourceRights';
 
-const execFileAsync = promisify(execFile);
 const CAPTURE_AUTHORIZATION_MAX_AGE_MS = 15 * 60 * 1000;
 
 export const AFL_TRADE_FITZROY_CAPTURE_ERROR_CODES = [
@@ -253,8 +246,7 @@ function requireLocalNonProductionCaptureBoundary(
     dependencies.egressExecutionVerifier === undefined ||
     dependencies.executor.executionBoundary !== 'local_rate_limited_docker' ||
     dependencies.rawArtifactRepository.assurance !== 'local_non_production_filesystem' ||
-    dependencies.metadataArtifactRepository.assurance !==
-      'local_non_production_filesystem' ||
+    dependencies.metadataArtifactRepository.assurance !== 'local_non_production_filesystem' ||
     dependencies.rawArtifactRepository.artifactClass !== 'raw_source' ||
     dependencies.metadataArtifactRepository.artifactClass !== 'capture_metadata' ||
     dependencies.rawArtifactRepository.custodyProfile !== null ||
@@ -521,15 +513,16 @@ export async function captureAuthorizedAflTradeFitzRoyEvidence(
       'Gate 0A did not authorize this fitzRoy capture.'
     );
   }
-  const captureLease = fixtureCapture || localNonProductionExecution
-    ? null
-    : await acquireProductionLease({
-        command: authorizedCommand,
-        dependencies,
-        invocation,
-        invocationSha256: invocationReference.contentSha256,
-        evaluatedAt,
-      });
+  const captureLease =
+    fixtureCapture || localNonProductionExecution
+      ? null
+      : await acquireProductionLease({
+          command: authorizedCommand,
+          dependencies,
+          invocation,
+          invocationSha256: invocationReference.contentSha256,
+          evaluatedAt,
+        });
   let completed = false;
   try {
     const invocationCustody = await storeAndVerify(
@@ -702,96 +695,4 @@ export interface AflTradeLocalRscriptExecutorOptions {
   scriptPath?: string;
   dependencyLockSha256: string;
   imageDigest: `sha256:${string}`;
-}
-
-async function readBoundedFile(path: string, maximumBytes: number): Promise<Uint8Array> {
-  const metadata = await stat(path);
-  if (metadata.size > maximumBytes) {
-    throw new AflTradeFitzRoyCaptureError(
-      'OUTPUT_TOO_LARGE',
-      'The fitzRoy process wrote an artifact beyond its configured byte bound.'
-    );
-  }
-  return Uint8Array.from(await readFile(path));
-}
-
-/**
- * Explicit non-production adapter for local contract probes. Production must inject an executor for
- * the reviewed immutable container/job digest; this helper never becomes a host-R fallback. It never
- * uses a shell, imports Firebase or fantasy persistence, or leaves its private working directory.
- */
-export function createAflTradeLocalRscriptCaptureExecutor(
-  options: AflTradeLocalRscriptExecutorOptions
-): AflTradeFitzRoyProcessExecutor {
-  const rscriptPath = options.rscriptPath ?? 'Rscript';
-  const scriptPath = resolve(
-    options.scriptPath ?? join(process.cwd(), 'etl/afl-trade-intelligence/capture_fitzroy.R')
-  );
-  return {
-    executionBoundary: 'local_network_capable',
-    async execute(invocation, limits) {
-      const directory = await mkdtemp(join(tmpdir(), 'statly-afl-trade-capture-'));
-      const invocationPath = join(directory, 'invocation.json');
-      const outputPath = join(directory, 'source.rds');
-      const diagnosticsPath = join(directory, 'diagnostics.json');
-      try {
-        await writeFile(invocationPath, canonicalizeAflTradeJson(invocation), {
-          encoding: 'utf8',
-          flag: 'wx',
-          mode: 0o600,
-        });
-        const { stdout, stderr } = await execFileAsync(
-          rscriptPath,
-          ['--vanilla', scriptPath, invocationPath, outputPath, diagnosticsPath],
-          {
-            timeout: limits.timeoutMs,
-            maxBuffer: limits.maximumDiagnosticsBytes,
-            windowsHide: true,
-            env: {
-              STATLY_R_LOCK_SHA256: options.dependencyLockSha256,
-              STATLY_CAPTURE_IMAGE_DIGEST: options.imageDigest,
-              STATLY_CAPTURE_RENV_PROJECT: dirname(scriptPath),
-              NODE_ENV: 'production',
-              PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
-              HOME: directory,
-              TMPDIR: directory,
-              LANG: 'C.UTF-8',
-              TZ: 'UTC',
-            },
-          }
-        );
-        if (stdout.trim() !== '' || stderr.trim() !== '') {
-          throw new AflTradeFitzRoyCaptureError(
-            'OUTPUT_INVALID',
-            'The fitzRoy process emitted unstructured output outside its diagnostics artifact.'
-          );
-        }
-        const sourceBytes = await readBoundedFile(outputPath, limits.maximumSourceBytes);
-        const diagnosticsBytes = await readBoundedFile(
-          diagnosticsPath,
-          limits.maximumDiagnosticsBytes
-        );
-        let diagnostics: unknown;
-        try {
-          diagnostics = JSON.parse(new TextDecoder().decode(diagnosticsBytes));
-        } catch {
-          throw new AflTradeFitzRoyCaptureError(
-            'OUTPUT_INVALID',
-            'The fitzRoy process emitted invalid diagnostics JSON.'
-          );
-        }
-        return { sourceBytes, diagnostics };
-      } catch (error) {
-        if (error instanceof AflTradeFitzRoyCaptureError) throw error;
-        throw new AflTradeFitzRoyCaptureError(
-          'PROCESS_FAILED',
-          error instanceof Error
-            ? `The fitzRoy process failed: ${error.message}`
-            : 'The fitzRoy process failed.'
-        );
-      } finally {
-        await rm(directory, { recursive: true, force: true });
-      }
-    },
-  };
 }

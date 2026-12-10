@@ -626,7 +626,6 @@ export const aflTradePlayerPavObservationSetSchema = z
 export type AflTradePlayerPavPolicy = z.infer<typeof aflTradePlayerPavPolicySchema>;
 export type AflTradePlayerPavObservation = z.infer<typeof aflTradePlayerPavObservationSchema>;
 export type AflTradePlayerPavObservationSet = z.infer<typeof aflTradePlayerPavObservationSetSchema>;
-export type AflTradePlayerPavObservationSetContent = z.infer<typeof observationSetContentSchema>;
 
 export function createAflTradePlayerPavPolicy(
   unparsedContent: z.input<typeof policyContentSchema>

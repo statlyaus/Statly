@@ -27,8 +27,6 @@ export const AFL_TRADE_OPERATIONAL_GRANT_ROLES = {
   },
 } as const;
 
-export type AflTradeOperationalGrantRole = keyof typeof AFL_TRADE_OPERATIONAL_GRANT_ROLES;
-
 const instantSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)

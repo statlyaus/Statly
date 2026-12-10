@@ -490,7 +490,6 @@ export type AflDraftTradeOutcomeObservation = z.infer<typeof aflDraftTradeOutcom
 export type AflDraftTradeMetricReconciliation = z.infer<
   typeof aflDraftTradeMetricReconciliationSchema
 >;
-export type AflDraftTradeAchievement = z.infer<typeof aflDraftTradeAchievementSchema>;
 export type AflDraftTradeOutcomeEvaluationRecord = z.infer<
   typeof aflDraftTradeOutcomeEvaluationRecordSchema
 >;

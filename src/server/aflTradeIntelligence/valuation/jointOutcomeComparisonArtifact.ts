@@ -302,9 +302,6 @@ export type AflTradeValuationComparisonValuePath =
 export type AflTradeValuationComparisonDerivationReceipt = z.infer<
   typeof aflTradeValuationComparisonDerivationReceiptSchema
 >;
-export type AflTradeValuationComparisonContent = z.infer<
-  typeof aflTradeValuationComparisonContentSchema
->;
 export type AflTradeValuationComparison = z.infer<typeof aflTradeValuationComparisonSchema>;
 
 export const AFL_TRADE_VALUATION_COMPARISON_CONSTRUCTION_ERROR_CODES = [
@@ -380,15 +377,6 @@ export function isAflTradeValuationComparisonConstructionError(
   value: unknown
 ): value is AflTradeValuationComparisonConstructionError {
   return value !== null && typeof value === 'object' && TRUSTED_CONSTRUCTION_ERRORS.has(value);
-}
-
-export interface CreateAflTradeValuationComparisonInput {
-  valuationCase: unknown;
-  valuationCalculation: unknown;
-  view: unknown;
-  measure: unknown;
-  quantizationPolicy: unknown;
-  clearLeaderToleranceQuanta: unknown;
 }
 
 const CREATE_INPUT_KEYS = [

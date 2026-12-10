@@ -160,6 +160,4 @@ export const aflTradeEvidenceManifestSchema = z
     ]);
   });
 
-export type AflTradeSourceAuthorizationRef = z.infer<typeof aflTradeSourceAuthorizationRefSchema>;
-export type AflTradeEvidenceItem = z.infer<typeof aflTradeEvidenceItemSchema>;
 export type AflTradeEvidenceManifest = z.infer<typeof aflTradeEvidenceManifestSchema>;

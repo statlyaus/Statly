@@ -240,18 +240,6 @@ export function loadGovernedScalarTransform(input: {
   return transform;
 }
 
-export function loadGovernedAflTradeAdmittedPlayerCandidate(input: {
-  reference: AflTradeArtifactRef;
-  executableArtifacts: readonly AflTradeAdmittedPlayerExecutableArtifact[];
-}) {
-  return parseAuthenticatedJson({
-    reference: input.reference,
-    executableArtifacts: input.executableArtifacts,
-    schema: aflTradeAdmittedPlayerCandidateSchema,
-    label: 'admitted player candidate model',
-  });
-}
-
 export function loadGovernedAflTradePlayerFeatureSet(input: {
   protocol: AflTradePlayerContributionModelProtocolV2;
   executableArtifacts: readonly AflTradeAdmittedPlayerExecutableArtifact[];
@@ -1071,4 +1059,3 @@ export function createAflTradeAdmittedPlayerContributionExecutor(input: {
 }
 
 export type AflTradeAdmittedPlayerCandidateConfig = z.infer<typeof candidateConfigSchema>;
-export type AflTradePlayerFeatureSet = PlayerFeatureSet;
