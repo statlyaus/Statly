@@ -390,9 +390,10 @@ team with no lineup; listed in `unresolvedMatchupIds`). Standings and finals see
 two overlapping runs are not serialized.
 
 Calling without the credential must return 403 (admin) or 401 (cron, user); calling with it must
-succeed. The admin and user contracts are enforced by
-`tests/unit/adminControlPlaneAuthorization.test.ts` and
-`tests/unit/userScopedRouteAuthorization.test.ts`, which run in the unit lane without Firebase,
+succeed. The admin contract is enforced by
+`tests/unit/adminControlPlaneAuthorization.test.ts`, and
+`tests/unit/apiRouteAuthorizationContract.test.ts` checks that every route resolves a caller unless it is
+recorded as public. Both run in the unit lane without Firebase,
 Redis, or a running server.
 
 Never weaken these checks to make local testing easier and never add a development bypass that

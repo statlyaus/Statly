@@ -8,10 +8,14 @@ authority when a document and implementation disagree; fix the document in the s
 - [Public AFL Draft & Trade Outcomes](architecture/afl-trade-intelligence.md) — separate
   public/non-fantasy boundary, immutable source evidence, isolated PostgreSQL target, reviewed factual
   releases, optional valuation publication, and rollback.
-- [AFL trade value-line method](architecture/afl-trade-value-line-method.md) — proposed: each traded
+- [AFL trade value-line method](architecture/afl-trade-value-line-method.md) — approved and live: each traded
   asset's value over time, pick-to-player credibility blend, matched-bid shares; retires grade rules v14–v18.
-- [AFL trade source-rights assessment](architecture/afl-trade-source-rights-assessment.md) — Gate 0A
-  candidate findings, rejection reasons, provider evidence request, and minimum approval criteria.
+- [AFL trade source-rights assessment](architecture/afl-trade-source-rights-assessment.md) — approved
+  source policy: which providers the trade pages may use, and the conditions on that use.
+- [Draft-pick identity rules](architecture/afl-draft-pick-identity-rules.md) — the six rules that tie a
+  traded pick to the selection it became, enforced at finalization.
+- [Official AFL ratingPoints source assessment](architecture/afl-player-rating-points-source-assessment.md) —
+  evidence for issue #574; authorises no capture or use.
 - [Runtime and data platform](architecture/data-platform.md) — current ownership boundaries and the
   accepted production target.
 - [Authorization model](architecture/authorization.md) — access tiers, participant and manager rules,

@@ -1,6 +1,7 @@
 # AFL trade value-line method
 
-Status: proposed 2026-10-17 for owner approval (statlyaus/Statly#789). It replaces the realized grade as a single
+Status: approved 2026-10-17 (statlyaus/Statly#789) and live on the public trade pages; `/afl/trades/method`
+explains it to readers. It replaces the realized grade as a single
 number and the traded-on-return valuation. Grade rules v11 and v13 to v18 are retired once this is built.
 Every decision marked **Owner** was given by the owner on 2026-10-17; merging this document approves it as a
 whole.
