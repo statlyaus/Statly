@@ -163,7 +163,7 @@ export async function validateAuthToken(token: string): Promise<string | null> {
 }
 
 /** Resolve identity for an App Router request. */
-export async function getUserIdFromRequest(request: NextRequest): Promise<string | null> {
+export async function getAuthenticatedUserId(request: NextRequest): Promise<string | null> {
   return resolveAuthenticatedUserId({
     authorization: request.headers.get('authorization'),
     developmentHeaderUserId: request.headers.get('x-auth-user'),
@@ -171,8 +171,6 @@ export async function getUserIdFromRequest(request: NextRequest): Promise<string
     sessionCookie: request.cookies.get(SESSION_COOKIE_NAME)?.value,
   });
 }
-
-export const getAuthenticatedUserId = getUserIdFromRequest;
 
 /**
  * Resolve identity from an App Router server component context.

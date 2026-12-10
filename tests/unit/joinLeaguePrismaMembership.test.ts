@@ -2,7 +2,7 @@ import type { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  getUserIdFromRequest: vi.fn(),
+  getAuthenticatedUserId: vi.fn(),
   batch: vi.fn(),
   batchCommit: vi.fn(),
   batchUpdate: vi.fn(),
@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   joinLeague: vi.fn(),
 }));
 
-vi.mock('@/lib/serverAuth', () => ({ getUserIdFromRequest: mocks.getUserIdFromRequest }));
+vi.mock('@/lib/serverAuth', () => ({ getAuthenticatedUserId: mocks.getAuthenticatedUserId }));
 vi.mock('@/lib/firebaseAdmin', () => ({
   adminDb: {
     batch: mocks.batch,
@@ -60,7 +60,7 @@ describe('join league route membership authority', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
-    mocks.getUserIdFromRequest.mockResolvedValue('joining-user');
+    mocks.getAuthenticatedUserId.mockResolvedValue('joining-user');
     mocks.findPrismaLeagueIdByInviteCode.mockResolvedValue(null);
     mocks.joinLeague.mockResolvedValue(JOINED);
     mocks.queueLeagueMembershipSet.mockReturnValue('league-1_joining-user');

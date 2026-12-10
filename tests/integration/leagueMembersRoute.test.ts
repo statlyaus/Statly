@@ -2,7 +2,7 @@ import { DraftType, LeagueRole, PickOrder, WaiverRule } from '@prisma/client';
 import type { NextRequest } from 'next/server';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const authMocks = vi.hoisted(() => ({ getUserIdFromRequest: vi.fn() }));
+const authMocks = vi.hoisted(() => ({ getAuthenticatedUserId: vi.fn() }));
 
 // The league exists only in Prisma. Any Firestore read would mean Firestore is deciding.
 vi.mock('@/lib/firebaseAdmin', () => {
@@ -122,7 +122,7 @@ describe('GET /api/leagues/[id]/members', () => {
   });
 
   it('lists the members of a Prisma league that has no Firestore document', async () => {
-    authMocks.getUserIdFromRequest.mockResolvedValue(managerUserId);
+    authMocks.getAuthenticatedUserId.mockResolvedValue(managerUserId);
 
     const response = await getMembers(FIXTURE.leagueId);
     const body = await response.json();
@@ -142,7 +142,7 @@ describe('GET /api/leagues/[id]/members', () => {
   });
 
   it('refuses a signed-in user who is not a member', async () => {
-    authMocks.getUserIdFromRequest.mockResolvedValue(outsiderUserId);
+    authMocks.getAuthenticatedUserId.mockResolvedValue(outsiderUserId);
 
     const response = await getMembers(FIXTURE.leagueId);
 
@@ -150,7 +150,7 @@ describe('GET /api/leagues/[id]/members', () => {
   });
 
   it('returns not found for a league with no Prisma row', async () => {
-    authMocks.getUserIdFromRequest.mockResolvedValue(managerUserId);
+    authMocks.getAuthenticatedUserId.mockResolvedValue(managerUserId);
 
     const response = await getMembers('integration-members-route-missing-league');
 

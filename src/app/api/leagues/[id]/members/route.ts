@@ -6,7 +6,7 @@ import { withRequestTracing } from '@/lib/requestTracing';
 import { prisma } from '@/lib/prisma';
 import type { LeagueMember } from '@/types/leagues';
 import { Timestamp } from 'firebase-admin/firestore';
-import { getUserIdFromRequest } from '@/lib/serverAuth';
+import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import {
   getLeagueMemberDocId,
   listActiveFirestoreLeagueMembers,
@@ -62,7 +62,7 @@ export async function GET(
       return NextResponse.json({ success: true, data: developmentMembers });
     }
 
-    const userId = await getUserIdFromRequest(req);
+    const userId = await getAuthenticatedUserId(req);
     if (!userId) {
       return commonErrors.unauthorized('Must be logged in');
     }
@@ -102,7 +102,7 @@ export async function POST(
 
   try {
     const body = await req.json();
-    const userId = await getUserIdFromRequest(req);
+    const userId = await getAuthenticatedUserId(req);
 
     if (!userId) {
       return commonErrors.unauthorized('Must be logged in');

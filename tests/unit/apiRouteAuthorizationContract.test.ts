@@ -17,7 +17,6 @@ const apiRoot = join(process.cwd(), 'src/app/api');
 const AUTHORIZATION_PATTERNS: readonly RegExp[] = [
   // Verified identity.
   /getAuthenticatedUserId/,
-  /getUserIdFromRequest/,
   /resolveAuthenticatedUserId/,
   /resolveExplicitAuthenticatedUserId/,
   /validateAuthToken/,
