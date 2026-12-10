@@ -42,11 +42,18 @@ const blobKey = (bundleId: string) => BUNDLE_ID.exec(bundleId)?.[1] ?? null;
 /** The site's private blob store. Outside Netlify there is none, and using it throws. */
 export async function netlifyTradeStoryBundleBlobs(): Promise<TradeStoryBundleBlobs> {
   const { getStore } = await import('@netlify/blobs');
-  const store = getStore(STORE_NAME, { consistency: 'strong' });
+  // Bundles are content-addressed by immutable SHA-256 key and never mutated in place. Reading
+  // through eventual consistency lets Netlify Blobs serve the multi-MB JSON from its edge cache
+  // instead of round-tripping to the primary region on every cold start, falling back to strong
+  // consistency only on a miss (e.g. immediately after an upload).
+  const readStore = getStore(STORE_NAME, { consistency: 'eventual' });
+  const strongStore = getStore(STORE_NAME, { consistency: 'strong' });
   return {
-    get: (key) => store.get(key, { type: 'text' }),
-    set: async (key, value) => void (await store.set(key, value)),
-    has: async (key) => (await store.getMetadata(key)) !== null,
+    get: async (key) =>
+      (await readStore.get(key, { type: 'text' })) ??
+      (await strongStore.get(key, { type: 'text' })),
+    set: async (key, value) => void (await strongStore.set(key, value)),
+    has: async (key) => (await strongStore.getMetadata(key)) !== null,
   };
 }
 

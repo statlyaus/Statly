@@ -4,7 +4,7 @@ import { logger } from '@/lib/logger';
 
 import {
   createAflTradeStoryBundleSource,
-  verifyAflTradeStoryBundle,
+  verifyAflTradeStoryBundleAddress,
 } from '../development/tradeStoryBundle';
 import type {
   AflTradeClubChainsModel,
@@ -77,7 +77,7 @@ export function createPublicTradeStoryReads(
         });
         return null;
       }
-      const bundle = verifyAflTradeStoryBundle(JSON.parse(text));
+      const bundle = verifyAflTradeStoryBundleAddress(JSON.parse(text));
       if (bundle.bundleId !== approvedId) {
         logger.warn(
           'Public trade pages are on but the stored bundle does not match the approved id',

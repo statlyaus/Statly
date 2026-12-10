@@ -34,14 +34,22 @@ const DYNAMIC_PUBLIC_PAGE_SOURCES = [
   '/draft/outcomes',
 ];
 
-// One hour at the CDN, then served stale for up to a day while one request renders a fresh copy.
-// An hour also bounds how long a transient "trades unavailable" page can stick.
+// One hour fresh at the CDN, then served stale until the next deploy while one background request
+// refreshes it. Keeping s-maxage at an hour bounds how long a transient "trades unavailable" page
+// stays fresh, while a long stale-while-revalidate window stops idle pages from blocking visitors on
+// a cold serverless render. Every deploy purges Netlify's cache.
 export const PUBLIC_PAGE_CDN_CACHE_CONTROL =
-  'public, durable, s-maxage=3600, stale-while-revalidate=86400';
+  'public, durable, s-maxage=3600, stale-while-revalidate=31536000';
 
 // The browser may keep the page, so back and forward can restore it, but asks the server again
 // before reusing it for a new visit. Netlify's CDN follows Netlify-CDN-Cache-Control, not this.
 export const PUBLIC_PAGE_BROWSER_CACHE_CONTROL = 'public, max-age=0, must-revalidate';
+
+// Unhashed static media under public/ (masthead SVGs, story illustrations). Without an explicit
+// header, Netlify serves them with max-age=0, must-revalidate, forcing a round-trip on every visit.
+const STATIC_ASSET_SOURCES = ['/Assets/:path*', '/brand/:path*'];
+
+export const STATIC_ASSET_CACHE_CONTROL = 'public, max-age=86400, stale-while-revalidate=604800';
 
 /** Header rules for `next.config.mjs`. */
 export function buildPublicPageCachingHeaders() {
@@ -59,6 +67,10 @@ export function buildPublicPageCachingHeaders() {
     ...DYNAMIC_PUBLIC_PAGE_SOURCES.map((source) => ({
       source,
       headers: [{ key: 'Cache-Control', value: PUBLIC_PAGE_BROWSER_CACHE_CONTROL }],
+    })),
+    ...STATIC_ASSET_SOURCES.map((source) => ({
+      source,
+      headers: [{ key: 'Cache-Control', value: STATIC_ASSET_CACHE_CONTROL }],
     })),
   ];
 }

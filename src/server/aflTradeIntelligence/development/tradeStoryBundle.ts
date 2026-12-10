@@ -314,8 +314,13 @@ function verifyLines(structure: AflTradeStructure, valueLines: AflTradeValueLine
     );
 }
 
-/** Checks a read bundle: its content address, the structure's and the value lines'. */
-export function verifyAflTradeStoryBundle(value: unknown): AflTradeStoryBundle {
+/**
+ * Checks a bundle's shape header and top-level content address hash without re-running Zod or
+ * hashing sub-artifacts a second time. Because `bundleId` hashes the full `bundle.content`
+ * (including `structure` and `valueLines`), matching an owner-approved `bundleId` already proves
+ * integrity on the hot public read path.
+ */
+export function verifyAflTradeStoryBundleAddress(value: unknown): AflTradeStoryBundle {
   const bundle = value as AflTradeStoryBundle;
   if (
     typeof bundle !== 'object' ||
@@ -326,6 +331,12 @@ export function verifyAflTradeStoryBundle(value: unknown): AflTradeStoryBundle {
     throw new TypeError(`Not an ${AFL_TRADE_STORY_BUNDLE_SCHEMA_VERSION} bundle.`);
   if (createAflTradeContentAddress(BUNDLE_PREFIX, bundle.content) !== bundle.bundleId)
     throw new Error('The trade story bundle id does not match its content.');
+  return bundle;
+}
+
+/** Checks a read bundle: its content address, the structure's and the value lines'. */
+export function verifyAflTradeStoryBundle(value: unknown): AflTradeStoryBundle {
+  const bundle = verifyAflTradeStoryBundleAddress(value);
   verifyLines(bundle.content.structure, bundle.content.valueLines);
   return bundle;
 }
