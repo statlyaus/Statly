@@ -41,170 +41,28 @@ import {
   normalizeDraftPositionLimits,
   type DraftAutoPickRules,
   type DraftPickOrderMode,
-  type DraftPositionLimits,
   type PositionLimitKey,
 } from '@/lib/draftSettings';
 import type { League, LeagueMember } from '@/types/leagues';
 import { isConnectivityError, getConnectivityErrorMessage } from '@/utils/errorHandling';
 import { Spinner } from '@/components/ui/Spinner';
 
-interface DraftParticipant {
-  userId: string;
-  memberId: string;
-  displayName: string;
-  draftOrder: number;
-  isOwner: boolean;
-}
-
-interface DraftManagerProps {
-  league: League;
-  members: LeagueMember[];
-  currentUserId?: string;
-  onDraftCreated?: (draftId: string) => void;
-  onJoinDraftRoom?: (draftId: string) => void;
-}
-
-interface DraftSettings {
-  scheduledTime: string;
-  draftType: 'snake' | 'linear';
-  timePerPick: number;
-  timeZone: string;
-  enableReminders: boolean;
-  pickOrder: DraftPickOrderMode;
-  positionLimits: DraftPositionLimits;
-  autoPickRules: DraftAutoPickRules;
-}
-
-interface ExistingDraft {
-  id: string;
-  status: 'SCHEDULED' | 'LOBBY' | 'COUNTDOWN' | 'LIVE' | 'PAUSED' | 'COMPLETED';
-  startAt: string;
-  createdAt: string;
-}
-
-interface DraftResponseShape {
-  id: string;
-  status?: string | null;
-  startAt?: string | null;
-  scheduledTime?: string | null;
-  createdAt?: string | null;
-  leagueId?: string | null;
-  league?: { id?: string | null } | null;
-}
-
-interface LeagueDraftReadModel {
-  draft?: DraftResponseShape | null;
-}
-
-const DRAFT_START_OFFSET_MS = 10 * 60 * 1000;
-const MINIMUM_DRAFT_START_OFFSET_MS = 5 * 60 * 1000;
-
-const DRAFT_STATUSES = new Set(['SCHEDULED', 'LOBBY', 'COUNTDOWN', 'LIVE', 'PAUSED', 'COMPLETED']);
-
-function getMinimumDraftStartDate(): Date {
-  return new Date(Date.now() + MINIMUM_DRAFT_START_OFFSET_MS);
-}
-
-function toDraftScheduleValue(settings: Pick<DraftSettings, 'scheduledTime' | 'timeZone'>) {
-  return {
-    date: settings.scheduledTime.split('T')[0] ?? '',
-    time: settings.scheduledTime.split('T')[1]?.slice(0, 5) ?? '',
-    timeZone: settings.timeZone,
-  } satisfies DraftScheduleValue;
-}
-
-function toScheduledTime(value: DraftScheduleValue): string {
-  return value.date && value.time ? `${value.date}T${value.time}` : '';
-}
-
-function normalizeExistingDraftStatus(status: string | null | undefined): ExistingDraft['status'] {
-  const normalized = status?.toUpperCase();
-  return DRAFT_STATUSES.has(normalized ?? '')
-    ? (normalized as ExistingDraft['status'])
-    : 'SCHEDULED';
-}
-
-function toExistingDraft(draft: DraftResponseShape): ExistingDraft {
-  const startAt =
-    draft.startAt ?? draft.scheduledTime ?? draft.createdAt ?? new Date().toISOString();
-
-  return {
-    id: draft.id,
-    status: normalizeExistingDraftStatus(draft.status),
-    startAt,
-    createdAt: draft.createdAt ?? startAt,
-  };
-}
-
-function shuffleMembers(orderedMembers: LeagueMember[]): LeagueMember[] {
-  const shuffled = [...orderedMembers];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-  }
-  return shuffled;
-}
-
-function getOrderedDraftMembers(input: {
-  members: LeagueMember[];
-  draftOrderMembers: LeagueMember[];
-  draftSettings: DraftSettings;
-  draftOrderRandomized: boolean;
-}): LeagueMember[] {
-  const orderedMembers =
-    input.draftOrderMembers.length === input.members.length
-      ? input.draftOrderMembers
-      : input.members;
-
-  if (input.draftSettings.pickOrder === 'random' && !input.draftOrderRandomized) {
-    return shuffleMembers(orderedMembers);
-  }
-
-  return orderedMembers;
-}
-
-function buildDraftParticipants(input: {
-  orderedMembers: LeagueMember[];
-  league: League;
-}): DraftParticipant[] {
-  return input.orderedMembers.map((member, index) => ({
-    userId: member.userId,
-    memberId: member.id,
-    displayName: member.teamName || `Team ${index + 1}`,
-    draftOrder: index + 1,
-    isOwner: member.userId === input.league.ownerId,
-  }));
-}
-
-function buildDraftCreatePayload(input: {
-  league: League;
-  members: LeagueMember[];
-  draftSettings: DraftSettings;
-  participants: DraftParticipant[];
-}) {
-  return {
-    name: `${input.league.name} Draft`,
-    leagueId: input.league.id,
-    leagueSize: input.members.length,
-    draftType: input.draftSettings.draftType,
-    timePerPick: input.draftSettings.timePerPick,
-    scheduledTime: input.draftSettings.scheduledTime,
-    timeZone: input.draftSettings.timeZone,
-    enableReminders: input.draftSettings.enableReminders,
-    pickOrder: input.draftSettings.pickOrder,
-    positionLimits: input.draftSettings.positionLimits,
-    autoPickRules: input.draftSettings.autoPickRules,
-    rosterSize: getRosterSizeFromPositionLimits(input.draftSettings.positionLimits),
-    benchSize: getBenchSizeFromPositionLimits(input.draftSettings.positionLimits),
-    leagueData: {
-      name: input.league.name,
-      maxTeams: input.league.maxTeams,
-      categories: input.league.categories,
-      ownerId: input.league.ownerId,
-    },
-    participants: input.participants,
-  } as const;
-}
+import {
+  buildDraftCreatePayload,
+  buildDraftParticipants,
+  DRAFT_START_OFFSET_MS,
+  getMinimumDraftStartDate,
+  getOrderedDraftMembers,
+  shuffleMembers,
+  toDraftScheduleValue,
+  toExistingDraft,
+  toScheduledTime,
+  type DraftManagerProps,
+  type DraftResponseShape,
+  type DraftSettings,
+  type ExistingDraft,
+  type LeagueDraftReadModel,
+} from './draftManagerHelpers';
 
 function isDraftLinkedToLeague(league: League, createdDraft: DraftResponseShape): boolean {
   return createdDraft.leagueId === league.id || createdDraft.league?.id === league.id;
