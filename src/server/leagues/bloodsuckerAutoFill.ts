@@ -6,7 +6,6 @@ import {
   loadDraftPlayerStatsLookup,
 } from '@/server/draft/readModels/draftPlayerReadModel';
 import { getLeagueRosterCapacity } from '@/server/rosters/rosterCapacity';
-import { WaiverAvailabilityProjectionService } from '@/server/waivers/WaiverAvailabilityProjectionService';
 
 import { hasBloodsuckerAutoFillRun, loadLeagueDraftWindowState } from './bloodsuckerWindow';
 import { normalizeCategoryDirections } from './categoryDirections';
@@ -193,15 +192,6 @@ async function afterClose(
   now: Date
 ): Promise<void> {
   const { memberId, window } = closed.bloodsucker;
-  try {
-    await new WaiverAvailabilityProjectionService().projectLeague({ leagueId });
-  } catch (error) {
-    logger.warn('Ownership projection refresh failed after the Bloodsucker auto-fill', {
-      leagueId,
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
-
   try {
     // BR-14: round 1, or the round in progress when the draft finished after the season started.
     const settings = await prisma.leagueSettings.findFirst({

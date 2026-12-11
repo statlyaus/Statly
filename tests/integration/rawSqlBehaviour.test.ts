@@ -18,11 +18,6 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/firebaseAdmin', () => ({ adminDb: {} }));
 vi.mock('@/lib/serverAuth', () => ({ getAuthenticatedUserId: vi.fn() }));
 vi.mock('next/cache', () => ({ revalidateTag: vi.fn() }));
-vi.mock('@/server/waivers/WaiverAvailabilityProjectionService', () => ({
-  WaiverAvailabilityProjectionService: class {
-    projectLeague = vi.fn().mockRejectedValue(new Error('projection unavailable'));
-  },
-}));
 
 import { GET, POST } from '@/app/api/leagues/[id]/actions/[userId]/route';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
@@ -285,7 +280,7 @@ describe('team actions route', () => {
     });
   });
 
-  it('removes a dropped player at once and keeps its waiver hold when the projection fails', async () => {
+  it('removes a dropped player at once and keeps its waiver hold', async () => {
     await prisma.leagueRosterPlayer.create({
       data: { leagueId: LEAGUE, memberId: members[0], playerId: players[0] },
     });
@@ -297,7 +292,6 @@ describe('team actions route', () => {
     expect(
       await prisma.leagueRosterPlayer.count({ where: { leagueId: LEAGUE, memberId: members[0] } })
     ).toBe(0);
-    // The projection mock rejects; the committed drop and its hold must stand regardless.
     const [drop] = await list();
     expect(drop).toMatchObject({ actionType: 'DROP_PLAYER', status: 'PENDING' });
     expect(drop.processedAt).toBeNull();

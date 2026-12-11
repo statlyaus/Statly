@@ -200,11 +200,10 @@ describe('WaiverProcessingService', () => {
     moveLock.findPlayersLockedForMove.mockResolvedValue({ ok: true, lockedPlayers: [] });
   });
 
-  it('writes successful waiver ownership to canonical Prisma roster tables and refreshes availability', async () => {
+  it('writes successful waiver ownership to canonical Prisma roster tables', async () => {
     const { db, tx } = createDbMock();
     const claimStore = createClaimStoreMock();
-    const projection = { projectLeague: vi.fn().mockResolvedValue({ owned: 2, available: 10 }) };
-    const service = new WaiverProcessingService(db as never, claimStore, projection);
+    const service = new WaiverProcessingService(db as never, claimStore);
 
     const result = await service.processClaims({
       leagueId: 'league-1',
@@ -250,23 +249,6 @@ describe('WaiverProcessingService', () => {
       expect.objectContaining({ leagueId: 'league-1', status: 'SUCCESSFUL' })
     );
     expect(db.$transaction).toHaveBeenCalledTimes(1);
-    expect(projection.projectLeague).toHaveBeenCalledWith({ leagueId: 'league-1' });
-  });
-
-  it('keeps a settled claim when the availability projection refresh fails', async () => {
-    const { db } = createDbMock();
-    const claimStore = createClaimStoreMock();
-    const projection = { projectLeague: vi.fn().mockRejectedValue(new Error('firestore down')) };
-    const service = new WaiverProcessingService(db as never, claimStore, projection);
-
-    const result = await service.processClaims({
-      leagueId: 'league-1',
-      waiverSettings: { system: 'PRIORITY' },
-      claims: [claim({ dropPlayerId: 'old-player' })],
-    });
-
-    expect(result.results).toEqual([{ id: 'claim-1', status: 'SUCCESSFUL' }]);
-    expect(projection.projectLeague).toHaveBeenCalled();
   });
 
   it('drops a player whose roster row is still stored under an alias id', async () => {
@@ -291,8 +273,7 @@ describe('WaiverProcessingService', () => {
       }
     );
     const claimStore = createClaimStoreMock();
-    const projection = { projectLeague: vi.fn().mockResolvedValue({ owned: 2, available: 10 }) };
-    const service = new WaiverProcessingService(db as never, claimStore, projection);
+    const service = new WaiverProcessingService(db as never, claimStore);
 
     const result = await service.processClaims({
       leagueId: 'league-1',
@@ -320,8 +301,7 @@ describe('WaiverProcessingService', () => {
       },
     });
     const claimStore = createClaimStoreMock();
-    const projection = { projectLeague: vi.fn().mockResolvedValue({ owned: 2, available: 10 }) };
-    const service = new WaiverProcessingService(db as never, claimStore, projection);
+    const service = new WaiverProcessingService(db as never, claimStore);
 
     const result = await service.processClaims({
       leagueId: 'league-1',
@@ -344,8 +324,7 @@ describe('WaiverProcessingService', () => {
   it('fails a claim before ownership transfer when the roster is full and no drop player is supplied', async () => {
     const { db, tx } = createDbMock();
     const claimStore = createClaimStoreMock();
-    const projection = { projectLeague: vi.fn() };
-    const service = new WaiverProcessingService(db as never, claimStore, projection);
+    const service = new WaiverProcessingService(db as never, claimStore);
 
     const result = await service.processClaims({
       leagueId: 'league-1',
@@ -366,7 +345,6 @@ describe('WaiverProcessingService', () => {
       expect.objectContaining({ status: 'FAILED', reason: 'Roster limit reached' })
     );
     expect(claimStore.completeClaim).not.toHaveBeenCalled();
-    expect(projection.projectLeague).not.toHaveBeenCalled();
   });
 
   it('counts the bench in roster capacity, as the draft does', async () => {
@@ -378,9 +356,7 @@ describe('WaiverProcessingService', () => {
       settings: { rosterSize: 18, benchSize: 4 },
     });
     tx.leagueRosterPlayer.count.mockResolvedValue(21);
-    const service = new WaiverProcessingService(db as never, createClaimStoreMock(), {
-      projectLeague: vi.fn(),
-    });
+    const service = new WaiverProcessingService(db as never, createClaimStoreMock());
 
     const result = await service.processClaims({
       leagueId: 'league-1',
@@ -405,9 +381,7 @@ describe('WaiverProcessingService', () => {
       settings: { rosterSize: 18, benchSize: 4 },
     });
     tx.leagueRosterPlayer.count.mockResolvedValue(22);
-    const service = new WaiverProcessingService(db as never, createClaimStoreMock(), {
-      projectLeague: vi.fn(),
-    });
+    const service = new WaiverProcessingService(db as never, createClaimStoreMock());
 
     const result = await service.processClaims({
       leagueId: 'league-1',
@@ -422,9 +396,7 @@ describe('WaiverProcessingService', () => {
     const { db, tx } = createDbMock();
     tx.leagueBite.findFirst.mockResolvedValue({ id: 'bite-1' });
     const claimStore = createClaimStoreMock();
-    const service = new WaiverProcessingService(db as never, claimStore, {
-      projectLeague: vi.fn(),
-    });
+    const service = new WaiverProcessingService(db as never, claimStore);
 
     const result = await service.processClaims({
       leagueId: 'league-1',
@@ -454,9 +426,7 @@ describe('WaiverProcessingService', () => {
       settings: { rosterSize: 18, benchSize: 4 },
     });
     tx.leagueRosterPlayer.count.mockResolvedValue(22);
-    const service = new WaiverProcessingService(db as never, createClaimStoreMock(), {
-      projectLeague: vi.fn(),
-    });
+    const service = new WaiverProcessingService(db as never, createClaimStoreMock());
 
     const result = await service.processClaims({
       leagueId: 'league-1',
@@ -478,9 +448,7 @@ describe('WaiverProcessingService', () => {
       status: 'REMOVED',
     });
     const claimStore = createClaimStoreMock();
-    const service = new WaiverProcessingService(db as never, claimStore, {
-      projectLeague: vi.fn(),
-    });
+    const service = new WaiverProcessingService(db as never, claimStore);
 
     const result = await service.processClaims({
       leagueId: 'league-1',
@@ -504,8 +472,7 @@ describe('WaiverProcessingService', () => {
   it('does not debit FAAB when canonical roster validation fails', async () => {
     const { db, tx } = createDbMock();
     const claimStore = createClaimStoreMock();
-    const projection = { projectLeague: vi.fn() };
-    const service = new WaiverProcessingService(db as never, claimStore, projection);
+    const service = new WaiverProcessingService(db as never, claimStore);
 
     const result = await service.processClaims({
       leagueId: 'league-1',
@@ -522,15 +489,13 @@ describe('WaiverProcessingService', () => {
       expect.objectContaining({ id: 'claim-1', bidAmount: 12 }),
       true
     );
-    expect(projection.projectLeague).not.toHaveBeenCalled();
   });
 
   it('rejects a claim the FAAB debit refuses, without touching the roster', async () => {
     const { db, tx } = createDbMock();
     const claimStore = createClaimStoreMock();
     claimStore.debitFaabInTransaction.mockResolvedValue({ ok: false, reason: 'Insufficient FAAB' });
-    const projection = { projectLeague: vi.fn() };
-    const service = new WaiverProcessingService(db as never, claimStore, projection);
+    const service = new WaiverProcessingService(db as never, claimStore);
 
     const result = await service.processClaims({
       leagueId: 'league-1',
@@ -554,8 +519,7 @@ describe('WaiverProcessingService', () => {
     const { db, tx } = createDbMock();
     const claimStore = createClaimStoreMock();
     claimStore.claimPending.mockResolvedValue(null);
-    const projection = { projectLeague: vi.fn() };
-    const service = new WaiverProcessingService(db as never, claimStore, projection);
+    const service = new WaiverProcessingService(db as never, claimStore);
 
     const result = await service.processClaims({
       leagueId: 'league-1',
@@ -574,8 +538,7 @@ describe('WaiverProcessingService', () => {
     const { db, tx } = createDbMock();
     tx.leagueRosterPlayer.create.mockRejectedValueOnce(new Error('connection lost'));
     const claimStore = createClaimStoreMock();
-    const projection = { projectLeague: vi.fn() };
-    const service = new WaiverProcessingService(db as never, claimStore, projection);
+    const service = new WaiverProcessingService(db as never, claimStore);
 
     await expect(
       service.processClaims({
@@ -592,9 +555,7 @@ describe('WaiverProcessingService', () => {
     const { db, tx } = createDbMock();
     tx.leagueRosterPlayer.deleteMany.mockResolvedValueOnce({ count: 0 });
     const claimStore = createClaimStoreMock();
-    const service = new WaiverProcessingService(db as never, claimStore, {
-      projectLeague: vi.fn(),
-    });
+    const service = new WaiverProcessingService(db as never, claimStore);
 
     await expect(
       service.processClaims({
@@ -609,9 +570,7 @@ describe('WaiverProcessingService', () => {
 
   it("removes the dropped player's open lineup rows when the claim settles", async () => {
     const { db, tx } = createDbMock();
-    const service = new WaiverProcessingService(db as never, createClaimStoreMock(), {
-      projectLeague: vi.fn(),
-    });
+    const service = new WaiverProcessingService(db as never, createClaimStoreMock());
 
     await service.processClaims({
       leagueId: 'league-1',
@@ -638,9 +597,7 @@ describe('WaiverProcessingService', () => {
     );
     const { db, tx } = createDbMock();
     const claimStore = createClaimStoreMock();
-    const service = new WaiverProcessingService(db as never, claimStore, {
-      projectLeague: vi.fn(),
-    });
+    const service = new WaiverProcessingService(db as never, claimStore);
 
     const result = await service.processClaims({
       leagueId: 'league-1',
@@ -672,9 +629,7 @@ describe('WaiverProcessingService', () => {
     });
     const { db } = createDbMock();
     const claimStore = createClaimStoreMock();
-    const service = new WaiverProcessingService(db as never, claimStore, {
-      projectLeague: vi.fn(),
-    });
+    const service = new WaiverProcessingService(db as never, claimStore);
 
     await expect(
       service.processClaims({
@@ -694,9 +649,7 @@ describe('WaiverProcessingService', () => {
     );
     const { db } = createDbMock();
     const claimStore = createClaimStoreMock();
-    const service = new WaiverProcessingService(db as never, claimStore, {
-      projectLeague: vi.fn(),
-    });
+    const service = new WaiverProcessingService(db as never, claimStore);
 
     const result = await service.processClaims({
       leagueId: 'league-1',
@@ -730,8 +683,7 @@ describe('WaiverProcessingService', () => {
       memberId: 'member-2',
     });
     const claimStore = createClaimStoreMock();
-    const projection = { projectLeague: vi.fn() };
-    const service = new WaiverProcessingService(db as never, claimStore, projection);
+    const service = new WaiverProcessingService(db as never, claimStore);
 
     const result = await service.processClaims({
       leagueId: 'league-1',
@@ -750,7 +702,6 @@ describe('WaiverProcessingService', () => {
       select: { playerId: true, memberId: true },
     });
     expect(tx.leagueRosterPlayer.create).not.toHaveBeenCalled();
-    expect(projection.projectLeague).not.toHaveBeenCalled();
   });
 
   it('sorts FAAB claims by bid, then waiver priority, then submission time', () => {
@@ -827,8 +778,7 @@ describe('WaiverProcessingService', () => {
       { id: 'player-3', name: 'Player Three', club: 'Test Club', position: 'DEF' },
     ]);
     const claimStore = createClaimStoreMock();
-    const projection = { projectLeague: vi.fn().mockResolvedValue({ owned: 3, available: 9 }) };
-    const service = new WaiverProcessingService(db as never, claimStore, projection);
+    const service = new WaiverProcessingService(db as never, claimStore);
 
     const userOneFirst = claim({
       id: 'user-1-first',
@@ -920,9 +870,7 @@ describe('WaiverProcessingService', () => {
         { id: 'player-1', name: 'Player One', club: 'Test Club', position: 'MID' },
         { id: 'player-2', name: 'Player Two', club: 'Test Club', position: 'FWD' },
       ]);
-      const service = new WaiverProcessingService(db as never, createClaimStoreMock(), {
-        projectLeague: vi.fn(),
-      });
+      const service = new WaiverProcessingService(db as never, createClaimStoreMock());
       const suckerFirst = claim({
         id: 'sucker-first',
         userId: 'sucker',
@@ -1095,7 +1043,6 @@ describe('PrismaWaiverClaimStore', () => {
         status: 'PENDING',
       })
     );
-    expect(firestore.doc).toHaveBeenCalledWith('leagues/league-1/waiverPriorities/user-1');
     // A submitted claim and its bid stay private until waivers run: nothing is published.
     expect(activityDoc.set).not.toHaveBeenCalled();
   });

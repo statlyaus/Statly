@@ -39,8 +39,7 @@ An accepted pick is persisted before it is broadcast. A pick command must:
 The pick that completes the draft writes every `LeagueRosterPlayer` row and seeds `WaiverPriority`
 (`RosterProjectionService.projectDraftInTx`) in that same transaction. If the projection fails, the
 final pick and the `COMPLETED` status roll back together, the draft stays `LIVE`, and the pick can be
-retried. Only the Firestore waiver availability projection runs after the commit, and its failure is
-logged without changing the outcome.
+retried.
 
 The seed is reverse final-pick order: the member who made the last pick is priority 1. In a
 Bloodsucker league the Bloodsucker, who has no picks, is seeded at 1 and the drafters follow from 2
@@ -226,9 +225,9 @@ head, or incomplete replay requires another authoritative snapshot rather than a
 ## Waivers
 
 Waiver ownership is league-scoped and derived from canonical roster/player identity. A draft pick or
-roster mutation must update the same ownership boundary used to calculate availability. Firestore may
-hold a compatibility projection, but relational state remains authoritative and projections must be
-rebuildable from it. Each league's Waivers tab reads a member's claims, FAAB balance and activity feed
+roster mutation must update the same ownership boundary used to calculate availability. Availability
+and waiver priority are read from Prisma only; Firestore keeps no ownership, availability or priority
+copy. Each league's Waivers tab reads a member's claims, FAAB balance and activity feed
 from Prisma. Its player list leaves out only rostered players: a waiver-only player (a pending claim,
 or a drop since the last run or still inside its waiver period; see `docs/domain/fantasy-model.md`)
 is listed and claimable there, because free-agent Add refuses him. Free-agent Add also refuses (409)
@@ -319,7 +318,7 @@ that another writer moved mid-settlement rolls the claim back to `PENDING` inste
 from its new owner (#1281, edge case E3). The roster check comes before the debit, so a claim that cannot be
 awarded is never charged. A run that dies part way leaves the claim untouched for the next run to
 settle once, and an unexpected error ends the run rather than settling later claims ahead of it.
-Firestore projections and activity are written after the commit and cannot change an outcome.
+The Firestore claim projection and activity are written after the commit and cannot change an outcome.
 `tests/integration/postgresConcurrency.test.ts` exercises each of these races, and a run that dies
 after the debit, against PostgreSQL.
 

@@ -41,8 +41,7 @@ describe('RosterProjectionService', () => {
       { id: 'pick-1', playerId: 'player-1', memberId: 'member-1', overall: 1 },
       { id: 'pick-2', playerId: 'player-2', memberId: 'member-2', overall: 2 },
     ]);
-    const waiverAvailabilityProjectionService = { projectLeague: vi.fn() };
-    const service = new RosterProjectionService({} as never, waiverAvailabilityProjectionService);
+    const service = new RosterProjectionService({} as never);
 
     const result = await service.projectDraftInTx(tx as never, {
       leagueId: 'league-1',
@@ -75,8 +74,6 @@ describe('RosterProjectionService', () => {
       ],
     });
     expect(tx.leagueRosterPlayer.update).not.toHaveBeenCalled();
-    // Firestore availability is refreshed after the commit, never inside the transaction.
-    expect(waiverAvailabilityProjectionService.projectLeague).not.toHaveBeenCalled();
     expect(result).toEqual({ projected: 2 });
   });
 
@@ -88,7 +85,7 @@ describe('RosterProjectionService', () => {
       ],
       ['player-2']
     );
-    const service = new RosterProjectionService({} as never, { projectLeague: vi.fn() });
+    const service = new RosterProjectionService({} as never);
 
     await service.projectDraftInTx(tx as never, { leagueId: 'league-1', draftId: 'draft-1' });
 
@@ -115,7 +112,7 @@ describe('RosterProjectionService', () => {
         { id: 'sucker', isActive: true, status: 'ACTIVE' },
       ],
     });
-    const service = new RosterProjectionService({} as never, { projectLeague: vi.fn() });
+    const service = new RosterProjectionService({} as never);
 
     await service.projectDraftInTx(tx as never, { leagueId: 'league-1', draftId: 'draft-1' });
 
@@ -138,7 +135,7 @@ describe('RosterProjectionService', () => {
       { id: 'pick-3', playerId: 'player-3', memberId: 'member-2', overall: 3 },
       { id: 'pick-4', playerId: 'player-4', memberId: 'member-1', overall: 4 },
     ]);
-    const service = new RosterProjectionService({} as never, { projectLeague: vi.fn() });
+    const service = new RosterProjectionService({} as never);
 
     await service.projectDraftInTx(tx as never, { leagueId: 'league-1', draftId: 'draft-1' });
 
@@ -176,28 +173,13 @@ describe('RosterProjectionService', () => {
     });
   });
 
-  it('refreshes waiver availability and tolerates a Firestore failure', async () => {
-    const waiverAvailabilityProjectionService = {
-      projectLeague: vi.fn().mockRejectedValue(new Error('Firestore unavailable')),
-    };
-    const service = new RosterProjectionService({} as never, waiverAvailabilityProjectionService);
-
-    await expect(
-      service.refreshWaiverAvailability({ leagueId: 'league-1', draftId: 'draft-1' })
-    ).resolves.toBeUndefined();
-    expect(waiverAvailabilityProjectionService.projectLeague).toHaveBeenCalledWith({
-      leagueId: 'league-1',
-    });
-  });
-
-  it('projects rosters inside the final pick transaction and refreshes availability after it', () => {
+  it('projects rosters inside the final pick transaction', () => {
     const source = read('src/server/draft/services/DraftApplicationService.ts');
 
     expect(source).toContain('import { RosterProjectionService }');
     expect(source).toContain('private readonly rosterProjectionService');
     expect(source).toContain('rosterProjection.projectDraftInTx(tx');
     expect(source).toContain('if (result.isComplete)');
-    expect(source).toContain('this.rosterProjectionService.refreshWaiverAvailability');
   });
 
   it('updates bench position on LeagueRosterPlayer when saving preferences', async () => {

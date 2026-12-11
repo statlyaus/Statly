@@ -1,9 +1,7 @@
 import type { Prisma } from '@prisma/client';
 
 import { prisma } from '@/lib/prisma';
-import { logger } from '@/lib/logger';
 import { requireActiveSeasonId } from '@/server/leagues/activeSeason';
-import { WaiverAvailabilityProjectionService } from '@/server/waivers/WaiverAvailabilityProjectionService';
 import { loadPinnedPriorityMemberId, withPinnedFirst } from '@/server/waivers/pinnedWaiverPriority';
 
 type PrismaLike = Pick<typeof prisma, '$transaction'>;
@@ -11,7 +9,6 @@ type ProjectionClient = Pick<
   Prisma.TransactionClient,
   'league' | 'pick' | 'leagueRosterPlayer' | 'waiverPriority'
 >;
-type WaiverAvailabilityProjectionLike = Pick<WaiverAvailabilityProjectionService, 'projectLeague'>;
 
 export interface RosterProjectionResult {
   projected: number;
@@ -29,10 +26,7 @@ export class RosterPreferenceError extends Error {
 }
 
 export class RosterProjectionService {
-  constructor(
-    private readonly db: PrismaLike = prisma,
-    private readonly waiverAvailabilityProjectionService: WaiverAvailabilityProjectionLike = new WaiverAvailabilityProjectionService()
-  ) {}
+  constructor(private readonly db: PrismaLike = prisma) {}
 
   /**
    * Writes the drafted rosters and seeds waiver priority on the caller's transaction. The draft
@@ -117,22 +111,6 @@ export class RosterProjectionService {
     }
 
     return { projected: picks.length };
-  }
-
-  /**
-   * Refreshes the Firestore waiver availability projection after the draft has committed. Firestore
-   * is a projection, never canonical, so a failure is logged and the committed draft stands.
-   */
-  async refreshWaiverAvailability(input: { leagueId: string; draftId: string }): Promise<void> {
-    try {
-      await this.waiverAvailabilityProjectionService.projectLeague({ leagueId: input.leagueId });
-    } catch (error) {
-      logger.warn('Waiver availability projection failed after roster projection', {
-        leagueId: input.leagueId,
-        draftId: input.draftId,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
   }
 
   async updateMemberPreferences(input: {

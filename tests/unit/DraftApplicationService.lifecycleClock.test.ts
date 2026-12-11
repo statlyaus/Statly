@@ -15,7 +15,6 @@ vi.mock('@/server/draft/repository/DraftRepository', () => ({ draftRepository })
 vi.mock('@/server/rosters/RosterProjectionService', () => ({
   RosterProjectionService: class {
     projectDraftInTx = vi.fn();
-    refreshWaiverAvailability = vi.fn();
   },
 }));
 

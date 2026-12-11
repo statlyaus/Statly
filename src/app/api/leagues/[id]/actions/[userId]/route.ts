@@ -22,7 +22,6 @@ import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { verifyLeagueMembership } from '@/lib/leagueMembership';
 import { resolveCanonicalPlayerIds } from '@/server/players/playerIdentityService';
 import { dropRosterPlayerInTransaction } from '@/server/rosters/rosterDrop';
-import { WaiverAvailabilityProjectionService } from '@/server/waivers/WaiverAvailabilityProjectionService';
 
 // GET /api/leagues/[id]/actions/[userId] - Get user's team actions
 export async function GET(
@@ -200,8 +199,6 @@ export async function POST(
       status: 'PENDING',
     };
 
-    await projectCommittedDrop({ actionId, leagueId, memberId: member.id, playerId });
-
     logger.info('Created team action', {
       leagueId,
       memberId: member.id,
@@ -314,34 +311,4 @@ async function validateDropPlayerAction(
   }
 
   return { valid: true };
-}
-
-/**
- * Runs after the drop and its waiver hold have committed. Projections are best effort: a failure
- * is logged and never changes or undoes the committed drop.
- */
-async function projectCommittedDrop(drop: {
-  actionId: string;
-  leagueId: string;
-  memberId: string;
-  playerId: string;
-}): Promise<void> {
-  try {
-    const { actionId, leagueId, memberId, playerId } = drop;
-
-    await new WaiverAvailabilityProjectionService().projectLeague({ leagueId });
-
-    logger.info('Processed drop player action into pending waiver hold', {
-      actionId,
-      leagueId,
-      memberId,
-      playerId,
-    });
-  } catch (error) {
-    logger.warn('Drop committed but its availability projection failed', {
-      actionId: drop.actionId,
-      leagueId: drop.leagueId,
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
 }

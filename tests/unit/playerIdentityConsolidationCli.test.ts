@@ -32,21 +32,17 @@ describe('player identity consolidation CLI safety', () => {
     expect(() => parsePlayerIdentityCliArgs(['--manifest', '--apply'])).toThrow(
       '--manifest requires a file path'
     );
-    expect(() => parsePlayerIdentityCliArgs(['--propose', '--project-waivers'])).toThrow(
+    expect(() => parsePlayerIdentityCliArgs(['--propose', '--apply'])).toThrow(
       '--propose cannot be combined'
+    );
+    expect(() => parsePlayerIdentityCliArgs(['--production', '--project-waivers'])).toThrow(
+      '--production requires a consolidation mode'
     );
     expect(parsePlayerIdentityCliArgs(['--manifest', 'manifest.json', '--apply'])).toEqual({
       apply: true,
-      projectWaivers: false,
       propose: false,
       production: false,
       manifestPath: 'manifest.json',
-    });
-    expect(parsePlayerIdentityCliArgs(['--production', '--project-waivers'])).toEqual({
-      apply: false,
-      projectWaivers: true,
-      propose: false,
-      production: true,
     });
   });
 

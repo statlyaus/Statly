@@ -7,11 +7,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
-vi.mock('@/server/waivers/WaiverAvailabilityProjectionService', () => ({
-  WaiverAvailabilityProjectionService: class {
-    projectLeague = vi.fn().mockResolvedValue({ owned: 0, available: 0 });
-  },
-}));
 
 const auth = vi.hoisted(() => ({ userId: '' }));
 vi.mock('@/lib/serverAuth', () => ({ getAuthenticatedUserId: vi.fn(async () => auth.userId) }));
@@ -56,9 +51,7 @@ const firestoreDoc = {
 };
 const firestore = { doc: () => firestoreDoc, collection: () => ({ doc: () => firestoreDoc }) };
 const waiverStore = new PrismaWaiverClaimStore(prisma, firestore as never);
-const waivers = new WaiverProcessingService(prisma, waiverStore, {
-  projectLeague: async () => ({ owned: 0, available: 0 }),
-} as never);
+const waivers = new WaiverProcessingService(prisma, waiverStore);
 
 const removeFixture = () =>
   deleteLeagueFixtures(prisma, {

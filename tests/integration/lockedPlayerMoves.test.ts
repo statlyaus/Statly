@@ -36,11 +36,6 @@ vi.mock('@/lib/serverAuth', () => ({ getAuthenticatedUserId: vi.fn(async () => a
 vi.mock('@/lib/leagueMembership', () => ({
   verifyLeagueMembership: vi.fn().mockResolvedValue({ isMember: true }),
 }));
-vi.mock('@/server/waivers/WaiverAvailabilityProjectionService', () => ({
-  WaiverAvailabilityProjectionService: vi.fn(function () {
-    return { projectLeague: vi.fn() };
-  }),
-}));
 
 import { POST } from '@/app/api/leagues/[id]/actions/[userId]/route';
 import { prisma } from '@/lib/prisma';

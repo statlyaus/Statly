@@ -14,11 +14,6 @@ vi.mock('@/server/draft/readModels/draftPlayerReadModel', async (importOriginal)
     byId: new Map([...stats.goalsByPlayerId].map(([id, goals]) => [id, { stats: { goals } }])),
   }),
 }));
-vi.mock('@/server/waivers/WaiverAvailabilityProjectionService', () => ({
-  WaiverAvailabilityProjectionService: class {
-    projectLeague = vi.fn().mockResolvedValue({ owned: 0, available: 0 });
-  },
-}));
 
 import type { LeagueBite } from '@prisma/client';
 

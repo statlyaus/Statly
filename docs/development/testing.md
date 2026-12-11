@@ -13,8 +13,8 @@ npm run check:changed -- <base>  # against another commit or branch
 It takes every file changed since the merge base (committed, staged, unstaged and untracked; deleted
 files excluded) and runs `prettier --check`, ESLint with the CI rules on changed JS/TS files,
 `npm run typecheck` once if application TypeScript changed, `npm run typecheck:tests` once if test
-TypeScript changed, and `vitest related --run` with the unit config. Files under `functions/` and
-`etl/` get Prettier only; their packages own their own checks. It prints a pass/FAIL/skip line per
+TypeScript changed, and `vitest related --run` with the unit config. Files under `etl/` get
+Prettier only; that package owns its own checks. It prints a pass/FAIL/skip line per
 step and exits non-zero if any step failed. A Prettier failure is fixed with
 `npx prettier --write <file>`. `npm run lint:changed -- <base-sha>` remains the narrower zero-warning
 ESLint ratchet on changed `src` files.
@@ -402,15 +402,13 @@ behaves differently from production; use local credential values instead. See th
 
 ## CI architecture
 
-The CI workflow has five explicit ownership boundaries:
+The CI workflow has four explicit ownership boundaries:
 
 - root jobs own documentation, root lint, application and test typechecks, the production build, and
   the `Unit tests`, `Integration tests`, and `Browser tests` jobs, each with its own disposable
   PostgreSQL and Redis services;
 - `Draft worker E2E` owns the isolated Chromium, Socket.IO, and BullMQ lifecycle against its own Redis
   service and disposable PostgreSQL database;
-- `Functions` owns its independent install, flat-ESLint config, typecheck, compiled smoke test, and
-  build; and
 - `ETL` owns its independent install, Node/R static validation, typecheck, deterministic compiled
   tests, build, and the offline fitzRoy RDS-decoder contract inside the pinned capture image; and
 - `AFL outcomes PostgreSQL` owns the isolated analytical Prisma schema, migrations, triggers, and
@@ -427,21 +425,15 @@ repeating the tiers that passed. Only the browser job installs Playwright browse
 run with `gh run rerun <run-id> --failed`, never a full re-run; see
 [Re-running CI](delivery.md#re-running-ci).
 
-The jobs remain explicit rather than using a workspace matrix: Functions and ETL have different
-runtime/setup requirements, so a shared abstraction would hide behavior without removing meaningful
-duplication. Every third-party action is pinned to a full commit SHA and workflow permissions default
+The jobs remain explicit rather than using a workspace matrix: each has different runtime and setup
+requirements, so a shared abstraction would hide behavior without removing meaningful duplication.
+Every third-party action is pinned to a full commit SHA and workflow permissions default
 to read-only; the gate requests no permissions.
 
-The independently deployable Functions and ETL packages have their own lockfiles and verification
-boundaries. Run their complete local gates under Node.js 22:
+The independently deployable ETL package has its own lockfile and verification boundary. Run its
+complete local gate under Node.js 22:
 
 ```sh
-npm --prefix functions ci
-npm --prefix functions run lint
-npm --prefix functions run typecheck
-npm --prefix functions test
-npm --prefix functions run build
-
 npm --prefix etl ci
 npm --prefix etl run lint
 npm --prefix etl run typecheck
@@ -449,9 +441,9 @@ npm --prefix etl test
 npm --prefix etl run build
 ```
 
-Root `npm run lint:ci` intentionally excludes `functions/**` and `etl/**`; the stable `Functions` and
-`ETL` CI jobs own those package-local lint boundaries. In CI, each nested package builds once and then
-runs `test:compiled` against that output. The public `npm test` command remains self-contained by
+Root `npm run lint:ci` intentionally excludes `etl/**`; the stable `ETL` CI job owns that
+package-local lint boundary. In CI, the nested package builds once and then runs `test:compiled`
+against that output. The public `npm test` command remains self-contained by
 building before it runs the same compiled tests.
 
 The nested tests load compiled artifacts but remain credential-free and network-free. ETL's nested

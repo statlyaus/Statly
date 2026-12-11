@@ -56,7 +56,7 @@ after 11):
 4. Outcomes boundary: `src/server/aflTradeIntelligence`, `prisma/afl-trade-outcomes`
 5. `src/lib`, `src/hooks`, `src/utils`, `src/services`, `src/types`, `src/data`
 6. `Scripts/`, root config files, `package.json` scripts
-7. `etl/`, `functions/`
+7. `etl/`
 8. `netlify/`, `.github/`, `Dockerfile`, `docker-compose.yml`, `infrastructure/`
 9. `tests/` and colocated tests
 10. `docs/`, `.agents/skills/`, `AGENTS.md`, `README.md`
@@ -103,7 +103,7 @@ Every finding gets exactly one:
 
 - **SAFE**: mechanical, provable by CI, one concern. Only these qualify: unused files under `src/`,
   unused exports in `src/`, unused root `package.json` dependencies, each with zero references.
-- **REVIEW**: everything else worth doing. Anything under `Scripts/`, `etl/`, `functions/`, `netlify/`,
+- **REVIEW**: everything else worth doing. Anything under `Scripts/`, `etl/`, `netlify/`,
   `prisma/`, `infrastructure/`, `.github/`, `docs/`, config files, `src/workers/`,
   `src/server/workers/`, or the outcomes
   boundary is never SAFE: its callers live in runbooks and VM checkouts you cannot see.

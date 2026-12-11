@@ -2,19 +2,16 @@ import 'server-only';
 
 import type { Prisma } from '@prisma/client';
 
-import { logger } from '@/lib/logger';
 import {
   describeLockedPlayers,
   findPlayersLockedForMove,
   removePlayersFromOpenLineups,
 } from '@/server/leagues/playerMoveLock';
-import { WaiverAvailabilityProjectionService } from '@/server/waivers/WaiverAvailabilityProjectionService';
 
 /**
  * One atomic exchange of players between two members of a league: a completed trade, or a
  * Bloodsucker bite. The caller owns the transaction and decides what the swap means; this module
- * owns the roster rows, the lineup cleanup, the pending trades the swap breaks, and the ownership
- * projection.
+ * owns the roster rows, the lineup cleanup and the pending trades the swap breaks.
  */
 
 type Transaction = Prisma.TransactionClient;
@@ -178,24 +175,4 @@ export async function invalidatePendingTradesForPlayers(
       },
     })),
   });
-}
-
-type OwnershipProjection = Pick<WaiverAvailabilityProjectionService, 'projectLeague'>;
-
-/**
- * Rewrites the Firestore `playerOwnerships` projection after a swap commits. Best effort: the swap
- * already stands in Postgres, so a projection failure is logged, never thrown.
- */
-export async function refreshOwnershipProjection(
-  leagueId: string,
-  projection?: OwnershipProjection
-): Promise<void> {
-  try {
-    await (projection ?? new WaiverAvailabilityProjectionService()).projectLeague({ leagueId });
-  } catch (error) {
-    logger.warn('Ownership projection refresh failed after a roster swap', {
-      leagueId,
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
 }

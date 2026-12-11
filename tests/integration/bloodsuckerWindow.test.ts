@@ -15,12 +15,6 @@ vi.mock('@/server/draft/readModels/draftPlayerReadModel', async (importOriginal)
     byId: new Map([...stats.goalsByPlayerId].map(([id, goals]) => [id, { stats: { goals } }])),
   }),
 }));
-// The Firestore ownership projection is not part of this rule.
-vi.mock('@/server/waivers/WaiverAvailabilityProjectionService', () => ({
-  WaiverAvailabilityProjectionService: class {
-    projectLeague = vi.fn().mockResolvedValue({ owned: 0, available: 0 });
-  },
-}));
 
 import { prisma } from '@/lib/prisma';
 import {

@@ -17,10 +17,8 @@ describe('team action drop lifecycle', () => {
     expect(source).toContain('dropRosterPlayerInTransaction(tx,');
     expect(dropHelper).toContain('tx.leagueRosterPlayer.deleteMany');
     expect(dropHelper).toContain('tx.teamAction.create');
-    expect(source).toContain('projectCommittedDrop(');
     expect(source).not.toContain("status: 'REJECTED'");
     expect(source).toContain("actionType !== 'DROP_PLAYER'");
     expect(source).toContain("status: 'PENDING'");
-    expect(source).toContain('WaiverAvailabilityProjectionService');
   });
 });

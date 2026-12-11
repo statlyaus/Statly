@@ -71,18 +71,6 @@ vi.mock('../../src/lib/logger', () => ({
   },
 }));
 
-vi.mock('@/server/waivers/WaiverAvailabilityProjectionService', () => ({
-  WaiverAvailabilityProjectionService: vi.fn(() => ({
-    projectLeague: vi.fn().mockResolvedValue({ owned: 0, available: 1 }),
-  })),
-}));
-
-vi.mock('../../src/server/waivers/WaiverAvailabilityProjectionService', () => ({
-  WaiverAvailabilityProjectionService: vi.fn(() => ({
-    projectLeague: vi.fn().mockResolvedValue({ owned: 0, available: 1 }),
-  })),
-}));
-
 describe('league roster free-agent add eligibility', () => {
   beforeEach(() => {
     vi.resetModules();

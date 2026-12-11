@@ -78,9 +78,12 @@ Deploy in this order, each against the production database:
 2. Draft room (Socket.IO) on Cloud Run, with production Redis.
 3. BullMQ workers on Cloud Run, one instance first.
 4. The stats import on Cloud Run, failing closed on Footywire through fitzRoy as it does today.
-5. Firebase functions, deployed so that `processWaivers` is deleted from the project. It processed
-   the Firestore copy of waivers and was removed from the code; a deploy that leaves it running keeps
-   a second, stale waiver run alive.
+5. Delete the old Firebase Cloud Functions from the project. The repository no longer has a
+   `functions/` codebase, so a deploy cannot remove them. Run
+   `firebase functions:delete processWaivers onTeamRosterUpdate onPlayerOwnershipWrite backfillOwnershipPercent`
+   against the production project. `processWaivers` ran a second, stale waiver run on the Firestore
+   copy of waivers; the other three kept Firestore `playerOwnerships` and `availablePlayers`
+   documents that nothing reads.
 
 ### Container images
 

@@ -8,7 +8,6 @@ import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import {
   assertRosterPlayersMovable,
-  refreshOwnershipProjection,
   RosterSwapError,
   swapRosterPlayers,
 } from '@/server/leagues/rosterSwap';
@@ -170,7 +169,6 @@ export async function executeLeagueTradeAction(
     { threadId, ...canonicalInput },
     async (tx) => executeActionInTransaction(tx, access, threadId, canonicalInput, now)
   );
-  if (result.status === 'COMPLETED') await refreshOwnershipProjection(leagueId);
   return result;
 }
 
@@ -259,7 +257,7 @@ export async function processDueLeagueTrades(now = new Date(), limit = 50): Prom
           );
         }
 
-        const completed = await prisma.$transaction(async (tx) => {
+        await prisma.$transaction(async (tx) => {
           await lockLeagueRowOrBusy(tx, candidate.leagueId, SCHEDULED_LEAGUE_LOCK.waitMs);
           const thread = await loadTradeForMutation(tx, candidate.id);
           if (!thread || thread.version !== candidate.version) return;
@@ -310,9 +308,9 @@ export async function processDueLeagueTrades(now = new Date(), limit = 50): Prom
               processed += 1;
               return;
             }
-            const result = await finalizeTrade(tx, thread, null, now);
+            await finalizeTrade(tx, thread, null, now);
             processed += 1;
-            return result.status === 'COMPLETED';
+            return;
           }
 
           // A commissioner review the commissioner has not decided is approved when it ends.
@@ -321,12 +319,10 @@ export async function processDueLeagueTrades(now = new Date(), limit = 50): Prom
             thread.reviewEndsAt &&
             thread.reviewEndsAt <= now
           ) {
-            const result = await finalizeTrade(tx, thread, null, now);
+            await finalizeTrade(tx, thread, null, now);
             processed += 1;
-            return result.status === 'COMPLETED';
           }
         }, SCHEDULED_LEAGUE_LOCK.transaction);
-        if (completed) await refreshOwnershipProjection(candidate.leagueId);
       } catch (error) {
         // A busy league (round scoring holds the row) is left for the next run.
         if (error instanceof TradeServiceError || error instanceof LeagueBusyError) continue;
@@ -416,7 +412,6 @@ async function moveStrandedAdminReviews(
         return false;
       }, SCHEDULED_LEAGUE_LOCK.transaction);
       if (completed !== null) moved += 1;
-      if (completed) await refreshOwnershipProjection(candidate.leagueId);
     } catch (error) {
       if (error instanceof TradeServiceError || error instanceof LeagueBusyError) continue;
       logger.error('Failed to move a stranded league trade review', {

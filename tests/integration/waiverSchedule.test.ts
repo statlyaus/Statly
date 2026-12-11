@@ -34,7 +34,7 @@ const firestoreDoc = {
 };
 const firestore = { doc: () => firestoreDoc, collection: () => ({ doc: () => firestoreDoc }) };
 const store = new PrismaWaiverClaimStore(prisma, firestore as never);
-const service = new WaiverProcessingService(prisma, store, { projectLeague: vi.fn() } as never);
+const service = new WaiverProcessingService(prisma, store);
 
 const removeFixture = () =>
   deleteLeagueFixtures(prisma, {

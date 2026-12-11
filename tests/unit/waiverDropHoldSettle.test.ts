@@ -19,13 +19,7 @@ describe('the waiver run settles drop holds that have ended', () => {
       loadWaiverSettings: vi.fn().mockResolvedValue({}),
       loadPendingClaims: vi.fn().mockResolvedValue([]),
     };
-    const service = new WaiverProcessingService(
-      db as never,
-      claimStore as never,
-      {
-        projectLeague: vi.fn().mockResolvedValue({}),
-      } as never
-    );
+    const service = new WaiverProcessingService(db as never, claimStore as never);
 
     await service.processLeague({ leagueId: 'league-1' });
 

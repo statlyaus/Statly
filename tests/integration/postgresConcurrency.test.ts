@@ -13,7 +13,6 @@ vi.mock('@/lib/logger', () => ({
 vi.mock('@/server/rosters/RosterProjectionService', () => ({
   RosterProjectionService: class {
     async projectDraftInTx(): Promise<void> {}
-    async refreshWaiverAvailability(): Promise<void> {}
   },
 }));
 vi.mock('@/server/leagues/membership', () => ({
@@ -297,8 +296,7 @@ describe('waiver processing under two runs', () => {
       data: { faabBudget: FAAB.faabBudget },
     });
     const claimStore = store();
-    const service = () =>
-      new WaiverProcessingService(prisma, claimStore, { projectLeague: vi.fn() } as never);
+    const service = () => new WaiverProcessingService(prisma, claimStore);
 
     // Both runs start together and the first holds the lease for its whole run, so the overlap does
     // not depend on timing and a few rounds suffice.
@@ -435,7 +433,6 @@ describe('waiver processing after a crash', () => {
       where: { leagueId: LEAGUE },
       data: { processingAt: new Date(Date.now() - 1000) },
     });
-    const projection = { projectLeague: vi.fn() } as never;
     const readState = async () => ({
       claim: await prisma.teamAction.findUniqueOrThrow({
         where: { id: claimId },
@@ -455,9 +452,9 @@ describe('waiver processing after a crash', () => {
     });
 
     await expect(
-      new WaiverProcessingService(crashOnFirstRosterCreate(), claimStore, projection).processLeague(
-        { leagueId: LEAGUE }
-      )
+      new WaiverProcessingService(crashOnFirstRosterCreate(), claimStore).processLeague({
+        leagueId: LEAGUE,
+      })
     ).rejects.toThrow('simulated crash after the debit');
 
     // Nothing of the claim committed: still pending, FAAB not debited, bid still reserved.
@@ -470,7 +467,7 @@ describe('waiver processing after a crash', () => {
       owners: [],
     });
 
-    const retry = await new WaiverProcessingService(prisma, claimStore, projection).processLeague({
+    const retry = await new WaiverProcessingService(prisma, claimStore).processLeague({
       leagueId: LEAGUE,
     });
 
@@ -491,7 +488,6 @@ describe('draft pick under two writers', () => {
   it('refuses a player drafted at another slot instead of failing the aborted transaction', async () => {
     const service = new DraftApplicationService({
       projectDraftInTx: vi.fn(),
-      refreshWaiverAvailability: vi.fn(),
     } as never);
     // A stale client submits a player who already holds a later slot: the insert violates
     // (draftId, playerId), which PostgreSQL answers by aborting the whole transaction.
@@ -517,7 +513,6 @@ describe('draft pick under two writers', () => {
   it('persists exactly one pick when the member on the clock submits twice at once', async () => {
     const service = new DraftApplicationService({
       projectDraftInTx: vi.fn(),
-      refreshWaiverAvailability: vi.fn(),
     } as never);
 
     for (let round = 0; round < ROUNDS; round += 1) {
