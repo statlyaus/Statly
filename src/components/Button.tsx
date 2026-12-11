@@ -86,7 +86,24 @@ function LinkButton({
   loading: boolean;
   children: ReactNode;
 }) {
-  const isDisabled = Boolean(props.disabled || loading);
+  const {
+    variant: _variant,
+    size: _size,
+    disabled,
+    loading: _loading,
+    loadingText: _loadingText,
+    leftIcon: _leftIcon,
+    rightIcon: _rightIcon,
+    fullWidth: _fullWidth,
+    className: _className,
+    children: _children,
+    href,
+    onClick,
+    tabIndex,
+    role,
+    ...rest
+  } = props;
+  const isDisabled = Boolean(disabled || loading);
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
     if (isDisabled) {
       event.preventDefault();
@@ -94,21 +111,18 @@ function LinkButton({
       return;
     }
 
-    props.onClick?.(event);
+    onClick?.(event);
   };
 
   return (
     <Link
-      href={props.href}
+      {...rest}
+      href={href}
       className={classes}
       aria-disabled={isDisabled}
       onClick={handleClick}
-      tabIndex={isDisabled ? -1 : props.tabIndex}
-      target={props.target}
-      rel={props.rel}
-      title={props.title}
-      id={props.id}
-      role="button"
+      tabIndex={isDisabled ? -1 : tabIndex}
+      role={role ?? 'button'}
     >
       {children}
     </Link>
@@ -126,20 +140,29 @@ function NativeButton({
   loading: boolean;
   children: ReactNode;
 }) {
-  const isDisabled = Boolean(props.disabled || loading);
+  const {
+    variant: _variant,
+    size: _size,
+    disabled,
+    loading: _loading,
+    loadingText: _loadingText,
+    leftIcon: _leftIcon,
+    rightIcon: _rightIcon,
+    fullWidth: _fullWidth,
+    className: _className,
+    children: _children,
+    type,
+    ...rest
+  } = props;
+  const isDisabled = Boolean(disabled || loading);
 
   return (
     <button
+      {...rest}
+      type={type ?? 'button'}
       className={classes}
       disabled={isDisabled}
       aria-disabled={isDisabled}
-      title={props.title}
-      id={props.id}
-      onClick={props.onClick}
-      type={props.type}
-      name={props.name}
-      value={props.value}
-      form={props.form}
     >
       {children}
     </button>

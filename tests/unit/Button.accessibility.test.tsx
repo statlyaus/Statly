@@ -129,4 +129,25 @@ describe('Button accessibility', () => {
     expect(button).toHaveClass('min-h-0', 'px-0');
     expect(button).not.toHaveClass('min-h-11', 'px-6');
   });
+
+  it('forwards native ARIA and data attributes on both button and link variants', () => {
+    render(
+      <>
+        <Button aria-label="Close panel" aria-expanded={true} data-testid="native-btn">
+          X
+        </Button>
+        <Button href="/leagues" aria-label="View leagues" data-testid="link-btn">
+          Leagues
+        </Button>
+      </>
+    );
+
+    const nativeBtn = screen.getByTestId('native-btn');
+    expect(nativeBtn).toHaveAttribute('aria-label', 'Close panel');
+    expect(nativeBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(nativeBtn).toHaveAttribute('type', 'button');
+
+    const linkBtn = screen.getByTestId('link-btn');
+    expect(linkBtn).toHaveAttribute('aria-label', 'View leagues');
+  });
 });

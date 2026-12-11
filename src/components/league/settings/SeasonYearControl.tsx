@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
-import { defaultLeagueSeasonYear, SEASON_CHANGE_LOCKED_MESSAGE } from '@/server/leagues/seasonYear';
+import { defaultLeagueSeasonYear, SEASON_CHANGE_LOCKED_MESSAGE } from '@/lib/leagues/seasonYear';
 
 const SELECT_CLASS =
   'h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar';

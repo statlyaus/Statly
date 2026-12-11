@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
-import { MIN_LEAGUE_TEAMS } from '@/server/leagues/leagueCapacity';
+import { MIN_LEAGUE_TEAMS } from '@/lib/leagues/leagueCapacity';
 import { copyText } from '@/lib/copyText';
 import { cn } from '@/lib/utils';
 import { StandingsLadderCompact } from '@/components/league/standings/StandingsLadderCompact';
