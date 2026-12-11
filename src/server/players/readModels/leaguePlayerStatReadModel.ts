@@ -1,3 +1,4 @@
+import { readPerGameValue, readPlayerSeasonStatAverage } from '@/lib/players/readPerGameValue';
 import { normalizeCategoryDirections } from '@/server/leagues/categoryDirections';
 import {
   FANTASY_CATEGORIES,
@@ -11,12 +12,9 @@ import {
   type LeaguePlayerStatLineDto,
 } from '@/types/leaguePlayerStats';
 import type { CategoryDirection } from '@/types/leagues';
-import type { Player, PlayerSeasonStatSource } from '@/types/players';
+import type { Player } from '@/types/players';
 
-const SOURCE_KEYS_BY_CATEGORY: Partial<Record<FantasyCategoryKey, readonly string[]>> = {
-  disposalEffPct: ['disposalEffPct', 'disposalEfficiency'],
-  timeOnGroundPct: ['timeOnGroundPct', 'togPct'],
-};
+export { readPerGameValue, readPlayerSeasonStatAverage };
 
 export interface LeaguePlayerStatReadModelOptions {
   categories: readonly FantasyCategoryKey[];
@@ -34,38 +32,6 @@ export interface LeaguePlayerStatTarget {
   name: string;
   club?: string | null;
   team?: string | null;
-}
-
-function sourceKeysFor(category: FantasyCategoryKey): readonly string[] {
-  return SOURCE_KEYS_BY_CATEGORY[category] ?? [category];
-}
-
-function readFiniteNumber(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null;
-}
-
-export function readPlayerSeasonStatAverage(
-  source: PlayerSeasonStatSource,
-  sourceKeys: readonly string[]
-): number | null {
-  for (const sourceKey of sourceKeys) {
-    const value = readFiniteNumber(source.stats[sourceKey]);
-    if (value === null) continue;
-
-    const basis = source.basisByStat[sourceKey];
-    if (basis === 'PER_GAME') return value;
-    if (basis === 'TOTAL' && source.games > 0) return value / source.games;
-  }
-
-  return null;
-}
-
-/** A category's per-game value, dividing season totals by games and reading per-game stats as-is. */
-export function readPerGameValue(
-  source: PlayerSeasonStatSource,
-  category: FantasyCategoryKey
-): number | null {
-  return readPlayerSeasonStatAverage(source, sourceKeysFor(category));
 }
 
 function getAvailableSeasons(players: readonly Player[]): number[] {

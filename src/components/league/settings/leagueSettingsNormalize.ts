@@ -1,0 +1,312 @@
+import type {
+  CategoryDirection,
+  League,
+  LeagueFixtureGenerationMode,
+  LeagueLineupSlotSettings,
+  LeagueScoringMode,
+} from '@/types/leagues';
+import type { FantasyCategoryKey } from '@/types/fantasyCategories';
+import {
+  DEFAULT_DRAFT_AUTO_PICK_RULES,
+  DEFAULT_DRAFT_POSITION_LIMITS,
+  POSITION_LIMIT_KEYS,
+  type DraftAutoPickRules,
+  type DraftPickOrderMode,
+  type DraftPositionLimits,
+  type PositionLimitKey,
+} from '@/lib/draftSettings';
+import { parseLeagueFormat } from '@/lib/leagueFormatOptions';
+import {
+  isRecord,
+  LEAGUE_CATEGORY_PRESET,
+  normalizeFantasyCategoryList,
+} from '../leagueTabPanelUtils';
+import type { LeagueFormatSettingsValue } from './ScoringSettingsPanel';
+
+export type LeagueSettingsDraftType = 'snake' | 'linear';
+export type LeagueSettingsWaiverRule = 'weekly' | 'rolling';
+
+export interface LeagueSettingsResponse {
+  league: {
+    id: string;
+    name: string;
+    code: string;
+    maxTeams: number;
+    locked: boolean;
+  };
+  scoring: {
+    scoringFormat: 'nine-category';
+    categories: FantasyCategoryKey[];
+    scoringMode: LeagueScoringMode;
+    fixtureGenerationMode: LeagueFixtureGenerationMode;
+    lineupSlots: LeagueLineupSlotSettings;
+    categoryDirections: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
+    scoringSettingsLockedAt: string | null;
+  };
+  // League format (Bloodsucker, epic #1275); locks with the draft structure.
+  format: LeagueFormatSettingsValue;
+  // Why scoring or draft structure can no longer change; null while it is still editable.
+  locks: {
+    scoring: string | null;
+    draftStructure: string | null;
+  };
+  roster: {
+    rosterSize: number;
+    benchSize: number;
+    positionLimits: DraftPositionLimits;
+  };
+  draft: {
+    draftDate: string;
+    draftType: LeagueSettingsDraftType;
+    timePerPick: number;
+    pickOrder: DraftPickOrderMode;
+    timeZone: string;
+    autoPickRules: DraftAutoPickRules;
+  };
+  waiver: {
+    waiverRule: LeagueSettingsWaiverRule;
+    // FAAB budget per member; null means the league uses waiver priority order.
+    faabBudget: number | null;
+  };
+}
+
+export type LeagueSettingsMessage = {
+  type: 'success' | 'error';
+  text: string;
+};
+
+export const POSITION_LIMIT_LABELS: Record<PositionLimitKey, string> = {
+  DEF: 'Defenders',
+  MID: 'Midfielders',
+  RUC: 'Rucks',
+  FWD: 'Forwards',
+  BENCH: 'Bench',
+};
+
+const DEFAULT_LINEUP_SLOTS: LeagueLineupSlotSettings = {
+  FWD: 5,
+  DEF: 5,
+  MID: 5,
+  RUC: 1,
+  UTIL: 3,
+};
+
+function asString(value: unknown, fallback: string): string {
+  return typeof value === 'string' && value.trim() ? value : fallback;
+}
+
+function asNumber(value: unknown, fallback: number): number {
+  const parsed = typeof value === 'number' ? value : Number.parseInt(String(value), 10);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function asDraftType(value: unknown, fallback: LeagueSettingsDraftType): LeagueSettingsDraftType {
+  return String(value ?? fallback).toLowerCase() === 'linear' ? 'linear' : 'snake';
+}
+
+function asPickOrder(value: unknown, fallback: DraftPickOrderMode): DraftPickOrderMode {
+  return String(value ?? fallback).toLowerCase() === 'manual' ? 'manual' : 'random';
+}
+
+function asWaiverRule(
+  value: unknown,
+  fallback: LeagueSettingsWaiverRule
+): LeagueSettingsWaiverRule {
+  return String(value ?? fallback).toLowerCase() === 'rolling' ? 'rolling' : 'weekly';
+}
+
+function normalizeLineupSlotSettings(value: unknown): LeagueLineupSlotSettings {
+  const source = isRecord(value) ? value : {};
+  return {
+    FWD: asNumber(source.FWD, DEFAULT_LINEUP_SLOTS.FWD),
+    DEF: asNumber(source.DEF, DEFAULT_LINEUP_SLOTS.DEF),
+    MID: asNumber(source.MID, DEFAULT_LINEUP_SLOTS.MID),
+    RUC: asNumber(source.RUC, DEFAULT_LINEUP_SLOTS.RUC),
+    UTIL: asNumber(source.UTIL, DEFAULT_LINEUP_SLOTS.UTIL),
+  };
+}
+
+function normalizeCategoryDirectionSettings(
+  categories: readonly FantasyCategoryKey[],
+  value: unknown
+): Partial<Record<FantasyCategoryKey, CategoryDirection>> {
+  const source = isRecord(value) ? value : {};
+  return Object.fromEntries(
+    categories.map((category) => [
+      category,
+      source[category] === 'LOW_WINS' ? 'LOW_WINS' : 'HIGH_WINS',
+    ])
+  ) as Partial<Record<FantasyCategoryKey, CategoryDirection>>;
+}
+
+function normalizePositionLimits(value: unknown): DraftPositionLimits {
+  const source = isRecord(value) ? value : {};
+  return POSITION_LIMIT_KEYS.reduce<DraftPositionLimits>((limits, key) => {
+    const parsed = asNumber(source[key], DEFAULT_DRAFT_POSITION_LIMITS[key]);
+    limits[key] = Math.max(0, Math.min(parsed, key === 'BENCH' ? 20 : 30));
+    return limits;
+  }, {} as DraftPositionLimits);
+}
+
+function normalizeAutoPickRules(value: unknown): DraftAutoPickRules {
+  const source = isRecord(value) ? value : {};
+  const strategy = String(source.strategy ?? DEFAULT_DRAFT_AUTO_PICK_RULES.strategy).toLowerCase();
+
+  return {
+    enabled: source.enabled !== false,
+    strategy:
+      strategy === 'best-available' || strategy === 'fill-positions'
+        ? strategy
+        : DEFAULT_DRAFT_AUTO_PICK_RULES.strategy,
+  };
+}
+
+export function createFallbackLeagueSettings(league: League): LeagueSettingsResponse {
+  const draftDate =
+    league.draftDate ?? new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
+
+  return {
+    league: {
+      id: league.id,
+      name: league.name,
+      code: league.code,
+      maxTeams: league.maxTeams,
+      locked: false,
+    },
+    scoring: {
+      scoringFormat: 'nine-category',
+      categories: league.categories?.length ? league.categories : [...LEAGUE_CATEGORY_PRESET],
+      scoringMode: league.scoringMode ?? 'H2H_EACH_CATEGORY',
+      fixtureGenerationMode: league.fixtureGenerationMode ?? 'AUTOMATIC',
+      lineupSlots: league.lineupSlots ?? DEFAULT_LINEUP_SLOTS,
+      categoryDirections: normalizeCategoryDirectionSettings(
+        league.categories?.length ? league.categories : LEAGUE_CATEGORY_PRESET,
+        league.categoryDirections
+      ),
+      scoringSettingsLockedAt: league.scoringSettingsLockedAt ?? null,
+    },
+    locks: { scoring: null, draftStructure: null },
+    format: {
+      leagueFormat: league.leagueFormat ?? 'STANDARD',
+      bloodsuckerMemberId: null,
+      candidates: [],
+    },
+    roster: {
+      rosterSize: 18,
+      benchSize: DEFAULT_DRAFT_POSITION_LIMITS.BENCH,
+      positionLimits: { ...DEFAULT_DRAFT_POSITION_LIMITS },
+    },
+    draft: {
+      draftDate,
+      draftType: league.draftType ?? 'snake',
+      timePerPick: 120,
+      pickOrder: league.pickOrder ?? 'random',
+      timeZone: 'Australia/Melbourne',
+      autoPickRules: { ...DEFAULT_DRAFT_AUTO_PICK_RULES },
+    },
+    waiver: {
+      waiverRule: league.waiverRule ?? 'weekly',
+      faabBudget: null,
+    },
+  };
+}
+
+function normalizeLeagueFormatSettings(
+  value: unknown,
+  fallback: LeagueFormatSettingsValue
+): LeagueFormatSettingsValue {
+  const source = isRecord(value) ? value : {};
+  return {
+    leagueFormat: parseLeagueFormat(source.leagueFormat, fallback.leagueFormat),
+    bloodsuckerMemberId:
+      typeof source.bloodsuckerMemberId === 'string' ? source.bloodsuckerMemberId : null,
+    candidates: Array.isArray(source.candidates)
+      ? source.candidates.filter(
+          (candidate): candidate is LeagueFormatSettingsValue['candidates'][number] =>
+            isRecord(candidate) &&
+            typeof candidate.memberId === 'string' &&
+            typeof candidate.teamName === 'string'
+        )
+      : [],
+  };
+}
+
+export function normalizeLeagueSettingsPayload(
+  value: unknown,
+  league: League
+): LeagueSettingsResponse {
+  const fallback = createFallbackLeagueSettings(league);
+  const source = isRecord(value) ? value : {};
+  const leagueSource = isRecord(source.league) ? source.league : {};
+  const rosterSource = isRecord(source.roster) ? source.roster : {};
+  const scoringSource = isRecord(source.scoring) ? source.scoring : {};
+  const draftSource = isRecord(source.draft) ? source.draft : {};
+  const waiverSource = isRecord(source.waiver) ? source.waiver : {};
+  const locksSource = isRecord(source.locks) ? source.locks : {};
+
+  return {
+    league: {
+      id: league.id,
+      name: asString(leagueSource.name, fallback.league.name),
+      code: asString(leagueSource.code, fallback.league.code),
+      maxTeams: asNumber(leagueSource.maxTeams, fallback.league.maxTeams),
+      locked: Boolean(leagueSource.locked ?? fallback.league.locked),
+    },
+    scoring: {
+      scoringFormat: 'nine-category',
+      categories: normalizeFantasyCategoryList(
+        scoringSource.categories,
+        fallback.scoring.categories
+      ),
+      scoringMode:
+        scoringSource.scoringMode === 'H2H_MOST_CATEGORIES'
+          ? 'H2H_MOST_CATEGORIES'
+          : fallback.scoring.scoringMode,
+      fixtureGenerationMode:
+        scoringSource.fixtureGenerationMode === 'MANUAL' ? 'MANUAL' : 'AUTOMATIC',
+      lineupSlots: normalizeLineupSlotSettings(scoringSource.lineupSlots),
+      categoryDirections: normalizeCategoryDirectionSettings(
+        normalizeFantasyCategoryList(scoringSource.categories, fallback.scoring.categories),
+        scoringSource.categoryDirections
+      ),
+      scoringSettingsLockedAt:
+        typeof scoringSource.scoringSettingsLockedAt === 'string'
+          ? scoringSource.scoringSettingsLockedAt
+          : null,
+    },
+    format: normalizeLeagueFormatSettings(source.format, fallback.format),
+    locks: {
+      scoring: typeof locksSource.scoring === 'string' ? locksSource.scoring : null,
+      draftStructure:
+        typeof locksSource.draftStructure === 'string' ? locksSource.draftStructure : null,
+    },
+    roster: {
+      rosterSize: asNumber(rosterSource.rosterSize, fallback.roster.rosterSize),
+      benchSize: asNumber(rosterSource.benchSize, fallback.roster.benchSize),
+      positionLimits: normalizePositionLimits(rosterSource.positionLimits),
+    },
+    draft: {
+      draftDate: asString(draftSource.draftDate, fallback.draft.draftDate),
+      draftType: asDraftType(draftSource.draftType, fallback.draft.draftType),
+      timePerPick: asNumber(draftSource.timePerPick, fallback.draft.timePerPick),
+      pickOrder: asPickOrder(draftSource.pickOrder, fallback.draft.pickOrder),
+      timeZone: asString(draftSource.timeZone, fallback.draft.timeZone),
+      autoPickRules: normalizeAutoPickRules(draftSource.autoPickRules),
+    },
+    waiver: {
+      waiverRule: asWaiverRule(waiverSource.waiverRule, fallback.waiver.waiverRule),
+      faabBudget: typeof waiverSource.faabBudget === 'number' ? waiverSource.faabBudget : null,
+    },
+  };
+}
+
+export function toDateTimeLocalValue(value: string): string {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return '';
+  return parsed.toISOString().slice(0, 16);
+}
+
+export function fromDateTimeLocalValue(value: string): string {
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString();
+}

@@ -13,7 +13,7 @@ describe('league matchups UI architecture', () => {
     const matchupsPanel = readRepoFile('src/components/league/matchups/LeagueMatchupsPanel.tsx');
     const lineupPanel = readRepoFile('src/components/league/myteam/LeagueMyTeamPanel.tsx');
     const standingsPanel = readRepoFile('src/components/league/matchups/LeagueStandingsPanel.tsx');
-    const settingsPanels = readRepoFile('src/components/league/LeagueSettingsPanels.tsx');
+    const settingsPanels = readRepoFile('src/components/league/settings/LeagueSettingsPanel.tsx');
     const scoringSettings = readRepoFile('src/components/league/settings/ScoringSettingsPanel.tsx');
 
     expect(leagueTabs).toContain("'matchups'");

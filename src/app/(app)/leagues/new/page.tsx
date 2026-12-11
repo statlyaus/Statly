@@ -28,7 +28,7 @@ import {
 } from '@/lib/leagueFormatOptions';
 import { getBrowserTimeZone, isValidTimeZone } from '@/lib/timezone';
 import { cn } from '@/lib/utils';
-import { normalizeCreateLeagueResponse } from '@/server/leagues/createLeagueContract';
+import { normalizeCreateLeagueResponse } from '@/lib/leagues/createLeagueResponse';
 import { REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
 import { LEAGUE_CONSTRAINTS, type LeagueFormat } from '@/types/leagues';
 
