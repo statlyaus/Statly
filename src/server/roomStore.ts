@@ -20,9 +20,12 @@ export interface AddParticipantResult {
   count: number;
 }
 
+const DEFAULT_MAX_PARTICIPANTS = 64;
+const DEFAULT_PARTICIPANT_STALE_MS = 15 * 60 * 1000;
+
 const MEM_STORE = {
   rooms: new Map<string, DraftRoomState>(),
-  participants: new Map<string, Set<string>>(),
+  participants: new Map<string, Map<string, number>>(), // draftId -> participantId -> lastSeenMs
   participantData: new Map<string, Map<string, string>>(), // draftId -> participantId -> JSON payload
   readyMaps: new Map<string, Record<string, boolean>>(), // draftId -> memberId -> ready state
 };
@@ -34,7 +37,7 @@ function makeDefaults(draftId: string): DraftRoomState {
     timeRemaining: 120,
     lastActivity: new Date().toISOString(),
     status: 'waiting',
-    maxParticipants: 12,
+    maxParticipants: DEFAULT_MAX_PARTICIPANTS,
     timePerPick: 120,
   };
 }
@@ -60,6 +63,25 @@ export class DraftRoomStore {
     const hours = Number(process.env.DRAFT_ROOM_TTL_HOURS || 24);
     const validHours = Math.min(168, Math.max(1, Math.floor(hours))); // Cap at 1 week
     return validHours * 60 * 60; // seconds
+  }
+
+  private getParticipantStaleMs(): number {
+    const raw = Number(process.env.DRAFT_ROOM_PARTICIPANT_STALE_MS || DEFAULT_PARTICIPANT_STALE_MS);
+    if (!Number.isFinite(raw)) return DEFAULT_PARTICIPANT_STALE_MS;
+    return Math.min(24 * 60 * 60 * 1000, Math.max(30_000, Math.floor(raw)));
+  }
+
+  private pruneInMemoryParticipants(draftId: string, now: number): Map<string, number> {
+    const map = MEM_STORE.participants.get(draftId) || new Map<string, number>();
+    const cutoff = now - this.getParticipantStaleMs();
+    const dataMap = MEM_STORE.participantData.get(draftId);
+    for (const [id, lastSeen] of map.entries()) {
+      if (lastSeen < cutoff) {
+        map.delete(id);
+        dataMap?.delete(id);
+      }
+    }
+    return map;
   }
 
   private partDataKey(draftId: string) {
@@ -124,25 +146,55 @@ export class DraftRoomStore {
   }
 
   async addParticipant(draftId: string, participantId: string): Promise<number> {
+    const now = Date.now();
+    const cutoff = now - this.getParticipantStaleMs();
     const client = redisClient.getClient();
     if (client) {
-      await client.sadd(participantsKey(draftId), participantId);
-      // optional: store participant metadata stub
-      await client.hset(
+      const payload = JSON.stringify({
+        participantId,
+        joinedAt: new Date(now).toISOString(),
+      });
+      const count = await client.eval(
+        `
+local participantsKey = KEYS[1]
+local participantDataKey = KEYS[2]
+local participantId = ARGV[1]
+local now = tonumber(ARGV[2])
+local cutoff = tonumber(ARGV[3])
+local ttlSeconds = tonumber(ARGV[4])
+local payload = ARGV[5]
+
+if redis.call('TYPE', participantsKey).ok == 'set' then
+  redis.call('DEL', participantsKey)
+end
+
+local stale = redis.call('ZRANGEBYSCORE', participantsKey, '-inf', cutoff)
+if #stale > 0 then
+  redis.call('ZREMRANGEBYSCORE', participantsKey, '-inf', cutoff)
+  redis.call('HDEL', participantDataKey, unpack(stale))
+end
+
+redis.call('ZADD', participantsKey, now, participantId)
+redis.call('HSET', participantDataKey, participantId, payload)
+redis.call('EXPIRE', participantsKey, ttlSeconds)
+redis.call('EXPIRE', participantDataKey, ttlSeconds)
+return redis.call('ZCARD', participantsKey)
+        `,
+        2,
+        participantsKey(draftId),
         this.partDataKey(draftId),
         participantId,
-        JSON.stringify({
-          participantId,
-          joinedAt: new Date().toISOString(),
-        })
+        String(now),
+        String(cutoff),
+        String(this.getTTL()),
+        payload
       );
-      const count = await client.scard(participantsKey(draftId));
-      return count;
+      return Number(count) || 0;
     }
-    const set = MEM_STORE.participants.get(draftId) || new Set<string>();
-    set.add(participantId);
-    MEM_STORE.participants.set(draftId, set);
-    return set.size;
+    const map = this.pruneInMemoryParticipants(draftId, now);
+    map.set(participantId, now);
+    MEM_STORE.participants.set(draftId, map);
+    return map.size;
   }
 
   async addParticipantIfUnderLimit(
@@ -157,9 +209,11 @@ export class DraftRoomStore {
       return { accepted: false, count: await this.getParticipantCount(draftId) };
     }
 
+    const now = Date.now();
+    const cutoff = now - this.getParticipantStaleMs();
     const payload = JSON.stringify({
       participantId,
-      joinedAt: new Date().toISOString(),
+      joinedAt: new Date(now).toISOString(),
     });
 
     if (client) {
@@ -171,20 +225,33 @@ local participantId = ARGV[1]
 local maxParticipants = tonumber(ARGV[2])
 local ttlSeconds = tonumber(ARGV[3])
 local payload = ARGV[4]
+local now = tonumber(ARGV[5])
+local cutoff = tonumber(ARGV[6])
 
-if redis.call('SISMEMBER', participantsKey, participantId) == 1 then
+if redis.call('TYPE', participantsKey).ok == 'set' then
+  redis.call('DEL', participantsKey)
+end
+
+local stale = redis.call('ZRANGEBYSCORE', participantsKey, '-inf', cutoff)
+if #stale > 0 then
+  redis.call('ZREMRANGEBYSCORE', participantsKey, '-inf', cutoff)
+  redis.call('HDEL', participantDataKey, unpack(stale))
+end
+
+if redis.call('ZSCORE', participantsKey, participantId) then
+  redis.call('ZADD', participantsKey, now, participantId)
   redis.call('HSET', participantDataKey, participantId, payload)
   redis.call('EXPIRE', participantsKey, ttlSeconds)
   redis.call('EXPIRE', participantDataKey, ttlSeconds)
-  return {1, redis.call('SCARD', participantsKey)}
+  return {1, redis.call('ZCARD', participantsKey)}
 end
 
-local participantCount = redis.call('SCARD', participantsKey)
+local participantCount = redis.call('ZCARD', participantsKey)
 if participantCount >= maxParticipants then
   return {0, participantCount}
 end
 
-redis.call('SADD', participantsKey, participantId)
+redis.call('ZADD', participantsKey, now, participantId)
 redis.call('HSET', participantDataKey, participantId, payload)
 redis.call('EXPIRE', participantsKey, ttlSeconds)
 redis.call('EXPIRE', participantDataKey, ttlSeconds)
@@ -197,7 +264,9 @@ return {1, participantCount + 1}
         participantId,
         String(limit),
         String(this.getTTL()),
-        payload
+        payload,
+        String(now),
+        String(cutoff)
       );
       const [accepted, count] = Array.isArray(result) ? result : [0, 0];
 
@@ -207,41 +276,68 @@ return {1, participantCount + 1}
       };
     }
 
-    const set = MEM_STORE.participants.get(draftId) || new Set<string>();
+    const map = this.pruneInMemoryParticipants(draftId, now);
     const draftMap = MEM_STORE.participantData.get(draftId) || new Map<string, string>();
 
-    if (set.has(participantId)) {
+    if (map.has(participantId)) {
+      map.set(participantId, now);
       draftMap.set(participantId, payload);
-      MEM_STORE.participants.set(draftId, set);
+      MEM_STORE.participants.set(draftId, map);
       MEM_STORE.participantData.set(draftId, draftMap);
-      return { accepted: true, count: set.size };
+      return { accepted: true, count: map.size };
     }
 
-    if (set.size >= limit) {
-      return { accepted: false, count: set.size };
+    if (map.size >= limit) {
+      return { accepted: false, count: map.size };
     }
 
-    set.add(participantId);
+    map.set(participantId, now);
     draftMap.set(participantId, payload);
-    MEM_STORE.participants.set(draftId, set);
+    MEM_STORE.participants.set(draftId, map);
     MEM_STORE.participantData.set(draftId, draftMap);
 
-    return { accepted: true, count: set.size };
+    return { accepted: true, count: map.size };
   }
 
   async removeParticipant(draftId: string, participantId: string): Promise<number> {
     const client = redisClient.getClient();
     if (client) {
-      await client.srem(participantsKey(draftId), participantId);
-      await client.hdel(this.partDataKey(draftId), participantId);
-      const count = await client.scard(participantsKey(draftId));
-      return count;
+      const count = await client.eval(
+        `
+local participantsKey = KEYS[1]
+local participantDataKey = KEYS[2]
+local participantId = ARGV[1]
+local cutoff = tonumber(ARGV[2])
+
+if redis.call('TYPE', participantsKey).ok == 'set' then
+  redis.call('SREM', participantsKey, participantId)
+  redis.call('HDEL', participantDataKey, participantId)
+  return redis.call('SCARD', participantsKey)
+end
+
+local stale = redis.call('ZRANGEBYSCORE', participantsKey, '-inf', cutoff)
+if #stale > 0 then
+  redis.call('ZREMRANGEBYSCORE', participantsKey, '-inf', cutoff)
+  redis.call('HDEL', participantDataKey, unpack(stale))
+end
+
+redis.call('ZREM', participantsKey, participantId)
+redis.call('HDEL', participantDataKey, participantId)
+return redis.call('ZCARD', participantsKey)
+        `,
+        2,
+        participantsKey(draftId),
+        this.partDataKey(draftId),
+        participantId,
+        String(Date.now() - this.getParticipantStaleMs())
+      );
+      return Number(count) || 0;
     }
-    const set = MEM_STORE.participants.get(draftId) || new Set<string>();
-    set.delete(participantId);
-    MEM_STORE.participants.set(draftId, set);
+    const map = this.pruneInMemoryParticipants(draftId, Date.now());
+    map.delete(participantId);
+    MEM_STORE.participants.set(draftId, map);
     MEM_STORE.participantData.get(draftId)?.delete(participantId);
-    return set.size;
+    return map.size;
   }
 
   async setParticipantData(
@@ -293,16 +389,54 @@ return {1, participantCount + 1}
   async getParticipantCount(draftId: string): Promise<number> {
     const client = redisClient.getClient();
     if (client) {
-      return client.scard(participantsKey(draftId));
+      const count = await client.eval(
+        `
+local participantsKey = KEYS[1]
+local participantDataKey = KEYS[2]
+local cutoff = tonumber(ARGV[1])
+
+if redis.call('TYPE', participantsKey).ok == 'set' then
+  return redis.call('SCARD', participantsKey)
+end
+
+local stale = redis.call('ZRANGEBYSCORE', participantsKey, '-inf', cutoff)
+if #stale > 0 then
+  redis.call('ZREMRANGEBYSCORE', participantsKey, '-inf', cutoff)
+  redis.call('HDEL', participantDataKey, unpack(stale))
+end
+
+return redis.call('ZCARD', participantsKey)
+        `,
+        2,
+        participantsKey(draftId),
+        this.partDataKey(draftId),
+        String(Date.now() - this.getParticipantStaleMs())
+      );
+      return Number(count) || 0;
     }
-    const set = MEM_STORE.participants.get(draftId);
-    return set?.size || 0;
+    const map = this.pruneInMemoryParticipants(draftId, Date.now());
+    return map.size;
   }
 
   async getRoomsCount(): Promise<number> {
     const client = redisClient.getClient();
     if (client) {
-      return client.scard(roomsSetKey());
+      const ids = await client.smembers(roomsSetKey());
+      if (ids.length === 0) return 0;
+      const values = await client.mget(...ids.map((id) => roomKey(id)));
+      const expired: string[] = [];
+      let activeCount = 0;
+      for (let i = 0; i < ids.length; i += 1) {
+        if (values[i] !== null && values[i] !== undefined) {
+          activeCount += 1;
+        } else {
+          expired.push(ids[i]!);
+        }
+      }
+      if (expired.length > 0) {
+        await client.srem(roomsSetKey(), ...expired);
+      }
+      return activeCount;
     }
     return MEM_STORE.rooms.size;
   }

@@ -65,9 +65,10 @@ describe('draft command routes', () => {
     const pickCommand = read('src/server/draft/api/handlePickCommand.ts');
     const autoPickRoute = read('src/app/api/drafts/[id]/auto-pick/route.ts');
 
-    expect(pickCommand).toContain('void draftRealtimePublisher.publishCommandResult(result)');
+    expect(pickCommand).toContain('after(publish)');
+    expect(pickCommand).toContain("scheduleDraftPublish(requestContext.draftId, 'pick', result)");
     expect(pickCommand).not.toContain('await draftRealtimePublisher.publishCommandResult(result)');
-    expect(autoPickRoute).toContain('void draftRealtimePublisher.publishCommandResult(result)');
+    expect(autoPickRoute).toContain("scheduleDraftPublish(draftId, 'auto-pick', result)");
     expect(autoPickRoute).not.toContain(
       'await draftRealtimePublisher.publishCommandResult(result)'
     );
