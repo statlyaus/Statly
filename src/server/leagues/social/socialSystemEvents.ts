@@ -72,39 +72,72 @@ export async function publishLeagueSystemMessage({
       },
       update: { seasonId, requestHash },
     });
-    const record = await tx.socialMessage.create({
-      data: {
-        leagueId,
-        seasonId,
-        type: 'SYSTEM',
-        content: normalizedContent,
-        relatedEntityType: eventType,
-        relatedEntityId,
-        ...(context ? { contextJson: context } : {}),
-      },
-      include: socialMessageInclude,
-    });
-    const message = toSocialMessage(record, '');
-    await tx.socialOutboxEvent.create({
-      data: {
-        leagueId,
-        seasonId,
-        channel: 'ACTIVITY',
-        actorUserId: null,
-        eventType: 'social:activity',
-        aggregateType: 'activity',
-        aggregateId: record.id,
-        payloadJson: message,
-      },
+    const message = await writeLeagueSystemMessage(tx, {
+      leagueId,
+      seasonId,
+      eventType,
+      relatedEntityId,
+      content: normalizedContent,
+      context,
     });
     await tx.socialCommand.update({
       where: { id: command.id },
       data: {
         resultType: 'message',
-        resultId: record.id,
+        resultId: message.id,
         responseJson: message,
       },
     });
     return message;
   });
+}
+
+/**
+ * Writes a system message and its Activity outbox event inside the caller's transaction, so the caller
+ * can commit its own record with the post or not at all. Content must already be trimmed and valid.
+ */
+export async function writeLeagueSystemMessage(
+  tx: Prisma.TransactionClient,
+  {
+    leagueId,
+    seasonId,
+    eventType,
+    relatedEntityId,
+    content,
+    context,
+  }: {
+    leagueId: string;
+    seasonId: string;
+    eventType: string;
+    relatedEntityId: string;
+    content: string;
+    context?: Record<string, Prisma.InputJsonValue>;
+  }
+): Promise<SocialMessage> {
+  const record = await tx.socialMessage.create({
+    data: {
+      leagueId,
+      seasonId,
+      type: 'SYSTEM',
+      content,
+      relatedEntityType: eventType,
+      relatedEntityId,
+      ...(context ? { contextJson: context } : {}),
+    },
+    include: socialMessageInclude,
+  });
+  const message = toSocialMessage(record, '');
+  await tx.socialOutboxEvent.create({
+    data: {
+      leagueId,
+      seasonId,
+      channel: 'ACTIVITY',
+      actorUserId: null,
+      eventType: 'social:activity',
+      aggregateType: 'activity',
+      aggregateId: record.id,
+      payloadJson: message,
+    },
+  });
+  return message;
 }

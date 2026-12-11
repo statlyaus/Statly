@@ -8,7 +8,6 @@ import { adminDb } from '@/lib/firebaseAdmin';
 import { getLeagueMembershipAccess } from '@/server/leagues/membership';
 
 const scheduleDraftStart = vi.fn();
-const createDraftReminders = vi.fn();
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
@@ -35,10 +34,6 @@ vi.mock('@/lib/leagueMembership', () => ({
 
 vi.mock('@/server/queue/draftQueue', () => ({
   scheduleDraftStart,
-}));
-
-vi.mock('@/lib/reminders', () => ({
-  createDraftReminders,
 }));
 
 beforeEach(() => {
@@ -176,7 +171,6 @@ describe('draft create authorization architecture', () => {
     });
     expect(json).not.toHaveBeenCalled();
     expect(scheduleDraftStart).not.toHaveBeenCalled();
-    expect(createDraftReminders).not.toHaveBeenCalled();
   });
 
   it('returns 400 before draft side effects when leagueId is missing', async () => {
@@ -198,7 +192,6 @@ describe('draft create authorization architecture', () => {
       error: 'League draft creation requires a leagueId',
     });
     expect(scheduleDraftStart).not.toHaveBeenCalled();
-    expect(createDraftReminders).not.toHaveBeenCalled();
   });
 
   it('returns 403 before draft side effects when the user cannot manage the league', async () => {
@@ -228,6 +221,5 @@ describe('draft create authorization architecture', () => {
       error: 'Commissioner access required',
     });
     expect(scheduleDraftStart).not.toHaveBeenCalled();
-    expect(createDraftReminders).not.toHaveBeenCalled();
   });
 });
