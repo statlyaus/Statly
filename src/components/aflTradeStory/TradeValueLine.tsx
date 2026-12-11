@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -53,8 +54,12 @@ function LineKey({ series }: { series: ValueLineSeries }) {
  * and follows the pointer or the arrow keys; it rests on the latest checkpoint. Every value is also
  * in the table below the chart.
  */
-export function TradeValueLine({ story }: { story: AflTradeStory }) {
-  const nets = story.nets.tradeAlone;
+export function TradeValueLine(
+  props:
+    | { story: AflTradeStory; nets?: never }
+    | { nets: AflTradeStory['nets']['tradeAlone']; story?: never }
+) {
+  const nets = props.nets ?? props.story.nets.tradeAlone;
   const latest = (nets[0]?.line.length ?? 1) - 1;
   const frame = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(DEFAULT_WIDTH);
@@ -79,9 +84,12 @@ export function TradeValueLine({ story }: { story: AflTradeStory }) {
     return () => observer.disconnect();
   }, []);
 
-  const chart = valueLineChart(nets, width);
+  const chart = useMemo(() => valueLineChart(nets, width), [nets, width]);
   const { plot, xs } = chart;
-  const anyPending = nets.some(({ line }) => line.some(({ pendingCount }) => pendingCount > 0));
+  const anyPending = useMemo(
+    () => nets.some(({ line }) => line.some(({ pendingCount }) => pendingCount > 0)),
+    [nets]
+  );
   const readout = (at: number) =>
     `${checkpointName(chart.checkpoints[at]!)}: ${nets
       .map((net) => `${net.clubName} ${netText(net.line[at]!)}`)

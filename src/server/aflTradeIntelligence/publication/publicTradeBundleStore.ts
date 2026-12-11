@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 
@@ -18,10 +18,11 @@ const STORE_NAME = 'afl-trade-story-bundles';
 const BUNDLE_ID = /^trade-story-bundle:([a-f0-9]{64})$/u;
 const MAXIMUM_BUNDLE_BYTES = 96 * 1024 * 1024;
 
-/** The two blob operations the store needs; the Netlify store in production, a map in tests. */
+/** The blob operations the store needs; the Netlify store in production, a map in tests. */
 export interface TradeStoryBundleBlobs {
   get(key: string): Promise<string | null>;
   set(key: string, value: string): Promise<void>;
+  has?(key: string): Promise<boolean>;
 }
 
 export interface TradeStoryBundleStoreEnvironment {
@@ -52,6 +53,7 @@ export async function netlifyTradeStoryBundleBlobs(): Promise<TradeStoryBundleBl
       (await readStore.get(key, { type: 'text' })) ??
       (await strongStore.get(key, { type: 'text' })),
     set: async (key, value) => void (await strongStore.set(key, value)),
+    has: async (key) => (await strongStore.getMetadata(key)) !== null,
   };
 }
 
@@ -74,6 +76,30 @@ export async function loadStoredTradeStoryBundle(
   const key = blobKey(approvedId);
   if (key === null) return null;
   return (blobs ?? (await netlifyTradeStoryBundleBlobs())).get(key);
+}
+
+/** Checks whether the approved bundle exists in the store without downloading its full payload. */
+export async function hasStoredTradeStoryBundle(
+  approvedId: string,
+  environment: TradeStoryBundleStoreEnvironment,
+  blobs?: TradeStoryBundleBlobs
+): Promise<boolean> {
+  const path = environment.AFL_TRADE_STORY_PUBLIC_BUNDLE_PATH?.trim();
+  if (path) {
+    if (!isAbsolute(path)) return false;
+    try {
+      await access(path);
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+      throw error;
+    }
+  }
+  const key = blobKey(approvedId);
+  if (key === null) return false;
+  const store = blobs ?? (await netlifyTradeStoryBundleBlobs());
+  if (store.has) return store.has(key);
+  return (await store.get(key)) !== null;
 }
 
 /** Stores an uploaded bundle (JSON, optionally gzipped) if, and only if, it is the approved one. */

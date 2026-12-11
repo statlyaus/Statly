@@ -33,9 +33,10 @@ const insetOutline =
 const GAP = 12;
 const TURN_MS = 5200;
 
-/** Size a chart's pixels to how big it is on screen, so its fine lines stay crisp; returns the scale. */
-function sharpen(chart: HTMLCanvasElement): number {
-  const width = Math.round(chart.getBoundingClientRect().width * (window.devicePixelRatio || 1));
+/** Size a chart's pixels to its CSS width, so its fine lines stay crisp; returns the scale. */
+function sharpen(chart: HTMLCanvasElement, cssWidth?: number): number {
+  const measured = cssWidth ?? chart.getBoundingClientRect().width;
+  const width = Math.round(measured * (window.devicePixelRatio || 1));
   if (width > 0 && chart.width !== width) {
     chart.width = width;
     chart.height = Math.round((width * CHART_HEIGHT) / CHART_WIDTH);
@@ -50,6 +51,11 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
   live.current = { open, held };
   const deck = useRef<HTMLOListElement>(null);
   const pointer = useRef({ x: 0, on: false });
+  const wakeRef = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    wakeRef.current();
+  }, [open]);
 
   useEffect(() => {
     const list = deck.current;
@@ -69,6 +75,9 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
       quiet: style.getPropertyValue('--muted-foreground').trim() || 'GrayText',
       font: style.fontFamily,
     };
+    const items = Array.from(list.children) as HTMLElement[];
+    const canvases = items.map((item) => item.querySelector('canvas'));
+    const contexts = canvases.map((chart) => chart?.getContext('2d') ?? null);
     const n = cards.length;
     let focus = 0.5 / n;
     let speed = 0;
@@ -82,70 +91,45 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
     let readingFor = -1;
     // Off screen, the deck does no work.
     let visible = true;
-    const watch = new IntersectionObserver(([entry]) => {
-      visible = entry?.isIntersecting ?? true;
-    });
-    watch.observe(list);
 
-    const tick = (now: number) => {
-      frame = requestAnimationFrame(tick);
-      const dt = Math.min(0.05, last ? (now - last) / 1000 : 0);
-      last = now;
-      const items = Array.from(list.children) as HTMLElement[];
-      const snap = still.matches;
-      if (!visible) return;
-      if (!wide.matches) {
-        items.forEach((item) => item.style.removeProperty('flex-grow'));
-        return;
+    const stopFrame = () => {
+      if (frame) {
+        cancelAnimationFrame(frame);
+        frame = 0;
       }
-      // Off the deck, the focus heads for the chosen card.
-      let target = (live.current.open + 0.5) / n;
-      if (pointer.current.on) {
-        const spans = items.map((item) => item.getBoundingClientRect());
-        ({ hovered, target } = hoverTarget(spans, pointer.current.x, hovered, live.current.open));
-      } else {
-        hovered = null;
+      last = 0;
+    };
+
+    const schedule = () => {
+      if (!frame && visible && wide.matches) {
+        frame = requestAnimationFrame(tick);
       }
-      [focus, speed] = snap
-        ? [target, 0]
-        : springTo(focus, speed, target, dt, pointer.current.on ? 4.2 : 3);
-      const layout = deckLayout(focus, n, list.clientWidth - GAP * (n - 1));
-      list.style.setProperty('--panel', `${Math.floor(layout.open)}px`);
-      let biggest = 0;
-      items.forEach((item, j) => {
-        if ((layout.grow[j] ?? 1) > (layout.grow[biggest] ?? 1)) biggest = j;
-        item.style.flexGrow = (layout.grow[j] ?? 1).toFixed(4);
-        const { shown, face } = cardFades(layout.widths[j] ?? 0, layout.open);
-        item.style.setProperty('--shown', shown.toFixed(3));
-        item.style.setProperty('--hidden', face.toFixed(3));
-        item.dataset.shown = shown > 0.6 ? 'true' : 'false';
-        // Hidden panels leave the tab order and the accessibility tree, not just the eye.
-        item.dataset.visible = shown > 0.01 ? 'true' : 'false';
-      });
-      if (pointer.current.on && biggest !== live.current.open) setOpen(biggest);
-      drawCharts(items, dt, snap);
     };
 
     // The open card's chart: the strands part under the pointer and the reading follows it.
-    const drawCharts = (items: HTMLElement[], dt: number, snap: boolean) => {
-      const canvas = items[live.current.open]?.querySelector('canvas');
+    const drawCharts = (
+      panelWidth: number,
+      shownValues: number[],
+      activeCanvasRect: DOMRect | null,
+      dt: number,
+      snap: boolean
+    ) => {
       let local: number | null = null;
-      if (pointer.current.on && canvas) {
-        const rect = canvas.getBoundingClientRect();
-        if (rect.width) local = ((pointer.current.x - rect.left) * CHART_WIDTH) / rect.width;
+      if (pointer.current.on && activeCanvasRect && activeCanvasRect.width) {
+        local =
+          ((pointer.current.x - activeCanvasRect.left) * CHART_WIDTH) / activeCanvasRect.width;
       }
       const onChart = local !== null && local >= 0 && local <= CHART_WIDTH;
       const ease = (rate: number) => (snap ? 1 : 1 - Math.exp(-dt * rate));
       strength += ((onChart ? 1 : 0) - strength) * ease(8);
       if (local !== null) chartX += (local - chartX) * ease(20);
       clock += snap ? 0 : dt * (0.4 + strength * 0.6);
-      items.forEach((item, j) => {
+      items.forEach((_, j) => {
         const card = cards[j];
-        const chart = item.querySelector('canvas');
-        const context = chart?.getContext('2d');
-        if (!card || !chart || !context || Number(item.style.getPropertyValue('--shown')) <= 0.01)
-          return;
-        const scale = sharpen(chart);
+        const chart = canvases[j];
+        const context = contexts[j];
+        if (!card || !chart || !context || (shownValues[j] ?? 0) <= 0.01) return;
+        const scale = sharpen(chart, panelWidth);
         let reading: number | null = null;
         if (j === live.current.open) {
           if (readingFor !== j) {
@@ -171,36 +155,114 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
         );
       });
     };
-    frame = requestAnimationFrame(tick);
+
+    const tick = (now: number) => {
+      frame = 0;
+      if (!visible) return;
+      if (!wide.matches) {
+        items.forEach((item) => item.style.removeProperty('flex-grow'));
+        return;
+      }
+      const dt = Math.min(0.05, last ? (now - last) / 1000 : 0);
+      last = now;
+      const snap = still.matches;
+
+      // Batch all DOM layout reads before any style writes to avoid forced synchronous reflows.
+      const listWidth = list.clientWidth;
+      const spans = pointer.current.on ? items.map((item) => item.getBoundingClientRect()) : null;
+      const activeCanvas = canvases[live.current.open];
+      const activeCanvasRect =
+        pointer.current.on && activeCanvas ? activeCanvas.getBoundingClientRect() : null;
+
+      // Off the deck, the focus heads for the chosen card.
+      let target = (live.current.open + 0.5) / n;
+      if (spans) {
+        ({ hovered, target } = hoverTarget(spans, pointer.current.x, hovered, live.current.open));
+      } else {
+        hovered = null;
+      }
+      [focus, speed] = snap
+        ? [target, 0]
+        : springTo(focus, speed, target, dt, pointer.current.on ? 4.2 : 3);
+      const layout = deckLayout(focus, n, listWidth - GAP * (n - 1));
+      const panelWidth = Math.floor(layout.open);
+      list.style.setProperty('--panel', `${panelWidth}px`);
+      let biggest = 0;
+      const shownValues: number[] = new Array(items.length);
+      items.forEach((item, j) => {
+        if ((layout.grow[j] ?? 1) > (layout.grow[biggest] ?? 1)) biggest = j;
+        item.style.flexGrow = (layout.grow[j] ?? 1).toFixed(4);
+        const { shown, face } = cardFades(layout.widths[j] ?? 0, layout.open);
+        shownValues[j] = shown;
+        item.style.setProperty('--shown', shown.toFixed(3));
+        item.style.setProperty('--hidden', face.toFixed(3));
+        item.dataset.shown = shown > 0.6 ? 'true' : 'false';
+        // Hidden panels leave the tab order and the accessibility tree, not just the eye.
+        item.dataset.visible = shown > 0.01 ? 'true' : 'false';
+      });
+      if (pointer.current.on && biggest !== live.current.open) setOpen(biggest);
+      drawCharts(panelWidth, shownValues, activeCanvasRect, dt, snap);
+
+      // With reduced motion, snap once per state/pointer change instead of spinning at 60fps.
+      if (!snap) {
+        frame = requestAnimationFrame(tick);
+      }
+    };
+
+    wakeRef.current = schedule;
+
+    const watch = new IntersectionObserver(([entry]) => {
+      visible = entry?.isIntersecting ?? true;
+      if (visible) schedule();
+      else stopFrame();
+    });
+    watch.observe(list);
+
     // Stacked on a phone: draw every chart once, still.
     const drawStill = () => {
-      if (wide.matches) return;
-      Array.from(list.querySelectorAll('canvas')).forEach((chart, j) => {
+      if (wide.matches) {
+        schedule();
+        return;
+      }
+      stopFrame();
+      items.forEach((item) => item.style.removeProperty('flex-grow'));
+      canvases.forEach((chart, j) => {
         const card = cards[j];
-        const context = chart.getContext('2d');
+        const context = contexts[j];
+        if (!card || !chart || !context) return;
         const scale = sharpen(chart);
-        if (card && context)
-          drawDeal(
-            context,
-            card.points,
-            { from: card.fromColour, to: card.toColour },
-            scale,
-            0,
-            { x: -999, strength: 0, season: null },
-            paint
-          );
+        drawDeal(
+          context,
+          card.points,
+          { from: card.fromColour, to: card.toColour },
+          scale,
+          0,
+          { x: -999, strength: 0, season: null },
+          paint
+        );
       });
+    };
+    const handleMotionChange = () => {
+      if (still.matches) {
+        stopFrame();
+        schedule();
+      } else {
+        schedule();
+      }
     };
     drawStill();
     wide.addEventListener('change', drawStill);
+    still.addEventListener('change', handleMotionChange);
     const turn = window.setInterval(() => {
       if (!live.current.held && !still.matches && wide.matches) setOpen((value) => (value + 1) % n);
     }, TURN_MS);
     return () => {
-      cancelAnimationFrame(frame);
+      wakeRef.current = () => {};
+      stopFrame();
       window.clearInterval(turn);
       watch.disconnect();
       wide.removeEventListener('change', drawStill);
+      still.removeEventListener('change', handleMotionChange);
     };
   }, [cards]);
 
@@ -220,10 +282,12 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
           if (event.pointerType !== 'mouse') return;
           pointer.current = { x: event.clientX, on: true };
           if (!held) setHeld(true);
+          wakeRef.current();
         }}
         onFocus={() => setHeld(true)}
         onPointerLeave={() => {
           pointer.current = { ...pointer.current, on: false };
+          wakeRef.current();
         }}
       >
         {cards.map((card, index) => (

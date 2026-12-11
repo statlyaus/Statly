@@ -60,8 +60,19 @@ export function canonicalizeAflTradeJson(value: unknown): string {
   return canonicalize(value, new WeakSet());
 }
 
+export function canonicalizeAndSha256AflTradeJson(value: unknown): {
+  canonicalJson: string;
+  sha256: string;
+} {
+  const canonicalJson = canonicalizeAflTradeJson(value);
+  return {
+    canonicalJson,
+    sha256: createHash('sha256').update(canonicalJson, 'utf8').digest('hex'),
+  };
+}
+
 export function sha256AflTradeCanonicalJson(value: unknown): string {
-  return createHash('sha256').update(canonicalizeAflTradeJson(value), 'utf8').digest('hex');
+  return canonicalizeAndSha256AflTradeJson(value).sha256;
 }
 
 export function createAflTradeContentAddress(prefix: string, content: unknown): string {

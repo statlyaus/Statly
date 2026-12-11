@@ -1266,23 +1266,41 @@ function validatePavMeasurements(
       reject('A PAV calculation does not bind its exact admitted finalized input universe.');
     }
     // League allocation consumes the entire season universe, not merely the selected player's rows.
+    const fieldsByNormalizationRun = new Map<string, Set<string>>();
+    for (const inputRow of inputSet.content.rows) {
+      let runFields = fieldsByNormalizationRun.get(inputRow.source.normalizationRunId);
+      if (!runFields) {
+        runFields = new Set<string>();
+        fieldsByNormalizationRun.set(inputRow.source.normalizationRunId, runFields);
+      }
+      for (const sourceField of inputRow.source.sourceFields) {
+        runFields.add(sourceField);
+      }
+    }
     for (const run of inputSet.content.sourceRuns) {
       const capture = sourceCaptures.get(run.captureId);
       const consumed = sourceFields.get(run.captureId);
-      const fields = new Set(
-        inputSet.content.rows
-          .filter((row) => row.source.normalizationRunId === run.normalizationRunId)
-          .flatMap((row) => row.source.sourceFields)
-      );
+      const fields = fieldsByNormalizationRun.get(run.normalizationRunId);
+      const consumedFieldSet = consumed
+        ? new Set(consumed.content.fields.map(({ sourceField }) => sourceField))
+        : null;
+      let hasUnadmittedField = false;
+      if (fields && consumedFieldSet) {
+        for (const field of fields) {
+          if (!consumedFieldSet.has(field)) {
+            hasUnadmittedField = true;
+            break;
+          }
+        }
+      }
       if (
         !capture ||
         capture.sourceSnapshotId !== run.sourceSnapshotId ||
         !consumed ||
         consumed.content.sourceSnapshotId !== run.sourceSnapshotId ||
+        !fields ||
         fields.size === 0 ||
-        [...fields].some(
-          (field) => !consumed.content.fields.some(({ sourceField }) => sourceField === field)
-        )
+        hasUnadmittedField
       ) {
         blocker(
           blockers,
@@ -1293,6 +1311,48 @@ function validatePavMeasurements(
       }
     }
   }
+  type CalculationProof = NonNullable<ReturnType<typeof calculationById.get>>;
+  type CalculationPlayer = CalculationProof['calculation']['content']['players'][number];
+  type ProofIndex = {
+    playersBySpellVersionId: Map<string, CalculationPlayer>;
+    earliestEffectiveAtBySpellVersionId: Map<string, string>;
+    playerSha256BySpellVersionId: Map<string, string>;
+  };
+  const proofIndexByCalculationId = new Map<string, ProofIndex>();
+  const getProofIndex = (calculationId: string, proof: CalculationProof): ProofIndex => {
+    let indexed = proofIndexByCalculationId.get(calculationId);
+    if (indexed) return indexed;
+    const playersBySpellVersionId = new Map<string, CalculationPlayer>();
+    for (const entry of proof.calculation.content.players) {
+      if (!playersBySpellVersionId.has(entry.spellVersionId)) {
+        playersBySpellVersionId.set(entry.spellVersionId, entry);
+      }
+    }
+    const matchEffectiveAtById = new Map<string, string>();
+    for (const completedMatch of proof.inputSet.content.completedMatches) {
+      if (!matchEffectiveAtById.has(completedMatch.matchId)) {
+        matchEffectiveAtById.set(completedMatch.matchId, completedMatch.effectiveAt);
+      }
+    }
+    const earliestEffectiveAtBySpellVersionId = new Map<string, string>();
+    for (const entry of proof.inputSet.content.rows) {
+      if (entry.kind !== 'player_match_stats') continue;
+      const effectiveAt = matchEffectiveAtById.get(entry.match.canonicalId);
+      if (effectiveAt === undefined) continue;
+      const spellVersionId = entry.acquisitionSpell.spellVersionId;
+      const current = earliestEffectiveAtBySpellVersionId.get(spellVersionId);
+      if (current === undefined || effectiveAt < current) {
+        earliestEffectiveAtBySpellVersionId.set(spellVersionId, effectiveAt);
+      }
+    }
+    indexed = {
+      playersBySpellVersionId,
+      earliestEffectiveAtBySpellVersionId,
+      playerSha256BySpellVersionId: new Map(),
+    };
+    proofIndexByCalculationId.set(calculationId, indexed);
+    return indexed;
+  };
   for (const { content: row } of dataset.content.rows) {
     const observation = observations.get(row.pavObservationId!);
     if (
@@ -1322,40 +1382,36 @@ function validatePavMeasurements(
         reject('PAV rows must retain every original measurement without substitution.');
         continue;
       }
+      const valueByKey = new Map<string, (typeof values)[number]>();
+      for (const entry of values) {
+        const key = `${entry.calculationId}|${entry.spellVersionId}`;
+        if (!valueByKey.has(key)) valueByKey.set(key, entry);
+      }
       for (const input of inputs) {
         if (input.kind !== 'hpn_pav_measurement') {
           reject('PAV rows cannot consume scalar measurements.');
           continue;
         }
         const proof = calculationById.get(input.calculationId);
-        const value = values.find(
-          (entry) =>
-            entry.calculationId === input.calculationId &&
-            entry.spellVersionId === input.spellVersionId
+        const value = valueByKey.get(`${input.calculationId}|${input.spellVersionId}`);
+        const proofIndex = proof ? getProofIndex(input.calculationId, proof) : undefined;
+        const player = proofIndex?.playersBySpellVersionId.get(input.spellVersionId);
+        const earliestEffectiveAt = proofIndex?.earliestEffectiveAtBySpellVersionId.get(
+          input.spellVersionId
         );
-        const player = proof?.calculation.content.players.find(
-          (entry) => entry.spellVersionId === input.spellVersionId
-        );
-        const dates =
-          proof?.inputSet.content.rows
-            .filter(
-              (entry) =>
-                entry.kind === 'player_match_stats' &&
-                entry.acquisitionSpell.spellVersionId === input.spellVersionId
-            )
-            .map(
-              (entry) =>
-                proof.inputSet.content.completedMatches.find(
-                  ({ matchId }) => matchId === entry.match.canonicalId
-                )?.effectiveAt
-            )
-            .filter((date): date is string => date !== undefined)
-            .sort() ?? [];
+        let playerSha256: string | undefined;
+        if (proofIndex && player) {
+          playerSha256 = proofIndex.playerSha256BySpellVersionId.get(input.spellVersionId);
+          if (playerSha256 === undefined) {
+            playerSha256 = sha256AflTradeCanonicalJson(player);
+            proofIndex.playerSha256BySpellVersionId.set(input.spellVersionId, playerSha256);
+          }
+        }
         if (
           !proof ||
           !value ||
           !player ||
-          dates.length === 0 ||
+          earliestEffectiveAt === undefined ||
           input.memberId !==
             createAflTradeContentAddress('hpn-pav-measurement', {
               calculationId: input.calculationId,
@@ -1363,14 +1419,14 @@ function validatePavMeasurements(
               playerSha256: value.playerSha256,
             }) ||
           input.recordSha256 !== value.playerSha256 ||
-          sha256AflTradeCanonicalJson(player) !== value.playerSha256 ||
+          playerSha256 !== value.playerSha256 ||
           input.headRevision !== proof.headRevision ||
           input.methodId !== proof.calculation.content.methodId ||
           input.inputSetId !== proof.inputSet.inputSetId ||
           input.seasonYear !== value.seasonYear ||
           input.playerId !== value.playerId ||
           input.clubId !== value.clubId ||
-          input.effectiveFrom !== dates[0] ||
+          input.effectiveFrom !== earliestEffectiveAt ||
           input.effectiveThrough !== value.effectiveThrough ||
           input.recordedAt !== value.calculatedAt ||
           value.calculatedAt !== proof.calculation.content.calculatedAt ||

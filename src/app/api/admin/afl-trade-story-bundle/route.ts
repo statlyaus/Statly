@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server';
 import { isCronRequestAuthorized } from '@/lib/cronAuth';
 import { logger } from '@/lib/logger';
 import {
-  loadStoredTradeStoryBundle,
+  hasStoredTradeStoryBundle,
   storeApprovedTradeStoryBundle,
 } from '@/server/aflTradeIntelligence/publication/publicTradeBundleStore';
 
@@ -60,7 +60,7 @@ export async function GET(request: NextRequest) {
   if (!isCronRequestAuthorized(request)) return unauthorized();
   const approvedId = environment().AFL_TRADE_STORY_PUBLIC_BUNDLE_ID?.trim() ?? '';
   try {
-    const stored = approvedId ? (await loadStoredTradeStoryBundle(approvedId, {})) !== null : false;
+    const stored = approvedId ? await hasStoredTradeStoryBundle(approvedId, {}) : false;
     return NextResponse.json(
       { ok: true, approvedBundleId: approvedId || null, stored },
       { headers: noStore }

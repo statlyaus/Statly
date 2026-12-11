@@ -1133,9 +1133,13 @@ async function lockKeys(
   transaction: AflOutcomeSqlTransaction,
   values: readonly string[]
 ): Promise<void> {
-  for (const value of sortedUnique(values)) {
-    await transaction.query(`SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, [value]);
-  }
+  const keys = sortedUnique(values);
+  if (keys.length === 0) return;
+  await transaction.query(
+    `SELECT pg_advisory_xact_lock(hashtextextended(lock_key,0))
+       FROM unnest($1::text[]) AS lock_key`,
+    [keys]
+  );
 }
 
 async function currentEventVersion(
@@ -1704,19 +1708,21 @@ export class PostgresAflTradeExternalCanonicalPromotionRepository {
       // A selection-only pick is compared as before the selection-only rule (#853), so a promotion
       // finalized earlier re-derives its receipt exactly; retained or not, it is referenced unchanged.
       const retainedPickDefinitionIds = new Set<string>();
-      if (pickSideDeferred) {
+      if (pickSideDeferred && definitions.size > 0) {
         const registrationId =
           candidate.content.reviewedCorrection?.registrationId ??
           candidate.content.reviewedScope?.registrationId ??
           (await reviewedLineageRegistrationFor(transaction, candidate.candidateId));
+        const pickIds = [...definitions.keys()];
+        const stored = await transaction.query<ResolvedPickRow>(
+          `SELECT pick_id,draft_season_year,draft_kind::text AS draft_kind,nominal_round,nominal_pick,
+                  original_club_id,status::text AS status,enrichment_id,enrichment_version
+             FROM outcome_draft_pick_facts($1::text[],NULL)`,
+          [pickIds]
+        );
+        const resolvedByPickId = new Map(stored.rows.map((row) => [row.pick_id, row]));
         for (const definition of definitions.values()) {
-          const stored = await transaction.query<ResolvedPickRow>(
-            `SELECT pick_id,draft_season_year,draft_kind::text AS draft_kind,nominal_round,nominal_pick,
-                    original_club_id,status::text AS status,enrichment_id,enrichment_version
-               FROM outcome_draft_pick_facts(ARRAY[$1]::text[],NULL)`,
-            [definition.pickId]
-          );
-          const resolved = stored.rows[0];
+          const resolved = resolvedByPickId.get(definition.pickId);
           if (resolved === undefined) continue;
           const disposition = pickDefinitionDisposition({
             plan: planPickEnrichment(resolved, {
@@ -2222,10 +2228,11 @@ export class PostgresAflTradeExternalCanonicalPromotionRepository {
               `${asset.draftYear} ${asset.draftType} pick ${asset.nominalPick ?? `round ${asset.nominalRound ?? '?'}`}`);
       }
       async function persistTransferAssets(): Promise<void> {
+        const promotedTransactionById = new Map(
+          promotedTransactions.map((transaction) => [transaction.transactionId, transaction])
+        );
         for (const record of orderedTransfers) {
-          const sourceTransaction = promotedTransactions.find(
-            ({ transactionId }) => transactionId === record.transactionId
-          );
+          const sourceTransaction = promotedTransactionById.get(record.transactionId);
           const eventVersionId = eventVersionByTransaction.get(record.transactionId);
           if (!sourceTransaction || !eventVersionId || !record.fromClubId || !record.toClubId) {
             throw new AflTradeExternalCanonicalPromotionError(
