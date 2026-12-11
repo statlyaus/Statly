@@ -156,71 +156,60 @@ async function insertArchiveMembers(
   candidate: AflTradeFactualReleaseCandidate
 ) {
   const releaseId = candidate.content.targetRelease.id;
-  for (const member of candidate.content.members.sourceCaptures) {
+  const insertBatch = async <T extends { ordinal: number; recordSha256: string }>(
+    table: string,
+    idColumn: string,
+    members: readonly T[],
+    idOf: (member: T) => string
+  ) => {
+    if (members.length === 0) return;
+    const rows = members.map((member) => ({
+      releaseId,
+      memberId: idOf(member),
+      ordinal: member.ordinal,
+      recordSha256: member.recordSha256,
+      membership: member,
+    }));
     await transaction.query(
-      `INSERT INTO outcome_release_source_capture
-        (release_id,capture_id,ordinal,record_sha256,membership_json) VALUES ($1,$2,$3,$4,$5::jsonb)`,
-      [
-        releaseId,
-        member.captureId,
-        member.ordinal,
-        member.recordSha256,
-        canonicalizeAflTradeJson(member),
-      ]
+      `INSERT INTO ${table}
+        (release_id,${idColumn},ordinal,record_sha256,membership_json)
+       SELECT "releaseId","memberId",ordinal,"recordSha256",membership
+         FROM jsonb_to_recordset($1::jsonb) AS value(
+           "releaseId" text,"memberId" text,ordinal integer,"recordSha256" text,membership jsonb)`,
+      [canonicalizeAflTradeJson(rows)]
     );
-  }
-  for (const member of candidate.content.members.reviewDecisions) {
-    await transaction.query(
-      `INSERT INTO outcome_release_review_decision
-        (release_id,decision_id,ordinal,record_sha256,membership_json) VALUES ($1,$2,$3,$4,$5::jsonb)`,
-      [
-        releaseId,
-        member.decisionId,
-        member.ordinal,
-        member.recordSha256,
-        canonicalizeAflTradeJson(member),
-      ]
-    );
-  }
-  for (const member of candidate.content.members.eventVersions) {
-    await transaction.query(
-      `INSERT INTO outcome_release_event_version
-        (release_id,event_version_id,ordinal,record_sha256,membership_json) VALUES ($1,$2,$3,$4,$5::jsonb)`,
-      [
-        releaseId,
-        member.eventVersionId,
-        member.ordinal,
-        member.recordSha256,
-        canonicalizeAflTradeJson(member),
-      ]
-    );
-  }
-  for (const member of candidate.content.members.lineageEdges) {
-    await transaction.query(
-      `INSERT INTO outcome_release_pick_lineage
-        (release_id,edge_id,ordinal,record_sha256,membership_json) VALUES ($1,$2,$3,$4,$5::jsonb)`,
-      [
-        releaseId,
-        member.edgeId,
-        member.ordinal,
-        member.recordSha256,
-        canonicalizeAflTradeJson(member),
-      ]
-    );
-  }
-  for (const member of candidate.content.members.acquisitionSpells) {
-    await transaction.query(
-      `INSERT INTO outcome_release_acquisition_spell
-        (release_id,spell_version_id,ordinal,record_sha256,membership_json) VALUES ($1,$2,$3,$4,$5::jsonb)`,
-      [
-        releaseId,
-        member.spellVersionId,
-        member.ordinal,
-        member.recordSha256,
-        canonicalizeAflTradeJson(member),
-      ]
-    );
-  }
+  };
+
+  await insertBatch(
+    'outcome_release_source_capture',
+    'capture_id',
+    candidate.content.members.sourceCaptures,
+    (member) => member.captureId
+  );
+  await insertBatch(
+    'outcome_release_review_decision',
+    'decision_id',
+    candidate.content.members.reviewDecisions,
+    (member) => member.decisionId
+  );
+  await insertBatch(
+    'outcome_release_event_version',
+    'event_version_id',
+    candidate.content.members.eventVersions,
+    (member) => member.eventVersionId
+  );
+  await insertBatch(
+    'outcome_release_pick_lineage',
+    'edge_id',
+    candidate.content.members.lineageEdges,
+    (member) => member.edgeId
+  );
+  await insertBatch(
+    'outcome_release_acquisition_spell',
+    'spell_version_id',
+    candidate.content.members.acquisitionSpells,
+    (member) => member.spellVersionId
+  );
 }
 
 async function insertFactualMembers(
@@ -228,77 +217,87 @@ async function insertFactualMembers(
   candidate: AflTradeFactualReleaseCandidate
 ) {
   const candidateId = candidate.candidateId;
-  for (const member of candidate.content.members.factualRuns) {
+  const insertRunBatch = async <T extends { ordinal: number; recordSha256: string }>(
+    table: string,
+    idColumn: string,
+    members: readonly T[],
+    idOf: (member: T) => string
+  ) => {
+    if (members.length === 0) return;
+    const rows = members.map((member) => ({
+      candidateId,
+      memberId: idOf(member),
+      ordinal: member.ordinal,
+      recordSha256: member.recordSha256,
+      membership: member,
+    }));
     await transaction.query(
-      `INSERT INTO outcome_release_factual_run_member
-        (candidate_id,factual_run_id,ordinal,record_sha256,membership_json) VALUES ($1,$2,$3,$4,$5::jsonb)`,
-      [
-        candidateId,
-        member.factualRunId,
-        member.ordinal,
-        member.recordSha256,
-        canonicalizeAflTradeJson(member),
-      ]
+      `INSERT INTO ${table}
+        (candidate_id,${idColumn},ordinal,record_sha256,membership_json)
+       SELECT "candidateId","memberId",ordinal,"recordSha256",membership
+         FROM jsonb_to_recordset($1::jsonb) AS value(
+           "candidateId" text,"memberId" text,ordinal integer,"recordSha256" text,membership jsonb)`,
+      [canonicalizeAflTradeJson(rows)]
     );
-  }
-  for (const member of candidate.content.members.reconciledMetrics) {
+  };
+  const insertRevisionBatch = async <
+    T extends { ordinal: number; recordSha256: string; headRevision: number },
+  >(
+    table: string,
+    idColumn: string,
+    members: readonly T[],
+    idOf: (member: T) => string
+  ) => {
+    if (members.length === 0) return;
+    const rows = members.map((member) => ({
+      candidateId,
+      memberId: idOf(member),
+      ordinal: member.ordinal,
+      recordSha256: member.recordSha256,
+      headRevision: member.headRevision,
+      membership: member,
+    }));
     await transaction.query(
-      `INSERT INTO outcome_release_reconciled_metric_member
-        (candidate_id,reconciled_fact_id,ordinal,record_sha256,head_revision,membership_json)
-       VALUES ($1,$2,$3,$4,$5,$6::jsonb)`,
-      [
-        candidateId,
-        member.reconciledFactId,
-        member.ordinal,
-        member.recordSha256,
-        member.headRevision,
-        canonicalizeAflTradeJson(member),
-      ]
+      `INSERT INTO ${table}
+        (candidate_id,${idColumn},ordinal,record_sha256,head_revision,membership_json)
+       SELECT "candidateId","memberId",ordinal,"recordSha256","headRevision",membership
+         FROM jsonb_to_recordset($1::jsonb) AS value(
+           "candidateId" text,"memberId" text,ordinal integer,"recordSha256" text,
+           "headRevision" integer,membership jsonb)`,
+      [canonicalizeAflTradeJson(rows)]
     );
-  }
-  for (const member of candidate.content.members.achievementRuns) {
-    await transaction.query(
-      `INSERT INTO outcome_release_achievement_run_member
-        (candidate_id,achievement_run_id,ordinal,record_sha256,membership_json) VALUES ($1,$2,$3,$4,$5::jsonb)`,
-      [
-        candidateId,
-        member.achievementRunId,
-        member.ordinal,
-        member.recordSha256,
-        canonicalizeAflTradeJson(member),
-      ]
-    );
-  }
-  for (const member of candidate.content.members.reconciledAchievements) {
-    await transaction.query(
-      `INSERT INTO outcome_release_reconciled_achievement_member
-        (candidate_id,reconciled_achievement_id,ordinal,record_sha256,head_revision,membership_json)
-       VALUES ($1,$2,$3,$4,$5,$6::jsonb)`,
-      [
-        candidateId,
-        member.reconciledAchievementId,
-        member.ordinal,
-        member.recordSha256,
-        member.headRevision,
-        canonicalizeAflTradeJson(member),
-      ]
-    );
-  }
-  for (const member of candidate.content.members.spellMetrics) {
-    await transaction.query(
-      `INSERT INTO outcome_release_spell_metric_member
-        (candidate_id,spell_metric_version_id,ordinal,record_sha256,head_revision,membership_json)
-       VALUES ($1,$2,$3,$4,$5,$6::jsonb)`,
-      [
-        candidateId,
-        member.spellMetricVersionId,
-        member.ordinal,
-        member.recordSha256,
-        member.headRevision,
-        canonicalizeAflTradeJson(member),
-      ]
-    );
-  }
+  };
+
+  await insertRunBatch(
+    'outcome_release_factual_run_member',
+    'factual_run_id',
+    candidate.content.members.factualRuns,
+    (member) => member.factualRunId
+  );
+  await insertRevisionBatch(
+    'outcome_release_reconciled_metric_member',
+    'reconciled_fact_id',
+    candidate.content.members.reconciledMetrics,
+    (member) => member.reconciledFactId
+  );
+  await insertRunBatch(
+    'outcome_release_achievement_run_member',
+    'achievement_run_id',
+    candidate.content.members.achievementRuns,
+    (member) => member.achievementRunId
+  );
+  await insertRevisionBatch(
+    'outcome_release_reconciled_achievement_member',
+    'reconciled_achievement_id',
+    candidate.content.members.reconciledAchievements,
+    (member) => member.reconciledAchievementId
+  );
+  await insertRevisionBatch(
+    'outcome_release_spell_metric_member',
+    'spell_metric_version_id',
+    candidate.content.members.spellMetrics,
+    (member) => member.spellMetricVersionId
+  );
 }
 
 async function finalizeCandidate(

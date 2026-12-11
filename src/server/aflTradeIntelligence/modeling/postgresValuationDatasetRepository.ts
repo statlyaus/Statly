@@ -69,10 +69,16 @@ function exactJson(left: unknown, right: unknown): boolean {
   }
 }
 
+const DATASET_ROW_BATCH_SIZE = 1_000;
+
 async function lock(transaction: AflOutcomeSqlTransaction, keys: readonly string[]) {
-  for (const key of [...new Set(keys)].sort()) {
-    await transaction.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [key]);
-  }
+  const uniqueKeys = [...new Set(keys)].sort();
+  if (uniqueKeys.length === 0) return;
+  await transaction.query(
+    `SELECT pg_advisory_xact_lock(hashtextextended(lock_key,0))
+       FROM unnest($1::text[]) AS lock_key`,
+    [uniqueKeys]
+  );
 }
 
 async function candidateReplay(
@@ -123,30 +129,39 @@ async function persistCandidateRows(
   transaction: AflOutcomeSqlTransaction,
   candidate: AflTradeValuationDatasetCandidate
 ) {
-  for (const row of candidate.content.rows) {
-    const content = row.content;
+  for (let start = 0; start < candidate.content.rows.length; start += DATASET_ROW_BATCH_SIZE) {
+    const batch = candidate.content.rows
+      .slice(start, start + DATASET_ROW_BATCH_SIZE)
+      .map((row) => ({
+        datasetId: candidate.datasetId,
+        ordinal: row.content.ordinal,
+        rowId: row.rowId,
+        rowKey: row.content.rowKey,
+        splitRole: row.content.splitRole,
+        seasonYear: row.content.seasonYear,
+        playerId: row.content.identity.playerId,
+        clubId: row.content.identity.clubId,
+        eventId: row.content.lineage.eventId,
+        eventVersionId: row.content.lineage.eventVersionId,
+        acquisitionSpellId: row.content.lineage.acquisitionSpellId,
+        acquisitionSpellVersionId: row.content.lineage.acquisitionSpellVersionId,
+        rowCanonicalJson: canonicalizeAflTradeJson(row.content),
+        row,
+      }));
     await transaction.query(
       `INSERT INTO outcome_valuation_dataset_row
         (dataset_id,ordinal,row_id,row_key,split_role,season_year,player_id,club_id,event_id,
          event_version_id,acquisition_spell_id,acquisition_spell_version_id,row_canonical_json,
          row_json)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb)`,
-      [
-        candidate.datasetId,
-        content.ordinal,
-        row.rowId,
-        content.rowKey,
-        content.splitRole,
-        content.seasonYear,
-        content.identity.playerId,
-        content.identity.clubId,
-        content.lineage.eventId,
-        content.lineage.eventVersionId,
-        content.lineage.acquisitionSpellId,
-        content.lineage.acquisitionSpellVersionId,
-        canonicalizeAflTradeJson(content),
-        canonicalizeAflTradeJson(row),
-      ]
+       SELECT "datasetId",ordinal,"rowId","rowKey","splitRole","seasonYear","playerId","clubId",
+              "eventId","eventVersionId","acquisitionSpellId","acquisitionSpellVersionId",
+              "rowCanonicalJson",row
+         FROM jsonb_to_recordset($1::jsonb) AS value(
+           "datasetId" text,ordinal integer,"rowId" text,"rowKey" text,"splitRole" text,
+           "seasonYear" integer,"playerId" text,"clubId" text,"eventId" text,
+           "eventVersionId" text,"acquisitionSpellId" text,"acquisitionSpellVersionId" text,
+           "rowCanonicalJson" text,row jsonb)`,
+      [canonicalizeAflTradeJson(batch)]
     );
   }
 }
@@ -156,25 +171,29 @@ async function persistCandidateArtifacts(
   candidate: AflTradeValuationDatasetCandidate,
   memberships: ReturnType<typeof listAflTradeValuationDatasetArtifactMemberships>
 ) {
-  for (const { role, ordinal, reference } of memberships) {
-    await transaction.query(
-      `INSERT INTO outcome_valuation_dataset_artifact_member
-        (dataset_id,role,ordinal,artifact_id,content_sha256,media_type,byte_length,created_at,
-         reference_json)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb)`,
-      [
-        candidate.datasetId,
-        role,
-        ordinal,
-        reference.artifactId,
-        reference.contentSha256,
-        reference.mediaType,
-        reference.byteLength,
-        reference.createdAt,
-        canonicalizeAflTradeJson(reference),
-      ]
-    );
-  }
+  if (memberships.length === 0) return;
+  const rows = memberships.map(({ role, ordinal, reference }) => ({
+    datasetId: candidate.datasetId,
+    role,
+    ordinal,
+    artifactId: reference.artifactId,
+    contentSha256: reference.contentSha256,
+    mediaType: reference.mediaType,
+    byteLength: reference.byteLength,
+    createdAt: reference.createdAt,
+    reference,
+  }));
+  await transaction.query(
+    `INSERT INTO outcome_valuation_dataset_artifact_member
+      (dataset_id,role,ordinal,artifact_id,content_sha256,media_type,byte_length,created_at,
+       reference_json)
+     SELECT "datasetId",role,ordinal,"artifactId","contentSha256","mediaType","byteLength",
+            "createdAt"::timestamptz,reference
+       FROM jsonb_to_recordset($1::jsonb) AS value(
+         "datasetId" text,role text,ordinal integer,"artifactId" text,"contentSha256" text,
+         "mediaType" text,"byteLength" integer,"createdAt" text,reference jsonb)`,
+    [canonicalizeAflTradeJson(rows)]
+  );
 }
 
 export async function requireOrInsertAflTradeValuationDatasetFieldSet(
@@ -484,9 +503,7 @@ export class PostgresAflTradeValuationDatasetRepository {
           lineageId: dataset.content.factualParent.corpusToCandidateLineageId,
         }))
       ) {
-        throw invalidInput(
-          'Dataset admission requires current canonical-promotion provenance.'
-        );
+        throw invalidInput('Dataset admission requires current canonical-promotion provenance.');
       }
       if (await admissionReplay(transaction, receipt)) {
         return { admissionId: receipt.admissionId, idempotentReplay: true } as const;
