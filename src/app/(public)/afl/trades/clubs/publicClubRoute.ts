@@ -12,6 +12,22 @@ export type PublicClubRoute =
   | { readonly kind: 'moved'; readonly href: string }
   | { readonly kind: 'club'; readonly model: AflTradeClubChainsModel };
 
+type StoriesList = Parameters<typeof tradesListClubs>[0];
+
+const clubIdBySlugCache = new WeakMap<StoriesList, Map<string, string | null>>();
+
+function clubIdForSlug(stories: StoriesList, slug: string): string | null {
+  let index = clubIdBySlugCache.get(stories);
+  if (!index) {
+    index = new Map<string, string | null>();
+    for (const club of tradesListClubs(stories)) {
+      index.set(club.slug, index.has(club.slug) ? null : club.clubId);
+    }
+    clubIdBySlugCache.set(stories, index);
+  }
+  return index.get(slug) ?? null;
+}
+
 /**
  * What one club page address points at. The address is the club's name as an address word
  * (`/afl/trades/clubs/western-bulldogs`). The pages were first addressed by the bundle's club id
@@ -23,12 +39,11 @@ export async function resolvePublicClubRoute(value: string): Promise<PublicClubR
   if (key === null) return { kind: 'missing' };
   const list = await publicTradeStoryReads.listStories();
   if (!list.available) return { kind: list.reason === 'failed' ? 'failed' : 'unavailable' };
-  const named = tradesListClubs(list.value.stories).filter(({ slug }) => slug === key);
-  const club = named.length === 1 ? named[0]! : null;
-  const read = await publicTradeStoryReads.loadClubChains(club?.clubId ?? key);
+  const clubId = clubIdForSlug(list.value.stories, key);
+  const read = await publicTradeStoryReads.loadClubChains(clubId ?? key);
   if (!read.available) return { kind: read.reason === 'failed' ? 'failed' : 'unavailable' };
   if (read.value === null) return { kind: 'missing' };
-  if (club !== null) return { kind: 'club', model: read.value };
-  const { clubId, clubName } = read.value.chains;
-  return { kind: 'moved', href: clubChainsHref(clubId, clubName, 'public') };
+  if (clubId !== null) return { kind: 'club', model: read.value };
+  const { clubId: resolvedClubId, clubName } = read.value.chains;
+  return { kind: 'moved', href: clubChainsHref(resolvedClubId, clubName, 'public') };
 }

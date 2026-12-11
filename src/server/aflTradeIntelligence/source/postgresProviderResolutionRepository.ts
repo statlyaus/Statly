@@ -295,31 +295,53 @@ export class PostgresAflTradeProviderResolutionRepository {
       await requireCanonicalTarget(transaction, content);
 
       await insertProposal(transaction, proposal);
-      for (const closure of content.staging.blockingIssueClosures) {
+      if (content.staging.blockingIssueClosures.length > 0) {
+        const closureRows = content.staging.blockingIssueClosures.map((closure) => ({
+          proposal_id: proposal.proposalId,
+          issue_id: closure.issueId,
+          closure_id: closure.decision.id,
+          closure_sha256: closure.decision.sha256,
+        }));
         await transaction.query(
           `INSERT INTO outcome_provider_resolution_issue_closure
              (proposal_id, issue_id, closure_id, closure_sha256)
-           VALUES ($1,$2,$3,$4)
+           SELECT r.proposal_id, r.issue_id, r.closure_id, r.closure_sha256
+             FROM jsonb_to_recordset($1::jsonb) AS r(
+               proposal_id text,
+               issue_id text,
+               closure_id text,
+               closure_sha256 text
+             )
            ON CONFLICT (proposal_id, issue_id) DO NOTHING`,
-          [proposal.proposalId, closure.issueId, closure.decision.id, closure.decision.sha256]
+          [JSON.stringify(closureRows)]
         );
-        const storedClosure = await transaction.query<{
+        const storedClosures = await transaction.query<{
+          issue_id: string;
           closure_id: string;
           closure_sha256: string;
         }>(
-          `SELECT closure_id, closure_sha256
+          `SELECT issue_id, closure_id, closure_sha256
              FROM outcome_provider_resolution_issue_closure
-            WHERE proposal_id = $1 AND issue_id = $2`,
-          [proposal.proposalId, closure.issueId]
+            WHERE proposal_id = $1 AND issue_id = ANY($2::text[])`,
+          [
+            proposal.proposalId,
+            content.staging.blockingIssueClosures.map((closure) => closure.issueId),
+          ]
         );
-        if (
-          storedClosure.rows[0]?.closure_id !== closure.decision.id ||
-          storedClosure.rows[0]?.closure_sha256 !== closure.decision.sha256
-        ) {
-          throw new AflTradeProviderResolutionPersistenceError(
-            'DECISION_CONFLICT',
-            'The proposal issue closure already exists with different immutable content.'
-          );
+        const storedByIssueId = new Map(
+          storedClosures.rows.map((row) => [row.issue_id, row] as const)
+        );
+        for (const closure of content.staging.blockingIssueClosures) {
+          const stored = storedByIssueId.get(closure.issueId);
+          if (
+            stored?.closure_id !== closure.decision.id ||
+            stored?.closure_sha256 !== closure.decision.sha256
+          ) {
+            throw new AflTradeProviderResolutionPersistenceError(
+              'DECISION_CONFLICT',
+              'The proposal issue closure already exists with different immutable content.'
+            );
+          }
         }
       }
       await insertReviewDecision(transaction, decision);
@@ -391,32 +413,35 @@ async function acquireDecisionLocks(
     lockKeys.push(`outcome-review-subject:provider_normalization_issue:${closure.issueId}`);
   }
   if (content.subjectType === 'provider_match_candidate' && content.proposedTarget !== null) {
-    for (const decisionId of [
-      content.proposedTarget.homeClubResolutionDecisionId,
-      content.proposedTarget.awayClubResolutionDecisionId,
-    ]) {
-      const referenced = await transaction.query<{
-        resolution_case_id: string;
-        assignment_case_id: string | null;
-      }>(
-        `SELECT resolution_case_id, assignment_case_id
-           FROM outcome_provider_club_resolution WHERE decision_id = $1`,
-        [decisionId]
+    const referenced = await transaction.query<{
+      resolution_case_id: string;
+      assignment_case_id: string | null;
+    }>(
+      `SELECT resolution_case_id, assignment_case_id
+         FROM outcome_provider_club_resolution
+        WHERE decision_id = ANY($1::text[])`,
+      [
+        [
+          content.proposedTarget.homeClubResolutionDecisionId,
+          content.proposedTarget.awayClubResolutionDecisionId,
+        ],
+      ]
+    );
+    for (const row of referenced.rows) {
+      lockKeys.push(
+        `provider-resolution:${row.resolution_case_id}`,
+        `outcome-review-subject:provider_resolution_case:${row.resolution_case_id}`
       );
-      if (referenced.rows[0]) {
-        lockKeys.push(
-          `provider-resolution:${referenced.rows[0].resolution_case_id}`,
-          `outcome-review-subject:provider_resolution_case:${referenced.rows[0].resolution_case_id}`
-        );
-        if (referenced.rows[0].assignment_case_id !== null) {
-          lockKeys.push(`provider-assignment:${referenced.rows[0].assignment_case_id}`);
-        }
+      if (row.assignment_case_id !== null) {
+        lockKeys.push(`provider-assignment:${row.assignment_case_id}`);
       }
     }
   }
-  for (const lockKey of [...new Set(lockKeys)].sort()) {
-    await transaction.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [lockKey]);
-  }
+  await transaction.query(
+    `SELECT pg_advisory_xact_lock(hashtextextended(value, 0))
+       FROM (SELECT DISTINCT unnest($1::text[]) AS value ORDER BY value) locks`,
+    [lockKeys]
+  );
 }
 
 function governedEvidenceReferences(decision: AflTradeProviderResolutionDecision) {
@@ -452,26 +477,43 @@ async function requireGovernedEvidence(
   decision: AflTradeProviderResolutionDecision,
   execution: AflTradeProviderResolutionExecutionContext
 ) {
-  for (const reference of governedEvidenceReferences(decision)) {
-    const found = await transaction.query(
-      `SELECT 1
-         FROM outcome_governed_evidence_reference evidence
+  const references = governedEvidenceReferences(decision);
+  if (references.length > 0) {
+    const found = await transaction.query<{
+      reference_id: string;
+      reference_sha256: string;
+      evidence_kind: string;
+    }>(
+      `SELECT DISTINCT evidence.reference_id, evidence.reference_sha256, evidence.evidence_kind
+         FROM jsonb_to_recordset($1::jsonb) AS req(
+           id text,
+           sha256 text,
+           kind text
+         )
+         JOIN outcome_governed_evidence_reference evidence
+           ON evidence.reference_id = req.id
+          AND evidence.reference_sha256 = req.sha256
+          AND evidence.evidence_kind = req.kind
          JOIN outcome_artifact_custody artifact ON artifact.artifact_id = evidence.artifact_id
-        WHERE evidence.reference_id = $1 AND evidence.reference_sha256 = $2
-          AND evidence.evidence_kind = $3 AND evidence.environment = $4
+        WHERE evidence.environment = $2
           AND evidence.status = 'approved' AND artifact.environment = evidence.environment
           AND artifact.artifact_class IN ('capture_metadata','derived_private','public_projection')
           AND NOT EXISTS (
             SELECT 1 FROM outcome_review_decision successor
              WHERE successor.supersedes_decision_id = evidence.approval_decision_id
           )`,
-      [reference.id, reference.sha256, reference.kind, execution.environment]
+      [JSON.stringify(references), execution.environment]
     );
-    if (!found.rows[0]) {
-      throw new AflTradeProviderResolutionPersistenceError(
-        'EVIDENCE_MISSING',
-        `Required governed evidence is absent or no longer approved: ${reference.kind}.`
-      );
+    const foundKeys = new Set(
+      found.rows.map((row) => `${row.reference_id}\0${row.reference_sha256}\0${row.evidence_kind}`)
+    );
+    for (const reference of references) {
+      if (!foundKeys.has(`${reference.id}\0${reference.sha256}\0${reference.kind}`)) {
+        throw new AflTradeProviderResolutionPersistenceError(
+          'EVIDENCE_MISSING',
+          `Required governed evidence is absent or no longer approved: ${reference.kind}.`
+        );
+      }
     }
   }
   const authority = decision.content.reviewerAuthority;
@@ -704,22 +746,36 @@ async function requireCurrentClosures(
       'Blocking-issue closures must identify the exact immutable issue set.'
     );
   }
-  for (const closure of content.staging.blockingIssueClosures) {
-    const result = await transaction.query<{ decision_id: string }>(
-      `SELECT decision.decision_id
-         FROM outcome_review_decision decision
-        WHERE decision.decision_id = $1
-          AND decision.subject_type = 'provider_normalization_issue'
-          AND decision.subject_id = $2
+  if (content.staging.blockingIssueClosures.length > 0) {
+    const closureRequests = content.staging.blockingIssueClosures.map((closure) => ({
+      decision_id: closure.decision.id,
+      issue_id: closure.issueId,
+    }));
+    const result = await transaction.query<{ decision_id: string; subject_id: string }>(
+      `SELECT DISTINCT decision.decision_id, decision.subject_id
+         FROM jsonb_to_recordset($1::jsonb) AS req(
+           decision_id text,
+           issue_id text
+         )
+         JOIN outcome_review_decision decision
+           ON decision.decision_id = req.decision_id
+          AND decision.subject_id = req.issue_id
+        WHERE decision.subject_type = 'provider_normalization_issue'
           AND decision.decision = 'approved'
-          AND NOT EXISTS (SELECT 1 FROM outcome_review_decision successor WHERE successor.supersedes_decision_id = decision.decision_id)`,
-      [closure.decision.id, closure.issueId]
+          AND NOT EXISTS (
+            SELECT 1 FROM outcome_review_decision successor
+             WHERE successor.supersedes_decision_id = decision.decision_id
+          )`,
+      [JSON.stringify(closureRequests)]
     );
-    if (!result.rows[0]) {
-      throw new AflTradeProviderResolutionPersistenceError(
-        'STAGING_MISMATCH',
-        'A blocking-issue closure is missing, withdrawn, or not approved.'
-      );
+    const validPairs = new Set(result.rows.map((row) => `${row.decision_id}\0${row.subject_id}`));
+    for (const closure of content.staging.blockingIssueClosures) {
+      if (!validPairs.has(`${closure.decision.id}\0${closure.issueId}`)) {
+        throw new AflTradeProviderResolutionPersistenceError(
+          'STAGING_MISMATCH',
+          'A blocking-issue closure is missing, withdrawn, or not approved.'
+        );
+      }
     }
   }
 }

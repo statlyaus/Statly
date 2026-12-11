@@ -1,7 +1,6 @@
-import { createHash } from 'node:crypto';
-
 import {
   canonicalizeAflTradeJson,
+  canonicalizeAndSha256AflTradeJson,
   createAflTradeContentAddress,
   sha256AflTradeCanonicalJson,
 } from '../artifacts/contentAddress';
@@ -113,10 +112,8 @@ export class PostgresAflTradeFactualObservationRepository {
       );
     }
 
-    const receiptCanonicalJson = canonicalizeAflTradeJson(batch);
-    const receiptCanonicalSha256 = createHash('sha256')
-      .update(receiptCanonicalJson, 'utf8')
-      .digest('hex');
+    const { canonicalJson: receiptCanonicalJson, sha256: receiptCanonicalSha256 } =
+      canonicalizeAndSha256AflTradeJson(batch);
     try {
       return await this.client.transaction(async (transaction) => {
         await transaction.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [
@@ -448,183 +445,395 @@ async function insertRowAccounting(
   transaction: AflOutcomeSqlTransaction,
   batch: AflTradeSourceFactBatch
 ) {
-  for (const row of batch.content.rowAccounting) {
-    await transaction.query(
-      `INSERT INTO outcome_provider_fact_row_accounting
-        (fact_batch_id, provider_decoded_row_id, source_row_sha256, disposition, fact_count,
-         issue_count, blocking_issue_count, issue_set_id, issue_set_sha256, reason_code,
-         accounting_sha256, accounting_json)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb)`,
-      [
-        batch.batchId,
-        row.providerDecodedRowId,
-        row.sourceRowSha256,
-        row.disposition,
-        row.factIds.length,
-        row.issueIds.length,
-        row.blockingIssueIds.length,
-        row.issueSet.id,
-        row.issueSet.sha256,
-        row.reasonCode,
-        sha256AflTradeCanonicalJson(row),
-        canonicalizeAflTradeJson(row),
-      ]
-    );
-  }
+  if (batch.content.rowAccounting.length === 0) return;
+  const rows = batch.content.rowAccounting.map((row) => {
+    const { canonicalJson, sha256 } = canonicalizeAndSha256AflTradeJson(row);
+    return {
+      fact_batch_id: batch.batchId,
+      provider_decoded_row_id: row.providerDecodedRowId,
+      source_row_sha256: row.sourceRowSha256,
+      disposition: row.disposition,
+      fact_count: row.factIds.length,
+      issue_count: row.issueIds.length,
+      blocking_issue_count: row.blockingIssueIds.length,
+      issue_set_id: row.issueSet.id,
+      issue_set_sha256: row.issueSet.sha256,
+      reason_code: row.reasonCode,
+      accounting_sha256: sha256,
+      accounting_json: canonicalJson,
+    };
+  });
+  await transaction.query(
+    `INSERT INTO outcome_provider_fact_row_accounting
+      (fact_batch_id, provider_decoded_row_id, source_row_sha256, disposition, fact_count,
+       issue_count, blocking_issue_count, issue_set_id, issue_set_sha256, reason_code,
+       accounting_sha256, accounting_json)
+     SELECT r.fact_batch_id, r.provider_decoded_row_id, r.source_row_sha256, r.disposition,
+            r.fact_count, r.issue_count, r.blocking_issue_count, r.issue_set_id,
+            r.issue_set_sha256, r.reason_code, r.accounting_sha256, r.accounting_json::jsonb
+       FROM jsonb_to_recordset($1::jsonb) AS r(
+         fact_batch_id text,
+         provider_decoded_row_id text,
+         source_row_sha256 text,
+         disposition text,
+         fact_count integer,
+         issue_count integer,
+         blocking_issue_count integer,
+         issue_set_id text,
+         issue_set_sha256 text,
+         reason_code text,
+         accounting_sha256 text,
+         accounting_json text
+       )`,
+    [JSON.stringify(rows)]
+  );
 }
 
 async function insertAppearanceCandidates(
   transaction: AflOutcomeSqlTransaction,
   batch: AflTradeSourceFactBatch
 ) {
-  const candidates = new Map<string, AflTradeSourceFact>();
+  const candidates = new Map<
+    string,
+    Extract<AflTradeSourceFact['content'], { factKind: 'player_appearance' }>['appearanceCandidate']
+  >();
   for (const fact of batch.content.facts) {
     if (fact.content.factKind === 'player_appearance') {
-      candidates.set(fact.content.appearanceCandidate.candidateId, fact);
+      candidates.set(
+        fact.content.appearanceCandidate.candidateId,
+        fact.content.appearanceCandidate
+      );
     }
   }
-  for (const fact of candidates.values()) {
-    if (fact.content.factKind !== 'player_appearance') continue;
-    const candidate = fact.content.appearanceCandidate;
+  if (candidates.size === 0) return;
+  const rows = [...candidates.values()].map((candidate) => ({
+    appearance_candidate_id: candidate.candidateId,
+    provider_decoded_row_id: candidate.content.providerDecodedRowId,
+    candidate_sha256: candidate.candidateSha256,
+    candidate_digests_json: canonicalizeAflTradeJson({
+      identity: candidate.content.identityCandidateSha256,
+      match: candidate.content.matchCandidateSha256,
+    }),
+    candidate_json: canonicalizeAflTradeJson(candidate.content),
+  }));
+  await transaction.query(
+    `INSERT INTO outcome_provider_appearance_candidate
+      (appearance_candidate_id, provider_decoded_row_id, observed, candidate_sha256,
+       candidate_digests_json, candidate_json)
+     SELECT r.appearance_candidate_id, r.provider_decoded_row_id, TRUE, r.candidate_sha256,
+            r.candidate_digests_json::jsonb, r.candidate_json::jsonb
+       FROM jsonb_to_recordset($1::jsonb) AS r(
+         appearance_candidate_id text,
+         provider_decoded_row_id text,
+         candidate_sha256 text,
+         candidate_digests_json text,
+         candidate_json text
+       )
+     ON CONFLICT (appearance_candidate_id) DO NOTHING`,
+    [JSON.stringify(rows)]
+  );
+}
+
+async function insertFacts(transaction: AflOutcomeSqlTransaction, batch: AflTradeSourceFactBatch) {
+  const appearanceRows: Record<string, unknown>[] = [];
+  const matchRows: Record<string, unknown>[] = [];
+  const metricRows: Record<string, unknown>[] = [];
+  const achievementRows: Record<string, unknown>[] = [];
+
+  for (const fact of batch.content.facts) {
+    switch (fact.content.factKind) {
+      case 'player_appearance':
+        appearanceRows.push(buildAppearanceFactRow(batch, fact, fact.content));
+        break;
+      case 'match_universe':
+        matchRows.push(buildMatchFactRow(batch, fact, fact.content));
+        break;
+      case 'player_match_metric':
+      case 'player_season_metric':
+        metricRows.push(buildMetricFactRow(batch, fact, fact.content));
+        break;
+      case 'player_achievement':
+        achievementRows.push(buildAchievementFactRow(batch, fact, fact.content));
+        break;
+    }
+  }
+
+  // Canonical content-address order is not dependency order. Match metrics require
+  // their appearance rows to exist, without changing the immutable batch or receipt.
+  if (appearanceRows.length > 0) {
     await transaction.query(
-      `INSERT INTO outcome_provider_appearance_candidate
-        (appearance_candidate_id, provider_decoded_row_id, observed, candidate_sha256,
-         candidate_digests_json, candidate_json)
-       VALUES ($1,$2,TRUE,$3,$4::jsonb,$5::jsonb)
-       ON CONFLICT (appearance_candidate_id) DO NOTHING`,
-      [
-        candidate.candidateId,
-        candidate.content.providerDecodedRowId,
-        candidate.candidateSha256,
-        canonicalizeAflTradeJson({
-          identity: candidate.content.identityCandidateSha256,
-          match: candidate.content.matchCandidateSha256,
-        }),
-        canonicalizeAflTradeJson(candidate.content),
-      ]
+      `INSERT INTO outcome_provider_player_appearance_fact
+        (appearance_fact_id,fact_batch_id,normalization_run_id,provider_decoded_row_id,
+         appearance_candidate_id,identity_candidate_id,match_candidate_id,
+         player_resolution_decision_id,player_assignment_decision_id,match_resolution_decision_id,
+         match_assignment_decision_id,represented_club_resolution_decision_id,
+         represented_club_assignment_decision_id,player_identity_id,match_identity_id,
+         represented_club_identity_id,player_id,match_id,represented_club_id,competition,season_year,
+         availability,appeared,reason_code,effective_at,recorded_at,candidate_sha256,
+         candidate_digests_json,fact_sha256,fact_json)
+       SELECT r.appearance_fact_id, r.fact_batch_id, r.normalization_run_id,
+              r.provider_decoded_row_id, r.appearance_candidate_id, r.identity_candidate_id,
+              r.match_candidate_id, r.player_resolution_decision_id,
+              r.player_assignment_decision_id, r.match_resolution_decision_id,
+              r.match_assignment_decision_id, r.represented_club_resolution_decision_id,
+              r.represented_club_assignment_decision_id, r.player_identity_id, r.match_identity_id,
+              r.represented_club_identity_id, r.player_id, r.match_id, r.represented_club_id,
+              r.competition, r.season_year, 'measured', TRUE, NULL, r.effective_at, r.recorded_at,
+              r.candidate_sha256, r.candidate_digests_json::jsonb, r.fact_sha256,
+              r.fact_json::jsonb
+         FROM jsonb_to_recordset($1::jsonb) AS r(
+           appearance_fact_id text,
+           fact_batch_id text,
+           normalization_run_id text,
+           provider_decoded_row_id text,
+           appearance_candidate_id text,
+           identity_candidate_id text,
+           match_candidate_id text,
+           player_resolution_decision_id text,
+           player_assignment_decision_id text,
+           match_resolution_decision_id text,
+           match_assignment_decision_id text,
+           represented_club_resolution_decision_id text,
+           represented_club_assignment_decision_id text,
+           player_identity_id text,
+           match_identity_id text,
+           represented_club_identity_id text,
+           player_id text,
+           match_id text,
+           represented_club_id text,
+           competition text,
+           season_year integer,
+           effective_at timestamptz,
+           recorded_at timestamptz,
+           candidate_sha256 text,
+           candidate_digests_json text,
+           fact_sha256 text,
+           fact_json text
+         )`,
+      [JSON.stringify(appearanceRows)]
+    );
+  }
+  if (matchRows.length > 0) {
+    await transaction.query(
+      `INSERT INTO outcome_provider_match_universe_fact
+        (match_fact_id,fact_batch_id,normalization_run_id,provider_decoded_row_id,match_candidate_id,
+         match_resolution_decision_id,match_assignment_decision_id,match_identity_id,match_id,
+         competition,season_year,availability,completion_state,reason_code,effective_at,recorded_at,
+         candidate_sha256,candidate_digests_json,fact_sha256,fact_json)
+       SELECT r.match_fact_id, r.fact_batch_id, r.normalization_run_id, r.provider_decoded_row_id,
+              r.match_candidate_id, r.match_resolution_decision_id, r.match_assignment_decision_id,
+              r.match_identity_id, r.match_id, r.competition, r.season_year,
+              r.availability::"OutcomeFactualAvailability",
+              r.completion_state::"OutcomeMatchCompletionState",
+              r.reason_code, r.effective_at, r.recorded_at, r.candidate_sha256,
+              r.candidate_digests_json::jsonb, r.fact_sha256, r.fact_json::jsonb
+         FROM jsonb_to_recordset($1::jsonb) AS r(
+           match_fact_id text,
+           fact_batch_id text,
+           normalization_run_id text,
+           provider_decoded_row_id text,
+           match_candidate_id text,
+           match_resolution_decision_id text,
+           match_assignment_decision_id text,
+           match_identity_id text,
+           match_id text,
+           competition text,
+           season_year integer,
+           availability text,
+           completion_state text,
+           reason_code text,
+           effective_at timestamptz,
+           recorded_at timestamptz,
+           candidate_sha256 text,
+           candidate_digests_json text,
+           fact_sha256 text,
+           fact_json text
+         )`,
+      [JSON.stringify(matchRows)]
+    );
+  }
+  if (metricRows.length > 0) {
+    await transaction.query(
+      `INSERT INTO outcome_provider_numeric_metric_fact
+        (metric_fact_id,fact_batch_id,normalization_run_id,provider_decoded_row_id,appearance_fact_id,
+         identity_candidate_id,player_resolution_decision_id,player_assignment_decision_id,
+         player_identity_id,player_id,match_id,club_scope_kind,club_resolution_decision_id,
+         club_assignment_decision_id,club_identity_id,club_id,club_scope_decision_id,
+         club_scope_reason_code,competition,season_year,grain,metric_code,definition_version,
+         availability,numeric_value,unit,reason_code,effective_at,recorded_at,candidate_sha256,
+         candidate_digests_json,fact_sha256,fact_json)
+       SELECT r.metric_fact_id, r.fact_batch_id, r.normalization_run_id, r.provider_decoded_row_id,
+              r.appearance_fact_id, r.identity_candidate_id, r.player_resolution_decision_id,
+              r.player_assignment_decision_id, r.player_identity_id, r.player_id, r.match_id,
+              r.club_scope_kind, r.club_resolution_decision_id, r.club_assignment_decision_id,
+              r.club_identity_id, r.club_id, r.club_scope_decision_id, r.club_scope_reason_code,
+              r.competition, r.season_year, r.grain::"OutcomeObservationGrain", r.metric_code,
+              r.definition_version, r.availability::"OutcomeFactualAvailability",
+              r.numeric_value, r.unit, r.reason_code, r.effective_at, r.recorded_at,
+              r.candidate_sha256, r.candidate_digests_json::jsonb, r.fact_sha256,
+              r.fact_json::jsonb
+         FROM jsonb_to_recordset($1::jsonb) AS r(
+           metric_fact_id text,
+           fact_batch_id text,
+           normalization_run_id text,
+           provider_decoded_row_id text,
+           appearance_fact_id text,
+           identity_candidate_id text,
+           player_resolution_decision_id text,
+           player_assignment_decision_id text,
+           player_identity_id text,
+           player_id text,
+           match_id text,
+           club_scope_kind text,
+           club_resolution_decision_id text,
+           club_assignment_decision_id text,
+           club_identity_id text,
+           club_id text,
+           club_scope_decision_id text,
+           club_scope_reason_code text,
+           competition text,
+           season_year integer,
+           grain text,
+           metric_code text,
+           definition_version text,
+           availability text,
+           numeric_value numeric,
+           unit text,
+           reason_code text,
+           effective_at timestamptz,
+           recorded_at timestamptz,
+           candidate_sha256 text,
+           candidate_digests_json text,
+           fact_sha256 text,
+           fact_json text
+         )`,
+      [JSON.stringify(metricRows)]
+    );
+  }
+  if (achievementRows.length > 0) {
+    await transaction.query(
+      `INSERT INTO outcome_provider_achievement_fact
+        (achievement_fact_id,fact_batch_id,normalization_run_id,provider_decoded_row_id,
+         achievement_candidate_id,identity_candidate_id,player_resolution_decision_id,
+         player_assignment_decision_id,player_identity_id,player_id,club_scope_kind,
+         club_resolution_decision_id,club_assignment_decision_id,club_identity_id,club_id,
+         club_scope_decision_id,club_scope_reason_code,competition,season_year,achievement_code,
+         availability,evidence_value,reason_code,effective_at,recorded_at,candidate_sha256,
+         candidate_digests_json,fact_sha256,fact_json)
+       SELECT r.achievement_fact_id, r.fact_batch_id, r.normalization_run_id,
+              r.provider_decoded_row_id, r.achievement_candidate_id, r.identity_candidate_id,
+              r.player_resolution_decision_id, r.player_assignment_decision_id,
+              r.player_identity_id, r.player_id, r.club_scope_kind,
+              r.club_resolution_decision_id, r.club_assignment_decision_id, r.club_identity_id,
+              r.club_id, r.club_scope_decision_id, r.club_scope_reason_code, r.competition,
+              r.season_year, r.achievement_code, r.availability::"OutcomeFactualAvailability",
+              r.evidence_value, r.reason_code, r.effective_at, r.recorded_at, r.candidate_sha256,
+              r.candidate_digests_json::jsonb, r.fact_sha256, r.fact_json::jsonb
+         FROM jsonb_to_recordset($1::jsonb) AS r(
+           achievement_fact_id text,
+           fact_batch_id text,
+           normalization_run_id text,
+           provider_decoded_row_id text,
+           achievement_candidate_id text,
+           identity_candidate_id text,
+           player_resolution_decision_id text,
+           player_assignment_decision_id text,
+           player_identity_id text,
+           player_id text,
+           club_scope_kind text,
+           club_resolution_decision_id text,
+           club_assignment_decision_id text,
+           club_identity_id text,
+           club_id text,
+           club_scope_decision_id text,
+           club_scope_reason_code text,
+           competition text,
+           season_year integer,
+           achievement_code text,
+           availability text,
+           evidence_value text,
+           reason_code text,
+           effective_at timestamptz,
+           recorded_at timestamptz,
+           candidate_sha256 text,
+           candidate_digests_json text,
+           fact_sha256 text,
+           fact_json text
+         )`,
+      [JSON.stringify(achievementRows)]
     );
   }
 }
 
-async function insertFacts(transaction: AflOutcomeSqlTransaction, batch: AflTradeSourceFactBatch) {
-  // Canonical content-address order is not dependency order. Match metrics require
-  // their appearance rows to exist, without changing the immutable batch or receipt.
-  for (const fact of batch.content.facts) {
-    if (fact.content.factKind === 'player_appearance') {
-      await insertAppearanceFact(transaction, batch, fact);
-    }
-  }
-  for (const fact of batch.content.facts) {
-    switch (fact.content.factKind) {
-      case 'match_universe':
-        await insertMatchFact(transaction, batch, fact);
-        break;
-      case 'player_appearance':
-        break;
-      case 'player_match_metric':
-      case 'player_season_metric':
-        await insertMetricFact(transaction, batch, fact);
-        break;
-      case 'player_achievement':
-        await insertAchievementFact(transaction, batch, fact);
-        break;
-    }
-  }
-}
-
-async function insertMatchFact(
-  transaction: AflOutcomeSqlTransaction,
+function buildMatchFactRow(
   batch: AflTradeSourceFactBatch,
-  fact: AflTradeSourceFact
+  fact: AflTradeSourceFact,
+  content: Extract<AflTradeSourceFact['content'], { factKind: 'match_universe' }>
 ) {
-  if (fact.content.factKind !== 'match_universe') throw new Error('Unexpected fact kind.');
-  const content = fact.content;
   const completion = content.completion;
-  await transaction.query(
-    `INSERT INTO outcome_provider_match_universe_fact
-      (match_fact_id,fact_batch_id,normalization_run_id,provider_decoded_row_id,match_candidate_id,
-       match_resolution_decision_id,match_assignment_decision_id,match_identity_id,match_id,
-       competition,season_year,availability,completion_state,reason_code,effective_at,recorded_at,
-       candidate_sha256,candidate_digests_json,fact_sha256,fact_json)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18::jsonb,$19,$20::jsonb)`,
-    [
-      fact.factId,
-      batch.batchId,
-      content.source.normalizationRunId,
-      content.source.providerDecodedRowId,
-      content.matchCandidateId,
-      content.match.decision.id,
-      content.match.assignment.decisionId,
-      content.match.matchIdentityId,
-      content.match.matchId,
-      content.competition,
-      content.seasonYear,
-      completion.state === 'quarantined' ? 'quarantined' : 'measured',
+  return {
+    match_fact_id: fact.factId,
+    fact_batch_id: batch.batchId,
+    normalization_run_id: content.source.normalizationRunId,
+    provider_decoded_row_id: content.source.providerDecodedRowId,
+    match_candidate_id: content.matchCandidateId,
+    match_resolution_decision_id: content.match.decision.id,
+    match_assignment_decision_id: content.match.assignment.decisionId,
+    match_identity_id: content.match.matchIdentityId,
+    match_id: content.match.matchId,
+    competition: content.competition,
+    season_year: content.seasonYear,
+    availability: completion.state === 'quarantined' ? 'quarantined' : 'measured',
+    completion_state:
       completion.state === 'completed'
         ? 'completed'
         : completion.state === 'not_completed'
           ? completion.reasonCode
           : 'unknown',
-      completion.state === 'quarantined' ? completion.reasonCode : null,
-      content.effectiveAt,
-      content.recordedAt,
-      content.source.candidateDigests.match,
-      canonicalizeAflTradeJson(content.source.candidateDigests),
-      fact.factSha256,
-      canonicalizeAflTradeJson(content),
-    ]
-  );
+    reason_code: completion.state === 'quarantined' ? completion.reasonCode : null,
+    effective_at: content.effectiveAt,
+    recorded_at: content.recordedAt,
+    candidate_sha256: content.source.candidateDigests.match,
+    candidate_digests_json: canonicalizeAflTradeJson(content.source.candidateDigests),
+    fact_sha256: fact.factSha256,
+    fact_json: canonicalizeAflTradeJson(content),
+  };
 }
 
-async function insertAppearanceFact(
-  transaction: AflOutcomeSqlTransaction,
+function buildAppearanceFactRow(
   batch: AflTradeSourceFactBatch,
-  fact: AflTradeSourceFact
+  fact: AflTradeSourceFact,
+  content: Extract<AflTradeSourceFact['content'], { factKind: 'player_appearance' }>
 ) {
-  if (fact.content.factKind !== 'player_appearance') throw new Error('Unexpected fact kind.');
-  const content = fact.content;
-  await transaction.query(
-    `INSERT INTO outcome_provider_player_appearance_fact
-      (appearance_fact_id,fact_batch_id,normalization_run_id,provider_decoded_row_id,
-       appearance_candidate_id,identity_candidate_id,match_candidate_id,
-       player_resolution_decision_id,player_assignment_decision_id,match_resolution_decision_id,
-       match_assignment_decision_id,represented_club_resolution_decision_id,
-       represented_club_assignment_decision_id,player_identity_id,match_identity_id,
-       represented_club_identity_id,player_id,match_id,represented_club_id,competition,season_year,
-       availability,appeared,reason_code,effective_at,recorded_at,candidate_sha256,
-       candidate_digests_json,fact_sha256,fact_json)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,
-             'measured',TRUE,NULL,$22,$23,$24,$25::jsonb,$26,$27::jsonb)`,
-    [
-      fact.factId,
-      batch.batchId,
-      content.source.normalizationRunId,
-      content.source.providerDecodedRowId,
-      content.appearanceCandidate.candidateId,
-      content.player.identityCandidateId,
-      content.match.matchCandidateId,
-      content.player.decision.id,
-      content.player.assignment?.decisionId ?? null,
-      content.match.decision.id,
-      content.match.assignment.decisionId,
-      content.representedClub.decision.id,
-      content.representedClub.assignment.decisionId,
-      content.player.playerIdentityId,
-      content.match.matchIdentityId,
-      content.representedClub.clubIdentityId,
-      content.player.playerId,
-      content.match.matchId,
-      content.representedClub.clubId,
-      content.competition,
-      content.seasonYear,
-      content.effectiveAt,
-      content.recordedAt,
-      content.source.candidateDigests.appearance,
-      canonicalizeAflTradeJson(content.source.candidateDigests),
-      fact.factSha256,
-      canonicalizeAflTradeJson(content),
-    ]
-  );
+  return {
+    appearance_fact_id: fact.factId,
+    fact_batch_id: batch.batchId,
+    normalization_run_id: content.source.normalizationRunId,
+    provider_decoded_row_id: content.source.providerDecodedRowId,
+    appearance_candidate_id: content.appearanceCandidate.candidateId,
+    identity_candidate_id: content.player.identityCandidateId,
+    match_candidate_id: content.match.matchCandidateId,
+    player_resolution_decision_id: content.player.decision.id,
+    player_assignment_decision_id: content.player.assignment?.decisionId ?? null,
+    match_resolution_decision_id: content.match.decision.id,
+    match_assignment_decision_id: content.match.assignment.decisionId,
+    represented_club_resolution_decision_id: content.representedClub.decision.id,
+    represented_club_assignment_decision_id: content.representedClub.assignment.decisionId,
+    player_identity_id: content.player.playerIdentityId,
+    match_identity_id: content.match.matchIdentityId,
+    represented_club_identity_id: content.representedClub.clubIdentityId,
+    player_id: content.player.playerId,
+    match_id: content.match.matchId,
+    represented_club_id: content.representedClub.clubId,
+    competition: content.competition,
+    season_year: content.seasonYear,
+    effective_at: content.effectiveAt,
+    recorded_at: content.recordedAt,
+    candidate_sha256: content.source.candidateDigests.appearance,
+    candidate_digests_json: canonicalizeAflTradeJson(content.source.candidateDigests),
+    fact_sha256: fact.factSha256,
+    fact_json: canonicalizeAflTradeJson(content),
+  };
 }
 
 function clubScopeColumns(
@@ -648,142 +857,158 @@ function clubScopeColumns(
   ] as const;
 }
 
-async function insertMetricFact(
-  transaction: AflOutcomeSqlTransaction,
+function buildMetricFactRow(
   batch: AflTradeSourceFactBatch,
-  fact: AflTradeSourceFact
+  fact: AflTradeSourceFact,
+  content: Extract<
+    AflTradeSourceFact['content'],
+    { factKind: 'player_match_metric' | 'player_season_metric' }
+  >
 ) {
-  if (
-    fact.content.factKind !== 'player_match_metric' &&
-    fact.content.factKind !== 'player_season_metric'
-  ) {
-    throw new Error('Unexpected fact kind.');
-  }
-  const content = fact.content;
   const isMatch = content.factKind === 'player_match_metric';
-  const scope = isMatch
+  const [
+    clubScopeKind,
+    clubResolutionDecisionId,
+    clubAssignmentDecisionId,
+    clubIdentityId,
+    clubId,
+    clubScopeDecisionId,
+    clubScopeReasonCode,
+  ] = isMatch
     ? (['appearance_fact', null, null, null, null, null, null] as const)
     : clubScopeColumns(content);
-  if (scope[0] === 'reviewed_unattributed') {
+  if (clubScopeKind === 'reviewed_unattributed') {
     throw new AflTradeFactualObservationPersistenceError(
       'UNSUPPORTED_SCOPE',
       'Reviewed-unattributed season club scope requires retained governed evidence before persistence.'
     );
   }
-  await transaction.query(
-    `INSERT INTO outcome_provider_numeric_metric_fact
-      (metric_fact_id,fact_batch_id,normalization_run_id,provider_decoded_row_id,appearance_fact_id,
-       identity_candidate_id,player_resolution_decision_id,player_assignment_decision_id,
-       player_identity_id,player_id,match_id,club_scope_kind,club_resolution_decision_id,
-       club_assignment_decision_id,club_identity_id,club_id,club_scope_decision_id,
-       club_scope_reason_code,competition,season_year,grain,metric_code,definition_version,
-       availability,numeric_value,unit,reason_code,effective_at,recorded_at,candidate_sha256,
-       candidate_digests_json,fact_sha256,fact_json)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,
-             $22,$23,$24,$25,$26,$27,$28,$29,$30,$31::jsonb,$32,$33::jsonb)`,
-    [
-      fact.factId,
-      batch.batchId,
-      content.source.normalizationRunId,
-      content.source.providerDecodedRowId,
-      isMatch ? content.appearanceFactId : null,
-      content.player.identityCandidateId,
-      content.player.decision.id,
-      content.player.assignment?.decisionId ?? null,
-      content.player.playerIdentityId,
-      content.player.playerId,
-      isMatch ? content.match.matchId : null,
-      ...scope,
-      content.competition,
-      content.seasonYear,
-      isMatch ? 'match' : 'season',
-      content.metricCode,
-      content.definitionVersion,
-      content.availability.state,
-      content.availability.numericValue,
-      content.unit,
-      content.availability.reasonCode,
-      content.effectiveAt,
-      content.recordedAt,
-      content.source.candidateDigests.metric,
-      canonicalizeAflTradeJson(content.source.candidateDigests),
-      fact.factSha256,
-      canonicalizeAflTradeJson(content),
-    ]
-  );
+  return {
+    metric_fact_id: fact.factId,
+    fact_batch_id: batch.batchId,
+    normalization_run_id: content.source.normalizationRunId,
+    provider_decoded_row_id: content.source.providerDecodedRowId,
+    appearance_fact_id: isMatch ? content.appearanceFactId : null,
+    identity_candidate_id: content.player.identityCandidateId,
+    player_resolution_decision_id: content.player.decision.id,
+    player_assignment_decision_id: content.player.assignment?.decisionId ?? null,
+    player_identity_id: content.player.playerIdentityId,
+    player_id: content.player.playerId,
+    match_id: isMatch ? content.match.matchId : null,
+    club_scope_kind: clubScopeKind,
+    club_resolution_decision_id: clubResolutionDecisionId,
+    club_assignment_decision_id: clubAssignmentDecisionId,
+    club_identity_id: clubIdentityId,
+    club_id: clubId,
+    club_scope_decision_id: clubScopeDecisionId,
+    club_scope_reason_code: clubScopeReasonCode,
+    competition: content.competition,
+    season_year: content.seasonYear,
+    grain: isMatch ? 'match' : 'season',
+    metric_code: content.metricCode,
+    definition_version: content.definitionVersion,
+    availability: content.availability.state,
+    numeric_value: content.availability.numericValue,
+    unit: content.unit,
+    reason_code: content.availability.reasonCode,
+    effective_at: content.effectiveAt,
+    recorded_at: content.recordedAt,
+    candidate_sha256: content.source.candidateDigests.metric,
+    candidate_digests_json: canonicalizeAflTradeJson(content.source.candidateDigests),
+    fact_sha256: fact.factSha256,
+    fact_json: canonicalizeAflTradeJson(content),
+  };
 }
 
-async function insertAchievementFact(
-  transaction: AflOutcomeSqlTransaction,
+function buildAchievementFactRow(
   batch: AflTradeSourceFactBatch,
-  fact: AflTradeSourceFact
+  fact: AflTradeSourceFact,
+  content: Extract<AflTradeSourceFact['content'], { factKind: 'player_achievement' }>
 ) {
-  if (fact.content.factKind !== 'player_achievement') throw new Error('Unexpected fact kind.');
-  const content = fact.content;
-  const scope = clubScopeColumns(content);
-  if (scope[0] === 'reviewed_unattributed') {
+  const [
+    clubScopeKind,
+    clubResolutionDecisionId,
+    clubAssignmentDecisionId,
+    clubIdentityId,
+    clubId,
+    clubScopeDecisionId,
+    clubScopeReasonCode,
+  ] = clubScopeColumns(content);
+  if (clubScopeKind === 'reviewed_unattributed') {
     throw new AflTradeFactualObservationPersistenceError(
       'UNSUPPORTED_SCOPE',
       'Reviewed-unattributed achievement scope requires retained governed evidence before persistence.'
     );
   }
-  await transaction.query(
-    `INSERT INTO outcome_provider_achievement_fact
-      (achievement_fact_id,fact_batch_id,normalization_run_id,provider_decoded_row_id,
-       achievement_candidate_id,identity_candidate_id,player_resolution_decision_id,
-       player_assignment_decision_id,player_identity_id,player_id,club_scope_kind,
-       club_resolution_decision_id,club_assignment_decision_id,club_identity_id,club_id,
-       club_scope_decision_id,club_scope_reason_code,competition,season_year,achievement_code,
-       availability,evidence_value,reason_code,effective_at,recorded_at,candidate_sha256,
-       candidate_digests_json,fact_sha256,fact_json)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,
-             $21,$22,$23,$24,$25,$26,$27::jsonb,$28,$29::jsonb)`,
-    [
-      fact.factId,
-      batch.batchId,
-      content.source.normalizationRunId,
-      content.source.providerDecodedRowId,
-      content.achievementCandidateId,
-      content.player.identityCandidateId,
-      content.player.decision.id,
-      content.player.assignment?.decisionId ?? null,
-      content.player.playerIdentityId,
-      content.player.playerId,
-      ...scope,
-      content.competition,
-      content.seasonYear,
-      content.achievementCode,
+  return {
+    achievement_fact_id: fact.factId,
+    fact_batch_id: batch.batchId,
+    normalization_run_id: content.source.normalizationRunId,
+    provider_decoded_row_id: content.source.providerDecodedRowId,
+    achievement_candidate_id: content.achievementCandidateId,
+    identity_candidate_id: content.player.identityCandidateId,
+    player_resolution_decision_id: content.player.decision.id,
+    player_assignment_decision_id: content.player.assignment?.decisionId ?? null,
+    player_identity_id: content.player.playerIdentityId,
+    player_id: content.player.playerId,
+    club_scope_kind: clubScopeKind,
+    club_resolution_decision_id: clubResolutionDecisionId,
+    club_assignment_decision_id: clubAssignmentDecisionId,
+    club_identity_id: clubIdentityId,
+    club_id: clubId,
+    club_scope_decision_id: clubScopeDecisionId,
+    club_scope_reason_code: clubScopeReasonCode,
+    competition: content.competition,
+    season_year: content.seasonYear,
+    achievement_code: content.achievementCode,
+    availability:
       content.availability.state === 'affirmed' ? 'measured' : content.availability.state,
-      content.availability.evidenceValue,
-      content.availability.reasonCode,
-      content.effectiveAt,
-      content.recordedAt,
-      content.source.candidateDigests.achievement,
-      canonicalizeAflTradeJson(content.source.candidateDigests),
-      fact.factSha256,
-      canonicalizeAflTradeJson(content),
-    ]
-  );
+    evidence_value: content.availability.evidenceValue,
+    reason_code: content.availability.reasonCode,
+    effective_at: content.effectiveAt,
+    recorded_at: content.recordedAt,
+    candidate_sha256: content.source.candidateDigests.achievement,
+    candidate_digests_json: canonicalizeAflTradeJson(content.source.candidateDigests),
+    fact_sha256: fact.factSha256,
+    fact_json: canonicalizeAflTradeJson(content),
+  };
 }
 
 async function insertIssueClosures(
   transaction: AflOutcomeSqlTransaction,
   batch: AflTradeSourceFactBatch
 ) {
+  const rows: Array<{
+    fact_batch_id: string;
+    provider_decoded_row_id: string;
+    issue_id: string;
+    closure_decision_id: string;
+    closure_decision_sha256: string;
+  }> = [];
   for (const row of batch.content.rowAccounting) {
     for (const closure of row.blockingIssueClosures) {
-      await transaction.query(
-        `INSERT INTO outcome_provider_fact_issue_closure
-          (fact_batch_id,provider_decoded_row_id,issue_id,closure_decision_id,closure_decision_sha256)
-         VALUES ($1,$2,$3,$4,$5)`,
-        [
-          batch.batchId,
-          row.providerDecodedRowId,
-          closure.issueId,
-          closure.decision.id,
-          closure.decision.sha256,
-        ]
-      );
+      rows.push({
+        fact_batch_id: batch.batchId,
+        provider_decoded_row_id: row.providerDecodedRowId,
+        issue_id: closure.issueId,
+        closure_decision_id: closure.decision.id,
+        closure_decision_sha256: closure.decision.sha256,
+      });
     }
   }
+  if (rows.length === 0) return;
+  await transaction.query(
+    `INSERT INTO outcome_provider_fact_issue_closure
+      (fact_batch_id,provider_decoded_row_id,issue_id,closure_decision_id,closure_decision_sha256)
+     SELECT r.fact_batch_id, r.provider_decoded_row_id, r.issue_id,
+            r.closure_decision_id, r.closure_decision_sha256
+       FROM jsonb_to_recordset($1::jsonb) AS r(
+         fact_batch_id text,
+         provider_decoded_row_id text,
+         issue_id text,
+         closure_decision_id text,
+         closure_decision_sha256 text
+       )`,
+    [JSON.stringify(rows)]
+  );
 }
