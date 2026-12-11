@@ -55,10 +55,19 @@ function publicPages() {
 }
 
 describe('public page CDN caching', () => {
+  it.each(['/afl/trades', '/draft/trades'])(
+    'caches %s at the CDN, keyed on its query string',
+    (pathname) => {
+      expect(cdnHeadersFor(pathname)).toEqual([
+        { key: 'Netlify-CDN-Cache-Control', value: PUBLIC_PAGE_CDN_CACHE_CONTROL },
+        { key: 'Netlify-Vary', value: 'query' },
+      ]);
+    }
+  );
+
   it.each([
     '/',
     '/afl',
-    '/afl/trades',
     '/afl/trades/method',
     '/afl/trades/general-managers',
     '/afl/trades/external-transaction:40cb6950',
@@ -66,7 +75,6 @@ describe('public page CDN caching', () => {
     '/afl/trades/external-transaction:40cb6950/share-card',
     '/afl/stories/jeremy-cameron',
     '/draft',
-    '/draft/trades',
     '/draft/drafts/2019',
     '/draft/clubs/geelong',
     '/draft/outcomes/methodology',
@@ -74,10 +82,9 @@ describe('public page CDN caching', () => {
     '/terms',
     '/data-deletion',
     '/sitemap.xml',
-  ])('caches %s at the CDN, keyed on its query string', (pathname) => {
+  ])('caches %s at the CDN without varying on query strings', (pathname) => {
     expect(cdnHeadersFor(pathname)).toEqual([
       { key: 'Netlify-CDN-Cache-Control', value: PUBLIC_PAGE_CDN_CACHE_CONTROL },
-      { key: 'Netlify-Vary', value: 'query' },
     ]);
   });
 
@@ -118,7 +125,10 @@ describe('public page browser caching', () => {
   // prerendered page must keep the Cache-Control Next.js gives it, because Netlify's runtime turns
   // that header into the page's CDN rule.
   it.each(publicPages())('$pathname: browser rule matches how the page renders', (page) => {
-    expect(cdnHeadersFor(page.pathname)).toHaveLength(2);
+    expect(cdnHeadersFor(page.pathname)).toContainEqual({
+      key: 'Netlify-CDN-Cache-Control',
+      value: PUBLIC_PAGE_CDN_CACHE_CONTROL,
+    });
     expect(browserCacheControlFor(page.pathname)).toEqual(
       page.dynamic ? [PUBLIC_PAGE_BROWSER_CACHE_CONTROL] : []
     );

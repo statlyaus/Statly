@@ -432,6 +432,20 @@ function planRootRekeys(input: {
     selectionNumber: selection.selectionNumber,
     playerId: selection.playerId!,
   });
+  const pendingByVersion = new Map<
+    ReturnType<typeof input.versionOf>,
+    AflTradePromotedDraftStateSelection[]
+  >();
+  for (const selection of pending) {
+    if (input.resyncedSelectionIds.has(selection.selectionId)) continue;
+    const version = input.versionOf(selection.selectionId);
+    let group = pendingByVersion.get(version);
+    if (!group) {
+      group = [];
+      pendingByVersion.set(version, group);
+    }
+    group.push(selection);
+  }
   for (const selection of pending) {
     if (taken.has(selection.selectionId)) continue;
     if (input.resyncedSelectionIds.has(selection.selectionId)) {
@@ -440,15 +454,10 @@ function planRootRekeys(input: {
     }
     // A small scoped version can change only whole, or the siblings it omits are retired.
     const version = input.versionOf(selection.selectionId);
-    const attempts = [
-      [selection],
-      pending.filter(
-        (other) =>
-          !taken.has(other.selectionId) &&
-          !input.resyncedSelectionIds.has(other.selectionId) &&
-          input.versionOf(other.selectionId) === version
-      ),
-    ];
+    const sameVersion = (pendingByVersion.get(version) ?? []).filter(
+      (other) => !taken.has(other.selectionId)
+    );
+    const attempts = [[selection], sameVersion];
     const fits = attempts.find((attempt) =>
       aflTradeAdditiveDraftVersion(input.rootSlots, [...carried, ...attempt.map(carriedSlot)])
     );

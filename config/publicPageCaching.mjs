@@ -34,6 +34,11 @@ const DYNAMIC_PUBLIC_PAGE_SOURCES = [
   '/draft/outcomes',
 ];
 
+// Public pages whose output changes with query parameters (?club=, ?year=, ?sort=, ?q=).
+// Keeping Netlify-Vary: query on these routes only prevents UTM/referrer parameters (?utm_*,
+// ?fbclid=, ?gclid=) from busting the CDN cache on query-independent trade, club, and story pages.
+const QUERY_VARIED_PUBLIC_PAGE_SOURCES = ['/afl/trades', '/draft/trades'];
+
 // One hour fresh at the CDN, then served stale until the next deploy while one background request
 // refreshes it. Keeping s-maxage at an hour bounds how long a transient "trades unavailable" page
 // stays fresh, while a long stale-while-revalidate window stops idle pages from blocking visitors on
@@ -56,13 +61,11 @@ export function buildPublicPageCachingHeaders() {
   return [
     ...PUBLIC_PAGE_SOURCES.map((source) => ({
       source,
-      headers: [
-        { key: 'Netlify-CDN-Cache-Control', value: PUBLIC_PAGE_CDN_CACHE_CONTROL },
-        // Filters such as ?club= and ?year= change the page. Netlify's Next.js runtime otherwise
-        // keys the cache on its own router parameters only, so this makes every query string its
-        // own entry.
-        { key: 'Netlify-Vary', value: 'query' },
-      ],
+      headers: [{ key: 'Netlify-CDN-Cache-Control', value: PUBLIC_PAGE_CDN_CACHE_CONTROL }],
+    })),
+    ...QUERY_VARIED_PUBLIC_PAGE_SOURCES.map((source) => ({
+      source,
+      headers: [{ key: 'Netlify-Vary', value: 'query' }],
     })),
     ...DYNAMIC_PUBLIC_PAGE_SOURCES.map((source) => ({
       source,
