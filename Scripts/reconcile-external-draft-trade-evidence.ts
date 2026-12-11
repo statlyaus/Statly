@@ -1,9 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
-import { Pool } from 'pg';
+import { connectAflOutcomesRepository, requireAflOutcomesDatabaseUrl } from './lib/postgresCli';
 
-import { createPgAflOutcomeSqlClient } from '../src/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import {
   buildAndPersistAflTradeExternalReconciliation,
   type AflTradeExternalReconciliationCommandRepository,
@@ -29,12 +28,6 @@ function inputPath(argv: readonly string[]): string {
   return argv[1];
 }
 
-function databaseUrl(env: Readonly<Record<string, string | undefined>>): string {
-  const value = env.AFL_OUTCOMES_DATABASE_URL?.trim();
-  if (!value) throw new TypeError('AFL_OUTCOMES_DATABASE_URL is required.');
-  return value;
-}
-
 function parseReviewedInput(json: string): unknown {
   try {
     return JSON.parse(json);
@@ -45,19 +38,13 @@ function parseReviewedInput(json: string): unknown {
   }
 }
 
-async function connectPostgres(url: string): Promise<CommandConnection> {
-  const pool = new Pool({ connectionString: url });
-  return {
-    repository: new PostgresAflTradeExternalReconciliationRepository(
-      createPgAflOutcomeSqlClient(pool)
-    ),
-    close: () => pool.end(),
-  };
-}
-
 const defaultDependencies: CommandDependencies = {
   readFile: (path) => readFile(path, 'utf8'),
-  connect: connectPostgres,
+  connect: (url) =>
+    connectAflOutcomesRepository(
+      url,
+      (client) => new PostgresAflTradeExternalReconciliationRepository(client)
+    ),
   writeOutput: (line) => process.stdout.write(`${line}\n`),
 };
 
@@ -69,7 +56,7 @@ export async function runAflTradeExternalReconciliationCommand(
   dependencies: CommandDependencies = defaultDependencies
 ): Promise<BuildAflTradeExternalReconciliationResult> {
   const reviewedInput = parseReviewedInput(await dependencies.readFile(inputPath(input.argv)));
-  const connection = await dependencies.connect(databaseUrl(input.env));
+  const connection = await dependencies.connect(requireAflOutcomesDatabaseUrl(input.env));
   try {
     const result = await buildAndPersistAflTradeExternalReconciliation(reviewedInput, {
       repository: connection.repository,

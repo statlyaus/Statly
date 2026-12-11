@@ -4,7 +4,7 @@ import type { AflTradeStorySampleSummary } from '@/server/aflTradeIntelligence/d
 
 import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
 
-import { clubSquareBackground } from '@/lib/clubGuernseys';
+import { ClubSquare } from './ClubBadge';
 import { ApplyOnChangeForm } from './ApplyOnChangeForm';
 import { FilterPending } from './FilterPending';
 import {
@@ -137,11 +137,7 @@ export function TradesRail({ stories, query }: FilterProps) {
                 active={query.club === slug}
                 n={perClub.bySlug.get(slug) ?? 0}
               >
-                <span
-                  aria-hidden="true"
-                  className="size-[13px] flex-none border border-foreground"
-                  style={{ background: clubSquareBackground(name) }}
-                />
+                <ClubSquare clubName={name} />
                 <span className="truncate">{name}</span>
               </RailLink>
             );

@@ -6,7 +6,7 @@ import { formatSigned } from '@/components/aflTradeStory/tradePageModel';
 import { tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import type { GeneralManagerLadderRow } from './generalManagerLadder';
-import { clubSquareBackground } from '@/lib/clubGuernseys';
+import { ClubSquare } from '@/components/aflTradeStory/ClubBadge';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
 
 /**
@@ -91,12 +91,7 @@ export function GeneralManagersTable({ rows }: { rows: readonly GeneralManagerLa
               </th>
               <td className={cn(tableStyles.td, 'px-1 sm:px-2')}>
                 <span className="flex items-center gap-1.5 whitespace-nowrap sm:gap-2">
-                  <span
-                    aria-hidden="true"
-                    data-club-square=""
-                    className="size-[13px] flex-none border border-foreground"
-                    style={{ background: clubSquareBackground(row.club) }}
-                  />
+                  <ClubSquare clubName={row.club} />
                   {/* A phone shows the short name; a screen reader always reads the full one. */}
                   <span className="max-sm:sr-only">{row.club}</span>
                   <span aria-hidden="true" className="sm:hidden">

@@ -1,9 +1,8 @@
 import { pathToFileURL } from 'node:url';
 
-import { Pool } from 'pg';
+import { connectAflOutcomesRepository, requireAflOutcomesDatabaseUrl } from './lib/postgresCli';
 import { z } from 'zod';
 
-import { createPgAflOutcomeSqlClient } from '../src/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import {
   PostgresAflTradeExternalHistoricalCaptureCompletionRepository,
   type PersistedAflTradeExternalHistoricalCaptureCompletion,
@@ -35,24 +34,12 @@ function parseCommand(argv: readonly string[]): string {
   return parsed.data;
 }
 
-function databaseUrl(env: Readonly<Record<string, string | undefined>>): string {
-  const value = env.AFL_OUTCOMES_DATABASE_URL?.trim();
-  if (!value) throw new TypeError('AFL_OUTCOMES_DATABASE_URL is required.');
-  return value;
-}
-
-async function connectPostgres(url: string): Promise<HistoricalCompletionCommandConnection> {
-  const pool = new Pool({ connectionString: url });
-  return {
-    repository: new PostgresAflTradeExternalHistoricalCaptureCompletionRepository(
-      createPgAflOutcomeSqlClient(pool)
-    ),
-    close: () => pool.end(),
-  };
-}
-
 const defaultDependencies: HistoricalCompletionCommandDependencies = {
-  connect: connectPostgres,
+  connect: (url) =>
+    connectAflOutcomesRepository(
+      url,
+      (client) => new PostgresAflTradeExternalHistoricalCaptureCompletionRepository(client)
+    ),
   writeOutput: (line) => process.stdout.write(`${line}\n`),
 };
 
@@ -64,7 +51,7 @@ export async function runAflTradeExternalHistoricalCompletionCommand(
   dependencies: HistoricalCompletionCommandDependencies = defaultDependencies
 ): Promise<PersistedAflTradeExternalHistoricalCaptureCompletion> {
   const planId = parseCommand(input.argv);
-  const connection = await dependencies.connect(databaseUrl(input.env));
+  const connection = await dependencies.connect(requireAflOutcomesDatabaseUrl(input.env));
   try {
     const result = await connection.repository.completePlan(planId);
     dependencies.writeOutput(JSON.stringify(result));

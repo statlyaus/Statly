@@ -21,27 +21,12 @@ import {
   type AflOutcomesDevelopmentTradeGradeEvidence,
 } from '@/server/aflTradeIntelligence/source/developmentWorkbookTradeOutcomeProjection';
 
-import type {
-  DraftClubListItem,
-  DraftClubTradeRefItem,
-  DraftTradeDetail,
-  DraftTradeListItem,
-} from './types';
+import type { DraftTradeReadRepository as PublicDraftTradeReadRepository } from './read';
 
-export interface DraftTradeReadRepository {
-  listTradesByYear(
-    year: number,
-    options?: {
-      clubSlug?: string;
-      type?: 'player' | 'pick' | 'future_pick';
-      q?: string;
-    }
-  ): Promise<DraftTradeListItem[]>;
-  listYears(): Promise<number[]>;
-  getById(tradeId: string): Promise<DraftTradeDetail | null>;
-  listRefsByClub(clubSlug: string): Promise<DraftClubTradeRefItem[]>;
-  listClubs(): Promise<DraftClubListItem[]>;
-}
+export type DraftTradeReadRepository = Pick<
+  PublicDraftTradeReadRepository,
+  'listTradesByYear' | 'listYears' | 'getById' | 'listRefsByClub' | 'listClubs'
+>;
 
 export interface DevelopmentWorkbookDraftTradeEnvironment {
   NODE_ENV?: string;

@@ -1,9 +1,8 @@
 import { pathToFileURL } from 'node:url';
 
-import { Pool } from 'pg';
+import { connectAflOutcomesRepository, requireAflOutcomesDatabaseUrl } from './lib/postgresCli';
 import { z } from 'zod';
 
-import { createPgAflOutcomeSqlClient } from '../src/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import {
   PostgresAflTradeExternalCanonicalPromotionRepository,
   type PromoteAflTradeExternalCandidateInput,
@@ -46,24 +45,12 @@ function parseCommand(argv: readonly string[]): PromoteAflTradeExternalCandidate
   return parsed.data;
 }
 
-function databaseUrl(env: Readonly<Record<string, string | undefined>>): string {
-  const value = env.AFL_OUTCOMES_DATABASE_URL?.trim();
-  if (!value) throw new TypeError('AFL_OUTCOMES_DATABASE_URL is required.');
-  return value;
-}
-
-async function connectPostgres(url: string): Promise<PromotionCommandConnection> {
-  const pool = new Pool({ connectionString: url });
-  return {
-    repository: new PostgresAflTradeExternalCanonicalPromotionRepository(
-      createPgAflOutcomeSqlClient(pool)
-    ),
-    close: () => pool.end(),
-  };
-}
-
 const defaultDependencies: PromotionCommandDependencies = {
-  connect: connectPostgres,
+  connect: (url) =>
+    connectAflOutcomesRepository(
+      url,
+      (client) => new PostgresAflTradeExternalCanonicalPromotionRepository(client)
+    ),
   writeOutput: (line) => process.stdout.write(`${line}\n`),
 };
 
@@ -75,7 +62,7 @@ export async function runAflTradeExternalCandidatePromotionCommand(
   dependencies: PromotionCommandDependencies = defaultDependencies
 ): Promise<PromotedAflTradeExternalCandidate> {
   const command = parseCommand(input.argv);
-  const connection = await dependencies.connect(databaseUrl(input.env));
+  const connection = await dependencies.connect(requireAflOutcomesDatabaseUrl(input.env));
   try {
     const result = await connection.repository.promote(command);
     dependencies.writeOutput(JSON.stringify(result));

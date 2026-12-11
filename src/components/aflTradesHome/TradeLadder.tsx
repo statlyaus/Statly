@@ -11,7 +11,7 @@ import {
 } from '@/components/aflTradeStory/tradesListQuery';
 import { chipStyles } from '@/components/ui/controlStyles';
 import StatlyIcon from '@/components/ui/StatlyIcon';
-import { clubSquareBackground } from '@/lib/clubGuernseys';
+import { ClubSquare } from '@/components/aflTradeStory/ClubBadge';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
 
 /**
@@ -180,12 +180,7 @@ export function TradeLadder({
                 >
                   <span className="text-right text-muted-foreground">{index + 1}</span>
                   <span className="flex min-w-0 items-center gap-2 font-display font-bold whitespace-nowrap">
-                    <span
-                      aria-hidden="true"
-                      data-club-square=""
-                      className="size-[13px] flex-none border border-foreground"
-                      style={{ background: clubSquareBackground(row.name) }}
-                    />
+                    <ClubSquare clubName={row.name} />
                     {/* A phone shows the short name; a screen reader always reads the full one. */}
                     <span className="truncate max-sm:sr-only">{row.name}</span>
                     <span aria-hidden="true" className="sm:hidden">

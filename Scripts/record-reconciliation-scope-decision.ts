@@ -1,9 +1,8 @@
 import { pathToFileURL } from 'node:url';
 
-import { Pool } from 'pg';
+import { connectAflOutcomesRepository, requireAflOutcomesDatabaseUrl } from './lib/postgresCli';
 import { z } from 'zod';
 
-import { createPgAflOutcomeSqlClient } from '../src/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import {
   AFL_TRADE_RECONCILIATION_SCOPE_DECISION_SCHEMA_VERSION,
   PostgresAflTradeReconciliationScopeDecisionRepository,
@@ -70,24 +69,12 @@ export function parseAflTradeReconciliationScopeDecisionArguments(
   return parsed.data;
 }
 
-function databaseUrl(env: Readonly<Record<string, string | undefined>>): string {
-  const value = env.AFL_OUTCOMES_DATABASE_URL?.trim();
-  if (!value) throw new TypeError('AFL_OUTCOMES_DATABASE_URL is required.');
-  return value;
-}
-
-async function connectPostgres(url: string): Promise<CommandConnection> {
-  const pool = new Pool({ connectionString: url });
-  return {
-    repository: new PostgresAflTradeReconciliationScopeDecisionRepository(
-      createPgAflOutcomeSqlClient(pool)
-    ),
-    close: () => pool.end(),
-  };
-}
-
 const defaultDependencies: CommandDependencies = {
-  connect: connectPostgres,
+  connect: (url) =>
+    connectAflOutcomesRepository(
+      url,
+      (client) => new PostgresAflTradeReconciliationScopeDecisionRepository(client)
+    ),
   writeOutput: (line) => process.stdout.write(`${line}\n`),
 };
 
@@ -99,7 +86,7 @@ export async function runAflTradeRecordReconciliationScopeDecisionCommand(
   dependencies: CommandDependencies = defaultDependencies
 ): Promise<RecordedAflTradeReconciliationScopeDecision> {
   const content = parseAflTradeReconciliationScopeDecisionArguments(input.argv);
-  const connection = await dependencies.connect(databaseUrl(input.env));
+  const connection = await dependencies.connect(requireAflOutcomesDatabaseUrl(input.env));
   try {
     const result = await connection.repository.recordApproval(content);
     dependencies.writeOutput(JSON.stringify(result));

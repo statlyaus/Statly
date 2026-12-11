@@ -1,10 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
-import { Pool } from 'pg';
+import { connectAflOutcomesRepository, requireAflOutcomesDatabaseUrl } from './lib/postgresCli';
 import { z } from 'zod';
 
-import { createPgAflOutcomeSqlClient } from '../src/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import { PostgresAflTradeExternalCanonicalPromotionReviewRepository } from '../src/server/aflTradeIntelligence/source/postgresExternalCanonicalPromotionReviewRepository';
 import {
   recordAflTradeExternalCanonicalPromotionReview,
@@ -72,24 +71,12 @@ const commandSchema = z
     })
   );
 
-function databaseUrl(env: Readonly<Record<string, string | undefined>>): string {
-  const value = env.AFL_OUTCOMES_DATABASE_URL?.trim();
-  if (!value) throw new TypeError('AFL_OUTCOMES_DATABASE_URL is required.');
-  return value;
-}
-
-async function connectPostgres(url: string): Promise<CommandConnection> {
-  const pool = new Pool({ connectionString: url });
-  return {
-    repository: new PostgresAflTradeExternalCanonicalPromotionReviewRepository(
-      createPgAflOutcomeSqlClient(pool)
-    ),
-    close: () => pool.end(),
-  };
-}
-
 const defaultDependencies: CommandDependencies = {
-  connect: connectPostgres,
+  connect: (url) =>
+    connectAflOutcomesRepository(
+      url,
+      (client) => new PostgresAflTradeExternalCanonicalPromotionReviewRepository(client)
+    ),
   readJson: async (path) => JSON.parse(await readFile(path, 'utf8')) as unknown,
   writeOutput: (line) => process.stdout.write(`${line}\n`),
 };
@@ -109,7 +96,7 @@ export async function runAflTradeExternalCanonicalPromotionReviewCommand(
   }
   const draftEvents = await dependencies.readJson(parsed.data.draftEventsPath);
   const transactionDates = await dependencies.readJson(parsed.data.transactionDatesPath);
-  const connection = await dependencies.connect(databaseUrl(input.env));
+  const connection = await dependencies.connect(requireAflOutcomesDatabaseUrl(input.env));
   try {
     const result = await recordAflTradeExternalCanonicalPromotionReview(
       {
