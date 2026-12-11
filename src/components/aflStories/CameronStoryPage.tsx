@@ -1,7 +1,4 @@
-'use client';
-
-import { useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import Link from 'next/link';
 
 import { CAMERON_CHAPTERS, CAMERON_SOURCES } from './cameronChapters';
 import {
@@ -11,6 +8,12 @@ import {
   ChapterSlips,
   STORY_COLLAGE_CLASS,
 } from './CameronMasthead';
+import {
+  CameronChapterToggle,
+  CameronChapterWords,
+  CameronStoryAccordion,
+  CameronToggleAllButton,
+} from './CameronStoryAccordion';
 import { CameronTimeline } from './CameronTimeline';
 import { Sketch } from './collageParts';
 
@@ -19,13 +22,8 @@ import { Sketch } from './collageParts';
  * collage; "Read the chapter" opens the words behind it.
  */
 export function CameronStoryPage({ tradeHref }: { tradeHref: string | null }) {
-  const [open, setOpen] = useState<readonly boolean[]>(() => CAMERON_CHAPTERS.map(() => false));
-  const allOpen = open.every(Boolean);
-  const set = (chapter: number, value: boolean) =>
-    setOpen((now) => now.map((was, index) => (index === chapter ? value : was)));
-
   return (
-    <article className={STORY_COLLAGE_CLASS}>
+    <CameronStoryAccordion chapterCount={CAMERON_CHAPTERS.length} className={STORY_COLLAGE_CLASS}>
       <header
         className="sc-wrap"
         style={{
@@ -68,10 +66,7 @@ export function CameronStoryPage({ tradeHref }: { tradeHref: string | null }) {
             <CameronHeroCollage />
           </div>
         </div>
-        <CameronTimeline
-          hint="Pick a year, or scroll for the story"
-          onOpen={(chapter) => set(chapter, true)}
-        />
+        <CameronTimeline hint="Pick a year, or scroll for the story" />
       </header>
 
       <div className="sc-wrap" style={{ paddingTop: '2rem', paddingBottom: '1rem' }}>
@@ -88,13 +83,7 @@ export function CameronStoryPage({ tradeHref }: { tradeHref: string | null }) {
           <p className="sc-hand" style={{ fontSize: 30, color: 'var(--sc-red)' }}>
             Rewind to 2010…
           </p>
-          <button
-            type="button"
-            className="sc-more sc-label"
-            onClick={() => setOpen(CAMERON_CHAPTERS.map(() => !allOpen))}
-          >
-            {allOpen ? 'Close all chapters' : 'Open all chapters'}
-          </button>
+          <CameronToggleAllButton />
         </div>
         {CAMERON_CHAPTERS.map((chapter, index) => {
           const id = `ch${index + 1}`;
@@ -149,32 +138,11 @@ export function CameronStoryPage({ tradeHref }: { tradeHref: string | null }) {
                   <p style={{ margin: 0, fontSize: 20, lineHeight: 1.5, color: 'var(--sc-ink)' }}>
                     {chapter.standfirst}
                   </p>
-                  <button
-                    type="button"
-                    className="sc-more sc-label"
-                    aria-expanded={open[index]}
-                    aria-controls={`${id}-words`}
-                    onClick={() => set(index, !open[index])}
-                  >
-                    {open[index] ? 'Close chapter' : 'Read the chapter'}
-                    <ChevronDown
-                      aria-hidden="true"
-                      size={16}
-                      strokeWidth={2.4}
-                      style={{
-                        transform: `rotate(${open[index] ? 180 : 0}deg)`,
-                        transition: 'transform 200ms',
-                      }}
-                    />
-                  </button>
+                  <CameronChapterToggle chapterIndex={index} controlsId={`${id}-words`} />
                 </div>
                 <div style={{ flex: '2 1 560px', minWidth: 0 }}>{chapter.collage}</div>
               </div>
-              <div
-                id={`${id}-words`}
-                hidden={!open[index]}
-                style={{ borderTop: '2px solid var(--sc-ink)', paddingTop: '2rem' }}
-              >
+              <CameronChapterWords chapterIndex={index} id={`${id}-words`}>
                 <div className="sc-cols">
                   {chapter.body.map((paragraph) => (
                     <p key={paragraph}>{paragraph}</p>
@@ -205,7 +173,7 @@ export function CameronStoryPage({ tradeHref }: { tradeHref: string | null }) {
                     </p>
                   </blockquote>
                 ) : null}
-              </div>
+              </CameronChapterWords>
             </section>
           );
         })}
@@ -231,21 +199,21 @@ export function CameronStoryPage({ tradeHref }: { tradeHref: string | null }) {
           name="route"
           style={{ position: 'static', width: '100%', maxWidth: 900, height: 'auto' }}
         />
-        <ChapterSlips label="Chapters again" onOpen={(chapter) => set(chapter, true)} />
+        <ChapterSlips label="Chapters again" />
         <p style={{ margin: '1rem 0 0', display: 'flex', flexWrap: 'wrap', gap: '0.75rem 1.5rem' }}>
           {tradeHref ? (
-            <a href={tradeHref} className="sc-more sc-label">
+            <Link href={tradeHref} className="sc-more sc-label">
               Who won the trade? See the numbers →
-            </a>
+            </Link>
           ) : null}
-          <a href="/afl/trades" className="sc-more sc-label">
+          <Link href="/afl/trades" className="sc-more sc-label">
             Every trade →
-          </a>
+          </Link>
         </p>
         <p style={{ margin: '1.5rem 0 0', fontSize: 14, lineHeight: 1.6, color: 'var(--sc-grey)' }}>
           {CAMERON_SOURCES}
         </p>
       </footer>
-    </article>
+    </CameronStoryAccordion>
   );
 }
