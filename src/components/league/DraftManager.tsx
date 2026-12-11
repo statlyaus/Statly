@@ -23,7 +23,7 @@ import {
 import { fetchApi } from '@/lib/api';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { cn } from '@/lib/utils';
-import { MIN_LEAGUE_TEAMS } from '@/server/leagues/leagueCapacity';
+import { MIN_LEAGUE_TEAMS } from '@/lib/leagues/leagueCapacity';
 import {
   draftScheduleFromInstant,
   resolveDraftSchedule,

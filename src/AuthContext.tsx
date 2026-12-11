@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactElement, ReactNode } from 'react';
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   onAuthStateChanged,
   GoogleAuthProvider,
@@ -66,6 +66,29 @@ function toDevelopmentAuthUser(): AuthUser {
   };
 }
 
+// Remove cookies minted by the previous transport while its migration fallback remains readable.
+async function clearLegacyServerSession(): Promise<void> {
+  try {
+    const response = await fetch('/api/auth/session', { method: 'DELETE', keepalive: true });
+    if (!response.ok) {
+      console.warn('Legacy session cookie cleanup failed.', { status: response.status });
+    }
+  } catch (error) {
+    console.warn('Legacy session cookie cleanup failed.', error);
+  }
+}
+
+// A signed-in Firebase user the app cannot carry to the server is signed out again, so the
+// client never keeps a Firebase session that every page treats as signed out.
+async function prepareSignedInNavigation(): Promise<void> {
+  try {
+    await ensureAuthServiceWorkerReady();
+  } catch (error) {
+    if (auth) await signOut(auth).catch(() => undefined);
+    throw error;
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }): ReactElement {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -124,94 +147,98 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
     };
   }, []);
 
-  // Remove cookies minted by the previous transport while its migration fallback remains readable.
-  const clearLegacyServerSession = async (): Promise<void> => {
-    try {
-      const response = await fetch('/api/auth/session', { method: 'DELETE', keepalive: true });
-      if (!response.ok) {
-        console.warn('Legacy session cookie cleanup failed.', { status: response.status });
-      }
-    } catch (error) {
-      console.warn('Legacy session cookie cleanup failed.', error);
-    }
-  };
-
-  // A signed-in Firebase user the app cannot carry to the server is signed out again, so the
-  // client never keeps a Firebase session that every page treats as signed out.
-  const prepareSignedInNavigation = async (): Promise<void> => {
-    try {
-      await ensureAuthServiceWorkerReady();
-    } catch (error) {
-      if (auth) await signOut(auth).catch(() => undefined);
-      throw error;
-    }
-  };
-
-  const value = {
-    user,
-    loading,
-    login: async (email: string, pass: string) => {
-      if (!auth) {
-        if (isDevelopmentLogin(email, pass)) {
-          persistDevelopmentAuthUser();
-          clearSignInExpired();
-          setUser(toDevelopmentAuthUser());
-          return;
-        }
-        throw new Error('Use the documented local development credentials.');
-      }
-      await authEmulatorReady;
-      await signInWithEmailAndPassword(auth, email, pass);
-      await prepareSignedInNavigation();
-    },
-    signup: async (email: string, pass: string) => {
-      if (!auth) throw new Error('Firebase Auth not available');
-      await authEmulatorReady;
-      await createUserWithEmailAndPassword(auth, email, pass);
-      await prepareSignedInNavigation();
-    },
-    loginWithGoogle: async () => {
-      if (!auth) throw new Error('Firebase Auth not available');
-      await authEmulatorReady;
-      const provider = new GoogleAuthProvider();
-      await signInWithPopup(auth, provider);
-      await prepareSignedInNavigation();
-    },
-    loginWithFacebook: async () => {
-      if (!auth) throw new Error('Firebase Auth not available');
-      await authEmulatorReady;
-      const provider = new FacebookAuthProvider();
-      await signInWithPopup(auth, provider);
-      await prepareSignedInNavigation();
-    },
-    loginWithApple: async () => {
-      if (!auth) throw new Error('Firebase Auth not available');
-      await authEmulatorReady;
-      const provider = new OAuthProvider('apple.com');
-      provider.addScope('email');
-      provider.addScope('name');
-      await signInWithPopup(auth, provider);
-      await prepareSignedInNavigation();
-    },
-    // A deliberate sign-out is not an expired sign-in. The notice is cleared once signed out, so a
-    // request refused while signing out does not raise it again.
-    logout: async () => {
-      if (!auth && isDevelopmentAuthEnabled()) {
-        clearDevelopmentAuthUser();
-        setUser(null);
+  const login = useCallback(async (email: string, pass: string) => {
+    if (!auth) {
+      if (isDevelopmentLogin(email, pass)) {
+        persistDevelopmentAuthUser();
         clearSignInExpired();
+        setUser(toDevelopmentAuthUser());
         return;
       }
-      if (!auth) throw new Error('Firebase Auth not available');
-      await clearLegacyServerSession();
-      await signOut(auth);
+      throw new Error('Use the documented local development credentials.');
+    }
+    await authEmulatorReady;
+    await signInWithEmailAndPassword(auth, email, pass);
+    await prepareSignedInNavigation();
+  }, []);
+
+  const signup = useCallback(async (email: string, pass: string) => {
+    if (!auth) throw new Error('Firebase Auth not available');
+    await authEmulatorReady;
+    await createUserWithEmailAndPassword(auth, email, pass);
+    await prepareSignedInNavigation();
+  }, []);
+
+  const loginWithGoogle = useCallback(async () => {
+    if (!auth) throw new Error('Firebase Auth not available');
+    await authEmulatorReady;
+    const provider = new GoogleAuthProvider();
+    await signInWithPopup(auth, provider);
+    await prepareSignedInNavigation();
+  }, []);
+
+  const loginWithFacebook = useCallback(async () => {
+    if (!auth) throw new Error('Firebase Auth not available');
+    await authEmulatorReady;
+    const provider = new FacebookAuthProvider();
+    await signInWithPopup(auth, provider);
+    await prepareSignedInNavigation();
+  }, []);
+
+  const loginWithApple = useCallback(async () => {
+    if (!auth) throw new Error('Firebase Auth not available');
+    await authEmulatorReady;
+    const provider = new OAuthProvider('apple.com');
+    provider.addScope('email');
+    provider.addScope('name');
+    await signInWithPopup(auth, provider);
+    await prepareSignedInNavigation();
+  }, []);
+
+  // A deliberate sign-out is not an expired sign-in. The notice is cleared once signed out, so a
+  // request refused while signing out does not raise it again.
+  const logout = useCallback(async () => {
+    if (!auth && isDevelopmentAuthEnabled()) {
+      clearDevelopmentAuthUser();
+      setUser(null);
       clearSignInExpired();
-    },
-    refreshIdToken: async () => {
-      if (!auth?.currentUser) return;
-      await auth.currentUser.getIdToken(true);
-    },
-  };
+      return;
+    }
+    if (!auth) throw new Error('Firebase Auth not available');
+    await clearLegacyServerSession();
+    await signOut(auth);
+    clearSignInExpired();
+  }, []);
+
+  const refreshIdToken = useCallback(async () => {
+    if (!auth?.currentUser) return;
+    await auth.currentUser.getIdToken(true);
+  }, []);
+
+  const value = useMemo<AuthContextType>(
+    () => ({
+      user,
+      loading,
+      login,
+      signup,
+      loginWithGoogle,
+      loginWithFacebook,
+      loginWithApple,
+      logout,
+      refreshIdToken,
+    }),
+    [
+      user,
+      loading,
+      login,
+      signup,
+      loginWithGoogle,
+      loginWithFacebook,
+      loginWithApple,
+      logout,
+      refreshIdToken,
+    ]
+  );
 
   return (
     <AuthContext.Provider value={value}>

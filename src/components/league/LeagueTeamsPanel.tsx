@@ -1,0 +1,246 @@
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import type { League, LeagueMember } from '@/types/leagues';
+import { authenticatedFetch } from '@/lib/authenticatedFetch';
+import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
+import {
+  formatLeagueMemberJoinedAt,
+  getLeagueMemberRoleLabel,
+  getTeamInitials,
+  isRecord,
+} from './leagueTabPanelUtils';
+
+type TeamActionMessage = {
+  type: 'success' | 'error';
+  text: string;
+};
+
+interface LeagueTeamsPanelProps {
+  league: League;
+  members: LeagueMember[];
+  currentUserId?: string;
+  onMembersChange?: (members: LeagueMember[]) => void;
+}
+
+export function LeagueTeamsPanel({
+  league,
+  members,
+  currentUserId,
+  onMembersChange,
+}: LeagueTeamsPanelProps) {
+  const router = useRouter();
+  const [teamActionMessage, setTeamActionMessage] = useState<TeamActionMessage | null>(null);
+  const [pendingRemoveUserId, setPendingRemoveUserId] = useState<string | null>(null);
+  const [removingUserId, setRemovingUserId] = useState<string | null>(null);
+
+  const canRemoveTeams = Boolean(currentUserId) && currentUserId === league.ownerId;
+
+  const handleRemoveMember = async (member: LeagueMember) => {
+    if (!canRemoveTeams || member.userId === league.ownerId) return;
+
+    try {
+      setRemovingUserId(member.userId);
+      setTeamActionMessage(null);
+      const response = await authenticatedFetch(
+        `/api/leagues/${league.id}/members`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'removeMember',
+            targetUserId: member.userId,
+          }),
+        },
+        currentUserId
+      );
+      const payload = (await response.json()) as unknown;
+
+      if (!response.ok || !isRecord(payload) || payload.success !== true) {
+        const message =
+          isRecord(payload) && typeof payload.error === 'string'
+            ? payload.error
+            : `status ${response.status}`;
+        throw new Error(message);
+      }
+
+      const nextMembers = members.filter((candidate) => candidate.userId !== member.userId);
+      onMembersChange?.(nextMembers);
+      if (!onMembersChange) {
+        router.refresh?.();
+      }
+      setPendingRemoveUserId(null);
+      setTeamActionMessage({ type: 'success', text: `${member.teamName} removed.` });
+    } catch (error) {
+      setTeamActionMessage({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'Failed to remove team.',
+      });
+    } finally {
+      setRemovingUserId(null);
+    }
+  };
+
+  return (
+    <section className="space-y-5">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+            Team registry
+          </p>
+          <h2 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
+            League Teams
+          </h2>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+            Active ownership and team access for {league.name}. Commissioner actions are available
+            only where the team can be managed.
+          </p>
+        </div>
+        <div className="grid grid-cols-3 overflow-hidden rounded-lg border border-border bg-muted">
+          <div className="border-r border-border px-4 py-3">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              Active
+            </p>
+            <p className="mt-1 text-xl font-semibold text-foreground">{members.length}</p>
+          </div>
+          <div className="border-r border-border px-4 py-3">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              Capacity
+            </p>
+            <p className="mt-1 text-xl font-semibold text-foreground">{league.maxTeams}</p>
+          </div>
+          <div className="px-4 py-3">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              Open
+            </p>
+            <p className="mt-1 text-xl font-semibold text-foreground">
+              {Math.max(league.maxTeams - members.length, 0)}
+            </p>
+          </div>
+        </div>
+      </div>
+      {teamActionMessage && (
+        <div
+          role={teamActionMessage.type === 'error' ? 'alert' : 'status'}
+          className={`rounded-lg border px-3 py-2 text-sm ${
+            teamActionMessage.type === 'error'
+              ? 'border-destructive-text/30 bg-destructive-soft text-destructive-text'
+              : 'border-success/30 bg-success-soft text-success'
+          }`}
+        >
+          {teamActionMessage.text}
+        </div>
+      )}
+      <div className={cn(tableStyles.frame, 'overflow-hidden')}>
+        <table className={cn(tableStyles.table, 'min-w-full table-fixed')}>
+          <colgroup>
+            <col className="w-[34%]" />
+            <col className="w-[16%]" />
+            <col className="w-[18%]" />
+            <col className="w-[18%]" />
+            <col className="w-[14%]" />
+          </colgroup>
+          <thead>
+            <tr className={tableStyles.headRow}>
+              <th className={tableStyles.th}>Team</th>
+              <th className={tableStyles.th}>Access</th>
+              <th className={tableStyles.th}>Status</th>
+              <th className={tableStyles.th}>Joined</th>
+              <th className={cn(tableStyles.th, 'text-right')}>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {members.map((member) => {
+              const roleLabel = getLeagueMemberRoleLabel(member, league);
+              const canRemoveMember = canRemoveTeams && member.userId !== league.ownerId;
+
+              return (
+                <tr
+                  key={member.id}
+                  className={cn(tableStyles.row, 'bg-card transition-colors hover:bg-muted')}
+                >
+                  <td className={tableStyles.td}>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-sm font-semibold text-foreground">
+                        {getTeamInitials(member.teamName)}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-foreground">
+                          {member.teamName || 'Unnamed team'}
+                        </p>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                          {member.userId}
+                        </p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className={tableStyles.td}>
+                    <span className="inline-flex h-7 items-center rounded-full border border-border bg-muted px-3 text-xs font-semibold text-foreground">
+                      {roleLabel}
+                    </span>
+                  </td>
+                  <td className={tableStyles.td}>
+                    <span className="inline-flex items-center gap-2 text-sm font-medium text-foreground">
+                      <span
+                        className={`size-2 rounded-full ${
+                          member.isActive ? 'bg-success' : 'bg-muted-foreground'
+                        }`}
+                      />
+                      {member.isActive ? 'Active' : 'Inactive'}
+                    </span>
+                  </td>
+                  <td className={cn(tableStyles.td, 'text-muted-foreground')}>
+                    {formatLeagueMemberJoinedAt(member.joinedAt)}
+                  </td>
+                  <td className={tableStyles.td}>
+                    <div className="flex justify-end">
+                      {canRemoveMember ? (
+                        pendingRemoveUserId === member.userId ? (
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => void handleRemoveMember(member)}
+                              disabled={removingUserId === member.userId}
+                              aria-label={`Confirm remove ${member.teamName}`}
+                              className={buttonStyles({
+                                variant: 'danger',
+                                size: 'sm',
+                              })}
+                            >
+                              {removingUserId === member.userId ? 'Removing' : 'Confirm'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPendingRemoveUserId(null)}
+                              disabled={removingUserId === member.userId}
+                              className={buttonStyles({ size: 'sm' })}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setPendingRemoveUserId(member.userId)}
+                            aria-label={`Remove ${member.teamName}`}
+                            className={buttonStyles({ variant: 'outline', size: 'sm' })}
+                          >
+                            Remove
+                          </button>
+                        )
+                      ) : (
+                        <span className="text-xs font-medium text-muted-foreground">-</span>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}

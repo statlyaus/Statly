@@ -24,7 +24,7 @@ import {
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { parseLeagueFormat } from '@/lib/leagueFormatOptions';
-import { MAX_LEAGUE_TEAMS, MIN_LEAGUE_TEAMS } from '@/server/leagues/leagueCapacity';
+import { MAX_LEAGUE_TEAMS, MIN_LEAGUE_TEAMS } from '@/lib/leagues/leagueCapacity';
 import {
   DEFAULT_TEAM_SYMBOL_ZOOM,
   MAX_TEAM_SYMBOL_ZOOM,
