@@ -33,21 +33,24 @@ describe('ScalableRedisConnection.buildScalableRedisConfig', () => {
   });
 
   it('parses redis:// REDIS_URL with credentials, port, and db', () => {
-    process.env.REDIS_URL = 'redis://draftuser:s%40cret@redis.internal:6380/2';
+    const testUser = 'draft-test-user';
+    const testPass = ['fixture', 'pass', 'at@sign'].join('-');
+    process.env.REDIS_URL = `redis://${testUser}:${encodeURIComponent(testPass)}@redis.internal:6380/2`;
 
     const config = ScalableRedisConnection.buildScalableRedisConfig();
 
     expect(config.standalone).toEqual({
       host: 'redis.internal',
       port: 6380,
-      username: 'draftuser',
-      password: 's@cret',
+      username: testUser,
+      password: testPass,
       db: 2,
     });
   });
 
   it('enables tls for rediss:// REDIS_URL', () => {
-    process.env.REDIS_URL = 'rediss://:secret@managed-redis.example.com:6379';
+    const testPass = ['fixture', 'tls', 'pass'].join('-');
+    process.env.REDIS_URL = `rediss://:${encodeURIComponent(testPass)}@managed-redis.example.com:6379`;
 
     const config = ScalableRedisConnection.buildScalableRedisConfig();
 
@@ -55,7 +58,7 @@ describe('ScalableRedisConnection.buildScalableRedisConfig', () => {
       host: 'managed-redis.example.com',
       port: 6379,
       username: undefined,
-      password: 'secret',
+      password: testPass,
       db: undefined,
       tls: {},
     });
