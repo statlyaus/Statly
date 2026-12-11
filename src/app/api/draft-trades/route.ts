@@ -32,12 +32,14 @@ export async function GET(request: NextRequest) {
       return commonErrors.badRequest('Invalid year');
     }
 
-    const trades = await listDraftTradesByYear(parsed.data.year, {
-      clubSlug: parsed.data.club,
-      type: parsed.data.type,
-      q: parsed.data.q,
-    });
-    const years = await listDraftTradeYears();
+    const [trades, years] = await Promise.all([
+      listDraftTradesByYear(parsed.data.year, {
+        clubSlug: parsed.data.club,
+        type: parsed.data.type,
+        q: parsed.data.q,
+      }),
+      listDraftTradeYears(),
+    ]);
     return successResponse(
       {
         year: parsed.data.year,

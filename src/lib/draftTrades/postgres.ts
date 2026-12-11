@@ -288,7 +288,7 @@ export function createPostgresDraftTradeReadRepository(dependencies: {
       return (await archive()).refsByClub.get(slug) ?? [];
     },
     async listClubs() {
-      return (await archive()).clubs.sort((left, right) =>
+      return [...(await archive()).clubs].sort((left, right) =>
         left.clubName.localeCompare(right.clubName)
       );
     },

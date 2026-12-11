@@ -1,6 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 
-import { canonicalizeAflTradeJson, sha256AflTradeCanonicalJson } from '../artifacts/contentAddress';
+import {
+  canonicalizeAflTradeJson,
+  canonicalizeAndSha256AflTradeJson,
+} from '../artifacts/contentAddress';
 import type {
   AflOutcomeSqlClient,
   AflOutcomeSqlTransaction,
@@ -356,35 +359,36 @@ async function insertRunInputs(
   transaction: AflOutcomeSqlTransaction,
   run: AflTradeFactualReconciliationRun
 ) {
+  type InputBatchRow = {
+    factualRunId: string;
+    factId: string;
+    ordinal: number;
+    membershipSha256: string;
+    membership: unknown;
+  };
+  const metricInputs: InputBatchRow[] = [];
+  const appearanceInputs: InputBatchRow[] = [];
+  const matchInputs: InputBatchRow[] = [];
   for (const [index, membership] of run.content.sourceMemberships.entries()) {
     const ordinal = index + 1;
-    const membershipSha256 = sha256AflTradeCanonicalJson(membership);
-    const membershipJson = canonicalizeAflTradeJson(membership);
+    const { sha256: membershipSha256 } = canonicalizeAndSha256AflTradeJson(membership);
+    const row: InputBatchRow = {
+      factualRunId: run.factualRunId,
+      factId: membership.fact.factId,
+      ordinal,
+      membershipSha256,
+      membership,
+    };
     switch (membership.fact.content.factKind) {
       case 'player_match_metric':
       case 'player_season_metric':
-        await transaction.query(
-          `INSERT INTO outcome_factual_reconciliation_metric_input
-            (factual_run_id,metric_fact_id,ordinal,membership_sha256,membership_json)
-           VALUES ($1,$2,$3,$4,$5::jsonb)`,
-          [run.factualRunId, membership.fact.factId, ordinal, membershipSha256, membershipJson]
-        );
+        metricInputs.push(row);
         break;
       case 'player_appearance':
-        await transaction.query(
-          `INSERT INTO outcome_factual_reconciliation_appearance_input
-            (factual_run_id,appearance_fact_id,ordinal,membership_sha256,membership_json)
-           VALUES ($1,$2,$3,$4,$5::jsonb)`,
-          [run.factualRunId, membership.fact.factId, ordinal, membershipSha256, membershipJson]
-        );
+        appearanceInputs.push(row);
         break;
       case 'match_universe':
-        await transaction.query(
-          `INSERT INTO outcome_factual_reconciliation_match_input
-            (factual_run_id,match_fact_id,ordinal,membership_sha256,membership_json)
-           VALUES ($1,$2,$3,$4,$5::jsonb)`,
-          [run.factualRunId, membership.fact.factId, ordinal, membershipSha256, membershipJson]
-        );
+        matchInputs.push(row);
         break;
       case 'player_achievement':
         throw new AflTradeFactualReconciliationPersistenceError(
@@ -393,6 +397,25 @@ async function insertRunInputs(
         );
     }
   }
+  const insertBatch = async (table: string, idColumn: string, rows: readonly InputBatchRow[]) => {
+    if (rows.length === 0) return;
+    await transaction.query(
+      `INSERT INTO ${table}
+        (factual_run_id,${idColumn},ordinal,membership_sha256,membership_json)
+       SELECT "factualRunId","factId",ordinal,"membershipSha256",membership
+         FROM jsonb_to_recordset($1::jsonb) AS value(
+           "factualRunId" text,"factId" text,ordinal integer,"membershipSha256" text,
+           membership jsonb)`,
+      [canonicalizeAflTradeJson(rows)]
+    );
+  };
+  await insertBatch('outcome_factual_reconciliation_metric_input', 'metric_fact_id', metricInputs);
+  await insertBatch(
+    'outcome_factual_reconciliation_appearance_input',
+    'appearance_fact_id',
+    appearanceInputs
+  );
+  await insertBatch('outcome_factual_reconciliation_match_input', 'match_fact_id', matchInputs);
 }
 
 async function insertResults(
@@ -454,6 +477,8 @@ async function insertResults(
       for (const [index, member] of content.members.entries()) {
         const selected = content.selectedMemberIds.includes(member.sourceFactId);
         const storedMember = { ...member, selected };
+        const { canonicalJson: memberJson, sha256: memberSha256 } =
+          canonicalizeAndSha256AflTradeJson(storedMember);
         await transaction.query(
           `INSERT INTO outcome_reconciled_factual_metric_member
             (reconciled_fact_id,metric_fact_id,ordinal,priority,selected,membership_sha256,membership_json)
@@ -464,8 +489,8 @@ async function insertResults(
             index + 1,
             member.priority,
             selected,
-            sha256AflTradeCanonicalJson(storedMember),
-            canonicalizeAflTradeJson(storedMember),
+            memberSha256,
+            memberJson,
           ]
         );
       }
@@ -473,6 +498,8 @@ async function insertResults(
       for (const [index, member] of content.appearanceMembers.entries()) {
         const selected = content.selectedAppearanceFactIds.includes(member.sourceFactId);
         const storedMember = { ...member, selected };
+        const { canonicalJson: memberJson, sha256: memberSha256 } =
+          canonicalizeAndSha256AflTradeJson(storedMember);
         await transaction.query(
           `INSERT INTO outcome_reconciled_factual_game_appearance_member
             (reconciled_fact_id,appearance_fact_id,ordinal,priority,selected,membership_sha256,membership_json)
@@ -483,8 +510,8 @@ async function insertResults(
             index + 1,
             member.priority,
             selected,
-            sha256AflTradeCanonicalJson(storedMember),
-            canonicalizeAflTradeJson(storedMember),
+            memberSha256,
+            memberJson,
           ]
         );
       }
@@ -514,6 +541,8 @@ async function insertResults(
           capabilityId: source.content.capabilityId,
           selected: content.selectedMatchUniverseFactIds.includes(matchFactId),
         };
+        const { canonicalJson: memberJson, sha256: memberSha256 } =
+          canonicalizeAndSha256AflTradeJson(storedMember);
         await transaction.query(
           `INSERT INTO outcome_reconciled_factual_game_match_member
             (reconciled_fact_id,match_fact_id,ordinal,priority,selected,membership_sha256,membership_json)
@@ -524,8 +553,8 @@ async function insertResults(
             index + 1,
             preference.priority,
             storedMember.selected,
-            sha256AflTradeCanonicalJson(storedMember),
-            canonicalizeAflTradeJson(storedMember),
+            memberSha256,
+            memberJson,
           ]
         );
       }
