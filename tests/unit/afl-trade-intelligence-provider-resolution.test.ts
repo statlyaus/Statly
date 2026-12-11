@@ -817,14 +817,30 @@ describe('PostgreSQL AFL trade provider resolution repository', () => {
               match_candidate_json: null,
             },
           ];
-        } else if (sql.includes('FROM outcome_governed_evidence_reference evidence')) {
-          rows = [{ ok: 1 }];
+        } else if (sql.includes('SELECT DISTINCT evidence.reference_id')) {
+          const requested = JSON.parse(String(parameters[0])) as Array<{
+            id: string;
+            sha256: string;
+            kind: string;
+          }>;
+          rows = requested.map(({ id, sha256, kind }) => ({
+            reference_id: id,
+            reference_sha256: sha256,
+            evidence_kind: kind,
+          }));
         } else if (sql.includes('FROM outcome_operational_principal_authority authority')) {
           rows = [{ ok: 1 }];
         } else if (sql.includes('FROM outcome_provider_normalization_issue')) {
           rows = issueRows;
-        } else if (sql.includes('FROM outcome_review_decision decision')) {
-          rows = [{ decision_id: exactStaging.blockingIssueClosures[0]!.decision.id }];
+        } else if (sql.includes('JOIN outcome_review_decision decision')) {
+          const requested = JSON.parse(String(parameters[0])) as Array<{
+            decision_id: string;
+            issue_id: string;
+          }>;
+          rows = requested.map(({ decision_id, issue_id }) => ({
+            decision_id,
+            subject_id: issue_id,
+          }));
         } else if (sql.includes('SELECT namespace.definition_json')) {
           rows = [{ definition_json: { fixture: true } }];
         } else if (sql.includes('FROM outcome_player WHERE player_id')) {
@@ -837,9 +853,10 @@ describe('PostgreSQL AFL trade provider resolution repository', () => {
               proposal_json: proposal.content,
             },
           ];
-        } else if (sql.includes('SELECT closure_id, closure_sha256')) {
+        } else if (sql.includes('SELECT issue_id, closure_id, closure_sha256')) {
           rows = [
             {
+              issue_id: 'normalization-issue:fixture',
               closure_id: exactStaging.blockingIssueClosures[0]!.decision.id,
               closure_sha256: exactStaging.blockingIssueClosures[0]!.decision.sha256,
             },
@@ -871,10 +888,13 @@ describe('PostgreSQL AFL trade provider resolution repository', () => {
     const closureInsert = sqlCalls.find(({ sql }) =>
       sql.includes('INSERT INTO outcome_provider_resolution_issue_closure')
     );
-    expect(closureInsert?.parameters.slice(1)).toEqual([
-      'normalization-issue:fixture',
-      exactStaging.blockingIssueClosures[0]!.decision.id,
-      exactStaging.blockingIssueClosures[0]!.decision.sha256,
+    expect(JSON.parse(String(closureInsert?.parameters[0]))).toEqual([
+      {
+        proposal_id: proposal.proposalId,
+        issue_id: 'normalization-issue:fixture',
+        closure_id: exactStaging.blockingIssueClosures[0]!.decision.id,
+        closure_sha256: exactStaging.blockingIssueClosures[0]!.decision.sha256,
+      },
     ]);
     const identityRoot = sqlCalls.findIndex(({ sql }) =>
       sql.includes('INSERT INTO outcome_player_identity')
