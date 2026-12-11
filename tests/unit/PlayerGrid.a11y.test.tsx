@@ -392,7 +392,9 @@ describe('PlayerGrid accessibility', () => {
   });
 
   it('keeps Select on screen at phone width by pinning the actions column', () => {
-    const source = readFileSync(join(process.cwd(), 'src/components/draft/PlayerGrid.tsx'), 'utf8');
+    const source = ['src/components/draft/PlayerGrid.tsx', 'src/components/draft/PlayerGridRow.tsx']
+      .map((file) => readFileSync(join(process.cwd(), file), 'utf8'))
+      .join('\n');
 
     expect(source).toContain('const MOBILE_PLAYER_COLUMN_WIDTH = 136');
     expect(source).toContain('const MOBILE_ACTIONS_COLUMN_WIDTH = 200');
@@ -419,7 +421,13 @@ describe('PlayerGrid accessibility', () => {
   });
 
   it('keeps the draft player table aligned to semantic tokens with square panels', () => {
-    const source = readFileSync(join(process.cwd(), 'src/components/draft/PlayerGrid.tsx'), 'utf8');
+    const source = [
+      'src/components/draft/PlayerGrid.tsx',
+      'src/components/draft/PlayerGridRow.tsx',
+      'src/components/draft/PlayerGridControls.tsx',
+    ]
+      .map((file) => readFileSync(join(process.cwd(), file), 'utf8'))
+      .join('\n');
 
     expect(source).toContain('border border-border bg-card text-card-foreground');
     expect(source).toContain('bg-card');
