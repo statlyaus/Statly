@@ -36,6 +36,23 @@ function getMemberNotificationSettings(member?: LeagueMember): LeagueMemberNotif
   };
 }
 
+function toSafeImagePreviewSrc(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.href;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export function TeamSettingsPanel({
   league,
   currentUserId,
@@ -315,9 +332,9 @@ export function TeamSettingsPanel({
           </div>
 
           <div className="relative flex aspect-square w-full max-w-sm items-center justify-center overflow-hidden rounded-2xl border border-border bg-muted shadow-sm">
-            {teamSymbolUrl ? (
+            {toSafeImagePreviewSrc(teamSymbolUrl) ? (
               <img
-                src={teamSymbolUrl}
+                src={toSafeImagePreviewSrc(teamSymbolUrl) ?? undefined}
                 alt={`${currentMember.teamName} symbol preview`}
                 referrerPolicy="no-referrer"
                 style={getTeamLogoImageStyle({
@@ -334,11 +351,11 @@ export function TeamSettingsPanel({
             )}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,transparent_calc(50%-0.5px),rgba(255,255,255,0.72)_calc(50%-0.5px),rgba(255,255,255,0.72)_calc(50%+0.5px),transparent_calc(50%+0.5px)),linear-gradient(to_bottom,transparent_calc(50%-0.5px),rgba(255,255,255,0.72)_calc(50%-0.5px),rgba(255,255,255,0.72)_calc(50%+0.5px),transparent_calc(50%+0.5px))] mix-blend-difference"
+              className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,transparent_calc(50%-0.5px),color-mix(in_srgb,var(--background)_72%,transparent)_calc(50%-0.5px),color-mix(in_srgb,var(--background)_72%,transparent)_calc(50%+0.5px),transparent_calc(50%+0.5px)),linear-gradient(to_bottom,transparent_calc(50%-0.5px),color-mix(in_srgb,var(--background)_72%,transparent)_calc(50%-0.5px),color-mix(in_srgb,var(--background)_72%,transparent)_calc(50%+0.5px),transparent_calc(50%+0.5px))] mix-blend-difference"
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-4 rounded-xl border border-background/45 shadow-[inset_0_0_0_1px_rgba(0,0,0,0.18)]"
+              className="pointer-events-none absolute inset-4 rounded-xl border border-background/45 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_18%,transparent)]"
             />
           </div>
         </div>
