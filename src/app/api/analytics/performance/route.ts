@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { logger } from '@/lib/logger';
 import { countRateLimitHit, getTrustedClientIp } from '@/lib/rateLimit';
 import { isRedisConfigured } from '@/lib/redisConfig';
+import { WEB_VITAL_NAMES, WEB_VITAL_NAVIGATION_TYPES } from '@/lib/webVitalsContract';
 import crypto from 'node:crypto';
 import { Queue } from 'bullmq';
 import type { Queue as BullQueue } from 'bullmq';
@@ -38,8 +39,8 @@ const RATE_LIMIT_WINDOW_SECONDS = 60;
 const RATE_LIMIT_MAX_REQUESTS = 60;
 
 // Allowed metric names and navigation types
-const MetricNameEnum = z.enum(['CLS', 'FID', 'FCP', 'INP', 'LCP', 'TTFB']);
-const NavigationTypeEnum = z.enum(['navigate', 'reload', 'back_forward', 'prerender']);
+const MetricNameEnum = z.enum(WEB_VITAL_NAMES);
+const NavigationTypeEnum = z.enum(WEB_VITAL_NAVIGATION_TYPES);
 
 const performanceMetricSchema = z.object({
   name: MetricNameEnum,

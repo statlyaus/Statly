@@ -181,8 +181,9 @@ if [[ "$STATLY_NEXT_DEV_BUNDLER" == "webpack" ]]; then
   WEB_COMMAND="./node_modules/.bin/next dev --webpack"
 fi
 
-npx concurrently -k -n web,socket,draft-worker,valuation-worker -c blue,magenta,green,cyan \
+npx concurrently -k -n web,socket,draft-worker,web-vitals-worker,valuation-worker -c blue,magenta,green,yellow,cyan \
   "$WEB_COMMAND" \
   "npm:socket" \
   "npm:draft-worker:dev" \
+  "npm:web-vitals-worker:dev" \
   "npm:outcomes:valuation:worker-local"

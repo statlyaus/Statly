@@ -202,6 +202,7 @@ Additional process commands:
 ```sh
 npm run socket
 npm run draft-worker:dev
+npm run web-vitals-worker:dev
 npm run dev:up
 npm run dev:down
 ```

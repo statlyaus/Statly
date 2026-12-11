@@ -28,7 +28,7 @@ it has been deployed. Go-live remains blocked until the
 | Queues, locks, caches, rate limits, Pub/Sub                                       | Redis                                         | Ephemeral coordination only, never durable fantasy truth.                  |
 | Bidirectional realtime delivery                                                   | Socket.IO                                     | Transport for server-authoritative events and commands.                    |
 | Delayed/background work                                                           | BullMQ workers                                | Idempotent jobs with durable results written through domain services.      |
-| Web-vitals telemetry                                                              | Configured telemetry backend                  | Isolated from transactional league data.                                   |
+| Web-vitals telemetry                                                              | Firestore `analytics_web_vitals` by default   | Written by the web-vitals worker only; isolated from league data.          |
 
 Waiver settings, including the FAAB budget, are part of Prisma's league settings; Firestore holds no
 waiver settings.
@@ -146,6 +146,14 @@ coordination is unavailable.
 BullMQ owns draft delays and background jobs. Timers use idempotent IDs, bounded retention, startup
 reconciliation, graceful shutdown, and queue monitoring. Cron or Firebase Functions may enqueue coarse
 work but must not become a second authoritative draft clock.
+
+Two BullMQ workers run as separate processes. The draft worker
+(`src/server/workers/enhancedDraftWorker.ts`) owns draft timers. The web-vitals worker
+(`src/server/workers/webVitalsWorker.ts`) stores the metrics `/api/analytics/performance` queues, in
+Firestore by default or in a PostgreSQL `web_vitals` table when `METRICS_BACKEND=postgres`. The
+local stack starts it next to the draft worker (`dev:up`, `dev:full:local`), and production runs it
+from its own container target. The [monitoring runbook](../runbooks/monitoring-and-alerts.md#web-vitals-worker) has the
+settings and checks.
 
 See [realtime delivery](realtime.md) for command and catch-up invariants.
 

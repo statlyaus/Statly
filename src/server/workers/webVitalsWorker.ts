@@ -4,35 +4,28 @@ import { Worker, QueueEvents } from 'bullmq';
 import { z } from 'zod';
 
 import { logger } from '../../lib/logger';
+import { WEB_VITAL_NAMES, WEB_VITAL_NAVIGATION_TYPES } from '../../lib/webVitalsContract';
 import { initProcessSentry, reportJobFailure } from '../monitoring/processSentry';
-import { getWebVitalsWriter, createWebVitalsBatcher } from '../../services/webVitalsPersistence';
+import {
+  getWebVitalsWriter,
+  createWebVitalsBatcher,
+  type WebVitalRecord,
+} from '../../services/webVitalsPersistence';
 import {
   getWorkerClient,
   getQueueEventsClient,
   ScalableRedisConnection,
 } from '../realtime/scalableConnection';
 
-export interface WebVitalJobData {
-  name: 'CLS' | 'FID' | 'FCP' | 'INP' | 'LCP' | 'TTFB';
-  value: number;
-  rating: 'good' | 'needs-improvement' | 'poor';
-  delta?: number;
-  id: string;
-  navigationType?: 'navigate' | 'reload' | 'back_forward' | 'prerender';
-  sessionId: string;
-  timestamp: number;
-  url: string;
-  sessionIdHash: string;
-  userAgent: string;
-}
+export type WebVitalJobData = WebVitalRecord;
 
 const WebVitalJobDataSchema = z.object({
-  name: z.enum(['CLS', 'FID', 'FCP', 'INP', 'LCP', 'TTFB']),
+  name: z.enum(WEB_VITAL_NAMES),
   value: z.number().finite().nonnegative(),
   rating: z.enum(['good', 'needs-improvement', 'poor']),
   delta: z.number().finite().optional(),
   id: z.string().min(1),
-  navigationType: z.enum(['navigate', 'reload', 'back_forward', 'prerender']).optional(),
+  navigationType: z.enum(WEB_VITAL_NAVIGATION_TYPES).optional(),
   sessionId: z.string().min(1),
   timestamp: z.number().int().nonnegative(),
   url: z.string().min(1),

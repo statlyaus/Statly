@@ -556,13 +556,23 @@ jobs:
           done
           docker logs statly-worker
           exit 1
-      - name: Worker image loads the web-vitals worker
-        run: >-
-          docker run --rm --network host
-          --env REDIS_HOST=127.0.0.1 --env REDIS_PORT=6379
-          --env FIREBASE_ADMIN_DISABLED=true --env SENTRY_DISABLED=true
-          statly-worker:ci node --import tsx --input-type=module
-          --eval "await import('/app/src/server/workers/webVitalsWorker.ts'); process.exit(0);"
+      - name: Web-vitals worker image starts the web-vitals worker
+        run: |
+          docker build --target web-vitals-worker --tag statly-web-vitals-worker:ci .
+          docker run --detach --name statly-web-vitals-worker --network host \
+            --env REDIS_HOST=127.0.0.1 --env REDIS_PORT=6379 \
+            --env FIREBASE_ADMIN_DISABLED=true --env SENTRY_DISABLED=true \
+            statly-web-vitals-worker:ci
+          for attempt in $(seq 1 30); do
+            if docker logs statly-web-vitals-worker 2>&1 | grep --quiet 'WebVitals worker started'; then
+              sleep 5
+              test "$(docker inspect --format '{{.State.Running}}' statly-web-vitals-worker)" = true && exit 0
+              break
+            fi
+            sleep 2
+          done
+          docker logs statly-web-vitals-worker
+          exit 1
       - name: Worker image's Prisma client queries PostgreSQL
         run: >-
           docker run --rm --network host --env DATABASE_URL
@@ -583,7 +593,7 @@ jobs:
           .
       - if: always()
         name: Stop smoke containers
-        run: docker rm --force statly-socket statly-worker || true
+        run: docker rm --force statly-socket statly-worker statly-web-vitals-worker || true
 
   ci-gate:
     name: CI Gate
