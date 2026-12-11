@@ -45,13 +45,13 @@ describe('draft command routes', () => {
 
   it('returns draft state metadata with persisted picks for lightweight backfill', () => {
     const picksRoute = read('src/app/api/drafts/[id]/picks/route.ts');
-    const draftContext = read('src/contexts/DraftContext.tsx');
+    const draftNormalize = read('src/contexts/draft/draftNormalize.ts');
 
     expect(picksRoute).toContain('draftState');
     expect(picksRoute).toContain('currentPick');
     expect(picksRoute).toContain('pickDeadlineAt');
-    expect(draftContext).toContain('draftState');
-    expect(draftContext).toContain('pickDeadlineAt');
+    expect(draftNormalize).toContain('draftState');
+    expect(draftNormalize).toContain('pickDeadlineAt');
   });
 
   it('uses the shared authenticated request helper for manual pick commands', () => {

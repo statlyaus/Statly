@@ -1,0 +1,778 @@
+import { fetchApi } from '@/lib/api';
+import { getDraftPickCoordinate } from '@/lib/draftOrder';
+import {
+  DraftClockPayloadSchema,
+  DraftRoomSnapshotPayloadSchema,
+  type DraftClockPayload,
+} from '@/services/realtime/draftStateWire';
+import type { DraftOperationalReadiness } from '@/types/draftReadiness';
+import type { FantasyCategoryKey } from '@/types/fantasyCategories';
+import type { CategoryDirection } from '@/types/leagues';
+import type {
+  DraftState as DraftCore,
+  DraftPlayer,
+  DraftPick,
+  DraftParticipant,
+} from '@/types/draft';
+import type {
+  DraftDelta,
+  DraftLiveState,
+  DraftSnapshot,
+  DraftWatchlistItem,
+  LegacyDraftSnapshot,
+} from './draftTypes';
+
+/* -------------------------------- Utilities -------------------------------- */
+
+export function toArray<T>(v: unknown): T[] {
+  if (Array.isArray(v)) return v as T[];
+  if (v == null) return [];
+  if (v instanceof Map) return Array.from(v.values()) as T[];
+  if (typeof v === 'object') return Object.values(v as Record<string, T>);
+  if (typeof v === 'string') {
+    try {
+      const parsed = JSON.parse(v);
+      return Array.isArray(parsed) ? (parsed as T[]) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+export function shouldHydrateAvailablePlayers(players: DraftPlayer[]): boolean {
+  return players.length === 0 || players.some((player) => typeof player.statlyZScore !== 'number');
+}
+
+export function shouldStartAvailablePlayerHydration(
+  players: DraftPlayer[],
+  isHydrating: boolean
+): boolean {
+  return !isHydrating && shouldHydrateAvailablePlayers(players);
+}
+
+export function getDraftedPlayerIds(picks: DraftPick[]): Set<string> {
+  return new Set(picks.map((pick) => String((pick as any).player?.id ?? (pick as any).playerId)));
+}
+
+export function excludeDraftedAvailablePlayers(
+  players: DraftPlayer[],
+  picks: DraftPick[]
+): DraftPlayer[] {
+  const draftedPlayerIds = getDraftedPlayerIds(picks);
+  return players.filter((player) => !draftedPlayerIds.has(String(player.id)));
+}
+
+export function asRecord(value: unknown): Record<string, any> {
+  return value && typeof value === 'object' ? (value as Record<string, any>) : {};
+}
+
+export function firstPresent<T>(...values: T[]): T | undefined {
+  return values.find((value) => value !== undefined && value !== null);
+}
+
+export function getParticipantDraftOrder(
+  participant: Record<string, any>,
+  member: Record<string, any>,
+  index: number
+): number {
+  return (
+    Number(firstPresent(participant.draftOrder, participant.slot, member.draftOrder, index + 1)) ||
+    index + 1
+  );
+}
+
+export function normalizeParticipant(participant: any, index: number): DraftParticipant {
+  const participantRecord = asRecord(participant);
+  const member = asRecord(firstPresent(participantRecord.member, participantRecord));
+  const draftOrder = getParticipantDraftOrder(participantRecord, member, index);
+  const timeRemaining = firstPresent(participantRecord.timeRemaining, member.timeRemaining);
+  const queue = firstPresent(participantRecord.queue, member.queue);
+
+  return {
+    id: String(firstPresent(member.id, participantRecord.id, `participant-${draftOrder}`)),
+    userId: String(firstPresent(member.userId, participantRecord.userId, '')),
+    displayName: String(
+      firstPresent(member.displayName, participantRecord.displayName, `Team ${draftOrder}`)
+    ),
+    teamName: firstPresent(member.teamName, participantRecord.teamName),
+    draftOrder,
+    isOnline: Boolean(firstPresent(participantRecord.isOnline, member.isOnline, false)),
+    lastSeen: new Date(firstPresent(participantRecord.lastSeen, member.lastSeen, 0)),
+    isCurrentTurn: Boolean(
+      firstPresent(participantRecord.isCurrentTurn, member.isCurrentTurn, false)
+    ),
+    timeRemaining: typeof timeRemaining === 'number' ? Number(timeRemaining) : undefined,
+    queue: Array.isArray(queue) ? queue : [],
+  };
+}
+
+export function normalizeParticipants(raw: unknown): DraftParticipant[] {
+  return toArray<any>(raw).map(normalizeParticipant);
+}
+
+export function normalizeWatchlistItem(
+  raw: unknown,
+  fallbackPlayer?: DraftPlayer,
+  fallbackPriority = 0
+): DraftWatchlistItem | null {
+  const source = asRecord(raw);
+  const playerSource = asRecord(firstPresent(source.player, fallbackPlayer));
+  const playerId = firstPresent(source.playerId, playerSource.id, fallbackPlayer?.id);
+
+  if (!playerId) return null;
+
+  const priority = Number(firstPresent(source.priority, source.rank, fallbackPriority));
+  const normalizedPriority = Number.isFinite(priority) ? priority : fallbackPriority;
+
+  return {
+    id: String(firstPresent(source.id, `watchlist-${playerId}`)),
+    playerId: String(playerId),
+    priority: normalizedPriority,
+    rank: normalizedPriority,
+    addedAt: String(firstPresent(source.addedAt, source.createdAt, new Date().toISOString())),
+    notes: source.notes ?? undefined,
+    createdAt: source.createdAt,
+    updatedAt: source.updatedAt,
+    player: {
+      id: String(firstPresent(playerSource.id, playerId)),
+      name: String(firstPresent(playerSource.name, fallbackPlayer?.name, 'Unknown Player')),
+      position: String(firstPresent(playerSource.position, fallbackPlayer?.position, 'NA')),
+      club: String(firstPresent(playerSource.club, fallbackPlayer?.club, '')),
+    },
+  };
+}
+
+export function sortWatchlistItems(items: DraftWatchlistItem[]): DraftWatchlistItem[] {
+  return items
+    .slice()
+    .sort((a, b) => Number(a?.rank ?? a?.priority ?? 0) - Number(b?.rank ?? b?.priority ?? 0));
+}
+
+export function mergeWatchlistItem(
+  items: DraftWatchlistItem[],
+  itemToMerge: DraftWatchlistItem
+): DraftWatchlistItem[] {
+  const mergedByPlayerId = new Map<string, DraftWatchlistItem>();
+
+  for (const item of items) {
+    mergedByPlayerId.set(String(item.playerId), item);
+  }
+  mergedByPlayerId.set(String(itemToMerge.playerId), itemToMerge);
+
+  return sortWatchlistItems(Array.from(mergedByPlayerId.values()));
+}
+
+export function removeWatchlistItem(
+  items: DraftWatchlistItem[],
+  playerId: string
+): DraftWatchlistItem[] {
+  return items.filter((item) => String(item.playerId) !== String(playerId));
+}
+
+export function setPendingPlayerId(ids: string[], playerId: string, pending: boolean): string[] {
+  const id = String(playerId);
+  const exists = ids.some((entry) => String(entry) === id);
+
+  if (pending) return exists ? ids : [...ids, id];
+
+  return ids.filter((entry) => String(entry) !== id);
+}
+
+export function participantQueueIncluded(raw: unknown): boolean {
+  return toArray<any>(raw).some((participant) => {
+    const member = participant?.member ?? participant;
+    return 'queue' in (participant ?? {}) || 'queue' in (member ?? {});
+  });
+}
+
+export function mergeParticipantQueues(
+  nextParticipants: DraftParticipant[],
+  previousParticipants: DraftParticipant[]
+): DraftParticipant[] {
+  const previousById = new Map(
+    previousParticipants.map((participant) => [String(participant.id), participant.queue ?? []])
+  );
+
+  return nextParticipants.map((participant) => {
+    const previousQueue = previousById.get(String(participant.id));
+    return previousQueue ? { ...participant, queue: previousQueue } : participant;
+  });
+}
+
+export function toOptionalDate(value: unknown): Date | undefined {
+  if (!value) return undefined;
+  const parsed = value instanceof Date ? value : new Date(String(value));
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+}
+
+export function normalizeDraftCore(raw: unknown): DraftCore | null {
+  if (!raw || typeof raw !== 'object') return null;
+  if (
+    !('id' in (raw as Record<string, unknown>)) ||
+    !('currentPick' in (raw as Record<string, unknown>))
+  ) {
+    return null;
+  }
+
+  const source = raw as Record<string, any>;
+  const participants = toArray(source.participants);
+
+  return {
+    ...source,
+    id: String(source.id),
+    leagueId: String(source.leagueId ?? ''),
+    name: String(source.name ?? 'Draft'),
+    status: String(source.status ?? 'LOBBY') as DraftCore['status'],
+    currentPick: Number(source.currentPick ?? 0),
+    totalPicks: Number(source.totalPicks ?? 0),
+    round: Number(source.round ?? 0),
+    direction: String(source.direction ?? 'FORWARD') as DraftCore['direction'],
+    pickDeadlineAt: source.pickDeadlineAt ? (toOptionalDate(source.pickDeadlineAt) ?? null) : null,
+    settings: {
+      name: String(source.settings?.name ?? source.name ?? 'Draft'),
+      leagueId: String(source.settings?.leagueId ?? source.leagueId ?? ''),
+      leagueSize: Number(source.settings?.leagueSize ?? participants.length),
+      draftType: String(
+        source.settings?.draftType ?? source.draftType ?? 'SNAKE'
+      ) as DraftCore['settings']['draftType'],
+      timePerPick: Number(source.settings?.timePerPick ?? source.timePerPick ?? 120),
+      timeZone: String(source.settings?.timeZone ?? 'Australia/Melbourne'),
+      enableReminders: Boolean(source.settings?.enableReminders ?? true),
+      totalRounds: Number(source.settings?.totalRounds ?? 0),
+      rosterSize: Number(source.settings?.rosterSize ?? 0),
+      startingLineup:
+        source.settings?.startingLineup && typeof source.settings.startingLineup === 'object'
+          ? source.settings.startingLineup
+          : {},
+      benchSize: Number(source.settings?.benchSize ?? 0),
+      allowTrades: Boolean(source.settings?.allowTrades ?? false),
+      autoPickEnabled: Boolean(source.settings?.autoPickEnabled ?? source.autoPickAllowed ?? true),
+      pauseOnDisconnect: Boolean(source.settings?.pauseOnDisconnect ?? false),
+      maxPauseDuration: Number(source.settings?.maxPauseDuration ?? 0),
+    },
+    createdAt: toOptionalDate(source.createdAt) ?? new Date(0),
+    updatedAt: toOptionalDate(source.updatedAt) ?? new Date(0),
+    lastActivity: toOptionalDate(source.lastActivity) ?? new Date(0),
+    scheduledStart: toOptionalDate(source.scheduledStart),
+    startedAt: toOptionalDate(source.startedAt),
+    completedAt: toOptionalDate(source.completedAt),
+    pausedAt: toOptionalDate(source.pausedAt),
+    pausedBy: source.pausedBy ? String(source.pausedBy) : undefined,
+  } as DraftCore;
+}
+
+export function getPickOrder(pick: Partial<DraftPick>): number {
+  return Number((pick as any).overall ?? (pick as any).pickNo ?? 0);
+}
+
+export function normalizeSnapshot(raw?: DraftSnapshot | null): {
+  draft: DraftCore | null;
+  participants: DraftParticipant[];
+  picks: DraftPick[];
+  availablePlayers: DraftPlayer[];
+  draftReadiness: DraftOperationalReadiness | null;
+  selectedCategories: FantasyCategoryKey[];
+  statSeason: number | null;
+  statSeasons: number[];
+  liveState: DraftLiveState;
+  includesParticipantQueues: boolean;
+  includesPicks: boolean;
+  includesAvailablePlayers: boolean;
+  includesDraftType: boolean;
+  ts?: number;
+  revision?: number;
+  throughSequence?: number;
+} {
+  if (!raw) {
+    return {
+      draft: null,
+      participants: [],
+      picks: [],
+      availablePlayers: [],
+      draftReadiness: null,
+      selectedCategories: [],
+      statSeason: null,
+      statSeasons: [],
+      liveState: {},
+      includesParticipantQueues: false,
+      includesPicks: false,
+      includesAvailablePlayers: false,
+      includesDraftType: false,
+    };
+  }
+
+  const canonicalResult = DraftRoomSnapshotPayloadSchema.safeParse(raw);
+  if (canonicalResult.success) {
+    const snapshot = canonicalResult.data;
+    const participants = normalizeParticipants(snapshot.state.participants);
+    const picks = snapshot.state.picks.flatMap((rawPick) => {
+      const pick = normalizeCommandPick(rawPick, participants);
+      return pick ? [pick] : [];
+    });
+    const clock = snapshot.state.clock;
+    const draft = normalizeDraftCore({
+      id: snapshot.draftId,
+      leagueId: snapshot.leagueId,
+      name: snapshot.state.name,
+      status: snapshot.state.status,
+      currentPick: snapshot.state.currentPick,
+      totalPicks: snapshot.state.totalPicks,
+      round: snapshot.state.round,
+      direction: snapshot.state.direction,
+      draftType: snapshot.state.draftType,
+      settings: { timeZone: snapshot.state.timeZone },
+      schedulingVersion: snapshot.revision,
+      serverNow: snapshot.serverNow,
+      clock,
+      pickStartedAt: clock.status === 'LIVE' ? clock.startedAt : null,
+      pickDeadlineAt: clock.status === 'LIVE' ? clock.deadlineAt : null,
+      pausedRemainingSeconds: clock.status === 'PAUSED' ? clock.remainingSeconds : null,
+      participants: snapshot.state.participants,
+      ...(snapshot.state.managerUserIds ? { managerUserIds: snapshot.state.managerUserIds } : {}),
+      ...(snapshot.state.autoPickAllowed !== undefined
+        ? { autoPickAllowed: snapshot.state.autoPickAllowed }
+        : {}),
+      timePerPick: clock.durationSeconds,
+    });
+
+    return {
+      draft,
+      participants,
+      picks,
+      availablePlayers: [],
+      draftReadiness: null,
+      selectedCategories: [],
+      statSeason: null,
+      statSeasons: [],
+      liveState: {
+        currentPick: snapshot.state.currentPick,
+        onClockTeamId: snapshot.state.onClockMemberId ?? undefined,
+        clock,
+        revision: snapshot.revision,
+        clockReceivedAt: Date.now(),
+      },
+      includesParticipantQueues: false,
+      includesPicks: true,
+      includesAvailablePlayers: false,
+      includesDraftType: snapshot.state.draftType !== undefined,
+      ts: Date.parse(snapshot.serverNow),
+      revision: snapshot.revision,
+      throughSequence: snapshot.throughSequence,
+    };
+  }
+
+  const legacyRaw = raw as LegacyDraftSnapshot;
+  const draftSource = asRecord(legacyRaw.draft ?? legacyRaw);
+  const draftLike = normalizeDraftCore(draftSource);
+
+  const participants = normalizeParticipants((legacyRaw as any).participants);
+  const includesParticipantQueues = participantQueueIncluded((legacyRaw as any).participants);
+  const includesPicks = 'picks' in legacyRaw;
+  const includesAvailablePlayers = 'availablePlayers' in legacyRaw;
+  const includesDraftType =
+    'draftType' in draftSource ||
+    (draftSource.settings &&
+      typeof draftSource.settings === 'object' &&
+      'draftType' in draftSource.settings);
+
+  const picks = toArray<DraftPick>(legacyRaw.picks)
+    .slice()
+    .sort((a, b) => {
+      return getPickOrder(a) - getPickOrder(b);
+    });
+
+  const pickedIds = new Set<string>(
+    picks.map((pk) => String((pk as any).player?.id ?? (pk as any).playerId))
+  );
+
+  const availablePlayers = toArray<DraftPlayer>(legacyRaw.availablePlayers).filter(
+    (pl) => !pickedIds.has(String(pl.id))
+  );
+  const selectedCategories = toArray<FantasyCategoryKey>((legacyRaw as any).selectedCategories);
+  const statSeason =
+    typeof (legacyRaw as any).statSeason === 'number' &&
+    Number.isFinite((legacyRaw as any).statSeason)
+      ? (legacyRaw as any).statSeason
+      : null;
+  const statSeasons = toArray<number>((legacyRaw as any).statSeasons).filter(
+    (season) => typeof season === 'number' && Number.isFinite(season)
+  );
+  const draftReadiness =
+    ((legacyRaw as any).draftReadiness as DraftOperationalReadiness | null | undefined) ?? null;
+  const clockResult = DraftClockPayloadSchema.safeParse(draftSource.clock);
+  const revision = Number(draftSource.schedulingVersion ?? draftSource.revision);
+  const normalizedRevision = Number.isInteger(revision) && revision >= 0 ? revision : undefined;
+
+  return {
+    draft: draftLike,
+    participants,
+    picks,
+    availablePlayers,
+    draftReadiness,
+    selectedCategories,
+    statSeason,
+    statSeasons,
+    liveState: {
+      ...(legacyRaw.liveState ?? {}),
+      ...(clockResult.success
+        ? {
+            clock: clockResult.data,
+            revision: clockResult.data.revision,
+            clockReceivedAt: Date.now(),
+          }
+        : {}),
+    },
+    includesParticipantQueues,
+    includesPicks,
+    includesAvailablePlayers,
+    includesDraftType: Boolean(includesDraftType),
+    ts: legacyRaw.ts ?? (clockResult.success ? Date.parse(clockResult.data.serverNow) : undefined),
+    revision: clockResult.success ? clockResult.data.revision : normalizedRevision,
+    throughSequence:
+      typeof (legacyRaw as any).throughSequence === 'number'
+        ? (legacyRaw as any).throughSequence
+        : undefined,
+  };
+}
+
+export function computeCurrentSlot(
+  currentPick: number,
+  teamCount: number,
+  draftType: DraftCore['settings']['draftType']
+): number | undefined {
+  if (!Number.isInteger(currentPick) || currentPick <= 0 || teamCount <= 0) return undefined;
+
+  return getDraftPickCoordinate(draftType, currentPick, teamCount).slot;
+}
+
+export function normalizeCommandPick(
+  raw: unknown,
+  participants: DraftParticipant[]
+): DraftPick | null {
+  const pick = raw as Partial<DraftPick> & {
+    player?: Partial<DraftPlayer>;
+    member?: Partial<DraftPick['member']>;
+    timestamp?: string | Date;
+  };
+
+  if (!pick?.id || !pick.player?.id || !pick.member?.id) {
+    return null;
+  }
+
+  const participant = participants.find((entry) => String(entry.id) === String(pick.member?.id));
+
+  return {
+    id: String(pick.id),
+    overall: Number(pick.overall ?? 0),
+    round: Number(pick.round ?? 0),
+    slot: Number(pick.slot ?? 0),
+    player: {
+      id: String(pick.player.id),
+      name: String(pick.player.name ?? 'Unknown'),
+      position: String(pick.player.position ?? 'NA'),
+      club: String(pick.player.club ?? 'NA'),
+      isAvailable: false,
+      averagePoints:
+        typeof pick.player.averagePoints === 'number' ? pick.player.averagePoints : undefined,
+      avgPoints: typeof pick.player.avgPoints === 'number' ? pick.player.avgPoints : undefined,
+      tier: typeof pick.player.tier === 'number' ? pick.player.tier : undefined,
+      adp: typeof pick.player.adp === 'number' ? pick.player.adp : undefined,
+      stats: pick.player.stats,
+      statsTotal: pick.player.statsTotal,
+      gamesPlayed:
+        typeof pick.player.gamesPlayed === 'number' ? pick.player.gamesPlayed : undefined,
+    },
+    member: {
+      id: String(pick.member.id),
+      userId: String(pick.member.userId ?? participant?.userId ?? ''),
+      displayName: String(pick.member.displayName ?? participant?.displayName ?? 'Unknown'),
+      teamName: String(pick.member.teamName ?? participant?.teamName ?? ''),
+    },
+    auto: Boolean(pick.auto),
+    madeAt: new Date(pick.madeAt ?? pick.timestamp ?? Date.now()),
+    timeToMake: typeof pick.timeToMake === 'number' ? pick.timeToMake : undefined,
+  };
+}
+
+export function preserveDraftLeagueAffiliation(
+  incomingDraft: DraftCore | null,
+  currentDraft: DraftCore | null
+): DraftCore | null {
+  if (!incomingDraft || !currentDraft?.leagueId || incomingDraft.leagueId) {
+    return incomingDraft;
+  }
+
+  return {
+    ...incomingDraft,
+    leagueId: currentDraft.leagueId,
+    settings: {
+      ...incomingDraft.settings,
+      leagueId:
+        incomingDraft.settings?.leagueId ||
+        currentDraft.settings?.leagueId ||
+        currentDraft.leagueId,
+    },
+  };
+}
+
+export function mergeSnapshotDraft(
+  incomingDraft: DraftCore | null,
+  currentDraft: DraftCore | null
+): DraftCore | null {
+  const affiliatedDraft = preserveDraftLeagueAffiliation(incomingDraft, currentDraft);
+  if (!affiliatedDraft || !currentDraft) return affiliatedDraft;
+
+  return normalizeDraftCore({
+    ...currentDraft,
+    ...affiliatedDraft,
+    settings: {
+      ...currentDraft.settings,
+      ...affiliatedDraft.settings,
+    },
+  });
+}
+
+export function getLatestPickMadeAtMs(picks: DraftPick[]): number | undefined {
+  const latest = picks.reduce((max, pick) => {
+    const madeAt = pick.madeAt instanceof Date ? pick.madeAt : new Date(pick.madeAt);
+    const ts = madeAt.getTime();
+    return Number.isFinite(ts) ? Math.max(max, ts) : max;
+  }, 0);
+
+  return latest > 0 ? latest : undefined;
+}
+
+export function getExpectedPersistedPickCount(draft: DraftCore | null): number {
+  if (!draft) return 0;
+
+  const summaryCount = Number((draft as any).picksSummary?.count ?? 0);
+  if (Number.isFinite(summaryCount) && summaryCount > 0) {
+    return summaryCount;
+  }
+
+  const totalPicks = Number(draft.totalPicks ?? 0);
+  const currentPick = Number(draft.currentPick ?? 0);
+  const status = String(draft.status ?? '').toUpperCase();
+
+  if (status === 'COMPLETED') {
+    return Number.isFinite(totalPicks) && totalPicks > 0
+      ? totalPicks
+      : Math.max(0, currentPick - 1);
+  }
+
+  if (status === 'LIVE' || status === 'IN_PROGRESS' || status === 'PAUSED') {
+    const completedPicks = Math.max(0, currentPick - 1);
+    return Number.isFinite(totalPicks) && totalPicks > 0
+      ? Math.min(completedPicks, totalPicks)
+      : completedPicks;
+  }
+
+  return 0;
+}
+
+export function shouldHydratePersistedPicks(draft: DraftCore | null, picks: DraftPick[]): boolean {
+  return getExpectedPersistedPickCount(draft) > picks.length;
+}
+
+export function buildPersistedPickBackfillEndpoint(draftId: string, sinceMs?: number): string {
+  if (!sinceMs) {
+    return `drafts/${draftId}/picks?pageSize=100`;
+  }
+
+  return `drafts/${draftId}/picks?since=${encodeURIComponent(
+    new Date(sinceMs).toISOString()
+  )}&pageSize=100`;
+}
+
+export function isDraftReconciliationStatus(status: unknown): boolean {
+  const normalizedStatus = String(status ?? '').toUpperCase();
+  return (
+    normalizedStatus === 'LIVE' ||
+    normalizedStatus === 'IN_PROGRESS' ||
+    normalizedStatus === 'PAUSED'
+  );
+}
+
+export function getPersistedPickBackfillSinceMs(input: {
+  draft: DraftCore;
+  picks: DraftPick[];
+  lastEventAt?: number;
+}): number | undefined {
+  const shouldLoadInitialPersistedPicks =
+    input.picks.length === 0 && Number(input.draft.currentPick ?? 0) > 1;
+
+  if (shouldLoadInitialPersistedPicks) {
+    return undefined;
+  }
+
+  const sinceMs = getLatestPickMadeAtMs(input.picks) ?? input.lastEventAt;
+  return sinceMs !== undefined && Number.isFinite(sinceMs) ? sinceMs : undefined;
+}
+
+export function buildPersistedPickBackfillDeltas(input: {
+  rawPicks: unknown[];
+  existingPicks: DraftPick[];
+  participants: DraftParticipant[];
+  lastEventAt?: number;
+  loadInitialPicks: boolean;
+}): DraftDelta[] {
+  const existingPickIds = new Set(input.existingPicks.map((pick) => String(pick.id)));
+
+  return input.rawPicks.flatMap((rawPick) => {
+    const pick = normalizeCommandPick(rawPick, input.participants);
+    if (!pick || existingPickIds.has(String(pick.id))) return [];
+
+    const madeAtMs = pick.madeAt.getTime();
+    const ts = input.loadInitialPicks
+      ? Math.max(Number.isFinite(madeAtMs) ? madeAtMs : 0, input.lastEventAt ?? 0, Date.now())
+      : Number.isFinite(madeAtMs)
+        ? madeAtMs
+        : Date.now();
+
+    return [
+      {
+        type: 'PICK_MADE' as const,
+        payload: { pick },
+        ts,
+      },
+    ];
+  });
+}
+
+export function buildDraftStateBackfillDelta(rawDraftState: unknown): DraftDelta | null {
+  const source = asRecord(rawDraftState);
+  const draftPatch: Partial<DraftCore> & {
+    schedulingVersion?: number;
+    clock?: DraftClockPayload;
+  } = {};
+  const livePatch: DraftLiveState = {};
+  const clockResult = DraftClockPayloadSchema.safeParse(source.clock);
+
+  if (typeof source.currentPick === 'number' && Number.isFinite(source.currentPick)) {
+    draftPatch.currentPick = source.currentPick;
+    livePatch.currentPick = source.currentPick;
+  }
+
+  if (typeof source.status === 'string') {
+    draftPatch.status = source.status as DraftCore['status'];
+  }
+
+  if (typeof source.round === 'number' && Number.isFinite(source.round)) {
+    draftPatch.round = source.round;
+  }
+
+  if (typeof source.direction === 'string') {
+    draftPatch.direction = source.direction as DraftCore['direction'];
+  }
+
+  if ('pickDeadlineAt' in source) {
+    draftPatch.pickDeadlineAt = source.pickDeadlineAt
+      ? (toOptionalDate(source.pickDeadlineAt) ?? null)
+      : null;
+  }
+
+  if (clockResult.success) {
+    draftPatch.clock = clockResult.data;
+    draftPatch.schedulingVersion = clockResult.data.revision;
+    draftPatch.status = clockResult.data.status as DraftCore['status'];
+    draftPatch.pickDeadlineAt =
+      clockResult.data.status === 'LIVE' ? new Date(clockResult.data.deadlineAt) : null;
+    livePatch.clock = clockResult.data;
+    livePatch.revision = clockResult.data.revision;
+    livePatch.clockReceivedAt = Date.now();
+  }
+
+  if (Object.keys(draftPatch).length === 0 && Object.keys(livePatch).length === 0) {
+    return null;
+  }
+
+  return {
+    type: 'STATE_PATCH',
+    payload: {
+      draft: draftPatch,
+      liveState: livePatch,
+    },
+    ts: clockResult.success ? Date.parse(clockResult.data.serverNow) : Date.now(),
+    revision: clockResult.success ? clockResult.data.revision : undefined,
+  };
+}
+
+export type AvailablePlayersHydration = {
+  players: DraftPlayer[];
+  selectedCategories: FantasyCategoryKey[];
+  categoryDirections: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
+  statSeason: number | null;
+  statSeasons: number[];
+  draftReadiness: DraftOperationalReadiness | null;
+};
+
+export function toCategoryDirections(
+  value: unknown
+): Partial<Record<FantasyCategoryKey, CategoryDirection>> {
+  if (!value || typeof value !== 'object') return {};
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      ([, direction]) => direction === 'HIGH_WINS' || direction === 'LOW_WINS'
+    )
+  ) as Partial<Record<FantasyCategoryKey, CategoryDirection>>;
+}
+
+export async function loadAvailablePlayersHydration({
+  draftId,
+  statSeason,
+  onFirstPage,
+}: {
+  draftId: string;
+  statSeason?: number | null;
+  onFirstPage?: (hydration: AvailablePlayersHydration) => void;
+}): Promise<AvailablePlayersHydration> {
+  const pageSize = 100;
+  const statSeasonQuery =
+    typeof statSeason === 'number' ? `&statSeason=${encodeURIComponent(statSeason)}` : '';
+  const hydration: AvailablePlayersHydration = {
+    players: [],
+    selectedCategories: [],
+    categoryDirections: {},
+    statSeason: statSeason ?? null,
+    statSeasons: [],
+    draftReadiness: null,
+  };
+
+  for (let page = 1, hasMore = true; hasMore; page += 1) {
+    const res = await fetchApi(
+      `drafts/${draftId}/players?page=${page}&pageSize=${pageSize}${statSeasonQuery}`,
+      {
+        cache: 'no-store',
+        headers: { 'Cache-Control': 'no-cache' },
+      }
+    );
+    const players = toArray<DraftPlayer>(res?.data?.players ?? res?.players);
+
+    hydration.draftReadiness =
+      (res?.data?.draftReadiness as DraftOperationalReadiness | null | undefined) ??
+      hydration.draftReadiness;
+
+    if (page === 1) {
+      hydration.selectedCategories = toArray<FantasyCategoryKey>(
+        res?.data?.selectedCategories ?? res?.selectedCategories
+      );
+      hydration.categoryDirections = toCategoryDirections(res?.data?.categoryDirections);
+      hydration.statSeason =
+        typeof res?.data?.statSeason === 'number' ? res.data.statSeason : hydration.statSeason;
+      hydration.statSeasons = toArray<number>(res?.data?.statSeasons);
+    }
+
+    if (players.length > 0) {
+      hydration.players.push(...players);
+    }
+
+    if (page === 1 && players.length > 0) {
+      onFirstPage?.({ ...hydration, players: [...hydration.players] });
+    }
+
+    hasMore = Boolean(res?.data?.pagination?.hasMore) && players.length > 0;
+  }
+
+  return hydration;
+}
