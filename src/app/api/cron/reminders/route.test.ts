@@ -2,24 +2,29 @@ import { NextRequest } from 'next/server';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const processPendingRemindersMock = vi.fn();
+const sendDueDraftRemindersMock = vi.fn();
 const warnMock = vi.fn();
 
 vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(), warn: (...args: unknown[]) => warnMock(...args), error: vi.fn() },
 }));
 
-vi.mock('@/lib/reminders', () => ({
-  processPendingReminders: (...args: unknown[]) => processPendingRemindersMock(...args),
+vi.mock('@/server/draft/draftReminders', () => ({
+  sendDueDraftReminders: (...args: unknown[]) => sendDueDraftRemindersMock(...args),
 }));
 
-const { GET } = await import('./route');
+const { GET, POST } = await import('./route');
 
 const URL_BASE = 'http://localhost/api/cron/reminders';
+const withSecret = (secret: string) =>
+  new NextRequest(URL_BASE, { headers: { authorization: `Bearer ${secret}` } });
 
-describe('GET /api/cron/reminders authorization', () => {
+describe('GET /api/cron/reminders', () => {
   beforeEach(() => {
-    processPendingRemindersMock.mockResolvedValue(undefined);
+    sendDueDraftRemindersMock.mockReset();
+    sendDueDraftRemindersMock.mockResolvedValue({ sent: [], failedLeagueIds: [] });
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('CRON_SECRET', 'cron-secret');
   });
 
   afterEach(() => {
@@ -27,37 +32,47 @@ describe('GET /api/cron/reminders authorization', () => {
   });
 
   it('rejects every request when CRON_SECRET is unset outside development', async () => {
-    vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('CRON_SECRET', '');
 
     const response = await GET(new NextRequest(URL_BASE));
 
     expect(response.status).toBe(401);
-    expect(processPendingRemindersMock).not.toHaveBeenCalled();
+    expect(sendDueDraftRemindersMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects a missing secret', async () => {
+    const response = await POST(new NextRequest(URL_BASE, { method: 'POST' }));
+
+    expect(response.status).toBe(401);
+    expect(sendDueDraftRemindersMock).not.toHaveBeenCalled();
   });
 
   it('rejects a wrong secret without logging the presented credential', async () => {
-    vi.stubEnv('NODE_ENV', 'production');
-    vi.stubEnv('CRON_SECRET', 'cron-secret');
-
-    const response = await GET(
-      new NextRequest(URL_BASE, { headers: { authorization: 'Bearer cron-secre' } })
-    );
+    const response = await GET(withSecret('cron-secre'));
 
     expect(response.status).toBe(401);
-    expect(processPendingRemindersMock).not.toHaveBeenCalled();
+    expect(sendDueDraftRemindersMock).not.toHaveBeenCalled();
     expect(JSON.stringify(warnMock.mock.calls)).not.toContain('cron-secre');
   });
 
-  it('processes reminders with the correct bearer secret', async () => {
-    vi.stubEnv('NODE_ENV', 'production');
-    vi.stubEnv('CRON_SECRET', 'cron-secret');
+  it('sends due reminders with the correct bearer secret', async () => {
+    const sent = [{ leagueId: 'league-1', draftId: 'draft-1', kind: 'DAY_BEFORE' }];
+    sendDueDraftRemindersMock.mockResolvedValue({ sent, failedLeagueIds: [] });
 
-    const response = await GET(
-      new NextRequest(URL_BASE, { headers: { authorization: 'Bearer cron-secret' } })
-    );
+    const response = await GET(withSecret('cron-secret'));
 
     expect(response.status).toBe(200);
-    expect(processPendingRemindersMock).toHaveBeenCalledTimes(1);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.json()).toMatchObject({ ok: true, sent });
+    expect(sendDueDraftRemindersMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers 500 when a league failed, so the run is not recorded as a success', async () => {
+    sendDueDraftRemindersMock.mockResolvedValue({ sent: [], failedLeagueIds: ['league-2'] });
+
+    const response = await GET(withSecret('cron-secret'));
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({ ok: false, failedLeagueIds: ['league-2'] });
   });
 });

@@ -952,10 +952,10 @@ export default function DraftManager({
                       />
                       <div>
                         <label htmlFor="reminders" className="text-sm font-medium text-foreground">
-                          Send draft reminders to league members
+                          Post draft reminders in league activity
                         </label>
                         <p className="mt-1 text-sm text-muted-foreground">
-                          Notify managers before the scheduled draft start.
+                          Within a day of the draft, and again under 2 hours before it starts.
                         </p>
                       </div>
                     </div>

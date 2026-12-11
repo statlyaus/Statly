@@ -20,7 +20,6 @@ vi.mock('@/server/leagues/membership', () => ({
 }));
 vi.mock('@/lib/firebaseAdmin', () => ({ adminDb: { collection: vi.fn() } }));
 vi.mock('@/server/queue/draftQueue', () => ({ scheduleDraftStart: vi.fn() }));
-vi.mock('@/lib/reminders', () => ({ createDraftReminders: vi.fn() }));
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 
 describe('creating a second draft for a league', () => {

@@ -1,0 +1,128 @@
+import { Prisma, type DraftReminderKind } from '@prisma/client';
+
+import { logger } from '@/lib/logger';
+import { prisma } from '@/lib/prisma';
+import { isValidTimeZone } from '@/lib/timezone';
+import { ensureActiveLeagueSeason } from '@/server/leagues/social/socialAccess';
+import { writeLeagueSystemMessage } from '@/server/leagues/social/socialSystemEvents';
+
+/** Activity feed event type of a draft reminder post. */
+export const DRAFT_REMINDER_EVENT_TYPE = 'draft.reminder';
+
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_BEFORE_WINDOW_MS = 24 * HOUR_MS;
+// The scheduler runs hourly, so this reminder lands 1 to 2 hours before the start.
+const STARTING_SOON_WINDOW_MS = 2 * HOUR_MS;
+
+/**
+ * The reminder due for a draft starting at `startAt`, or null. Only the latest due kind is returned:
+ * a draft scheduled under 2 hours out gets the starting-soon reminder and never the day-before one.
+ */
+export function dueDraftReminderKind(startAt: Date, now: Date): DraftReminderKind | null {
+  const remaining = startAt.getTime() - now.getTime();
+  if (remaining <= 0) return null;
+  if (remaining <= STARTING_SOON_WINDOW_MS) return 'STARTING_SOON';
+  if (remaining <= DAY_BEFORE_WINDOW_MS) return 'DAY_BEFORE';
+  return null;
+}
+
+export function draftReminderContent(
+  kind: DraftReminderKind,
+  startAt: Date,
+  timeZone: string
+): string {
+  const zone = isValidTimeZone(timeZone) ? timeZone : 'UTC';
+  const time = new Intl.DateTimeFormat('en-AU', {
+    timeZone: zone,
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZoneName: 'short',
+  }).format(startAt);
+  if (kind === 'STARTING_SOON') {
+    return `Draft reminder: the draft starts in under 2 hours, at ${time}.`;
+  }
+  const day = new Intl.DateTimeFormat('en-AU', {
+    timeZone: zone,
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  }).format(startAt);
+  return `Draft reminder: the draft starts at ${time} on ${day}.`;
+}
+
+export interface DraftReminderRun {
+  sent: Array<{ leagueId: string; draftId: string; kind: DraftReminderKind }>;
+  /** Leagues whose reminder failed; it is retried by the next run while it is still due. */
+  failedLeagueIds: string[];
+}
+
+/**
+ * Posts every due draft reminder to its league's Activity feed. The post and its delivery row commit
+ * together, and the row's unique key (draft, kind, start time) stops a second post, so a reminder is
+ * sent exactly once even when two runs overlap.
+ */
+export async function sendDueDraftReminders(now = new Date()): Promise<DraftReminderRun> {
+  const drafts = await prisma.draft.findMany({
+    where: {
+      status: 'SCHEDULED',
+      remindersEnabled: true,
+      league: {
+        settings: { startAt: { gt: now, lte: new Date(now.getTime() + DAY_BEFORE_WINDOW_MS) } },
+      },
+    },
+    select: {
+      id: true,
+      leagueId: true,
+      league: { select: { settings: { select: { startAt: true, timeZone: true } } } },
+      reminderDeliveries: { select: { kind: true, draftStartAt: true } },
+    },
+  });
+
+  const run: DraftReminderRun = { sent: [], failedLeagueIds: [] };
+  // One draft at a time, so a failure in one league never stops the others.
+  for (const draft of drafts) {
+    const { startAt, timeZone } = draft.league.settings;
+    const kind = startAt ? dueDraftReminderKind(startAt, now) : null;
+    if (!startAt || !kind) continue;
+    const alreadySent = draft.reminderDeliveries.some(
+      (delivery) => delivery.kind === kind && delivery.draftStartAt.getTime() === startAt.getTime()
+    );
+    if (alreadySent) continue;
+
+    try {
+      const seasonId = await ensureActiveLeagueSeason(draft.leagueId);
+      await prisma.$transaction(async (tx) => {
+        const message = await writeLeagueSystemMessage(tx, {
+          leagueId: draft.leagueId,
+          seasonId,
+          eventType: DRAFT_REMINDER_EVENT_TYPE,
+          relatedEntityId: draft.id,
+          content: draftReminderContent(kind, startAt, timeZone),
+          context: { kind, draftStartAt: startAt.toISOString() },
+        });
+        await tx.draftReminderDelivery.create({
+          data: {
+            leagueId: draft.leagueId,
+            seasonId,
+            draftId: draft.id,
+            kind,
+            draftStartAt: startAt,
+            socialMessageId: message.id,
+          },
+        });
+      });
+      run.sent.push({ leagueId: draft.leagueId, draftId: draft.id, kind });
+    } catch (error) {
+      // Another run committed this reminder first; its post stands and this one rolled back.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') continue;
+      run.failedLeagueIds.push(draft.leagueId);
+      logger.error('Draft reminder failed for a league', {
+        leagueId: draft.leagueId,
+        draftId: draft.id,
+        kind,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+  return run;
+}

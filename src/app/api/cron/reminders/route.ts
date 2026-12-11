@@ -1,54 +1,52 @@
 import type { NextRequest } from 'next/server';
-import { successResponse, errorResponse } from '@/lib/apiResponse';
+import { NextResponse } from 'next/server';
+
 import { isCronRequestAuthorized } from '@/lib/cronAuth';
 import { logger } from '@/lib/logger';
-import { processPendingReminders } from '@/lib/reminders';
+import { sendDueDraftReminders } from '@/server/draft/draftReminders';
 
-/**
- * Cron job endpoint to process pending draft reminders
- * Should be called every minute by a cron service (e.g., Vercel Cron, GitHub Actions, etc.)
- *
- * Example cron schedule: "* * * * *" (every minute)
- *
- * For Vercel, add to vercel.json:
- * {
- *   "crons": [
- *     {
- *       "path": "/api/cron/reminders",
- *       "schedule": "* * * * *"
- *     }
- *   ]
- * }
- */
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+const NO_STORE = { 'Cache-Control': 'no-store' };
+
+// Called hourly by netlify/functions/cron-reminders.mts; posts due draft reminders to league Activity.
 export async function GET(request: NextRequest) {
+  if (!isCronRequestAuthorized(request)) {
+    logger.warn('Unauthorized cron request', { route: '/api/cron/reminders' });
+    return NextResponse.json(
+      { ok: false, error: 'Unauthorized' },
+      { status: 401, headers: NO_STORE }
+    );
+  }
+
   try {
-    // Verify this is a legitimate cron request
-    if (!isCronRequestAuthorized(request)) {
-      logger.warn('Unauthorized cron request', {
-        userAgent: request.headers.get('user-agent'),
-        ip: request.headers.get('x-forwarded-for'),
-      });
-      return errorResponse('Unauthorized', 401);
+    const run = await sendDueDraftReminders();
+    if (run.sent.length > 0) {
+      logger.info('Draft reminders posted', { sent: run.sent.length });
     }
-
-    logger.info('Processing draft reminders cron job');
-
-    await processPendingReminders();
-
-    return successResponse({
-      message: 'Draft reminders processed successfully',
-      timestamp: new Date().toISOString(),
-    });
+    // A failed league makes the run fail, so the scheduler records it instead of a silent success.
+    if (run.failedLeagueIds.length > 0) {
+      return NextResponse.json(
+        { ok: false, ...run, checkedAt: new Date().toISOString() },
+        { status: 500, headers: NO_STORE }
+      );
+    }
+    return NextResponse.json(
+      { ok: true, ...run, checkedAt: new Date().toISOString() },
+      { headers: NO_STORE }
+    );
   } catch (error) {
-    logger.error('Failed to process draft reminders', {
+    logger.error('Failed to send draft reminders', {
       error: error instanceof Error ? error.message : String(error),
     });
-
-    return errorResponse('Failed to process reminders', 500);
+    return NextResponse.json(
+      { ok: false, error: 'Failed to send draft reminders' },
+      { status: 500, headers: NO_STORE }
+    );
   }
 }
 
-// Also support POST for manual triggering
 export async function POST(request: NextRequest) {
   return GET(request);
 }

@@ -11,7 +11,6 @@ import {
 } from '@prisma/client';
 import { scheduleDraftStart } from '@/server/queue/draftQueue';
 import { localToUtc, isValidTimeZone } from '@/lib/timezone';
-import { createDraftReminders } from '@/lib/reminders';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { canManageLeague } from '@/server/leagues/membership';
 import { MAX_LEAGUE_TEAMS, MIN_LEAGUE_TEAMS } from '@/server/leagues/leagueCapacity';
@@ -320,6 +319,8 @@ export async function POST(request: NextRequest) {
           round: 1,
           direction: DraftDirection.FORWARD,
           startedAt: body.scheduledTime ? undefined : new Date(),
+          // Reminders are on unless the commissioner unticked them; the hourly reminder cron reads this.
+          remindersEnabled: body.enableReminders !== false,
         },
       });
 
@@ -352,20 +353,13 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      // Create reminders if enabled
-      if (body.enableReminders !== false) {
-        // Default to true
-        const participantIds = result.members.map((member) => member.userId);
-        await createDraftReminders(result.draft.id, scheduledStartTime, participantIds);
-      }
-
       logger.info('Draft scheduled successfully', {
         draftId: result.draft.id,
         leagueId: result.league.id,
         scheduledTime: scheduledStartTime.toISOString(),
         timeZone,
         timePerPick: body.timePerPick,
-        remindersEnabled: body.enableReminders !== false,
+        remindersEnabled: result.draft.remindersEnabled,
         immediateStart: !body.scheduledTime,
       });
     } catch (error) {

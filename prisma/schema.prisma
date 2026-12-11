@@ -72,6 +72,7 @@ model League {
   socialMutes               SocialMute[]
   socialCommands            SocialCommand[]
   socialOutboxEvents        SocialOutboxEvent[]
+  draftReminderDeliveries   DraftReminderDelivery[]
   socialConversations       SocialConversation[]
   socialConversationMembers SocialConversationMember[]
   socialMessageReactions    SocialMessageReaction[]
@@ -181,6 +182,7 @@ model LeagueSeason {
   socialMutes               SocialMute[]
   socialCommands            SocialCommand[]
   socialOutboxEvents        SocialOutboxEvent[]
+  draftReminderDeliveries   DraftReminderDelivery[]
   socialConversations       SocialConversation[]
   socialConversationMembers SocialConversationMember[]
   socialMessageReactions    SocialMessageReaction[]
@@ -402,19 +404,47 @@ model Draft {
   schedulingVersion      Int                  @default(0)
   // Monotonic sequence for the durable shared draft event stream.
   eventSequence          Int                  @default(0)
+  /// The commissioner's "post draft reminders" choice, made when the draft is scheduled.
+  remindersEnabled       Boolean              @default(true)
 
   // Lobby system fields
   lobbyStatus String?   @default("CLOSED")
   lobbyOpenAt DateTime?
 
   // Lobby relations
-  watchlists      DraftWatchlist[]
-  preDraftQueues  PreDraftQueue[]
-  lobbyActivities LobbyActivity[]
-  events          DraftEvent[]
+  watchlists         DraftWatchlist[]
+  preDraftQueues     PreDraftQueue[]
+  lobbyActivities    LobbyActivity[]
+  events             DraftEvent[]
+  reminderDeliveries DraftReminderDelivery[]
 
   @@index([status])
   @@index([createdAt])
+}
+
+enum DraftReminderKind {
+  DAY_BEFORE
+  STARTING_SOON
+}
+
+/// One draft reminder posted to the league's Activity feed. The unique key is the exactly-once
+/// guarantee: a reminder for a given draft start is written in the same transaction as its post.
+model DraftReminderDelivery {
+  id              String            @id @default(cuid())
+  leagueId        String
+  seasonId        String
+  draftId         String
+  kind            DraftReminderKind
+  /// The start time the reminder was for; a rescheduled draft gets fresh reminders.
+  draftStartAt    DateTime
+  socialMessageId String
+  sentAt          DateTime          @default(now())
+  league          League            @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  season          LeagueSeason      @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  draft           Draft             @relation(fields: [draftId], references: [id], onDelete: Cascade)
+
+  @@unique([draftId, kind, draftStartAt])
+  @@index([leagueId, seasonId])
 }
 
 model DraftEvent {

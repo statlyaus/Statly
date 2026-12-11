@@ -125,6 +125,23 @@ guard. Cron may wake reconciliation, but is not a second source of truth for tur
 Pause, resume, commissioner intervention, and completion must cancel or replace stale timers. A late
 timer job validates the current draft version and turn before doing anything.
 
+### Draft reminders
+
+Reminders are posts in the league's Activity feed, the only delivery channel Statly has; there is no
+email or push. The commissioner's "Post draft reminders in league activity" checkbox is stored as
+`Draft.remindersEnabled` (default on) when the draft is created. `netlify/functions/cron-reminders.mts`
+calls `/api/cron/reminders` hourly with `CRON_SECRET`, and `sendDueDraftReminders`
+(`src/server/draft/draftReminders.ts`) posts at most two reminders for each `SCHEDULED` draft: one
+when the start is within 24 hours and one when it is within 2 hours, so the second lands 1 to 2 hours
+before. A draft scheduled under 2 hours out gets only the second. A league with a start time but no draft created yet gets none. The times come from
+`LeagueSettings.startAt` at run time, so a rescheduled draft gets fresh reminders for its new start.
+Each post is written in one transaction with a `DraftReminderDelivery` row (league, season, draft,
+kind, start time); the row's unique key on draft, kind and start time means two overlapping runs post
+once. A league whose post fails is retried by the next run while the reminder is still due, and the
+route answers 500 with the failed league ids. The members' own "Draft reminders" notification toggle
+cannot mute a league-wide post and is not read. Like every cron, the function does nothing in
+trades-only mode.
+
 ### Who manages the draft
 
 Start, pause, resume and auto-picking an overdue pick belong to the league's managers: the owner and
