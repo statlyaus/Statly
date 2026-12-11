@@ -12,7 +12,7 @@ import { useLeagueSocialWidget } from '@/components/league/social/LeagueSocialWi
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { useConfirmation } from '@/components/ui/Modal';
 import DraftErrorBoundary from '@/components/ui/ErrorBoundary';
-import { useDraft, type DraftPickFeedback } from '@/contexts/DraftContext';
+import { useDraft } from '@/contexts/DraftContext';
 import { useFocusTrap } from '@/hooks/useAccessibility';
 import { cn } from '@/lib/utils';
 import { isDraftBoardStale, PERSISTED_PICK_BACKFILL_INTERVAL_MS } from '@/lib/draftBoardFreshness';
@@ -21,195 +21,27 @@ import {
   toFeedPicks,
   toFeedParticipants,
 } from '@/lib/mappers/draftUiMappers';
-import type { DraftPlayer, DraftParticipant, DraftPick, DraftSettings } from '@/types/draft';
+import type { DraftPlayer, DraftParticipant, DraftPick } from '@/types/draft';
 
 import { BloodsuckerDrawPanel } from '@/components/league/bloodsucker/BloodsuckerDrawPanel';
 
 import ConnectionStatus from './ConnectionStatus';
 import DraftControls from './DraftControls';
-import DraftLeftRail, { type DraftLeftRailRosterSlot } from './DraftLeftRail';
+import DraftLeftRail from './DraftLeftRail';
 import DraftQueue from './DraftQueue';
 import DraftStatusBanner from './DraftStatusBanner';
 import PlayerGrid from './PlayerGrid';
 import { sortDraftPlayers, type PlayerSortKey } from './sortDraftPlayers';
 import { Spinner } from '@/components/ui/Spinner';
 
-interface UnifiedDraftRoomProps {
-  draftId: string;
-  userId: string;
-}
-
-type QueueMutationFeedback =
-  { kind: 'error'; message: string; retryQueue: string[] } | { kind: 'success'; message: string };
-
-function getPositiveInteger(value: unknown): number {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
-}
-
-function filterDraftPlayers(
-  players: DraftPlayer[],
-  query: string,
-  positionFilter: string
-): DraftPlayer[] {
-  const normalizedQuery = query.toLowerCase();
-
-  return players.filter((player) => {
-    const matchesQuery =
-      !normalizedQuery ||
-      player.name.toLowerCase().includes(normalizedQuery) ||
-      player.club.toLowerCase().includes(normalizedQuery) ||
-      player.position.toLowerCase().includes(normalizedQuery);
-    const matchesPosition = positionFilter === 'ALL' || player.position === positionFilter;
-
-    return matchesQuery && matchesPosition;
-  });
-}
-
-function buildRosterSlots({
-  settings,
-  picks,
-  userMemberId,
-  userId,
-  fallbackRosterSize,
-}: {
-  settings?: Partial<DraftSettings> | null;
-  picks: DraftPick[];
-  userMemberId: string;
-  userId: string;
-  fallbackRosterSize: number;
-}): DraftLeftRailRosterSlot[] {
-  const userPicks = picks
-    .filter((pick) => {
-      const pickMemberId = String(pick.member?.id ?? '');
-      const pickUserId = String(pick.member?.userId ?? '');
-
-      return (
-        (userMemberId && pickMemberId === String(userMemberId)) ||
-        (userId && pickUserId === String(userId))
-      );
-    })
-    .sort((a, b) => a.overall - b.overall);
-
-  const slots: DraftLeftRailRosterSlot[] = [];
-  const startingLineup =
-    settings?.startingLineup && typeof settings.startingLineup === 'object'
-      ? settings.startingLineup
-      : null;
-
-  if (startingLineup) {
-    Object.entries(startingLineup).forEach(([position, count]) => {
-      const slotCount = getPositiveInteger(count);
-
-      for (let index = 1; index <= slotCount; index += 1) {
-        slots.push({
-          id: `starter-${position}-${index}`,
-          label: `${position} ${index}`,
-          position,
-        });
-      }
-    });
-  }
-
-  const benchSize = getPositiveInteger(settings?.benchSize);
-  for (let index = 1; index <= benchSize; index += 1) {
-    slots.push({
-      id: `bench-${index}`,
-      label: `Bench ${index}`,
-    });
-  }
-
-  const minimumSlotCount = Math.max(userPicks.length, fallbackRosterSize);
-  if (slots.length === 0) {
-    for (let index = 1; index <= minimumSlotCount; index += 1) {
-      slots.push({
-        id: `roster-${index}`,
-        label: `Roster ${index}`,
-      });
-    }
-  }
-
-  while (slots.length < userPicks.length) {
-    const nextIndex = slots.length + 1;
-    slots.push({
-      id: `roster-${nextIndex}`,
-      label: `Roster ${nextIndex}`,
-    });
-  }
-
-  return slots.map((slot, index) => {
-    const player = userPicks[index]?.player;
-
-    if (!player) return slot;
-
-    return {
-      ...slot,
-      player: {
-        id: player.id,
-        name: player.name,
-        club: player.club,
-        position: player.position,
-      },
-    };
-  });
-}
-
-function PickStatusBanner({
-  feedback,
-  canRetry,
-  onRetry,
-  onRefresh,
-  onDismiss,
-}: {
-  feedback: DraftPickFeedback;
-  canRetry: boolean;
-  onRetry: (playerId: string) => void;
-  onRefresh: () => void;
-  onDismiss: () => void;
-}): React.JSX.Element {
-  const playerLabel = feedback.playerName ?? 'selected player';
-  const buttonClass = buttonStyles({ className: 'shrink-0' });
-
-  if (feedback.status === 'submitting') {
-    return (
-      <div
-        role="status"
-        aria-label="Pick status"
-        aria-live="polite"
-        aria-atomic="true"
-        className="mt-4 border border-warning bg-warning/20 px-4 py-3 text-sm font-medium text-foreground"
-      >
-        Submitting your pick: {playerLabel}. Waiting for the server to confirm.
-      </div>
-    );
-  }
-
-  return (
-    <div
-      role="alert"
-      aria-label="Pick status"
-      className="mt-4 flex flex-col gap-3 border border-destructive-text bg-destructive-soft px-4 py-3 text-sm text-foreground sm:flex-row sm:items-center sm:justify-between"
-    >
-      <p>
-        <span className="font-semibold">Pick not made: {playerLabel}.</span> {feedback.message}
-      </p>
-      <div className="flex gap-2">
-        {feedback.recovery === 'retry' && canRetry ? (
-          <button type="button" onClick={() => onRetry(feedback.playerId)} className={buttonClass}>
-            Retry pick
-          </button>
-        ) : null}
-        {feedback.recovery === 'refresh' ? (
-          <button type="button" onClick={onRefresh} className={buttonClass}>
-            Refresh room
-          </button>
-        ) : null}
-        <button type="button" onClick={onDismiss} className={buttonClass}>
-          Dismiss
-        </button>
-      </div>
-    </div>
-  );
-}
+import { PickStatusBanner } from './PickStatusBanner';
+import {
+  buildRosterSlots,
+  filterDraftPlayers,
+  getPositiveInteger,
+  type QueueMutationFeedback,
+  type UnifiedDraftRoomProps,
+} from './unifiedDraftRoomHelpers';
 
 export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomProps) {
   const draft = useDraft();
