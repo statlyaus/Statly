@@ -76,7 +76,7 @@ Deploy in this order, each against the production database:
 
 1. Website and API routes on Netlify.
 2. Draft room (Socket.IO) on Cloud Run, with production Redis.
-3. BullMQ workers on Cloud Run, one instance first.
+3. BullMQ workers on Cloud Run, one instance each first: the draft worker and the web-vitals worker.
 4. The stats import on Cloud Run, failing closed on Footywire through fitzRoy as it does today.
 5. Delete the old Firebase Cloud Functions from the project. The repository no longer has a
    `functions/` codebase, so a deploy cannot remove them. Run
@@ -88,22 +88,21 @@ Deploy in this order, each against the production database:
 ### Container images
 
 The root `Dockerfile` builds one image per Cloud Run process. CI's Container images job builds all
-three on every pull request and starts the Socket.IO and worker images against a throwaway Redis and
-a freshly migrated throwaway PostgreSQL. It never pushes. The draft worker refuses to start without a
-reachable database, because it reconciles live draft timers on startup.
+four on every pull request and starts the Socket.IO image and both worker images against a throwaway
+Redis and a freshly migrated throwaway PostgreSQL. It never pushes. The draft worker refuses to start
+without a reachable database, because it reconciles live draft timers on startup.
 
-| Image     | Build command                                                          | Runs                                                                    | Port                                                            |
-| --------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------- |
-| Socket.IO | `docker build --target socket .`                                       | `node --import tsx src/server/socketioServer.ts`                        | 3002, or `PORT` as Cloud Run sets it; health at `GET /health`   |
-| Worker    | `docker build --target worker .`                                       | `node --import tsx src/server/workers/enhancedDraftWorker.ts` (default) | None: deploy it as a Cloud Run worker pool, not an HTTP service |
-| Web       | `docker build .` (default target), plus the `--build-arg` values below | `node server.js` from the Next.js standalone output                     | 3000                                                            |
+| Image      | Build command                                                          | Runs                                                          | Port                                                            |
+| ---------- | ---------------------------------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------- |
+| Socket.IO  | `docker build --target socket .`                                       | `node --import tsx src/server/socketioServer.ts`              | 3002, or `PORT` as Cloud Run sets it; health at `GET /health`   |
+| Worker     | `docker build --target worker .`                                       | `node --import tsx src/server/workers/enhancedDraftWorker.ts` | None: deploy it as a Cloud Run worker pool, not an HTTP service |
+| Web vitals | `docker build --target web-vitals-worker .`                            | `node --import tsx src/server/workers/webVitalsWorker.ts`     | None: a Cloud Run worker pool, like the draft worker            |
+| Web        | `docker build .` (default target), plus the `--build-arg` values below | `node server.js` from the Next.js standalone output           | 3000                                                            |
 
-The web-vitals worker runs from the worker image with its command overridden to
-`node --import tsx src/server/workers/webVitalsWorker.ts`. The Socket.IO and worker images hold only
-production dependencies, the generated fantasy Prisma client and `src`, run as the non-root `node`
-user, and run TypeScript through `tsx` (a production dependency), as `worker:start` does. They read
-every setting from the environment: production Socket.IO refuses to start without Redis and
-`SOCKET_IO_CORS_ORIGINS`.
+The Socket.IO and worker images hold only production dependencies, the generated fantasy Prisma
+client and `src`, run as the non-root `node` user, and run TypeScript through `tsx` (a production
+dependency), as `worker:start` does. They read every setting from the environment: production
+Socket.IO refuses to start without Redis and `SOCKET_IO_CORS_ORIGINS`.
 
 The web build refuses to run without the public Firebase web config, so pass
 `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`

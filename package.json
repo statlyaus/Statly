@@ -40,6 +40,8 @@
     "dev:full:workbook-evaluation": "bash Scripts/dev/full-local-workbook-evaluation.sh",
     "worker:start": "tsx ./src/server/workers/enhancedDraftWorker.ts",
     "draft-worker:dev": "bash -lc 'cd \"$(git rev-parse --show-toplevel)\" && tsx --watch ./src/server/workers/enhancedDraftWorker.ts'",
+    "web-vitals-worker:start": "tsx ./src/server/workers/webVitalsWorker.ts",
+    "web-vitals-worker:dev": "bash -lc 'cd \"$(git rev-parse --show-toplevel)\" && tsx --watch -r dotenv/config ./src/server/workers/webVitalsWorker.ts'",
     "clean": "rimraf .next dist",
     "typecheck": "cross-env NODE_OPTIONS=--max-old-space-size=8192 tsc -p tsconfig.json --noEmit",
     "typecheck:tests": "cross-env NODE_OPTIONS=--max-old-space-size=8192 tsc -p tsconfig.test.json --noEmit",
@@ -137,7 +139,7 @@
     "test:e2e:headed": "playwright test --headed",
     "pretest:e2e:ui": "npm run auth-worker:build",
     "test:e2e:ui": "playwright test --ui",
-    "dev:up": "concurrently -k -n web,socket,draft-worker -c blue,magenta,green \"npm:dev\" \"npm:socket\" \"npm:draft-worker:dev\"",
+    "dev:up": "concurrently -k -n web,socket,draft-worker,web-vitals-worker -c blue,magenta,green,yellow \"npm:dev\" \"npm:socket\" \"npm:draft-worker:dev\" \"npm:web-vitals-worker:dev\"",
     "dev:down": "bash -lc 'pkill -f \"next dev\" || true; pkill -f \"tsx .*socketioServer\" || true; pkill -f \"tsx .*enhancedDraftWorker\" || true; pkill -f \"tsx .*webVitalsWorker\" || true'"
   },
   "dependencies": {

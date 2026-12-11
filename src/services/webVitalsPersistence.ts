@@ -1,16 +1,16 @@
 import { logger } from '@/lib/logger';
-import { adminDb } from '@/lib/firebaseAdmin';
+import type { WebVitalName, WebVitalNavigationType } from '@/lib/webVitalsContract';
 
 // Lightweight interfaces to avoid explicit any and to support optional deps
 type BulkWriterLike = { create: (ref: unknown, data: unknown) => void; close: () => Promise<void> };
 type PgPoolLike = { query: (sql: string, params?: unknown[]) => Promise<unknown> };
 export type WebVitalRecord = {
-  name: 'CLS' | 'FID' | 'FCP' | 'INP' | 'LCP' | 'TTFB';
+  name: WebVitalName;
   value: number;
   rating: 'good' | 'needs-improvement' | 'poor';
   delta?: number;
   id: string;
-  navigationType?: 'navigate' | 'reload' | 'back_forward' | 'prerender';
+  navigationType?: WebVitalNavigationType;
   sessionId: string;
   timestamp: number; // epoch ms
   url: string; // sanitized origin + pathname
@@ -36,9 +36,13 @@ function supportsBulkWriter(db: unknown): db is { bulkWriter: () => BulkWriterLi
 
 function createFirestoreWriter(): WebVitalsWriter {
   const collectionName = process.env.METRICS_COLLECTION || 'analytics_web_vitals';
+  // Loaded on first write: importing Firebase Admin throws without a project id, and that must not
+  // stop the worker from starting, or a Postgres-backed worker from running at all.
+  const getAdminDb = async () => (await import('@/lib/firebaseAdmin')).adminDb;
 
   async function write(record: WebVitalRecord) {
     const day = new Date(record.timestamp).toISOString().slice(0, 10); // YYYY-MM-DD
+    const adminDb = await getAdminDb();
     await adminDb.collection(collectionName).add({
       ...record,
       day,
@@ -76,6 +80,7 @@ function createFirestoreWriter(): WebVitalsWriter {
     async writeMany(records: WebVitalRecord[]) {
       if (records.length === 0) return;
       // If BulkWriter is available, use it; otherwise parallel writes
+      const adminDb = await getAdminDb();
       const bulkWriter = supportsBulkWriter(adminDb) ? adminDb.bulkWriter() : null;
       if (bulkWriter) {
         for (const r of records) {

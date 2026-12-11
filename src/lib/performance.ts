@@ -8,7 +8,8 @@ interface PerformanceMetric {
   rating: 'good' | 'needs-improvement' | 'poor';
   delta: number;
   id: string;
-  navigationType: string;
+  // Omitted when the browser reports none; the ingestion route accepts only the library's own values.
+  navigationType?: string;
 }
 
 const WEB_VITAL_METRIC_NAMES = new Set(['CLS', 'FCP', 'INP', 'LCP', 'TTFB']);
@@ -75,7 +76,7 @@ class PerformanceMonitor {
       rating: metric.rating,
       delta: metric.delta,
       id: metric.id,
-      navigationType: metric.navigationType || 'unknown',
+      navigationType: metric.navigationType,
     };
 
     this.metrics.set(metric.name, performanceMetric);
