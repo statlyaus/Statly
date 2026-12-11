@@ -44,6 +44,28 @@ describe('DraftRoomStore (in-memory fallback)', () => {
     await expect(draftRoomStore.getParticipantCount('draft-limit')).resolves.toBe(1);
   });
 
+  it('prunes stale participants before checking room capacity and defaults above 12 sockets', async () => {
+    vi.useFakeTimers();
+    try {
+      const room = await draftRoomStore.initRoomIfMissing('draft-stale');
+      expect(room.maxParticipants).toBeGreaterThanOrEqual(64);
+
+      await expect(
+        draftRoomStore.addParticipantIfUnderLimit('draft-stale', 'zombie-socket', 1)
+      ).resolves.toEqual({ accepted: true, count: 1 });
+
+      // Advance past the 15-minute stale window
+      await vi.advanceTimersByTimeAsync(16 * 60 * 1000);
+
+      await expect(
+        draftRoomStore.addParticipantIfUnderLimit('draft-stale', 'fresh-socket', 1)
+      ).resolves.toEqual({ accepted: true, count: 1 });
+      await expect(draftRoomStore.getParticipantCount('draft-stale')).resolves.toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('removes participant metadata when a socket leaves', async () => {
     await draftRoomStore.initRoomIfMissing('draftPresence');
     await draftRoomStore.addParticipant('draftPresence', 'socket-1');
