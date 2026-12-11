@@ -5,14 +5,22 @@ import { describe, expect, it } from 'vitest';
 describe('league settings UI architecture', () => {
   const leagueTabsSource = () =>
     readFileSync(join(process.cwd(), 'src/components/league/LeagueTabs.tsx'), 'utf8');
-  const settingsPanelsSource = () =>
-    readFileSync(join(process.cwd(), 'src/components/league/LeagueSettingsPanels.tsx'), 'utf8');
+  const leagueSettingsSource = () =>
+    readFileSync(
+      join(process.cwd(), 'src/components/league/settings/LeagueSettingsPanel.tsx'),
+      'utf8'
+    );
+  const teamSettingsSource = () =>
+    readFileSync(
+      join(process.cwd(), 'src/components/league/settings/TeamSettingsPanel.tsx'),
+      'utf8'
+    );
   const panelUtilsSource = () =>
     readFileSync(join(process.cwd(), 'src/components/league/leagueTabPanelUtils.ts'), 'utf8');
 
   it('wires the league settings tab to the canonical league settings route', () => {
     const tabsSource = leagueTabsSource();
-    const settingsSource = settingsPanelsSource();
+    const settingsSource = leagueSettingsSource();
 
     expect(tabsSource).toContain('<LeagueSettingsPanel');
     expect(tabsSource).toContain("id: 'league-settings'");
@@ -29,7 +37,7 @@ describe('league settings UI architecture', () => {
   });
 
   it('lets a commissioner set or clear the FAAB budget without losing the waiver rule', () => {
-    const settingsSource = settingsPanelsSource();
+    const settingsSource = leagueSettingsSource();
 
     expect(settingsSource).toContain('FAAB budget');
     expect(settingsSource).toContain("value={settings.waiver.faabBudget ?? ''}");
@@ -42,7 +50,7 @@ describe('league settings UI architecture', () => {
   });
 
   it('renders the canonical fantasy settings groups instead of the old fake trade form', () => {
-    const settingsSource = settingsPanelsSource();
+    const settingsSource = leagueSettingsSource();
     const utilsSource = panelUtilsSource();
     const scoringSettingsSource = readFileSync(
       join(process.cwd(), 'src/components/league/settings/ScoringSettingsPanel.tsx'),
@@ -73,7 +81,7 @@ describe('league settings UI architecture', () => {
 
   it('keeps commissioner editing behind the existing league membership role check', () => {
     const tabsSource = leagueTabsSource();
-    const settingsSource = settingsPanelsSource();
+    const settingsSource = leagueSettingsSource();
 
     expect(tabsSource).toContain(
       'const isLeagueOwner = Boolean(currentUserId) && currentUserId === league.ownerId;'
@@ -88,7 +96,7 @@ describe('league settings UI architecture', () => {
 
   it('keeps member-owned team settings available to ordinary league members', () => {
     const tabsSource = leagueTabsSource();
-    const settingsSource = settingsPanelsSource();
+    const settingsSource = teamSettingsSource();
 
     expect(tabsSource).toContain('<TeamSettingsPanel');
     expect(tabsSource).toContain("{ id: 'team-settings', name: 'Team Settings' }");
@@ -118,9 +126,8 @@ describe('league settings UI architecture', () => {
     expect(settingsSource).toContain('notificationSettings');
     expect(settingsSource).toContain('`/api/leagues/${league.id}/members/me`');
     expect(settingsSource).toContain("method: 'PATCH'");
-    expect(settingsSource.indexOf('function TeamSettingsPanel')).toBeLessThan(
-      settingsSource.indexOf('function LeagueSettingsPanel')
-    );
+    expect(settingsSource).toContain('export function TeamSettingsPanel');
+    expect(leagueSettingsSource()).toContain('export function LeagueSettingsPanel');
     expect(
       settingsSource
         .slice(settingsSource.indexOf('function LeagueSettingsPanel'))

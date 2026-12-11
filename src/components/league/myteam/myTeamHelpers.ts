@@ -1,0 +1,183 @@
+import type { ClubRecord } from '@/components/league/noLosers/noLosersDisplay';
+import { formatLeagueTime } from '@/lib/leagueTime';
+import type { LineupSlotSettings } from '@/server/leagues/scoringTypes';
+import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
+
+import {
+  DEFAULT_LINEUP_BUILDER_SLOTS,
+  type LineupAssignment,
+  type LineupFieldSpot,
+} from '../matchups/lineupBuilderTypes';
+import type { MyTeamSquadPlayer } from './myTeamLineup';
+
+export const FIELD_COLLAPSED_KEY = 'statly.myTeam.fieldCollapsed';
+
+export type LockState =
+  'OPEN' | 'LOCKED' | 'PUBLISHED_PENDING' | 'NO_MATCHUP' | 'TIMING_UNAVAILABLE';
+
+export interface RoundSummary {
+  round: number;
+  aflRound: number | null;
+  status: string;
+  startsAt: string | null;
+  lockAt: string | null;
+  lockState: Exclude<LockState, 'TIMING_UNAVAILABLE'>;
+}
+
+export interface SquadPlayer extends MyTeamSquadPlayer {
+  opponent?: string | null;
+  isHome?: boolean | null;
+  bye?: boolean;
+  /** No Losers leagues only: the player's club's season W-L-D from stored results (BR-42). */
+  clubRecord?: ClubRecord | null;
+  /** The injury list's entry, shown even when the player can still be picked (a Test listing). */
+  injury: { label: string; blocksSelection: boolean } | null;
+}
+
+export interface TeamSummary {
+  memberId: string;
+  teamName: string;
+  logoUrl: string | null;
+  record: { wins: number; losses: number; draws: number } | null;
+  rank: number | null;
+  teams: number | null;
+}
+
+export interface MyTeamData {
+  requestedRound: number;
+  savedRound: number | null;
+  carriedFromRound: number | null;
+  /** Set when no lineup is saved: where the default lineup in `players` came from. */
+  defaultSource?: 'CARRIED' | 'AUTO' | null;
+  players: Array<{ playerId: string; slot: string; slotIndex: number; lockedAt: string | null }>;
+  rosterPlayers: SquadPlayer[];
+  rounds: RoundSummary[];
+  playerStats: LeaguePlayerStatDatasetDto | null;
+  lineupSlots: LineupSlotSettings;
+  interchangeSlots: number;
+  lockPolicy: string;
+  setupRequired: boolean;
+  canManageCompetition: boolean;
+  team?: TeamSummary | null;
+  opponentTeam?: TeamSummary | null;
+  context: {
+    round: number;
+    aflRound: number | null;
+    startsAt: string | null;
+    lockAt: string | null;
+    lockState: LockState;
+    opponent: { id: string; teamName: string } | null;
+  } | null;
+}
+
+/** What the manager is in the middle of: moving a lineup player, filling a spot, or placing a bench player. */
+export type Selection =
+  | { kind: 'spot'; spot: LineupFieldSpot; playerId: string | null }
+  | { kind: 'bench'; playerId: string };
+export type SaveState =
+  | { kind: 'idle' }
+  | { kind: 'saving' }
+  | { kind: 'saved'; at: Date }
+  | { kind: 'error'; message: string };
+
+const ACTIVE_SLOTS = new Set(['FWD', 'DEF', 'MID', 'RUC', 'UTIL', 'INTERCHANGE']);
+
+export function toAssignments(players: MyTeamData['players']): LineupAssignment[] {
+  return players
+    .filter((player) => ACTIVE_SLOTS.has(player.slot) && Number.isInteger(player.slotIndex))
+    .map((player) => ({
+      playerId: player.playerId,
+      slot: player.slot as LineupAssignment['slot'],
+      slotIndex: player.slotIndex,
+      lockedAt: player.lockedAt,
+    }));
+}
+
+export function serialize(assignments: readonly LineupAssignment[]): string {
+  return JSON.stringify(
+    [...assignments]
+      .map(({ playerId, slot, slotIndex }) => ({ playerId, slot, slotIndex }))
+      .sort((left, right) =>
+        `${left.slot}${left.slotIndex}`.localeCompare(`${right.slot}${right.slotIndex}`)
+      )
+  );
+}
+
+export function normalizeSlots(input: unknown): LineupSlotSettings {
+  const source = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  const read = (slot: keyof LineupSlotSettings) => {
+    const value = source[slot];
+    return typeof value === 'number' && Number.isInteger(value) && value >= 0
+      ? value
+      : DEFAULT_LINEUP_BUILDER_SLOTS[slot];
+  };
+  return {
+    FWD: read('FWD'),
+    DEF: read('DEF'),
+    MID: read('MID'),
+    RUC: read('RUC'),
+    UTIL: read('UTIL'),
+  };
+}
+
+export function formatGameTime(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return null;
+  return new Intl.DateTimeFormat('en-AU', {
+    weekday: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(date);
+}
+
+export function formatWhen(value: string | null | undefined, timeZone?: string): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return null;
+  return formatLeagueTime(date, timeZone);
+}
+
+export function formatStat(value: number | null | undefined): string {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '–';
+  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
+
+export function ordinal(value: number): string {
+  const mod100 = value % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${value}th`;
+  return `${value}${['th', 'st', 'nd', 'rd'][value % 10] ?? 'th'}`;
+}
+
+export function describeRecord(team: TeamSummary | null | undefined): string | null {
+  if (!team?.record) return null;
+  const { wins, losses, draws } = team.record;
+  const record = `${wins}–${losses}${draws ? `–${draws}` : ''}`;
+  return team.rank ? `${record} · ${ordinal(team.rank)}` : record;
+}
+
+export function roundStateLabel(summary: RoundSummary, now: Date): string {
+  if (summary.lockState === 'NO_MATCHUP') return 'No matchup';
+  if (summary.status === 'FINAL') return 'Final';
+  if (summary.lockState === 'LOCKED') return 'Locked';
+  if (summary.lockState === 'PUBLISHED_PENDING') return 'Dates pending';
+  if (summary.startsAt && new Date(summary.startsAt) <= now) return 'Live';
+  return 'Open';
+}
+
+export function revealRow(selector: string) {
+  if (typeof window === 'undefined' || !window.matchMedia?.('(min-width: 1024px)').matches) return;
+  window.requestAnimationFrame(() => {
+    document.querySelector(selector)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+}
+
+export function groupSpots(spots: readonly LineupFieldSpot[]) {
+  const groups: Array<{ slot: LineupFieldSpot['slot']; spots: LineupFieldSpot[] }> = [];
+  for (const spot of spots) {
+    const group = groups.at(-1);
+    if (group?.slot === spot.slot) group.spots.push(spot);
+    else groups.push({ slot: spot.slot, spots: [spot] });
+  }
+  return groups;
+}

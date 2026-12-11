@@ -13,7 +13,7 @@ import {
   REAL_DATA_NINE_CATEGORY_PRESET,
   type FantasyCategoryKey,
 } from '@/types/fantasyCategories';
-import { readPerGameValue } from '@/server/players/readModels/leaguePlayerStatReadModel';
+import { readPerGameValue } from '@/lib/players/readPerGameValue';
 import type { Player, PlayerSeasonStatSource } from '@/types/players';
 
 interface PlayersPageClientProps {
