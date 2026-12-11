@@ -105,64 +105,135 @@ field_description <- function(column, name) {
   )
 }
 
-encode_scalar <- function(column, index, field_name) {
-  value <- column[index]
-  if (length(value) != 1L) fail(paste0("Non-scalar cell in field ", field_name, "."))
+MISSING_CELL <- list(kind = "missing")
+NAN_CELL <- list(kind = "nan")
+POS_INF_CELL <- list(kind = "positive_infinity")
+NEG_INF_CELL <- list(kind = "negative_infinity")
+
+encode_column <- function(column, field_name) {
+  n <- length(column)
+  if (n == 0L) return(list())
 
   if (is.factor(column)) {
-    if (is.na(value)) return(list(kind = "missing"))
-    return(list(
-      kind = "factor",
-      value = bounded_text(as.character(value), field_name),
-      levelIndex = as.integer(unclass(value))
-    ))
+    missing <- is.na(column)
+    texts <- as.character(column)
+    level_indices <- as.integer(unclass(column))
+    out <- vector("list", n)
+    for (i in seq_len(n)) {
+      if (missing[i]) {
+        out[[i]] <- MISSING_CELL
+      } else {
+        out[[i]] <- list(
+          kind = "factor",
+          value = bounded_text(texts[i], field_name),
+          levelIndex = level_indices[i]
+        )
+      }
+    }
+    return(out)
   }
   if (inherits(column, "Date")) {
-    if (is.na(value)) return(list(kind = "missing"))
-    return(list(
-      kind = "date",
-      value = format(value, "%Y-%m-%d"),
-      rawDays = sprintf("%.17g", as.numeric(unclass(value)))
-    ))
+    missing <- is.na(column)
+    formatted <- format(column, "%Y-%m-%d")
+    raw_days <- sprintf("%.17g", as.numeric(unclass(column)))
+    out <- vector("list", n)
+    for (i in seq_len(n)) {
+      if (missing[i]) {
+        out[[i]] <- MISSING_CELL
+      } else {
+        out[[i]] <- list(kind = "date", value = formatted[i], rawDays = raw_days[i])
+      }
+    }
+    return(out)
   }
   if (inherits(column, "POSIXct") || inherits(column, "POSIXlt")) {
-    if (is.na(value)) return(list(kind = "missing"))
+    missing <- is.na(column)
     timezone <- timezone_of(column)
-    return(list(
-      kind = "datetime",
-      value = format(as.POSIXct(value), "%Y-%m-%dT%H:%M:%OS6%z", tz = if (is.null(timezone)) "UTC" else timezone),
-      timezone = timezone,
-      epochSeconds = sprintf("%.17g", as.numeric(as.POSIXct(value)))
-    ))
+    posix_ct <- as.POSIXct(column)
+    formatted <- format(posix_ct, "%Y-%m-%dT%H:%M:%OS6%z", tz = if (is.null(timezone)) "UTC" else timezone)
+    epoch_seconds <- sprintf("%.17g", as.numeric(posix_ct))
+    out <- vector("list", n)
+    for (i in seq_len(n)) {
+      if (missing[i]) {
+        out[[i]] <- MISSING_CELL
+      } else {
+        out[[i]] <- list(
+          kind = "datetime",
+          value = formatted[i],
+          timezone = timezone,
+          epochSeconds = epoch_seconds[i]
+        )
+      }
+    }
+    return(out)
   }
   if (is.logical(column)) {
-    if (is.na(value)) return(list(kind = "missing"))
-    return(list(kind = "logical", value = isTRUE(value)))
+    missing <- is.na(column)
+    out <- vector("list", n)
+    for (i in seq_len(n)) {
+      out[[i]] <- if (missing[i]) MISSING_CELL else list(kind = "logical", value = isTRUE(column[i]))
+    }
+    return(out)
   }
   if (is.integer(column)) {
-    if (is.na(value)) return(list(kind = "missing"))
-    return(list(kind = "integer", value = as.character(value)))
+    missing <- is.na(column)
+    texts <- as.character(column)
+    out <- vector("list", n)
+    for (i in seq_len(n)) {
+      out[[i]] <- if (missing[i]) MISSING_CELL else list(kind = "integer", value = texts[i])
+    }
+    return(out)
   }
   if (is.numeric(column)) {
-    if (is.nan(value)) return(list(kind = "nan"))
-    if (is.na(value)) return(list(kind = "missing"))
-    if (is.infinite(value)) {
-      return(list(kind = if (value > 0) "positive_infinity" else "negative_infinity"))
+    nan_flags <- is.nan(column)
+    missing <- is.na(column) & !nan_flags
+    inf_flags <- is.infinite(column)
+    finite_mask <- !nan_flags & !missing & !inf_flags
+    formatted <- character(n)
+    if (any(finite_mask)) {
+      finite_vals <- column[finite_mask]
+      neg_zero <- (finite_vals == 0) & is.infinite(1 / finite_vals) & ((1 / finite_vals) < 0)
+      finite_text <- sprintf("%.17g", finite_vals)
+      if (any(neg_zero)) finite_text[neg_zero] <- "-0"
+      formatted[finite_mask] <- finite_text
     }
-    numeric_text <- if (identical(value, 0) && is.infinite(1 / value) && (1 / value) < 0) "-0" else sprintf("%.17g", value)
-    return(list(kind = "finite_number", value = numeric_text))
+    out <- vector("list", n)
+    for (i in seq_len(n)) {
+      if (nan_flags[i]) {
+        out[[i]] <- NAN_CELL
+      } else if (missing[i]) {
+        out[[i]] <- MISSING_CELL
+      } else if (inf_flags[i]) {
+        out[[i]] <- if (column[i] > 0) POS_INF_CELL else NEG_INF_CELL
+      } else {
+        out[[i]] <- list(kind = "finite_number", value = formatted[i])
+      }
+    }
+    return(out)
   }
   if (is.character(column)) {
-    if (is.na(value)) return(list(kind = "missing"))
-    return(list(kind = "text", value = bounded_text(value, field_name)))
+    missing <- is.na(column)
+    out <- vector("list", n)
+    for (i in seq_len(n)) {
+      out[[i]] <- if (missing[i]) MISSING_CELL else list(kind = "text", value = bounded_text(column[i], field_name))
+    }
+    return(out)
   }
   fail(paste0("Unsupported R column type for field ", field_name, ": ", typeof(column), "."))
 }
 
 fields <- unname(Map(field_description, table, names(table)))
-rows <- lapply(seq_len(nrow(table)), function(row_index) {
-  unname(Map(function(column, field_name) encode_scalar(column, row_index, field_name), table, names(table)))
-})
+encoded_columns <- unname(Map(encode_column, table, names(table)))
+row_count <- nrow(table)
+col_count <- length(encoded_columns)
+rows <- vector("list", row_count)
+for (row_index in seq_len(row_count)) {
+  row_cells <- vector("list", col_count)
+  for (col_index in seq_len(col_count)) {
+    row_cells[[col_index]] <- encoded_columns[[col_index]][[row_index]]
+  }
+  rows[[row_index]] <- row_cells
+}
 
 output <- list(
   schemaVersion = SCHEMA_VERSION,

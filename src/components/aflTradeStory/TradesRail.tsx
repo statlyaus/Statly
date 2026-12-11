@@ -53,13 +53,24 @@ function RailLink({
   );
 }
 
+export type TradesFilterChoices = {
+  years: number[];
+  clubs: ReturnType<typeof tradesListClubs>;
+  perYear: ReturnType<typeof yearCounts>;
+  perClub: ReturnType<typeof clubCounts>;
+};
+
 type FilterProps = {
   stories: readonly AflTradeStorySampleSummary[];
   query: TradesListQuery;
+  choices?: TradesFilterChoices;
 };
 
 /** Each filter's choices, with its count under the other filter. */
-function filterChoices({ stories, query }: FilterProps) {
+export function buildTradesFilterChoices(
+  stories: readonly AflTradeStorySampleSummary[],
+  query: TradesListQuery
+): TradesFilterChoices {
   return {
     years: tradesListYears(stories),
     clubs: tradesListClubs(stories),
@@ -73,8 +84,8 @@ function filterChoices({ stories, query }: FilterProps) {
  * filter. Changing a filter closes the preview, so the first row of the new list opens. The page puts
  * it after the list in reading order and back on the left by grid placement.
  */
-export function TradesRail({ stories, query }: FilterProps) {
-  const { years, clubs, perYear, perClub } = filterChoices({ stories, query });
+export function TradesRail({ stories, query, choices }: FilterProps) {
+  const { years, clubs, perYear, perClub } = choices ?? buildTradesFilterChoices(stories, query);
   const at = { ...query, trade: null };
   // A year link picks one year, or every year, in place of the several picked on the front page.
   const atYear = { ...at, years: undefined };
@@ -172,8 +183,8 @@ export function TradesRail({ stories, query }: FilterProps) {
  * The list's filters below 1280px: two selects that apply as soon as one is chosen. Without scripts
  * it is a plain form with a button.
  */
-export function TradesFilterForm({ stories, query }: FilterProps) {
-  const { years, clubs, perYear, perClub } = filterChoices({ stories, query });
+export function TradesFilterForm({ stories, query, choices }: FilterProps) {
+  const { years, clubs, perYear, perClub } = choices ?? buildTradesFilterChoices(stories, query);
   const year = String(query.years?.join(',') ?? query.year ?? 'all');
   const club = query.club ?? '';
 

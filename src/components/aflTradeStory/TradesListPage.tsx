@@ -13,15 +13,9 @@ import { ClubBadge } from './ClubBadge';
 import { FilterPending } from './FilterPending';
 import { FocusOnOpen } from './FocusOnOpen';
 import { TradePreview } from './TradePreview';
-import { TradesFilterForm, TradesRail } from './TradesRail';
+import { buildTradesFilterChoices, TradesFilterForm, TradesRail } from './TradesRail';
 import { clubChainsHref, formatSigned, nameList, type AflTradePageModel } from './tradePageModel';
-import {
-  filterTrades,
-  tradesListClubs,
-  tradesListHref,
-  tradesListYears,
-  type TradesListQuery,
-} from './tradesListQuery';
+import { filterTrades, tradesListHref, type TradesListQuery } from './tradesListQuery';
 import { rowSides } from './tradesPreviewModel';
 
 const underline = 'underline underline-offset-2';
@@ -113,9 +107,10 @@ export function TradesListPage({
   unrecognised?: readonly string[];
 }) {
   const { stories, source } = list;
-  const years = tradesListYears(stories);
+  const filterChoices = buildTradesFilterChoices(stories, query);
+  const { years, clubs } = filterChoices;
   const shown = filterTrades(stories, query);
-  const club = tradesListClubs(stories).find(({ slug }) => slug === query.club) ?? null;
+  const club = clubs.find(({ slug }) => slug === query.club) ?? null;
   const selectedId = preview?.story.trade.id ?? null;
   // Narrow screens show the preview alone only when the address names a trade.
   const previewing = query.trade !== null && selectedId === query.trade;
@@ -149,7 +144,7 @@ export function TradesListPage({
       data-surface="paper"
     >
       <div className="lg:col-span-2 xl:hidden">
-        <TradesFilterForm stories={stories} query={query} />
+        <TradesFilterForm stories={stories} query={query} choices={filterChoices} />
       </div>
 
       {/* From 1280px the rail sits on the left but comes after the list in reading order, so the
@@ -240,7 +235,7 @@ export function TradesListPage({
       </section>
 
       <div className="hidden xl:col-start-1 xl:row-start-1 xl:flex xl:min-h-0 xl:flex-col">
-        <TradesRail stories={stories} query={query} />
+        <TradesRail stories={stories} query={query} choices={filterChoices} />
       </div>
 
       {preview ? (
