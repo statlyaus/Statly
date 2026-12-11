@@ -4,22 +4,16 @@ const lockMocks = vi.hoisted(() => ({
   findPlayersLockedForMove: vi.fn(),
   removePlayersFromOpenLineups: vi.fn(),
 }));
-const logger = vi.hoisted(() => ({ warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() }));
 
 vi.mock('server-only', () => ({}));
-vi.mock('@/lib/logger', () => ({ logger }));
 vi.mock('@/server/leagues/playerMoveLock', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/server/leagues/playerMoveLock')>()),
   findPlayersLockedForMove: lockMocks.findPlayersLockedForMove,
   removePlayersFromOpenLineups: lockMocks.removePlayersFromOpenLineups,
 }));
-vi.mock('@/server/waivers/WaiverAvailabilityProjectionService', () => ({
-  WaiverAvailabilityProjectionService: vi.fn(),
-}));
 
 import {
   assertRosterPlayersMovable,
-  refreshOwnershipProjection,
   swapRosterPlayers,
   type RosterSwapInput,
 } from '@/server/leagues/rosterSwap';
@@ -170,28 +164,6 @@ describe('swapRosterPlayers', () => {
       expect.objectContaining({
         where: expect.objectContaining({ id: { not: 'thread-a' } }),
       })
-    );
-  });
-});
-
-describe('refreshOwnershipProjection', () => {
-  beforeEach(() => vi.clearAllMocks());
-
-  it('re-projects the league ownerships', async () => {
-    const projection = { projectLeague: vi.fn().mockResolvedValue({ owned: 2, available: 9 }) };
-
-    await refreshOwnershipProjection('league-1', projection);
-
-    expect(projection.projectLeague).toHaveBeenCalledWith({ leagueId: 'league-1' });
-  });
-
-  it('logs and swallows a projection failure', async () => {
-    const projection = { projectLeague: vi.fn().mockRejectedValue(new Error('firestore down')) };
-
-    await expect(refreshOwnershipProjection('league-1', projection)).resolves.toBeUndefined();
-    expect(logger.warn).toHaveBeenCalledWith(
-      'Ownership projection refresh failed after a roster swap',
-      { leagueId: 'league-1', error: 'firestore down' }
     );
   });
 });

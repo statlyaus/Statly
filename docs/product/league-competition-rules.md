@@ -228,8 +228,8 @@ one `LeagueBite` row, unique per `(roundId, matchupId)`.
   locked lineups never change. Pending trades
   with either player are invalidated and pending waiver claims that would drop either player are
   rejected, both with reason `PLAYER_BITTEN`. The bite records the taken player's slot in the
-  victim's lineup for that round, a `BLOODSUCKER_BITE` team action is written, and after commit the
-  ownership projection is refreshed and one activity message is posted: "The Bloodsucker beat
+  victim's lineup for that round, a `BLOODSUCKER_BITE` team action is written, and after commit one
+  activity message is posted: "The Bloodsucker beat
   {team} {score} and took {player}, sending back {player}." (BR-39, idempotent per bite version).
 
 - **Victim freeze (BR-30, E7).** While any bite on a member is `OPEN` or `WAITING_LOCK`, that member's

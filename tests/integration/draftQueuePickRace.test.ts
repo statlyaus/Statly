@@ -226,7 +226,6 @@ describe.sequential('draft queue request ordering and accepted-pick convergence'
     vi.doMock('@/server/rosters/RosterProjectionService', () => ({
       RosterProjectionService: class {
         async projectDraftInTx(): Promise<void> {}
-        async refreshWaiverAvailability(): Promise<void> {}
       },
     }));
     vi.doMock('@/server/leagues/membership', () => ({
@@ -243,7 +242,6 @@ describe.sequential('draft queue request ordering and accepted-pick convergence'
     privateStateService = new DraftPrivateStateService();
     applicationService = new DraftApplicationService({
       projectDraftInTx: vi.fn(),
-      refreshWaiverAvailability: vi.fn(),
     } as never);
   }, 60_000);
 

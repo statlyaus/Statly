@@ -7,8 +7,8 @@
     "src/workers/**/*.ts",
     "tests/testUtils/adoptOutcomesTemplateSchema.mjs"
   ],
-  "ignore": [".claude/**", "etl/**", "functions/**"],
+  "ignore": [".claude/**", "etl/**"],
   "ignoreBinaries": ["Rscript"],
   "ignoreDependencies": ["@netlify/plugin-nextjs", "sharp"],
-  "ignoreWorkspaces": ["etl", "functions"]
+  "ignoreWorkspaces": ["etl"]
 }

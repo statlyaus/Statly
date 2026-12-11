@@ -15,7 +15,6 @@ import {
   FreeAgentAddError,
   listDropCandidates,
 } from '@/server/rosters/freeAgentAdd';
-import { WaiverAvailabilityProjectionService } from '@/server/waivers/WaiverAvailabilityProjectionService';
 import { findWaiverPlayerAliasIds } from '@/server/waivers/waiverPlayerIdentity';
 
 /**
@@ -81,10 +80,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       select: { playerId: true },
       orderBy: [{ acquiredAt: 'asc' }, { createdAt: 'asc' }],
     });
-
-    await Promise.allSettled([
-      new WaiverAvailabilityProjectionService().projectLeague({ leagueId }),
-    ]);
 
     return successResponse({
       leagueId,

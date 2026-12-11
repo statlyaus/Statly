@@ -16,7 +16,6 @@ import {
   parsePlayerIdentityCliArgs,
   validateDisposablePlayerIdentityDatabase,
   validateProductionPlayerIdentityDatabase,
-  validatePlayerIdentityFirestoreProject,
   validateReviewedPlayerIdentityManifest,
   type ReviewedPlayerIdentityManifest,
 } from '@/server/players/playerIdentityConsolidationCli';
@@ -80,30 +79,6 @@ async function proposeManifest(prisma: PrismaClient) {
   };
 }
 
-async function projectWaiverAvailability(prisma: PrismaClient) {
-  const { WaiverAvailabilityProjectionService } = await import(
-    '@/server/waivers/WaiverAvailabilityProjectionService'
-  );
-  const projector = new WaiverAvailabilityProjectionService(prisma);
-  const leagues = await prisma.league.findMany({ select: { id: true }, orderBy: { id: 'asc' } });
-  const results = [];
-  for (const league of leagues) {
-    results.push({
-      leagueId: league.id,
-      ...(await projector.projectLeague({ leagueId: league.id })),
-    });
-  }
-  return results;
-}
-
-async function validateWaiverProjectionTarget(): Promise<void> {
-  const { adminDb } = await import('@/lib/firebaseAdmin');
-  validatePlayerIdentityFirestoreProject({
-    expectedProjectId: process.env.STATLY_PLAYER_IDENTITY_FIRESTORE_PROJECT ?? '',
-    actualProjectId: (adminDb as unknown as { projectId?: string }).projectId,
-  });
-}
-
 async function main() {
   const args = parsePlayerIdentityCliArgs(process.argv.slice(2));
   const databaseUrl = args.production
@@ -120,15 +95,6 @@ async function main() {
   const prisma = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
 
   try {
-    if (args.projectWaivers || (args.production && args.apply)) {
-      await validateWaiverProjectionTarget();
-    }
-    if (args.projectWaivers) {
-      process.stdout.write(
-        `${JSON.stringify({ status: 'projected', leagues: await projectWaiverAvailability(prisma) }, null, 2)}\n`
-      );
-      return;
-    }
     if (args.propose) {
       process.stdout.write(`${JSON.stringify(await proposeManifest(prisma), null, 2)}\n`);
       return;
@@ -157,14 +123,12 @@ async function main() {
     const appliedPlan = await consolidatePlayerIdentities(prisma, manifest.mappings, {
       expectedSourceFingerprint: manifest.sourceFingerprint,
     });
-    const waiverProjectionResults = args.production ? await projectWaiverAvailability(prisma) : [];
     process.stdout.write(
       `${JSON.stringify(
         {
           status: 'applied',
           appliedMappings: appliedPlan.mappings.length,
           preservedOwnershipBoundary: 'leagueId + canonicalPlayerId',
-          projectedLeagues: waiverProjectionResults.length,
         },
         null,
         2

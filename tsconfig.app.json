@@ -19,8 +19,6 @@
   "exclude": [
     "node_modules",
     "Scripts/**/*",
-    "functions",
-    "functions/**",
     "**/*.test.ts",
     "**/*.test.tsx",
     "src/components/rankings/__tests__/**"

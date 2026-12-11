@@ -50,7 +50,6 @@ vi.mock('@/server/draft/repository/DraftRepository', () => ({
 vi.mock('@/server/rosters/RosterProjectionService', () => ({
   RosterProjectionService: class {
     projectDraftInTx = vi.fn();
-    refreshWaiverAvailability = vi.fn();
   },
 }));
 
@@ -180,7 +179,6 @@ describe('DraftApplicationService completion projection', () => {
 
     const service = new DraftApplicationService({
       projectDraftInTx: vi.fn(),
-      refreshWaiverAvailability: vi.fn(),
     } as never);
     await service.makePick({ draftId: 'draft-1', actorUserId: 'user-1', playerId: 'player-1' });
 
@@ -250,7 +248,6 @@ describe('DraftApplicationService completion projection', () => {
     });
     const rosterProjectionService = {
       projectDraftInTx: vi.fn().mockResolvedValue({ projected: 2 }),
-      refreshWaiverAvailability: vi.fn().mockResolvedValue(undefined),
     };
     const service = new DraftApplicationService(rosterProjectionService as never);
 
@@ -277,15 +274,11 @@ describe('DraftApplicationService completion projection', () => {
         clockDurationSeconds: 120,
       })
     );
-    // Rosters are written on the pick's transaction client; availability after the commit.
+    // Rosters are written on the pick's transaction client.
     expect(rosterProjectionService.projectDraftInTx).toHaveBeenCalledWith(
       {},
       { leagueId: 'league-1', draftId: 'draft-1' }
     );
-    expect(rosterProjectionService.refreshWaiverAvailability).toHaveBeenCalledWith({
-      leagueId: 'league-1',
-      draftId: 'draft-1',
-    });
     expect(draftRepository.transitionDraftClock).toHaveBeenCalledWith(
       {},
       expect.objectContaining({
@@ -382,7 +375,6 @@ describe('DraftApplicationService completion projection', () => {
 
     const service = new DraftApplicationService({
       projectDraftInTx: vi.fn(),
-      refreshWaiverAvailability: vi.fn(),
     } as never);
 
     await service.autoPick({
@@ -476,7 +468,6 @@ describe('DraftApplicationService completion projection', () => {
 
     const service = new DraftApplicationService({
       projectDraftInTx: vi.fn(),
-      refreshWaiverAvailability: vi.fn(),
     } as never);
 
     const result = await service.autoPick({
@@ -537,7 +528,6 @@ describe('DraftApplicationService completion projection', () => {
 
     const service = new DraftApplicationService({
       projectDraftInTx: vi.fn(),
-      refreshWaiverAvailability: vi.fn(),
     } as never);
 
     await expect(
@@ -600,7 +590,6 @@ describe('DraftApplicationService completion projection', () => {
 
     const service = new DraftApplicationService({
       projectDraftInTx: vi.fn(),
-      refreshWaiverAvailability: vi.fn(),
     } as never);
 
     await expect(

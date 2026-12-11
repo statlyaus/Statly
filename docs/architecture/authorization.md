@@ -86,15 +86,10 @@ open join: `League.visibility` is stored at creation but nothing lists or joins 
 offers no public league. The retired `/leaderboard?league=` redirect only ever lands on a league the
 viewer is in.
 
-Two further implementations of the same decision exist and must stay consistent:
+One further implementation of the same decision exists and must stay consistent:
 
 - `src/server/leagues/trades/tradeService.ts` computes `isCommissioner` inline as
   `league.ownerId === userId || member.isCoCommissioner`.
-- `firestore.rules` `isLeagueManager()` accepts `owner`, `commissioner`, `admin`, or `manager`,
-  case-insensitively, or the league document `ownerId`.
-
-The values `commissioner` and `admin` cannot be produced by the current Prisma enum; they only occur
-as legacy Firestore data.
 
 ## Basketball profiles
 
@@ -111,11 +106,6 @@ user data; player search only needs a signed-in user.
 These are recorded so a change cannot silently widen or narrow access. Correcting them is a separate
 reviewed change, not a drive-by edit.
 
-- `member.role` affects manager status in `firestore.rules` but not in the Prisma authority. A member
-  with role `MANAGER` is an ordinary participant to the Prisma authority and a manager to
-  `firestore.rules` `isLeagueManager()`.
-- The word manager means league administrator in `firestore.rules` `isLeagueManager()` and ordinary
-  participant in `LeagueRole.MANAGER`.
 - Active-membership logic is duplicated with the same status list in `isActivePrismaMembership`
   (`src/server/leagues/membership.ts`) and `isActiveMembershipData` (`src/lib/leagueMembership.ts`).
 

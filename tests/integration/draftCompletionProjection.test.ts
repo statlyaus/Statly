@@ -6,7 +6,7 @@ import {
   PickOrder,
   WaiverRule,
 } from '@prisma/client';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { prisma } from '@/lib/prisma';
 import { DraftApplicationService } from '@/server/draft/services/DraftApplicationService';
@@ -142,10 +142,7 @@ async function seedFixture(): Promise<void> {
 }
 
 describe('draft completion roster projection', () => {
-  const waiverAvailabilityProjection = { projectLeague: vi.fn(async () => ({})) };
-  const service = new DraftApplicationService(
-    new RosterProjectionService(prisma, waiverAvailabilityProjection as never)
-  );
+  const service = new DraftApplicationService(new RosterProjectionService(prisma));
 
   beforeAll(async () => {
     await removeFixture();
@@ -180,7 +177,6 @@ describe('draft completion roster projection', () => {
     expect(pickCount).toBe(1);
     expect(rosterCount).toBe(0);
     expect(priorityCount).toBe(0);
-    expect(waiverAvailabilityProjection.projectLeague).not.toHaveBeenCalled();
   });
 
   it('commits rosters and waiver priority with the completed draft once the retry succeeds', async () => {
@@ -231,9 +227,5 @@ describe('draft completion roster projection', () => {
       { memberId: memberIds[1], priority: 1 },
       { memberId: memberIds[0], priority: 2 },
     ]);
-    expect(waiverAvailabilityProjection.projectLeague).toHaveBeenCalledTimes(1);
-    expect(waiverAvailabilityProjection.projectLeague).toHaveBeenCalledWith({
-      leagueId: FIXTURE.leagueId,
-    });
   });
 });

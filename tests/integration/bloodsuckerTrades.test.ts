@@ -6,11 +6,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
-vi.mock('@/server/waivers/WaiverAvailabilityProjectionService', () => ({
-  WaiverAvailabilityProjectionService: class {
-    projectLeague = vi.fn().mockResolvedValue({ owned: 0, available: 0 });
-  },
-}));
 
 import type { TradeReviewMode } from '@prisma/client';
 

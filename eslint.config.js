@@ -28,7 +28,6 @@ export default [
   // 1) Ignore independently linted packages, junk, and build outputs
   {
     ignores: [
-      'functions/**',
       'etl/**',
       '**/node_modules/**',
       '**/dist/**',

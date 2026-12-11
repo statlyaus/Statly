@@ -576,10 +576,6 @@ export class DraftApplicationService {
     });
 
     if (result.isComplete) {
-      await this.rosterProjectionService.refreshWaiverAvailability({
-        leagueId: result.leagueId,
-        draftId: result.draftId,
-      });
       await closeBloodsuckerWindowAfterDraft(result.leagueId);
     }
 
@@ -777,10 +773,6 @@ export class DraftApplicationService {
     });
 
     if (result.isComplete) {
-      await this.rosterProjectionService.refreshWaiverAvailability({
-        leagueId: result.leagueId,
-        draftId: result.draftId,
-      });
       await closeBloodsuckerWindowAfterDraft(result.leagueId);
     }
 

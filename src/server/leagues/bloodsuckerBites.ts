@@ -10,7 +10,7 @@ import { isCommissioner } from './competitionRules';
 import { resolveBloodsuckerMemberId } from './leagueFormat';
 import { INTERACTIVE_LEAGUE_LOCK, LeagueBusyError, lockLeagueRowOrBusy } from './leagueRowLock';
 import { findRoundInProgress, replacePlayerInOpenLineups } from './playerMoveLock';
-import { refreshOwnershipProjection, swapRosterPlayers } from './rosterSwap';
+import { swapRosterPlayers } from './rosterSwap';
 import { publishLeagueSystemMessage } from './social/socialSystemEvents';
 
 // Executing a Bloodsucker bite (Bloodsucker 6/9, #1283; BR-21, BR-24 to BR-26, BR-35, BR-36, BR-38,
@@ -539,15 +539,12 @@ export async function commissionerBiteAction(input: {
           }),
         },
       });
-      return { bite: updated, moved: steps.length > 0 };
+      return updated;
     }, INTERACTIVE_LEAGUE_LOCK.transaction)
     .catch(busyAsBiteError);
 
-  await afterBiteCommitted(changed.bite, action === 'cancel' ? 'cancelled' : 'redone', {
-    moved: changed.moved,
-    reason,
-  });
-  return toResult(changed.bite);
+  await afterBiteCommitted(changed, action === 'cancel' ? 'cancelled' : 'redone', { reason });
+  return toResult(changed);
 }
 
 function reverseRosterError(error: unknown): never {
@@ -562,15 +559,13 @@ function reverseRosterError(error: unknown): never {
 }
 
 /**
- * After commit: the ownership projection, then one activity message per bite change (BR-39). Both are
- * best effort; the swap already stands.
+ * After commit: one activity message per bite change (BR-39). Best effort; the swap already stands.
  */
 export async function afterBiteCommitted(
   bite: LeagueBite,
   change: 'executed' | 'cancelled' | 'redone',
-  detail: { moved?: boolean; reason?: string; auto?: boolean } = {}
+  detail: { reason?: string; auto?: boolean } = {}
 ) {
-  if (change === 'executed' || detail.moved) await refreshOwnershipProjection(bite.leagueId);
   try {
     const described = await describeBite(bite, change, detail.reason);
     const content = detail.auto

@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const authMocks = vi.hoisted(() => ({ getAuthenticatedUserId: vi.fn() }));
 const membershipMocks = vi.hoisted(() => ({ verifyLeagueMembership: vi.fn() }));
-const projectLeague = vi.hoisted(() => vi.fn());
 const moveLock = vi.hoisted(() => ({
   findPlayersLockedForMove: vi.fn(),
   removePlayersFromOpenLineups: vi.fn(),
@@ -45,9 +44,6 @@ vi.mock('@/server/leagues/transactionWindow', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/server/leagues/transactionWindow')>()),
   getTransactionWindow: transactionWindow.getTransactionWindow,
 }));
-vi.mock('@/server/waivers/WaiverAvailabilityProjectionService', () => ({
-  WaiverAvailabilityProjectionService: vi.fn(() => ({ projectLeague })),
-}));
 
 async function drop(): Promise<Response> {
   const { POST } = await import('@/app/api/leagues/[id]/actions/[userId]/route');
@@ -75,7 +71,6 @@ describe('team action drop commit', () => {
     tx.leagueRosterPlayer.deleteMany.mockResolvedValue({ count: 1 });
     tx.leagueBite.findFirst.mockResolvedValue(null);
     tx.teamAction.create.mockResolvedValue({ id: 'action-1' });
-    projectLeague.mockResolvedValue({ owned: 0, available: 1 });
     moveLock.findPlayersLockedForMove.mockResolvedValue({ ok: true, lockedPlayers: [] });
     moveLock.removePlayersFromOpenLineups.mockResolvedValue(1);
     transactionWindow.getTransactionWindow.mockResolvedValue({ open: true });
@@ -213,16 +208,5 @@ describe('team action drop commit', () => {
     const response = await drop();
 
     expect(response.status).toBe(500);
-  });
-
-  it('keeps the committed drop and its waiver hold when the availability projection fails', async () => {
-    projectLeague.mockRejectedValue(new Error('projection unavailable'));
-
-    const response = await drop();
-    const body = await response.json();
-
-    expect(response.status).toBe(200);
-    expect(body.data.action).toMatchObject({ actionType: 'DROP_PLAYER', status: 'PENDING' });
-    expect(prismaMocks.teamAction.update).not.toHaveBeenCalled();
   });
 });

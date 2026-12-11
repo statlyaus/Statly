@@ -144,8 +144,8 @@ adapter and appropriate load-balancer affinity. Production startup must fail clo
 coordination is unavailable.
 
 BullMQ owns draft delays and background jobs. Timers use idempotent IDs, bounded retention, startup
-reconciliation, graceful shutdown, and queue monitoring. Cron or Firebase Functions may enqueue coarse
-work but must not become a second authoritative draft clock.
+reconciliation, graceful shutdown, and queue monitoring. Scheduled jobs may enqueue coarse work but
+must not become a second authoritative draft clock.
 
 See [realtime delivery](realtime.md) for command and catch-up invariants.
 

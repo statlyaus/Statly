@@ -5,7 +5,6 @@ import type { PlayerAliasMapping } from './playerIdentityConsolidationPlanner';
 
 export type PlayerIdentityCliArgs = {
   apply: boolean;
-  projectWaivers: boolean;
   propose: boolean;
   production: boolean;
   manifestPath?: string;
@@ -29,7 +28,6 @@ export type PlayerIdentitySourceRow = {
 
 export function parsePlayerIdentityCliArgs(argv: readonly string[]): PlayerIdentityCliArgs {
   const apply = argv.includes('--apply');
-  const projectWaivers = argv.includes('--project-waivers');
   const propose = argv.includes('--propose');
   const production = argv.includes('--production');
   const manifestIndex = argv.indexOf('--manifest');
@@ -38,24 +36,17 @@ export function parsePlayerIdentityCliArgs(argv: readonly string[]): PlayerIdent
   if (manifestIndex >= 0 && (!manifestPath || manifestPath.startsWith('--'))) {
     throw new Error('--manifest requires a file path');
   }
-  if (propose && (apply || manifestPath || projectWaivers)) {
-    throw new Error('--propose cannot be combined with --apply, --manifest, or --project-waivers');
+  if (propose && (apply || manifestPath)) {
+    throw new Error('--propose cannot be combined with --apply or --manifest');
   }
-  if (projectWaivers && (apply || propose || manifestPath)) {
-    throw new Error('--project-waivers must be run as a standalone mode');
-  }
-  if (projectWaivers && !production) {
-    throw new Error('--project-waivers requires --production');
-  }
-  if (production && !propose && !apply && !projectWaivers && !manifestPath) {
+  if (production && !propose && !apply && !manifestPath) {
     throw new Error('--production requires a consolidation mode');
   }
-  if (!propose && !projectWaivers && !manifestPath) {
+  if (!propose && !manifestPath) {
     throw new Error('Use --propose or provide --manifest <reviewed-manifest.json>');
   }
   return {
     apply,
-    projectWaivers,
     propose,
     production,
     ...(manifestPath ? { manifestPath } : {}),

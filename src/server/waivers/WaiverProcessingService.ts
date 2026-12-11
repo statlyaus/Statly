@@ -18,7 +18,6 @@ import {
   getLeagueRosterCapacity,
   type RosterCapacitySettings,
 } from '@/server/rosters/rosterCapacity';
-import { WaiverAvailabilityProjectionService } from '@/server/waivers/WaiverAvailabilityProjectionService';
 import {
   groupWaiverPlayersByIdentity,
   type WaiverIdentityPlayer,
@@ -181,8 +180,6 @@ type WaiverSettlementTransaction = Pick<
 
 type FirestoreLike = Pick<typeof adminDb, 'collection' | 'doc'>;
 
-type ProjectionLike = Pick<WaiverAvailabilityProjectionService, 'projectLeague'>;
-
 type CanonicalRosterPlan =
   | {
       status: 'READY';
@@ -309,8 +306,7 @@ export function buildAdvancedWaiverPriorityUpdates(
 export class WaiverProcessingService {
   constructor(
     private readonly db: PrismaLike = prisma,
-    private readonly claimStore: ClaimStore = new PrismaWaiverClaimStore(),
-    private readonly projectionService: ProjectionLike = new WaiverAvailabilityProjectionService()
+    private readonly claimStore: ClaimStore = new PrismaWaiverClaimStore()
   ) {}
 
   async processLeague(input: { leagueId: string }): Promise<WaiverProcessingResult> {
@@ -456,16 +452,6 @@ export class WaiverProcessingService {
         claim.userId,
         input.waiverSettings.pinnedUserId
       );
-      try {
-        await this.projectionService.projectLeague({ leagueId: input.leagueId });
-      } catch (error) {
-        // The claim is already settled in Prisma; a stale availability projection must not stop the run.
-        logger.warn('Failed to refresh the availability projection after a waiver claim', {
-          leagueId: input.leagueId,
-          claimId: claim.id,
-          error: error instanceof Error ? error.message : String(error),
-        });
-      }
 
       results.push({ id: claim.id, status: 'SUCCESSFUL' });
     }
@@ -762,8 +748,8 @@ type PrismaWaiverStoreTransaction = Omit<PrismaWaiverStoreDb, '$transaction'>;
  * Canonical waiver claim store.
  *
  * Prisma `TeamAction` rows and the `WaiverPriority` model own waiver claims and priority state.
- * Firestore is written only as a compatibility projection (`writePriorityProjection`,
- * `writeSubmittedClaimProjection`) and is never read back as the authority for a decision. The
+ * Firestore is written only as a compatibility projection of claims (`writeSubmittedClaimProjection`,
+ * `updateClaimProjection`) and is never read back as the authority for a decision. The
  * former Firestore-authoritative store was removed so no read path can fall back to it.
  */
 export class PrismaWaiverClaimStore implements ClaimStore {
@@ -1051,7 +1037,6 @@ export class PrismaWaiverClaimStore implements ClaimStore {
 
     try {
       await Promise.all([
-        this.mirrorLeaguePriorityProjection(input.leagueId),
         this.writeSubmittedClaimProjection(claim),
         this.recordActivity({ leagueId: input.leagueId, claim, type: 'waiver-submitted' }),
       ]);
@@ -1104,20 +1089,6 @@ export class PrismaWaiverClaimStore implements ClaimStore {
     processedAt: Date;
     reason?: string;
   }): Promise<void> {
-    try {
-      // A success moves the whole league's priority order; a failure changes only the claimant's
-      // pending bid.
-      await (input.status === 'SUCCESSFUL'
-        ? this.mirrorLeaguePriorityProjection(input.leagueId)
-        : this.mirrorPriorityProjection(input.leagueId, input.claim.teamId));
-    } catch (error) {
-      // The claim is already settled in Prisma; a stale projection must not stop the run.
-      logger.warn('Failed to mirror waiver priority projection after settlement', {
-        leagueId: input.leagueId,
-        claimId: input.claim.id,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
     await this.updateClaimProjection(input.leagueId, input.claim.id, {
       status: input.status,
       processedAt: input.processedAt,
@@ -1146,16 +1117,6 @@ export class PrismaWaiverClaimStore implements ClaimStore {
       }
     });
 
-    try {
-      await this.mirrorPriorityProjection(input.leagueId, input.claim.teamId);
-    } catch (error) {
-      // The claim is already cancelled in Prisma; a stale projection must not report a failure.
-      logger.warn('Failed to mirror waiver priority projection after cancel', {
-        leagueId: input.leagueId,
-        claimId: input.claimId,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
     await this.updateClaimProjection(input.leagueId, input.claimId, {
       status: 'CANCELLED',
       processedAt: cancelledAt,
@@ -1190,13 +1151,9 @@ export class PrismaWaiverClaimStore implements ClaimStore {
     waiverSettings: WaiverSettings
   ): Promise<{ ok: boolean; reason?: string }> {
     try {
-      const result = await this.db.$transaction((tx) =>
+      return await this.db.$transaction((tx) =>
         this.debitFaabInTransaction(tx, claim, waiverSettings)
       );
-      if (result.ok) {
-        await this.mirrorPriorityProjection(claim.leagueId, claim.teamId);
-      }
-      return result;
     } catch (error) {
       logger.warn('Failed to debit FAAB during waiver processing', {
         leagueId: claim.leagueId,
@@ -1264,12 +1221,10 @@ export class PrismaWaiverClaimStore implements ClaimStore {
         data: { remainingFAAB: claim.bidAmount },
       }),
     ]);
-    await this.mirrorPriorityProjection(claim.leagueId, claim.teamId);
   }
 
   async advancePriority(leagueId: string, userId: string): Promise<void> {
     await this.advancePriorityRows(this.db, leagueId, userId);
-    await this.mirrorLeaguePriorityProjection(leagueId);
   }
 
   private async advancePriorityRows(
@@ -1513,76 +1468,6 @@ export class PrismaWaiverClaimStore implements ClaimStore {
       orderBy: { priority: 'asc' },
       select: { memberId: true, priority: true, remainingFAAB: true, pendingBidTotal: true },
     });
-  }
-
-  private async mirrorPriorityProjection(leagueId: string, memberId: string): Promise<void> {
-    const [member, priority] = await Promise.all([
-      this.db.leagueMember.findFirst({
-        where: { leagueId, id: memberId },
-        select: { id: true, userId: true },
-      }),
-      this.loadPriorityRows(this.db, leagueId, memberId),
-    ]);
-    const row = priority[0];
-    if (!member || !row) return;
-
-    await this.writePriorityProjection({
-      leagueId,
-      userId: member.userId,
-      memberId: member.id,
-      priority: row.priority,
-      remainingFAAB: row.remainingFAAB,
-      pendingBidTotal: row.pendingBidTotal,
-    });
-  }
-
-  private async mirrorLeaguePriorityProjection(leagueId: string): Promise<void> {
-    const [members, rows] = await Promise.all([
-      this.db.leagueMember.findMany({
-        where: { leagueId },
-        select: { id: true, userId: true },
-      }),
-      this.loadPriorityRows(this.db, leagueId),
-    ]);
-    const memberById = new Map(members.map((member) => [member.id, member]));
-
-    await Promise.all(
-      rows.map((row) => {
-        const member = memberById.get(row.memberId);
-        if (!member) return Promise.resolve();
-
-        return this.writePriorityProjection({
-          leagueId,
-          userId: member.userId,
-          memberId: member.id,
-          priority: row.priority,
-          remainingFAAB: row.remainingFAAB,
-          pendingBidTotal: row.pendingBidTotal,
-        });
-      })
-    );
-  }
-
-  private async writePriorityProjection(input: {
-    leagueId: string;
-    userId: string;
-    memberId: string;
-    priority: number;
-    remainingFAAB?: number | null;
-    pendingBidTotal?: number | null;
-  }): Promise<void> {
-    await this.firestore.doc(`leagues/${input.leagueId}/waiverPriorities/${input.userId}`).set(
-      {
-        leagueId: input.leagueId,
-        userId: input.userId,
-        teamId: input.memberId,
-        priority: input.priority,
-        pendingBidTotal: input.pendingBidTotal ?? 0,
-        updatedAt: new Date(),
-        ...(typeof input.remainingFAAB === 'number' ? { remainingFAAB: input.remainingFAAB } : {}),
-      },
-      { merge: true }
-    );
   }
 
   private async writeSubmittedClaimProjection(claim: WaiverClaim): Promise<void> {

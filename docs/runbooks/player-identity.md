@@ -16,7 +16,7 @@ not proof that two records represent the same person.
 6. Run the planner. Any blocker must be resolved by correcting the manifest or underlying data; do
    not bypass blockers.
 7. Apply the same reviewed manifest while writes remain paused.
-8. Confirm the apply output reports every league projected, then re-enable writes.
+8. Confirm the apply output reports every reviewed mapping as applied, then re-enable writes.
 
 The planner blocks same-league ownership conflicts across both normalized and legacy roster data,
 pending actions that still reference aliases, malformed legacy rosters, and unsafe relational
@@ -43,25 +43,16 @@ Review the plan without changing data:
 npm run player-identity:consolidate -- --production --manifest player-identity-manifest.json
 ```
 
-For apply, also set `STATLY_PLAYER_IDENTITY_BACKUP` to the verified `pg_dump` file (non-empty and less than 24
-hours old) and set
-`STATLY_PLAYER_IDENTITY_FIRESTORE_PROJECT` to the exact Firebase project ID paired with this
-production database. The command checks the resolved Firestore client before changing relational
-data or projecting waivers:
+For apply, also set `STATLY_PLAYER_IDENTITY_BACKUP` to the verified `pg_dump` file (non-empty and
+less than 24 hours old):
 
 ```sh
 npm run player-identity:consolidate -- --production --manifest player-identity-manifest.json --apply
 ```
 
 Apply aborts if the player dataset fingerprint changed after proposal. Generate and review a new
-manifest instead of editing the fingerprint.
-
-Production apply also rebuilds every league's Firestore waiver projection. If that projection fails
-after the relational transaction commits, rerun it independently before re-enabling writes:
-
-```sh
-npm run player-identity:consolidate -- --production --project-waivers
-```
+manifest instead of editing the fingerprint. Apply changes PostgreSQL only; it writes nothing to
+Firestore.
 
 ## Verification
 
@@ -73,23 +64,12 @@ npm run player-identity:consolidate -- --production --project-waivers
 - Waiver lists show one row per canonical player and exclude every player owned in that league.
 - Historical trade snapshots, completed actions, and social records are not rewritten.
 
-If relational apply succeeds but a Firestore projection fails, keep the backup and use the standalone
-projection command before declaring the rollout complete. Do not restore only Firestore or only
-PostgreSQL.
-
 ## Rollback
 
 1. Keep maintenance mode enabled and stop all roster, draft, waiver, lineup, and trade writes.
 2. Restore the verified `pg_dump` backup as the complete relational source of truth.
-3. Run the standalone `--production --project-waivers` command with
-   `STATLY_PLAYER_IDENTITY_FIRESTORE_PROJECT` still pinned to the paired Firebase project. This
-   rebuilds Firestore from the restored relational state.
-4. Verify the restored player rows, league-scoped ownership, waiver availability, and Firestore
-   ownership documents together.
-5. Re-enable writes only after both stores agree.
-
-Never restore PostgreSQL or Firestore independently; the waiver projection must be regenerated after a
-relational rollback.
+3. Verify the restored player rows, league-scoped ownership, and waiver availability.
+4. Re-enable writes only after they check out.
 
 ## Footywire stats identity
 
