@@ -45,7 +45,7 @@ describe('league waivers page Firestore architecture', () => {
       'utf8'
     );
     const faabSource = readFileSync(
-      join(process.cwd(), 'src/components/waivers/WaiverFAABSystem.tsx'),
+      join(process.cwd(), 'src/components/waivers/WaiverPanels.tsx'),
       'utf8'
     );
 

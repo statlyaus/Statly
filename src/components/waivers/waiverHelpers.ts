@@ -1,0 +1,161 @@
+import {
+  FANTASY_CATEGORIES,
+  REAL_DATA_NINE_CATEGORY_PRESET,
+  type FantasyCategoryKey,
+  type PlayerStats,
+} from '@/types/fantasyCategories';
+import type { LeagueActivityItem } from '@/types/waivers';
+import type { ClubRecord } from '@/components/league/noLosers/noLosersDisplay';
+
+export type WaiverClaimStatus = 'pending' | 'successful' | 'failed' | 'outbid';
+
+export interface WaiverClaim {
+  id: string;
+  playerId: string;
+  playerName: string;
+  playerPosition: string;
+  playerTeam: string;
+  action: 'add' | 'drop' | 'trade';
+  dropPlayerId?: string;
+  dropPlayerName?: string;
+  bidAmount?: number;
+  priority: number;
+  status: WaiverClaimStatus;
+  submittedAt: Date;
+  processedAt?: Date;
+  userId: string;
+  userName: string;
+}
+
+export interface PlayerOption {
+  id: string;
+  name: string;
+  team?: string;
+  club?: string;
+  position?: string;
+  ownership?: number;
+  avgPoints?: number;
+  averagePoints?: number;
+  fantasyPoints?: number;
+  gamesPlayed?: number;
+  stats?: Partial<PlayerStats>;
+  statsTotal?: Partial<PlayerStats>;
+  statlyZScore?: number;
+  statlyZBreakdown?: Array<{ category: FantasyCategoryKey; value: number; zScore: number }>;
+  statlyZMissingCategories?: FantasyCategoryKey[];
+  /** No Losers leagues only: club season record and this round's game (BR-42). */
+  noLosersClub?: WaiverNoLosersClub;
+}
+
+export interface WaiverNoLosersClub {
+  record: ClubRecord;
+  next: { aflRound: number; opponent: string | null; isHome: boolean | null; bye: boolean } | null;
+}
+
+/** BR-42: "Rd 5 v HAW · 8-3-0", facts only. */
+
+// What the server reports after a claim submit: the stored claim, or why nothing was stored.
+export type WaiverClaimSubmitResult =
+  | {
+      ok: true;
+      claim: { id: string; playerName: string; bidAmount?: number; dropPlayerName?: string };
+    }
+  | { ok: false; error: string };
+
+export type ActivityFeedItem = LeagueActivityItem & {
+  playerName?: string;
+  dropPlayerName?: string;
+  teamName?: string;
+};
+
+export interface WaiverFAABSystemProps {
+  currentBalance?: number;
+  pendingBids?: number;
+  totalBudget?: number;
+  // 'loading' until the first waiver snapshot answers; 'failed' when it never did.
+  balanceStatus?: 'loading' | 'loaded' | 'failed';
+  userTeamName?: string;
+  minimumBid?: number;
+  userClaims?: WaiverClaim[];
+  availablePlayers?: PlayerOption[];
+  rosterDropOptions?: PlayerOption[];
+  selectedCategories?: FantasyCategoryKey[];
+  onSubmitClaim?: (claim: Partial<WaiverClaim>) => Promise<WaiverClaimSubmitResult>;
+  onCancelClaim?: (id: string) => void;
+  activityItems?: ActivityFeedItem[];
+  onLoadMorePlayers?: () => void;
+  loadingMorePlayers?: boolean;
+  hasMorePlayers?: boolean;
+  initialPlayerId?: string | null;
+  /** Called with the trimmed search text so the parent can search every available player. */
+  onSearchPlayers?: (term: string) => void;
+  timeZone?: string;
+}
+
+export type WaiverSortKey = 'statlyZ' | 'name' | 'position' | 'club';
+
+export const PLAYER_COLUMN_WIDTH = 340;
+export const PROFILE_COLUMN_WIDTH = 180;
+export const STAT_COLUMN_WIDTH = 88;
+export const ACTIONS_COLUMN_WIDTH = 280;
+
+export function normalizeCategories(
+  selectedCategories: readonly FantasyCategoryKey[]
+): FantasyCategoryKey[] {
+  const seen = new Set<FantasyCategoryKey>();
+  const normalized = selectedCategories.filter((category) => {
+    if (!FANTASY_CATEGORIES[category] || seen.has(category)) return false;
+    seen.add(category);
+    return true;
+  });
+
+  return normalized.length > 0 ? normalized : [...REAL_DATA_NINE_CATEGORY_PRESET];
+}
+
+export function readPlayerTeam(player: PlayerOption): string {
+  return player.team || player.club || '';
+}
+
+export function readStatlyZ(player: PlayerOption): number | null {
+  return typeof player.statlyZScore === 'number' && Number.isFinite(player.statlyZScore)
+    ? player.statlyZScore
+    : null;
+}
+
+export function readCategoryAverage(
+  player: PlayerOption,
+  category: FantasyCategoryKey
+): number | null {
+  const value = player.stats?.[category];
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+export function formatCategoryAverage(value: number | null, category: FantasyCategoryKey): string {
+  if (value === null) return '-';
+
+  const categoryData = FANTASY_CATEGORIES[category];
+  if (categoryData.format === 'percentage') return `${value.toFixed(1)}%`;
+  if (categoryData.format === 'decimal') return value.toFixed(2);
+  return value.toFixed(1);
+}
+
+export function claimStatusLabel(status: WaiverClaimStatus): string {
+  return status.charAt(0).toUpperCase() + status.slice(1);
+}
+
+export function getClaimStatusClass(status: WaiverClaimStatus): string {
+  if (status === 'successful') {
+    return 'border-success/30 bg-success-soft text-success';
+  }
+  if (status === 'failed') {
+    return 'border-destructive-text/30 bg-destructive-soft text-destructive-text';
+  }
+  return 'border-border bg-muted text-muted-foreground';
+}
+
+export function getSortValue(player: PlayerOption, sortBy: WaiverSortKey): string | number {
+  if (sortBy === 'statlyZ') return readStatlyZ(player) ?? -Infinity;
+  if (sortBy === 'position') return player.position || 'ZZZ';
+  if (sortBy === 'club') return readPlayerTeam(player) || 'ZZZ';
+  return player.name.toLowerCase();
+}
