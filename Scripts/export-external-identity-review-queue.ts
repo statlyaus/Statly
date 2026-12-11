@@ -1,9 +1,8 @@
 import { pathToFileURL } from 'node:url';
 
-import { Pool } from 'pg';
+import { connectAflOutcomesClient, requireAflOutcomesDatabaseUrl } from './lib/postgresCli';
 import { z } from 'zod';
 
-import { createPgAflOutcomeSqlClient } from '../src/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import {
   loadAflTradeExternalIdentityReviewQueue,
   type AflTradeExternalIdentityReviewDependencies,
@@ -40,27 +39,18 @@ function parseCommand(argv: readonly string[]) {
   return parsed.data;
 }
 
-function databaseUrl(env: Readonly<Record<string, string | undefined>>): string {
-  const value = env.AFL_OUTCOMES_DATABASE_URL?.trim();
-  if (!value) throw new TypeError('AFL_OUTCOMES_DATABASE_URL is required.');
-  return value;
-}
-
-async function connectPostgres(url: string): Promise<CommandConnection> {
-  const pool = new Pool({ connectionString: url });
-  const client = createPgAflOutcomeSqlClient(pool);
-  const dependencies: AflTradeExternalIdentityReviewDependencies = {
-    source: new PostgresAflTradeExternalHistoricalReconciliationSource(client),
-    reviewRepository: new PostgresAflTradeExternalIdentityReviewRepository(client),
-  };
-  return {
-    loadQueue: (input) => loadAflTradeExternalIdentityReviewQueue(input, dependencies),
-    close: () => pool.end(),
-  };
-}
-
 const defaultDependencies: CommandDependencies = {
-  connect: connectPostgres,
+  connect: (url) =>
+    connectAflOutcomesClient(url, (client, close) => {
+      const dependencies: AflTradeExternalIdentityReviewDependencies = {
+        source: new PostgresAflTradeExternalHistoricalReconciliationSource(client),
+        reviewRepository: new PostgresAflTradeExternalIdentityReviewRepository(client),
+      };
+      return {
+        loadQueue: (input) => loadAflTradeExternalIdentityReviewQueue(input, dependencies),
+        close,
+      };
+    }),
   writeOutput: (line) => process.stdout.write(`${line}\n`),
 };
 
@@ -72,7 +62,7 @@ export async function runAflTradeExportExternalIdentityReviewQueueCommand(
   dependencies: CommandDependencies = defaultDependencies
 ): Promise<QueueResult> {
   const command = parseCommand(input.argv);
-  const connection = await dependencies.connect(databaseUrl(input.env));
+  const connection = await dependencies.connect(requireAflOutcomesDatabaseUrl(input.env));
   try {
     const queue = await connection.loadQueue(command);
     dependencies.writeOutput(JSON.stringify(queue));

@@ -6033,7 +6033,6 @@ model OutcomePrivateValuationDispatchAttempt {
 
   @@unique([requestId, attemptSequence], map: "outcome_private_valuation_dispatch_attempt_sequence")
   @@unique([requestId, attemptSequence, claimId], map: "outcome_private_valuation_dispatch_attempt_fence")
-  @@index([requestId, attemptSequence], map: "outcome_private_valuation_dispatch_attempt_request_idx")
   @@map("outcome_private_valuation_dispatch_attempt")
 }
 

@@ -1363,6 +1363,7 @@ describe('isolated AFL outcomes PostgreSQL migration', () => {
       '0291_reversed_provider_match_sides',
       '0292_draftguru_post_draft_order_claim_kind',
       '0293_draftguru_order_pick_reconciliation',
+      '0294_drop_duplicate_dispatch_attempt_index',
     ]);
 
     const factualRefreshReads = await query<{ permitted: boolean }>(

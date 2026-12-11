@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
-import { Pool } from 'pg';
+import { connectAflOutcomesRepository, requireAflOutcomesDatabaseUrl } from './lib/postgresCli';
 
 import { createPostgresAflTradeGateDecisionLedgerRepository } from '../src/server/aflTradeIntelligence/governance/postgresGateDecisionLedgerRepository';
 import type { AflTradeGateDecisionLedgerRepository } from '../src/server/aflTradeIntelligence/governance/postgresGateDecisionLedgerRepository';
@@ -9,7 +9,6 @@ import {
   recordApprovedAflTradeExternalSources,
   type RecordApprovedAflTradeExternalSourcesInput,
 } from '../src/server/aflTradeIntelligence/governance/recordApprovedExternalDraftTradeSources';
-import { createPgAflOutcomeSqlClient } from '../src/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 
 interface CommandConnection {
   repository: AflTradeGateDecisionLedgerRepository;
@@ -41,12 +40,6 @@ function inputPath(argv: readonly string[]): string {
   return argv[1];
 }
 
-function databaseUrl(env: Readonly<Record<string, string | undefined>>): string {
-  const value = env.AFL_OUTCOMES_DATABASE_URL?.trim();
-  if (!value) throw new TypeError('AFL_OUTCOMES_DATABASE_URL is required.');
-  return value;
-}
-
 function reviewedInput(json: string): RecordApprovedAflTradeExternalSourcesInput {
   let value: unknown;
   try {
@@ -62,19 +55,12 @@ function reviewedInput(json: string): RecordApprovedAflTradeExternalSourcesInput
   return value as RecordApprovedAflTradeExternalSourcesInput;
 }
 
-async function connectPostgres(url: string): Promise<CommandConnection> {
-  const pool = new Pool({ connectionString: url });
-  return {
-    repository: createPostgresAflTradeGateDecisionLedgerRepository(
-      createPgAflOutcomeSqlClient(pool)
-    ),
-    close: () => pool.end(),
-  };
-}
-
 const defaultDependencies: CommandDependencies = {
   readFile: (path) => readFile(path, 'utf8'),
-  connect: connectPostgres,
+  connect: (url) =>
+    connectAflOutcomesRepository(url, (client) =>
+      createPostgresAflTradeGateDecisionLedgerRepository(client)
+    ),
   writeOutput: (line) => process.stdout.write(`${line}\n`),
 };
 
@@ -86,7 +72,7 @@ export async function runRecordApprovedExternalSourcesCommand(
   dependencies: CommandDependencies = defaultDependencies
 ): Promise<RecordApprovedExternalSourcesCommandResult> {
   const parsed = reviewedInput(await dependencies.readFile(inputPath(input.argv)));
-  const connection = await dependencies.connect(databaseUrl(input.env));
+  const connection = await dependencies.connect(requireAflOutcomesDatabaseUrl(input.env));
   try {
     const stored = await recordApprovedAflTradeExternalSources(connection.repository, parsed);
     const result = {

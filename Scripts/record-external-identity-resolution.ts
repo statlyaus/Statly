@@ -1,9 +1,8 @@
 import { pathToFileURL } from 'node:url';
 
-import { Pool } from 'pg';
+import { connectAflOutcomesClient, requireAflOutcomesDatabaseUrl } from './lib/postgresCli';
 import { z } from 'zod';
 
-import { createPgAflOutcomeSqlClient } from '../src/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import {
   recordAflTradeExternalIdentityReviewDecision,
   type AflTradeExternalIdentityReviewDependencies,
@@ -96,27 +95,19 @@ function parseCommand(argv: readonly string[]) {
   return parsed.data;
 }
 
-function databaseUrl(env: Readonly<Record<string, string | undefined>>): string {
-  const value = env.AFL_OUTCOMES_DATABASE_URL?.trim();
-  if (!value) throw new TypeError('AFL_OUTCOMES_DATABASE_URL is required.');
-  return value;
-}
-
-async function connectPostgres(url: string): Promise<CommandConnection> {
-  const pool = new Pool({ connectionString: url });
-  const client = createPgAflOutcomeSqlClient(pool);
-  const dependencies: AflTradeExternalIdentityReviewDependencies = {
-    source: new PostgresAflTradeExternalHistoricalReconciliationSource(client),
-    reviewRepository: new PostgresAflTradeExternalIdentityReviewRepository(client),
-  };
-  return {
-    recordDecision: (input) => recordAflTradeExternalIdentityReviewDecision(input, dependencies),
-    close: () => pool.end(),
-  };
-}
-
 const defaultDependencies: CommandDependencies = {
-  connect: connectPostgres,
+  connect: (url) =>
+    connectAflOutcomesClient(url, (client, close) => {
+      const dependencies: AflTradeExternalIdentityReviewDependencies = {
+        source: new PostgresAflTradeExternalHistoricalReconciliationSource(client),
+        reviewRepository: new PostgresAflTradeExternalIdentityReviewRepository(client),
+      };
+      return {
+        recordDecision: (input) =>
+          recordAflTradeExternalIdentityReviewDecision(input, dependencies),
+        close,
+      };
+    }),
   now: () => new Date(),
   writeOutput: (line) => process.stdout.write(`${line}\n`),
 };
@@ -129,7 +120,7 @@ export async function runAflTradeRecordExternalIdentityResolutionCommand(
   dependencies: CommandDependencies = defaultDependencies
 ): Promise<PersistedAflTradeExternalIdentityReview> {
   const command = parseCommand(input.argv);
-  const connection = await dependencies.connect(databaseUrl(input.env));
+  const connection = await dependencies.connect(requireAflOutcomesDatabaseUrl(input.env));
   try {
     const result = await connection.recordDecision({
       completionId: command.completion,
