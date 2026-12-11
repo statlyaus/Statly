@@ -22,7 +22,7 @@ describe('audited navigation destination contract', () => {
   });
 
   it('keeps the waiver claim workflow anchor that waiver links land on', () => {
-    const waiverSurface = readRepoFile('src/components/waivers/WaiverFAABSystem.tsx');
+    const waiverSurface = readRepoFile('src/components/waivers/WaiverPanels.tsx');
 
     expect(waiverSurface).toContain('id="waiver-player-search"');
   });
