@@ -25,8 +25,6 @@ export async function GET(request: NextRequest) {
       season: Number(searchParams.get('season')) || (await resolveCurrentStatsSeason()),
       period: searchParams.get('period') || 'season',
       position: searchParams.get('position'),
-      ownership: searchParams.get('ownership'),
-      leagueId: searchParams.get('leagueId'),
       sortBy: searchParams.get('sortBy') || 'overall',
       sortDirection: searchParams.get('sortDirection') || 'desc',
       limit: parseInt(searchParams.get('limit') || '0'),

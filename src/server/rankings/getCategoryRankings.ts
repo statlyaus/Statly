@@ -28,9 +28,6 @@ export const RANKING_ETL_KEY: Record<RankingCategory, string> = {
   scoreInvolvements: 'score_involvements',
 };
 
-// Player ownership status
-export type OwnershipStatus = 'OWNED' | 'AVAILABLE' | 'WAIVER';
-
 /** A category the player never reported is null in both fields. */
 export interface CategoryRanking {
   /** The real per-game average over the games that reported the stat. */
@@ -45,7 +42,6 @@ export interface PlayerRanking {
   team: string;
   position: string;
   games: number;
-  ownership: OwnershipStatus;
   /** Sum of the reported categories' z-scores. */
   overall: number;
   rank: number;
@@ -57,7 +53,6 @@ export interface RankingsResponse {
   meta: {
     period: string;
     position?: string;
-    ownership?: string;
     sortBy: string;
     totalPlayers: number;
     /** Null for a category no ranked player reported. */
@@ -87,22 +82,12 @@ function perCategory<T>(value: (category: RankingCategory) => T): Record<Ranking
 const finiteOrNull = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) ? value : null;
 
-// Get ownership status for a player in a league (mock implementation for now)
-async function getOwnershipStatus(_playerId: string, _leagueId?: string): Promise<OwnershipStatus> {
-  // TODO: Implement actual ownership lookup from Firestore
-  // For now, return AVAILABLE for all players
-  return 'AVAILABLE';
-}
-
 export interface RankingsOptions {
   season: number;
   /** season, last3, last5, last10, round={n}, since={date} */
   period?: string;
   /** ALL, DEF, MID, RUC, FWD */
   position?: string | null;
-  /** owned, available, waiver */
-  ownership?: string | null;
-  leagueId?: string | null;
   /** overall, name or a category */
   sortBy?: string;
   sortDirection?: string;
@@ -118,8 +103,6 @@ export async function getCategoryRankings({
   season,
   period = 'season',
   position = null,
-  ownership = null,
-  leagueId = null,
   sortBy = 'overall',
   sortDirection = 'desc',
   limit = 0,
@@ -134,7 +117,6 @@ export async function getCategoryRankings({
       meta: {
         period,
         position: position || undefined,
-        ownership: ownership || undefined,
         sortBy,
         totalPlayers: 0,
         averages: emptyCategoryValues,
@@ -147,7 +129,7 @@ export async function getCategoryRankings({
   const directions = normalizeCategoryDirections(RANKING_CATEGORIES, categoryDirections);
 
   console.log(
-    `[Rankings API] Querying for season=${season}, period=${period}, position=${position}, ownership=${ownership}`
+    `[Rankings API] Querying for season=${season}, period=${period}, position=${position}`
   );
 
   // Build base query for player_match_stats
@@ -277,57 +259,37 @@ export async function getCategoryRankings({
   });
 
   // Apply shrinkage and calculate Z-scores
-  const rankedPlayers: Omit<PlayerRanking, 'rank'>[] = await Promise.all(
-    filteredPlayers.map(async (player) => {
-      let overallScore = 0;
-      const categoryScores = perCategory<CategoryRanking>((cat) => {
-        const perGame = player.perGameStats[cat];
-        const mean = leagueAverages[cat];
-        const stdDev = stdDevs[cat];
-        if (perGame === null || mean === null || stdDev === null) {
-          return { perGame: null, zScore: null };
-        }
-
-        // Shrink toward the league average for the z-score only; the shown figure stays real.
-        const adjustedRate = shrinkToLeagueAverage(perGame, player.gamesReported[cat], mean, 3);
-        const sign = directions[cat] === 'LOW_WINS' ? -1 : 1;
-        const zScore = sign * calculateZScore(adjustedRate, mean, stdDev);
-
-        overallScore += zScore;
-        return { perGame, zScore };
-      });
-
-      const ownership = await getOwnershipStatus(player.playerId, leagueId || undefined);
-
-      return {
-        playerId: player.playerId,
-        playerName: player.playerName,
-        team: player.team,
-        position: player.position,
-        games: player.games,
-        ownership,
-        overall: overallScore,
-        categories: categoryScores,
-      };
-    })
-  );
-
-  // Apply ownership filter
-  let finalPlayers = rankedPlayers;
-  if (ownership) {
-    finalPlayers = rankedPlayers.filter((p) => {
-      switch (ownership.toLowerCase()) {
-        case 'owned':
-          return p.ownership === 'OWNED';
-        case 'available':
-          return p.ownership === 'AVAILABLE';
-        case 'waiver':
-          return p.ownership === 'WAIVER';
-        default:
-          return true;
+  const rankedPlayers: Omit<PlayerRanking, 'rank'>[] = filteredPlayers.map((player) => {
+    let overallScore = 0;
+    const categoryScores = perCategory<CategoryRanking>((cat) => {
+      const perGame = player.perGameStats[cat];
+      const mean = leagueAverages[cat];
+      const stdDev = stdDevs[cat];
+      if (perGame === null || mean === null || stdDev === null) {
+        return { perGame: null, zScore: null };
       }
+
+      // Shrink toward the league average for the z-score only; the shown figure stays real.
+      const adjustedRate = shrinkToLeagueAverage(perGame, player.gamesReported[cat], mean, 3);
+      const sign = directions[cat] === 'LOW_WINS' ? -1 : 1;
+      const zScore = sign * calculateZScore(adjustedRate, mean, stdDev);
+
+      overallScore += zScore;
+      return { perGame, zScore };
     });
-  }
+
+    return {
+      playerId: player.playerId,
+      playerName: player.playerName,
+      team: player.team,
+      position: player.position,
+      games: player.games,
+      overall: overallScore,
+      categories: categoryScores,
+    };
+  });
+
+  let finalPlayers = rankedPlayers;
 
   // Apply search filter
   if (search) {
@@ -374,7 +336,6 @@ export async function getCategoryRankings({
     meta: {
       period,
       position: position || undefined,
-      ownership: ownership || undefined,
       sortBy,
       totalPlayers: finalPlayers.length,
       averages: leagueAverages,
