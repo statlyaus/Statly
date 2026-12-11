@@ -1,0 +1,638 @@
+import { DraftClockPayloadSchema } from '@/services/realtime/draftStateWire';
+import type { DraftOperationalReadiness } from '@/types/draftReadiness';
+import type { FantasyCategoryKey } from '@/types/fantasyCategories';
+import type { CategoryDirection } from '@/types/leagues';
+import type {
+  DraftState as DraftCore,
+  DraftPlayer,
+  DraftPick,
+  DraftParticipant,
+} from '@/types/draft';
+import type {
+  ConnectionStatus,
+  DraftDelta,
+  DraftPickFeedback,
+  DraftSnapshot,
+  DraftState,
+  DraftWatchlistItem,
+} from './draftTypes';
+import {
+  excludeDraftedAvailablePlayers,
+  getDraftedPlayerIds,
+  getPickOrder,
+  mergeParticipantQueues,
+  mergeSnapshotDraft,
+  mergeWatchlistItem,
+  normalizeCommandPick,
+  normalizeDraftCore,
+  normalizeSnapshot,
+  removeWatchlistItem,
+  setPendingPlayerId,
+  toArray,
+  toOptionalDate,
+} from './draftNormalize';
+
+/* --------------------------------- Reducer --------------------------------- */
+
+export type Action =
+  | { type: 'SET_SNAPSHOT'; snapshot: ReturnType<typeof normalizeSnapshot> }
+  | {
+      type: 'SET_AVAILABLE_PLAYERS';
+      players: DraftPlayer[];
+      selectedCategories?: FantasyCategoryKey[];
+      categoryDirections?: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
+      statSeason?: number | null;
+      statSeasons?: number[];
+      draftReadiness?: DraftOperationalReadiness | null;
+    }
+  | { type: 'SET_STAT_SEASON'; season: number }
+  | { type: 'SET_WATCHLIST'; items: DraftWatchlistItem[] }
+  | { type: 'MERGE_WATCHLIST_ITEM'; item: DraftWatchlistItem }
+  | { type: 'REMOVE_WATCHLIST_ITEM'; playerId: string }
+  | { type: 'SET_WATCHLIST_PENDING'; playerId: string; pending: boolean }
+  | { type: 'SET_PERSISTED_PICKS'; picks: DraftPick[] }
+  | { type: 'APPLY_DELTAS'; deltas: DraftDelta[]; source?: 'persisted' }
+  | {
+      type: 'APPLY_V2_COMMIT';
+      snapshot?: ReturnType<typeof normalizeSnapshot>;
+      deltas: DraftDelta[];
+      throughSequence: number;
+      draftId: string;
+      generation: number;
+    }
+  | { type: 'SET_CONNECTION'; status: ConnectionStatus; latencyMs?: number }
+  | { type: 'SET_SAVING'; saving: boolean }
+  | { type: 'SET_LOADING'; loading: boolean }
+  | { type: 'SET_ERROR'; error: string | null }
+  | { type: 'SET_PICK_FEEDBACK'; feedback: DraftPickFeedback | null }
+  | { type: 'SET_START_FEEDBACK'; feedback: { message: string } | null };
+
+export type NormalizedDraftSnapshot = ReturnType<typeof normalizeSnapshot>;
+
+export function shouldIgnoreSnapshot(
+  state: DraftState,
+  snapshot: NormalizedDraftSnapshot
+): boolean {
+  const lastRevision = state.connection.lastRevision;
+  if (snapshot.revision !== undefined && lastRevision !== undefined) {
+    return snapshot.revision < lastRevision;
+  }
+
+  const incomingTs = snapshot.ts;
+  const lastEventAt = state.connection.lastEventAt ?? 0;
+  return Boolean(incomingTs && incomingTs < lastEventAt);
+}
+
+export function applySnapshotState(
+  state: DraftState,
+  snapshot: NormalizedDraftSnapshot
+): DraftState {
+  if (shouldIgnoreSnapshot(state, snapshot)) {
+    return { ...state, isLoading: false };
+  }
+
+  return mergeSnapshotState(state, snapshot);
+}
+
+export function mergeSnapshotState(
+  state: DraftState,
+  snapshot: NormalizedDraftSnapshot
+): DraftState {
+  const incomingDraft =
+    !snapshot.includesDraftType && snapshot.draft && state.draft
+      ? {
+          ...snapshot.draft,
+          settings: {
+            ...snapshot.draft.settings,
+            draftType: state.draft.settings.draftType,
+          },
+        }
+      : snapshot.draft;
+  const draft = mergeSnapshotDraft(incomingDraft, state.draft);
+  const snapshotParticipants = snapshot.includesParticipantQueues
+    ? snapshot.participants
+    : mergeParticipantQueues(snapshot.participants, state.participants);
+  const picks = snapshot.includesPicks ? snapshot.picks : state.picks;
+  const participants = reconcileParticipantQueues(snapshotParticipants, picks);
+  const pickFeedback =
+    state.pickFeedback && getDraftedPlayerIds(picks).has(String(state.pickFeedback.playerId))
+      ? null
+      : state.pickFeedback;
+  const availablePlayers = excludeDraftedAvailablePlayers(
+    snapshot.includesAvailablePlayers ? snapshot.availablePlayers : state.availablePlayers,
+    picks
+  );
+
+  return {
+    ...state,
+    draft,
+    participants,
+    picks,
+    availablePlayers,
+    draftReadiness: snapshot.draftReadiness ?? state.draftReadiness,
+    selectedCategories:
+      snapshot.selectedCategories.length > 0
+        ? snapshot.selectedCategories
+        : state.selectedCategories,
+    statSeason: snapshot.statSeason ?? state.statSeason,
+    statSeasons: snapshot.statSeasons.length > 0 ? snapshot.statSeasons : state.statSeasons,
+    liveState: { ...state.liveState, ...snapshot.liveState },
+    pickFeedback,
+    isLoading: false,
+    error: null,
+    connection: {
+      ...state.connection,
+      lastEventAt: snapshot.ts ?? state.connection.lastEventAt,
+      lastRevision: snapshot.revision ?? state.connection.lastRevision,
+      lastSequence: snapshot.throughSequence ?? state.connection.lastSequence,
+      needsResync: false,
+    },
+  };
+}
+
+export function mergePersistedPicks(existing: DraftPick[], incoming: DraftPick[]): DraftPick[] {
+  const picksById = new Map<string, DraftPick>();
+  for (const pick of existing) picksById.set(String(pick.id), pick);
+  for (const pick of incoming) picksById.set(String(pick.id), pick);
+  return Array.from(picksById.values()).sort((a, b) => getPickOrder(a) - getPickOrder(b));
+}
+
+/** Maps a failed pick command to what the room tells the manager and the recovery it offers. */
+export function describePickFailure(err: unknown): {
+  message: string;
+  recovery: NonNullable<DraftPickFeedback['recovery']>;
+} {
+  const status = (err as { status?: unknown } | null)?.status;
+  if (status === 409) {
+    return { message: 'That player was just drafted by someone else.', recovery: 'choose-another' };
+  }
+  if (status === 423) return { message: 'Not your turn to pick.', recovery: 'choose-another' };
+  // Without a 4xx rejection (a timeout, network loss or 5xx) the server may already have saved the
+  // pick, so resubmitting could fail confusingly; refresh to check instead.
+  if (typeof status !== 'number' || status >= 500) {
+    return {
+      message: 'We could not confirm whether your pick was saved. Refresh the room to check.',
+      recovery: 'refresh',
+    };
+  }
+  const message = err instanceof Error && err.message ? err.message : 'Failed to make pick';
+  return { message, recovery: 'retry' };
+}
+
+export function reconcileQueueWithPicks(queue: unknown, picks: DraftPick[]): string[] {
+  const draftedPlayerIds = getDraftedPlayerIds(picks);
+  const seenPlayerIds = new Set<string>();
+  const reconciledQueue: string[] = [];
+
+  for (const value of toArray<unknown>(queue)) {
+    const playerId = String(value ?? '').trim();
+    if (!playerId || draftedPlayerIds.has(playerId) || seenPlayerIds.has(playerId)) continue;
+    seenPlayerIds.add(playerId);
+    reconciledQueue.push(playerId);
+  }
+
+  return reconciledQueue;
+}
+
+export function reconcileParticipantQueues(
+  participants: DraftParticipant[],
+  picks: DraftPick[]
+): DraftParticipant[] {
+  return participants.map((participant) => ({
+    ...participant,
+    queue: reconcileQueueWithPicks(participant.queue, picks),
+  }));
+}
+
+export function applyPersistedPicksState(
+  state: DraftState,
+  incomingPicks: DraftPick[]
+): DraftState {
+  const picks = mergePersistedPicks(state.picks, incomingPicks);
+  const draftedPlayerIds = getDraftedPlayerIds(picks);
+
+  return {
+    ...state,
+    picks,
+    participants: reconcileParticipantQueues(state.participants, picks),
+    availablePlayers: state.availablePlayers.filter(
+      (player) => !draftedPlayerIds.has(String(player.id))
+    ),
+    error: null,
+  };
+}
+
+export function applyDelta(state: DraftState, delta: DraftDelta): DraftState {
+  const ts = delta.ts ?? Date.now();
+  const lastEventAt = state.connection.lastEventAt ?? 0;
+  const lastRevision = state.connection.lastRevision;
+  if (delta.revision !== undefined && lastRevision !== undefined && delta.revision < lastRevision) {
+    return state;
+  }
+  if (
+    delta.revision !== undefined &&
+    lastRevision !== undefined &&
+    delta.revision > lastRevision + 1
+  ) {
+    return {
+      ...state,
+      connection: {
+        ...state.connection,
+        status: 'reconnecting',
+        needsResync: true,
+      },
+    };
+  }
+  if (delta.revision === undefined && ts < lastEventAt) {
+    return state;
+  }
+
+  let next = {
+    ...state,
+    connection: {
+      ...state.connection,
+      lastEventAt: Math.max(lastEventAt, ts),
+      lastRevision: delta.revision ?? state.connection.lastRevision,
+    },
+  };
+
+  switch (delta.type) {
+    case 'SNAPSHOT': {
+      const snap = normalizeSnapshot(delta.payload as DraftSnapshot);
+      return applySnapshotState(next, snap);
+    }
+    case 'PICK_MADE': {
+      const payload = delta.payload as {
+        pick?: unknown;
+        currentPick?: unknown;
+        isComplete?: unknown;
+        status?: unknown;
+        round?: unknown;
+        direction?: unknown;
+        pickStartedAt?: unknown;
+        pickDeadlineAt?: unknown;
+        schedulingVersion?: unknown;
+        durationSeconds?: unknown;
+        serverNow?: unknown;
+      };
+      const rawPick = payload?.pick;
+      const pick = normalizeCommandPick(rawPick, next.participants);
+      if (!pick) return next;
+      const picks = [
+        ...next.picks.filter((existing) => String(existing.id) !== String(pick.id)),
+        pick,
+      ].sort((a, b) => {
+        return getPickOrder(a) - getPickOrder(b);
+      });
+      const pid = String((pick as any).player?.id ?? (pick as any).playerId);
+      const availablePlayers = next.availablePlayers.filter((p) => String(p.id) !== pid);
+      const participants = reconcileParticipantQueues(next.participants, picks);
+      const nextCurrentPick =
+        typeof payload.currentPick === 'number' && Number.isFinite(payload.currentPick)
+          ? payload.currentPick
+          : undefined;
+      const isComplete = payload.isComplete === true;
+      const nextStatus =
+        typeof payload.status === 'string' ? payload.status : isComplete ? 'COMPLETED' : undefined;
+      const draft = next.draft
+        ? {
+            ...next.draft,
+            ...(nextCurrentPick !== undefined ? { currentPick: nextCurrentPick } : {}),
+            ...(nextStatus ? { status: nextStatus as DraftCore['status'] } : {}),
+            ...(typeof payload.round === 'number' && Number.isFinite(payload.round)
+              ? { round: payload.round }
+              : {}),
+            ...(typeof payload.direction === 'string'
+              ? { direction: payload.direction as DraftCore['direction'] }
+              : {}),
+            ...(payload.pickStartedAt !== undefined
+              ? {
+                  pickStartedAt:
+                    payload.pickStartedAt === null
+                      ? null
+                      : (toOptionalDate(payload.pickStartedAt) ?? null),
+                }
+              : {}),
+            ...(payload.pickDeadlineAt !== undefined
+              ? {
+                  pickDeadlineAt:
+                    payload.pickDeadlineAt === null
+                      ? null
+                      : (toOptionalDate(payload.pickDeadlineAt) ??
+                        next.draft.pickDeadlineAt ??
+                        null),
+                }
+              : {}),
+          }
+        : next.draft;
+      const schedulingVersion = Number(delta.revision ?? payload.schedulingVersion);
+      const durationSeconds =
+        typeof payload.durationSeconds === 'number' && payload.durationSeconds > 0
+          ? payload.durationSeconds
+          : (next.liveState.clock?.durationSeconds ?? next.draft?.settings.timePerPick ?? 120);
+      const clockServerNow =
+        typeof payload.serverNow === 'string' ? payload.serverNow : new Date(ts).toISOString();
+      const clockResult = DraftClockPayloadSchema.safeParse(
+        nextStatus === 'COMPLETED'
+          ? {
+              status: 'COMPLETED',
+              revision: schedulingVersion,
+              durationSeconds,
+              serverNow: clockServerNow,
+            }
+          : payload.pickStartedAt && payload.pickDeadlineAt
+            ? {
+                status: 'LIVE',
+                revision: schedulingVersion,
+                durationSeconds,
+                serverNow: clockServerNow,
+                startedAt: payload.pickStartedAt,
+                deadlineAt: payload.pickDeadlineAt,
+              }
+            : null
+      );
+      const liveState = {
+        ...next.liveState,
+        ...(nextCurrentPick !== undefined ? { currentPick: nextCurrentPick } : {}),
+        // The snapshot's on-clock member belonged to the pick that was just made; once the pick
+        // advances, the turn is derived from the slot until the next snapshot names it again.
+        ...(nextCurrentPick !== undefined && nextCurrentPick !== next.liveState.currentPick
+          ? { onClockTeamId: undefined }
+          : {}),
+        ...(clockResult.success
+          ? {
+              clock: clockResult.data,
+              revision: clockResult.data.revision,
+              clockReceivedAt: Date.now(),
+            }
+          : {}),
+      };
+      // The room now shows this pick, so feedback about submitting it is settled.
+      const pickFeedback =
+        next.pickFeedback && String(next.pickFeedback.playerId) === pid ? null : next.pickFeedback;
+      return { ...next, draft, liveState, picks, availablePlayers, participants, pickFeedback };
+    }
+    case 'PLAYER_REMOVED': {
+      const { playerId } = delta.payload as { playerId: string };
+      if (!playerId) return next;
+      return {
+        ...next,
+        participants: next.participants.map((participant) => ({
+          ...participant,
+          queue: Array.isArray(participant.queue)
+            ? participant.queue.filter((queuedId) => String(queuedId) !== String(playerId))
+            : [],
+        })),
+        availablePlayers: next.availablePlayers.filter((p) => String(p.id) !== String(playerId)),
+      };
+    }
+    case 'PLAYER_ADDED': {
+      const { player } = delta.payload as { player: DraftPlayer };
+      if (!player) return next;
+      if (next.availablePlayers.some((p) => String(p.id) === String(player.id))) return next;
+      return { ...next, availablePlayers: [...next.availablePlayers, player] };
+    }
+    case 'QUEUE_UPDATED': {
+      const { memberId, userId, queue } = delta.payload as {
+        memberId?: string;
+        userId?: string;
+        queue: string[];
+      };
+      const participants = next.participants.map((m) =>
+        (memberId && String((m as any).id) === String(memberId)) ||
+        (userId && String((m as any).userId) === String(userId))
+          ? { ...m, queue: reconcileQueueWithPicks(queue, next.picks) }
+          : m
+      );
+      return { ...next, participants };
+    }
+    case 'STATE_PATCH': {
+      const { draft: draftPatch, liveState: livePatch } = (delta.payload ??
+        {}) as Partial<DraftState>;
+      const includesClock = Boolean(
+        livePatch && Object.prototype.hasOwnProperty.call(livePatch, 'clock')
+      );
+      const clockResult = includesClock
+        ? DraftClockPayloadSchema.safeParse(livePatch?.clock)
+        : null;
+      if (
+        clockResult &&
+        (!clockResult.success ||
+          (delta.revision !== undefined && clockResult.data.revision !== delta.revision))
+      ) {
+        return {
+          ...next,
+          connection: {
+            ...next.connection,
+            status: 'reconnecting',
+            needsResync: true,
+          },
+        };
+      }
+      const incomingDeadline = draftPatch?.pickDeadlineAt
+        ? toOptionalDate(draftPatch.pickDeadlineAt)?.toISOString()
+        : draftPatch && 'pickDeadlineAt' in draftPatch
+          ? null
+          : undefined;
+      const currentClockDeadline =
+        next.liveState.clock?.status === 'LIVE' ? next.liveState.clock.deadlineAt : null;
+      const invalidatesClock = Boolean(
+        draftPatch &&
+        ((draftPatch.status && draftPatch.status !== next.liveState.clock?.status) ||
+          (incomingDeadline !== undefined && incomingDeadline !== currentClockDeadline))
+      );
+      return {
+        ...next,
+        draft:
+          draftPatch && next.draft
+            ? normalizeDraftCore({ ...next.draft, ...draftPatch })
+            : draftPatch
+              ? normalizeDraftCore(draftPatch)
+              : next.draft,
+        liveState: {
+          ...next.liveState,
+          ...(invalidatesClock ? { clock: undefined, clockReceivedAt: undefined } : {}),
+          ...(livePatch ?? {}),
+          ...(clockResult?.success
+            ? {
+                clock: clockResult.data,
+                revision: clockResult.data.revision,
+                clockReceivedAt: Date.now(),
+              }
+            : {}),
+        },
+      };
+    }
+    default:
+      return next;
+  }
+}
+
+export function reducer(state: DraftState, action: Action): DraftState {
+  switch (action.type) {
+    case 'SET_SNAPSHOT': {
+      // A connected v2 socket owns the room. Once it drops, a database snapshot is the only way to
+      // clear a pending resync, so it applies like a persisted pick does.
+      if (state.connection.protocol === 2 && state.connection.status === 'connected') return state;
+      if (shouldIgnoreSnapshot(state, action.snapshot)) return { ...state, isLoading: false };
+      const next = mergeSnapshotState(state, action.snapshot);
+      return { ...next, connection: { ...next.connection, lastPersistedSyncAt: Date.now() } };
+    }
+    case 'SET_AVAILABLE_PLAYERS':
+      return {
+        ...state,
+        availablePlayers: excludeDraftedAvailablePlayers(action.players, state.picks),
+        draftReadiness: action.draftReadiness ?? state.draftReadiness,
+        selectedCategories: action.selectedCategories ?? state.selectedCategories,
+        categoryDirections: action.categoryDirections ?? state.categoryDirections,
+        statSeason: action.statSeason ?? state.statSeason,
+        statSeasons: action.statSeasons ?? state.statSeasons,
+        error: null,
+      };
+    case 'SET_STAT_SEASON':
+      return {
+        ...state,
+        statSeason: action.season,
+        availablePlayers: [],
+        error: null,
+      };
+    case 'SET_WATCHLIST':
+      return {
+        ...state,
+        watchlistItems: action.items,
+        error: null,
+      };
+    case 'MERGE_WATCHLIST_ITEM':
+      return {
+        ...state,
+        watchlistItems: mergeWatchlistItem(state.watchlistItems, action.item),
+        error: null,
+      };
+    case 'REMOVE_WATCHLIST_ITEM':
+      return {
+        ...state,
+        watchlistItems: removeWatchlistItem(state.watchlistItems, action.playerId),
+        error: null,
+      };
+    case 'SET_WATCHLIST_PENDING':
+      return {
+        ...state,
+        pendingWatchlistPlayerIds: setPendingPlayerId(
+          state.pendingWatchlistPlayerIds,
+          action.playerId,
+          action.pending
+        ),
+      };
+    case 'SET_PERSISTED_PICKS':
+      return applyPersistedPicksState(state, action.picks);
+    case 'APPLY_DELTAS': {
+      let next = state;
+      // Once v2 owns the room, shared v1 traffic is ignored. Picks read back from the database
+      // still apply while the v2 socket is down, or the room would freeze until a reload.
+      const acceptsAllDeltas =
+        state.connection.protocol !== 2 ||
+        (action.source === 'persisted' && state.connection.status !== 'connected');
+      const deltas = acceptsAllDeltas
+        ? action.deltas
+        : action.deltas.filter((delta) => delta.type === 'QUEUE_UPDATED');
+      // A persisted state patch that lands without opening a revision gap proves the board matches
+      // the database now, which keeps picks open while the socket is down.
+      let syncedFromDatabase = false;
+      for (const d of deltas) {
+        const applied = applyDelta(next, d);
+        if (action.source === 'persisted' && d.type === 'STATE_PATCH' && applied !== next) {
+          syncedFromDatabase = true;
+        }
+        next = applied;
+      }
+      if (syncedFromDatabase && !next.connection.needsResync) {
+        return { ...next, connection: { ...next.connection, lastPersistedSyncAt: Date.now() } };
+      }
+      return next;
+    }
+    case 'APPLY_V2_COMMIT': {
+      if (state.draft?.id && String(state.draft.id) !== action.draftId) {
+        return {
+          ...state,
+          connection: { ...state.connection, status: 'reconnecting', needsResync: true },
+        };
+      }
+      if (
+        state.connection.protocol === 2 &&
+        state.connection.generation !== undefined &&
+        action.generation < state.connection.generation
+      ) {
+        return state;
+      }
+
+      let next = action.snapshot ? mergeSnapshotState(state, action.snapshot) : state;
+      for (const delta of action.deltas) {
+        if (
+          delta.revision !== undefined &&
+          next.connection.lastRevision !== undefined &&
+          delta.revision < next.connection.lastRevision
+        ) {
+          return {
+            ...state,
+            connection: { ...state.connection, status: 'reconnecting', needsResync: true },
+          };
+        }
+        const candidate = applyDelta(
+          {
+            ...next,
+            connection: {
+              ...next.connection,
+              lastEventAt: undefined,
+              lastRevision: undefined,
+              needsResync: false,
+            },
+          },
+          delta
+        );
+        if (candidate.connection.needsResync) {
+          return {
+            ...state,
+            connection: { ...state.connection, status: 'reconnecting', needsResync: true },
+          };
+        }
+        next = candidate;
+      }
+      return {
+        ...next,
+        connection: {
+          ...next.connection,
+          status: 'connected',
+          lastSequence: action.throughSequence,
+          protocol: 2,
+          generation: action.generation,
+          draftId: action.draftId,
+          needsResync: false,
+        },
+      };
+    }
+    case 'SET_CONNECTION':
+      return {
+        ...state,
+        connection: { ...state.connection, status: action.status, latencyMs: action.latencyMs },
+      };
+    case 'SET_SAVING':
+      return { ...state, isSaving: action.saving };
+    case 'SET_LOADING':
+      return { ...state, isLoading: action.loading };
+    case 'SET_ERROR':
+      return { ...state, error: action.error };
+    case 'SET_PICK_FEEDBACK':
+      // A late response for a player the room already shows as drafted must not resurrect feedback.
+      if (
+        action.feedback &&
+        getDraftedPlayerIds(state.picks).has(String(action.feedback.playerId))
+      ) {
+        return state.pickFeedback === null ? state : { ...state, pickFeedback: null };
+      }
+      return { ...state, pickFeedback: action.feedback };
+    case 'SET_START_FEEDBACK':
+      return { ...state, startFeedback: action.feedback };
+    default:
+      return state;
+  }
+}
