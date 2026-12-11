@@ -44,8 +44,8 @@ export class DraftExpiryReconciler {
   }
 
   async reconcileAllLiveDrafts(): Promise<DraftExpiryReconciliationResult> {
-    const schedules = await draftRepository.transaction((tx) =>
-      draftRepository.listLiveDraftPickExpirySchedules(tx)
+    const schedules = await draftRepository.read((client) =>
+      draftRepository.listLiveDraftPickExpirySchedules(client)
     );
     const outcomes: ReconciliationOutcome[] = [];
 

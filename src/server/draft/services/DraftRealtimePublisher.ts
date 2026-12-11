@@ -1,3 +1,5 @@
+import { Prisma } from '@prisma/client';
+
 import { logger } from '@/lib/logger';
 import { publishLeagueSystemMessage } from '@/server/leagues/social/socialSystemEvents';
 import { incCounter, METRICS } from '@/server/metrics';
@@ -89,57 +91,66 @@ export class DraftRealtimePublisher {
   }
 
   private async claimPendingDraftEvents(draftId: string): Promise<DraftOutboxEventRecord[]> {
-    return draftRepository.transaction(async (tx) => {
-      await draftRepository.releaseStaleDraftEventClaims(
-        tx,
-        new Date(Date.now() - this.claimTtlMs)
-      );
-      const pending = await draftRepository.listPendingDraftEvents(tx, draftId);
-      const eventIds = pending.map((event) => event.id);
-      // An empty claim means another flush in this process holds the draft's events. Its claims are not ours to publish.
-      if (eventIds.length === 0) return [];
-      await draftRepository.claimDraftEvents(tx, {
-        eventIds,
-        lockerId: this.lockerId,
-        lockedAt: new Date(),
-      });
-      return draftRepository.listClaimedDraftEvents(tx, {
-        lockerId: this.lockerId,
-        draftId,
-        eventIds,
-      });
-    });
+    return draftRepository.transaction(
+      async (tx) => {
+        await draftRepository.releaseStaleDraftEventClaims(
+          tx,
+          new Date(Date.now() - this.claimTtlMs),
+          draftId
+        );
+        const pending = await draftRepository.listPendingDraftEvents(tx, draftId);
+        const eventIds = pending.map((event) => event.id);
+        // An empty claim means another flush in this process holds the draft's events. Its claims are not ours to publish.
+        if (eventIds.length === 0) return [];
+        await draftRepository.claimDraftEvents(tx, {
+          eventIds,
+          lockerId: this.lockerId,
+          lockedAt: new Date(),
+        });
+        return draftRepository.listClaimedDraftEvents(tx, {
+          lockerId: this.lockerId,
+          draftId,
+          eventIds,
+        });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted }
+    );
   }
 
   private async claimPendingDraftEventsBatch(limit: number): Promise<DraftOutboxEventRecord[]> {
-    return draftRepository.transaction(async (tx) => {
-      await draftRepository.releaseStaleDraftEventClaims(
-        tx,
-        new Date(Date.now() - this.claimTtlMs)
-      );
-      const pending = await draftRepository.listPendingDraftEventsBatch(tx, limit);
-      const eventIds = pending.map((event) => event.id);
-      await draftRepository.claimDraftEvents(tx, {
-        eventIds,
-        lockerId: this.lockerId,
-        lockedAt: new Date(),
-      });
-      return draftRepository.listClaimedDraftEvents(tx, {
-        lockerId: this.lockerId,
-        eventIds,
-      });
-    });
+    return draftRepository.transaction(
+      async (tx) => {
+        await draftRepository.releaseStaleDraftEventClaims(
+          tx,
+          new Date(Date.now() - this.claimTtlMs)
+        );
+        const pending = await draftRepository.listPendingDraftEventsBatch(tx, limit);
+        const eventIds = pending.map((event) => event.id);
+        await draftRepository.claimDraftEvents(tx, {
+          eventIds,
+          lockerId: this.lockerId,
+          lockedAt: new Date(),
+        });
+        return draftRepository.listClaimedDraftEvents(tx, {
+          lockerId: this.lockerId,
+          eventIds,
+        });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted }
+    );
   }
 
   private async markOutboxPublished(eventIds: string[]): Promise<void> {
-    await draftRepository.transaction((tx) =>
-      draftRepository.markDraftEventsPublished(tx, eventIds)
+    await draftRepository.transaction(
+      (tx) => draftRepository.markDraftEventsPublished(tx, eventIds),
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted }
     );
   }
 
   private async markOutboxFailed(eventIds: string[], errorMessage: string): Promise<void> {
-    await draftRepository.transaction((tx) =>
-      draftRepository.markDraftEventsFailed(tx, eventIds, errorMessage)
+    await draftRepository.transaction(
+      (tx) => draftRepository.markDraftEventsFailed(tx, eventIds, errorMessage),
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted }
     );
   }
 

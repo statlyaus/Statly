@@ -5,6 +5,7 @@ const { draftClockCoordinator, draftRepository } = vi.hoisted(() => ({
     ensureReady: vi.fn(),
   },
   draftRepository: {
+    read: vi.fn(),
     transaction: vi.fn(),
     listLiveDraftPickExpirySchedules: vi.fn(),
   },
@@ -25,6 +26,7 @@ const receipt = { jobId: 'draft-pick-expiry:draft-1:9' };
 describe('DraftExpiryReconciler', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    draftRepository.read.mockImplementation((work) => work({}));
     draftRepository.transaction.mockImplementation((work) => work({}));
   });
 

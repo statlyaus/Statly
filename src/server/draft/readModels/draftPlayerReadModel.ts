@@ -210,16 +210,51 @@ export async function loadDraftStatSeasonOptions(
   return { selectedSeason, availableSeasons };
 }
 
+const DRAFT_PLAYER_STATS_CACHE_TTL_MS = 60_000;
+const statsLookupCache = new Map<
+  string,
+  { expiresAt: number; promise: Promise<DraftPlayerStatsLookup> }
+>();
+
 /**
  * One season's stored stats (default the newest), read once for the whole draft pool. Inside a
  * transaction pass `client`, so the read does not wait on a second pool connection.
+ * When called on the default Prisma client outside tests, results are cached in-process for 60s
+ * so concurrent `/api/drafts/[id]/players` and `autoPick` calls don't re-scan `PlayerSeasonStat`.
  */
 export async function loadDraftPlayerStatsLookup(
   options: { season?: number | null } = {},
   client?: Pick<Prisma.TransactionClient, 'playerSeasonStat'>
 ): Promise<DraftPlayerStatsLookup> {
-  const season = options.season ?? (await listStatSeasons(client))[0] ?? null;
-  return buildDraftPlayerStatsLookup(await listSeasonStatPlayers({ season }, client), { season });
+  const canCache = client === undefined && process.env.NODE_ENV !== 'test';
+  const cacheKey =
+    options.season === undefined || options.season === null ? 'latest' : String(options.season);
+  const now = Date.now();
+
+  if (canCache) {
+    const cached = statsLookupCache.get(cacheKey);
+    if (cached && cached.expiresAt > now) {
+      return cached.promise;
+    }
+  }
+
+  const load = (async () => {
+    const season = options.season ?? (await listStatSeasons(client))[0] ?? null;
+    return buildDraftPlayerStatsLookup(await listSeasonStatPlayers({ season }, client), { season });
+  })();
+
+  if (canCache) {
+    statsLookupCache.set(cacheKey, {
+      expiresAt: now + DRAFT_PLAYER_STATS_CACHE_TTL_MS,
+      promise: load,
+    });
+    load.catch(() => {
+      const current = statsLookupCache.get(cacheKey);
+      if (current?.promise === load) statsLookupCache.delete(cacheKey);
+    });
+  }
+
+  return load;
 }
 
 export function buildAvailableDraftPlayer(
