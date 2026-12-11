@@ -62,6 +62,13 @@ describe('getCategoryRankings', () => {
     expect(result.meta.totalPlayers).toBe(2);
   });
 
+  it('makes no ownership claim: rankings rows are not league roster entries', async () => {
+    const result = await getCategoryRankings({ season: 2025 });
+
+    for (const player of result.players) expect(player).not.toHaveProperty('ownership');
+    expect(result.meta).not.toHaveProperty('ownership');
+  });
+
   it('ranks exactly the nine real-data league categories', async () => {
     const result = await getCategoryRankings({ season: 2025 });
 
