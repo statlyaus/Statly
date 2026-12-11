@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 
@@ -16,8 +17,10 @@ export function generateStaticParams() {
 
 type Params = { params: Promise<{ clubSlug: string }> };
 
+const getPublicClubRoute = cache(resolvePublicClubRoute);
+
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const route = await resolvePublicClubRoute((await params).clubSlug);
+  const route = await getPublicClubRoute((await params).clubSlug);
   if (route.kind !== 'club')
     return { title: 'AFL club trades | Statly', robots: { index: false, follow: false } };
   const club = route.model.chains.clubName;
@@ -31,7 +34,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
 /** Every trade chain of one club, from the owner-approved bundle. */
 export default async function PublicClubChainsPage({ params }: Params) {
-  const route = await resolvePublicClubRoute((await params).clubSlug);
+  const route = await getPublicClubRoute((await params).clubSlug);
   if (route.kind === 'failed') tradeBundleLoadFailed();
   if (route.kind === 'unavailable') return <TradesUnavailable />;
   if (route.kind === 'missing') notFound();

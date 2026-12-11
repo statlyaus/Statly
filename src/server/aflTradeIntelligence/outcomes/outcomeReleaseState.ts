@@ -184,6 +184,11 @@ const commandMetadataShape = {
 };
 const environmentSchema = z.enum(['test_fixture', 'non_production', 'production']);
 const gateDecisionIdSchema = z.string().regex(/^gate-decision:[a-f0-9]{64}$/);
+const nullableGateDecisionIdSchema = gateDecisionIdSchema.nullable();
+const nullableActivationAuthorizationIdSchema = z
+  .string()
+  .regex(/^outcome-activation-authorization:[a-f0-9]{64}$/)
+  .nullable();
 const commandSchema = z.discriminatedUnion('action', [
   z
     .object({
@@ -445,41 +450,69 @@ function isValidReleaseTransition(
   );
 }
 
-function hasValidReleaseEventHistory(
+function parseValidReleaseEventHistory(
   candidate: AflDraftTradeOutcomeReleaseRecord,
   maximumRevision: number
-): boolean {
-  if (!Array.isArray(candidate.events) || candidate.events.length === 0) return false;
+): readonly AflDraftTradeOutcomeReleaseEvent[] | null {
+  if (!Array.isArray(candidate.events) || candidate.events.length === 0) return null;
+  const parsedEvents: AflDraftTradeOutcomeReleaseEvent[] = [];
   let previous: AflDraftTradeOutcomeReleaseEvent | null = null;
+  let previousTimestamp = Number.NEGATIVE_INFINITY;
   for (const [eventIndex, eventCandidate] of candidate.events.entries()) {
     const event = releaseEventSchema.safeParse(eventCandidate);
+    if (!event.success || event.data.revision > maximumRevision) {
+      return null;
+    }
+    const timestamp = Date.parse(event.data.occurredAt);
     if (
-      !event.success ||
-      event.data.revision > maximumRevision ||
       (previous !== null &&
         (event.data.revision <= previous.revision ||
-          Date.parse(event.data.occurredAt) < Date.parse(previous.occurredAt) ||
+          timestamp < previousTimestamp ||
           event.data.from !== previous.to)) ||
       !isValidReleaseTransition(event.data, eventIndex)
     ) {
-      return false;
+      return null;
     }
+    parsedEvents.push(event.data);
     previous = event.data;
+    previousTimestamp = timestamp;
   }
-  return previous?.to === candidate.state;
+  return previous?.to === candidate.state ? parsedEvents : null;
+}
+
+function resolveLatestCycleAuthorityEvents(events: readonly AflDraftTradeOutcomeReleaseEvent[]): {
+  latestApproval: AflDraftTradeOutcomeReleaseEvent | undefined;
+  latestActivation: AflDraftTradeOutcomeReleaseEvent | undefined;
+} {
+  let currentCycleRevision = 0;
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    if (events[i]!.action === 'validate') {
+      currentCycleRevision = events[i]!.revision;
+      break;
+    }
+  }
+  let latestApproval: AflDraftTradeOutcomeReleaseEvent | undefined;
+  let latestActivation: AflDraftTradeOutcomeReleaseEvent | undefined;
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const event = events[i]!;
+    if (event.revision <= currentCycleRevision) break;
+    if (!latestApproval && event.action === 'approve') latestApproval = event;
+    if (!latestActivation && event.action === 'activate') latestActivation = event;
+    if (latestApproval && latestActivation) break;
+  }
+  return { latestApproval, latestActivation };
 }
 
 function isValidCommittedRecordSnapshot(
   value: unknown,
   releaseId: string,
   revision: number,
-  registryEvents: readonly AflDraftTradeOutcomeRegistryEvent[]
+  parsedRegistryEvents: readonly AflDraftTradeOutcomeRegistryEvent[]
 ): value is AflDraftTradeOutcomeReleaseRecord {
   if (
     value === null ||
     typeof value !== 'object' ||
     Array.isArray(value) ||
-    !isDeepPlainData(value) ||
     !hasExactOwnKeys(value, [
       'releaseId',
       'scopeKey',
@@ -501,16 +534,14 @@ function isValidCommittedRecordSnapshot(
     candidate.releaseId !== releaseId ||
     manifest.data.releaseId !== releaseId ||
     candidate.scopeKey !== manifest.data.content.scopeKey ||
-    !gateDecisionIdSchema.nullable().safeParse(candidate.factualReviewDecisionId).success ||
-    !gateDecisionIdSchema.nullable().safeParse(candidate.gate5DecisionId).success ||
-    !z
-      .string()
-      .regex(/^outcome-activation-authorization:[a-f0-9]{64}$/)
-      .nullable()
-      .safeParse(candidate.activationAuthorizationId).success ||
-    !hasValidReleaseEventHistory(candidate, revision) ||
-    candidate.events.at(-1)?.revision !== revision
+    !nullableGateDecisionIdSchema.safeParse(candidate.factualReviewDecisionId).success ||
+    !nullableGateDecisionIdSchema.safeParse(candidate.gate5DecisionId).success ||
+    !nullableActivationAuthorizationIdSchema.safeParse(candidate.activationAuthorizationId).success
   ) {
+    return false;
+  }
+  const parsedEvents = parseValidReleaseEventHistory(candidate, revision);
+  if (!parsedEvents || parsedEvents.at(-1)?.revision !== revision) {
     return false;
   }
   if (candidate.projectionManifest !== null) {
@@ -529,28 +560,15 @@ function isValidCommittedRecordSnapshot(
   ) {
     return false;
   }
-  const currentCycleRevision =
-    candidate.events.filter(({ action }) => action === 'validate').at(-1)?.revision ?? 0;
-  const latestApproval = candidate.events
-    .filter(({ action, revision: eventRevision }) =>
-      action === 'approve' ? eventRevision > currentCycleRevision : false
-    )
-    .at(-1);
-  const latestActivation = candidate.events
-    .filter(({ action, revision: eventRevision }) =>
-      action === 'activate' ? eventRevision > currentCycleRevision : false
-    )
-    .at(-1);
+  const { latestApproval, latestActivation } = resolveLatestCycleAuthorityEvents(parsedEvents);
   const activationRegistryEvent = latestActivation
-    ? registryEventSchema.safeParse(registryEvents[latestActivation.revision - 1])
-    : null;
+    ? parsedRegistryEvents[latestActivation.revision - 1]
+    : undefined;
   return (
     candidate.factualReviewDecisionId === (latestApproval?.gateDecisionId ?? null) &&
     candidate.gate5DecisionId === (latestActivation?.gateDecisionId ?? null) &&
     candidate.activationAuthorizationId ===
-      (activationRegistryEvent?.success
-        ? activationRegistryEvent.data.content.activationAuthorizationId
-        : null)
+      (activationRegistryEvent?.content.activationAuthorizationId ?? null)
   );
 }
 
@@ -578,6 +596,7 @@ function authenticateRegistry(
   let previousEventId: string | null = null;
   const latestRecordStateIds = new Map<string, string>();
   const replayedActiveByScope = new Map<string, string>();
+  const parsedRegistryEvents: AflDraftTradeOutcomeRegistryEvent[] = [];
   for (const [index, candidate] of value.events.entries()) {
     const parsed = registryEventSchema.safeParse(candidate);
     if (
@@ -588,13 +607,14 @@ function authenticateRegistry(
     ) {
       return invalidRegistry('The factual registry event chain is invalid.');
     }
+    parsedRegistryEvents.push(parsed.data as AflDraftTradeOutcomeRegistryEvent);
     for (const affectedRecord of parsed.data.content.affectedRecordStates) {
       if (
         !isValidCommittedRecordSnapshot(
           affectedRecord.recordState,
           affectedRecord.releaseId,
           parsed.data.content.revision,
-          value.events
+          parsedRegistryEvents
         ) ||
         !isAflTradeContentAddress(
           'outcome-release-record-state',
@@ -644,13 +664,10 @@ function authenticateRegistry(
         'activationAuthorizationId',
         'events',
       ]) ||
-      !gateDecisionIdSchema.nullable().safeParse(candidate.factualReviewDecisionId).success ||
-      !gateDecisionIdSchema.nullable().safeParse(candidate.gate5DecisionId).success ||
-      !z
-        .string()
-        .regex(/^outcome-activation-authorization:[a-f0-9]{64}$/)
-        .nullable()
-        .safeParse(candidate.activationAuthorizationId).success
+      !nullableGateDecisionIdSchema.safeParse(candidate.factualReviewDecisionId).success ||
+      !nullableGateDecisionIdSchema.safeParse(candidate.gate5DecisionId).success ||
+      !nullableActivationAuthorizationIdSchema.safeParse(candidate.activationAuthorizationId)
+        .success
     ) {
       return invalidRegistry('A factual release record envelope is invalid.');
     }
@@ -666,21 +683,20 @@ function authenticateRegistry(
     ) {
       return invalidRegistry('A factual release record does not match its manifest identity.');
     }
-    if (!hasValidReleaseEventHistory(candidate, value.revision)) {
+    const parsedReleaseEvents = parseValidReleaseEventHistory(candidate, value.revision);
+    if (!parsedReleaseEvents) {
       return invalidRegistry('A factual release event history is invalid.');
     }
-    for (const eventCandidate of candidate.events) {
-      const event = releaseEventSchema.safeParse(eventCandidate);
-      if (!event.success) return invalidRegistry('A factual release event history is invalid.');
-      const globalEvent = value.events[event.data.revision - 1]?.content;
+    for (const event of parsedReleaseEvents) {
+      const globalEvent = parsedRegistryEvents[event.revision - 1]?.content;
       const globalMatchesRecord =
         globalEvent &&
         globalEvent.scopeKey === candidate.scopeKey &&
-        globalEvent.occurredAt === event.data.occurredAt &&
-        globalEvent.actor === event.data.actor &&
-        globalEvent.evidenceId === event.data.evidenceId &&
-        globalEvent.gateDecisionId === event.data.gateDecisionId;
-      if (event.data.action === 'supersede') {
+        globalEvent.occurredAt === event.occurredAt &&
+        globalEvent.actor === event.actor &&
+        globalEvent.evidenceId === event.evidenceId &&
+        globalEvent.gateDecisionId === event.gateDecisionId;
+      if (event.action === 'supersede') {
         if (
           !globalMatchesRecord ||
           globalEvent.action !== 'activate' ||
@@ -692,14 +708,14 @@ function authenticateRegistry(
       } else if (
         !globalMatchesRecord ||
         globalEvent.releaseId !== candidate.releaseId ||
-        globalEvent.action !== event.data.action ||
-        globalEvent.from !== event.data.from ||
-        globalEvent.to !== event.data.to
+        globalEvent.action !== event.action ||
+        globalEvent.from !== event.from ||
+        globalEvent.to !== event.to
       ) {
         return invalidRegistry('A release event does not match its global registry event.');
       }
     }
-    if (candidate.events.at(-1)?.to !== candidate.state) {
+    if (parsedReleaseEvents.at(-1)?.to !== candidate.state) {
       return invalidRegistry('A factual release state does not match its latest event.');
     }
     if (candidate.projectionManifest !== null) {
@@ -732,16 +748,10 @@ function authenticateRegistry(
         'This factual release state requires product and operational authority.'
       );
     }
-    const currentCycleRevision =
-      candidate.events.filter(({ action }) => action === 'validate').at(-1)?.revision ?? 0;
-    const latestApproval = candidate.events
-      .filter(({ action, revision }) => action === 'approve' && revision > currentCycleRevision)
-      .at(-1);
-    const latestActivation = candidate.events
-      .filter(({ action, revision }) => action === 'activate' && revision > currentCycleRevision)
-      .at(-1);
+    const { latestApproval, latestActivation } =
+      resolveLatestCycleAuthorityEvents(parsedReleaseEvents);
     const activationRegistryEvent = latestActivation
-      ? value.events[latestActivation.revision - 1]?.content
+      ? parsedRegistryEvents[latestActivation.revision - 1]?.content
       : null;
     if (
       candidate.factualReviewDecisionId !== (latestApproval?.gateDecisionId ?? null) ||
