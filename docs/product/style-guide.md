@@ -291,6 +291,13 @@ One primitive per job, in `src/components/ui/`.
   chart's guernsey bars are the one exception, under Club colours). Fantasy charts (standings
   race, category bars, trade centre) done 2026-11-20; the public value-line chart waits on the owner's
   call on trades with more than two clubs.
+- Drag and drop: a list people reorder uses `SortableList` with `MoveButtons`
+  (`src/components/ui/SortableList.tsx`), which follow Apple's drag-and-drop guidance. The grip is the
+  only drag handle. The lifted row is translucent and floats with the cut edge and hard shadow. A drop
+  where the row started saves nothing, and a drop during a save is refused while focus stays on the
+  grip. Each pick-up, move and drop is read out with the row's name and place. The up and down
+  buttons do the same job without dragging and keep focus on the moved row. In use since 2026-12-12
+  in the draft queue and the commissioner's draft order.
 
 ### Club colours
 

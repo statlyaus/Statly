@@ -94,7 +94,9 @@ still finishes. There is no per-league auto-pick strategy; an older stored `stra
 Auto-pick records the same command path as a manual pick; it must not write a separate roster
 shortcut. Drafting from the
 watchlist takes the same two steps as the player grid's Select: the first press arms the pick and the
-second confirms it. Shared room snapshots,
+second confirms it. In the room a manager reorders the queue by dragging a player's grip, or with the
+up and down buttons in edit mode. The order being saved stays on screen until the save settles, and a
+failed save falls back to the queue the server holds. Shared room snapshots,
 state broadcasts, and Pub/Sub events never contain queue contents or queue size. The authenticated
 actor-scoped queue and watchlist APIs are the only browser hydration boundaries for that private
 strategy. `DraftPrivateStateService` resolves the active draft member from the authenticated user;

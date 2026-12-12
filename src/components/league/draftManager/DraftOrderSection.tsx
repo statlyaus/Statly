@@ -1,12 +1,12 @@
 'use client';
 
-import { ArrowDown, RefreshCw, ArrowUp } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { buttonStyles } from '@/components/ui/controlStyles';
-import { cn } from '@/lib/utils';
+import { MoveButtons, SortableList } from '@/components/ui/SortableList';
 import type { DraftPickOrderMode } from '@/lib/draftSettings';
 import type { DraftManagerState } from './useDraftManager';
 
-/** Draft order list the commissioner can randomise or reorder. */
+/** Draft order list the commissioner can randomise, drag into order or move with the arrows. */
 export function DraftOrderSection({ manager }: { manager: DraftManagerState }) {
   const {
     draftOrderRandomized,
@@ -14,7 +14,7 @@ export function DraftOrderSection({ manager }: { manager: DraftManagerState }) {
     setDraftSettings,
     draftOrderMembers,
     randomizeDraftOrder,
-    moveDraftOrderMember,
+    reorderDraftOrder,
   } = manager;
 
   return (
@@ -51,12 +51,16 @@ export function DraftOrderSection({ manager }: { manager: DraftManagerState }) {
       {draftOrderRandomized && (
         <p className="mt-2 text-xs font-medium text-primary">Draft order randomised.</p>
       )}
-      <div className="mt-3 max-h-64 overflow-y-auto border border-border">
-        {draftOrderMembers.map((member, index) => (
-          <div
-            key={member.id}
-            className="flex items-center justify-between gap-3 border-b border-border bg-card px-3 py-3 last:border-b-0"
-          >
+      <SortableList
+        items={draftOrderMembers}
+        getId={(member) => member.id}
+        getName={(member) => member.teamName}
+        onMove={reorderDraftOrder}
+        label="Draft order"
+        className="mt-3 max-h-64 overflow-y-auto border border-border"
+        rowClassName="flex items-center justify-between gap-3 border-b border-border bg-card px-3 py-3 last:border-b-0"
+        renderRow={(member, index, handle) => (
+          <>
             <div className="flex min-w-0 items-center gap-3">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-muted text-sm font-semibold text-foreground">
                 {index + 1}
@@ -67,28 +71,18 @@ export function DraftOrderSection({ manager }: { manager: DraftManagerState }) {
               </div>
             </div>
             <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => moveDraftOrderMember(member.id, -1)}
-                disabled={index === 0}
-                aria-label={`Move ${member.teamName} up in draft order`}
-                className={cn(buttonStyles({ size: 'sm' }), 'size-9 px-0')}
-              >
-                <ArrowUp className="size-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => moveDraftOrderMember(member.id, 1)}
-                disabled={index === draftOrderMembers.length - 1}
-                aria-label={`Move ${member.teamName} down in draft order`}
-                className={cn(buttonStyles({ size: 'sm' }), 'size-9 px-0')}
-              >
-                <ArrowDown className="size-4" />
-              </button>
+              <MoveButtons
+                name={member.teamName}
+                index={index}
+                count={draftOrderMembers.length}
+                listName="draft order"
+                onMove={reorderDraftOrder}
+              />
+              {handle}
             </div>
-          </div>
-        ))}
-      </div>
+          </>
+        )}
+      />
     </section>
   );
 }

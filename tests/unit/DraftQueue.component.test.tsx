@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -20,6 +20,34 @@ const availablePlayer: DraftPlayer = {
   club: 'Sydney',
   isAvailable: true,
 };
+
+const secondPlayer: DraftPlayer = {
+  id: 'player-second',
+  name: 'Second Player',
+  position: 'DEF',
+  club: 'Geelong',
+  isAvailable: true,
+};
+
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+// @hello-pangea/dnd's keyboard sensor: space picks up, arrows move, space drops.
+async function pressOnHandle(handle: HTMLElement, key: ' ' | 'ArrowDown' | 'ArrowUp') {
+  const code = key === ' ' ? 'Space' : key;
+  const keyCode = key === ' ' ? 32 : key === 'ArrowDown' ? 40 : 38;
+  fireEvent.keyDown(handle, { key, code, keyCode });
+  await settle();
+}
+
+function dragAnnouncement() {
+  return document.querySelector('[id^="rfd-announcement"]')?.textContent ?? '';
+}
+
+function queuedNames() {
+  return within(screen.getByRole('list', { name: 'Queued players' }))
+    .getAllByRole('heading', { level: 3 })
+    .map((heading) => heading.textContent);
+}
 
 function createDeferred<T>() {
   let resolve!: (value: T | PromiseLike<T>) => void;
@@ -88,7 +116,9 @@ describe('DraftQueue component', () => {
     expect(screen.getByText('Saving queue…')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit draft queue' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Clear draft queue' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
+    // The player being added shows in the queue while the save is in flight.
+    expect(queuedNames()).toEqual(['Known Player', 'Available Player']);
+    expect(screen.queryByRole('button', { name: 'Add' })).not.toBeInTheDocument();
 
     deferred.resolve();
 
@@ -176,6 +206,9 @@ describe('DraftQueue component', () => {
 
     await user.click(screen.getByRole('button', { name: 'Edit draft queue' }));
     const controls = [
+      screen.getByRole('button', { name: 'Reorder Known Player' }),
+      screen.getByRole('button', { name: 'Move Known Player up in queue' }),
+      screen.getByRole('button', { name: 'Move Known Player down in queue' }),
       screen.getByRole('button', { name: 'Finish editing draft queue' }),
       screen.getByRole('button', { name: 'Clear draft queue' }),
       screen.getByRole('button', { name: 'Remove Known Player from queue' }),
@@ -187,5 +220,165 @@ describe('DraftQueue component', () => {
     for (const control of controls) {
       expect(control.className).toMatch(/(^|\s)(min-h-11|size-11)(\s|$)/);
     }
+  });
+
+  it('reorders by dragging the handle without entering edit mode', async () => {
+    const onQueueUpdate = vi.fn().mockResolvedValue(undefined);
+    render(
+      <DraftQueue
+        queue={[knownPlayer.id, secondPlayer.id]}
+        availablePlayers={[knownPlayer, secondPlayer]}
+        onQueueUpdate={onQueueUpdate}
+        isLoading={false}
+      />
+    );
+
+    const handle = screen.getByRole('button', { name: 'Reorder Known Player' });
+    handle.focus();
+    await pressOnHandle(handle, ' ');
+    expect(dragAnnouncement()).toBe('Picked up Known Player, position 1 of 2.');
+    await pressOnHandle(handle, 'ArrowDown');
+    expect(dragAnnouncement()).toBe('Known Player, position 2 of 2.');
+    await pressOnHandle(handle, ' ');
+
+    await waitFor(() =>
+      expect(onQueueUpdate).toHaveBeenCalledWith([secondPlayer.id, knownPlayer.id])
+    );
+    expect(dragAnnouncement()).toBe('Moved Known Player to position 2 of 2.');
+  });
+
+  it('keeps the dropped order on screen while the save is in flight and reverts if it fails', async () => {
+    const deferred = createDeferred<void>();
+    const onQueueUpdate = vi.fn(() => deferred.promise);
+    render(
+      <DraftQueue
+        queue={[knownPlayer.id, secondPlayer.id]}
+        availablePlayers={[knownPlayer, secondPlayer]}
+        onQueueUpdate={onQueueUpdate}
+        isLoading={false}
+      />
+    );
+
+    const handle = screen.getByRole('button', { name: 'Reorder Known Player' });
+    handle.focus();
+    await pressOnHandle(handle, ' ');
+    await pressOnHandle(handle, 'ArrowDown');
+    await pressOnHandle(handle, ' ');
+
+    await waitFor(() => expect(onQueueUpdate).toHaveBeenCalled());
+    expect(queuedNames()).toEqual(['Second Player', 'Known Player']);
+
+    await act(async () => {
+      deferred.reject(new Error('Queue request failed'));
+      await Promise.resolve();
+    });
+
+    await waitFor(() => expect(queuedNames()).toEqual(['Known Player', 'Second Player']));
+  });
+
+  it('does not save a player dropped where it started', async () => {
+    const onQueueUpdate = vi.fn().mockResolvedValue(undefined);
+    render(
+      <DraftQueue
+        queue={[knownPlayer.id, secondPlayer.id]}
+        availablePlayers={[knownPlayer, secondPlayer]}
+        onQueueUpdate={onQueueUpdate}
+        isLoading={false}
+      />
+    );
+
+    const handle = screen.getByRole('button', { name: 'Reorder Known Player' });
+    handle.focus();
+    await pressOnHandle(handle, ' ');
+    await pressOnHandle(handle, ' ');
+
+    await waitFor(() =>
+      expect(dragAnnouncement()).toBe('Known Player stays at position 1.')
+    );
+    expect(onQueueUpdate).not.toHaveBeenCalled();
+  });
+
+  it('keeps the handle focusable while saving and refuses a drop until the save lands', async () => {
+    const user = userEvent.setup();
+    const deferred = createDeferred<void>();
+    const onQueueUpdate = vi.fn(() => deferred.promise);
+    render(
+      <DraftQueue
+        queue={[knownPlayer.id, secondPlayer.id]}
+        availablePlayers={[knownPlayer, secondPlayer, availablePlayer]}
+        onQueueUpdate={onQueueUpdate}
+        isLoading={false}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    expect(onQueueUpdate).toHaveBeenCalledTimes(1);
+
+    const handle = screen.getByRole('button', { name: 'Reorder Known Player' });
+    expect(handle).toHaveAttribute('tabindex', '0');
+    handle.focus();
+    await pressOnHandle(handle, ' ');
+    await pressOnHandle(handle, 'ArrowDown');
+    await pressOnHandle(handle, ' ');
+
+    await waitFor(() =>
+      expect(dragAnnouncement()).toBe('Still saving. Known Player stays at position 1.')
+    );
+    expect(onQueueUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers move buttons as the way to reorder without dragging, and keeps focus on the moved row', async () => {
+    const user = userEvent.setup();
+    const deferred = createDeferred<void>();
+    const onQueueUpdate = vi.fn(() => deferred.promise);
+    render(
+      <DraftQueue
+        queue={[knownPlayer.id, secondPlayer.id]}
+        availablePlayers={[knownPlayer, secondPlayer]}
+        onQueueUpdate={onQueueUpdate}
+        isLoading={false}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Edit draft queue' }));
+    expect(screen.getByRole('button', { name: 'Move Known Player up in queue' })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'Move Known Player down in queue' }));
+
+    expect(onQueueUpdate).toHaveBeenCalledWith([secondPlayer.id, knownPlayer.id]);
+    expect(queuedNames()).toEqual(['Second Player', 'Known Player']);
+    // Known Player is now last, so "down" is disabled and focus moves to "up" on the same row.
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Move Known Player up in queue' })).toHaveFocus()
+    );
+    // While the save is in flight the move buttons ignore presses instead of dropping focus.
+    expect(screen.getByRole('button', { name: 'Move Known Player up in queue' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+    await user.click(screen.getByRole('button', { name: 'Move Known Player up in queue' }));
+    expect(onQueueUpdate).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      deferred.resolve();
+      await Promise.resolve();
+    });
+  });
+
+  it('keeps the row itself out of the tab order so its buttons are not nested in a button', async () => {
+    const user = userEvent.setup();
+    render(
+      <DraftQueue
+        queue={[knownPlayer.id]}
+        availablePlayers={[knownPlayer]}
+        onQueueUpdate={vi.fn()}
+        isLoading={false}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Edit draft queue' }));
+    const row = within(screen.getByRole('list', { name: 'Queued players' })).getByRole('listitem');
+    expect(row).not.toHaveAttribute('role');
+    expect(row).not.toHaveAttribute('tabindex');
   });
 });
