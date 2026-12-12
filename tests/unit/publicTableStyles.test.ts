@@ -54,7 +54,7 @@ const fantasyTables = [
   'src/components/league/trades/TradeRosterTable.tsx',
   'src/components/rankings/NineCategoryRankingsTable.tsx',
   'src/components/scores/MatchupScore.tsx',
-  'src/components/waivers/WaiverFAABSystem.tsx',
+  'src/components/waivers/WaiverPlayerTable.tsx',
 ];
 
 describe('fantasy tables', () => {
