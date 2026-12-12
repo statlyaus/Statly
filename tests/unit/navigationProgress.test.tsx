@@ -89,6 +89,18 @@ describe('navigation progress bar', () => {
     expect(bar()).toBeNull();
   });
 
+  it('stops when the visitor goes Back instead of waiting', () => {
+    render(<Page links={<a href="/afl/trades/method">Method</a>} />);
+
+    fireEvent.click(screen.getByRole('link', { name: 'Method' }));
+    act(() => vi.advanceTimersByTime(200));
+    expect(bar()).not.toBeNull();
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(bar()).toBeNull();
+  });
+
   it.each([
     ['the same page', <a href="/afl/trades">Same</a>, {}],
     ['a place on this page', <a href="#results">Same</a>, {}],

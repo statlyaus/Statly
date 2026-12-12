@@ -46,8 +46,13 @@ function Bar() {
     };
     // Capture, because next/link cancels the click's default before it bubbles.
     document.addEventListener('click', start, true);
+    // Back, Forward or a page restored from the back-forward cache ends the wait without a click.
+    window.addEventListener('popstate', stop);
+    window.addEventListener('pageshow', stop);
     return () => {
       document.removeEventListener('click', start, true);
+      window.removeEventListener('popstate', stop);
+      window.removeEventListener('pageshow', stop);
       for (const timer of timers.current) clearTimeout(timer);
     };
   }, []);
