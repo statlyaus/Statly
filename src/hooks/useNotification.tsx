@@ -23,8 +23,8 @@ export function useNotification() {
   const notificationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   /**
-   * Success and info notices leave after `duration`. An error stays until it is dismissed or
-   * replaced, so people can read it, select it and copy it (Apple HIG, Text views).
+   * Success and info notices leave after `duration`. An error ignores `duration` and stays until it
+   * is dismissed or replaced, so people can read it, select it and copy it (Apple HIG, Text views).
    */
   const showNotification = (type: NotificationState['type'], message: string, duration = 5000) => {
     // Clear any existing timer to prevent memory leaks
@@ -118,7 +118,7 @@ export function NotificationToast({
                 role={notification.type === 'error' ? 'alert' : 'status'}
                 aria-live={notification.type === 'error' ? 'assertive' : 'polite'}
                 aria-atomic="true"
-                className="text-sm font-medium"
+                className="min-w-0 break-words text-sm font-medium"
               >
                 {notification.message}
               </span>
@@ -128,7 +128,8 @@ export function NotificationToast({
                 aria-label="Dismiss"
                 className={buttonStyles({
                   variant: 'ghost',
-                  className: '-my-2 -mr-2 ml-auto shrink-0',
+                  // The ghost hover fill is stone, so the sun icon turns ink to stay legible on it.
+                  className: '-my-2 -mr-2 ml-auto shrink-0 hover:[&_svg]:text-primary-foreground',
                 })}
               >
                 <X aria-hidden="true" className="size-5" />
