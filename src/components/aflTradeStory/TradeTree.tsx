@@ -160,7 +160,7 @@ function TreeChart({
             />
             {label.map((line, at) => (
               <text
-                key={line}
+                key={at}
                 x="21"
                 y={labelY - 2 + 17 * at}
                 fontSize={LABEL_SIZE}

@@ -47,12 +47,13 @@ const whereFits = (lane: TreeLane) =>
  * The note under a lane: the pick a player came from, then the path. An away club with no room
  * after the name leads the note instead, unless the path already names it ("traded to …").
  */
-function laneNote(lane: TreeLane): string {
+export function laneNote(lane: TreeLane): string {
   const path = pathText(
     lane.player && lane.player.name !== lane.label ? { ...lane, via: null } : lane
   );
   const club = lane.player?.clubName ?? '';
-  const where = !whereFits(lane) && club && !path.includes(club) ? whereOf(lane).trim() : '';
+  const named = lane.onward?.clubNames.includes(club) ?? false;
+  const where = !whereFits(lane) && club && !named ? whereOf(lane).trim() : '';
   if (!lane.player || lane.player.name === lane.label)
     return [where, path].filter(Boolean).join(' · ');
   const pick = `${lane.label}${lane.via ? ` ${lane.via}` : ''}`;
