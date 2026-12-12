@@ -6,7 +6,7 @@ import { ShareButton } from './ShareButton';
 const mocks = vi.hoisted(() => ({ copyText: vi.fn<(text: string) => Promise<boolean>>() }));
 vi.mock('@/lib/copyText', () => ({ copyText: mocks.copyText }));
 
-const nav = navigator as Navigator & { share?: unknown };
+const nav = navigator as unknown as { share?: unknown };
 
 afterEach(() => {
   delete nav.share;
