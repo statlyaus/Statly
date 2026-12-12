@@ -4619,8 +4619,13 @@ It is drawn three times, one per screen (owner, 2026-11-28): the full chart from
 list's preview-size chart (680 units, its 14-unit text 11.6px or more) from 640px, and below 640px
 the phone tree (`TradeTreePhone.tsx`), the same knot, branches and lanes redrawn 303 units wide with
 each club's name as a heading over its lanes, the player over each lane, the pick and its path in a
-note under it and the PAV at the right. A list of every lane is the screen-reader text at every
-width and is never shown. It sits directly under the hero
+note under it and the PAV at the right. Names are read in full (Apple's column views guidance,
+2026-12-13): a player, or the club under him, too long for the Player column takes a second line
+instead of "…", and the full chart writes each club's name beside its square, on two lines where
+one is too short. Only the preview-size chart abbreviates a club, where not even one word fits left
+of the knot. On the phone an away player's club that will not fit after his name leads the note
+under the lane, unless the note already names it. A list of every lane is the screen-reader text at
+every width and is never shown. It sits directly under the hero
 collage, before the club summary and the scarf (owner, 2026-11-22). The private page keeps the lineage
 map at the foot of the page.
 
