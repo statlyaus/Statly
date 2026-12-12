@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 
 import { requireActiveSeasonId } from '@/server/leagues/activeSeason';
 import { removePlayersFromOpenLineups } from '@/server/leagues/playerMoveLock';
+import { invalidatePendingTradesForPlayers } from '@/server/leagues/pendingTradeInvalidation';
 
 /** A dropped player stays on waivers this long before free agency. */
 export const DROP_WAIVER_HOLD_MS = 24 * 60 * 60 * 1000;
@@ -20,8 +21,8 @@ export interface RosterDropInput {
 
 /**
  * Removes one player from a member's roster inside the caller's transaction: the roster row, his
- * unlocked lineup rows from the round in progress onward, and a DROP_PLAYER action that is his
- * waiver hold. All three commit together, so a reported drop always has its hold. Returns null when
+ * unlocked lineup rows from the round in progress onward, the pending trades that hold him, and a
+ * DROP_PLAYER action that is his waiver hold. All of it commits together, so a reported drop always has its hold. Returns null when
  * the player is not on that member's roster in that league. The caller holds the League row lock
  * and has already run the freeze, window and game-lock checks.
  */
@@ -39,10 +40,16 @@ export async function dropRosterPlayerInTransaction(
   });
   if (removed.count === 0) return null;
 
-  await removePlayersFromOpenLineups(tx, {
+  const playerIds = [...new Set([rowPlayerId, playerId])];
+  await removePlayersFromOpenLineups(tx, { leagueId, memberId, playerIds, now });
+
+  const seasonId = await requireActiveSeasonId(tx, leagueId);
+  // An offer holding him can no longer complete, so it leaves every inbox now, not at accept.
+  await invalidatePendingTradesForPlayers(tx, {
     leagueId,
-    memberId,
-    playerIds: [...new Set([rowPlayerId, playerId])],
+    seasonId,
+    playerIds,
+    reasonCode: 'ROSTER_CHANGED',
     now,
   });
 
@@ -52,7 +59,7 @@ export async function dropRosterPlayerInTransaction(
     data: {
       id: actionId,
       leagueId,
-      seasonId: await requireActiveSeasonId(tx, leagueId),
+      seasonId,
       memberId,
       actionType: 'DROP_PLAYER',
       // The details are JSON values: parsed from a request body or built from ids.

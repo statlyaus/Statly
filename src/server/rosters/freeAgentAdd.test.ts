@@ -6,6 +6,11 @@ vi.mock('@/server/leagues/playerMoveLock', async (importOriginal) => ({
   findPlayersLockedForMove: moveLock.findPlayersLockedForMove,
 }));
 
+const rosterSwap = vi.hoisted(() => ({
+  invalidatePendingTradesForPlayers: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock('@/server/leagues/pendingTradeInvalidation', () => rosterSwap);
+
 import { addFreeAgentToRoster, FreeAgentAddError } from './freeAgentAdd';
 
 const INPUT = {
@@ -298,6 +303,11 @@ describe('addFreeAgentToRoster', () => {
       });
       expect(db.$transaction).toHaveBeenCalledTimes(1);
       expect(db.$transaction.mock.calls[0]![1]).toEqual({ timeout: 20_000 });
+      // The dropped player's open trade offers close in the same transaction.
+      expect(rosterSwap.invalidatePendingTradesForPlayers).toHaveBeenCalledWith(
+        tx,
+        expect.objectContaining({ leagueId: 'league-1', reasonCode: 'ROSTER_CHANGED' })
+      );
       // League row lock (lock_timeout, FOR UPDATE), never the member row no-op lock.
       expect(tx.$queryRaw).toHaveBeenCalled();
       expect(tx.$executeRaw).not.toHaveBeenCalled();
