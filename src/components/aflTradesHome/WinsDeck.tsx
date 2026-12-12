@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 
@@ -32,6 +32,7 @@ const insetOutline =
 
 const GAP = 12;
 const TURN_MS = 5200;
+const CLICK_LOCK_MS = 900;
 
 /** Size a chart's pixels to its CSS width, so its fine lines stay crisp; returns the scale. */
 function sharpen(chart: HTMLCanvasElement, cssWidth?: number): number {
@@ -51,6 +52,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
   live.current = { open, held };
   const deck = useRef<HTMLOListElement>(null);
   const pointer = useRef({ x: 0, on: false });
+  const lockUntil = useRef(0);
   const wakeRef = useRef<() => void>(() => {});
 
   useEffect(() => {
@@ -136,9 +138,12 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
             readingFor = j;
             season = null;
           }
-          const goal = seasonUnder(chartX, card.points.length);
+          const restingSeason = Math.max(0, card.points.length - 1);
+          const goal = onChart ? seasonUnder(chartX, card.points.length) : restingSeason;
           season = season === null ? goal : season + (goal - season) * ease(24);
           reading = season;
+        } else if (card.points.length > 0) {
+          reading = card.points.length - 1;
         }
         drawDeal(
           context,
@@ -174,9 +179,10 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
       const activeCanvasRect =
         pointer.current.on && activeCanvas ? activeCanvas.getBoundingClientRect() : null;
 
-      // Off the deck, the focus heads for the chosen card.
+      // Off the deck (or briefly after an explicit click), the focus heads for the chosen card.
+      const hoverUnlocked = now >= lockUntil.current;
       let target = (live.current.open + 0.5) / n;
-      if (spans) {
+      if (spans && hoverUnlocked) {
         ({ hovered, target } = hoverTarget(spans, pointer.current.x, hovered, live.current.open));
       } else {
         hovered = null;
@@ -200,7 +206,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
         // Hidden panels leave the tab order and the accessibility tree, not just the eye.
         item.dataset.visible = shown > 0.01 ? 'true' : 'false';
       });
-      if (pointer.current.on && biggest !== live.current.open) setOpen(biggest);
+      if (pointer.current.on && hoverUnlocked && biggest !== live.current.open) setOpen(biggest);
       drawCharts(panelWidth, shownValues, activeCanvasRect, dt, snap);
 
       // With reduced motion, snap once per state/pointer change instead of spinning at 60fps.
@@ -237,7 +243,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
           { from: card.fromColour, to: card.toColour },
           scale,
           0,
-          { x: -999, strength: 0, season: null },
+          { x: -999, strength: 0, season: card.points.length > 0 ? card.points.length - 1 : null },
           paint
         );
       });
@@ -267,10 +273,29 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
   }, [cards]);
 
   const choose = (index: number) => {
-    // A choice from the keyboard or a button wins over where the mouse happens to rest.
+    // A choice from the keyboard or a button wins over where the mouse happens to rest, and holds
+    // briefly so moving the cursor toward "Open the trade" does not accidentally tip into a neighbor.
     pointer.current = { ...pointer.current, on: false };
+    lockUntil.current = performance.now() + CLICK_LOCK_MS;
     setHeld(true);
     setOpen((index + cards.length) % cards.length);
+  };
+
+  const scrubChart = (clientX: number) => {
+    pointer.current = { x: clientX, on: true };
+    if (!held) setHeld(true);
+    wakeRef.current();
+  };
+
+  const handleArrowKey = (event: KeyboardEvent) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      choose(open - 1);
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      choose(open + 1);
+    }
   };
 
   return (
@@ -280,9 +305,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
         className="mt-8 grid gap-3 md:flex md:h-[440px]"
         onPointerMove={(event) => {
           if (event.pointerType !== 'mouse') return;
-          pointer.current = { x: event.clientX, on: true };
-          if (!held) setHeld(true);
-          wakeRef.current();
+          scrubChart(event.clientX);
         }}
         onFocus={() => setHeld(true)}
         onPointerLeave={() => {
@@ -298,30 +321,35 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
             style={
               { '--shown': index === 0 ? 1 : 0, '--hidden': index === 0 ? 0 : 1 } as CSSProperties
             }
-            className="group relative min-w-0 overflow-hidden bg-card md:flex-[1_1_0]"
+            className="group relative min-w-0 overflow-hidden border border-border/60 bg-card transition-colors hover:border-foreground/25 md:flex-[1_1_0]"
           >
             <button
               type="button"
               aria-expanded={open === index}
               aria-controls={`win-${card.tradeId}`}
               onClick={() => choose(index)}
+              onKeyDown={handleArrowKey}
               className={`absolute inset-0 z-[2] hidden w-full cursor-pointer text-left group-data-[shown=true]:z-0 md:block ${insetOutline}`}
             >
               <span
                 aria-hidden="true"
-                className="absolute left-5 top-6 font-display text-5xl font-light leading-none text-muted-foreground opacity-[var(--hidden)]"
+                className="absolute inset-x-0 top-6 text-center font-display text-5xl font-light leading-none text-muted-foreground opacity-[var(--hidden)]"
               >
                 {String(index + 1).padStart(2, '0')}.
               </span>
-              {/* The button is named by what it shows: the club and its result, then the year. */}
-              <span className="absolute inset-x-0 bottom-5 top-24 flex flex-col items-center justify-between gap-4 opacity-[var(--hidden)]">
-                <ClubBadge clubName={card.clubName} named />
+              {/* The button is named by what it shows: the club, the year and its result. */}
+              <span className="absolute inset-x-0 bottom-5 top-24 flex flex-col items-center justify-between gap-3 opacity-[var(--hidden)]">
+                <span className="flex flex-col items-center gap-1.5">
+                  <ClubBadge clubName={card.clubName} named />
+                  <span className="font-display text-xs font-medium leading-none tabular-nums text-muted-foreground">
+                    {card.year}
+                  </span>
+                </span>
                 <span className="rotate-180 whitespace-nowrap font-display text-2xl font-semibold leading-none [writing-mode:vertical-rl]">
                   {card.clubName}
                 </span>
                 <span className="font-display text-xl font-semibold tabular-nums text-primary">
                   {card.net}
-                  <span className="sr-only">, {card.year}</span>
                 </span>
               </span>
             </button>
@@ -334,10 +362,26 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
                 data-illustration=""
                 width={CHART_WIDTH * 2}
                 height={CHART_HEIGHT * 2}
-                className="block aspect-[404/200] w-full bg-muted"
+                onPointerDown={(event) => {
+                  if (event.pointerType === 'mouse') return;
+                  scrubChart(event.clientX);
+                }}
+                onPointerMove={(event) => {
+                  if (event.pointerType === 'mouse' || event.buttons === 0) return;
+                  scrubChart(event.clientX);
+                }}
+                className="block aspect-[404/200] w-full touch-pan-y bg-muted"
               />
               <div className="flex flex-1 flex-col gap-2.5 px-6 pb-3 pt-4">
-                <span className="text-sm text-muted-foreground">{card.heading}</span>
+                <span className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
+                  <span>{card.heading}</span>
+                  <span
+                    aria-hidden="true"
+                    className="font-display text-sm font-semibold tabular-nums"
+                  >
+                    {String(index + 1).padStart(2, '0')}.
+                  </span>
+                </span>
                 <span className="flex items-baseline justify-between gap-3 font-display text-3xl font-semibold leading-none">
                   <span className="flex items-center gap-2.5">
                     <ClubBadge clubName={card.clubName} named />
@@ -355,7 +399,19 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
                 <dl className="m-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 text-sm">
                   {card.rows.map((row) => (
                     <div key={`${row.label}-${row.value}`} className="contents">
-                      <dt className={row.other ? 'text-muted-foreground' : ''}>{row.label}</dt>
+                      <dt
+                        title={
+                          row.other && card.otherDetail
+                            ? `${row.label}: ${card.otherDetail}`
+                            : undefined
+                        }
+                        className={row.other ? 'truncate text-muted-foreground' : 'truncate'}
+                      >
+                        {row.label}
+                        {row.other && card.otherDetail ? (
+                          <span className="text-muted-foreground/75"> · {card.otherDetail}</span>
+                        ) : null}
+                      </dt>
                       <dd
                         className={`m-0 text-right font-semibold tabular-nums ${row.other ? 'text-muted-foreground' : ''}`}
                       >
@@ -364,17 +420,27 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
                     </div>
                   ))}
                 </dl>
-                <Link
-                  href={card.href}
-                  className={`mt-auto inline-flex min-h-11 items-center gap-2 self-start text-sm font-semibold underline underline-offset-4 ${focusOutline}`}
-                >
-                  Open the trade
-                  <span className="sr-only">
-                    {' '}
-                    {card.year} {card.clubName}
-                  </span>{' '}
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                </Link>
+                <div className="mt-auto flex items-center justify-between gap-3">
+                  <Link
+                    href={card.href}
+                    className={`group/cta inline-flex min-h-11 items-center gap-2 text-sm font-semibold underline underline-offset-4 ${focusOutline}`}
+                  >
+                    Open the trade
+                    <span className="sr-only">
+                      {' '}
+                      {card.year} {card.clubName}
+                    </span>{' '}
+                    <ArrowRight
+                      className="size-4 transition-transform group-hover/cta:translate-x-1"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                  {card.roundedSumDiffers ? (
+                    <span className="text-[11px] tabular-nums text-muted-foreground/80">
+                      Rounded to 0.1
+                    </span>
+                  ) : null}
+                </div>
               </div>
             </div>
           </li>
@@ -387,14 +453,28 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
         >
           {String(open + 1).padStart(2, '0')} / {String(cards.length).padStart(2, '0')}
         </span>
-        <span className="flex flex-1 gap-2" aria-hidden="true">
+        <div className="flex flex-1 items-center gap-2" role="group" aria-label="Choose a win">
           {cards.map((card, index) => (
-            <span
+            <button
               key={card.tradeId}
-              className={`h-0.5 flex-1 ${index <= open ? 'bg-primary' : 'bg-border'}`}
-            />
+              type="button"
+              aria-label={`Show win ${index + 1}: ${card.year} ${card.clubName}`}
+              aria-pressed={index === open}
+              onClick={() => choose(index)}
+              onKeyDown={handleArrowKey}
+              className={`group/seg flex flex-1 cursor-pointer items-center py-2 ${focusOutline}`}
+            >
+              <span
+                aria-hidden="true"
+                className={`block w-full transition-colors ${
+                  index === open
+                    ? 'h-1 bg-primary'
+                    : 'h-0.5 bg-border group-hover/seg:bg-muted-foreground'
+                }`}
+              />
+            </button>
           ))}
-        </span>
+        </div>
         <button
           type="button"
           aria-label="Previous win"
