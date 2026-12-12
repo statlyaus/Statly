@@ -303,7 +303,9 @@ uses the same `checkClaimFitsRoster` helper settlement uses
 change while a claim waits. At settlement a claim whose drop player's AFL game has started in the
 round in progress fails ("<name>'s game has started; he can be moved after the round ends."), with no
 debit and no roster change; submit does not refuse it, because the claim may settle after the round
-ends. If match timing cannot be read the run stops and the claim stays pending. A settled drop also
+ends. A run reads match timing for every claimed and dropped player once, before any claim settles,
+and reads the active players' identity groups once too, outside the League row lock. If match timing
+cannot be read the run stops and every claim stays pending. A settled drop also
 removes the player from the member's unlocked lineups from the round in progress onward (see
 [league competition rules](../product/league-competition-rules.md)). The duplicate check runs after the submit locks the member's waiver
 priority row, so two identical submits at once store one claim. Processing must be deterministic and
