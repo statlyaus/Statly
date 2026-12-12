@@ -47,7 +47,9 @@ describe('DraftPubSub subscription lifecycle', () => {
     await pubSub.start(() => undefined);
 
     expect(redis.subscriber.psubscribe).toHaveBeenCalledTimes(2);
-    expect(redis.subscriber.on).toHaveBeenCalledTimes(1);
+    expect(redis.subscriber.on.mock.calls.filter(([event]) => event === 'pmessage')).toHaveLength(
+      1
+    );
   });
 
   it('shares one in-flight subscription attempt between concurrent callers', async () => {
@@ -66,6 +68,24 @@ describe('DraftPubSub subscription lifecycle', () => {
     await Promise.all([first, second]);
 
     expect(redis.subscriber.psubscribe).toHaveBeenCalledTimes(1);
-    expect(redis.subscriber.on).toHaveBeenCalledTimes(1);
+    expect(redis.subscriber.on.mock.calls.filter(([event]) => event === 'pmessage')).toHaveLength(
+      1
+    );
+  });
+
+  it('allows re-subscribing after the subscriber connection closes', async () => {
+    redis.subscriber.psubscribe.mockResolvedValue(1);
+    const pubSub = new DraftPubSub();
+
+    await pubSub.start(() => undefined);
+    const closeHandler = redis.subscriber.on.mock.calls.find(
+      ([event]) => event === 'close'
+    )?.[1] as (() => void) | undefined;
+    expect(closeHandler).toBeTypeOf('function');
+
+    closeHandler?.();
+    await pubSub.start(() => undefined);
+
+    expect(redis.subscriber.psubscribe).toHaveBeenCalledTimes(2);
   });
 });

@@ -166,14 +166,14 @@ const MAX_BACKFILL_DELTAS = 500;
 async function getDeltasSince(draftId: string, since: number): Promise<DraftRealtimeDelta[]> {
   const deltas: DraftRealtimeDelta[] = [];
   const boundary = new Date(Number.isFinite(since) ? since : 0);
-  const pageSize = 100;
   let cursorId: string | undefined;
 
   while (deltas.length < MAX_BACKFILL_DELTAS) {
+    const pageSize = Math.min(100, MAX_BACKFILL_DELTAS - deltas.length);
     const events = await prisma.draftEvent.findMany({
       where: { draftId, createdAt: { gte: boundary } },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      take: Math.min(pageSize, MAX_BACKFILL_DELTAS - deltas.length),
+      take: pageSize,
       ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {}),
     });
 
