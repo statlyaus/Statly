@@ -466,6 +466,34 @@ describe.sequential('league trade service transactions', () => {
     ).resolves.toBe(1);
   });
 
+  it('invalidates instead of starting a review when a VETO trade can no longer complete', async () => {
+    await setReviewMode('VETO', 3);
+    const created = await createTrade();
+    await prisma.leagueRosterPlayer.update({
+      where: {
+        leagueId_playerId: { leagueId: ids.league, playerId: ids.firstPlayer },
+      },
+      data: { memberId: ids.commissionerMember },
+    });
+
+    const result = await service.executeLeagueTradeAction(
+      ids.league,
+      ids.secondUser,
+      created.threadId,
+      {
+        action: 'accept',
+        expectedVersion: created.version,
+        idempotencyKey: 'accept-stale-veto-01',
+      },
+      now
+    );
+
+    expect(result).toMatchObject({ status: 'INVALIDATED', version: 1 });
+    await expect(
+      prisma.leagueTradeThread.findUniqueOrThrow({ where: { id: created.threadId } })
+    ).resolves.toMatchObject({ status: 'INVALIDATED', reviewEndsAt: null });
+  });
+
   it('creates an immutable next offer when the recipient counters', async () => {
     const created = await createTrade({ message: 'Opening offer' });
 
