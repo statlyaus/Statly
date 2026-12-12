@@ -69,7 +69,7 @@ export function useDraftManager({
     autoPickRules: { ...DEFAULT_DRAFT_AUTO_PICK_RULES },
   });
 
-  const { draftOrderMembers, draftOrderRandomized, randomizeDraftOrder, moveDraftOrderMember } =
+  const { draftOrderMembers, draftOrderRandomized, randomizeDraftOrder, reorderDraftOrder } =
     useDraftOrder(members, (pickOrder) => setDraftSettings((prev) => ({ ...prev, pickOrder })));
 
   const currentMember = members.find((member) => member.userId === currentUserId);
@@ -304,7 +304,7 @@ export function useDraftManager({
     draftOrderMembers,
     refreshDraftState,
     randomizeDraftOrder,
-    moveDraftOrderMember,
+    reorderDraftOrder,
     updatePositionLimit,
     updateAutoPickRules,
     updateDraftSchedule,

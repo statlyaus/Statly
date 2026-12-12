@@ -72,7 +72,7 @@ async function seedFixture(): Promise<void> {
         pickSeconds: 60,
         allowAutoPick: true,
         positionLimitsJson: {},
-        autoPickRulesJson: { enabled: true, strategy: 'queue-first' },
+        autoPickRulesJson: { enabled: true },
         draftType: DraftType.SNAKE,
         pickOrder: PickOrder.MANUAL,
         waiverRule: WaiverRule.ROLLING,

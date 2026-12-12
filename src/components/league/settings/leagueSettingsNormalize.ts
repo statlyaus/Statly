@@ -144,15 +144,7 @@ function normalizePositionLimits(value: unknown): DraftPositionLimits {
 
 function normalizeAutoPickRules(value: unknown): DraftAutoPickRules {
   const source = isRecord(value) ? value : {};
-  const strategy = String(source.strategy ?? DEFAULT_DRAFT_AUTO_PICK_RULES.strategy).toLowerCase();
-
-  return {
-    enabled: source.enabled !== false,
-    strategy:
-      strategy === 'best-available' || strategy === 'fill-positions'
-        ? strategy
-        : DEFAULT_DRAFT_AUTO_PICK_RULES.strategy,
-  };
+  return { enabled: source.enabled !== false };
 }
 
 export function createFallbackLeagueSettings(league: League): LeagueSettingsResponse {

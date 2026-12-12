@@ -182,7 +182,7 @@ describe('pre-draft queue authorization', () => {
     const serviceSource = read('src/server/draft/services/DraftApplicationService.ts');
 
     expect(routeSource).toContain('draftApplicationService.autoPick');
-    expect(repositorySource).toContain('tx.preDraftQueue.findFirst');
+    expect(repositorySource).toContain('tx.preDraftQueue.findMany');
     expect(repositorySource).toContain('removePlayerFromAllDraftQueues');
     expect(repositorySource).toContain('where: { draftId, playerId }');
     expect(repositorySource).not.toContain('tx.queueItem');

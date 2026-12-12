@@ -11,6 +11,8 @@ import type {
   CommissionerLeagueMember,
 } from '@/server/leagues/commissionerReadModel';
 import { alertStyles, buttonStyles, tableStyles } from '@/components/ui/controlStyles';
+import { ShareButton } from '@/components/ui/ShareButton';
+import { INVITE_ACCESS_SUMMARY } from '@/lib/leagues/inviteAccess';
 import { cn } from '@/lib/utils';
 
 interface CommissionerWorkspaceProps {
@@ -92,6 +94,7 @@ export default function CommissionerWorkspace({
             {league.members.length} of {league.maxTeams} teams · Invite code{' '}
             <span className="font-mono font-semibold text-foreground">{league.inviteCode}</span>
           </p>
+          <p className="mt-1 text-sm text-muted-foreground">{INVITE_ACCESS_SUMMARY}</p>
         </div>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           {leagues.length > 1 ? (
@@ -110,6 +113,12 @@ export default function CommissionerWorkspace({
               </select>
             </label>
           ) : null}
+          <ShareButton
+            title={`Join ${league.name} on Statly`}
+            text={`Join ${league.name} on Statly with invite code ${league.inviteCode}.`}
+            url={`/leagues/join?code=${encodeURIComponent(league.inviteCode)}`}
+            label="Share invite"
+          />
           <Link
             href={`/leagues/${league.id}?tab=league-settings`}
             className={buttonStyles({ variant: 'primary' })}

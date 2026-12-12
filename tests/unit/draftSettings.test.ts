@@ -39,9 +39,6 @@ describe('draftSettings', () => {
     expect(normalizeDraftPositionLimits('not-json')).toEqual(DEFAULT_DRAFT_POSITION_LIMITS);
     expect(
       normalizeDraftAutoPickRules(JSON.stringify({ enabled: false, strategy: 'best-available' }))
-    ).toEqual({
-      enabled: false,
-      strategy: 'best-available',
-    });
+    ).toEqual({ enabled: false });
   });
 });
