@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { Prisma } from '@prisma/client';
 
 import { logger } from '@/lib/logger';
@@ -39,12 +41,25 @@ function isDraftLifecycleEventPayload(payload: unknown): payload is DraftLifecyc
   );
 }
 
+// A flush re-claims its draft after publishing, so an event written meanwhile (a pick made while
+// another flush held the claim, or a clock repair written during this one) leaves now rather than
+// on the next sweep. The bound stops one flush spinning on a busy draft; the sweep takes the rest.
+const DRAFT_FLUSH_MAX_ROUNDS = 5;
+
+type FlushSource = 'command' | 'draft' | 'batch';
+
 export class DraftRealtimePublisher {
-  private readonly lockerId = `${process.pid}-${Math.random().toString(36).slice(2)}`;
+  private readonly processLockerId = `${process.pid}-${randomUUID()}`;
   private readonly claimTtlMs = Number(process.env.DRAFT_EVENT_CLAIM_TTL_MS || 15000);
 
+  // Each flush claims under its own id, so two flushes in one process never publish or mark each
+  // other's rows, and a holder whose claim expired cannot mark rows another flush now owns.
+  private newFlushLockerId(): string {
+    return `${this.processLockerId}:${randomUUID()}`;
+  }
+
   private recordFlush(
-    source: 'command' | 'draft' | 'batch',
+    source: FlushSource,
     outcome: 'empty' | 'success' | 'failed',
     eventCount: number
   ): void {
@@ -90,7 +105,10 @@ export class DraftRealtimePublisher {
     }
   }
 
-  private async claimPendingDraftEvents(draftId: string): Promise<DraftOutboxEventRecord[]> {
+  private async claimPendingDraftEvents(
+    draftId: string,
+    lockerId: string
+  ): Promise<DraftOutboxEventRecord[]> {
     return draftRepository.transaction(
       async (tx) => {
         await draftRepository.releaseStaleDraftEventClaims(
@@ -100,15 +118,12 @@ export class DraftRealtimePublisher {
         );
         const pending = await draftRepository.listPendingDraftEvents(tx, draftId);
         const eventIds = pending.map((event) => event.id);
-        // An empty claim means another flush in this process holds the draft's events. Its claims are not ours to publish.
+        // An empty list means nothing is pending or another flush holds the draft's events; that
+        // flush re-checks the draft after it publishes.
         if (eventIds.length === 0) return [];
-        await draftRepository.claimDraftEvents(tx, {
-          eventIds,
-          lockerId: this.lockerId,
-          lockedAt: new Date(),
-        });
+        await draftRepository.claimDraftEvents(tx, { eventIds, lockerId, lockedAt: new Date() });
         return draftRepository.listClaimedDraftEvents(tx, {
-          lockerId: this.lockerId,
+          lockerId,
           draftId,
           eventIds,
         });
@@ -117,7 +132,10 @@ export class DraftRealtimePublisher {
     );
   }
 
-  private async claimPendingDraftEventsBatch(limit: number): Promise<DraftOutboxEventRecord[]> {
+  private async claimPendingDraftEventsBatch(
+    limit: number,
+    lockerId: string
+  ): Promise<DraftOutboxEventRecord[]> {
     return draftRepository.transaction(
       async (tx) => {
         await draftRepository.releaseStaleDraftEventClaims(
@@ -126,32 +144,51 @@ export class DraftRealtimePublisher {
         );
         const pending = await draftRepository.listPendingDraftEventsBatch(tx, limit);
         const eventIds = pending.map((event) => event.id);
-        await draftRepository.claimDraftEvents(tx, {
-          eventIds,
-          lockerId: this.lockerId,
-          lockedAt: new Date(),
-        });
-        return draftRepository.listClaimedDraftEvents(tx, {
-          lockerId: this.lockerId,
-          eventIds,
-        });
+        await draftRepository.claimDraftEvents(tx, { eventIds, lockerId, lockedAt: new Date() });
+        return draftRepository.listClaimedDraftEvents(tx, { lockerId, eventIds });
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted }
     );
   }
 
-  private async markOutboxPublished(eventIds: string[]): Promise<void> {
-    await draftRepository.transaction(
-      (tx) => draftRepository.markDraftEventsPublished(tx, eventIds),
-      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted }
-    );
+  // A mark that updates fewer rows than were claimed lost them to a flush that reclaimed them after
+  // this claim expired. Those rows are that flush's to publish, so this one only reports it.
+  private warnOnLostClaims(
+    outcome: 'published' | 'failed',
+    lockerId: string,
+    claimed: number,
+    updated: number
+  ): void {
+    if (updated < claimed) {
+      logger.warn('Draft outbox rows were reclaimed by another flush before this one marked them', {
+        outcome,
+        lockerId,
+        claimed,
+        updated,
+      });
+    }
   }
 
-  private async markOutboxFailed(eventIds: string[], errorMessage: string): Promise<void> {
-    await draftRepository.transaction(
-      (tx) => draftRepository.markDraftEventsFailed(tx, eventIds, errorMessage),
+  private async markOutboxPublished(eventIds: string[], lockerId: string): Promise<void> {
+    if (eventIds.length === 0) return;
+    const updated = await draftRepository.transaction(
+      (tx) => draftRepository.markDraftEventsPublished(tx, { eventIds, lockerId }),
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted }
     );
+    this.warnOnLostClaims('published', lockerId, eventIds.length, updated);
+  }
+
+  private async markOutboxFailed(
+    eventIds: string[],
+    lockerId: string,
+    errorMessage: string
+  ): Promise<void> {
+    if (eventIds.length === 0) return;
+    const updated = await draftRepository.transaction(
+      (tx) => draftRepository.markDraftEventsFailed(tx, { eventIds, lockerId, errorMessage }),
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted }
+    );
+    this.warnOnLostClaims('failed', lockerId, eventIds.length, updated);
   }
 
   private async publishSocialDraftActivity(events: DraftOutboxEventRecord[]): Promise<void> {
@@ -252,58 +289,95 @@ export class DraftRealtimePublisher {
     return publishedState;
   }
 
-  async publishCommandResult<TData>(
-    result: DraftCommandResult<TData>
+  // Publishes one claimed set, then marks it. A failure marks the set failed and rethrows.
+  private async publishClaimed(
+    events: DraftOutboxEventRecord[],
+    lockerId: string,
+    source: FlushSource
   ): Promise<CanonicalLiveDraftState | null> {
-    const outboxEvents = await this.claimPendingDraftEvents(result.draftId);
-
-    let state: CanonicalLiveDraftState | null = null;
     try {
-      state = await this.drainOutboxEvents(outboxEvents);
-      await this.publishSocialDraftActivity(outboxEvents);
-      await this.markOutboxPublished(outboxEvents.map((event) => event.id));
-      this.recordFlush(
-        'command',
-        outboxEvents.length === 0 ? 'empty' : 'success',
-        outboxEvents.length
+      const state = await this.drainOutboxEvents(events);
+      await this.publishSocialDraftActivity(events);
+      await this.markOutboxPublished(
+        events.map((event) => event.id),
+        lockerId
       );
+      this.recordFlush(source, 'success', events.length);
+      return state;
     } catch (error) {
-      this.recordFlush('command', 'failed', outboxEvents.length);
+      this.recordFlush(source, 'failed', events.length);
       await this.markOutboxFailed(
-        outboxEvents.map((event) => event.id),
+        events.map((event) => event.id),
+        lockerId,
         error instanceof Error ? error.message : String(error)
       );
       throw error;
     }
-
-    return state;
   }
 
-  async flushPendingDraftEvents(draftId: string): Promise<CanonicalLiveDraftState | null> {
-    const outboxEvents = await this.claimPendingDraftEvents(draftId);
-    if (outboxEvents.length === 0) {
-      this.recordFlush('draft', 'empty', 0);
+  // Re-claims a draft after a published round until nothing is pending. These events belong to no
+  // caller, so a failure here is marked and left to the sweep rather than thrown.
+  private async drainFollowUpRounds(
+    draftId: string,
+    lockerId: string,
+    source: FlushSource,
+    roundsUsed: number
+  ): Promise<{ state: CanonicalLiveDraftState | null; published: number }> {
+    let latestState: CanonicalLiveDraftState | null = null;
+    let published = 0;
+    for (let round = roundsUsed; round < DRAFT_FLUSH_MAX_ROUNDS; round += 1) {
+      let events: DraftOutboxEventRecord[] = [];
+      try {
+        events = await this.claimPendingDraftEvents(draftId, lockerId);
+        if (events.length === 0) return { state: latestState, published };
+        latestState = (await this.publishClaimed(events, lockerId, source)) ?? latestState;
+        published += events.length;
+      } catch (error) {
+        logger.warn('Draft outbox follow-up round failed; the sweep will retry it', {
+          draftId,
+          eventCount: events.length,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        return { state: latestState, published };
+      }
+    }
+
+    logger.warn('Draft outbox flush stopped after its maximum rounds; the sweep takes the rest', {
+      draftId,
+      rounds: DRAFT_FLUSH_MAX_ROUNDS,
+    });
+    return { state: latestState, published };
+  }
+
+  private async flushDraft(
+    draftId: string,
+    source: 'command' | 'draft'
+  ): Promise<CanonicalLiveDraftState | null> {
+    const lockerId = this.newFlushLockerId();
+    const events = await this.claimPendingDraftEvents(draftId, lockerId);
+    if (events.length === 0) {
+      this.recordFlush(source, 'empty', 0);
       return null;
     }
 
-    try {
-      const state = await this.drainOutboxEvents(outboxEvents);
-      await this.publishSocialDraftActivity(outboxEvents);
-      await this.markOutboxPublished(outboxEvents.map((event) => event.id));
-      this.recordFlush('draft', 'success', outboxEvents.length);
-      return state;
-    } catch (error) {
-      this.recordFlush('draft', 'failed', outboxEvents.length);
-      await this.markOutboxFailed(
-        outboxEvents.map((event) => event.id),
-        error instanceof Error ? error.message : String(error)
-      );
-      throw error;
-    }
+    const state = await this.publishClaimed(events, lockerId, source);
+    const followUp = await this.drainFollowUpRounds(draftId, lockerId, source, 1);
+    return followUp.state ?? state;
+  }
+
+  async publishCommandResult<TData>(
+    result: DraftCommandResult<TData>
+  ): Promise<CanonicalLiveDraftState | null> {
+    return this.flushDraft(result.draftId, 'command');
+  }
+
+  async flushPendingDraftEvents(draftId: string): Promise<CanonicalLiveDraftState | null> {
+    return this.flushDraft(draftId, 'draft');
   }
 
   async flushPendingDraftEventsBatch(limit = 50): Promise<number> {
-    const outboxEvents = await this.claimPendingDraftEventsBatch(limit);
+    const lockerId = this.newFlushLockerId();
+    const outboxEvents = await this.claimPendingDraftEventsBatch(limit, lockerId);
     if (outboxEvents.length === 0) {
       this.recordFlush('batch', 'empty', 0);
       return 0;
@@ -316,28 +390,36 @@ export class DraftRealtimePublisher {
     }
 
     const publishedIds: string[] = [];
+    const publishedDraftIds: string[] = [];
     let firstError: unknown = null;
-    for (const draftEvents of eventsByDraft.values()) {
+    for (const [draftId, draftEvents] of eventsByDraft) {
       try {
         await this.drainOutboxEvents(draftEvents);
         await this.publishSocialDraftActivity(draftEvents);
         publishedIds.push(...draftEvents.map((event) => event.id));
+        publishedDraftIds.push(draftId);
       } catch (error) {
         this.recordFlush('batch', 'failed', draftEvents.length);
         await this.markOutboxFailed(
           draftEvents.map((event) => event.id),
+          lockerId,
           error instanceof Error ? error.message : String(error)
         );
         firstError ??= error;
       }
     }
 
+    let publishedCount = publishedIds.length;
     if (publishedIds.length > 0) {
-      await this.markOutboxPublished(publishedIds);
+      await this.markOutboxPublished(publishedIds, lockerId);
       this.recordFlush('batch', 'success', publishedIds.length);
+      for (const draftId of publishedDraftIds) {
+        const followUp = await this.drainFollowUpRounds(draftId, lockerId, 'batch', 1);
+        publishedCount += followUp.published;
+      }
     }
     if (firstError) throw firstError;
-    return publishedIds.length;
+    return publishedCount;
   }
 
   async publishDraftState(draftId: string): Promise<CanonicalLiveDraftState | null> {

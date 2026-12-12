@@ -7,6 +7,7 @@ const {
   draftProjectionService,
   publishLeagueSystemMessage,
   incCounter,
+  logger,
 } = vi.hoisted(() => ({
   draftRepository: {
     transaction: vi.fn(),
@@ -31,6 +32,11 @@ const {
   },
   publishLeagueSystemMessage: vi.fn(),
   incCounter: vi.fn(),
+  logger: {
+    warn: vi.fn(),
+    info: vi.fn(),
+    error: vi.fn(),
+  },
 }));
 
 vi.mock('@/server/metrics', () => ({
@@ -42,13 +48,7 @@ vi.mock('@/server/metrics', () => ({
   incCounter,
 }));
 
-vi.mock('@/lib/logger', () => ({
-  logger: {
-    warn: vi.fn(),
-    info: vi.fn(),
-    error: vi.fn(),
-  },
-}));
+vi.mock('@/lib/logger', () => ({ logger }));
 
 vi.mock('@/server/draft/repository/DraftRepository', () => ({
   draftRepository,
@@ -137,12 +137,25 @@ function buildLiveState() {
   };
 }
 
+// Every mark reports the rows it updated; by default it owns all of them. A draft with nothing
+// pending is the default for the follow-up claim a flush makes after it publishes.
+function useRepositoryDefaults() {
+  draftRepository.transaction.mockImplementation((work) => work({}));
+  draftRepository.listPendingDraftEvents.mockResolvedValue([]);
+  draftRepository.markDraftEventsPublished.mockImplementation(
+    async (_tx, input: { eventIds: string[] }) => input.eventIds.length
+  );
+  draftRepository.markDraftEventsFailed.mockImplementation(
+    async (_tx, input: { eventIds: string[] }) => input.eventIds.length
+  );
+  draftClockCoordinator.ensureReady.mockResolvedValue({ receipt: null, repaired: false });
+  publishLeagueSystemMessage.mockResolvedValue({});
+}
+
 describe('DraftRealtimePublisher', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    draftRepository.transaction.mockImplementation((work) => work({}));
-    draftClockCoordinator.ensureReady.mockResolvedValue({ receipt: null, repaired: false });
-    publishLeagueSystemMessage.mockResolvedValue({});
+    useRepositoryDefaults();
   });
 
   it('publishes nothing when another flush already holds the draft events', async () => {
@@ -222,10 +235,13 @@ describe('DraftRealtimePublisher', () => {
       'draft-2',
       'draft:completed'
     );
-    expect(draftRepository.markDraftEventsPublished).toHaveBeenCalledWith({}, [
-      'event-1',
-      'event-2',
-    ]);
+    expect(draftRepository.markDraftEventsPublished).toHaveBeenCalledWith(
+      {},
+      {
+        eventIds: ['event-1', 'event-2'],
+        lockerId: expect.any(String),
+      }
+    );
     expect(draftRepository.markDraftEventsFailed).not.toHaveBeenCalled();
     expect(incCounter).toHaveBeenCalledWith('draft_outbox_flushes_total', 1, {
       source: 'batch',
@@ -269,8 +285,11 @@ describe('DraftRealtimePublisher', () => {
     expect(draftRepository.markDraftEventsPublished).not.toHaveBeenCalled();
     expect(draftRepository.markDraftEventsFailed).toHaveBeenCalledWith(
       {},
-      ['event-pick'],
-      'social write unavailable'
+      {
+        eventIds: ['event-pick'],
+        lockerId: expect.any(String),
+        errorMessage: 'social write unavailable',
+      }
     );
     expect(incCounter).toHaveBeenCalledWith('draft_outbox_flushes_total', 1, {
       source: 'batch',
@@ -348,7 +367,13 @@ describe('DraftRealtimePublisher', () => {
         stateRevision: 9,
       })
     );
-    expect(draftRepository.markDraftEventsPublished).toHaveBeenCalledWith({}, ['event-pause']);
+    expect(draftRepository.markDraftEventsPublished).toHaveBeenCalledWith(
+      {},
+      {
+        eventIds: ['event-pause'],
+        lockerId: expect.any(String),
+      }
+    );
   });
 
   it('leaves outbox work retryable when expiry reconciliation is temporarily unavailable', async () => {
@@ -385,8 +410,11 @@ describe('DraftRealtimePublisher', () => {
     expect(draftRepository.markDraftEventsPublished).not.toHaveBeenCalled();
     expect(draftRepository.markDraftEventsFailed).toHaveBeenCalledWith(
       {},
-      ['event-resume'],
-      'redis unavailable'
+      {
+        eventIds: ['event-resume'],
+        lockerId: expect.any(String),
+        errorMessage: 'redis unavailable',
+      }
     );
   });
 
@@ -411,9 +439,7 @@ describe('DraftRealtimePublisher', () => {
 describe('batch flush isolation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    draftRepository.transaction.mockImplementation((work) => work({}));
-    draftClockCoordinator.ensureReady.mockResolvedValue({ receipt: null, repaired: false });
-    publishLeagueSystemMessage.mockResolvedValue({});
+    useRepositoryDefaults();
   });
 
   it('still publishes other drafts when one draft event keeps failing', async () => {
@@ -446,9 +472,228 @@ describe('batch flush isolation', () => {
 
     expect(draftRepository.markDraftEventsFailed).toHaveBeenCalledWith(
       {},
-      ['event-bad'],
-      'bad envelope'
+      {
+        eventIds: ['event-bad'],
+        lockerId: expect.any(String),
+        errorMessage: 'bad envelope',
+      }
     );
-    expect(draftRepository.markDraftEventsPublished).toHaveBeenCalledWith({}, ['event-ok']);
+    expect(draftRepository.markDraftEventsPublished).toHaveBeenCalledWith(
+      {},
+      {
+        eventIds: ['event-ok'],
+        lockerId: expect.any(String),
+      }
+    );
+  });
+});
+
+// Unsequenced (legacy) rows keep these tests about claiming and marking, not v2 envelopes.
+function outboxEvent(id: string, draftId = 'draft-1') {
+  return {
+    id,
+    draftId,
+    leagueId: `league-${draftId}`,
+    event: 'draft:paused',
+    payload: null,
+    publishState: false,
+    sequence: null,
+    clockRevision: null,
+    attempts: 0,
+    lastError: null,
+    lockedAt: null,
+    lockedBy: null,
+    publishedAt: null,
+    createdAt: new Date('2026-06-05T00:00:00.000Z'),
+  } as any;
+}
+
+// Claims return exactly the requested ids, as the repository does for rows this flush locked.
+function claimReturnsRequested(events: ReturnType<typeof outboxEvent>[]) {
+  draftRepository.claimDraftEvents.mockImplementation(
+    async (_tx, input: { eventIds: string[] }) => input.eventIds.length
+  );
+  draftRepository.listClaimedDraftEvents.mockImplementation(
+    async (_tx, input: { eventIds: string[] }) =>
+      events.filter((event) => input.eventIds.includes(event.id))
+  );
+}
+
+describe('draft flushes drain until nothing is pending', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useRepositoryDefaults();
+  });
+
+  it('publishes an event written during the flush in that same flush', async () => {
+    const first = outboxEvent('event-1');
+    const second = outboxEvent('event-2');
+    claimReturnsRequested([first, second]);
+    draftRepository.listPendingDraftEvents
+      .mockResolvedValueOnce([first])
+      .mockResolvedValueOnce([second])
+      .mockResolvedValue([]);
+
+    await new DraftRealtimePublisher().flushPendingDraftEvents('draft-1');
+
+    expect(draftRealtimeDispatcher.publishDraftEvent).toHaveBeenCalledTimes(2);
+    expect(
+      draftRepository.markDraftEventsPublished.mock.calls.map(([, input]) => input.eventIds)
+    ).toEqual([['event-1'], ['event-2']]);
+    expect(draftRepository.listPendingDraftEvents).toHaveBeenCalledTimes(3);
+  });
+
+  it('drains a command result the same way', async () => {
+    const first = outboxEvent('event-1');
+    const repaired = { ...outboxEvent('event-2'), event: 'draft:clock-repaired' };
+    claimReturnsRequested([first, repaired]);
+    draftRepository.listPendingDraftEvents
+      .mockResolvedValueOnce([first])
+      .mockResolvedValueOnce([repaired])
+      .mockResolvedValue([]);
+
+    await new DraftRealtimePublisher().publishCommandResult({ draftId: 'draft-1' } as any);
+
+    expect(
+      draftRepository.markDraftEventsPublished.mock.calls.map(([, input]) => input.eventIds)
+    ).toEqual([['event-1'], ['event-2']]);
+  });
+
+  it('stops after a bounded number of rounds so one flush cannot spin forever', async () => {
+    let sequence = 0;
+    const created: ReturnType<typeof outboxEvent>[] = [];
+    draftRepository.listPendingDraftEvents.mockImplementation(async () => {
+      sequence += 1;
+      const event = outboxEvent(`event-${sequence}`);
+      created.push(event);
+      return [event];
+    });
+    claimReturnsRequested(created);
+
+    await new DraftRealtimePublisher().flushPendingDraftEvents('draft-1');
+
+    expect(draftRepository.claimDraftEvents).toHaveBeenCalledTimes(5);
+    expect(draftRepository.markDraftEventsPublished).toHaveBeenCalledTimes(5);
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('rounds'),
+      expect.objectContaining({ draftId: 'draft-1', rounds: 5 })
+    );
+  });
+
+  it('keeps a published command successful when a follow-up round fails', async () => {
+    const first = outboxEvent('event-1');
+    const second = outboxEvent('event-2');
+    claimReturnsRequested([first, second]);
+    draftRepository.listPendingDraftEvents
+      .mockResolvedValueOnce([first])
+      .mockResolvedValueOnce([second])
+      .mockResolvedValue([]);
+    draftRealtimeDispatcher.publishDraftEvent
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('redis down'));
+
+    await expect(
+      new DraftRealtimePublisher().publishCommandResult({ draftId: 'draft-1' } as any)
+    ).resolves.toBeNull();
+
+    expect(draftRepository.markDraftEventsPublished).toHaveBeenCalledTimes(1);
+    expect(draftRepository.markDraftEventsFailed).toHaveBeenCalledWith(
+      {},
+      {
+        eventIds: ['event-2'],
+        lockerId: expect.any(String),
+        errorMessage: 'redis down',
+      }
+    );
+  });
+
+  it('re-checks each draft a batch flush published', async () => {
+    const first = outboxEvent('event-1');
+    const second = outboxEvent('event-2');
+    draftRepository.listPendingDraftEventsBatch.mockResolvedValue([first]);
+    claimReturnsRequested([first, second]);
+    draftRepository.listPendingDraftEvents.mockResolvedValueOnce([second]).mockResolvedValue([]);
+
+    await expect(new DraftRealtimePublisher().flushPendingDraftEventsBatch(50)).resolves.toBe(2);
+
+    expect(draftRepository.listPendingDraftEvents).toHaveBeenCalledWith({}, 'draft-1');
+    expect(
+      draftRepository.markDraftEventsPublished.mock.calls.map(([, input]) => input.eventIds)
+    ).toEqual([['event-1'], ['event-2']]);
+  });
+});
+
+describe('outbox claims are fenced per flush', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useRepositoryDefaults();
+  });
+
+  it('gives every flush its own locker id, even in one process', async () => {
+    const first = outboxEvent('event-1');
+    const second = outboxEvent('event-2');
+    claimReturnsRequested([first, second]);
+    draftRepository.listPendingDraftEvents
+      .mockResolvedValueOnce([first])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([second])
+      .mockResolvedValue([]);
+    const publisher = new DraftRealtimePublisher();
+
+    await publisher.flushPendingDraftEvents('draft-1');
+    await publisher.flushPendingDraftEvents('draft-1');
+
+    const claimLockers = draftRepository.claimDraftEvents.mock.calls.map(
+      ([, input]) => input.lockerId
+    );
+    expect(claimLockers).toHaveLength(2);
+    expect(claimLockers[0]).not.toBe(claimLockers[1]);
+    expect(claimLockers[0].split(':')[0]).toBe(claimLockers[1].split(':')[0]);
+    expect(
+      draftRepository.listClaimedDraftEvents.mock.calls.map(([, input]) => input.lockerId)
+    ).toEqual(claimLockers);
+    expect(
+      draftRepository.markDraftEventsPublished.mock.calls.map(([, input]) => input.lockerId)
+    ).toEqual(claimLockers);
+  });
+
+  it('warns when another flush took over rows before this one marked them', async () => {
+    const first = outboxEvent('event-1');
+    claimReturnsRequested([first]);
+    draftRepository.listPendingDraftEvents.mockResolvedValueOnce([first]).mockResolvedValue([]);
+    draftRepository.markDraftEventsPublished.mockResolvedValueOnce(0);
+
+    await new DraftRealtimePublisher().flushPendingDraftEvents('draft-1');
+
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('another flush'),
+      expect.objectContaining({ claimed: 1, updated: 0, outcome: 'published' })
+    );
+  });
+
+  it('fences a failure mark the same way', async () => {
+    const first = outboxEvent('event-1');
+    claimReturnsRequested([first]);
+    draftRepository.listPendingDraftEvents.mockResolvedValueOnce([first]).mockResolvedValue([]);
+    draftRealtimeDispatcher.publishDraftEvent.mockRejectedValueOnce(new Error('redis down'));
+    draftRepository.markDraftEventsFailed.mockResolvedValueOnce(0);
+
+    await expect(new DraftRealtimePublisher().flushPendingDraftEvents('draft-1')).rejects.toThrow(
+      'redis down'
+    );
+
+    const [, claim] = draftRepository.claimDraftEvents.mock.calls[0];
+    expect(draftRepository.markDraftEventsFailed).toHaveBeenCalledWith(
+      {},
+      {
+        eventIds: ['event-1'],
+        lockerId: claim.lockerId,
+        errorMessage: 'redis down',
+      }
+    );
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('another flush'),
+      expect.objectContaining({ claimed: 1, updated: 0, outcome: 'failed' })
+    );
   });
 });
