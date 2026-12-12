@@ -504,6 +504,7 @@ model DraftWatchlist {
   player Player       @relation(fields: [playerId], references: [id], onDelete: Cascade)
 
   @@unique([draftId, memberId, playerId])
+  @@index([draftId, memberId, priority])
   @@index([playerId])
 }
 
@@ -522,6 +523,7 @@ model PreDraftQueue {
   player Player       @relation(fields: [playerId], references: [id], onDelete: Cascade)
 
   @@unique([draftId, memberId, playerId])
+  @@index([draftId, memberId, rank])
   @@index([draftId, playerId])
   @@index([rank])
 }
@@ -771,6 +773,7 @@ model Pick {
 
   @@unique([draftId, playerId])
   @@unique([draftId, overall])
+  @@index([draftId, madeAt])
   @@index([memberId])
   @@index([playerId])
   @@index([overall])

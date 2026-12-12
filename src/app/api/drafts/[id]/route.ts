@@ -45,8 +45,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       return commonErrors.unauthorized();
     }
 
-    await draftAuthorizedReadService.authorizeMember(id, authenticatedUserId);
-
     // Parse query params (lean meta only cares about updatedSince)
     const url = new URL(request.url);
     const queryObj = Object.fromEntries(url.searchParams.entries());

@@ -29,6 +29,7 @@ const TRANSACTION_RETRY_BASE_DELAY_MS = 25;
 export type DraftTransactionOptions = {
   timeout?: number;
   retryPolicy?: 'default' | 'idempotent';
+  isolationLevel?: PrismaNS.TransactionIsolationLevel;
 };
 
 function isRetryableTransactionFailure(
@@ -195,16 +196,27 @@ function toPickSnapshot(pick: {
 }
 
 export class DraftRepository {
+  /** Executes a read-only repository callback directly against Prisma without opening a transaction. */
+  async read<T>(work: (client: TxClient) => Promise<T>): Promise<T> {
+    return work(prisma);
+  }
+
   async transaction<T>(
     work: (tx: TxClient) => Promise<T>,
     timeoutOrOptions: number | DraftTransactionOptions = 20000
   ): Promise<T> {
     const options =
       typeof timeoutOrOptions === 'number'
-        ? { timeout: timeoutOrOptions, retryPolicy: 'default' as const }
+        ? {
+            timeout: timeoutOrOptions,
+            retryPolicy: 'default' as const,
+            isolationLevel: PrismaNS.TransactionIsolationLevel.Serializable,
+          }
         : {
             timeout: timeoutOrOptions.timeout ?? 20000,
             retryPolicy: timeoutOrOptions.retryPolicy ?? ('default' as const),
+            isolationLevel:
+              timeoutOrOptions.isolationLevel ?? PrismaNS.TransactionIsolationLevel.Serializable,
           };
 
     for (let attempt = 1; attempt <= MAX_TRANSACTION_ATTEMPTS; attempt += 1) {
@@ -217,7 +229,7 @@ export class DraftRepository {
           },
           {
             timeout: options.timeout,
-            isolationLevel: PrismaNS.TransactionIsolationLevel.Serializable,
+            isolationLevel: options.isolationLevel,
           }
         );
       } catch (error) {
@@ -773,9 +785,14 @@ export class DraftRepository {
     });
   }
 
-  async releaseStaleDraftEventClaims(tx: TxClient, staleBefore: Date): Promise<void> {
+  async releaseStaleDraftEventClaims(
+    tx: TxClient,
+    staleBefore: Date,
+    draftId?: string
+  ): Promise<void> {
     await tx.draftEvent.updateMany({
       where: {
+        ...(draftId ? { draftId } : {}),
         publishedAt: null,
         lockedAt: { not: null, lt: staleBefore },
       },

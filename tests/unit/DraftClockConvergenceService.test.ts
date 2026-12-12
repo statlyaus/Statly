@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { draftRepository, incCounter } = vi.hoisted(() => ({
   draftRepository: {
+    read: vi.fn(),
     transaction: vi.fn(),
     getLiveDraftPickExpirySchedule: vi.fn(),
     transitionDraftClock: vi.fn(),
@@ -43,6 +44,7 @@ const baseSchedule = {
 describe('DraftClockConvergenceService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    draftRepository.read.mockImplementation((work) => work(tx));
     draftRepository.transaction.mockImplementation((work) => work(tx));
   });
 
@@ -170,7 +172,8 @@ describe('DraftClockConvergenceService', () => {
       schedule: winner,
       repaired: false,
     });
-    expect(draftRepository.transaction).toHaveBeenCalledTimes(3);
+    expect(draftRepository.transaction).toHaveBeenCalledTimes(1);
+    expect(draftRepository.read).toHaveBeenCalledTimes(2);
     expect(incCounter).toHaveBeenCalledWith('draft_clock_convergence_total', 1, {
       outcome: 'concurrent',
     });
