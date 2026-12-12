@@ -51,7 +51,10 @@ describe('dashboard production recovery route contract', () => {
     expect(publicLayout).not.toContain('Draft & Trade Hub');
     expect(publicNavigation).not.toContain('Draft & Trade Hub');
 
-    const navigation = readRepoFile('src/components/navigation/MainNavigation.tsx');
+    const navigation =
+      readRepoFile('src/components/navigation/MainNavigation.tsx') +
+      '\n' +
+      readRepoFile('src/components/navigation/navigationConfig.tsx');
     expect(navigation).not.toContain("href: '/tradecentre'");
     expect(navigation).not.toContain('/tradecentre');
     expect(navigation).toContain("name: 'Waivers & Trades'");
@@ -61,7 +64,10 @@ describe('dashboard production recovery route contract', () => {
   });
 
   it('removes old internal/demo nav labels from production navigation', () => {
-    const navigation = readRepoFile('src/components/navigation/MainNavigation.tsx');
+    const navigation =
+      readRepoFile('src/components/navigation/MainNavigation.tsx') +
+      '\n' +
+      readRepoFile('src/components/navigation/navigationConfig.tsx');
     expect(navigation).not.toContain('LM Tools');
     expect(navigation).not.toContain('Live Test');
     expect(navigation).not.toContain('Migration Demo');
@@ -71,8 +77,14 @@ describe('dashboard production recovery route contract', () => {
 
   it('consolidates the league directory into the dashboard route', () => {
     const leaguesPage = readRepoFile('src/app/(app)/leagues/page.tsx');
-    const dashboard = readRepoFile('src/components/ModularDashboard.tsx');
-    const navigation = readRepoFile('src/components/navigation/MainNavigation.tsx');
+    const dashboard =
+      readRepoFile('src/components/ModularDashboard.tsx') +
+      '\n' +
+      readRepoFile('src/components/dashboard/DashboardCards.tsx');
+    const navigation =
+      readRepoFile('src/components/navigation/MainNavigation.tsx') +
+      '\n' +
+      readRepoFile('src/components/navigation/navigationConfig.tsx');
     const nextConfig = readRepoFile('next.config.mjs');
 
     expect(leaguesPage).toContain("import { redirect } from 'next/navigation'");
