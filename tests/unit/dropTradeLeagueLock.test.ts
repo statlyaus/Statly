@@ -12,12 +12,14 @@ describe('drops and trades wait for the League row with a bounded wait (#1343)',
     expect(route).not.toMatch(/\blockLeagueRow\(/u);
   });
 
-  it('trade commands use the interactive bound and the trade cron the scheduled one', () => {
+  it('trade commands use the interactive bound and the trade cron its own short one', () => {
     const service = read('src/server/leagues/trades/tradeService.ts');
     expect(service).toContain(
       'lockLeagueRowOrBusy(tx, access.leagueId, INTERACTIVE_LEAGUE_LOCK.waitMs)'
     );
-    expect(service.match(/SCHEDULED_LEAGUE_LOCK\.waitMs/gu)).toHaveLength(2);
+    // The five-minute sweep waits briefly and leaves a busy league for its next run.
+    expect(service.match(/TRADE_SWEEP_LOCK_WAIT_MS\)/gu)).toHaveLength(2);
+    expect(service.match(/SCHEDULED_LEAGUE_LOCK\.transaction/gu)).toHaveLength(2);
     expect(service).toContain("new TradeServiceError('LEAGUE_BUSY', error.message, 503)");
     expect(service).not.toMatch(/\blockLeagueRow\(/u);
   });
