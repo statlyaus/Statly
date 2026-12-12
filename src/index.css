@@ -180,6 +180,7 @@
   --field-placeholder: var(--brand-secondary-text);
   --ring: var(--brand-bar); /* Focus is cobalt on light grounds */
   --app-shell-max-width: 2100px;
+  --draft-room-bar: 3.75rem; /* The draft room's own bar: a 44px button plus 6px above and below */
 }
 
 /* Grounds (docs/product/style-guide.md, "Grounds"). A ground sets the roles components read, so a
@@ -277,6 +278,10 @@
 }
 
 @layer base {
+  /* Sticky bars set scroll padding, so focus never lands behind the draft room bar. */
+  html:has([data-draft-room-bar]) {
+    scroll-padding-top: calc(var(--draft-room-bar) + 1rem);
+  }
   * {
     /* Raw roles, not the --color-* aliases, so a ground's redefinition reaches bare borders and
        outlines inside it. */
