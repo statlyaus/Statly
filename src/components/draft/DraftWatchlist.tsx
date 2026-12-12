@@ -5,9 +5,9 @@ import { Bookmark, Search } from 'lucide-react';
 import type { DraftPlayer } from '@/types/draft';
 import { cn } from '@/lib/utils';
 
-import { useDraftWatchlist } from './draft/useDraftWatchlist';
-import type { WatchlistItem } from './draft/watchlistModel';
-import { WatchlistPlayerRow } from './draft/WatchlistPlayerRow';
+import { useDraftWatchlist } from './useDraftWatchlist';
+import type { WatchlistItem } from './watchlistModel';
+import { WatchlistPlayerRow } from './WatchlistPlayerRow';
 
 interface WatchlistProps {
   players: DraftPlayer[];

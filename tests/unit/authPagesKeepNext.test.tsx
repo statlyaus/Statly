@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/components/AuthForm', () => ({ default: () => <div>auth form</div> }));
+vi.mock('@/components/auth/AuthForm', () => ({ default: () => <div>auth form</div> }));
 vi.mock('next/image', () => ({
   default: ({ alt }: { alt: string }) => <span role="img" aria-label={alt} />,
 }));

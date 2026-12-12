@@ -7,7 +7,7 @@ import { CalendarPlus, CheckCircle2, ChevronLeft, KeyRound, UserPlus } from 'luc
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { Spinner } from '@/components/ui/Spinner';
 
-import { useAuth } from '@/AuthContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { fetchApi } from '@/lib/api';
 import { LEAGUE_CONSTRAINTS } from '@/types/leagues';
 

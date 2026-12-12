@@ -20,7 +20,7 @@ strings.
   palette. NEVER hand-roll the cobalt or sun hex values or read a `--brand-*` primitive in a
   component; use the semantic roles (`bg-primary`, `text-secondary-foreground`).
 - MUST use `buttonStyles`, `badgeStyles` and `fieldStyles` from `src/components/ui/controlStyles.ts`.
-  NEVER a bare styled `<button>`, `src/components/Button.tsx` or `ui/Badge.tsx` in new code.
+  NEVER a bare styled `<button>`, `src/components/ui/Button.tsx` or `ui/Badge.tsx` in new code.
 - MUST use the three brand typefaces in their roles: Geist for display and UI, Saira for reading,
   Caveat for hand notes (`font-display`, `font-sans`, `font-hand`). NEVER load
   another font outside the story collage exception. NEVER set text below 11px.

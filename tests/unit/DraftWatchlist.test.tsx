@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import DraftWatchlist from '@/components/DraftWatchlist';
+import DraftWatchlist from '@/components/draft/DraftWatchlist';
 import type { DraftPlayer } from '@/types/draft';
 
 function player(

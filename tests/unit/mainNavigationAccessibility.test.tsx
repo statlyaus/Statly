@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   user: null as { uid: string; email: string; displayName: null } | null,
 }));
 
-vi.mock('@/AuthContext', () => ({
+vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ user: mocks.user, logout: vi.fn(), loading: false }),
 }));
 

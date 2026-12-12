@@ -1,6 +1,6 @@
 'use client';
 
-import { useAuth } from '@/AuthContext';
+import { useAuth } from '@/contexts/AuthContext';
 import DashboardLoading from '@/components/DashboardLoading';
 import UserDashboard from '@/components/UserDashboard';
 import AppLayout from '@/components/navigation/AppLayout';

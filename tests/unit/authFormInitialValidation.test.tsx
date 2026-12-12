@@ -3,15 +3,15 @@ import type { User } from 'firebase/auth';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import AuthForm from '@/components/AuthForm';
-import { useAuth } from '@/AuthContext';
+import AuthForm from '@/components/auth/AuthForm';
+import { useAuth } from '@/contexts/AuthContext';
 
 const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
   showNotification: vi.fn(),
 }));
 
-vi.mock('@/AuthContext', () => ({
+vi.mock('@/contexts/AuthContext', () => ({
   useAuth: vi.fn(),
 }));
 

@@ -24,7 +24,7 @@ describe('draft room runtime source of truth', () => {
 
     expect(roomSource).toContain("import PlayerGrid from './PlayerGrid'");
     expect(roomSource).toMatch(/import DraftLeftRail\b[\s\S]+from '\.\/DraftLeftRail';/);
-    expect(roomSource).toContain("import PickFeed from '@/components/PickFeed'");
+    expect(roomSource).toContain("import PickFeed from '@/components/draft/PickFeed'");
     expect(roomSource).toContain('<PlayerGrid');
     expect(roomSource).toContain('<DraftLeftRail');
     expect(roomSource).toContain('<PickFeed');

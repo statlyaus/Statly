@@ -18,7 +18,7 @@ describe('dashboard production recovery route contract', () => {
 
     const dashboardPage = readRepoFile('src/app/dashboard/page.tsx');
     expect(dashboardPage).toContain("import DashboardClient from './DashboardClient'");
-    expect(dashboardPage).toContain("import { AuthProvider } from '@/AuthContext'");
+    expect(dashboardPage).toContain("import { AuthProvider } from '@/contexts/AuthContext'");
     expect(dashboardPage).toMatch(/<DashboardClient[\s/]/);
 
     const appLayout = readRepoFile('src/components/navigation/AppLayout.tsx');

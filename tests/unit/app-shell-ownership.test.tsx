@@ -17,7 +17,7 @@ vi.mock('@/components/navigation/MainNavigation', () => ({
   default: () => <header role="banner">Primary navigation</header>,
 }));
 
-vi.mock('@/AuthContext', () => ({
+vi.mock('@/contexts/AuthContext', () => ({
   AuthProvider: ({ children }: { children: ReactNode }) => (
     <div data-testid="auth-provider">{children}</div>
   ),

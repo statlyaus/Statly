@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 
-import { AuthProvider } from '@/AuthContext';
+import { AuthProvider } from '@/contexts/AuthContext';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { canUseBasketball } from '@/server/basketball/basketballAccess';
 import DashboardClient from './DashboardClient';

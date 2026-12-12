@@ -5,9 +5,9 @@ import { useMemo, useCallback, useState, useDeferredValue, useEffect } from 'rea
 import Link from 'next/link';
 import { MessagesSquare } from 'lucide-react';
 
-import DraftWatchlist from '@/components/DraftWatchlist';
-import LivePickHeader from '@/components/LivePickHeader';
-import PickFeed from '@/components/PickFeed';
+import DraftWatchlist from '@/components/draft/DraftWatchlist';
+import LivePickHeader from '@/components/draft/LivePickHeader';
+import PickFeed from '@/components/draft/PickFeed';
 import { useLeagueSocialWidget } from '@/components/league/social/LeagueSocialWidgetProvider';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import DraftErrorBoundary from '@/components/ui/ErrorBoundary';

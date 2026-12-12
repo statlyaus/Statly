@@ -2,7 +2,7 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, vi } from 'vitest';
 
-import LivePickHeader from '../LivePickHeader';
+import LivePickHeader from '../draft/LivePickHeader';
 
 const draftData = {
   id: 'draft-1',

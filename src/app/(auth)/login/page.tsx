@@ -1,5 +1,5 @@
-import AuthForm from '@/components/AuthForm';
-import Button from '@/components/Button';
+import AuthForm from '@/components/auth/AuthForm';
+import Button from '@/components/ui/Button';
 import LegalLinks from '@/components/LegalLinks';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import { toSafeRedirect, withSafeNext } from '@/lib/safeRedirect';

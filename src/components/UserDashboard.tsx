@@ -1,4 +1,4 @@
-import type { AuthUser } from '@/AuthContext';
+import type { AuthUser } from '@/contexts/AuthContext';
 import ModularDashboard from './ModularDashboard';
 
 interface UserDashboardProps {

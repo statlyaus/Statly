@@ -2,7 +2,7 @@
 
 import { Suspense, type ReactNode } from 'react';
 
-import { useAuth } from '@/AuthContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { SocketProvider } from '@/providers/SocketProvider';
 
 import LeagueSocialWidget from './LeagueSocialWidget';
