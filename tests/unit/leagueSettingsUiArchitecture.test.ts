@@ -4,17 +4,41 @@ import { describe, expect, it } from 'vitest';
 
 describe('league settings UI architecture', () => {
   const leagueTabsSource = () =>
-    readFileSync(join(process.cwd(), 'src/components/league/LeagueTabs.tsx'), 'utf8');
+    [
+      'LeagueTabs.tsx',
+      'leagueTabPanels.tsx',
+      'leagueTabModel.ts',
+      'LeagueTabNav.tsx',
+      'LeagueDraftTab.tsx',
+      'useLeagueTabs.ts',
+    ]
+      .map((name) => readFileSync(join(process.cwd(), 'src/components/league', name), 'utf8'))
+      .join('\n');
   const leagueSettingsSource = () =>
-    readFileSync(
-      join(process.cwd(), 'src/components/league/settings/LeagueSettingsPanel.tsx'),
-      'utf8'
-    );
+    [
+      'LeagueSettingsPanel.tsx',
+      'useLeagueSettings.ts',
+      'LeagueBasicsSection.tsx',
+      'LeagueDraftSettingsSection.tsx',
+      'LeagueRosterSettingsSection.tsx',
+      'LeagueAutoPickWaiverSection.tsx',
+    ]
+      .map((name) =>
+        readFileSync(join(process.cwd(), 'src/components/league/settings', name), 'utf8')
+      )
+      .join('\n');
   const teamSettingsSource = () =>
-    readFileSync(
-      join(process.cwd(), 'src/components/league/settings/TeamSettingsPanel.tsx'),
-      'utf8'
-    );
+    [
+      'TeamSettingsPanel.tsx',
+      'useTeamSettings.ts',
+      'teamSettingsModel.ts',
+      'TeamDetailsSection.tsx',
+      'TeamIdentitySection.tsx',
+    ]
+      .map((name) =>
+        readFileSync(join(process.cwd(), 'src/components/league/settings', name), 'utf8')
+      )
+      .join('\n');
   const panelUtilsSource = () =>
     readFileSync(join(process.cwd(), 'src/components/league/leagueTabPanelUtils.ts'), 'utf8');
 
@@ -56,10 +80,11 @@ describe('league settings UI architecture', () => {
       join(process.cwd(), 'src/components/league/settings/ScoringSettingsPanel.tsx'),
       'utf8'
     );
-    const competitionSettingsSource = readFileSync(
-      join(process.cwd(), 'src/components/league/settings/CompetitionSettingsPanel.tsx'),
-      'utf8'
-    );
+    const competitionSettingsSource = ['CompetitionSettingsPanel.tsx', 'CompetitionRulesForm.tsx']
+      .map((name) =>
+        readFileSync(join(process.cwd(), 'src/components/league/settings', name), 'utf8')
+      )
+      .join('\n');
 
     expect(utilsSource).toContain('REAL_DATA_NINE_CATEGORY_PRESET');
     expect(settingsSource).toContain('<ScoringSettingsPanel');

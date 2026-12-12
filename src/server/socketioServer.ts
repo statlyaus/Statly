@@ -423,16 +423,6 @@ io.on('connection', (socket) => {
     activeConnections: io.engine.clientsCount,
   });
 
-  // Test handler for debugging
-  socket.on('test', (data) => {
-    logger.debug('📨 Test message received', { socketId: socket.id, data });
-    socket.emit('test-response', {
-      message: 'Hello from enhanced Socket.IO server!',
-      timestamp: new Date().toISOString(),
-      serverVersion: process.env.npm_package_version || '1.0.0',
-    });
-  });
-
   const removeDraftSubscription = async (draftId: string): Promise<number> => {
     const results = await Promise.allSettled([
       socket.leave(legacyDraftRoom(draftId)),

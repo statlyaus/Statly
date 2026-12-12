@@ -2,135 +2,31 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import { ArrowDown } from 'lucide-react';
-
-import {
-  ClubResultStrip,
-  type ClubStripCount,
-  type ClubStripGame,
-} from '@/components/league/noLosers/ClubResultStrip';
+import { ClubResultStrip } from '@/components/league/noLosers/ClubResultStrip';
 import { NoLosersResultBadge } from '@/components/league/noLosers/NoLosersResultBadge';
-import type { NoLosersPlayerResult } from '@/components/league/noLosers/noLosersDisplay';
 import { CategoryPreviewScore } from '@/components/scores/CategoryPreviewScore';
 import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
-import {
-  MatchupScoreLine,
-  ResultChip,
-  type CategoryResult,
-} from '@/components/scores/MatchupScore';
 import {
   BloodsuckerMatchupWarning,
   shouldWarnOfBloodsucker,
 } from '@/components/league/bloodsucker/BloodsuckerMatchupWarning';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
-import { formatLeagueTime } from '@/lib/leagueTime';
 import { cn } from '@/lib/utils';
 import { formatCategoryValue } from '@/types/fantasyCategories';
 
-interface LeagueMatchupsPanelProps {
-  leagueId: string;
-  currentUserId?: string;
-  /** The league's scoring category keys, used to preview a matchup before fixtures exist. */
-  categories?: readonly string[];
-  /** Lets someone who can manage the league jump to where fixtures are set up. */
-  onOpenSettings?: () => void;
-  /** The league's IANA timezone; start times are shown in it. */
-  timeZone?: string;
-  /** Bloodsucker leagues: who the Bloodsucker is and which team is the viewer's (US-8 AC2). */
-  bloodsucker?: { memberId: string; teamName: string } | null;
-  viewerMemberId?: string | null;
-}
+import {
+  BoxScoreSlot,
+  CategoryTotalsGrid,
+  MatchupHeadToHeadCard,
+  PlayerCategoryCell,
+} from './MatchupDetailCards';
+import {
+  type LeagueMatchupsPanelProps,
+  type MatchupModel,
+  type MatchupReadModel,
+} from './matchupTypes';
 
-interface MatchupModel {
-  id?: string;
-  round?: number;
-  status?: 'SCHEDULED' | 'LIVE' | 'FINAL';
-  /** Totals come from live stats and can still change until the round is final. */
-  provisional?: boolean;
-  startsAt?: string | null;
-  finalizedAt?: string | null;
-  homeMember?: MatchupTeamSummary | null;
-  awayMember?: MatchupTeamSummary | null;
-  byeMember?: { id?: string; teamName?: string; teamLogoUrl?: string | null } | null;
-  homeCategoryWins?: number;
-  awayCategoryWins?: number;
-  drawnCategories?: number;
-  categoryRows?: MatchupCategoryRow[];
-  /** No Losers: why the round cannot be final yet ("Waiting on the result of ..."). */
-  waitingOnResults?: string[];
-  /** No Losers: each side's counted players per club, for the club-result strip. */
-  noLosersClubCounts?: ClubStripCount[];
-}
-
-interface MatchupTeamSummary {
-  id?: string;
-  teamName?: string;
-  teamLogoUrl?: string | null;
-  categoryWins?: number;
-  categoryLosses?: number;
-  categoryDraws?: number;
-  pointsFor?: number;
-  pointsAgainst?: number;
-  matchupWin?: boolean;
-  matchupLoss?: boolean;
-  matchupDraw?: boolean;
-  players?: MatchupPlayerContribution[];
-}
-
-interface MatchupCategoryRow {
-  category: string;
-  label: string;
-  shortLabel: string;
-  /** Null when the side has no value, such as DE% for a team with no disposals. */
-  homeValue: number | null;
-  awayValue: number | null;
-  direction: 'HIGH_WINS' | 'LOW_WINS';
-  winner: 'home' | 'away' | 'draw';
-}
-
-interface MatchupPlayerContribution {
-  playerId: string;
-  name: string;
-  position: string;
-  slot: string;
-  slotIndex: number;
-  total: number;
-  hasStats?: boolean;
-  /** No Losers: the club result's multiplier, or a result not stored yet. */
-  noLosers?: NoLosersPlayerResult;
-  categories: Array<{
-    category: string;
-    shortLabel: string;
-    /** Null when the provider did not report this stat. */
-    value: number | null;
-    /** No Losers: the raw value, sent only when the club result halved or zeroed it. */
-    rawValue?: number;
-  }>;
-}
-
-interface MatchupReadModel {
-  round: number;
-  scoringMode?: 'H2H_EACH_CATEGORY' | 'H2H_MOST_CATEGORIES';
-  fixtureGenerationMode?: 'AUTOMATIC' | 'MANUAL';
-  availableRounds?: number[];
-  matchups: MatchupModel[];
-  /** No Losers leagues: the round's AFL games and stored results. */
-  noLosersRound?: { games: ClubStripGame[] };
-  roundContext?: { phase?: 'REGULAR' | 'FINALS'; status?: string } | null;
-  permissions?: { canManage?: boolean };
-}
-
-/** How often Live Scoring refetches while a matchup is live and the tab is visible. */
 export const LIVE_SCORING_REFRESH_MS = 60_000;
-
-const BOX_SCORE_SLOT_LABELS: Record<string, string> = { INTERCHANGE: 'INT' };
-
-function formatDateTime(value: string | null | undefined, timeZone?: string): string | null {
-  if (!value) return null;
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return null;
-  return formatLeagueTime(date, timeZone);
-}
 
 export function LeagueMatchupsPanel({
   leagueId,
@@ -315,207 +211,6 @@ export function LeagueMatchupsPanel({
   );
 }
 
-function matchupStatusLabel(matchup: MatchupModel, timeZone?: string): string {
-  if (matchup.status === 'LIVE') return matchup.provisional ? 'Live · provisional' : 'Live';
-  if (matchup.status === 'FINAL') return 'Final';
-  const startsAt = formatDateTime(matchup.startsAt, timeZone);
-  return startsAt ? `Starts ${startsAt}` : 'Not started';
-}
-
-function matchupResultLine(matchup: MatchupModel): string {
-  const home = matchup.homeCategoryWins ?? 0;
-  const away = matchup.awayCategoryWins ?? 0;
-  const homeName = matchup.homeMember?.teamName ?? 'Home';
-  const awayName = matchup.awayMember?.teamName ?? 'Away';
-  const drawn = matchup.drawnCategories ? `, ${matchup.drawnCategories} drawn` : '';
-  if (matchup.status === 'SCHEDULED' || !matchup.status) return 'Not started';
-  if (home === away) {
-    return matchup.status === 'FINAL'
-      ? `Drawn ${home}–${away}${drawn}`
-      : `Level ${home}–${away}${drawn}`;
-  }
-  const leader = home > away ? homeName : awayName;
-  const margin = Math.abs(home - away);
-  return matchup.status === 'FINAL'
-    ? `${leader} won ${Math.max(home, away)}–${Math.min(home, away)}${drawn}`
-    : `${leader} lead by ${margin} ${margin === 1 ? 'category' : 'categories'}${drawn}`;
-}
-
-/** Same score line as the league overview: teams either side, categories won, one result line. */
-function MatchupHeadToHeadCard({
-  matchup,
-  timeZone,
-}: {
-  matchup: MatchupModel;
-  timeZone?: string;
-}) {
-  return (
-    <div className="border-b border-border pb-4">
-      <p className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
-        {matchup.status === 'LIVE' ? (
-          <span aria-hidden="true" className="size-2 rounded-full bg-status-live" />
-        ) : null}
-        <span
-          className={matchup.status === 'LIVE' ? 'font-bold text-status-live' : 'font-semibold'}
-        >
-          {matchupStatusLabel(matchup, timeZone)}
-        </span>
-      </p>
-      {matchup.waitingOnResults?.map((line) => (
-        <p key={line} className="mb-2 text-xs text-muted-foreground">
-          {line}
-        </p>
-      ))}
-      <MatchupScoreLine
-        you={{
-          teamName: matchup.homeMember?.teamName ?? 'Home',
-          logoUrl: matchup.homeMember?.teamLogoUrl ?? null,
-        }}
-        opponent={{
-          teamName: matchup.awayMember?.teamName ?? 'Away',
-          logoUrl: matchup.awayMember?.teamLogoUrl ?? null,
-        }}
-        yourWins={matchup.homeCategoryWins ?? 0}
-        opponentWins={matchup.awayCategoryWins ?? 0}
-        resultLine={matchupResultLine(matchup)}
-      />
-    </div>
-  );
-}
-
-function CategoryTotalsGrid({ matchup }: { matchup: MatchupModel }) {
-  const categoryRows = matchup.categoryRows ?? [];
-  const hasStarted = matchup.status === 'LIVE' || matchup.status === 'FINAL';
-
-  return (
-    // The table scrolls sideways on narrow screens, so the region takes focus for keyboard scrolling.
-    <div
-      role="region"
-      aria-label="Match-up totals by scoring category"
-      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- A wide table needs a keyboard-scroll target.
-      tabIndex={0}
-      className={cn(
-        tableStyles.frame,
-        'relative overflow-x-auto focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-dashed focus-visible:outline-ring'
-      )}
-    >
-      <table className={cn(tableStyles.table, 'min-w-full table-fixed')}>
-        <caption className="sr-only">Match-up totals by scoring category.</caption>
-        <thead>
-          <tr className={tableStyles.headRow}>
-            <th scope="col" className={cn(tableStyles.th, 'w-64 px-3 py-2')}>
-              Team
-            </th>
-            {categoryRows.map((row) => (
-              <th
-                key={row.category}
-                scope="col"
-                className={cn(tableStyles.th, 'px-3 py-2 text-center')}
-              >
-                <abbr
-                  title={row.direction === 'LOW_WINS' ? `${row.label} (lower wins)` : row.label}
-                  className="no-underline"
-                >
-                  {row.shortLabel}
-                </abbr>
-                {row.direction === 'LOW_WINS' ? (
-                  <span className="ml-0.5 inline-flex align-middle">
-                    <ArrowDown aria-hidden="true" className="size-3" />
-                    <span className="sr-only"> lower wins</span>
-                  </span>
-                ) : null}
-              </th>
-            ))}
-            <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'w-20 px-3 py-2')}>
-              Score
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <CategoryTotalsRow
-            team={matchup.homeMember}
-            side="home"
-            categoryRows={categoryRows}
-            score={matchup.homeCategoryWins ?? 0}
-            started={hasStarted}
-          />
-          <CategoryTotalsRow
-            team={matchup.awayMember}
-            side="away"
-            categoryRows={categoryRows}
-            score={matchup.awayCategoryWins ?? 0}
-            started={hasStarted}
-          />
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function CategoryTotalsRow({
-  team,
-  side,
-  categoryRows,
-  score,
-  started,
-}: {
-  team?: MatchupTeamSummary | null;
-  side: 'home' | 'away';
-  categoryRows: MatchupCategoryRow[];
-  score: number;
-  started: boolean;
-}) {
-  return (
-    <tr className={cn(tableStyles.row, 'bg-card')}>
-      <th
-        scope="row"
-        className={cn(tableStyles.td, 'px-3 text-left font-semibold text-foreground')}
-      >
-        {team?.teamName ?? (side === 'home' ? 'Home' : 'Away')}
-      </th>
-      {categoryRows.map((row) => {
-        const isWinner = row.winner === side;
-        const isDraw = row.winner === 'draw';
-        const result: CategoryResult = isWinner ? 'won' : isDraw ? 'drawn' : 'lost';
-        return (
-          <td
-            key={row.category}
-            className={cn(
-              tableStyles.td,
-              'px-3 text-center tabular-nums',
-              isWinner
-                ? 'bg-secondary font-semibold text-foreground'
-                : isDraw
-                  ? 'font-semibold text-foreground'
-                  : 'text-muted-foreground'
-            )}
-          >
-            <span className="inline-flex items-center justify-center gap-1.5">
-              {formatCategoryValue(side === 'home' ? row.homeValue : row.awayValue, row.category)}
-              {started ? (
-                <ResultChip
-                  result={result}
-                  srLabel={`${row.label} ${result}`}
-                  className="size-5 shrink-0"
-                />
-              ) : null}
-            </span>
-          </td>
-        );
-      })}
-      <td
-        className={cn(
-          tableStyles.td,
-          tableStyles.number,
-          'border-l border-border px-3 font-sans text-xl font-bold text-foreground'
-        )}
-      >
-        {score}
-      </td>
-    </tr>
-  );
-}
-
 function TeamBoxScores({ matchup }: { matchup: MatchupModel }) {
   const homePlayers = matchup.homeMember?.players ?? [];
   const awayPlayers = matchup.awayMember?.players ?? [];
@@ -660,66 +355,5 @@ function TeamBoxScoreTable({ matchup, side }: { matchup: MatchupModel; side: 'ho
         </table>
       </div>
     </div>
-  );
-}
-
-function BoxScoreSlot({ slot }: { slot: string }) {
-  const label = BOX_SCORE_SLOT_LABELS[slot] ?? slot;
-  const isInterchange = slot === 'INTERCHANGE';
-  return (
-    <span
-      className={`inline-flex h-6 w-11 items-center justify-center rounded-sm text-[11px] font-bold ${
-        isInterchange
-          ? 'border border-border text-foreground'
-          : 'bg-brand-bar text-brand-bar-foreground'
-      }`}
-    >
-      {label}
-    </span>
-  );
-}
-
-function PlayerCategoryCell({
-  player,
-  category,
-}: {
-  player?: MatchupPlayerContribution;
-  category: MatchupCategoryRow;
-}) {
-  const entry = player?.categories.find((row) => row.category === category.category);
-  const value = entry?.value;
-  const hasValue = value !== undefined && value !== null && player?.hasStats !== false;
-  const rawValue = hasValue ? entry?.rawValue : undefined;
-  const zeroed = player?.noLosers?.status === 'COUNTED' && player.noLosers.multiplier === 0;
-
-  return (
-    <td
-      className={cn(
-        tableStyles.td,
-        tableStyles.number,
-        'px-2 py-2',
-        hasValue ? 'font-medium text-foreground' : 'text-muted-foreground'
-      )}
-    >
-      {hasValue ? formatCategoryValue(value, category.category) : '–'}
-      {rawValue !== undefined ? (
-        // BR-40: the raw line stays visible; a zeroed value is struck through, a halved one is
-        // shown as "of" its raw value.
-        <span className="block text-[11px] font-normal text-muted-foreground">
-          <span aria-hidden="true">
-            {zeroed ? (
-              <s>{formatCategoryValue(rawValue, category.category)}</s>
-            ) : (
-              `of ${formatCategoryValue(rawValue, category.category)}`
-            )}
-          </span>
-          <span className="sr-only">
-            {zeroed
-              ? `, raw ${formatCategoryValue(rawValue, category.category)} not counted`
-              : ` counted of raw ${formatCategoryValue(rawValue, category.category)}`}
-          </span>
-        </span>
-      ) : null}
-    </td>
   );
 }

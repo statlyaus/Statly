@@ -9,9 +9,28 @@ function readRepoFile(path: string): string {
 
 describe('league matchups UI architecture', () => {
   it('adds service-backed league matchups, lineup, standings, and scoring settings surfaces', () => {
-    const leagueTabs = readRepoFile('src/components/league/LeagueTabs.tsx');
-    const matchupsPanel = readRepoFile('src/components/league/matchups/LeagueMatchupsPanel.tsx');
-    const lineupPanel = readRepoFile('src/components/league/myteam/LeagueMyTeamPanel.tsx');
+    const leagueTabs = [
+      'LeagueTabs.tsx',
+      'leagueTabPanels.tsx',
+      'leagueTabModel.ts',
+      'LeagueTabNav.tsx',
+      'LeagueDraftTab.tsx',
+      'useLeagueTabs.ts',
+    ]
+      .map((name) => readRepoFile(`src/components/league/${name}`))
+      .join('\n');
+    const matchupsPanel =
+      readRepoFile('src/components/league/matchups/LeagueMatchupsPanel.tsx') +
+      '\n' +
+      readRepoFile('src/components/league/matchups/MatchupDetailCards.tsx');
+    const lineupPanel = [
+      'LeagueMyTeamPanel.tsx',
+      'useMyTeamLineup.ts',
+      'useMyTeamFieldActions.tsx',
+      'useLineupAutoFill.ts',
+    ]
+      .map((name) => readRepoFile(`src/components/league/myteam/${name}`))
+      .join('\n');
     const standingsPanel = readRepoFile('src/components/league/matchups/LeagueStandingsPanel.tsx');
     const settingsPanels = readRepoFile('src/components/league/settings/LeagueSettingsPanel.tsx');
     const scoringSettings = readRepoFile('src/components/league/settings/ScoringSettingsPanel.tsx');

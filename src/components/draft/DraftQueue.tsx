@@ -13,14 +13,6 @@ interface DraftQueueProps {
   availablePlayers: DraftPlayer[];
   onQueueUpdate: (queue: string[]) => Promise<void>;
   isLoading: boolean;
-  confirm?: (options: {
-    title: string;
-    message: string;
-    onConfirm: () => void | Promise<void>;
-    variant?: 'danger' | 'warning' | 'info';
-    confirmText?: string;
-    cancelText?: string;
-  }) => void;
 }
 
 export default function DraftQueue({
@@ -28,7 +20,6 @@ export default function DraftQueue({
   availablePlayers,
   onQueueUpdate,
   isLoading,
-  confirm,
 }: DraftQueueProps) {
   const [isEditing, setIsEditing] = useState(false);
   const { confirm: confirmInPage, dialog: confirmDialog } = useConfirmDialog();
@@ -78,19 +69,6 @@ export default function DraftQueue({
   );
 
   const handleClearQueue = useCallback(() => {
-    if (typeof confirm === 'function') {
-      confirm({
-        title: 'Clear your queue?',
-        message: 'Every player comes off your queue.',
-        variant: 'warning',
-        confirmText: 'Clear queue',
-        cancelText: 'Cancel',
-        onConfirm: async () => {
-          await commitQueue([]);
-        },
-      });
-      return;
-    }
     void confirmInPage({
       title: 'Clear your queue?',
       description: 'Every player comes off your queue.',
@@ -99,7 +77,7 @@ export default function DraftQueue({
     }).then((confirmed) => {
       if (confirmed) void commitQueue([]);
     });
-  }, [commitQueue, confirm, confirmInPage]);
+  }, [commitQueue, confirmInPage]);
 
   const handleAddToQueue = useCallback(
     (player: DraftPlayer) => {

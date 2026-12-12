@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useCallback, useState, useDeferredValue, useRef, useEffect } from 'react';
+import { useMemo, useCallback, useState, useDeferredValue, useEffect } from 'react';
 
 import Link from 'next/link';
 import { MessagesSquare } from 'lucide-react';
@@ -10,12 +10,10 @@ import LivePickHeader from '@/components/LivePickHeader';
 import PickFeed from '@/components/PickFeed';
 import { useLeagueSocialWidget } from '@/components/league/social/LeagueSocialWidgetProvider';
 import { buttonStyles } from '@/components/ui/controlStyles';
-import { useConfirmation } from '@/components/ui/Modal';
 import DraftErrorBoundary from '@/components/ui/ErrorBoundary';
 import { useDraft } from '@/contexts/DraftContext';
 import { useFocusTrap } from '@/hooks/useAccessibility';
 import { cn } from '@/lib/utils';
-import { isDraftBoardStale, PERSISTED_PICK_BACKFILL_INTERVAL_MS } from '@/lib/draftBoardFreshness';
 import {
   toLivePickHeaderData,
   toFeedPicks,
@@ -35,17 +33,17 @@ import { sortDraftPlayers, type PlayerSortKey } from './sortDraftPlayers';
 import { Spinner } from '@/components/ui/Spinner';
 
 import { PickStatusBanner } from './PickStatusBanner';
+import { useDraftBoardStaleness } from './useDraftBoardStaleness';
+import { useDraftQueueActions } from './useDraftQueueActions';
 import {
   buildRosterSlots,
   filterDraftPlayers,
   getPositiveInteger,
-  type QueueMutationFeedback,
   type UnifiedDraftRoomProps,
 } from './unifiedDraftRoomHelpers';
 
 export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomProps) {
   const draft = useDraft();
-  const { confirm, ConfirmationModal } = useConfirmation();
   const { open: openLeagueSocial, setLeagueContext } = useLeagueSocialWidget();
   const { forceRefresh } = draft;
   // A finished Bloodsucker draw clears the "Choose a Bloodsucker" readiness blocker.
@@ -56,15 +54,9 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
   const [positionFilter, setPositionFilter] = useState<string>('ALL');
   const [sortBy, setSortBy] = useState<PlayerSortKey>('statlyZ');
   const [isPickFeedOpen, setIsPickFeedOpen] = useState(false);
-  const [isQueueMutationPending, setIsQueueMutationPending] = useState(false);
-  const [queueMutationFeedback, setQueueMutationFeedback] = useState<QueueMutationFeedback | null>(
-    null
-  );
-  const [queueAnnouncement, setQueueAnnouncement] = useState('');
 
   // The trap moves focus into the mobile pick feed and returns it to the trigger on close.
   const pickFeedDialogRef = useFocusTrap<HTMLDivElement>(isPickFeedOpen);
-  const queueMutationInFlightRef = useRef(false);
 
   // Participants/picks/players are guaranteed arrays by DraftContext
   const participants = draft.participants as DraftParticipant[];
@@ -84,27 +76,8 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
   const isOwner = draft.draft?.managerUserIds?.includes(userId) === true;
 
   // While the room may be showing an out-of-date board, the server may already have moved on: picks
-  // pause and the clock shows as syncing. Without the live socket, schedule a single timer for the
-  // exact staleness threshold instead of re-rendering the entire room every second.
-  const socketConnected = draft.connection.status === 'connected';
-  const lastPersistedSyncAt = draft.connection.lastPersistedSyncAt;
-  const [nowMs, setNowMs] = useState(() => Date.now());
-  useEffect(() => {
-    if (socketConnected) return;
-    const now = Date.now();
-    setNowMs(now);
-    if (lastPersistedSyncAt === undefined) return;
-    const staleAt = lastPersistedSyncAt + 2 * PERSISTED_PICK_BACKFILL_INTERVAL_MS + 1;
-    const delayMs = staleAt - now;
-    if (delayMs <= 0) return;
-    const timeoutId = window.setTimeout(() => setNowMs(Date.now()), delayMs);
-    return () => window.clearTimeout(timeoutId);
-  }, [socketConnected, lastPersistedSyncAt]);
-  const isBoardStale = isDraftBoardStale(
-    draft.connection,
-    nowMs,
-    PERSISTED_PICK_BACKFILL_INTERVAL_MS
-  );
+  // pause and the clock shows as syncing.
+  const isBoardStale = useDraftBoardStaleness(draft.connection);
   const canMakePick = draft.canMakePick && !isBoardStale;
   // A pick nobody made by its deadline is the commissioner's to make, when the league allows it.
   const autoPickAllowed = draft.draft?.settings?.autoPickEnabled !== false;
@@ -141,57 +114,16 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
     [canMakePick, draft]
   );
 
-  const commitQueue = useCallback(
-    async (queue: string[], options: { retry?: boolean } = {}): Promise<boolean> => {
-      if (queueMutationInFlightRef.current) return false;
-
-      queueMutationInFlightRef.current = true;
-      setIsQueueMutationPending(true);
-      setQueueAnnouncement('Saving queue…');
-      if (!options.retry) setQueueMutationFeedback(null);
-
-      try {
-        await draft.updateQueue(queue);
-        setQueueAnnouncement('Queue saved.');
-        setQueueMutationFeedback(
-          options.retry ? { kind: 'success', message: 'Queue saved.' } : null
-        );
-        return true;
-      } catch {
-        setQueueAnnouncement('');
-        setQueueMutationFeedback({
-          kind: 'error',
-          message:
-            'Your queue could not be saved. The draft is still live; review the current queue and retry.',
-          retryQueue: [...queue],
-        });
-        return false;
-      } finally {
-        queueMutationInFlightRef.current = false;
-        setIsQueueMutationPending(false);
-      }
-    },
-    [draft]
-  );
-
-  const handleAddToQueue = useCallback(
-    (player: DraftPlayer) => {
-      const nextQueue = Array.isArray(me?.queue) ? me.queue : [];
-      if (nextQueue.includes(player.id)) return;
-
-      void commitQueue([...nextQueue, player.id]);
-    },
-    [commitQueue, me?.queue]
-  );
-
-  const handleAddWatchlistPlayerToQueue = useCallback(
-    async (player: { id: string }) => {
-      const draftPlayer = playersList.find((entry) => String(entry.id) === String(player.id));
-      if (!draftPlayer) return;
-      await handleAddToQueue(draftPlayer);
-    },
-    [handleAddToQueue, playersList]
-  );
+  const {
+    isQueueMutationPending,
+    queueMutationFeedback,
+    queueAnnouncement,
+    handleAddToQueue,
+    handleAddWatchlistPlayerToQueue,
+    handleQueueUpdate,
+    handleRetryQueueUpdate,
+    dismissQueueFeedback,
+  } = useDraftQueueActions({ draft, queue: me?.queue, playersList });
 
   const queuePlayerIds = me?.queue || [];
 
@@ -205,19 +137,6 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
     },
     [draft]
   );
-
-  // Handle queue update
-  const handleQueueUpdate = useCallback(
-    async (queue: string[]) => {
-      await commitQueue(queue);
-    },
-    [commitQueue]
-  );
-
-  const handleRetryQueueUpdate = useCallback(async () => {
-    if (queueMutationFeedback?.kind !== 'error') return;
-    await commitQueue(queueMutationFeedback.retryQueue, { retry: true });
-  }, [commitQueue, queueMutationFeedback]);
 
   // Memoized feed props (perf + stability)
   const feedPicks = useMemo(() => toFeedPicks(picks), [picks]);
@@ -371,7 +290,6 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
       availablePlayers={playersList}
       onQueueUpdate={handleQueueUpdate}
       isLoading={isQueueMutationPending}
-      confirm={confirm}
     />
   );
   const watchlistPanel = (
@@ -658,8 +576,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                     if (queueMutationFeedback.kind === 'error') {
                       void handleRetryQueueUpdate();
                     } else {
-                      setQueueMutationFeedback(null);
-                      setQueueAnnouncement('');
+                      dismissQueueFeedback();
                     }
                   }}
                   aria-disabled={isQueueMutationPending}
@@ -821,7 +738,6 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
           </div>
         )}
       </div>
-      {ConfirmationModal}
     </DraftErrorBoundary>
   );
 }

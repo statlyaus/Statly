@@ -131,14 +131,6 @@ describe('DraftQueue component', () => {
     const user = userEvent.setup();
     const deferred = createDeferred<void>();
     const onQueueUpdate = vi.fn(() => deferred.promise);
-    let confirmOptions:
-      | {
-          onConfirm: () => void | Promise<void>;
-        }
-      | undefined;
-    const confirm = vi.fn((options: { onConfirm: () => void | Promise<void> }) => {
-      confirmOptions = options;
-    });
 
     render(
       <DraftQueue
@@ -146,21 +138,13 @@ describe('DraftQueue component', () => {
         availablePlayers={[knownPlayer]}
         onQueueUpdate={onQueueUpdate}
         isLoading={false}
-        confirm={confirm}
       />
     );
 
     await user.click(screen.getByRole('button', { name: 'Clear draft queue' }));
+    await user.click(screen.getByRole('button', { name: 'Clear queue' }));
 
-    expect(confirm).toHaveBeenCalledOnce();
-    expect(confirmOptions).toBeDefined();
-
-    let clearPromise: Promise<void> | undefined;
-    act(() => {
-      clearPromise = Promise.resolve(confirmOptions?.onConfirm());
-    });
-
-    expect(onQueueUpdate).toHaveBeenCalledWith([]);
+    await waitFor(() => expect(onQueueUpdate).toHaveBeenCalledWith([]));
     expect(screen.getByRole('region', { name: 'Draft queue' })).toHaveAttribute(
       'aria-busy',
       'true'
@@ -169,7 +153,7 @@ describe('DraftQueue component', () => {
 
     await act(async () => {
       deferred.resolve();
-      await clearPromise;
+      await Promise.resolve();
     });
 
     await waitFor(() =>

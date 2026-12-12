@@ -1,0 +1,133 @@
+import type { ClubStripCount, ClubStripGame } from '@/components/league/noLosers/ClubResultStrip';
+import type { NoLosersPlayerResult } from '@/components/league/noLosers/noLosersDisplay';
+import { formatLeagueTime } from '@/lib/leagueTime';
+
+export interface LeagueMatchupsPanelProps {
+  leagueId: string;
+  currentUserId?: string;
+  /** The league's scoring category keys, used to preview a matchup before fixtures exist. */
+  categories?: readonly string[];
+  /** Lets someone who can manage the league jump to where fixtures are set up. */
+  onOpenSettings?: () => void;
+  /** The league's IANA timezone; start times are shown in it. */
+  timeZone?: string;
+  /** Bloodsucker leagues: who the Bloodsucker is and which team is the viewer's (US-8 AC2). */
+  bloodsucker?: { memberId: string; teamName: string } | null;
+  viewerMemberId?: string | null;
+}
+
+export interface MatchupModel {
+  id?: string;
+  round?: number;
+  status?: 'SCHEDULED' | 'LIVE' | 'FINAL';
+  /** Totals come from live stats and can still change until the round is final. */
+  provisional?: boolean;
+  startsAt?: string | null;
+  finalizedAt?: string | null;
+  homeMember?: MatchupTeamSummary | null;
+  awayMember?: MatchupTeamSummary | null;
+  byeMember?: { id?: string; teamName?: string; teamLogoUrl?: string | null } | null;
+  homeCategoryWins?: number;
+  awayCategoryWins?: number;
+  drawnCategories?: number;
+  categoryRows?: MatchupCategoryRow[];
+  /** No Losers: why the round cannot be final yet ("Waiting on the result of ..."). */
+  waitingOnResults?: string[];
+  /** No Losers: each side's counted players per club, for the club-result strip. */
+  noLosersClubCounts?: ClubStripCount[];
+}
+
+export interface MatchupTeamSummary {
+  id?: string;
+  teamName?: string;
+  teamLogoUrl?: string | null;
+  categoryWins?: number;
+  categoryLosses?: number;
+  categoryDraws?: number;
+  pointsFor?: number;
+  pointsAgainst?: number;
+  matchupWin?: boolean;
+  matchupLoss?: boolean;
+  matchupDraw?: boolean;
+  players?: MatchupPlayerContribution[];
+}
+
+export interface MatchupCategoryRow {
+  category: string;
+  label: string;
+  shortLabel: string;
+  /** Null when the side has no value, such as DE% for a team with no disposals. */
+  homeValue: number | null;
+  awayValue: number | null;
+  direction: 'HIGH_WINS' | 'LOW_WINS';
+  winner: 'home' | 'away' | 'draw';
+}
+
+export interface MatchupPlayerContribution {
+  playerId: string;
+  name: string;
+  position: string;
+  slot: string;
+  slotIndex: number;
+  total: number;
+  hasStats?: boolean;
+  /** No Losers: the club result's multiplier, or a result not stored yet. */
+  noLosers?: NoLosersPlayerResult;
+  categories: Array<{
+    category: string;
+    shortLabel: string;
+    /** Null when the provider did not report this stat. */
+    value: number | null;
+    /** No Losers: the raw value, sent only when the club result halved or zeroed it. */
+    rawValue?: number;
+  }>;
+}
+
+export interface MatchupReadModel {
+  round: number;
+  scoringMode?: 'H2H_EACH_CATEGORY' | 'H2H_MOST_CATEGORIES';
+  fixtureGenerationMode?: 'AUTOMATIC' | 'MANUAL';
+  availableRounds?: number[];
+  matchups: MatchupModel[];
+  /** No Losers leagues: the round's AFL games and stored results. */
+  noLosersRound?: { games: ClubStripGame[] };
+  roundContext?: { phase?: 'REGULAR' | 'FINALS'; status?: string } | null;
+  permissions?: { canManage?: boolean };
+}
+
+/** How often Live Scoring refetches while a matchup is live and the tab is visible. */
+
+export function formatDateTime(value: string | null | undefined, timeZone?: string): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return null;
+  return formatLeagueTime(date, timeZone);
+}
+
+export function matchupStatusLabel(matchup: MatchupModel, timeZone?: string): string {
+  if (matchup.status === 'LIVE') return matchup.provisional ? 'Live · provisional' : 'Live';
+  if (matchup.status === 'FINAL') return 'Final';
+  const startsAt = formatDateTime(matchup.startsAt, timeZone);
+  return startsAt ? `Starts ${startsAt}` : 'Not started';
+}
+
+export function matchupResultLine(matchup: MatchupModel): string {
+  const home = matchup.homeCategoryWins ?? 0;
+  const away = matchup.awayCategoryWins ?? 0;
+  const homeName = matchup.homeMember?.teamName ?? 'Home';
+  const awayName = matchup.awayMember?.teamName ?? 'Away';
+  const drawn = matchup.drawnCategories ? `, ${matchup.drawnCategories} drawn` : '';
+  if (matchup.status === 'SCHEDULED' || !matchup.status) return 'Not started';
+  if (home === away) {
+    return matchup.status === 'FINAL'
+      ? `Drawn ${home}–${away}${drawn}`
+      : `Level ${home}–${away}${drawn}`;
+  }
+  const leader = home > away ? homeName : awayName;
+  const margin = Math.abs(home - away);
+  return matchup.status === 'FINAL'
+    ? `${leader} won ${Math.max(home, away)}–${Math.min(home, away)}${drawn}`
+    : `${leader} lead by ${margin} ${margin === 1 ? 'category' : 'categories'}${drawn}`;
+}
+
+/** Same score line as the league overview: teams either side, categories won, one result line. */

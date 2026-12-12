@@ -9,6 +9,7 @@ import { inActiveSeason } from '@/server/leagues/activeSeason';
 import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { ensureLeagueDraftSetupConverged } from '@/server/draft/services/DraftSetupConvergenceService';
+import { syncDraftStartJobs } from '@/server/draft/services/DraftStartScheduleSync';
 import {
   getBenchSizeFromPositionLimits,
   getRosterSizeFromPositionLimits,
@@ -840,6 +841,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         prismaClient: prisma,
         leagueId: id,
       });
+      // Every save, not only a start-time change: the first save is what creates the draft.
+      await syncDraftStartJobs({ client: prisma, leagueId: id });
 
       const updatedLeague = await prisma.league.findUnique({
         where: { id },

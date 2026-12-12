@@ -71,8 +71,8 @@ export function useConfirmDialog(): {
 }
 
 /**
- * The dialog itself, for callers that manage their own open state (such as the older
- * `useConfirmation` in `Modal.tsx`). `busy` disables it while the confirmed action runs.
+ * The dialog itself, for callers that manage their own open state. `busy` disables it while the
+ * confirmed action runs.
  */
 export function ConfirmDialogView({
   options,

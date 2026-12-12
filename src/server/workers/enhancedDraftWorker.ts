@@ -3,12 +3,16 @@ import { pathToFileURL } from 'node:url';
 
 import { Worker } from 'bullmq';
 
-import { DRAFT_JOB_OPTIONS } from '@/lib/constants/draft';
+import { DRAFT_JOB_OPTIONS, SCHEDULED_DRAFT_EARLY_START_TOLERANCE_MS } from '@/lib/constants/draft';
 import { logger } from '@/lib/logger';
 import { draftRepository } from '@/server/draft/repository/DraftRepository';
 import { draftApplicationService } from '@/server/draft/services/DraftApplicationService';
 import { draftExpiryReconciler } from '@/server/draft/services/DraftExpiryReconciler';
 import { draftRealtimePublisher } from '@/server/draft/services/DraftRealtimePublisher';
+import {
+  classifyScheduledStart,
+  draftStartReconciler,
+} from '@/server/draft/services/DraftStartReconciler';
 
 import {
   draftQueue,
@@ -68,6 +72,21 @@ function getReconciliationIntervalMs(): number {
 async function reconcileLiveDraftPickExpiryJobsAsLockOwner(): Promise<number> {
   const result = await draftExpiryReconciler.reconcileAllLiveDrafts();
   return result.scheduledCount + result.repairedCount;
+}
+
+/**
+ * Starts SCHEDULED drafts whose start job was lost, and makes sure a start job exists for a draft
+ * due before the next tick. It runs on every worker without the timer lease (a double start is
+ * refused by `startDraft`) and never throws, so the timer pass after it always runs.
+ */
+export async function reconcileScheduledDraftStarts(): Promise<void> {
+  try {
+    await draftStartReconciler.reconcileDueDrafts({ horizonMs: getReconciliationIntervalMs() });
+  } catch (error) {
+    logger.error('Scheduled draft start reconciliation failed', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
 }
 
 export async function reconcileLiveDraftPickExpiryJobs(): Promise<number> {
@@ -145,6 +164,7 @@ class EnhancedDraftWorker {
     this.metrics.ready = true;
     this.metrics.runtimeError = undefined;
     this.metrics.lastErrorAt = undefined;
+    await reconcileScheduledDraftStarts();
     await reconcileLiveDraftPickExpiryJobs();
     this.startReconciliationJob();
     this.startCleanupJob();
@@ -198,6 +218,61 @@ class EnhancedDraftWorker {
       leagueId: data.leagueId,
       pickClock: data.pickClock,
     };
+  }
+
+  /**
+   * Re-reads the job draft's start time. Returns null (after logging why) when the job must not
+   * act: the draft is gone, belongs to another league, has left SCHEDULED, has no start time, or
+   * is more than the late window past it. `earlyToleranceMs` also refuses a job that fires more
+   * than that before the start time, because the start time moved later.
+   */
+  private async readStartableSchedule(
+    job: Job<DraftJobData>,
+    startJob: DraftStartJobData,
+    earlyToleranceMs: number
+  ): Promise<{ startAt: Date } | null> {
+    const { draftId, leagueId, kind } = startJob;
+    const draft = await draftRepository.transaction((tx) =>
+      draftRepository.findDraftScheduleById(tx, draftId)
+    );
+    const context = { draftId, leagueId, kind, jobId: job.id };
+
+    if (!draft || draft.leagueId !== leagueId) {
+      logger.warn('Skipping scheduled draft start for missing draft', context);
+      return null;
+    }
+
+    if (draft.status !== 'SCHEDULED') {
+      logger.info('Skipping scheduled draft start for non-scheduled draft', {
+        ...context,
+        status: draft.status,
+      });
+      return null;
+    }
+
+    const startAt = draft.league?.settings?.startAt ?? null;
+    const timing = classifyScheduledStart(startAt, new Date(), earlyToleranceMs);
+    if (timing === 'unscheduled' || !startAt) {
+      logger.info('Skipping scheduled draft start without a start time', context);
+      return null;
+    }
+    if (timing === 'early') {
+      // The start time moved later; the rescheduled job or the worker start pass starts it.
+      logger.info('Skipping scheduled draft start before its start time', {
+        ...context,
+        startAt: startAt.toISOString(),
+      });
+      return null;
+    }
+    if (timing === 'too-late') {
+      // Owner decision 2026-12-12: past the late window the commissioner starts it.
+      logger.info('Skipping scheduled draft start past the late-start window', {
+        ...context,
+        startAt: startAt.toISOString(),
+      });
+      return null;
+    }
+    return { startAt };
   }
 
   private getPickExpiryJobData(job: Job<DraftJobData>): DraftPickExpiryJobData {
@@ -270,11 +345,13 @@ class EnhancedDraftWorker {
         case 'draft:start-lobby': {
           const startJob = this.getStartJobData(job, inferredKind);
           if (!startJob) break;
+          // The lobby opens ahead of the start, so only a cleared or long-past time stops it here.
+          const schedule = await this.readStartableSchedule(job, startJob, Infinity);
+          if (!schedule) break;
           const { draftId, leagueId, pickClock } = startJob;
           const result = await draftApplicationService.openScheduledLobby({ draftId, leagueId });
 
-          await draftRealtimePublisher.publishDraftState(result.draftId);
-
+          // Queue the start before publishing: a failed publish must not lose the start.
           if (result.data.scheduledStartAt) {
             const runAt = new Date(result.data.scheduledStartAt);
             const delay = Math.max(0, runAt.getTime() - Date.now());
@@ -296,37 +373,38 @@ class EnhancedDraftWorker {
               }
             );
           }
+
+          try {
+            await draftRealtimePublisher.publishDraftState(result.draftId);
+          } catch (error) {
+            logger.warn('Failed to publish opened draft lobby', {
+              draftId,
+              error: error instanceof Error ? error.message : String(error),
+            });
+          }
           break;
         }
         case 'draft:start': {
           const startJob = this.getStartJobData(job, inferredKind);
           if (!startJob) break;
-          const { draftId, leagueId } = startJob;
-          const aggregate = await draftRepository.transaction((tx) =>
-            draftRepository.getDraftAggregate(tx, draftId)
+          const schedule = await this.readStartableSchedule(
+            job,
+            startJob,
+            SCHEDULED_DRAFT_EARLY_START_TOLERANCE_MS
           );
-
-          if (!aggregate || aggregate.leagueId !== leagueId) {
-            logger.warn('Skipping scheduled draft start for missing draft', {
-              draftId,
-              leagueId,
-              jobId: job.id,
-            });
-            break;
-          }
-
-          if (aggregate.status !== 'SCHEDULED') {
-            logger.info('Skipping scheduled draft start for non-scheduled draft', {
-              draftId,
-              leagueId,
-              status: aggregate.status,
-              jobId: job.id,
-            });
-            break;
-          }
+          if (!schedule) break;
+          const { draftId } = startJob;
 
           const result = await draftApplicationService.startDraft({ draftId });
-          await draftRealtimePublisher.publishCommandResult(result);
+          try {
+            await draftRealtimePublisher.publishCommandResult(result);
+          } catch (error) {
+            // The start is committed with its outbox event; retrying the job cannot start it again.
+            logger.warn('Failed to publish scheduled draft start', {
+              draftId,
+              error: error instanceof Error ? error.message : String(error),
+            });
+          }
           break;
         }
         default:
@@ -417,7 +495,12 @@ class EnhancedDraftWorker {
 
   private startReconciliationJob(): void {
     this.reconciliationInterval = setInterval(() => {
-      void reconcileLiveDraftPickExpiryJobs().catch((error) => {
+      // The start pass runs first and outside the timer lease, so a draft started this tick gets
+      // its first pick timer from the same tick's timer pass if its own repair missed.
+      void (async () => {
+        await reconcileScheduledDraftStarts();
+        await reconcileLiveDraftPickExpiryJobs();
+      })().catch((error) => {
         logger.error('Draft timer reconciliation failed', {
           error: error instanceof Error ? error.message : String(error),
           workerId: this.metrics.workerId,

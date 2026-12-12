@@ -9,7 +9,7 @@ const publicTables = [
   'src/components/draft/AflDraftHistoryExplorer.tsx',
   'src/components/draft/DraftClubTradeHistory.tsx',
   'src/components/draft/DraftClubsDirectory.tsx',
-  'src/components/draft/DraftTradeDetail.tsx',
+  'src/components/draft/DraftTradePartiesSection.tsx',
   // The trades site's compact tables (ticket 14a, chart slice) use the compact recipe.
   'src/components/aflGeneralManagers/GeneralManagersTable.tsx',
   'src/components/aflTradeMethod/ExplainerVisuals.tsx',
@@ -39,13 +39,12 @@ const fantasyTables = [
   'src/app/(app)/drafts/history/[id]/page.tsx',
   'src/app/(app)/leagues/[id]/teams/[memberId]/page.tsx',
   'src/app/(app)/players/PlayersPageClient.tsx',
-  'src/components/MatchLogTable.tsx',
+  'src/components/matchLogs/MatchLogGrid.tsx',
   'src/components/ModularDashboard.tsx',
   'src/components/commissioner/CommissionerWorkspace.tsx',
-  'src/components/draft/PlayerGrid.tsx',
+  'src/components/draft/PlayerGridTable.tsx',
   'src/components/league/LeagueTeamsPanel.tsx',
   'src/components/league/matchups/LeagueMatchupsPanel.tsx',
-  'src/components/league/myteam/LeagueMyTeamPanel.tsx',
   'src/components/league/overview/LeagueOverviewPanel.tsx',
   'src/components/league/standings/StandingsLadder.tsx',
   'src/components/league/standings/StandingsLadderCompact.tsx',
@@ -55,7 +54,7 @@ const fantasyTables = [
   'src/components/league/trades/TradeRosterTable.tsx',
   'src/components/rankings/NineCategoryRankingsTable.tsx',
   'src/components/scores/MatchupScore.tsx',
-  'src/components/waivers/WaiverFAABSystem.tsx',
+  'src/components/waivers/WaiverPlayerTable.tsx',
 ];
 
 describe('fantasy tables', () => {
@@ -67,5 +66,26 @@ describe('fantasy tables', () => {
     for (const table of tables) expect(table).toContain('tableStyles.table');
     expect(source).toContain('tableStyles.th');
     expect(source).not.toMatch(/\b(?:odd|even):bg-/u);
+  });
+});
+
+// These tables take their <thead> from one shared head component, so the header check reads it.
+const sharedHeadTables = [
+  'src/components/league/myteam/MyTeamLineupTable.tsx',
+  'src/components/league/myteam/MyTeamBenchTable.tsx',
+];
+const sharedTableHead = 'src/components/league/myteam/MyTeamTableHead.tsx';
+
+describe('fantasy tables with a shared head', () => {
+  it.each(sharedHeadTables)('%s builds every table from tableStyles', (path) => {
+    const source = readFileSync(join(process.cwd(), path), 'utf8');
+    const head = readFileSync(join(process.cwd(), sharedTableHead), 'utf8');
+    const tables = source.match(/<table\b[\s\S]*?>/gu) ?? [];
+
+    expect(tables.length).toBeGreaterThan(0);
+    for (const table of tables) expect(table).toContain('tableStyles.table');
+    expect(source).toContain('<TableHead');
+    expect(head).toContain('tableStyles.th');
+    expect(source + head).not.toMatch(/\b(?:odd|even):bg-/u);
   });
 });
