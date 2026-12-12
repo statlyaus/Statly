@@ -5,7 +5,8 @@ import type { AflTradeStory } from '@/server/aflTradeIntelligence/valuation/real
 import './tradeTree.css';
 
 import { TradeTreeKey } from './TradeTreeKey';
-import { TradeTreeMarginStrip, TradeTreeRail } from './TradeTreeRail';
+import { TradeTreeMarginStrip } from './TradeTreeMarginStrip';
+import { TradeTreeRail } from './TradeTreeRail';
 import { checkpointText, clubSquare, formatPav } from './tradePageModel';
 import { tradeTree, type TradeTree as TreeModel, type TreeLane } from './tradeTreeModel';
 import { TradeTreePhone } from './TradeTreePhone';
