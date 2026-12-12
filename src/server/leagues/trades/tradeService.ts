@@ -686,6 +686,8 @@ async function counterTrade(
     firstPlayerIds: input.sendingPlayerIds,
     secondPlayerIds: input.receivingPlayerIds,
   });
+  // A counter is a new offer, so it meets the limit a new offer meets.
+  await validateTradeLimits(tx, access, [access.memberId, otherMemberId], thread.id);
   const playerSnapshots = await validateRosterExchange(tx, access, {
     firstMemberId: access.memberId,
     secondMemberId: otherMemberId,

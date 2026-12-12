@@ -1088,6 +1088,44 @@ describe.sequential('league trade service transactions', () => {
     expect(results.map((result) => result.status).sort()).toEqual(['COMPLETED', 'INVALIDATED']);
   });
 
+  it('refuses a counter from a trade whose team has reached its trade limit', async () => {
+    await prisma.leagueSettings.update({ where: { id: ids.settings }, data: { tradeLimit: 1 } });
+    const other = await addTeam('counter-limit');
+    const spare = await addPlayer('counter-limit-first', ids.firstMember);
+    const withSecond = await createTrade();
+    const withOther = await service.createLeagueTrade(
+      ids.league,
+      ids.firstUser,
+      {
+        recipientMemberId: other.memberId,
+        sendingPlayerIds: [spare],
+        receivingPlayerIds: [other.playerId],
+        message: 'Second offer',
+        idempotencyKey: 'create-counter-limit-02',
+      },
+      now
+    );
+    await expect(
+      act(other.userId, withOther.threadId, 'accept', withOther.version, 'accept-counter-limit-1')
+    ).resolves.toMatchObject({ status: 'COMPLETED' });
+
+    await expect(
+      service.executeLeagueTradeAction(
+        ids.league,
+        ids.secondUser,
+        withSecond.threadId,
+        {
+          action: 'counter',
+          expectedVersion: withSecond.version,
+          idempotencyKey: 'counter-limit-00001',
+          sendingPlayerIds: [ids.secondPlayer],
+          receivingPlayerIds: [ids.firstPlayer],
+        },
+        now
+      )
+    ).rejects.toMatchObject({ code: 'TRADE_LIMIT_REACHED', status: 409 });
+  });
+
   it('completes a commissioner trade at once when no other team can review it', async () => {
     await setReviewMode('ADMIN');
     await prisma.leagueRosterPlayer.update({
