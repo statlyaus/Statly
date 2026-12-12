@@ -35,7 +35,7 @@ function snakeDraft(overrides: Record<string, unknown> = {}) {
     currentPick: 3,
     totalPicks: 4,
     round: 2,
-    direction: DraftDirection.BACKWARD,
+    direction: DraftDirection.REVERSE,
     startedAt: new Date('2026-06-07T00:00:00.000Z'),
     completedAt: null,
     pickStartedAt: new Date('2026-06-07T00:04:00.000Z'),
