@@ -318,7 +318,8 @@ export async function POST(request: NextRequest) {
           totalPicks: capacity.totalPicks,
           round: 1,
           direction: DraftDirection.FORWARD,
-          startedAt: body.scheduledTime ? undefined : new Date(),
+          // startedAt stays empty until startDraft runs: a set value counts as started
+          // (hasDraftStarted) and would close joining and member removal before the draft begins.
           // Reminders are on unless the commissioner unticked them; the hourly reminder cron reads this.
           remindersEnabled: body.enableReminders !== false,
         },

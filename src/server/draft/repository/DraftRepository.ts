@@ -71,6 +71,13 @@ export type LiveDraftPickExpirySchedule = {
   pickSeconds: number;
 };
 
+export type ScheduledDraftStartCandidate = {
+  draftId: string;
+  leagueId: string;
+  startAt: Date;
+  pickSeconds: number;
+};
+
 export type DraftEventReplayWindow = {
   leagueId: string;
   currentHeadSequence: number;
@@ -295,6 +302,40 @@ export class DraftRepository {
         lastPickMadeAt: draft.picks[0]?.madeAt ?? null,
         pickSeconds: draft.league.settings!.pickSeconds,
       }));
+  }
+
+  /** SCHEDULED drafts whose league start time falls in [notBefore, dueBy], earliest first. */
+  async listScheduledDraftsDueToStart(
+    tx: TxClient,
+    window: { dueBy: Date; notBefore: Date }
+  ): Promise<ScheduledDraftStartCandidate[]> {
+    const drafts = await tx.draft.findMany({
+      where: {
+        status: DraftStatus.SCHEDULED,
+        league: { settings: { startAt: { not: null, gte: window.notBefore, lte: window.dueBy } } },
+      },
+      select: {
+        id: true,
+        leagueId: true,
+        league: { select: { settings: { select: { startAt: true, pickSeconds: true } } } },
+      },
+    });
+
+    return drafts
+      .flatMap((draft) => {
+        const startAt = draft.league.settings.startAt;
+        return startAt
+          ? [
+              {
+                draftId: draft.id,
+                leagueId: draft.leagueId,
+                startAt,
+                pickSeconds: draft.league.settings.pickSeconds,
+              },
+            ]
+          : [];
+      })
+      .sort((left, right) => left.startAt.getTime() - right.startAt.getTime());
   }
 
   async getLiveDraftPickExpirySchedule(

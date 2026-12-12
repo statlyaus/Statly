@@ -54,6 +54,7 @@ import {
   reconcileQueueWithPicks,
   reducer,
 } from './draft/draftReducer';
+import { loadDraftResyncBaseline, NO_STORE_READ, useDraftResync } from './draft/useDraftResync';
 import { useDraftSocket } from './draft/useDraftSocket';
 
 export type {
@@ -73,6 +74,11 @@ export {
 
 const DraftContext = createContext<DraftContextValue | undefined>(undefined);
 const PERSISTED_PICK_PAGE_SIZE = 200;
+// A pick request that hangs longer than this is reported as unconfirmed and the room is read back,
+// instead of holding the room in "Submitting" until the auto-pick fires.
+const PICK_COMMAND_TIMEOUT_MS = 10_000;
+// How long a connected v2 socket has to deliver the commit for a pick the server confirmed.
+const V2_PICK_CONFIRM_TIMEOUT_MS = 5000;
 // Without the socket, a scheduled room reads the draft back this often so a start made elsewhere
 // reaches it.
 const SCHEDULED_DRAFT_POLL_INTERVAL_MS = 15_000;
@@ -141,6 +147,10 @@ export function DraftProvider({
   const v2PickConfirmTimeoutRef = useRef<number | null>(null);
 
   const [state, dispatch] = useReducer(reducer, initial);
+  // Async commands read the connection and board as they are when the response lands, not as they
+  // were when the command started.
+  const stateRef = useRef(state);
+  stateRef.current = state;
   availablePlayersRef.current = state.availablePlayers;
   draftLoadedRef.current = Boolean(state.draft);
 
@@ -340,7 +350,7 @@ export function DraftProvider({
 
   // Socket join + backfill. Shared snapshots intentionally omit private strategy state, so every
   // rejoin refreshes the authenticated member's queue and watchlist through their scoped routes.
-  useDraftSocket({
+  const { rejoin } = useDraftSocket({
     socket,
     draftId,
     onSnapshot: handleSnapshot,
@@ -434,7 +444,7 @@ export function DraftProvider({
       const showInitialLoader = !silent && !draftLoadedRef.current;
       if (showInitialLoader) dispatch({ type: 'SET_LOADING', loading: true });
       try {
-        const res = await fetchApi(`drafts/${draftId}`);
+        const res = await fetchApi(`drafts/${draftId}`, NO_STORE_READ);
         const snap = normalizeSnapshot(res?.data ?? res);
         if (!isMounted.current) return;
         dispatch({ type: 'SET_SNAPSHOT', snapshot: snap });
@@ -479,10 +489,18 @@ export function DraftProvider({
     return () => window.clearInterval(intervalId);
   }, [isScheduled, refreshSnapshot, socketConnected]);
 
-  useEffect(() => {
-    if (!state.connection.needsResync) return;
-    void forceRefresh();
-  }, [forceRefresh, state.connection.needsResync]);
+  // A sequence gap or reconnect leaves the board unproven. The resync reads the draft and its whole
+  // pick set in the background and retries until one lands; it never replaces the room with an
+  // error, which stays for the first load. A connected v2 socket owns the room and ignores database
+  // snapshots, so it is asked for a fresh baseline as well.
+  const resyncFromDatabase = useCallback(async () => {
+    const { connection } = stateRef.current;
+    if (connection.protocol === 2 && connection.status === 'connected') rejoin();
+    const baseline = await loadDraftResyncBaseline(draftId, stateRef.current.participants);
+    if (!isMounted.current) return;
+    dispatch({ type: 'SET_SNAPSHOT', snapshot: baseline });
+  }, [draftId, rejoin]);
+  useDraftResync(state.connection.needsResync === true, resyncFromDatabase);
 
   const setStatSeason = useCallback(
     async (season: number) => {
@@ -619,8 +637,16 @@ export function DraftProvider({
     }
   }, [clockRevision, draftId, fetchPersistedPickBackfill]);
 
+  const clearPickConfirmTimer = useCallback(() => {
+    if (v2PickConfirmTimeoutRef.current === null) return;
+    window.clearTimeout(v2PickConfirmTimeoutRef.current);
+    v2PickConfirmTimeoutRef.current = null;
+  }, []);
+
   const makePick = useCallback(
     async (playerId: string) => {
+      // A new pick supersedes any earlier one still waiting for its realtime confirmation.
+      clearPickConfirmTimer();
       const failPick = (
         message: string,
         recovery: NonNullable<DraftPickFeedback['recovery']>,
@@ -653,23 +679,28 @@ export function DraftProvider({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ playerId }),
+          signal: AbortSignal.timeout(PICK_COMMAND_TIMEOUT_MS),
         });
         const pick = normalizeCommandPick(res?.data?.pick ?? res?.pick, state.participants);
+        if (!isMounted.current) return;
         if (pick) {
-          const isV2Connected =
-            state.connection.protocol === 2 && state.connection.status === 'connected';
-          if (isV2Connected) {
+          const { connection } = stateRef.current;
+          if (connection.protocol === 2 && connection.status === 'connected') {
             // Keep pickFeedback in 'submitting' until the authoritative v2 PICK_MADE commit lands
-            // (cleared in APPLY_V2_COMMIT), with a safety fallback if the socket drops mid-flight.
-            if (v2PickConfirmTimeoutRef.current !== null) {
-              window.clearTimeout(v2PickConfirmTimeoutRef.current);
-            }
+            // (cleared in APPLY_V2_COMMIT). A socket that reports connected but stalls never sends
+            // it, so after a grace period the saved pick goes on the board and, when the socket
+            // had not delivered it, the room rejoins for a fresh baseline.
+            clearPickConfirmTimer();
             v2PickConfirmTimeoutRef.current = window.setTimeout(() => {
               v2PickConfirmTimeoutRef.current = null;
-              if (isMounted.current) {
-                dispatch({ type: 'SET_PICK_FEEDBACK', feedback: null });
-              }
-            }, 5000);
+              if (!isMounted.current) return;
+              const delivered = stateRef.current.picks.some(
+                (boardPick) => String(boardPick.id) === String(pick.id)
+              );
+              dispatch({ type: 'SET_PERSISTED_PICKS', picks: [pick] });
+              dispatch({ type: 'PICK_CONFIRM_TIMEOUT', playerId });
+              if (!delivered) rejoin();
+            }, V2_PICK_CONFIRM_TIMEOUT_MS);
           } else {
             const commandData = res?.data ?? res ?? {};
             const delta: DraftDelta = {
@@ -686,31 +717,41 @@ export function DraftProvider({
               },
               ts: Date.now(),
             };
-            dispatch({ type: 'APPLY_DELTAS', deltas: [delta] });
+            // The command response is the persisted result, so it applies while a v2 socket is
+            // down. The delta may still be dropped by the event-time gate when the server clock
+            // runs ahead of this device, so the pick also goes in through the ungated persisted
+            // path, and a silent read-back moves the turn on.
+            dispatch({ type: 'APPLY_DELTAS', deltas: [delta], source: 'persisted' });
+            dispatch({ type: 'SET_PERSISTED_PICKS', picks: [pick] });
             dispatch({ type: 'SET_PICK_FEEDBACK', feedback: null });
+            void refreshSnapshot(true);
           }
-        } else if (isMounted.current) {
+        } else {
           failPick(
             'The pick was sent but the room did not receive confirmation. Refresh the room.',
             'refresh',
             player.name
           );
+          void refreshSnapshot(true);
         }
       } catch (err: any) {
         if (isMounted.current) {
           const { message, recovery } = describePickFailure(err);
           failPick(message, recovery, player.name);
+          // A timeout or lost response may hide a saved pick, so read the room back quietly.
+          if (recovery === 'refresh') void refreshSnapshot(true);
         }
       } finally {
         if (isMounted.current) dispatch({ type: 'SET_SAVING', saving: false });
       }
     },
     [
+      clearPickConfirmTimer,
       draftId,
       invalidatePrivateStateHydration,
+      refreshSnapshot,
+      rejoin,
       state.availablePlayers,
-      state.connection.protocol,
-      state.connection.status,
       state.participants,
     ]
   );

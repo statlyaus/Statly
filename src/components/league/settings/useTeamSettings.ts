@@ -1,0 +1,240 @@
+import { useEffect, useState } from 'react';
+import type { League, LeagueMember, LeagueMemberNotificationSettings } from '@/types/leagues';
+import { authenticatedFetch } from '@/lib/authenticatedFetch';
+import { getTeamLogoPositionValue, getTeamLogoZoomValue } from '../leagueTabPanelUtils';
+import type { LeagueSettingsMessage } from './leagueSettingsNormalize';
+import {
+  readFileAsDataUrl,
+  resizeTeamSymbolDataUrl,
+  TEAM_SYMBOL_UPLOAD_MAX_BYTES,
+  TEAM_SYMBOL_UPLOAD_TYPES,
+} from './teamSymbolUpload';
+import {
+  getMemberNotificationSettings,
+  mergeMemberResponse,
+  type TeamNotificationToggleKey,
+} from './teamSettingsModel';
+
+interface UseTeamSettingsOptions {
+  league: League;
+  currentUserId?: string;
+  currentMember?: LeagueMember;
+  onMemberChange?: (member: LeagueMember) => void;
+}
+
+/**
+ * The viewer's team name, notifications and team symbol, each saved to the members/me route and
+ * reset whenever the member changes.
+ */
+export function useTeamSettings({
+  league,
+  currentUserId,
+  currentMember,
+  onMemberChange,
+}: UseTeamSettingsOptions) {
+  const [teamName, setTeamName] = useState(currentMember?.teamName ?? '');
+  const [notificationSettings, setNotificationSettings] =
+    useState<LeagueMemberNotificationSettings>(() => getMemberNotificationSettings(currentMember));
+  const [teamSettingsMessage, setTeamSettingsMessage] = useState<LeagueSettingsMessage | null>(
+    null
+  );
+  const [isSavingTeamSettings, setIsSavingTeamSettings] = useState(false);
+  const [teamSymbolUrl, setTeamSymbolUrl] = useState(currentMember?.teamLogoUrl ?? '');
+  const [teamSymbolPositionX, setTeamSymbolPositionX] = useState(
+    getTeamLogoPositionValue(currentMember?.teamLogoPositionX)
+  );
+  const [teamSymbolPositionY, setTeamSymbolPositionY] = useState(
+    getTeamLogoPositionValue(currentMember?.teamLogoPositionY)
+  );
+  const [teamSymbolZoom, setTeamSymbolZoom] = useState(
+    getTeamLogoZoomValue(currentMember?.teamLogoZoom)
+  );
+  const [pendingTeamSymbolUploadDataUrl, setPendingTeamSymbolUploadDataUrl] = useState<
+    string | null
+  >(null);
+  const [teamSymbolMessage, setTeamSymbolMessage] = useState<LeagueSettingsMessage | null>(null);
+  const [isSavingTeamSymbol, setIsSavingTeamSymbol] = useState(false);
+
+  useEffect(() => {
+    setTeamName(currentMember?.teamName ?? '');
+    setNotificationSettings(getMemberNotificationSettings(currentMember));
+    setTeamSymbolUrl(currentMember?.teamLogoUrl ?? '');
+    setTeamSymbolPositionX(getTeamLogoPositionValue(currentMember?.teamLogoPositionX));
+    setTeamSymbolPositionY(getTeamLogoPositionValue(currentMember?.teamLogoPositionY));
+    setTeamSymbolZoom(getTeamLogoZoomValue(currentMember?.teamLogoZoom));
+    setPendingTeamSymbolUploadDataUrl(null);
+  }, [
+    currentMember?.notificationSettings,
+    currentMember?.teamLogoPositionX,
+    currentMember?.teamLogoPositionY,
+    currentMember?.teamLogoUrl,
+    currentMember?.teamLogoZoom,
+    currentMember?.teamName,
+  ]);
+
+  const updateNotificationSetting = (key: TeamNotificationToggleKey, value: boolean) => {
+    setNotificationSettings((current) => ({ ...current, [key]: value }));
+  };
+
+  const saveTeamSettings = async () => {
+    if (!currentUserId || !currentMember) return;
+
+    try {
+      setIsSavingTeamSettings(true);
+      setTeamSettingsMessage(null);
+      const response = await authenticatedFetch(
+        `/api/leagues/${league.id}/members/me`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            teamName,
+            notificationSettings,
+          }),
+        },
+        currentUserId
+      );
+      const payload = await response.json();
+
+      if (!response.ok || !payload.success) {
+        throw new Error(payload.error ?? `status ${response.status}`);
+      }
+
+      const nextMember = mergeMemberResponse(payload, {
+        ...currentMember,
+        teamName: teamName.trim(),
+        notificationSettings,
+      });
+      setTeamName(nextMember.teamName);
+      setNotificationSettings(getMemberNotificationSettings(nextMember));
+      onMemberChange?.(nextMember);
+      setTeamSettingsMessage({ type: 'success', text: 'Team settings saved.' });
+    } catch (error) {
+      setTeamSettingsMessage({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'Failed to save team settings.',
+      });
+    } finally {
+      setIsSavingTeamSettings(false);
+    }
+  };
+
+  const saveTeamSymbol = async (
+    nextTeamSymbolUrl: string,
+    nextPositionX = teamSymbolPositionX,
+    nextPositionY = teamSymbolPositionY,
+    nextZoom = teamSymbolZoom
+  ) => {
+    if (!currentUserId || !currentMember) return;
+
+    const normalizedPositionX = getTeamLogoPositionValue(nextPositionX);
+    const normalizedPositionY = getTeamLogoPositionValue(nextPositionY);
+    const normalizedZoom = getTeamLogoZoomValue(nextZoom);
+
+    try {
+      setIsSavingTeamSymbol(true);
+      setTeamSymbolMessage(null);
+      const shouldResizePendingUpload =
+        pendingTeamSymbolUploadDataUrl && nextTeamSymbolUrl === pendingTeamSymbolUploadDataUrl;
+      const teamLogoUrlForSave = shouldResizePendingUpload
+        ? await resizeTeamSymbolDataUrl(
+            pendingTeamSymbolUploadDataUrl,
+            normalizedPositionX,
+            normalizedPositionY,
+            normalizedZoom
+          )
+        : nextTeamSymbolUrl;
+      const response = await authenticatedFetch(
+        `/api/leagues/${league.id}/members/me`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            teamLogoUrl: teamLogoUrlForSave,
+            teamLogoPositionX: normalizedPositionX,
+            teamLogoPositionY: normalizedPositionY,
+            teamLogoZoom: normalizedZoom,
+          }),
+        },
+        currentUserId
+      );
+      const payload = await response.json();
+
+      if (!response.ok || !payload.success) {
+        throw new Error(payload.error ?? `status ${response.status}`);
+      }
+
+      const nextMember = mergeMemberResponse(payload, {
+        ...currentMember,
+        teamLogoUrl: teamLogoUrlForSave || undefined,
+        teamLogoPositionX: normalizedPositionX,
+        teamLogoPositionY: normalizedPositionY,
+        teamLogoZoom: normalizedZoom,
+      });
+
+      setTeamSymbolUrl(nextMember.teamLogoUrl ?? '');
+      setTeamSymbolPositionX(getTeamLogoPositionValue(nextMember.teamLogoPositionX));
+      setTeamSymbolPositionY(getTeamLogoPositionValue(nextMember.teamLogoPositionY));
+      setTeamSymbolZoom(getTeamLogoZoomValue(nextMember.teamLogoZoom));
+      setPendingTeamSymbolUploadDataUrl(null);
+      onMemberChange?.(nextMember);
+      setTeamSymbolMessage({ type: 'success', text: 'Team symbol saved.' });
+    } catch (error) {
+      setTeamSymbolMessage({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'Failed to save team symbol.',
+      });
+    } finally {
+      setIsSavingTeamSymbol(false);
+    }
+  };
+
+  const handleTeamSymbolUpload = async (file: File | undefined) => {
+    if (!file) return;
+    if (!TEAM_SYMBOL_UPLOAD_TYPES.has(file.type)) {
+      setTeamSymbolMessage({ type: 'error', text: 'Upload a PNG, JPEG, or WebP image.' });
+      return;
+    }
+    if (file.size > TEAM_SYMBOL_UPLOAD_MAX_BYTES) {
+      setTeamSymbolMessage({ type: 'error', text: 'Upload an image smaller than 2 MB.' });
+      return;
+    }
+
+    try {
+      setTeamSymbolMessage(null);
+      const dataUrl = await readFileAsDataUrl(file);
+      setPendingTeamSymbolUploadDataUrl(dataUrl);
+      setTeamSymbolUrl(dataUrl);
+    } catch (error) {
+      setTeamSymbolMessage({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'Failed to upload team symbol.',
+      });
+    }
+  };
+
+  return {
+    teamName,
+    setTeamName,
+    notificationSettings,
+    updateNotificationSetting,
+    teamSettingsMessage,
+    isSavingTeamSettings,
+    saveTeamSettings,
+    teamSymbolUrl,
+    setTeamSymbolUrl,
+    teamSymbolPositionX,
+    setTeamSymbolPositionX,
+    teamSymbolPositionY,
+    setTeamSymbolPositionY,
+    teamSymbolZoom,
+    setTeamSymbolZoom,
+    setPendingTeamSymbolUploadDataUrl,
+    teamSymbolMessage,
+    isSavingTeamSymbol,
+    saveTeamSymbol,
+    handleTeamSymbolUpload,
+  };
+}
+
+export type TeamSettingsForm = ReturnType<typeof useTeamSettings>;
