@@ -9,7 +9,7 @@ vi.mock('@/server/leagues/playerMoveLock', async (importOriginal) => ({
 const rosterSwap = vi.hoisted(() => ({
   invalidatePendingTradesForPlayers: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock('@/server/leagues/rosterSwap', () => rosterSwap);
+vi.mock('@/server/leagues/pendingTradeInvalidation', () => rosterSwap);
 
 import { addFreeAgentToRoster, FreeAgentAddError } from './freeAgentAdd';
 

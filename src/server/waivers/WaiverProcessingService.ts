@@ -7,7 +7,7 @@ import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 import { findBiteFreeze } from '@/server/leagues/bitePending';
 import { lockLeagueRowOrBusy, SCHEDULED_LEAGUE_LOCK } from '@/server/leagues/leagueRowLock';
 import { inActiveSeason, requireActiveSeasonId } from '@/server/leagues/activeSeason';
-import { invalidatePendingTradesForPlayers } from '@/server/leagues/rosterSwap';
+import { invalidatePendingTradesForPlayers } from '@/server/leagues/pendingTradeInvalidation';
 import {
   describeLockedPlayers,
   findPlayersLockedForMove,

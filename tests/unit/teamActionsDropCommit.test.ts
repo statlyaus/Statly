@@ -29,7 +29,7 @@ const prismaMocks = vi.hoisted(() => ({
   teamAction: { create: vi.fn(), update: vi.fn(), findUnique: vi.fn() },
 }));
 
-vi.mock('@/server/leagues/rosterSwap', () => ({
+vi.mock('@/server/leagues/pendingTradeInvalidation', () => ({
   invalidatePendingTradesForPlayers: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('@/lib/serverAuth', () => ({ getAuthenticatedUserId: authMocks.getAuthenticatedUserId }));

@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 
 import { requireActiveSeasonId } from '@/server/leagues/activeSeason';
 import { removePlayersFromOpenLineups } from '@/server/leagues/playerMoveLock';
-import { invalidatePendingTradesForPlayers } from '@/server/leagues/rosterSwap';
+import { invalidatePendingTradesForPlayers } from '@/server/leagues/pendingTradeInvalidation';
 
 /** A dropped player stays on waivers this long before free agency. */
 export const DROP_WAIVER_HOLD_MS = 24 * 60 * 60 * 1000;
