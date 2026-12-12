@@ -372,22 +372,22 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
                 }}
                 className="block aspect-[404/200] w-full touch-pan-y bg-muted"
               />
-              <div className="flex flex-1 flex-col gap-2.5 px-6 pb-3 pt-4">
+              <div className="flex flex-1 flex-col gap-2.5 px-5 pb-3 pt-4 lg:px-6">
                 <span className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
-                  <span>{card.heading}</span>
+                  <span className="min-w-0">{card.heading}</span>
                   <span
                     aria-hidden="true"
-                    className="font-display text-sm font-semibold tabular-nums"
+                    className="shrink-0 font-display text-sm font-semibold tabular-nums"
                   >
                     {String(index + 1).padStart(2, '0')}.
                   </span>
                 </span>
-                <span className="flex items-baseline justify-between gap-3 font-display text-3xl font-semibold leading-none">
-                  <span className="flex items-center gap-2.5">
+                <span className="flex items-baseline justify-between gap-2 font-display text-2xl font-semibold leading-none lg:gap-3 lg:text-3xl">
+                  <span className="flex min-w-0 items-center gap-2">
                     <ClubBadge clubName={card.clubName} named />
-                    <b className="font-semibold">{card.clubName}</b>
+                    <b className="truncate font-semibold">{card.clubName}</b>
                   </span>
-                  <span className="tabular-nums text-primary">{card.net}</span>
+                  <span className="shrink-0 tabular-nums text-primary">{card.net}</span>
                 </span>
                 <span className="sr-only">
                   Net PAV{' '}
