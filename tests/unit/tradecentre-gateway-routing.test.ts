@@ -29,7 +29,9 @@ describe('tradecentre gateway route ownership', () => {
   });
 
   it('keeps fantasy trade mutations on the league-scoped canonical API', () => {
-    const panel = readRepoFile('src/components/league/trades/LeagueTradeCentrePanel.tsx');
+    const panel = ['LeagueTradeCentrePanel.tsx', 'useTradeCentre.ts']
+      .map((name) => readRepoFile(`src/components/league/trades/${name}`))
+      .join('\n');
     const leagueTabs = [
       'LeagueTabs.tsx',
       'leagueTabPanels.tsx',
