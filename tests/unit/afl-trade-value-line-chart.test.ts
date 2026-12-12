@@ -13,6 +13,7 @@ import {
   nearestCheckpoint,
   SIDE_STROKES,
   valueLineChart,
+  valueLineTakeaway,
 } from '@/components/aflTradeStory/valueLineChart';
 import type {
   AflTradeStoryNetPoint,
@@ -96,6 +97,37 @@ describe('value line chart: words', () => {
       'End of 2020',
     ]);
   });
+
+  it('leads with who is ahead at the latest checkpoint, by how much, in PAV', () => {
+    expect(valueLineTakeaway(pair('Geelong', 'GWS', RISING))).toBe(
+      'GWS are ahead at the end of 2026, with a net of +55.0 PAV.'
+    );
+    expect(valueLineTakeaway(pair('Geelong', 'GWS', RISING, [9]))).toBe(
+      'GWS are ahead at the end of 2026, with a net of +55.0* PAV.'
+    );
+    expect(
+      valueLineTakeaway([
+        net('Brisbane', [...RISING.slice(0, -1), 69.3]),
+        net('West Coast', [...RISING.slice(0, -1), -3.5]),
+        net('Fremantle', [...RISING.slice(0, -1), -65.8]),
+      ])
+    ).toBe('Brisbane are furthest ahead at the end of 2026, with a net of +69.3 PAV.');
+    // Level to one decimal, as the readout shows it.
+    expect(valueLineTakeaway(pair('Geelong', 'GWS', [...RISING.slice(0, -1), 0.04]))).toBe(
+      'The clubs are level at the end of 2026.'
+    );
+    // Two of three clubs level at the top: the third is behind, so the clubs are not all level.
+    expect(
+      valueLineTakeaway([net('Brisbane', [5]), net('Carlton', [5]), net('Fremantle', [-10])])
+    ).toBe('Brisbane and Carlton are level at the top at the trade.');
+    // Before a season end, the latest checkpoint is the trade or a draft.
+    expect(valueLineTakeaway(pair('Geelong', 'GWS', [3, 12]))).toBe(
+      'Geelong are ahead at the 2019 draft, with a net of +12.0 PAV.'
+    );
+    expect(valueLineTakeaway(pair('Geelong', 'GWS', [-3]))).toBe(
+      'GWS are ahead at the trade, with a net of +3.0 PAV.'
+    );
+  });
 });
 
 describe('value line chart: colours', () => {
@@ -152,10 +184,33 @@ describe('value line chart: geometry', () => {
   const chart = valueLineChart(pair('Geelong', 'GWS', RISING), 720);
 
   it('is symmetric about zero, with clean ticks that hold the largest net', () => {
-    expect(chart.yTicks.map(({ value }) => value)).toEqual([60, 30, 0, -30, -60]);
-    expect(chart.yTicks.map(({ label }) => label)).toEqual(['+60', '+30', '0', '−30', '−60']);
+    expect(chart.yTicks.map(({ value }) => value)).toEqual([60, 40, 20, 0, -20, -40, -60]);
+    expect(chart.yTicks.map(({ label }) => label)).toEqual([
+      '+60',
+      '+40',
+      '+20',
+      '0',
+      '−20',
+      '−40',
+      '−60',
+    ]);
     const zero = chart.yTicks.find(({ value }) => value === 0)!;
     expect(zero.y).toBeCloseTo((chart.plot.top + chart.plot.bottom) / 2, 9);
+  });
+
+  it('steps the y-axis by 1, 2, 2.5 or 5 times a power of ten, at least 5, never far past the data', () => {
+    for (let largest = 0; largest <= 600; largest += 0.7) {
+      const ticks = valueLineChart(pair('Geelong', 'GWS', [largest]), 720).yTicks;
+      const values = ticks.map(({ value }) => value);
+      const step = values[0]! - values[1]!;
+      const mantissa = step / 10 ** Math.floor(Math.log10(step));
+      expect([1, 2, 2.5, 5], `${largest}: step ${step}`).toContain(mantissa);
+      expect(step, `${largest}`).toBeGreaterThanOrEqual(5);
+      expect([5, 7], `${largest}`).toContain(ticks.length);
+      expect(values[0], `${largest}`).toBeGreaterThanOrEqual(largest);
+      // The data fills at least half of each side of the axis once it is past the smallest scale.
+      if (largest > 10) expect(largest / values[0]!, `${largest}`).toBeGreaterThanOrEqual(0.5);
+    }
   });
 
   it('places one point per checkpoint per club, a mirror for each two-club pair', () => {
@@ -194,9 +249,9 @@ describe('value line chart: geometry', () => {
     expect(valueLineChart(pair('Geelong', 'GWS', RISING), 300).xLabels.length).toBeLessThan(10);
   });
 
-  it('leaves out an end label that would overlap another', () => {
+  it('keeps every end label, nudged apart so none overlap', () => {
     const level = valueLineChart(pair('Geelong', 'GWS', [...RISING.slice(0, -1), 0.2]), 720);
-    expect(level.endLabels).toHaveLength(1);
+    expect(level.endLabels.map(({ text }) => text)).toEqual(['GEE +0.2', 'GWS −0.2']);
     const three = valueLineChart(
       [
         net('Brisbane', [...RISING.slice(0, -1), 69.3]),
@@ -206,6 +261,30 @@ describe('value line chart: geometry', () => {
       720
     );
     expect(three.endLabels.map(({ text }) => text)).toEqual(['BRI +69.3', 'WC −3.5', 'FRE −65.8']);
+    // Four clubs ending together at the bottom of the scale: all four stay, inside the plot.
+    const crowded = valueLineChart(
+      [
+        net('Adelaide', [60, -58]),
+        net('Brisbane', [-20, -59]),
+        net('Carlton', [-20, -60]),
+        net('Sydney', [-20, -60]),
+      ],
+      720
+    );
+    for (const chart of [level, three, crowded]) {
+      expect(chart.endLabels).toHaveLength(chart.series.length);
+      chart.endLabels.slice(1).forEach((label, at) => {
+        expect(label.y - chart.endLabels[at]!.y).toBeGreaterThanOrEqual(14);
+      });
+      for (const { y } of chart.endLabels) {
+        expect(y).toBeGreaterThanOrEqual(chart.plot.top);
+        expect(y).toBeLessThanOrEqual(chart.plot.bottom);
+      }
+    }
+    // A label that has room stays level with its line's end.
+    expect(three.endLabels.map(({ y }) => y)).toEqual(
+      three.series.map(({ points }) => points.at(-1)!.y)
+    );
   });
 
   it('refuses clubs whose lines have different checkpoints', () => {

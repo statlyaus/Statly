@@ -38,6 +38,32 @@ export function checkpointName({ kind, season }: Checkpoint): string {
   return kind === 'draft' ? `${season} draft` : `End of ${season}`;
 }
 
+/** "at the trade", "at the 2020 draft", "at the end of 2021": a checkpoint inside a sentence. */
+function checkpointPhrase({ kind, season }: Checkpoint): string {
+  if (kind === 'trade') return 'at the trade';
+  return kind === 'draft' ? `at the ${season} draft` : `at the end of ${season}`;
+}
+
+/**
+ * The chart's one-line takeaway, from each club's latest net: who is ahead and by how much, in PAV.
+ * Level when the top two read the same to one decimal, as the readout shows them.
+ */
+export function valueLineTakeaway(nets: readonly AflTradeStoryTradeNet[]): string {
+  const latest = nets.map((net) => ({ clubName: net.clubName, point: net.line.at(-1)! }));
+  const [first, second] = [...latest].sort((left, right) => right.point.net - left.point.net) as [
+    (typeof latest)[number],
+    (typeof latest)[number] | undefined,
+  ];
+  const when = checkpointPhrase(first.point.checkpoint);
+  const shown = (value: number) => Number(value.toFixed(1));
+  if (second && shown(first.point.net) === shown(second.point.net))
+    return nets.length > 2
+      ? `${first.clubName} and ${second.clubName} are level at the top ${when}.`
+      : `The clubs are level ${when}.`;
+  const ahead = nets.length > 2 ? 'are furthest ahead' : 'are ahead';
+  return `${first.clubName} ${ahead} ${when}, with a net of ${netText(first.point)} PAV.`;
+}
+
 /** The x-axis label: "Trade", "Draft" or the season. */
 const axisLabel = ({ kind, season }: Checkpoint) =>
   kind === 'trade' ? 'Trade' : kind === 'draft' ? 'Draft' : String(season);
@@ -76,11 +102,22 @@ export function sideStrokes(
 const alike = (left: string, right: string) =>
   Math.hypot(...channels(left).map((value, at) => value - channels(right)[at]!)) < 80;
 
-/** 5, 6, 8, 10, 15, 20, 25, 30, 40, ...: the smallest clean step at or above `value`. */
+/** 5, 10, 20, 25, 50, 100, ...: the smallest clean step at or above `value`, never under 5. */
 function niceStep(value: number): number {
   const power = 10 ** Math.floor(Math.log10(value));
-  const factor = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((step) => step * power >= value)!;
+  const factor = [1, 2, 2.5, 5, 10].find((step) => step * power >= value)!;
   return Math.max(5, factor * power);
+}
+
+/**
+ * The y-axis scale: two or three clean steps each side of zero, whichever reaches `largest` with the
+ * lower top (two on a tie), so the lines fill the plot without 6, 12, 18 ticks.
+ */
+function yScale(largest: number): { step: number; steps: number } {
+  const [best] = [2, 3]
+    .map((steps) => ({ step: niceStep(largest / steps), steps }))
+    .sort((left, right) => left.step * left.steps - right.step * right.steps);
+  return best!;
 }
 
 /** Dash patterns for clubs whose colour looks like an earlier club's, so no two lines match. */
@@ -114,7 +151,10 @@ export interface ValueLineChart {
   }[];
   readonly xLabels: readonly { readonly x: number; readonly label: string }[];
   readonly series: readonly ValueLineSeries[];
-  /** Each club's latest net beside its line's end; one that would overlap another is left out. */
+  /**
+   * Each club's latest net beside its line's end, every club's kept: one that would overlap another
+   * is moved just far enough up or down to clear it.
+   */
   readonly endLabels: readonly {
     readonly clubId: string;
     readonly y: number;
@@ -147,10 +187,11 @@ export function valueLineChart(
 
   // Symmetric about zero, so above the middle line is always ahead.
   const largest = Math.max(...nets.flatMap(({ line }) => line.map(({ net }) => Math.abs(net))));
-  const step = niceStep(largest / 2);
-  const top = 2 * step;
+  const { step, steps } = yScale(largest);
+  const top = steps * step;
   const y = (value: number) => plot.top + ((top - value) / (2 * top)) * (plot.bottom - plot.top);
-  const yTicks = [2, 1, 0, -1, -2].map((multiple) => {
+  const multiples = Array.from({ length: 2 * steps + 1 }, (_, at) => steps - at);
+  const yTicks = multiples.map((multiple) => {
     const value = multiple * step;
     return { y: y(value), value, label: value === 0 ? '0' : formatSigned(value, 0) };
   });
@@ -208,12 +249,27 @@ export function valueLineChart(
       text: endText(net),
     }))
     .sort((left, right) => left.y - right.y);
-  const endLabels: typeof ends = [];
-  for (const label of ends)
-    if (endLabels.every((other) => Math.abs(label.y - other.y) >= END_LABEL_SPACING))
-      endLabels.push(label);
+  // Every line keeps its direct label: crowded labels are pushed down apart, then back up from the
+  // plot's bottom edge if that pushed them past it.
+  for (let at = 1; at < ends.length; at++)
+    ends[at]!.y = Math.max(ends[at]!.y, ends[at - 1]!.y + END_LABEL_SPACING);
+  for (let at = ends.length - 1; at >= 0; at--)
+    ends[at]!.y = Math.min(
+      ends[at]!.y,
+      at === ends.length - 1 ? plot.bottom : ends[at + 1]!.y - END_LABEL_SPACING
+    );
 
-  return { width, height: CHART_HEIGHT, plot, checkpoints, xs, yTicks, xLabels, series, endLabels };
+  return {
+    width,
+    height: CHART_HEIGHT,
+    plot,
+    checkpoints,
+    xs,
+    yTicks,
+    xLabels,
+    series,
+    endLabels: ends,
+  };
 }
 
 /** The checkpoint nearest a pointer `x` pixels from the chart's left edge. */

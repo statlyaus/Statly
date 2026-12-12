@@ -30,7 +30,12 @@ export interface ScarfStep {
   readonly year: number;
   readonly label: string;
   readonly title: string;
+  /** The title in words: clubs by name, not abbreviation. */
+  readonly named: string;
+  /** The callout's text: a long list is shortened to its first items "and N more". */
   readonly text: string;
+  /** The text with every item listed, when `text` shortens a list; else null. */
+  readonly full: string | null;
   /**
    * The step as the timeline's text alternative reads it: clubs by name, as a screen reader spells
    * the picture's abbreviations ("ADL ⇄ SYD") letter by letter.
@@ -55,7 +60,7 @@ export function surname(name: string): string {
   return words.length > 1 ? words.slice(1).join(' ') : name.trim();
 }
 
-const spokenStep = (label: string, title: string, text: string) => `${label}. ${title}. ${text}`;
+const spokenStep = (label: string, named: string, full: string) => `${label}. ${named}. ${full}`;
 
 /** The highest-value players along the chain, in the order they arrived. */
 export function scarfPlayers(story: AflTradeStory, limit = 3): ScarfPlayer[] {
@@ -96,45 +101,50 @@ const named = (trade: AflTradeStoryLineageTrade) => `the ${clubList(trade.clubs)
 /** A trade a club of the story is a party to: what each club got. */
 function tradeStep(story: AflTradeStory, trade: AflTradeStoryLineageTrade): ScarfStep {
   const isThis = trade.tradeId === story.trade.id;
-  const got = trade.clubs.map((club) => {
-    const received = trade.assets
+  const got = trade.clubs.map((club) => ({
+    clubName: club.clubName,
+    received: trade.assets
       .filter((asset) => asset.toClubId === club.clubId)
-      .map((asset) => inSentence(asset.label));
-    return `${club.clubName} get ${listText(received, 1)}.`;
-  });
-  const text = got.join(' ');
+      .map((asset) => inSentence(asset.label)),
+  }));
+  const text = got
+    .map(({ clubName, received }) => `${clubName} get ${listText(received, 1)}.`)
+    .join(' ');
+  const full = got.some(({ received }) => received.length > 1)
+    ? got.map(({ clubName, received }) => `${clubName} get ${nameList(received)}.`).join(' ')
+    : null;
+  const named = isThis ? 'This trade' : `${clubList(trade.clubs)} trade`;
   return {
     key: `trade:${trade.tradeId}`,
     kind: isThis ? 'this_trade' : 'trade',
     year: trade.year,
     label: String(trade.year),
     title: isThis ? 'This trade' : abbreviations(trade),
+    named,
     text,
-    spoken: spokenStep(
-      String(trade.year),
-      isThis ? 'This trade' : `${clubList(trade.clubs)} trade`,
-      text
-    ),
+    full,
+    spoken: spokenStep(String(trade.year), named, full ?? text),
   };
 }
 
 /** A year's trades between other clubs, one step: where the story's picks moved on. */
 function laterDealsStep(year: number, trades: readonly AflTradeStoryLineageTrade[]): ScarfStep {
   const one = trades.length === 1 ? trades[0]! : null;
+  const title = one ? `${clubList(one.clubs)} trade` : 'Other deals';
   return {
     key: `later:${year}`,
     kind: 'trade',
     year,
     label: String(year),
     title: one ? abbreviations(one) : 'Other deals',
+    named: title,
     text: `Picks moved on${one ? '' : `: ${trades.map(abbreviations).join(', ')}`}.`,
-    spoken: one
-      ? spokenStep(String(year), `${clubList(one.clubs)} trade`, 'Picks moved on.')
-      : spokenStep(
-          String(year),
-          'Other deals',
-          `Picks moved on in ${nameList(trades.map(named))}.`
-        ),
+    full: null,
+    spoken: spokenStep(
+      String(year),
+      title,
+      one ? 'Picks moved on.' : `Picks moved on in ${nameList(trades.map(named))}.`
+    ),
   };
 }
 
@@ -172,25 +182,26 @@ function draftSteps(story: AflTradeStory): ScarfStep[] {
     byYear.set(outcome.selection.draftYear, year);
   }
   return [...byYear].map(([year, taken]) => {
-    const text = `${listText(
-      [...taken.values()]
-        .sort(
-          (left, right) =>
-            Number(right.own) - Number(left.own) ||
-            right.value - left.value ||
-            left.selection - right.selection
-        )
-        .map(({ name, selection }) => `${name} (pick ${selection})`),
-      3
-    )}.`;
+    const names = [...taken.values()]
+      .sort(
+        (left, right) =>
+          Number(right.own) - Number(left.own) ||
+          right.value - left.value ||
+          left.selection - right.selection
+      )
+      .map(({ name, selection }) => `${name} (pick ${selection})`);
+    const text = `${listText(names, 3)}.`;
+    const full = names.length > 3 ? `${nameList(names)}.` : null;
     return {
       key: `draft:${year}`,
       kind: 'draft' as const,
       year,
       label: String(year),
       title: 'Draft',
+      named: 'Draft',
       text,
-      spoken: spokenStep(String(year), 'Draft', text),
+      full,
+      spoken: spokenStep(String(year), 'Draft', full ?? text),
     };
   });
 }
@@ -202,7 +213,9 @@ function eventStep(event: AflTradeStoryEvent): ScarfStep {
     year: Number(event.date.slice(0, 4)),
     label: event.date,
     title: event.title,
+    named: event.title,
     text: event.detail ?? '',
+    full: null,
     spoken: spokenStep(event.date, event.title, event.detail ?? ''),
   };
 }
@@ -230,6 +243,21 @@ export function wrapText(text: string, width: number): string[] {
     else lines.push(word);
   }
   return lines;
+}
+
+/** A callout shows at most this many lines of its step's text. */
+export const CALLOUT_LINES = 4;
+
+/**
+ * A callout's lines at `wrap` characters, and whether it leaves part of its step out: a shortened
+ * list, or lines past CALLOUT_LINES. A cut step is listed in full under the scarf.
+ */
+export function calloutText(step: ScarfStep, wrap: number): { lines: string[]; cut: boolean } {
+  const lines = wrapText(step.text, wrap);
+  return {
+    lines: clampLines(lines, CALLOUT_LINES),
+    cut: step.full !== null || lines.length > CALLOUT_LINES,
+  };
 }
 
 /** At most `count` lines, the last ending in an ellipsis when text was cut. */
