@@ -51,6 +51,7 @@ const schedule = {
   lastPickMadeAt: new Date('2026-06-14T12:00:00.000Z'),
   pickSeconds: 120,
   clockDurationSeconds: 120,
+  allowAutoPick: true,
 };
 
 const redisDown = new Error('Command timed out');
@@ -85,6 +86,36 @@ describe('DraftClockCoordinator', () => {
       schedulingDeferred: false,
       receipt: { jobId: 'draft-1:9', token: { stateRevision: 9 } },
     });
+  });
+
+  it('schedules no expiry job when auto-pick is off, but still returns a receipt for the revision', async () => {
+    const autoPickOff = { ...schedule, allowAutoPick: false };
+    dependencies.convergeDraft.mockResolvedValue({ schedule: autoPickOff, repaired: false });
+
+    const ready = await new DraftClockCoordinator().ensureReady('draft-1', {
+      tolerateSchedulingFailure: true,
+    });
+
+    expect(dependencies.schedulePickExpiry).not.toHaveBeenCalled();
+    expect(ready).toMatchObject({
+      repaired: false,
+      schedulingDeferred: false,
+      receipt: { jobId: null, token: { stateRevision: 9, currentPick: 4 } },
+    });
+  });
+
+  it('skips Redis entirely for an auto-pick-off draft, even during a scheduling cooldown', async () => {
+    const coordinator = new DraftClockCoordinator();
+    dependencies.schedulePickExpiry.mockRejectedValueOnce(redisDown);
+    await coordinator.ensureReady('draft-1', { tolerateSchedulingFailure: true });
+
+    const autoPickOff = { ...schedule, allowAutoPick: false };
+    dependencies.convergeDraft.mockResolvedValue({ schedule: autoPickOff, repaired: false });
+    const ready = await coordinator.ensureReady('draft-1', { tolerateSchedulingFailure: true });
+
+    expect(dependencies.schedulePickExpiry).toHaveBeenCalledTimes(1);
+    expect(ready.schedulingDeferred).toBe(false);
+    expect(ready.receipt?.token.stateRevision).toBe(9);
   });
 
   it('defers scheduling instead of throwing when a tolerant read hits a Redis failure', async () => {

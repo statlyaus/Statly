@@ -69,6 +69,8 @@ export type LiveDraftPickExpirySchedule = {
   lastPickOverall: number | null;
   lastPickMadeAt: Date | null;
   pickSeconds: number;
+  /** The league's auto-pick switch: with it off, an expired clock waits and gets no expiry job. */
+  allowAutoPick: boolean;
 };
 
 export type ScheduledDraftStartCandidate = {
@@ -279,6 +281,7 @@ export class DraftRepository {
             settings: {
               select: {
                 pickSeconds: true,
+                allowAutoPick: true,
               },
             },
           },
@@ -301,6 +304,7 @@ export class DraftRepository {
         lastPickOverall: draft.picks[0]?.overall ?? null,
         lastPickMadeAt: draft.picks[0]?.madeAt ?? null,
         pickSeconds: draft.league.settings!.pickSeconds,
+        allowAutoPick: draft.league.settings!.allowAutoPick,
       }));
   }
 
@@ -368,6 +372,7 @@ export class DraftRepository {
             settings: {
               select: {
                 pickSeconds: true,
+                allowAutoPick: true,
               },
             },
           },
@@ -392,6 +397,7 @@ export class DraftRepository {
       lastPickOverall: draft.picks[0]?.overall ?? null,
       lastPickMadeAt: draft.picks[0]?.madeAt ?? null,
       pickSeconds: draft.league.settings.pickSeconds,
+      allowAutoPick: draft.league.settings.allowAutoPick,
     };
   }
 

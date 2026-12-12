@@ -48,6 +48,24 @@ describe('DraftAuthorizedReadService', () => {
     expect(dependencies.buildRoomSnapshot).toHaveBeenCalledWith('draft-1', 'user-1', 8);
   });
 
+  it('returns a LIVE snapshot when auto-pick is off and no expiry job was scheduled', async () => {
+    dependencies.ensureReady.mockResolvedValue({
+      repaired: false,
+      receipt: { jobId: null, token: { stateRevision: 8 } },
+      schedulingDeferred: false,
+    });
+    dependencies.buildRoomSnapshot.mockResolvedValue({
+      revision: 8,
+      state: { status: 'LIVE' },
+    });
+
+    const snapshot = await new DraftAuthorizedReadService().buildRoomSnapshot('draft-1', 'user-1');
+
+    expect(snapshot).toMatchObject({ revision: 8, state: { status: 'LIVE' } });
+    expect(dependencies.ensureReady).toHaveBeenCalledTimes(1);
+    expect(dependencies.buildRoomSnapshot).toHaveBeenCalledWith('draft-1', 'user-1', 8);
+  });
+
   it('returns the persisted LIVE snapshot when Redis scheduling is deferred', async () => {
     dependencies.ensureReady.mockResolvedValue({
       repaired: false,

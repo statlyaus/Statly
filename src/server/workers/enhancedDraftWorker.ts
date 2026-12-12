@@ -50,6 +50,17 @@ const RELEASE_RECONCILIATION_LOCK_SCRIPT = `
   return 0
 `;
 
+// Every `conflict:` from auto-pick means the job lost a race. The two bad requests are a backstop
+// for a draft that stopped being live, or turned auto-pick off, after the worker read it.
+const LOST_PICK_EXPIRY_RACE_BAD_REQUESTS = new Set([
+  'bad_request:Draft is not active',
+  'bad_request:Auto-pick is not allowed',
+]);
+
+function isLostPickExpiryRace(message: string): boolean {
+  return message.startsWith('conflict:') || LOST_PICK_EXPIRY_RACE_BAD_REQUESTS.has(message);
+}
+
 function getReconciliationLockTtlMs(): number {
   const configuredTtl = Number(process.env.DRAFT_RECONCILIATION_LOCK_TTL_MS);
   return Number.isFinite(configuredTtl) && configuredTtl > 0
@@ -318,6 +329,15 @@ class EnhancedDraftWorker {
             break;
           }
 
+          if (!schedule.allowAutoPick) {
+            // The expired clock waits for the manager or the commissioner to pick.
+            logger.info('Skipping pick expiry because the league has auto-pick off', {
+              draftId,
+              schedulingVersion,
+            });
+            break;
+          }
+
           try {
             const result = await draftApplicationService.autoPick({
               draftId,
@@ -327,11 +347,9 @@ class EnhancedDraftWorker {
             await draftRealtimePublisher.publishCommandResult(result);
           } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
-            if (
-              message === 'conflict:Draft scheduling changed' ||
-              message === 'conflict:Pick clock has not expired'
-            ) {
-              logger.info('Skipping pick expiry after concurrent clock change', {
+            if (isLostPickExpiryRace(message)) {
+              // A pause, a manual pick or the commissioner got there first. Retrying cannot help.
+              logger.info('Skipping pick expiry after a concurrent draft change', {
                 draftId,
                 schedulingVersion,
                 reason: message,

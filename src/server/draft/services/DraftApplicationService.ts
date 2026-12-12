@@ -622,15 +622,17 @@ export class DraftApplicationService {
 
       assertCanManageDraftCommand(draft, input.actorUserId, 'run auto-pick');
 
-      assertDraftIsLive(draft);
-      assertAutoPickIsAllowed(draft);
-      assertCurrentPickIsOpen(draft);
+      // A pause, a pick or the last pick bumps the revision, so a stale expiry job reads as a
+      // lost race here rather than as a bad request from the state checks below.
       if (
         input.expectedSchedulingVersion !== undefined &&
         draft.schedulingVersion !== input.expectedSchedulingVersion
       ) {
         throw new Error('conflict:Draft scheduling changed');
       }
+      assertDraftIsLive(draft);
+      assertAutoPickIsAllowed(draft);
+      assertCurrentPickIsOpen(draft);
       if (input.requireExpired) {
         const pickDeadlineMs = draft.pickDeadlineAt?.getTime();
         if (!pickDeadlineMs || pickDeadlineMs > Date.now()) {
