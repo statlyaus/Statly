@@ -33,6 +33,7 @@ describe('league settings UI architecture', () => {
       'useTeamSettings.ts',
       'teamSettingsModel.ts',
       'TeamDetailsSection.tsx',
+      'TeamSymbolWell.tsx',
       'TeamIdentitySection.tsx',
     ]
       .map((name) =>
@@ -141,7 +142,8 @@ describe('league settings UI architecture', () => {
     expect(settingsSource).toContain('Horizontal centre');
     expect(settingsSource).toContain('Vertical centre');
     expect(settingsSource).toContain('lg:grid-cols-[minmax(280px,360px)_minmax(0,1fr)]');
-    expect(settingsSource).toContain('aspect-square w-full max-w-sm');
+    expect(settingsSource).toContain('grid w-full max-w-sm');
+    expect(settingsSource).toContain('aspect-square w-full');
     expect(settingsSource).toContain('mix-blend-difference');
     expect(settingsSource).toContain('teamLogoPositionX');
     expect(settingsSource).toContain('teamLogoPositionY');

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { League, LeagueMember, LeagueMemberNotificationSettings } from '@/types/leagues';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
+import { DEFAULT_TEAM_SYMBOL_ZOOM } from '@/lib/teamSymbol';
 import { getTeamLogoPositionValue, getTeamLogoZoomValue } from '../leagueTabPanelUtils';
 import type { LeagueSettingsMessage } from './leagueSettingsNormalize';
 import {
@@ -159,21 +160,27 @@ export function useTeamSettings({
   ) => {
     if (!currentUserId || !currentMember) return;
 
-    const normalizedPositionX = getTeamLogoPositionValue(nextPositionX);
-    const normalizedPositionY = getTeamLogoPositionValue(nextPositionY);
-    const normalizedZoom = getTeamLogoZoomValue(nextZoom);
+    const framedPositionX = getTeamLogoPositionValue(nextPositionX);
+    const framedPositionY = getTeamLogoPositionValue(nextPositionY);
+    const framedZoom = getTeamLogoZoomValue(nextZoom);
+    const shouldResizePendingUpload =
+      pendingTeamSymbolUploadDataUrl !== null &&
+      nextTeamSymbolUrl === pendingTeamSymbolUploadDataUrl;
+    // An upload is saved already cropped to its framing, so it is stored at the centre and full
+    // size; keeping its framing too would zoom and shift it a second time wherever it shows.
+    const normalizedPositionX = shouldResizePendingUpload ? 50 : framedPositionX;
+    const normalizedPositionY = shouldResizePendingUpload ? 50 : framedPositionY;
+    const normalizedZoom = shouldResizePendingUpload ? DEFAULT_TEAM_SYMBOL_ZOOM : framedZoom;
 
     try {
       setIsSavingTeamSymbol(true);
       setTeamSymbolMessage(null);
-      const shouldResizePendingUpload =
-        pendingTeamSymbolUploadDataUrl && nextTeamSymbolUrl === pendingTeamSymbolUploadDataUrl;
       const teamLogoUrlForSave = shouldResizePendingUpload
         ? await resizeTeamSymbolDataUrl(
             pendingTeamSymbolUploadDataUrl,
-            normalizedPositionX,
-            normalizedPositionY,
-            normalizedZoom
+            framedPositionX,
+            framedPositionY,
+            framedZoom
           )
         : nextTeamSymbolUrl;
       const response = await authenticatedFetch(
