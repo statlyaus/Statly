@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TeamSettingsPanel } from '@/components/league/settings/TeamSettingsPanel';
@@ -64,5 +65,33 @@ describe('team symbol file handling', () => {
 
     await waitFor(() => expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument());
     expect(leaveIsBlocked()).toBe(false);
+  });
+
+  it('keeps an unsaved symbol edit when the team name is saved', async () => {
+    authenticatedFetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({ success: true, data: { member: { ...member, teamName: 'Swans' } } })
+      )
+    );
+    function Harness() {
+      const [current, setCurrent] = useState(member);
+      return (
+        <TeamSettingsPanel
+          league={league}
+          currentUserId="owner"
+          currentMember={current}
+          onMemberChange={setCurrent}
+        />
+      );
+    }
+    render(<Harness />);
+
+    fireEvent.change(screen.getByLabelText(/Zoom/), { target: { value: '1.5' } });
+    fireEvent.change(screen.getByLabelText('Team name'), { target: { value: 'Swans' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save team settings' }));
+
+    await waitFor(() => expect(screen.getByText('Team settings saved.')).toBeInTheDocument());
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Zoom/)).toHaveValue('1.5');
   });
 });
