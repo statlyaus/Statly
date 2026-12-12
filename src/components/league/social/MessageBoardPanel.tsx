@@ -7,53 +7,52 @@ import { buttonStyles } from '@/components/ui/controlStyles';
 import type { CreateSocialPostInput, SocialBoardCategory, SocialPost } from '@/types/social';
 
 import SocialAuthor from './SocialAuthor';
+import type { SocialMemberPermissions } from './LeagueChatPanel';
 import type { SocialPostSort } from './useLeagueSocial';
 
-interface MessageBoardPanelProps {
-  posts: SocialPost[];
-  categories: SocialBoardCategory[];
+export interface MessageBoardStatus {
   loading: boolean;
   loadingMore: boolean;
   creating: boolean;
   hasMore: boolean;
-  canPublish: boolean;
-  canManage: boolean;
-  mutedUntil?: string | null;
   error?: string | null;
   submitError?: string | null;
-  visible?: boolean;
-  compact?: boolean;
+}
+
+export interface MessageBoardActions {
   onRetry: () => Promise<void> | void;
   onLoadMore: () => Promise<void> | void;
   onSelectPost: (post: SocialPost) => void;
   onCreatePost: (input: Omit<CreateSocialPostInput, 'idempotencyKey'>) => Promise<SocialPost>;
-  sort: SocialPostSort;
   onSortChange: (sort: SocialPostSort) => void;
   onLatestVisibleChange?: (visible: boolean) => void;
+}
+
+export interface MessageBoardPanelProps {
+  posts: SocialPost[];
+  categories: SocialBoardCategory[];
+  sort: SocialPostSort;
+  status: MessageBoardStatus;
+  permissions: SocialMemberPermissions;
+  actions: MessageBoardActions;
+  visible?: boolean;
+  compact?: boolean;
 }
 
 export default function MessageBoardPanel({
   posts,
   categories,
-  loading,
-  loadingMore,
-  creating,
-  hasMore,
-  canPublish,
-  canManage,
-  mutedUntil,
-  error,
-  submitError,
+  sort,
+  status,
+  permissions,
+  actions,
   visible = true,
   compact = false,
-  onRetry,
-  onLoadMore,
-  onSelectPost,
-  onCreatePost,
-  sort,
-  onSortChange,
-  onLatestVisibleChange,
 }: MessageBoardPanelProps): React.JSX.Element {
+  const { loading, loadingMore, creating, hasMore, error, submitError } = status;
+  const { canPublish, canManage, mutedUntil } = permissions;
+  const { onRetry, onLoadMore, onSelectPost, onCreatePost, onSortChange, onLatestVisibleChange } =
+    actions;
   const titleId = useId();
   const bodyId = useId();
   const categoryId = useId();

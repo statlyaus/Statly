@@ -23,26 +23,32 @@ import { useWaiverClaimForm } from './useWaiverClaimForm';
 export type { WaiverClaimSubmitResult, WaiverNoLosersClub };
 
 export default function WaiverFAABSystem({
+  budget,
+  playerPool,
   userClaims = [],
-  availablePlayers = [],
-  rosterDropOptions = [],
-  selectedCategories = [...REAL_DATA_NINE_CATEGORY_PRESET],
-  onSubmitClaim,
-  onCancelClaim,
   activityItems = [],
-  currentBalance,
-  pendingBids = 0,
-  totalBudget,
-  balanceStatus = 'loaded',
-  userTeamName,
-  minimumBid = 1,
-  onLoadMorePlayers,
-  loadingMorePlayers,
-  hasMorePlayers,
-  initialPlayerId,
-  onSearchPlayers,
+  actions,
   timeZone,
 }: WaiverFAABSystemProps): React.JSX.Element {
+  const {
+    currentBalance,
+    pendingBids = 0,
+    totalBudget,
+    balanceStatus = 'loaded',
+    userTeamName,
+    minimumBid = 1,
+  } = budget ?? {};
+  const {
+    availablePlayers = [],
+    rosterDropOptions = [],
+    selectedCategories = [...REAL_DATA_NINE_CATEGORY_PRESET],
+    onLoadMorePlayers,
+    loadingMorePlayers,
+    hasMorePlayers,
+    initialPlayerId,
+    onSearchPlayers,
+  } = playerPool ?? {};
+  const { onSubmitClaim, onCancelClaim } = actions ?? {};
   const {
     confirmDialog,
     searchTerm,

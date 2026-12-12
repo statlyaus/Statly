@@ -34,19 +34,21 @@ describe('Free agents in a No Losers league (BR-42)', () => {
   it("shows the player's next game and club record, in words for screen readers", () => {
     render(
       <WaiverFAABSystem
-        availablePlayers={[
-          {
-            id: 'p1',
-            name: 'Free Agent',
-            team: 'Geelong',
-            position: 'MID',
-            noLosersClub: {
-              record: { wins: 8, losses: 3, draws: 1 },
-              next: { aflRound: 5, opponent: 'Hawthorn', isHome: false, bye: false },
+        playerPool={{
+          availablePlayers: [
+            {
+              id: 'p1',
+              name: 'Free Agent',
+              team: 'Geelong',
+              position: 'MID',
+              noLosersClub: {
+                record: { wins: 8, losses: 3, draws: 1 },
+                next: { aflRound: 5, opponent: 'Hawthorn', isHome: false, bye: false },
+              },
             },
-          },
-          { id: 'p2', name: 'Other Agent', team: 'Sydney', position: 'FWD' },
-        ]}
+            { id: 'p2', name: 'Other Agent', team: 'Sydney', position: 'FWD' },
+          ],
+        }}
       />
     );
 
