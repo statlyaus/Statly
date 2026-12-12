@@ -46,12 +46,12 @@ describe('socket handler guards', () => {
       return (data as { draftId: string }).draftId;
     });
 
-    await expect(handler()).resolves.toBeUndefined();
+    await expect(handler(undefined)).resolves.toBeUndefined();
     expect(mocks.loggerError).toHaveBeenCalledTimes(1);
   });
 
   it('passes every argument through and logs nothing when the handler succeeds', async () => {
-    const inner = vi.fn(async () => undefined);
+    const inner = vi.fn(async (_data: unknown, _ack: unknown) => undefined);
     const handler = safeSocketHandler(socket, 'draft:join', inner);
 
     await handler({ draftId: 'draft-1' }, 'ack');
