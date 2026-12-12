@@ -1,0 +1,112 @@
+import {
+  TRADE_VIEWS,
+  type LeagueTradeCentreSnapshot,
+} from '@/server/leagues/trades/tradeContracts';
+
+import { buttonStyles } from '@/components/ui/controlStyles';
+
+import { TradeCards } from './TradeCards';
+import { VIEW_LABELS } from './tradeCentreCommands';
+import type { TradeCentreState } from './useTradeCentre';
+
+/** Offers heading, view tabs with counts, errors, the trade cards and the next page button. */
+export function TradeOffersSection({
+  centre,
+  snapshot,
+  leagueId,
+}: {
+  centre: TradeCentreState;
+  snapshot: LeagueTradeCentreSnapshot;
+  leagueId: string;
+}) {
+  const {
+    offersHeadingRef,
+    isNavigating,
+    navigateToView,
+    mutationError,
+    announcement,
+    pendingTradeId,
+    handleAction,
+    startCounter,
+  } = centre;
+
+  return (
+    <section aria-labelledby="trade-offers-heading" className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1 border-b border-border">
+        <h3
+          id="trade-offers-heading"
+          ref={offersHeadingRef}
+          tabIndex={-1}
+          className="pb-2.5 text-lg font-bold leading-tight text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Offers
+        </h3>
+        <nav aria-label="Trade offer views" className="-mb-px max-w-full overflow-x-auto">
+          <div className="flex">
+            {TRADE_VIEWS.map((view) => {
+              const isActive = snapshot.activeView === view;
+              const count = snapshot.counts[view];
+              return (
+                <button
+                  key={view}
+                  type="button"
+                  aria-current={isActive ? 'page' : undefined}
+                  disabled={isNavigating}
+                  onClick={() => navigateToView(view)}
+                  className={`inline-flex h-11 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60 ${
+                    isActive
+                      ? 'border-brand-bar text-foreground'
+                      : 'border-transparent text-muted-foreground hover:border-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {VIEW_LABELS[view]}
+                  <span
+                    className={`min-w-5 px-1.5 text-center text-xs font-bold leading-5 tabular-nums ${
+                      count > 0 ? 'bg-brand-bar text-brand-bar-foreground' : 'text-muted-foreground'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      </div>
+
+      {mutationError && (
+        <p
+          role="alert"
+          className="border border-warning-text bg-warning-soft p-3 text-sm font-semibold text-foreground"
+        >
+          {mutationError}
+        </p>
+      )}
+      <p aria-live="polite" className="sr-only">
+        {isNavigating ? 'Loading offers.' : announcement}
+      </p>
+      <div aria-busy={isNavigating} className={isNavigating ? 'opacity-60' : undefined}>
+        <TradeCards
+          trades={snapshot.trades}
+          teams={snapshot.teams}
+          playerStats={snapshot.playerStats}
+          rules={snapshot.rules}
+          leagueId={leagueId}
+          pendingTradeId={pendingTradeId}
+          onAction={(trade, action) => void handleAction(trade, action)}
+          onCounter={startCounter}
+        />
+      </div>
+      {snapshot.nextCursor && (
+        <button
+          type="button"
+          disabled={isNavigating}
+          onClick={() => navigateToView(snapshot.activeView, snapshot.nextCursor ?? undefined)}
+          className={buttonStyles({ className: 'mt-3' })}
+        >
+          Next page
+        </button>
+      )}
+    </section>
+  );
+}
