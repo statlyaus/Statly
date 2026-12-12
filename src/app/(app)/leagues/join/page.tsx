@@ -9,6 +9,7 @@ import { Spinner } from '@/components/ui/Spinner';
 
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchApi } from '@/lib/api';
+import { draftCalendarFile } from '@/lib/draftCalendarFile';
 import { LEAGUE_CONSTRAINTS } from '@/types/leagues';
 
 // A pasted invite link (/leagues/join?code=...) gives its code; anything else is the code itself.
@@ -101,13 +102,15 @@ export default function JoinLeaguePage() {
 
   const handleAddToCalendar = () => {
     if (!joinedLeague?.draftDate) return;
-    const format = (date: string) => date.replace(/[-:]/g, '').split('.')[0] + 'Z';
-    const ics = `BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Statly//EN\nBEGIN:VEVENT\nUID:${joinedLeague.id}-draft@statly\nDTSTAMP:${format(new Date().toISOString())}\nDTSTART:${format(joinedLeague.draftDate)}\nSUMMARY:${joinedLeague.name} Draft\nDESCRIPTION:Draft for ${joinedLeague.name}\nEND:VEVENT\nEND:VCALENDAR`;
-    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
+    const { filename, contents } = draftCalendarFile({
+      id: joinedLeague.id,
+      name: joinedLeague.name,
+      draftDate: joinedLeague.draftDate,
+    });
+    const url = URL.createObjectURL(new Blob([contents], { type: 'text/calendar;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${joinedLeague.name.replace(/\s+/g, '_')}_draft.ics`;
+    link.download = filename;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
