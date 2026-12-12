@@ -334,6 +334,30 @@ describe('league social socket sidecar', () => {
     expect(socketState.join).toHaveBeenCalledTimes(10);
   });
 
+  it('settles without throwing when a client sends no payload or a non-function acknowledgement', async () => {
+    const socketState = createSocket();
+    attachSocket(socketState.socket);
+    const joinHandler = socketState.handlers.get('social:join');
+    const leaveHandler = socketState.handlers.get('social:leave');
+
+    for (const handler of [joinHandler, leaveHandler]) {
+      await expect(Promise.resolve(handler?.())).resolves.toBeUndefined();
+      await expect(Promise.resolve(handler?.('league-1', 1))).resolves.toBeUndefined();
+      await expect(Promise.resolve(handler?.({ leagueId: 'league-1' }, {}))).resolves.toBe(
+        undefined
+      );
+    }
+    await expect(invokeWithAcknowledgement(joinHandler, undefined)).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'VALIDATION' },
+    });
+
+    mocks.getLeagueMembershipAccess.mockRejectedValueOnce(new Error('database down'));
+    await expect(
+      Promise.resolve(joinHandler?.({ leagueId: 'league-1' }, 'not-a-function'))
+    ).resolves.toBeUndefined();
+  });
+
   it('broadcasts typed envelopes only to current members in their league season room', async () => {
     const socketState = createSocket();
     const ioState = attachSocket(socketState.socket);

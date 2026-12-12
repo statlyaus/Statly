@@ -75,7 +75,7 @@ describe('getSocketIoConfig', () => {
     expect(socketServerSource).toContain('selectDraftRealtimeProtocol(realtimeProtocols, [2, 1])');
     expect(socketServerSource).toContain("code: 'UNSUPPORTED_PROTOCOL'");
     expect(socketServerSource).toContain('reply({ ok: true, draftId, protocol: 1 })');
-    expect(socketServerSource).toContain("socket.on('draft:join:v2'");
+    expect(socketServerSource).toContain("safeSocketHandler(socket, 'draft:join:v2'");
   });
 
   it('keeps local socket timers disabled so BullMQ remains the only clock authority', () => {

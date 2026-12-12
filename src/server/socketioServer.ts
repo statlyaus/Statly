@@ -47,6 +47,12 @@ import {
   startLeagueSocialRealtime,
 } from '@/server/leagues/social/socialSocket';
 import { draftRoom, legacyDraftRoom } from '@/server/realtime/roomNames';
+import {
+  payloadObject,
+  payloadString,
+  safeAcknowledge,
+  safeSocketHandler,
+} from '@/server/realtime/socketHandlerGuards';
 import { draftRoomStore } from '@/server/roomStore';
 import { DraftSocketV2Session } from '@/server/realtime/DraftSocketV2Session';
 import {
@@ -159,7 +165,6 @@ async function flushDraftOutboxBatch(): Promise<void> {
 }
 
 type SocketMiddlewareNext = (err?: Error) => void;
-type DraftRealtimeJoinAckCallback = (response: DraftRealtimeJoinAck) => void;
 
 async function getDeltasSince(draftId: string, since: number): Promise<DraftRealtimeDelta[]> {
   const deltas: DraftRealtimeDelta[] = [];
@@ -444,20 +449,19 @@ io.on('connection', (socket) => {
   };
 
   // Join draft room with enhanced validation
-  const joinDraftRoom = async (data: unknown, acknowledge?: DraftRealtimeJoinAckCallback) => {
+  // The client controls every argument: the payload may be missing, the ack may not be a function.
+  const joinDraftRoom = async (data?: unknown, acknowledge?: unknown) => {
     const request = DraftRealtimeJoinRequestSchema.safeParse(data);
-    const requestDraftId =
-      typeof data === 'object' && data !== null && 'draftId' in data
-        ? String(data.draftId ?? '')
-        : '';
+    const requestDraftId = payloadString(data, 'draftId') ?? '';
     const startJoin = Date.now();
     let acceptedDraftId: string | null = null;
     let acknowledged = false;
+    const acknowledgeClient = safeAcknowledge<DraftRealtimeJoinAck>(acknowledge);
 
     const reply = (response: DraftRealtimeJoinAck): void => {
       if (acknowledged) return;
       acknowledged = true;
-      acknowledge?.(response);
+      acknowledgeClient(response);
     };
 
     if (!request.success) {
@@ -748,76 +752,83 @@ io.on('connection', (socket) => {
     }
   };
 
-  socket.on('join:draft', joinDraftRoom);
-  socket.on('draft:join', joinDraftRoom);
-  socket.on('draft:join:v2', async (data: unknown, acknowledge?: DraftRealtimeJoinAckCallback) => {
-    const request = DraftRealtimeJoinV2RequestSchema.safeParse(data);
-    if (!request.success) {
-      acknowledge?.({
-        ok: false,
-        draftId:
-          typeof data === 'object' && data !== null && 'draftId' in data
-            ? String(data.draftId ?? '')
-            : '',
-        code: 'INVALID_REQUEST',
-        message: 'Invalid draft realtime v2 join request',
-        retryable: false,
-      });
-      return;
-    }
-
-    try {
-      await draftSocketV2Session.join(request.data, acknowledge ?? (() => undefined));
-    } catch (error) {
-      logger.error('Unhandled draft v2 join failure', {
-        socketId: socket.id,
-        draftId: request.data.draftId,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
-  });
-  socket.on('draft:leave:v2', async (data: unknown) => {
-    const request = DraftRealtimeLeaveV2RequestSchema.safeParse(data);
-    if (!request.success) return;
-    try {
-      await draftSocketV2Session.leave(request.data);
-    } catch (error) {
-      logger.error('Unhandled draft v2 leave failure', {
-        socketId: socket.id,
-        draftId: request.data.draftId,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
-  });
-
-  socket.on('draft:backfill', async (payload?: { draftId?: unknown; since?: unknown }) => {
-    // Read the payload inside the guard: a client that sends nothing must not reject this handler.
-    const draftId = payload?.draftId;
-    const since = payload?.since;
-    try {
-      if (!draftId || typeof draftId !== 'string') {
-        throw new Error('Invalid draftId');
+  socket.on('join:draft', safeSocketHandler(socket, 'join:draft', joinDraftRoom));
+  socket.on('draft:join', safeSocketHandler(socket, 'draft:join', joinDraftRoom));
+  socket.on(
+    'draft:join:v2',
+    safeSocketHandler(socket, 'draft:join:v2', async (data?: unknown, acknowledge?: unknown) => {
+      const acknowledgeClient = safeAcknowledge<DraftRealtimeJoinAck>(acknowledge);
+      const request = DraftRealtimeJoinV2RequestSchema.safeParse(data);
+      if (!request.success) {
+        acknowledgeClient({
+          ok: false,
+          draftId: payloadString(data, 'draftId') ?? '',
+          code: 'INVALID_REQUEST',
+          message: 'Invalid draft realtime v2 join request',
+          retryable: false,
+        });
+        return;
       }
-      if (socket.data.draftId !== draftId) {
-        throw new Error('Draft room membership required');
+
+      try {
+        await draftSocketV2Session.join(request.data, acknowledgeClient);
+      } catch (error) {
+        logger.error('Unhandled draft v2 join failure', {
+          socketId: socket.id,
+          draftId: request.data.draftId,
+          error: error instanceof Error ? error.message : String(error),
+        });
       }
-      const deltas = await getDeltasSince(draftId, Number(since ?? 0));
-      socket.emit('draft:backfill', deltas);
-    } catch (error) {
-      socket.emit('draft:backfill', []);
-      logger.warn('Failed to load draft backfill', {
-        socketId: socket.id,
-        draftId,
-        since,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
-  });
+    })
+  );
+  socket.on(
+    'draft:leave:v2',
+    safeSocketHandler(socket, 'draft:leave:v2', async (data?: unknown) => {
+      const request = DraftRealtimeLeaveV2RequestSchema.safeParse(data);
+      if (!request.success) return;
+      try {
+        await draftSocketV2Session.leave(request.data);
+      } catch (error) {
+        logger.error('Unhandled draft v2 leave failure', {
+          socketId: socket.id,
+          draftId: request.data.draftId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    })
+  );
+
+  socket.on(
+    'draft:backfill',
+    safeSocketHandler(socket, 'draft:backfill', async (payload?: unknown) => {
+      const request = payloadObject(payload);
+      const draftId = request?.draftId;
+      const since = request?.since;
+      try {
+        if (!draftId || typeof draftId !== 'string') {
+          throw new Error('Invalid draftId');
+        }
+        if (socket.data.draftId !== draftId) {
+          throw new Error('Draft room membership required');
+        }
+        const deltas = await getDeltasSince(draftId, Number(since ?? 0));
+        socket.emit('draft:backfill', deltas);
+      } catch (error) {
+        socket.emit('draft:backfill', []);
+        logger.warn('Failed to load draft backfill', {
+          socketId: socket.id,
+          draftId,
+          since,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    })
+  );
 
   // Leave draft room with cleanup
-  const leaveDraftRoom = async (payload?: { draftId?: unknown }) => {
-    const draftId = payload?.draftId;
-    if (typeof draftId !== 'string' || !draftId) return;
+  const leaveDraftRoom = async (payload?: unknown) => {
+    const draftId = payloadString(payload, 'draftId');
+    if (!draftId) return;
     try {
       logger.info('👋 User leaving draft', { socketId: socket.id, draftId });
 
@@ -839,105 +850,120 @@ io.on('connection', (socket) => {
     }
   };
 
-  socket.on('leave:draft', leaveDraftRoom);
-  socket.on('draft:leave', leaveDraftRoom);
+  socket.on('leave:draft', safeSocketHandler(socket, 'leave:draft', leaveDraftRoom));
+  socket.on('draft:leave', safeSocketHandler(socket, 'draft:leave', leaveDraftRoom));
 
   // Handle disconnection with cleanup
-  socket.on('disconnect', async (reason) => {
-    const activeV2Subscription = draftSocketV2Session.getActive();
-    const v2Cleanup = draftSocketV2Session.disconnect();
-    const connectionDuration = socket.data.connectionStartTime
-      ? Date.now() - socket.data.connectionStartTime
-      : 0;
+  socket.on(
+    'disconnect',
+    safeSocketHandler(socket, 'disconnect', async (reason?: unknown) => {
+      const activeV2Subscription = draftSocketV2Session.getActive();
+      const v2Cleanup = draftSocketV2Session.disconnect();
+      const connectionDuration = socket.data.connectionStartTime
+        ? Date.now() - socket.data.connectionStartTime
+        : 0;
 
-    logger.info('🔌 User disconnected', {
-      socketId: socket.id,
-      reason,
-      connectionDuration,
-      draftId: socket.data.draftId,
-      userId: socket.data.userId,
-      timestamp: new Date().toISOString(),
-    });
-
-    try {
-      await v2Cleanup;
-    } catch (error) {
-      logger.error('Unhandled draft v2 disconnect cleanup failure', {
+      logger.info('🔌 User disconnected', {
         socketId: socket.id,
-        error: error instanceof Error ? error.message : String(error),
+        reason,
+        connectionDuration,
+        draftId: socket.data.draftId,
+        userId: socket.data.userId,
+        timestamp: new Date().toISOString(),
       });
-    }
-
-    // Clean up any draft rooms this socket was in
-    if (!activeV2Subscription && socket.data.draftId) {
-      const draftId = socket.data.draftId as string;
 
       try {
-        const participantCount = await removeDraftSubscription(draftId);
-
-        if (participantCount > 0) {
-          socket.to(legacyDraftRoom(draftId)).emit('participant:disconnect', {
-            socketId: socket.id,
-            reason,
-            timestamp: new Date().toISOString(),
-            participantCount,
-          });
-        }
+        await v2Cleanup;
       } catch (error) {
-        logger.error('❌ Error cleaning up draft disconnect', {
+        logger.error('Unhandled draft v2 disconnect cleanup failure', {
           socketId: socket.id,
-          draftId,
           error: error instanceof Error ? error.message : String(error),
         });
       }
-    }
-  });
 
-  // Handle draft-specific events backed by the live draft engine
-  socket.on('draft:pick', async (data: { draftId: string; playerId: string; userId?: string }) => {
-    incCounter(METRICS.pickFailures);
-    logger.warn('Rejected socket-driven draft pick to avoid split-brain state', {
-      socketId: socket.id,
-      draftId: data.draftId,
-      userId: socket.data.userId || 'unknown',
-    });
-    socket.emit('draft:error', {
-      error: 'Direct socket picks are disabled. Use the Prisma-backed draft API.',
-    });
-  });
+      // Clean up any draft rooms this socket was in
+      if (!activeV2Subscription && socket.data.draftId) {
+        const draftId = socket.data.draftId as string;
+
+        try {
+          const participantCount = await removeDraftSubscription(draftId);
+
+          if (participantCount > 0) {
+            socket.to(legacyDraftRoom(draftId)).emit('participant:disconnect', {
+              socketId: socket.id,
+              reason,
+              timestamp: new Date().toISOString(),
+              participantCount,
+            });
+          }
+        } catch (error) {
+          logger.error('❌ Error cleaning up draft disconnect', {
+            socketId: socket.id,
+            draftId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }
+    })
+  );
+
+  // Socket picks are always refused; the payload is read only for the log, and may be missing.
+  socket.on(
+    'draft:pick',
+    safeSocketHandler(socket, 'draft:pick', (data?: unknown) => {
+      incCounter(METRICS.pickFailures);
+      logger.warn('Rejected socket-driven draft pick to avoid split-brain state', {
+        socketId: socket.id,
+        draftId: payloadString(data, 'draftId'),
+        userId: socket.data.userId || 'unknown',
+      });
+      socket.emit('draft:error', {
+        error: 'Direct socket picks are disabled. Use the Prisma-backed draft API.',
+      });
+    })
+  );
 
   // The durable draft command boundary and BullMQ worker exclusively own clock progression.
-  socket.on('draft:timer:start', (payload?: { draftId?: unknown }) => {
-    logger.warn('Rejected client-started draft timer to avoid split-brain state', {
-      socketId: socket.id,
-      draftId: payload?.draftId,
-    });
-    socket.emit('draft:error', {
-      error: 'Direct socket timers are disabled. Use the Prisma-backed draft commands.',
-      code: 'TIMER_AUTHORITY_VIOLATION',
-    });
-  });
+  socket.on(
+    'draft:timer:start',
+    safeSocketHandler(socket, 'draft:timer:start', (payload?: unknown) => {
+      logger.warn('Rejected client-started draft timer to avoid split-brain state', {
+        socketId: socket.id,
+        draftId: payloadString(payload, 'draftId'),
+      });
+      socket.emit('draft:error', {
+        error: 'Direct socket timers are disabled. Use the Prisma-backed draft commands.',
+        code: 'TIMER_AUTHORITY_VIOLATION',
+      });
+    })
+  );
 
   // Handle draft pause/resume
-  socket.on('draft:pause', async (payload?: { draftId?: unknown }) => {
-    logger.warn('Rejected socket-driven draft pause to avoid split-brain state', {
-      socketId: socket.id,
-      draftId: payload?.draftId,
-    });
-    socket.emit('draft:error', {
-      error: 'Direct socket pause is disabled. Use the Prisma-backed draft API.',
-    });
-  });
+  socket.on(
+    'draft:pause',
+    safeSocketHandler(socket, 'draft:pause', (payload?: unknown) => {
+      logger.warn('Rejected socket-driven draft pause to avoid split-brain state', {
+        socketId: socket.id,
+        draftId: payloadString(payload, 'draftId'),
+      });
+      socket.emit('draft:error', {
+        error: 'Direct socket pause is disabled. Use the Prisma-backed draft API.',
+      });
+    })
+  );
 
-  socket.on('draft:resume', async (payload?: { draftId?: unknown }) => {
-    logger.warn('Rejected socket-driven draft resume to avoid split-brain state', {
-      socketId: socket.id,
-      draftId: payload?.draftId,
-    });
-    socket.emit('draft:error', {
-      error: 'Direct socket resume is disabled. Use the Prisma-backed draft API.',
-    });
-  });
+  socket.on(
+    'draft:resume',
+    safeSocketHandler(socket, 'draft:resume', (payload?: unknown) => {
+      logger.warn('Rejected socket-driven draft resume to avoid split-brain state', {
+        socketId: socket.id,
+        draftId: payloadString(payload, 'draftId'),
+      });
+      socket.emit('draft:error', {
+        error: 'Direct socket resume is disabled. Use the Prisma-backed draft API.',
+      });
+    })
+  );
 });
 
 // Start the server with enhanced error handling
@@ -968,7 +994,8 @@ const closeRedisConnections = async (): Promise<void> => {
   }
 };
 
-const gracefulShutdown = (signal: string) => {
+// A crash exits non-zero so an on-failure supervisor restarts the process; signals exit 0.
+const gracefulShutdown = (signal: string, exitCode = 0) => {
   logger.info(`🔄 ${signal} received, shutting down gracefully`);
 
   // Close all Socket.IO connections
@@ -984,13 +1011,13 @@ const gracefulShutdown = (signal: string) => {
       .finally(() => {
         if (!httpServer.listening) {
           logger.info('🌐 HTTP server already closed');
-          process.exit(0);
+          process.exit(exitCode);
           return;
         }
 
         httpServer.close(() => {
           logger.info('🌐 HTTP server closed');
-          process.exit(0);
+          process.exit(exitCode);
         });
       });
   });
@@ -1017,20 +1044,17 @@ process.on('uncaughtException', (error) => {
 
   // Sentry's own handler has captured it; send that before shutting down.
   flushProcessSentry()
-    .finally(() => gracefulShutdown('uncaughtException'))
+    .finally(() => gracefulShutdown('uncaughtException', 1))
     .catch(() => undefined);
 });
 
-process.on('unhandledRejection', (reason, promise) => {
-  logger.error('❌ Unhandled Rejection', {
-    reason: reason instanceof Error ? reason.message : String(reason),
-    promise: promise.toString(),
+// A stray rejection is reported, never a shutdown: one bad client message must not disconnect every
+// socket. Startup failures have their own catches that exit, and Sentry's default integration
+// captures the rejection too.
+process.on('unhandledRejection', (reason) => {
+  logger.error('❌ Unhandled Rejection', reason, {
     timestamp: new Date().toISOString(),
   });
-
-  flushProcessSentry()
-    .finally(() => gracefulShutdown('unhandledRejection'))
-    .catch(() => undefined);
 });
 
 // Start the server only after the cross-instance broadcast adapter is ready.
