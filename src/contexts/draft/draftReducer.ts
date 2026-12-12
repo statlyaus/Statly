@@ -65,6 +65,7 @@ export type Action =
   | { type: 'SET_LOADING'; loading: boolean }
   | { type: 'SET_ERROR'; error: string | null }
   | { type: 'SET_PICK_FEEDBACK'; feedback: DraftPickFeedback | null }
+  | { type: 'PICK_CONFIRM_TIMEOUT'; playerId: string }
   | { type: 'SET_START_FEEDBACK'; feedback: { message: string } | null };
 
 export type NormalizedDraftSnapshot = ReturnType<typeof normalizeSnapshot>;
@@ -145,7 +146,9 @@ export function mergeSnapshotState(
       lastEventAt: snapshot.ts ?? state.connection.lastEventAt,
       lastRevision: snapshot.revision ?? state.connection.lastRevision,
       lastSequence: snapshot.throughSequence ?? state.connection.lastSequence,
-      needsResync: false,
+      // Only a baseline that carries the pick set proves the board is whole again. The draft read
+      // (GET /drafts/:id) has no picks, so it leaves a pending resync for the resync loop.
+      needsResync: snapshot.includesPicks ? false : state.connection.needsResync,
     },
   };
 }
@@ -218,6 +221,10 @@ export function applyPersistedPicksState(
     availablePlayers: state.availablePlayers.filter(
       (player) => !draftedPlayerIds.has(String(player.id))
     ),
+    pickFeedback:
+      state.pickFeedback && draftedPlayerIds.has(String(state.pickFeedback.playerId))
+        ? null
+        : state.pickFeedback,
     error: null,
   };
 }
@@ -613,6 +620,9 @@ export function reducer(state: DraftState, action: Action): DraftState {
           generation: action.generation,
           draftId: action.draftId,
           needsResync: false,
+          // A v2 baseline comes from the database, so the board stays trusted for a while if the
+          // socket drops before the first poll lands.
+          lastPersistedSyncAt: Date.now(),
         },
       };
     }
@@ -636,6 +646,15 @@ export function reducer(state: DraftState, action: Action): DraftState {
         return state.pickFeedback === null ? state : { ...state, pickFeedback: null };
       }
       return { ...state, pickFeedback: action.feedback };
+    case 'PICK_CONFIRM_TIMEOUT':
+      // The timer belongs to one pick. A later failure, or another player's submit, is not its to clear.
+      if (
+        state.pickFeedback?.status !== 'submitting' ||
+        String(state.pickFeedback.playerId) !== action.playerId
+      ) {
+        return state;
+      }
+      return { ...state, pickFeedback: null };
     case 'SET_START_FEEDBACK':
       return { ...state, startFeedback: action.feedback };
     default:

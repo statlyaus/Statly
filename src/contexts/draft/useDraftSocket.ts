@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { useSocket } from '@/contexts/SocketContext';
 import {
   DraftRealtimeV2Client,
@@ -9,7 +9,10 @@ import {
 import type { ConnectionStatus, DraftDelta, DraftSnapshot } from './draftTypes';
 
 /* ----------------------- Socket join + backfill (hook) ---------------------- */
-/** Minimal, resilient socket wiring (join, backfill, deltas). */
+/**
+ * Minimal, resilient socket wiring (join, backfill, deltas). `rejoin` asks for a fresh baseline on
+ * the live connection, for a socket that reports connected but has stopped delivering.
+ */
 export function useDraftSocket(opts: {
   socket: ReturnType<typeof useSocket>;
   draftId: string;
@@ -18,11 +21,12 @@ export function useDraftSocket(opts: {
   onV2Commit: (commit: DraftRealtimeV2ClientCommit) => void;
   setStatus: (s: ConnectionStatus) => void;
   onReconnect: () => void;
-}) {
+}): { rejoin: () => void } {
   const { socket, draftId, onSnapshot, onDelta, onV2Commit, setStatus, onReconnect } = opts;
   const joinedDraftIdRef = useRef<string | null>(null);
   const onReconnectRef = useRef(onReconnect);
   const onV2CommitRef = useRef(onV2Commit);
+  const rejoinRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     onReconnectRef.current = onReconnect;
@@ -163,6 +167,10 @@ export function useDraftSocket(opts: {
       if (socket.connected) requestV2Join();
     };
 
+    rejoinRef.current = () => {
+      if (!disposed && socket.connected) requestV2Join();
+    };
+
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.io?.on?.('reconnect_attempt', onReconnecting);
@@ -178,6 +186,7 @@ export function useDraftSocket(opts: {
 
     return () => {
       disposed = true;
+      rejoinRef.current = null;
       clearJoinTimeout();
       if (retryTimeout) clearTimeout(retryTimeout);
       socket.off('connect', onConnect);
@@ -204,4 +213,7 @@ export function useDraftSocket(opts: {
       }
     };
   }, [socket, draftId, onSnapshot, onDelta, setStatus]);
+
+  const rejoin = useCallback(() => rejoinRef.current?.(), []);
+  return { rejoin };
 }

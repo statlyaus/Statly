@@ -307,7 +307,10 @@ describe('DraftProvider initial hydration', () => {
     );
 
     await waitFor(() => {
-      expect(fetchApi).toHaveBeenCalledWith('drafts/cmevh14aq001lux1gottrhp3a');
+      expect(fetchApi).toHaveBeenCalledWith(
+        'drafts/cmevh14aq001lux1gottrhp3a',
+        expect.objectContaining({ cache: 'no-store' })
+      );
     });
 
     await waitFor(() => {
@@ -2360,7 +2363,10 @@ describe('DraftProvider initial hydration', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1);
     });
-    expect(fetchApi).toHaveBeenCalledWith('drafts/draft-1');
+    expect(fetchApi).toHaveBeenCalledWith(
+      'drafts/draft-1',
+      expect.objectContaining({ cache: 'no-store' })
+    );
     expect(screen.getByTestId('loading')).toHaveTextContent('false');
 
     await act(async () => {
@@ -2554,7 +2560,7 @@ describe('DraftProvider initial hydration', () => {
     expect(fetchApi).toHaveBeenCalledWith(
       'drafts/draft-1/picks?since=2026-06-07T00%3A00%3A00.000Z&pageSize=100'
     );
-    expect(fetchApi).not.toHaveBeenCalledWith('drafts/draft-1');
+    expect(fetchApi.mock.calls.some(([endpoint]) => endpoint === 'drafts/draft-1')).toBe(false);
     expect(screen.getByTestId('pick-order')).toHaveTextContent('');
     expect(screen.getByTestId('current-pick')).toHaveTextContent('2');
     expect(screen.getByTestId('pick-deadline')).toHaveTextContent('2026-06-07T00:02:00.000Z');
