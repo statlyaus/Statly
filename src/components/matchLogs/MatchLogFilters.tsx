@@ -30,6 +30,7 @@ export function MatchLogFilters({ table }: { table: MatchLogTableState }) {
                 <input
                   id="min-points-input"
                   type="number"
+                  inputMode="decimal"
                   placeholder="Min"
                   className="h-9 min-w-0 flex-1 rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:ring-2 focus:ring-ring"
                   value={filters.minStatlyValue}
@@ -38,6 +39,7 @@ export function MatchLogFilters({ table }: { table: MatchLogTableState }) {
                 <input
                   id="max-points-input"
                   type="number"
+                  inputMode="decimal"
                   placeholder="Max"
                   className="h-9 min-w-0 flex-1 rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:ring-2 focus:ring-ring"
                   value={filters.maxStatlyValue}

@@ -14,6 +14,14 @@ export interface WinsDeckPoint {
   /** What the pointer reads: "At the trade" or "After 2020". */
   readonly reading: string;
   readonly net: number;
+  /** The net as the values table shows it: "+112.4", "−12.3" or "0.0". */
+  readonly value: string;
+  /**
+   * Where the winner stood at that point, judged on the shown value so the chart never disagrees with
+   * the table: a net that rounds to 0.0 is level. The ribbon has no height below zero, so the chart
+   * gives a season behind a mark of its own instead of drawing it like a level one.
+   */
+  readonly standing: 'ahead' | 'level' | 'behind';
 }
 
 export interface WinsDeckRow {
@@ -70,6 +78,9 @@ const signed = (value: number) => (Math.abs(value) < 0.05 ? '0.0' : formatSigned
 
 const roundTenths = (value: number) => Math.round(value * 10) / 10;
 
+const standing = (net: number): WinsDeckPoint['standing'] =>
+  Math.abs(net) < 0.05 ? 'level' : net > 0 ? 'ahead' : 'behind';
+
 const compactAsset = (label: string, winnerClub: string) =>
   label.replace(` (${winnerClub})`, '').trim();
 
@@ -122,6 +133,8 @@ export function winsDeckCards(wins: readonly TradeWin[]): WinsDeckCard[] {
       mark: season === null ? 'Trade' : `'${String(season).slice(2)}`,
       reading: season === null ? 'At the trade' : `After ${season}`,
       net: value,
+      value: signed(value),
+      standing: standing(value),
     }));
     return {
       tradeId: story.tradeId,

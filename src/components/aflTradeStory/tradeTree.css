@@ -45,7 +45,8 @@
 }
 /* The key (owner, 2026-11-28): icon tiles with sun edges, each with its name under the icon (UI
    audit, 2026-12-03); the one in use turns ink with an ink marker under it, and its meaning shows
-   below. Named tiles differ in width and wrap on a phone, so each tile draws its own marker. */
+   below, where at rest one line says what lane thickness shows. Named tiles differ in width and wrap
+   on a phone, so each tile draws its own marker. */
 .ttk {
   margin: 1.25rem 0 0;
 }

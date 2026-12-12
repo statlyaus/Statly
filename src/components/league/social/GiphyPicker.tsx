@@ -225,6 +225,7 @@ export default function GiphyPicker({
               ref={searchRef}
               id={searchId}
               type="search"
+              enterKeyHint="search"
               value={searchDraft}
               onChange={(event) => setSearchDraft(event.target.value)}
               onKeyDown={handleSearchKeyDown}

@@ -34,6 +34,31 @@ describe('ShareButton', () => {
     expect(mocks.copyText).not.toHaveBeenCalled();
   });
 
+  it('shares the page itself when no title, text or link is given', async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    nav.share = share;
+    document.title = 'AFL trades, valued | Statly';
+    const meta = document.createElement('meta');
+    meta.name = 'description';
+    meta.content = 'Every AFL trade since 2019.';
+    document.head.append(meta);
+    try {
+      render(<ShareButton />);
+      fireEvent.click(screen.getByRole('button', { name: 'Share' }));
+
+      await waitFor(() =>
+        expect(share).toHaveBeenCalledWith({
+          title: 'AFL trades, valued | Statly',
+          text: 'Every AFL trade since 2019.',
+          url: window.location.href,
+        })
+      );
+    } finally {
+      meta.remove();
+      document.title = '';
+    }
+  });
+
   it('does nothing more when the sheet is closed', async () => {
     nav.share = vi.fn().mockRejectedValue(new DOMException('closed', 'AbortError'));
     fireEvent.click(renderButton());

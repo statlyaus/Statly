@@ -18,11 +18,11 @@ import GlobalError from '@/app/global-error';
 import NotFound, { metadata as notFoundMetadata } from '@/app/not-found';
 
 describe('app route error boundary', () => {
-  it('reports the error, keeps raw details hidden and retries through reset', () => {
-    const reset = vi.fn();
+  it('reports the error, keeps raw details hidden and retries by fetching the page again', () => {
+    const retry = vi.fn();
     const error = Object.assign(new Error('db host 10.0.0.4 refused'), { digest: 'abc123' });
 
-    render(<AppRouteError error={error} reset={reset} />);
+    render(<AppRouteError error={error} retry={retry} />);
 
     expect(captureError).toHaveBeenCalledWith(error, { boundary: 'app-route', digest: 'abc123' });
     expect(screen.getByRole('heading', { name: 'This page could not load' })).toBeInTheDocument();
@@ -30,7 +30,7 @@ describe('app route error boundary', () => {
     expect(screen.getByText('Reference: abc123')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(reset).toHaveBeenCalledOnce();
+    expect(retry).toHaveBeenCalledOnce();
     expect(screen.getByRole('link', { name: 'Go to dashboard' })).toHaveAttribute(
       'href',
       '/dashboard'
@@ -43,10 +43,10 @@ describe.each([
   ['sign-in', AuthRouteError, 'auth-route', 'Go home', '/'],
 ])('%s route error boundary', (_label, RouteError, boundary, linkName, href) => {
   it('keeps the group layout, reports the error, hides raw details and retries', () => {
-    const reset = vi.fn();
+    const retry = vi.fn();
     const error = Object.assign(new Error('upstream 10.0.0.9 timed out'), { digest: 'pub789' });
 
-    render(<RouteError error={error} reset={reset} />);
+    render(<RouteError error={error} retry={retry} />);
 
     expect(captureError).toHaveBeenCalledWith(error, { boundary, digest: 'pub789' });
     expect(screen.getByRole('heading', { name: 'This page could not load' })).toBeInTheDocument();
@@ -54,8 +54,28 @@ describe.each([
     expect(screen.getByText('Reference: pub789')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(reset).toHaveBeenCalledOnce();
+    expect(retry).toHaveBeenCalledOnce();
     expect(screen.getByRole('link', { name: linkName })).toHaveAttribute('href', href);
+  });
+});
+
+describe('route error message', () => {
+  it('is announced when a page fails after an in-page navigation, and says why', () => {
+    const serverError = Object.assign(new Error('boom'), { digest: 'srv1' });
+    render(<PublicRouteError error={serverError} retry={vi.fn()} />);
+
+    const alert = screen.getByRole('alert');
+    expect(within(alert).getByRole('heading', { name: 'This page could not load' })).toBeVisible();
+    // A digest means the server failed, so the fault is ours.
+    expect(alert).toHaveTextContent(/problem is on our side/u);
+    // The buttons stay out of the announcement: it says what happened, the buttons follow.
+    expect(within(alert).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('does not blame either side when the error has no server digest', () => {
+    render(<PublicRouteError error={new Error('chunk failed')} retry={vi.fn()} />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/may be your connection/u);
   });
 });
 
@@ -85,13 +105,13 @@ describe('public not-found page', () => {
 });
 
 describe('global error page', () => {
-  it('reports the error, uses a top-level heading and retries through reset', () => {
-    const reset = vi.fn();
+  it('reports the error, uses a top-level heading and retries by fetching the page again', () => {
+    const retry = vi.fn();
     const error = Object.assign(new Error('root layout failed'), { digest: 'def456' });
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     // global-error renders its own <html> and <body>; jsdom warns about nesting them in a div.
-    render(<GlobalError error={error} reset={reset} />);
+    render(<GlobalError error={error} retry={retry} />);
 
     expect(captureException).toHaveBeenCalledWith(error);
     expect(
@@ -99,9 +119,12 @@ describe('global error page', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/root layout failed/)).not.toBeInTheDocument();
     expect(screen.getByText('Reference: def456')).toBeInTheDocument();
+    // Reports go out only where a Sentry DSN is set, so the page does not promise one.
+    expect(screen.queryByText(/notified/u)).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/problem is on our side/u);
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(reset).toHaveBeenCalledOnce();
+    expect(retry).toHaveBeenCalledOnce();
     expect(screen.getByRole('link', { name: 'Go home' })).toHaveAttribute('href', '/');
     consoleError.mockRestore();
   });

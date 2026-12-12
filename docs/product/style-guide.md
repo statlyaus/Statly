@@ -254,7 +254,15 @@ One primitive per job, in `src/components/ui/`.
   picked (done 2026-11-20 on the public trade pages; the rest move screen by screen).
 - **Fields:** `fieldStyles`, white with a 2px ink edge on every ground (done 2026-11-20), label
   above, hint or error below with the error associated with the field. Errors keep what was typed.
-  `border-input` is the field edge only; any other edge uses `border-border`.
+  `border-input` is the field edge only; any other edge uses `border-border`. Entering data follows
+  Apple's [Entering data](https://developer.apple.com/design/human-interface-guidelines/entering-data)
+  guidance (owner, 2026-12-12). A field brings up the keyboard its data needs: a search box is
+  `type="search"` with `enterKeyHint="search"`, which also gives it the browser's clear button, and
+  a number field sets `inputMode="numeric"` (or `"decimal"` when it takes fractions). Codes, team and
+  league names and links turn off autofill and autocorrect. Known choices get a menu or chips, not a
+  text box. Pasting always works, and an invite link pasted into the code box fills in the code. The
+  button that submits stays unavailable until the required fields are filled.
+  `tests/unit/dataEntryKeyboards.test.ts` checks every search and number field.
 - **Menus, dialogs, sheets, toasts, tooltips:** hand-cut with the hard shadow, through
   `floatingStyles` (light: white with a 2.5px ink edge; ink: toasts and tooltips). Menu rows use
   `menuItemStyles`: the current row gets the sun highlighter swipe (`highlighter`), the pointer or

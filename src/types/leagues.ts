@@ -39,7 +39,7 @@ export interface WaiverWireSettings {
 export interface League {
   id: string;
   name: string;
-  code: string; // Unique 6-8 character join code
+  code: string; // Unique 8-character join code (LEAGUE_CONSTRAINTS.code)
   type: LeagueType;
   ownerId: string; // User ID of creator/admin
   maxTeams: number;
