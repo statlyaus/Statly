@@ -56,7 +56,14 @@ async function loadLeagueForCommand(tx: Prisma.TransactionClient, leagueId: stri
       },
       members: {
         orderBy: [{ draftSlot: 'asc' }, { joinedAt: 'asc' }],
-        select: { id: true, userId: true, isActive: true, status: true, draftSlot: true },
+        select: {
+          id: true,
+          userId: true,
+          teamName: true,
+          isActive: true,
+          status: true,
+          draftSlot: true,
+        },
       },
       drafts: {
         orderBy: { createdAt: 'desc' },
@@ -117,10 +124,20 @@ async function lockLeagueRow(tx: Prisma.TransactionClient, leagueId: string): Pr
   return locked > 0;
 }
 
+export interface RemovedMember {
+  removedUserId: string;
+  memberCount: number;
+  /** The membership that ended, for the league activity line. */
+  member: { id: string; teamName: string };
+  /** True when the manager left; false when the owner removed them. */
+  left: boolean;
+  leftAt: Date;
+}
+
 export async function removeLeagueMember(
   input: MemberCommandInput,
   client: CommandClient = defaultPrisma
-): Promise<MemberCommandResult<{ removedUserId: string; memberCount: number }>> {
+): Promise<MemberCommandResult<RemovedMember>> {
   return client.$transaction(async (tx) => {
     if (!(await lockLeagueRow(tx, input.leagueId))) {
       return fail('league-not-found', 'League not found.');
@@ -148,9 +165,10 @@ export async function removeLeagueMember(
     const block = memberRemovalBlock(draft, league.settings?.competitionPublishedAt);
     if (block) return fail(block.code, block.message);
 
+    const leftAt = new Date();
     await tx.leagueMember.update({
       where: { id: target.id },
-      data: { isActive: false, status: 'REMOVED', leftAt: new Date(), draftSlot: null },
+      data: { isActive: false, status: 'REMOVED', leftAt, draftSlot: null },
     });
     const actorMemberId =
       activeMembers.find((member) => member.userId === input.actorUserId)?.id ?? null;
@@ -183,7 +201,13 @@ export async function removeLeagueMember(
 
     return {
       ok: true,
-      data: { removedUserId: input.targetUserId, memberCount: remaining.length },
+      data: {
+        removedUserId: input.targetUserId,
+        memberCount: remaining.length,
+        member: { id: target.id, teamName: target.teamName },
+        left: isSelf,
+        leftAt,
+      },
     };
   });
 }
