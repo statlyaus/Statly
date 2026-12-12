@@ -122,4 +122,26 @@ describe('public page metadata', () => {
     expect((await tradeMetadata(params({ tradeId: 'missing' }))).alternates).toBeUndefined();
     expect((await clubMetadata(params({ clubSlug: 'missing' }))).alternates).toBeUndefined();
   });
+
+  it('titles a trade or club the bundle does not hold as a missing page', async () => {
+    loadStory.mockResolvedValue(available(null));
+    loadClubChains.mockResolvedValue(available(null));
+    expect((await tradeMetadata(params({ tradeId: 'missing' }))).title).toBe(
+      'Page not found | Statly'
+    );
+    expect((await clubMetadata(params({ clubSlug: 'missing' }))).title).toBe(
+      'Page not found | Statly'
+    );
+  });
+
+  it('keeps the section title when the trades are switched off', async () => {
+    loadStory.mockResolvedValue({ available: false, reason: 'off' });
+    loadClubChains.mockResolvedValue({ available: false, reason: 'off' });
+    expect((await tradeMetadata(params({ tradeId: first.tradeId }))).title).toBe(
+      'AFL trade | Statly'
+    );
+    expect((await clubMetadata(params({ clubSlug: 'missing' }))).title).toBe(
+      'AFL club trades | Statly'
+    );
+  });
 });
