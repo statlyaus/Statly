@@ -4595,6 +4595,12 @@ story: each club's guernsey sketch in its colours (`aflStories/guernseySketch.ts
 note, what it received, and a band of who was ahead at each checkpoint of the net line. It adds no
 facts of its own. The private page keeps the plain header.
 
+A public trade page has one Share button at the end of its breadcrumb bar (`components/ui/ShareButton.tsx`,
+after Apple's Collaboration and sharing guidance). It opens the browser's share sheet with the page
+title, the headline as text and the page link, and copies the link where there is no sheet; the link
+then shows the share card in chats and feeds. Private pages have no Share button. League invites use
+the same button, with one line saying who the link lets in (`lib/leagues/inviteAccess.ts`).
+
 **Trade tree.** On public trade pages the lineage map is "Where the trade went" (`TradeTree.tsx`,
 `tradeTreeModel.ts`; owner's design, 2026-11-17): the trade branches to each club and then to a lane
 per asset, running through time to the player it became. A lane is the receiving club's colour, an
