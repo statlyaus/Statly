@@ -99,6 +99,7 @@ export async function createLeagueTrade(
     throw new TradeServiceError('INVALID_INPUT', 'Trade proposal is invalid.');
   }
   const canonicalSelection = await resolveTradePlayerSelection(
+    leagueId,
     parsed.data.sendingPlayerIds,
     parsed.data.receivingPlayerIds
   );
@@ -143,6 +144,7 @@ export async function executeLeagueTradeAction(
     canonicalInput = {
       ...parsed.data,
       ...(await resolveTradePlayerSelection(
+        leagueId,
         parsed.data.sendingPlayerIds,
         parsed.data.receivingPlayerIds
       )),
@@ -172,12 +174,25 @@ export async function executeLeagueTradeAction(
   return result;
 }
 
+/**
+ * The ids a trade stores and moves. An id a roster row in this league holds is kept as it is: an
+ * older row can still hold an alias of a merged player, and the ownership check and the swap match
+ * rows by their stored id. Any other id resolves to its canonical player.
+ */
 async function resolveTradePlayerSelection(
+  leagueId: string,
   sendingPlayerIds: readonly string[],
   receivingPlayerIds: readonly string[]
 ): Promise<{ sendingPlayerIds: string[]; receivingPlayerIds: string[] }> {
   const requestedPlayerIds = [...sendingPlayerIds, ...receivingPlayerIds];
-  const resolvedPlayerIds = await resolveCanonicalPlayerIds(requestedPlayerIds);
+  const [resolvedPlayerIds, rosterRows] = await Promise.all([
+    resolveCanonicalPlayerIds(requestedPlayerIds),
+    prisma.leagueRosterPlayer.findMany({
+      where: { leagueId, playerId: { in: requestedPlayerIds } },
+      select: { playerId: true },
+    }),
+  ]);
+  for (const { playerId } of rosterRows) resolvedPlayerIds.set(playerId, playerId);
   if (requestedPlayerIds.some((playerId) => !resolvedPlayerIds.has(playerId))) {
     throw new TradeServiceError('INVALID_INPUT', 'One or more selected players no longer exist.');
   }

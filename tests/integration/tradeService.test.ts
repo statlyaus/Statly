@@ -169,6 +169,26 @@ describe.sequential('league trade service transactions', () => {
     ).resolves.toMatchObject({ playerId: ids.firstPlayer });
   });
 
+  it('trades a player whose roster row still holds an alias of a merged player', async () => {
+    const aliasId = await addPlayer('alias-row', ids.firstMember);
+    const canonicalId = `${EXTRA}player-alias-canonical`;
+    await prisma.player.create({
+      data: { id: canonicalId, name: 'Merged Player', club: 'CCC', position: 'DEF' },
+    });
+    await prisma.playerExternalIdentity.create({
+      data: { playerId: canonicalId, provider: 'statly-legacy', externalId: aliasId },
+    });
+
+    const created = await createTrade({
+      sendingPlayerIds: [aliasId],
+      idempotencyKey: 'create-alias-row-01',
+    });
+    await expect(
+      act(ids.secondUser, created.threadId, 'accept', created.version, 'accept-alias-row-01')
+    ).resolves.toMatchObject({ status: 'COMPLETED' });
+    await expect(ownerOf(aliasId)).resolves.toBe(ids.secondMember);
+  });
+
   it('persists immutable player identity snapshots with an offer', async () => {
     const created = await createTrade();
     await prisma.player.update({
