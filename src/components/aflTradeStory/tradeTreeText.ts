@@ -1,5 +1,6 @@
+import { leaderOf } from './marginMotion';
 import { formatPav } from './tradePageModel';
-import type { TreeLane } from './tradeTreeModel';
+import type { TreeLane, TreeMargin, TreeMarginPoint } from './tradeTreeModel';
 
 /**
  * The trade tree's words: what happened to a lane, its value, and how much room a label takes in the
@@ -44,4 +45,17 @@ export function pathText(lane: TreeLane): string {
 /** A lane's PAV, or "not in yet" as the rest of the trade page says it. */
 export function valueText(lane: TreeLane): string {
   return lane.value === null ? 'not in yet' : formatPav(lane.value);
+}
+
+/**
+ * One checkpoint of the margin rail in words, for the screen-reader list: "End of 2026: Carlton
+ * ahead by 55.0 PAV". The rail's "*" becomes words.
+ */
+export function marginPointText(
+  { label, value, pendingCount }: TreeMarginPoint,
+  { upper, lower }: Pick<TreeMargin, 'upper' | 'lower'>
+): string {
+  const leader = leaderOf(value, upper, lower);
+  const standing = leader ? `${leader} ahead by ${formatPav(Math.abs(value))} PAV` : 'level';
+  return `${label}: ${standing}${pendingCount > 0 ? ', leaving out values not in yet' : ''}`;
 }

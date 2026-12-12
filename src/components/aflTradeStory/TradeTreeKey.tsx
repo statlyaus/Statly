@@ -13,36 +13,42 @@ import type { MarkKind } from './TradeTree';
  *
  * The chart is hidden from screen readers (the tree's text list stands in for it), so a highlight
  * means nothing to them: each button is read by its name with its meaning, with no pressed state,
- * and the pointing instruction is hidden from them too.
+ * and the line under the row, which repeats the meaning or says what lane thickness shows, is hidden
+ * from them too.
  */
 
 const ORDER: readonly MarkKind[] = ['received', 'other', 'away', 'pick', 'traded'];
 
-/** One plain sentence per mark: no bold run-in (owner, 2026-11-28). */
+/**
+ * One plain sentence per mark, saying what it means rather than how it looks (the icon shows that):
+ * no bold run-in (owner, 2026-11-28). Every sentence holds for all three drawings, including the
+ * tablet and preview charts, which leave the "traded to" notes out.
+ */
 const MEANING: Record<MarkKind, { readonly name: string; readonly says: string }> = {
   received: {
     name: 'Receiving club',
-    says: 'Solid ink is held by the club that received it in this trade, so its PAV counts for that side.',
+    says: 'Held by the club that received it in this trade, so its PAV counts for that side.',
   },
   other: {
     name: 'Other club',
-    says: 'Grey is held by the other club in the trade.',
+    says: 'Held by the other club in the trade.',
   },
   away: {
     name: 'Left both clubs',
-    says: 'Hatched is at another club: it left both clubs in the trade, and its PAV counts for neither side.',
+    says: 'It left both clubs in the trade for another club, so its PAV counts for neither side.',
   },
   pick: {
     name: 'Still a pick',
-    says: 'An outline is still a pick, not yet used. It turns solid at the draft dot, where it became a player.',
+    says: 'Not yet used. It becomes a player at the draft dot.',
   },
   traded: {
     name: 'Traded on',
-    says: 'The ring marks where a pick or player was traded on, to the club named under the lane.',
+    says: 'Where a pick or player was traded on to another club.',
   },
 };
 
-const IDLE = 'Point at or tap an icon to find it in the tree.';
+/** Shown while no icon is in use: the one reading the icons do not cover. */
+const AT_REST = 'A thicker lane means more PAV.';
 
 function KeyIcon({ kind, hatch }: { kind: MarkKind; hatch: string }) {
   if (kind === 'traded')
@@ -96,15 +102,20 @@ function KeyIcon({ kind, hatch }: { kind: MarkKind; hatch: string }) {
         />
       ) : (
         <rect
-          width="26"
-          height="10"
+          x="0.5"
+          y="0.5"
+          width="25"
+          height="9"
           fill={
             kind === 'received'
               ? 'var(--foreground)'
               : kind === 'other'
-                ? 'var(--muted-foreground)'
+                ? 'var(--border)'
                 : `url(#${hatch})`
           }
+          // The chart's edges: none on a receiving bar, ink round an other-club or hatched one.
+          stroke={kind === 'received' ? 'none' : 'var(--foreground)'}
+          strokeWidth="1"
         />
       )}
     </svg>
@@ -170,7 +181,7 @@ export function TradeTreeKey({ kinds }: { kinds: readonly MarkKind[] }) {
         ))}
       </div>
       <p className="ttk-says" aria-hidden="true">
-        {active ? MEANING[active].says : IDLE}
+        {active ? MEANING[active].says : AT_REST}
       </p>
     </div>
   );

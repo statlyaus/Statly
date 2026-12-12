@@ -122,9 +122,10 @@ export function TradeTreePhone({
           {...(halo
             ? glow
             : {
-                fill: { received: INK, other: MUTED, away: `url(#${hatch})` }[held],
-                stroke: held === 'away' ? INK : 'none',
-                strokeWidth: 0.7,
+                // As on the desktop: an ink edge round any bar that is not the receiving club's.
+                fill: { received: INK, other: RULE, away: `url(#${hatch})` }[held],
+                stroke: held === 'received' ? 'none' : INK,
+                strokeWidth: 0.9,
               })}
         />
       );

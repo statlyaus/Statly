@@ -10,6 +10,7 @@ import {
   laneLabel,
   MUTED,
   PAPER,
+  RULE,
   type Branch,
   type HeldBy,
   type HeldByOf,
@@ -37,7 +38,9 @@ export function LaneBars({
   hatch: string;
   halo?: boolean;
 }) {
-  const fillOf = { received: INK, other: MUTED, away: `url(#${hatch})` } as const;
+  // Received is solid ink; another club's bars carry an ink edge, so the other club in the trade
+  // (a grey fill) and a club outside it (hatched) differ from it by more than tone.
+  const fillOf = { received: INK, other: RULE, away: `url(#${hatch})` } as const;
   const xOf = (at: number) => colX(at) + (at === lane.onward?.beforeColumn ? -18 : 0);
   return (
     <>
@@ -69,8 +72,8 @@ export function LaneBars({
               ? haloPaint(0)
               : {
                   fill: fillOf[held],
-                  stroke: held === 'away' ? INK : 'none',
-                  strokeWidth: 0.8,
+                  stroke: held === 'received' ? 'none' : INK,
+                  strokeWidth: 1,
                 })}
           />
         );
