@@ -28,7 +28,7 @@ const player = {
 };
 
 function categoryCell(label: string): HTMLElement {
-  const profile = screen.getByRole('heading', { name: 'Category Profile' }).parentElement!;
+  const profile = screen.getByRole('heading', { name: 'Category profile' }).parentElement!;
   return within(profile).getByText(label).parentElement!;
 }
 
@@ -42,7 +42,7 @@ describe('PlayerDetail category profile', () => {
 
     render(<PlayerDetail player={player} />);
 
-    // Header badge (once loaded) and Decision Hub badge.
+    // Header badge (once loaded) and Decision hub badge.
     await waitFor(() => expect(screen.getAllByText('No match data')).toHaveLength(2));
     expect(screen.queryByText('Season profile')).toBeNull();
     expect(within(categoryCell('Goals')).getByText('-')).toBeTruthy();
@@ -81,7 +81,7 @@ describe('PlayerDetail category profile', () => {
     ]) {
       expect(categoryCell(label)).toBeTruthy();
     }
-    const profile = screen.getByRole('heading', { name: 'Category Profile' }).parentElement!;
+    const profile = screen.getByRole('heading', { name: 'Category profile' }).parentElement!;
     expect(within(profile).queryByText('Disposals')).toBeNull();
     expect(within(profile).queryByText('Hitouts')).toBeNull();
   });

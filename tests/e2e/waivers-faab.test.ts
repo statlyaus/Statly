@@ -25,7 +25,7 @@ test('the higher FAAB bid wins the player, is charged, and the outcome shows in 
   await authenticateAsDevelopmentUser(page);
 
   await page.goto(`/leagues/${leagueId}?tab=waivers`);
-  await expect(page.getByRole('heading', { name: 'Waiver Wire' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Waiver wire' })).toBeVisible();
   await expect(page.getByText('No active waiver claims.')).toBeVisible();
 
   await page.getByRole('button', { name: `Claim ${freeAgentName}` }).click();
@@ -34,7 +34,7 @@ test('the higher FAAB bid wins the player, is charged, and the outcome shows in 
   await page.getByRole('button', { name: 'Place bid' }).click();
 
   const myClaims = page.locator('section', {
-    has: page.getByRole('heading', { name: 'My Claims' }),
+    has: page.getByRole('heading', { name: 'My claims' }),
   });
   await expect(myClaims.getByText(`Add ${freeAgentName}`)).toBeVisible();
   await expect(myClaims.getByText('Pending', { exact: true })).toBeVisible();
@@ -54,12 +54,12 @@ test('the higher FAAB bid wins the player, is charged, and the outcome shows in 
 
   await page.reload();
   const balance = page
-    .getByText('FAAB Remaining', { exact: true })
+    .getByText('FAAB remaining', { exact: true })
     .locator('xpath=following-sibling::div');
   await expect(balance).toHaveText(`$${WAIVER_SCENARIO.faabBudget - commissioner.bid}`);
 
   const activity = page.locator('section', {
-    has: page.getByRole('heading', { name: 'League Activity' }),
+    has: page.getByRole('heading', { name: 'League activity' }),
   });
   await expect(activity).toContainText(`${commissioner.teamName} claimed ${freeAgentName}`);
   await expect(activity).toContainText(`${rival.teamName} missed out on ${freeAgentName}`);

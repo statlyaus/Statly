@@ -543,9 +543,9 @@ describe('UnifiedDraftRoom live shell composition', () => {
   it('keeps desktop and mobile pick feed content ids unique when the mobile feed is open', () => {
     render(<UnifiedDraftRoom draftId="draft-1" userId="statly-dev-tester" />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open Pick Feed' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open pick feed' }));
 
-    expect(screen.getByRole('dialog', { name: 'Pick Feed' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Pick feed' })).toBeInTheDocument();
 
     const feedContentIds = Array.from(
       document.querySelectorAll('[id^="pick-feed-content:draft-1"]')
@@ -560,9 +560,9 @@ describe('UnifiedDraftRoom live shell composition', () => {
   it('does not close the mobile pick feed when keyboard actions bubble from feed controls', () => {
     render(<UnifiedDraftRoom draftId="draft-1" userId="statly-dev-tester" />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open Pick Feed' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open pick feed' }));
 
-    const dialog = screen.getByRole('dialog', { name: 'Pick Feed' });
+    const dialog = screen.getByRole('dialog', { name: 'Pick feed' });
     const mobileFeedButton = screen.getAllByRole('button', { name: 'Feed filter' }).at(-1);
 
     expect(mobileFeedButton).toBeDefined();
@@ -574,14 +574,14 @@ describe('UnifiedDraftRoom live shell composition', () => {
   it('closes the mobile pick feed when Escape bubbles from focused feed controls', () => {
     render(<UnifiedDraftRoom draftId="draft-1" userId="statly-dev-tester" />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open Pick Feed' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open pick feed' }));
 
     const mobileFeedButton = screen.getAllByRole('button', { name: 'Feed filter' }).at(-1);
 
     expect(mobileFeedButton).toBeDefined();
     fireEvent.keyDown(mobileFeedButton as HTMLElement, { key: 'Escape' });
 
-    expect(screen.queryByRole('dialog', { name: 'Pick Feed' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Pick feed' })).not.toBeInTheDocument();
   });
 
   it('announces a pick while the server confirms it', () => {
@@ -783,11 +783,11 @@ describe('UnifiedDraftRoom live shell composition', () => {
     const user = userEvent.setup();
     render(<UnifiedDraftRoom draftId="draft-1" userId="statly-dev-tester" />);
 
-    const trigger = screen.getByRole('button', { name: 'Open Pick Feed' });
+    const trigger = screen.getByRole('button', { name: 'Open pick feed' });
     await user.click(trigger);
 
-    const dialog = screen.getByRole('dialog', { name: 'Pick Feed' });
-    const closeButton = screen.getByRole('button', { name: 'Close Pick Feed' });
+    const dialog = screen.getByRole('dialog', { name: 'Pick feed' });
+    const closeButton = screen.getByRole('button', { name: 'Close pick feed' });
     const lastControl = screen.getAllByRole('button', { name: 'Feed filter' }).at(-1);
     expect(closeButton).toHaveFocus();
 
@@ -798,7 +798,7 @@ describe('UnifiedDraftRoom live shell composition', () => {
     expect(dialog).toContainElement(document.activeElement as HTMLElement);
 
     await user.click(closeButton);
-    expect(screen.queryByRole('dialog', { name: 'Pick Feed' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Pick feed' })).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
   });
 });

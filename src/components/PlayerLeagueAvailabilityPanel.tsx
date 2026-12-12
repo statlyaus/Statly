@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 
 import { useAuth } from '@/contexts/AuthContext';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
@@ -129,6 +129,7 @@ export function PlayerLeagueAvailabilityPanel({
   playerId,
 }: PlayerLeagueAvailabilityPanelProps): React.JSX.Element {
   const { user, loading: authLoading } = useAuth();
+  const titleId = useId();
   const [rows, setRows] = useState<PlayerLeagueAvailability[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -262,11 +263,16 @@ export function PlayerLeagueAvailabilityPanel({
   }, [rows]);
 
   return (
-    <section className="flex min-h-0 flex-col overflow-hidden border border-border bg-card lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)]">
+    <section
+      aria-labelledby={titleId}
+      className="flex min-h-0 flex-col overflow-hidden border border-border bg-card lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)]"
+    >
       <div className="ground-ink shrink-0 border-b border-border px-4 py-4">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <h2 className="text-base font-semibold leading-tight">League Availability</h2>
+            <h2 id={titleId} className="text-base font-semibold leading-tight">
+              League availability
+            </h2>
             <p className="mt-1 max-w-64 text-xs leading-5 text-muted-foreground">
               Roster status and next action by league.
             </p>

@@ -1,16 +1,20 @@
 'use client';
 
+import { useId } from 'react';
 import { TIME_PER_PICK_OPTIONS } from '@/lib/draftSettings';
 import type { DraftManagerState } from './useDraftManager';
 
 /** Draft type, pick timer, pick order and reminder settings. */
 export function DraftPositionLimitsSection({ manager }: { manager: DraftManagerState }) {
+  const titleId = useId();
   const { draftSettings, setDraftSettings } = manager;
 
   return (
-    <section className="border border-border bg-background p-5">
+    <section className="border border-border bg-background p-5" aria-labelledby={titleId}>
       <div className="mb-4">
-        <h4 className="text-base font-semibold text-foreground">Format and Clock</h4>
+        <h4 id={titleId} className="text-base font-semibold text-foreground">
+          Format and clock
+        </h4>
         <p className="mt-1 text-sm text-muted-foreground">
           Choose the draft style and how long each team has on the clock.
         </p>

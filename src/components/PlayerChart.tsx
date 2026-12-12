@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { Line } from 'react-chartjs-2';
 import {
   Chart as ChartJS,
@@ -36,6 +36,7 @@ const PlayerChart: React.FC<Props> = ({
   seasonGames = 0,
   hasAggregateStats = false,
 }) => {
+  const titleId = useId();
   // Sort by round and create chart data
   const sortedMatches = [...matchData].sort(
     (a, b) => (a.season ?? 0) - (b.season ?? 0) || a.round - b.round
@@ -102,10 +103,12 @@ const PlayerChart: React.FC<Props> = ({
     .filter((category) => category.average !== null);
 
   return (
-    <div className="border border-border bg-card p-4">
+    <section className="border border-border bg-card p-4" aria-labelledby={titleId}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-card-foreground">Recent Performance</h2>
+          <h2 id={titleId} className="text-lg font-semibold text-card-foreground">
+            Recent performance
+          </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {playerName} - Statly category value by round
           </p>
@@ -187,7 +190,7 @@ const PlayerChart: React.FC<Props> = ({
             }}
           />
         ) : (
-          <div className="flex h-full items-center justify-center border border-dashed border-border bg-muted/30 p-5 text-center">
+          <div className="flex h-full items-center justify-center p-5 text-center">
             <div>
               <h3 className="text-base font-semibold text-card-foreground">
                 {hasAggregateStats ? 'Season profile available' : 'No performance data yet'}
@@ -273,7 +276,7 @@ const PlayerChart: React.FC<Props> = ({
           </div>
         </div>
       )}
-    </div>
+    </section>
   );
 };
 

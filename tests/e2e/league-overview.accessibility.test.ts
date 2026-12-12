@@ -35,7 +35,7 @@ for (const viewport of [
     const leagueNavigation = page.getByRole('navigation', { name: 'League sections' });
     const sectionSelect = leagueNavigation.getByRole('combobox', { name: 'League section' });
     const overview = leagueNavigation.getByRole('button', { name: 'Overview' });
-    const leagueSettings = leagueNavigation.getByRole('button', { name: 'League Settings' });
+    const leagueSettings = leagueNavigation.getByRole('button', { name: 'League settings' });
 
     await expect(leagueNavigation).toBeVisible();
     await expectNoPageLevelHorizontalOverflow(page);
@@ -96,7 +96,7 @@ for (const viewport of [
     } else {
       await expect(leagueSettings).toHaveAttribute('aria-current', 'page');
     }
-    await expect(page.getByRole('heading', { name: 'League Settings' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'League settings' })).toBeVisible();
     await expectNoPageLevelHorizontalOverflow(page);
     await expectNoAppErrorBoundary(page);
     expect(runtimeErrors).toEqual([]);

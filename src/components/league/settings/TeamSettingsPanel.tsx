@@ -30,7 +30,7 @@ export function TeamSettingsPanel({
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h2 className="text-xl font-semibold text-foreground">Team Settings</h2>
+        <h2 className="text-xl font-semibold text-foreground">Team settings</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Manage your team name, identity, and league notifications.
         </p>

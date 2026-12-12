@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import {
   selectableLeagueFormatOptions,
   NO_LOSERS_EXPLANATION,
@@ -62,16 +63,19 @@ export function ScoringSettingsPanel({
   formatLockReason,
   onFormatChange,
 }: ScoringSettingsPanelProps) {
+  const titleId = useId();
   const isLocked = Boolean(lockReason ?? value.scoringSettingsLockedAt);
   // No Losers changes scoring, so publication also locks moving into or out of it.
   const isFormatLocked =
     Boolean(formatLockReason) || (isLocked && format.leagueFormat === 'NO_LOSERS');
 
   return (
-    <section className="rounded-lg border border-border bg-card p-5">
+    <section className="rounded-lg border border-border bg-card p-5" aria-labelledby={titleId}>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h3 className="text-base font-semibold text-foreground">Scoring Settings</h3>
+          <h3 id={titleId} className="text-base font-semibold text-foreground">
+            Scoring settings
+          </h3>
           <p className="mt-1 text-sm text-muted-foreground">
             Configure H2H mode, active lineup slots, and category directions before fixtures lock.
           </p>

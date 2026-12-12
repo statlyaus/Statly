@@ -103,12 +103,12 @@ export function useLeagueTabs({
     { id: 'social', name: 'Chat', badge: socialUnread.chat || undefined },
     { id: 'posts', name: 'Posts', badge: socialUnread.board || undefined },
     { id: 'activity', name: 'Activity', badge: socialUnread.activity || undefined },
-    { id: 'team-settings', name: 'Team Settings' },
+    { id: 'team-settings', name: 'Team settings' },
   ];
   const tabs: Tab[] = canAccessCompetitionRules
     ? [
         ...baseTabs,
-        { id: 'league-settings', name: isAdmin ? 'League Settings' : 'Competition Rules' },
+        { id: 'league-settings', name: isAdmin ? 'League settings' : 'Competition rules' },
       ]
     : baseTabs;
   const tabGroups = groupLeagueTabs(tabs);

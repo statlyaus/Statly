@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { LeagueMember } from '@/types/leagues';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { getTeamInitials, getTeamLogoImageStyle } from '../leagueTabPanelUtils';
@@ -12,6 +13,7 @@ export function TeamDetailsSection({
   form: TeamSettingsForm;
   currentMember: LeagueMember;
 }) {
+  const titleId = useId();
   const {
     teamName,
     setTeamName,
@@ -26,10 +28,12 @@ export function TeamDetailsSection({
   } = form;
 
   return (
-    <section className="rounded-lg border border-border bg-card p-5">
+    <section className="rounded-lg border border-border bg-card p-5" aria-labelledby={titleId}>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)] lg:items-start">
         <div>
-          <h3 className="text-base font-semibold text-foreground">Team details</h3>
+          <h3 id={titleId} className="text-base font-semibold text-foreground">
+            Team details
+          </h3>
           <div className="mt-4 grid gap-4">
             <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
               Team name

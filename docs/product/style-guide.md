@@ -288,7 +288,11 @@ One primitive per job, in `src/components/ui/`.
   white tabs (owner, 2026-11-21: the public site wears the same bar as the app). The current place is a 3px underline plus heavier type. Tabs scroll sideways
   on phones with a fade at the edge.
 - **Cards:** one card, one thing, square and flat. Edges say whose: a 4px top edge for a side, the 6px
-  sun left edge for yours.
+  sun left edge for yours. Following Apple's Boxes guidance (2026-12-13), a card never holds another
+  card or tile: groups inside it are set apart by spacing, alignment and hairline rules. A card stays
+  small next to the page around it, so a whole form or page is never one card. A card with a title is
+  a `<section aria-labelledby>` that points at that title, and the title is a short sentence-case
+  phrase with no full stop. Alerts and dialogs are not cards.
 - **Tables (phase 5: `tableStyles` in `controlStyles.ts`; the public draft hub tables since
   2026-11-24, the fantasy tables since 2026-11-29, and the trades site's compact tables on
   `compactTable`/`compactTh`/`compactTd` since 2026-11-29):** 44px rows, 32px compact on desktop; numbers

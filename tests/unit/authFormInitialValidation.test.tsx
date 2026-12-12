@@ -85,7 +85,7 @@ describe('AuthForm initial validation state', () => {
     await waitFor(() => {
       expect(mocks.replace).toHaveBeenCalledTimes(1);
     });
-    expect(screen.queryByText('Welcome back!')).not.toBeInTheDocument();
+    expect(screen.queryByText('Welcome back')).not.toBeInTheDocument();
   });
 
   it('keeps the user on the login form when the server auth handoff fails', async () => {
@@ -119,6 +119,6 @@ describe('AuthForm initial validation state', () => {
     await waitFor(() => {
       expect(mocks.replace).toHaveBeenCalledWith('/dashboard');
     });
-    expect(screen.queryByText('Welcome back!')).not.toBeInTheDocument();
+    expect(screen.queryByText('Welcome back')).not.toBeInTheDocument();
   });
 });

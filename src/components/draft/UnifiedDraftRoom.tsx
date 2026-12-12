@@ -674,7 +674,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
             buttonStyles({ variant: 'primary' }),
             'fixed bottom-6 left-6 z-40 size-14 rounded-cut-float px-0 shadow-hard lg:hidden'
           )}
-          aria-label="Open Pick Feed"
+          aria-label="Open pick feed"
         >
           <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path
@@ -715,7 +715,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                   type="button"
                   onClick={() => setIsPickFeedOpen(false)}
                   className={cn(buttonStyles(), 'size-11 px-0')}
-                  aria-label="Close Pick Feed"
+                  aria-label="Close pick feed"
                 >
                   <svg
                     className="w-5 h-5"
@@ -734,7 +734,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                 </button>
               </div>
               <div id="pickFeedTitle" className="sr-only">
-                Pick Feed
+                Pick feed
               </div>
               <div>{mobilePickFeed}</div>
             </div>

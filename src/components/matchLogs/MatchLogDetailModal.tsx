@@ -76,7 +76,7 @@ export function MatchLogDetailModal({
 
       {(selectedMatch.venue || selectedMatch.matchDate) && (
         <div className="bg-muted p-4 mb-4">
-          <h4 className="font-semibold mb-2">Match Details</h4>
+          <h4 className="font-semibold mb-2">Match details</h4>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
             {selectedMatch.venue && (
               <div className="flex items-center gap-2">

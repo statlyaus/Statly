@@ -1,5 +1,6 @@
 'use client';
 
+import { useId } from 'react';
 import type { League } from '@/types/leagues';
 import { MAX_LEAGUE_TEAMS, MIN_LEAGUE_TEAMS } from '@/lib/leagues/leagueCapacity';
 import { SeasonYearControl } from './SeasonYearControl';
@@ -17,11 +18,14 @@ export function LeagueBasicsSection({
   memberCount: number;
   currentUserId?: string;
 }) {
+  const titleId = useId();
   const { settings, updateLeagueSettings, teamFillPercent } = form;
 
   return (
-    <section className="rounded-lg border border-border bg-card p-5">
-      <h3 className="text-base font-semibold text-foreground">Basic Information</h3>
+    <section className="rounded-lg border border-border bg-card p-5" aria-labelledby={titleId}>
+      <h3 id={titleId} className="text-base font-semibold text-foreground">
+        Basic information
+      </h3>
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
           League Name
@@ -61,8 +65,8 @@ export function LeagueBasicsSection({
         </label>
         <SeasonYearControl leagueId={league.id} currentUserId={currentUserId} />
         <div className="flex flex-col gap-2 text-sm font-medium text-foreground">
-          Team Count
-          <div className="rounded-md border border-border bg-muted p-3">
+          Team count
+          <div className="pt-1">
             <div className="flex items-center justify-between text-sm">
               <span>{memberCount} teams filled</span>
               <span>{settings.league.maxTeams} max</span>

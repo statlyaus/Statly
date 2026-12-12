@@ -539,7 +539,7 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
       if (!stored.id || !stored.playerId) {
         return {
           ok: false,
-          error: 'The server did not confirm the claim. Check My Claims before bidding again.',
+          error: 'The server did not confirm the claim. Check My claims before bidding again.',
         };
       }
       return {

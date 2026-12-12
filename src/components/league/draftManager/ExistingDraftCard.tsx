@@ -19,16 +19,12 @@ export function ExistingDraftCard({
   const { draftSettings, joinDraftRoom } = manager;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="m-6 border border-border bg-muted/50 p-4"
-    >
+    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="p-6">
       <div className="flex items-center justify-between">
         <div>
           <div className="mb-2 flex items-center space-x-3">
             <CheckCircle2 className="h-5 w-5 text-primary" />
-            <h3 className="font-semibold text-foreground">Draft Created</h3>
+            <h3 className="font-semibold text-foreground">Draft created</h3>
             {getStatusBadge(existingDraft.status)}
           </div>
           <p className="mb-1 text-sm text-muted-foreground">

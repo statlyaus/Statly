@@ -15,7 +15,7 @@ export function DraftSetupChecklist({ manager }: { manager: DraftManagerState })
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">
           {readinessItems.map((item) => (
-            <div key={item.label} className="border border-border bg-background p-4">
+            <div key={item.label} className="border-t border-border pt-3">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-sm font-medium text-foreground">{item.label}</p>
@@ -36,7 +36,7 @@ export function DraftSetupChecklist({ manager }: { manager: DraftManagerState })
           ))}
         </div>
 
-        <div className="border border-border bg-background p-4">
+        <div className="border-t border-border pt-4">
           <div className="flex items-center gap-2">
             <Settings className="h-5 w-5 text-primary" />
             <h3 className="font-semibold text-foreground">Draft setup preview</h3>
@@ -62,7 +62,7 @@ export function DraftSetupChecklist({ manager }: { manager: DraftManagerState })
         </div>
       </div>
 
-      <aside className="border border-border bg-muted/30 p-4">
+      <aside className="border-t border-border pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
         <p className="text-sm font-semibold text-foreground">Next step</p>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
           Review the schedule and commissioner settings, then create the draft room for league
@@ -82,7 +82,7 @@ export function DraftSetupChecklist({ manager }: { manager: DraftManagerState })
         )}
 
         {!canCreateDraft && (
-          <div className="mt-4 border border-border bg-background p-3 text-center">
+          <div className="mt-4">
             <span className="text-sm text-muted-foreground">
               {!isCommissioner
                 ? 'Only a league commissioner can create a draft'

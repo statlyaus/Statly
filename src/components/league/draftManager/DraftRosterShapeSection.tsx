@@ -1,17 +1,21 @@
 'use client';
 
+import { useId } from 'react';
 import { POSITION_LIMIT_KEYS } from '@/lib/draftSettings';
 import type { DraftManagerState } from './useDraftManager';
 
 /** Per-position roster limits. */
 export function DraftRosterShapeSection({ manager }: { manager: DraftManagerState }) {
+  const titleId = useId();
   const { draftSettings, updatePositionLimit, rosterSize, benchSize } = manager;
 
   return (
-    <section className="border border-border bg-background p-5">
+    <section className="border border-border bg-background p-5" aria-labelledby={titleId}>
       <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h4 className="text-base font-semibold text-foreground">Position Limits</h4>
+          <h4 id={titleId} className="text-base font-semibold text-foreground">
+            Position limits
+          </h4>
           <p className="mt-1 text-sm text-muted-foreground">
             Set how many players each team drafts by line.
           </p>
@@ -22,7 +26,7 @@ export function DraftRosterShapeSection({ manager }: { manager: DraftManagerStat
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {POSITION_LIMIT_KEYS.map((key) => (
-          <div key={key} className="border border-border bg-card p-3">
+          <div key={key}>
             <label
               htmlFor={`position-${key}`}
               className="block text-xs font-semibold uppercase text-muted-foreground"
