@@ -40,6 +40,7 @@ export function LeagueAutoPickWaiverSection({ form }: { form: LeagueSettingsForm
           FAAB budget
           <input
             type="number"
+            inputMode="numeric"
             min={1}
             step={1}
             placeholder="Off"

@@ -116,6 +116,7 @@ export function PlayerSearchAdd({
       <input
         id={id}
         type="search"
+        enterKeyHint="search"
         role="combobox"
         autoComplete="off"
         spellCheck={false}

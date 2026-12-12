@@ -105,6 +105,7 @@ export default function DraftWatchlist({
             />
             <input
               type="search"
+              enterKeyHint="search"
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="Search watchlist..."

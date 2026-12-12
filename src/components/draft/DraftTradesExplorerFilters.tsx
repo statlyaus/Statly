@@ -201,6 +201,7 @@ export function DraftTradesExplorerFilters({ explorer }: { explorer: DraftTrades
           <span className="text-sm font-medium">Search</span>
           <input
             type="search"
+            enterKeyHint="search"
             className={cn(fieldStyles({ size: 'sm' }), 'w-full')}
             placeholder="Search by trade title or club..."
             value={queryInput}

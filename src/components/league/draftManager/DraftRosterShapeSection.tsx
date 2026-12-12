@@ -32,6 +32,7 @@ export function DraftRosterShapeSection({ manager }: { manager: DraftManagerStat
             <input
               id={`position-${key}`}
               type="number"
+              inputMode="numeric"
               min={0}
               max={key === 'BENCH' ? 20 : 30}
               value={draftSettings.positionLimits[key]}

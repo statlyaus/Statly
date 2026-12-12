@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const authMocks = vi.hoisted(() => ({
@@ -46,5 +46,33 @@ describe('JoinLeaguePage', () => {
     expect(nextUrl.pathname).toBe('/leagues/join');
     expect(nextUrl.searchParams.get('code')).toBe('AB12CD34');
     expect(nextUrl.searchParams.get('team')).toBe('Robbo Rockets');
+  });
+
+  it('takes the code out of a pasted invite link', () => {
+    authMocks.useAuth.mockReturnValue({ user: { uid: 'manager-1' } });
+    navigationMocks.useSearchParams.mockReturnValue(new URLSearchParams());
+    render(<JoinLeaguePage />);
+
+    const codeField = screen.getByLabelText('League code');
+    fireEvent.change(codeField, {
+      target: { value: 'https://statly.com.au/leagues/join?code=join1234' },
+    });
+
+    expect(codeField).toHaveValue('JOIN1234');
+  });
+
+  it('keeps Join league unavailable until the code has all 8 characters', () => {
+    authMocks.useAuth.mockReturnValue({ user: { uid: 'manager-1' } });
+    navigationMocks.useSearchParams.mockReturnValue(new URLSearchParams());
+    render(<JoinLeaguePage />);
+
+    const codeField = screen.getByLabelText('League code');
+    const join = screen.getByRole('button', { name: 'Join league' });
+
+    fireEvent.change(codeField, { target: { value: 'ABCD123' } });
+    expect(join).toBeDisabled();
+
+    fireEvent.change(codeField, { target: { value: 'ABCD1234' } });
+    expect(join).toBeEnabled();
   });
 });
