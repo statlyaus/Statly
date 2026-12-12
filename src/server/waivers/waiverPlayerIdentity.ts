@@ -63,6 +63,28 @@ export function findWaiverPlayerAliasIds<T extends WaiverIdentityPlayer>(
   return group?.aliases.map((player) => player.id) ?? [];
 }
 
+/** Every player id mapped to the ids of its whole identity group, built once per waiver run. */
+export type WaiverAliasIndex = ReadonlyMap<string, readonly string[]>;
+
+export function buildWaiverAliasIndex<T extends WaiverIdentityPlayer>(
+  players: readonly T[]
+): WaiverAliasIndex {
+  const index = new Map<string, readonly string[]>();
+  for (const group of groupWaiverPlayersByIdentity(players)) {
+    const ids = group.aliases.map((player) => player.id);
+    for (const id of ids) index.set(id, ids);
+  }
+  return index;
+}
+
+/** The alias ids of every listed id that is a known (active) player. */
+export function lookupWaiverAliasIds(
+  index: WaiverAliasIndex,
+  playerIds: readonly string[]
+): string[] {
+  return [...new Set(playerIds.flatMap((playerId) => index.get(playerId) ?? []))];
+}
+
 function compareWaiverPlayerRepresentatives<T extends WaiverIdentityPlayer>(left: T, right: T) {
   const canonicalId = buildCanonicalPlayerId(left.name);
   const leftCanonical = left.id === canonicalId;

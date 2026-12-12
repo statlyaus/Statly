@@ -583,12 +583,34 @@ describe('WaiverProcessingService', () => {
 
     expect(moveLock.findPlayersLockedForMove).toHaveBeenCalledWith({
       leagueId: 'league-1',
-      playerIds: ['old-player'],
+      playerIds: ['free-player', 'old-player'],
     });
     expect(moveLock.removePlayersFromOpenLineups).toHaveBeenCalledWith(tx, {
       leagueId: 'league-1',
       memberId: 'member-1',
       playerIds: ['old-player'],
+    });
+  });
+
+  it('reads the active players and checks match timing once per run, not once per claim', async () => {
+    const { db } = createDbMock();
+    const service = new WaiverProcessingService(db as never, createClaimStoreMock());
+
+    await service.processClaims({
+      leagueId: 'league-1',
+      waiverSettings: { system: 'PRIORITY' },
+      claims: [
+        claim({ id: 'claim-1', dropPlayerId: 'old-player' }),
+        claim({ id: 'claim-2', userId: 'user-2', teamId: 'member-2', playerId: 'other-player' }),
+        claim({ id: 'claim-3', userId: 'user-3', teamId: 'member-3', playerId: 'third-player' }),
+      ],
+    });
+
+    expect(db.player.findMany).toHaveBeenCalledOnce();
+    expect(moveLock.findPlayersLockedForMove).toHaveBeenCalledOnce();
+    expect(moveLock.findPlayersLockedForMove).toHaveBeenCalledWith({
+      leagueId: 'league-1',
+      playerIds: ['free-player', 'old-player', 'other-player', 'third-player'],
     });
   });
 

@@ -20,8 +20,9 @@ import {
   type RosterCapacitySettings,
 } from '@/server/rosters/rosterCapacity';
 import {
-  groupWaiverPlayersByIdentity,
-  type WaiverIdentityPlayer,
+  buildWaiverAliasIndex,
+  lookupWaiverAliasIds,
+  type WaiverAliasIndex,
 } from '@/server/waivers/waiverPlayerIdentity';
 import { loadPinnedPriorityMemberId } from '@/server/waivers/pinnedWaiverPriority';
 import { publishWaiverOutcome } from '@/server/waivers/waiverActivity';
@@ -366,6 +367,28 @@ export class WaiverProcessingService {
     let priorityEntries = buildInitialPriorityEntries(remainingClaims);
     const isFAAB = input.waiverSettings.system === 'FAAB';
     const results: WaiverProcessingResult['results'] = [];
+    if (remainingClaims.length === 0) return { processed: 0, results };
+
+    // Read once per run, not once per claim inside the League row lock: the active players'
+    // identity groups (how an alias finds its roster row) and which claimed or dropped players are
+    // locked because their game has started this round (owner decision 2026-11-15). Match timing is
+    // read before any settling transaction, so none waits on Firestore. Unreadable timing ends the
+    // run before any claim settles; every claim stays PENDING for the next run.
+    const [activePlayers, moveLock] = await Promise.all([
+      this.db.player.findMany({
+        where: { active: true },
+        select: { id: true, name: true, club: true, position: true },
+      }),
+      findPlayersLockedForMove({
+        leagueId: input.leagueId,
+        playerIds: remainingClaims.flatMap((claim) =>
+          claim.dropPlayerId ? [claim.playerId, claim.dropPlayerId] : [claim.playerId]
+        ),
+      }),
+    ]);
+    if (!moveLock.ok) throw new Error(moveLock.error);
+    const aliasIndex = buildWaiverAliasIndex(activePlayers);
+    const lockedById = new Map(moveLock.lockedPlayers.map((player) => [player.playerId, player]));
 
     while (remainingClaims.length > 0) {
       const priorityByUserId = new Map(
@@ -387,37 +410,23 @@ export class WaiverProcessingService {
       }
 
       // A rethrown error leaves this claim PENDING and ends the run: a later claim must not be
-      // settled ahead of one whose outcome is unknown. Match timing is read before the settling
-      // transaction, so that transaction never waits on Firestore.
-      // The mid-round pickup rule covers waivers (owner decision 2026-11-15): a claimed player whose
-      // game has started this round stays a pending claim until the round ends.
-      const addLock = await findPlayersLockedForMove({
-        leagueId: input.leagueId,
-        playerIds: [claim.playerId],
-      });
-      if (!addLock.ok) throw new Error(addLock.error);
-      if (addLock.lockedPlayers.length > 0) {
+      // settled ahead of one whose outcome is unknown.
+      // A claimed player whose game has started this round stays a pending claim until it ends.
+      if (lockedById.has(claim.playerId)) {
         logger.info("Held a waiver claim: the player's game has started this round", {
           leagueId: input.leagueId,
           claimId: claim.id,
         });
         continue;
       }
-      const dropLock = claim.dropPlayerId
-        ? await findPlayersLockedForMove({
-            leagueId: input.leagueId,
-            playerIds: [claim.dropPlayerId],
-          })
-        : null;
-      if (dropLock && !dropLock.ok) throw new Error(dropLock.error);
-      const dropLockedReason = dropLock?.lockedPlayers.length
-        ? describeLockedPlayers(dropLock.lockedPlayers)
-        : undefined;
+      const lockedDrop = claim.dropPlayerId ? lockedById.get(claim.dropPlayerId) : undefined;
+      const dropLockedReason = lockedDrop ? describeLockedPlayers([lockedDrop]) : undefined;
       const settlement = await this.settleClaim(
         input.leagueId,
         claim,
         input.waiverSettings,
         isFAAB,
+        aliasIndex,
         dropLockedReason
       );
       if (settlement.status === 'HELD') {
@@ -475,6 +484,7 @@ export class WaiverProcessingService {
     claim: WaiverClaim,
     waiverSettings: WaiverSettings,
     isFAAB: boolean,
+    aliasIndex: WaiverAliasIndex,
     dropLockedReason?: string
   ): Promise<ClaimSettlement> {
     return this.db.$transaction(async (tx: PrismaTransactionClient): Promise<ClaimSettlement> => {
@@ -497,7 +507,7 @@ export class WaiverProcessingService {
       if (dropLockedReason) return reject(dropLockedReason);
 
       // The roster check runs before the debit, so a claim that cannot be awarded is never charged.
-      const plan = await this.buildCanonicalRosterPlan(tx, leagueId, claim);
+      const plan = await this.buildCanonicalRosterPlan(tx, leagueId, claim, aliasIndex);
       if (plan.status === 'FAILED') return reject(plan.reason);
 
       if (isFAAB) {
@@ -575,7 +585,8 @@ export class WaiverProcessingService {
   private async buildCanonicalRosterPlan(
     tx: PrismaTransactionClient,
     leagueId: string,
-    claim: WaiverClaim
+    claim: WaiverClaim,
+    aliasIndex: WaiverAliasIndex
   ): Promise<CanonicalRosterPlan> {
     const league = await tx.league.findUnique({
       where: { id: leagueId },
@@ -604,28 +615,16 @@ export class WaiverProcessingService {
     }
 
     const memberId = member.id;
-    const activePlayers = await tx.player.findMany({
-      where: { active: true },
-      select: { id: true, name: true, club: true, position: true },
-    });
     const resolvedPlayerId = await resolveCanonicalPlayerId(claim.playerId, undefined, tx);
     if (!resolvedPlayerId) {
       return { status: 'FAILED', reason: 'Player not found' };
     }
-    const playerGroup = groupWaiverPlayersByIdentity(activePlayers).find((group) =>
-      group.aliases.some((player) => player.id === claim.playerId || player.id === resolvedPlayerId)
-    );
-    if (!playerGroup) {
+    const groupAliasIds = lookupWaiverAliasIds(aliasIndex, [claim.playerId, resolvedPlayerId]);
+    if (groupAliasIds.length === 0) {
       return { status: 'FAILED', reason: 'Player not found' };
     }
 
-    const playerAliasIds = [
-      ...new Set([
-        claim.playerId,
-        ...(resolvedPlayerId ? [resolvedPlayerId] : []),
-        ...playerGroup.aliases.map((player) => player.id),
-      ]),
-    ];
+    const playerAliasIds = [...new Set([claim.playerId, resolvedPlayerId, ...groupAliasIds])];
     const canonicalPlayerId = resolvedPlayerId;
     const existingOwnership = await tx.leagueRosterPlayer.findFirst({
       where: { leagueId, playerId: { in: playerAliasIds } },
@@ -640,7 +639,7 @@ export class WaiverProcessingService {
       leagueId,
       memberId,
       dropPlayerId: claim.dropPlayerId,
-      activePlayers,
+      aliasIndex,
       settings: league.settings,
     });
     if (!rosterFit.ok) {
@@ -677,7 +676,7 @@ export async function checkClaimFitsRoster(
     leagueId: string;
     memberId: string;
     dropPlayerId?: string;
-    activePlayers: WaiverIdentityPlayer[];
+    aliasIndex: WaiverAliasIndex;
     settings: RosterCapacitySettings;
   }
 ): Promise<ClaimRosterFit> {
@@ -689,7 +688,7 @@ export async function checkClaimFitsRoster(
       leagueId,
       memberId,
       dropPlayerId,
-      input.activePlayers
+      input.aliasIndex
     );
     if (!found) return { ok: false, reason: 'Drop player not on roster' };
     dropRosterPlayerId = found;
@@ -712,20 +711,15 @@ async function findDropRosterPlayerId(
   leagueId: string,
   memberId: string,
   dropPlayerId: string,
-  activePlayers: WaiverIdentityPlayer[]
+  aliasIndex: WaiverAliasIndex
 ): Promise<string | null> {
   const canonicalDropPlayerId =
     (await resolveCanonicalPlayerId(dropPlayerId, undefined, db)) ?? dropPlayerId;
-  const aliasGroup = groupWaiverPlayersByIdentity(activePlayers).find((group) =>
-    group.aliases.some(
-      (player) => player.id === dropPlayerId || player.id === canonicalDropPlayerId
-    )
-  );
   const dropAliasIds = [
     ...new Set([
       dropPlayerId,
       canonicalDropPlayerId,
-      ...(aliasGroup?.aliases.map((player) => player.id) ?? []),
+      ...lookupWaiverAliasIds(aliasIndex, [dropPlayerId, canonicalDropPlayerId]),
     ]),
   ];
   const dropOwnership = await db.leagueRosterPlayer.findFirst({
@@ -941,7 +935,7 @@ export class PrismaWaiverClaimStore implements ClaimStore {
       leagueId: input.leagueId,
       memberId,
       dropPlayerId: input.dropPlayerId,
-      activePlayers,
+      aliasIndex: buildWaiverAliasIndex(activePlayers),
       settings: league.settings,
     });
     if (!fit.ok) {
