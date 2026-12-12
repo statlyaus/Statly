@@ -10,7 +10,8 @@ import {
   Legend,
   Filler,
 } from 'chart.js';
-import { badgeStyles } from '@/components/ui/controlStyles';
+import { badgeStyles, tableStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 
 ChartJS.register(LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Legend, Filler);
 
@@ -65,8 +66,21 @@ const PlayerChart: React.FC<Props> = ({
     (match) =>
       `${match.season ? `${match.season} ` : ''}${getFullRoundLabel(match.round)} vs ${match.opposition}`
   );
+  const roundNames = sortedMatches.map(
+    (match) =>
+      `${hasMultipleSeasons && match.season ? `${match.season} ` : ''}${getFullRoundLabel(match.round)}`
+  );
   const values = sortedMatches.map((match) => match.totalValue);
   const hasValueTrend = values.some((value) => value !== 0);
+  const latestAt = values.length - 1;
+  const bestAt = values.indexOf(Math.max(...values));
+  const pointText = (at: number) => {
+    const opposition = sortedMatches[at]?.opposition;
+    return `${values[at]?.toFixed(2)} in ${roundNames[at]}${opposition ? ` against ${opposition}` : ''}`;
+  };
+  const chartSummary = `${playerName}’s Statly value over ${values.length} ${
+    values.length === 1 ? 'round' : 'rounds'
+  }. Latest ${pointText(latestAt)}. Best ${pointText(bestAt)}.`;
   const categoryAverages = [
     ['goals', 'Goals'],
     ['tackles', 'Tackles'],
@@ -102,6 +116,8 @@ const PlayerChart: React.FC<Props> = ({
       <div className="mt-4 h-56">
         {sortedMatches.length > 0 && hasValueTrend ? (
           <Line
+            aria-label={chartSummary}
+            fallbackContent={<p>{chartSummary}</p>}
             data={{
               labels,
               datasets: [
@@ -111,7 +127,7 @@ const PlayerChart: React.FC<Props> = ({
                   borderColor: '#2563eb',
                   backgroundColor: 'rgba(37, 99, 235, 0.1)',
                   fill: true,
-                  tension: 0.4,
+                  tension: 0,
                   pointBackgroundColor: '#2563eb',
                   pointBorderColor: '#ffffff',
                   pointBorderWidth: 2,
@@ -122,6 +138,7 @@ const PlayerChart: React.FC<Props> = ({
             options={{
               responsive: true,
               maintainAspectRatio: false,
+              animation: false,
               plugins: {
                 legend: {
                   display: false,
@@ -187,41 +204,69 @@ const PlayerChart: React.FC<Props> = ({
         )}
       </div>
 
+      {sortedMatches.length > 0 && hasValueTrend && (
+        <details className="mt-3">
+          <summary className="cursor-pointer text-sm text-muted-foreground">
+            Show the values
+          </summary>
+          <table className={cn(tableStyles.compactTable, 'mt-2 text-sm tabular-nums')}>
+            <caption className="sr-only">{`${playerName}’s Statly value in each round`}</caption>
+            <thead>
+              <tr className={tableStyles.headRow}>
+                <th scope="col" className={tableStyles.compactTh}>
+                  Round
+                </th>
+                <th scope="col" className={tableStyles.compactTh}>
+                  Opponent
+                </th>
+                <th scope="col" className={cn(tableStyles.compactTh, tableStyles.number)}>
+                  Value
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {sortedMatches.map((match, at) => (
+                <tr key={`${match.season ?? ''}-${match.round}-${at}`} className={tableStyles.row}>
+                  <th scope="row" className={cn(tableStyles.compactTd, 'font-normal')}>
+                    {roundNames[at]}
+                  </th>
+                  <td className={tableStyles.compactTd}>{match.opposition}</td>
+                  <td className={cn(tableStyles.compactTd, tableStyles.number)}>
+                    {match.totalValue.toFixed(2)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
+
       {sortedMatches.length > 0 && (
         <div className="mt-5 grid grid-cols-2 gap-3 border-t border-border pt-4 text-sm md:grid-cols-4">
-          {hasValueTrend ? (
+          {hasValueTrend && (
             <>
               <div>
-                <div className="text-muted-foreground">Avg Value</div>
+                <div className="text-muted-foreground">Average value</div>
                 <div className="font-semibold text-card-foreground">
                   {(values.reduce((a, b) => a + b, 0) / values.length).toFixed(2)}
                 </div>
               </div>
               <div>
-                <div className="text-muted-foreground">Best Value</div>
+                <div className="text-muted-foreground">Best value</div>
                 <div className="font-semibold text-card-foreground">
                   {Math.max(...values).toFixed(2)}
                 </div>
               </div>
-              <div>
-                <div className="text-muted-foreground">Category averages</div>
-                <div className="font-semibold text-card-foreground">
-                  {categoryAverages.length || '-'}
-                </div>
-              </div>
-            </>
-          ) : (
-            <>
-              {categoryAverages.slice(0, 3).map((category) => (
-                <div key={category.key}>
-                  <div className="text-muted-foreground">{category.label}</div>
-                  <div className="font-semibold text-card-foreground">
-                    {category.average?.toFixed((category.average ?? 0) < 10 ? 1 : 0)}
-                  </div>
-                </div>
-              ))}
             </>
           )}
+          {categoryAverages.slice(0, 3).map((category) => (
+            <div key={category.key}>
+              <div className="text-muted-foreground">{category.label} a game</div>
+              <div className="font-semibold text-card-foreground">
+                {category.average?.toFixed((category.average ?? 0) < 10 ? 1 : 0)}
+              </div>
+            </div>
+          ))}
           <div>
             <div className="text-muted-foreground">Match logs</div>
             <div className="font-semibold text-card-foreground">{sortedMatches.length}</div>
