@@ -60,6 +60,7 @@ import {
   type SocketRedisAdapterLifecycle,
 } from '@/server/socketRedisAdapter';
 import { getRedisConnection, ScalableRedisConnection } from '@/server/realtime/scalableConnection';
+import { waitForStartupStep } from '@/server/realtime/startupGate';
 import { flushProcessSentry, initProcessSentry } from '@/server/monitoring/processSentry';
 import { socketMetricsAccess } from '@/server/socketMetricsAuth';
 import { socketClientIp } from '@/server/socketClientIp';
@@ -1059,8 +1060,21 @@ process.on('unhandledRejection', (reason) => {
   });
 });
 
-// Start the server only after the cross-instance broadcast adapter is ready.
+// Start the server only after the cross-instance broadcast adapter is ready, and after the draft
+// pub/sub subscription, so events published during startup reach this instance's sockets. A
+// subscription that fails or is slow is logged and the server still listens; the interval above
+// keeps retrying it.
+const draftSubscriptionStartupTimeoutMs = Number(
+  process.env.DRAFT_SUBSCRIPTION_STARTUP_TIMEOUT_MS || 10_000
+);
 void configureSocketRedisAdapter()
+  .then(() =>
+    waitForStartupStep(
+      'the draft realtime subscription',
+      draftRealtimeDispatcher.startSubscription(),
+      draftSubscriptionStartupTimeoutMs
+    )
+  )
   .then(() => {
     httpServer.listen(PORT, () => {
       logger.info('🚀 Enhanced Socket.IO server started', {

@@ -794,14 +794,21 @@ export class DraftRepository {
     };
   }
 
-  async markDraftEventsPublished(tx: TxClient, eventIds: string[]): Promise<void> {
-    if (eventIds.length === 0) {
-      return;
+  // Marks are fenced by the flush's locker id: a flush whose claim expired and was taken over
+  // updates nothing, so it cannot unlock or settle rows another flush is still publishing. Returns
+  // the number of rows this flush still owned.
+  async markDraftEventsPublished(
+    tx: TxClient,
+    input: { eventIds: string[]; lockerId: string }
+  ): Promise<number> {
+    if (input.eventIds.length === 0) {
+      return 0;
     }
 
-    await tx.draftEvent.updateMany({
+    const result = await tx.draftEvent.updateMany({
       where: {
-        id: { in: eventIds },
+        id: { in: input.eventIds },
+        lockedBy: input.lockerId,
         publishedAt: null,
       },
       data: {
@@ -812,26 +819,33 @@ export class DraftRepository {
         lockedBy: null,
       },
     });
+
+    return result.count;
   }
 
   async markDraftEventsFailed(
     tx: TxClient,
-    eventIds: string[],
-    errorMessage: string
-  ): Promise<void> {
-    if (eventIds.length === 0) {
-      return;
+    input: { eventIds: string[]; lockerId: string; errorMessage: string }
+  ): Promise<number> {
+    if (input.eventIds.length === 0) {
+      return 0;
     }
 
-    await tx.draftEvent.updateMany({
-      where: { id: { in: eventIds } },
+    const result = await tx.draftEvent.updateMany({
+      where: {
+        id: { in: input.eventIds },
+        lockedBy: input.lockerId,
+        publishedAt: null,
+      },
       data: {
         attempts: { increment: 1 },
-        lastError: errorMessage,
+        lastError: input.errorMessage,
         lockedAt: null,
         lockedBy: null,
       },
     });
+
+    return result.count;
   }
 
   async releaseStaleDraftEventClaims(
@@ -890,17 +904,38 @@ export class DraftRepository {
       distinct: ['draftId'],
     });
     const blockedDraftIds = activeClaims.map((event) => event.draftId);
-    const events = await tx.draftEvent.findMany({
+    const pending = {
+      publishedAt: null,
+      lockedAt: null,
+    } satisfies PrismaNS.DraftEventWhereInput;
+    // Least-failed drafts first: a draft whose events keep failing goes to the back of the queue
+    // instead of filling every batch ahead of drafts that can publish. Nothing is dropped.
+    const drafts = await tx.draftEvent.groupBy({
+      by: ['draftId'],
       where: {
-        publishedAt: null,
-        lockedAt: null,
+        ...pending,
         ...(blockedDraftIds.length > 0 ? { draftId: { notIn: blockedDraftIds } } : {}),
       },
-      // Fewest failed attempts first: events that keep failing go to the back of the queue instead
-      // of filling every batch ahead of drafts that can publish. Nothing is dropped.
-      orderBy: [{ attempts: 'asc' }, { sequence: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      _max: { attempts: true },
+      _min: { createdAt: true },
+      orderBy: [{ _max: { attempts: 'asc' } }, { _min: { createdAt: 'asc' } }, { draftId: 'asc' }],
       take: limit,
     });
+
+    // Within a draft, events leave in sequence order and are never reordered by attempts, so a
+    // backlog larger than the batch cannot publish N+1 ahead of an earlier event that failed.
+    const events: DraftEventRecord[] = [];
+    for (const { draftId } of drafts) {
+      const remaining = limit - events.length;
+      if (remaining <= 0) break;
+      events.push(
+        ...(await tx.draftEvent.findMany({
+          where: { ...pending, draftId },
+          orderBy: [{ sequence: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+          take: remaining,
+        }))
+      );
+    }
 
     return events.map(toOutboxEventRecord);
   }

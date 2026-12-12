@@ -54,6 +54,20 @@ describe('Socket.IO server resilience to malformed client messages', () => {
     expect(source).toContain('const gracefulShutdown = (signal: string, exitCode = 0) =>');
     expect(source).not.toContain('process.exit(0)');
   });
+
+  it('subscribes to draft pub/sub, with a timeout, before it accepts connections', () => {
+    const source = readSocketServer();
+    const startup = source.slice(source.indexOf('// Start the server only after'));
+    const subscription = startup.indexOf('waitForStartupStep(');
+    const listen = startup.indexOf('httpServer.listen(');
+
+    expect(subscription).toBeGreaterThan(-1);
+    expect(startup.slice(subscription, listen)).toContain(
+      'draftRealtimeDispatcher.startSubscription()'
+    );
+    expect(startup.slice(subscription, listen)).toContain('draftSubscriptionStartupTimeoutMs');
+    expect(subscription).toBeLessThan(listen);
+  });
 });
 
 function readSocketServer(): string {

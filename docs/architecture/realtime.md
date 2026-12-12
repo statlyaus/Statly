@@ -247,6 +247,17 @@ repeat that reconciliation at startup and on a bounded interval under a distribu
 are harmless because execution revalidates persisted status, deadline, and revision. Cron and Firebase
 Functions may wake or enqueue work, but they do not decide which player is selected.
 
+A draft outbox flush keeps going until its draft has nothing pending. After it marks its events
+published it claims the draft again and publishes whatever arrived meanwhile, such as a pick made
+while it held the claim or a clock repair written during the flush. It stops after five rounds and
+leaves the rest to the socket server's sweep. Every flush claims under its own locker id, and the
+published and failed marks only touch rows that id still holds, so a flush whose claim expired cannot
+unlock or settle rows another flush has taken over. The batch sweep picks the least-failed drafts
+first, then takes each chosen draft's events in sequence order, so an earlier failed event always
+leaves before the events behind it. The Socket.IO server waits for its draft pub/sub subscription,
+for up to 10 seconds, before it accepts connections; if the subscription fails or is slow it logs,
+listens anyway and keeps retrying.
+
 Draft room reads tolerate a Redis outage. The draft and picks routes and both socket joins still
 converge the clock in Prisma, but if BullMQ cannot take the expiry job they return the persisted
 state instead of failing, so members can keep picking. After one failure, reads in that process skip
