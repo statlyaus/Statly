@@ -161,17 +161,19 @@ async function flushDraftOutboxBatch(): Promise<void> {
 type SocketMiddlewareNext = (err?: Error) => void;
 type DraftRealtimeJoinAckCallback = (response: DraftRealtimeJoinAck) => void;
 
+const MAX_BACKFILL_DELTAS = 500;
+
 async function getDeltasSince(draftId: string, since: number): Promise<DraftRealtimeDelta[]> {
   const deltas: DraftRealtimeDelta[] = [];
   const boundary = new Date(Number.isFinite(since) ? since : 0);
   const pageSize = 100;
   let cursorId: string | undefined;
 
-  while (true) {
+  while (deltas.length < MAX_BACKFILL_DELTAS) {
     const events = await prisma.draftEvent.findMany({
       where: { draftId, createdAt: { gte: boundary } },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      take: pageSize,
+      take: Math.min(pageSize, MAX_BACKFILL_DELTAS - deltas.length),
       ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {}),
     });
 

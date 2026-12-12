@@ -1,22 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { draftExpiryReconciler, draftQueue, redis, workerInstances, queueEventInstances } =
-  vi.hoisted(() => ({
-    draftExpiryReconciler: {
-      reconcileAllLiveDrafts: vi.fn(),
-    },
-    draftQueue: {
-      clean: vi.fn(),
-      remove: vi.fn(),
-      add: vi.fn(),
-    },
-    redis: {
-      set: vi.fn(),
-      eval: vi.fn(),
-    },
-    workerInstances: [] as Array<Record<string, ReturnType<typeof vi.fn>>>,
-    queueEventInstances: [] as Array<Record<string, ReturnType<typeof vi.fn>>>,
-  }));
+const { draftExpiryReconciler, draftQueue, redis, workerInstances } = vi.hoisted(() => ({
+  draftExpiryReconciler: {
+    reconcileAllLiveDrafts: vi.fn(),
+  },
+  draftQueue: {
+    clean: vi.fn(),
+    remove: vi.fn(),
+    add: vi.fn(),
+  },
+  redis: {
+    set: vi.fn(),
+    eval: vi.fn(),
+  },
+  workerInstances: [] as Array<Record<string, ReturnType<typeof vi.fn>>>,
+}));
 
 vi.mock('bullmq', () => ({
   Worker: class {
@@ -26,15 +24,6 @@ vi.mock('bullmq', () => ({
 
     constructor() {
       workerInstances.push(this as unknown as Record<string, ReturnType<typeof vi.fn>>);
-    }
-  },
-  QueueEvents: class {
-    waitUntilReady = vi.fn().mockResolvedValue(undefined);
-    on = vi.fn();
-    close = vi.fn().mockResolvedValue(undefined);
-
-    constructor() {
-      queueEventInstances.push(this as unknown as Record<string, ReturnType<typeof vi.fn>>);
     }
   },
 }));
@@ -118,7 +107,6 @@ describe('EnhancedDraftWorker reconciliation lifecycle', () => {
 
     expect(draftExpiryReconciler.reconcileAllLiveDrafts).toHaveBeenCalledTimes(2);
     expect(workerInstances.at(-1)?.close).toHaveBeenCalledOnce();
-    expect(queueEventInstances.at(-1)?.close).toHaveBeenCalledOnce();
   });
 
   it('reports a failed draft job to Sentry with the job, so its league is tagged', async () => {
