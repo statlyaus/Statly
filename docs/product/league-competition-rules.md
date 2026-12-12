@@ -580,6 +580,9 @@ Further rules (owner decisions 2026-11-15):
   rather than sent to a veto vote or commissioner review that could only end invalidated.
 - The trade cron reads past trades it must leave for a later run (a bite waiting, a player whose
   game has started), up to ten batches, so they cannot keep later trades from being processed.
+- The trade cron runs every five minutes. It waits up to 5 seconds for a league another writer holds
+  (round scoring), then skips that league's other trades for the run, and it starts no trade after
+  15 seconds. What it skips is picked up five minutes later.
 
 Owned by `src/lib/trades/tradeAcceptancePath.ts` (the review a trade gets) and
 `src/server/leagues/trades/tradePolicy.ts`.

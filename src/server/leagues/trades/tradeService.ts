@@ -218,15 +218,38 @@ async function loadOfferedPlayerIds(leagueId: string, threadId: string): Promise
 /** How many batches one sweep reads past threads it has to leave for a later run. */
 const DUE_TRADE_MAX_BATCHES = 10;
 
-export async function processDueLeagueTrades(now = new Date(), limit = 50): Promise<number> {
+/**
+ * The sweep runs every five minutes, so a league it cannot lock quickly waits for the next run
+ * rather than holding the run up: a short lock wait, one wait per busy league, and no new thread
+ * after the time budget. The longest run stays inside the scheduler's limit.
+ */
+const TRADE_SWEEP_LOCK_WAIT_MS = 5_000;
+const TRADE_SWEEP_BUDGET_MS = 15_000;
+
+export interface DueTradeSweepOptions {
+  /** Milliseconds after which the sweep starts no new thread. */
+  budgetMs?: number;
+  /** Injectable for tests. */
+  clock?: () => number;
+}
+
+export async function processDueLeagueTrades(
+  now = new Date(),
+  limit = 50,
+  { budgetMs = TRADE_SWEEP_BUDGET_MS, clock = Date.now }: DueTradeSweepOptions = {}
+): Promise<number> {
   const take = Math.min(Math.max(limit, 1), 100);
+  const deadline = clock() + budgetMs;
+  const outOfTime = () => clock() >= deadline;
+  // A league whose row another writer holds is skipped for the rest of the run.
+  const busyLeagueIds = new Set<string>();
   // Threads this run has already looked at. A held trade (a bite waiting, a player whose game has
   // started) keeps its place at the front of the queue, so each batch reads past the ones before it.
   const seen: string[] = [];
   let processed = 0;
   const failures: unknown[] = [];
 
-  for (let batch = 0; batch < DUE_TRADE_MAX_BATCHES && processed < take; batch += 1) {
+  sweep: for (let batch = 0; batch < DUE_TRADE_MAX_BATCHES && processed < take; batch += 1) {
     const due = await prisma.leagueTradeThread.findMany({
       where: {
         id: { notIn: seen },
@@ -242,7 +265,9 @@ export async function processDueLeagueTrades(now = new Date(), limit = 50): Prom
     });
 
     for (const candidate of due) {
+      if (outOfTime()) break sweep;
       seen.push(candidate.id);
+      if (busyLeagueIds.has(candidate.leagueId)) continue;
       try {
         // A trade whose review ends mid-round waits for a later run once a traded player's game
         // has started (or match timing is unreadable); it completes after the round ends.
@@ -258,7 +283,7 @@ export async function processDueLeagueTrades(now = new Date(), limit = 50): Prom
         }
 
         await prisma.$transaction(async (tx) => {
-          await lockLeagueRowOrBusy(tx, candidate.leagueId, SCHEDULED_LEAGUE_LOCK.waitMs);
+          await lockLeagueRowOrBusy(tx, candidate.leagueId, TRADE_SWEEP_LOCK_WAIT_MS);
           const thread = await loadTradeForMutation(tx, candidate.id);
           if (!thread || thread.version !== candidate.version) return;
 
@@ -325,7 +350,11 @@ export async function processDueLeagueTrades(now = new Date(), limit = 50): Prom
         }, SCHEDULED_LEAGUE_LOCK.transaction);
       } catch (error) {
         // A busy league (round scoring holds the row) is left for the next run.
-        if (error instanceof TradeServiceError || error instanceof LeagueBusyError) continue;
+        if (error instanceof LeagueBusyError) {
+          busyLeagueIds.add(candidate.leagueId);
+          continue;
+        }
+        if (error instanceof TradeServiceError) continue;
         logger.error('Failed to process a due league trade', {
           threadId: candidate.id,
           error: error instanceof Error ? error.message : String(error),
@@ -336,7 +365,9 @@ export async function processDueLeagueTrades(now = new Date(), limit = 50): Prom
     if (due.length < take) break;
   }
 
-  processed += await moveStrandedAdminReviews(now, take, failures);
+  if (!outOfTime()) {
+    processed += await moveStrandedAdminReviews(now, take, failures, { busyLeagueIds, outOfTime });
+  }
 
   if (failures.length > 0) {
     // Still report the run as failed, so the cron route surfaces the stuck thread.
@@ -356,7 +387,8 @@ export async function processDueLeagueTrades(now = new Date(), limit = 50): Prom
 async function moveStrandedAdminReviews(
   now: Date,
   take: number,
-  failures: unknown[]
+  failures: unknown[],
+  run: { busyLeagueIds: Set<string>; outOfTime: () => boolean }
 ): Promise<number> {
   const stranded = await prisma.$queryRaw<Array<{ id: string; leagueId: string }>>`
     SELECT DISTINCT t."id", t."leagueId"
@@ -370,9 +402,11 @@ async function moveStrandedAdminReviews(
 
   let moved = 0;
   for (const candidate of stranded) {
+    if (run.outOfTime()) break;
+    if (run.busyLeagueIds.has(candidate.leagueId)) continue;
     try {
       const completed = await prisma.$transaction(async (tx) => {
-        await lockLeagueRowOrBusy(tx, candidate.leagueId, SCHEDULED_LEAGUE_LOCK.waitMs);
+        await lockLeagueRowOrBusy(tx, candidate.leagueId, TRADE_SWEEP_LOCK_WAIT_MS);
         const thread = await loadTradeForMutation(tx, candidate.id);
         if (!thread || thread.status !== 'PENDING_ADMIN_REVIEW') return null;
         const reviewMode = resolveTradeReviewMode(
@@ -413,7 +447,11 @@ async function moveStrandedAdminReviews(
       }, SCHEDULED_LEAGUE_LOCK.transaction);
       if (completed !== null) moved += 1;
     } catch (error) {
-      if (error instanceof TradeServiceError || error instanceof LeagueBusyError) continue;
+      if (error instanceof LeagueBusyError) {
+        run.busyLeagueIds.add(candidate.leagueId);
+        continue;
+      }
+      if (error instanceof TradeServiceError) continue;
       logger.error('Failed to move a stranded league trade review', {
         threadId: candidate.id,
         error: error instanceof Error ? error.message : String(error),
