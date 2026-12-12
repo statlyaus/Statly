@@ -42,13 +42,15 @@ export function OutcomeAcquisitionCard({
           className="mt-5 border-t border-border pt-5"
         >
           <h4 className="text-base font-semibold text-foreground">Awards and achievements</h4>
-          <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+          {/* One column with rules, not a grid of cards: text scans better in a list (Apple,
+              Collections). */}
+          <ul className="mt-3 divide-y divide-border border-y border-border">
             {item.achievements.map((achievement, index) => (
               <li
                 key={
                   achievement.achievementId ?? `${achievement.label}-${achievement.season}-${index}`
                 }
-                className="rounded-lg border border-border bg-background p-4 text-sm"
+                className="py-4 text-sm"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
