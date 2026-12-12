@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { RefreshCw, AlertTriangle } from 'lucide-react';
 
+import { failureReason } from '@/components/ui/RouteErrorState';
 import { buttonStyles } from '@/components/ui/controlStyles';
 // global-error replaces the root layout, so it must load the global styles and tokens itself.
 import '@/index.css';
@@ -10,10 +11,10 @@ import { captureException } from '@/lib/sentry-utils';
 
 export default function GlobalError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   useEffect(() => {
     captureException(error);
@@ -27,10 +28,13 @@ export default function GlobalError({
             <div className="mx-auto mb-4 h-12 w-12 text-destructive-text">
               <AlertTriangle aria-hidden="true" />
             </div>
-            <h1 className="mb-2 text-2xl font-semibold">Something went wrong</h1>
-            <p className="mb-4 text-muted-foreground">
-              We have been notified. Try again, or head back to the home page.
-            </p>
+            {/* Reports go out only where a Sentry DSN is set, so the page promises none. */}
+            <div role="alert">
+              <h1 className="mb-2 text-2xl font-semibold">Something went wrong</h1>
+              <p className="mb-4 text-muted-foreground">
+                {failureReason(error)} Try again, or head back to the home page.
+              </p>
+            </div>
             {error.digest && (
               <p className="mb-4 font-mono text-xs text-muted-foreground">
                 Reference: {error.digest}
@@ -39,7 +43,7 @@ export default function GlobalError({
             <div className="flex flex-col items-center gap-2 sm:flex-row sm:justify-center">
               <button
                 type="button"
-                onClick={reset}
+                onClick={retry}
                 className={buttonStyles({ variant: 'primary' })}
               >
                 <RefreshCw aria-hidden="true" className="size-5" />

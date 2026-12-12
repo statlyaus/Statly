@@ -8,12 +8,18 @@ import { copyText } from '@/lib/copyText';
 import { cn } from '@/lib/utils';
 
 export interface ShareButtonProps {
-  /** What is shared, as the share sheet titles it. */
-  title: string;
-  /** A plain-text version of the content, so a message or note gets more than a bare link. */
+  /** What is shared, as the share sheet titles it. The page's title when left out. */
+  title?: string;
+  /**
+   * A plain-text version of the content, so a message or note gets more than a bare link. The
+   * page's meta description when left out.
+   */
   text?: string;
-  /** A site path (`/afl/trades/123`) or a full URL. A path is resolved against this site. */
-  url: string;
+  /**
+   * A site path (`/afl/trades/123`) or a full URL; a path is resolved against this site. The page's
+   * own address, filters included, when left out.
+   */
+  url?: string;
   /** The button's words. "Share" unless the place calls for something plainer. */
   label?: string;
   variant?: ButtonStyleProps['variant'];
@@ -57,8 +63,15 @@ export function ShareButton({
   }, [outcome]);
 
   async function share() {
-    const absolute = new URL(url, window.location.origin).toString();
-    const data: ShareData = { title, url: absolute, ...(text ? { text } : {}) };
+    // Read at the click, so a page that changes its address or title as it is used shares what is
+    // on screen.
+    const absolute = new URL(url ?? window.location.href, window.location.origin).toString();
+    const body = text ?? pageDescription();
+    const data: ShareData = {
+      title: title ?? document.title,
+      url: absolute,
+      ...(body ? { text: body } : {}),
+    };
     if (typeof navigator.share === 'function') {
       try {
         await navigator.share(data);
@@ -105,4 +118,8 @@ export function ShareButton({
       ) : null}
     </div>
   );
+}
+
+function pageDescription(): string | undefined {
+  return document.querySelector<HTMLMetaElement>('meta[name="description"]')?.content || undefined;
 }

@@ -1,5 +1,7 @@
 import Link from 'next/link';
 
+import { ShareButton } from '@/components/ui/ShareButton';
+
 import type { GeneralManagerLadder } from './generalManagerLadder';
 import { GeneralManagersTable } from './GeneralManagersTable';
 
@@ -38,6 +40,7 @@ export function GeneralManagersPage({ ladder }: { ladder: GeneralManagerLadder }
             How the numbers work
           </Link>
         </p>
+        <ShareButton size="sm" />
       </header>
 
       <GeneralManagersTable rows={rows} />
