@@ -213,7 +213,7 @@ export function PlayerGridTable({
                       <button
                         type="button"
                         onClick={() => onSortChange(getCategorySortKey(category))}
-                        className="ml-auto inline-flex min-h-7 min-w-10 items-center justify-center rounded-cut px-2 text-[11px] font-semibold uppercase text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                        className="ml-auto inline-flex min-h-7 min-w-10 items-center justify-center rounded-cut px-2 text-[0.6875rem] font-semibold uppercase text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                         aria-label={`Sort by ${categoryData.label}`}
                       >
                         {categoryData.abbrev}

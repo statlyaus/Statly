@@ -187,7 +187,7 @@ export default function DraftHistoryPage() {
           </Link>
           <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(560px,0.55fr)] xl:items-end">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+              <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
                 Archive
               </p>
               <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
@@ -288,7 +288,7 @@ export default function DraftHistoryPage() {
 function Metric({ label, value }: { label: string; value: number }) {
   return (
     <div className="border border-border bg-background px-4 py-3">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+      <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
         {label}
       </p>
       <p className="mt-1 text-2xl font-semibold">{value}</p>
@@ -361,7 +361,7 @@ function DraftHistoryCard({ draft }: { draft: DraftHistorySummary }) {
                   {participant.positions.slice(0, 4).map((position) => (
                     <span
                       key={position.position}
-                      className="rounded-md border border-border px-2 py-1 text-[11px] font-semibold text-muted-foreground"
+                      className="rounded-md border border-border px-2 py-1 text-[0.6875rem] font-semibold text-muted-foreground"
                     >
                       {position.position} {position.count}
                     </span>
@@ -387,7 +387,7 @@ function PickSummary({ label, pick }: { label: string; pick: DraftHistorySummary
   if (!pick) {
     return (
       <div className="border border-border bg-background p-3 text-muted-foreground">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.18em]">{label}</p>
+        <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.18em]">{label}</p>
         <p className="mt-1 text-sm font-medium">No pick recorded</p>
       </div>
     );
@@ -395,7 +395,7 @@ function PickSummary({ label, pick }: { label: string; pick: DraftHistorySummary
 
   return (
     <div className="border border-border bg-background p-3">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+      <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
         {label}
       </p>
       <div className="mt-2 flex items-center gap-3">

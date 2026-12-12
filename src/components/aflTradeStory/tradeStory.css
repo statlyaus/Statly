@@ -2,28 +2,28 @@
    mode (data-surface="paper" in src/index.css); this sheet holds only the page's type scale and focus.
    Club colours come from clubGuernseys.ts. */
 .afl-trade-story {
-  font-size: 15px;
+  font-size: 0.9375rem;
   line-height: 1.5;
 }
 
 /* The page's four text sizes (owner, 2026-10-18). Badges, icons and SVG chart labels are exempt. */
 .afl-trade-story .ts-net {
-  font-size: 32px;
+  font-size: 2rem;
   line-height: 1.1;
 }
 
 .afl-trade-story .ts-head {
-  font-size: 24px;
+  font-size: 1.5rem;
   line-height: 1.2;
 }
 
 .afl-trade-story .ts-body {
-  font-size: 15px;
+  font-size: 0.9375rem;
   line-height: 1.5;
 }
 
 .afl-trade-story .ts-small {
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.4;
 }
 

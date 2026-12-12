@@ -152,7 +152,7 @@ export function BiteCommissionerPanel({
         Back to the league
       </Link>
       <header>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-destructive-text">
+        <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.18em] text-destructive-text">
           Round {review.round} bite · commissioner
         </p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">

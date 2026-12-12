@@ -132,14 +132,16 @@ export default function StyleGuidePage() {
           <p className="font-display text-5xl leading-[0.9] font-black tracking-[-0.05em]">
             Display line
           </p>
-          <p className="font-display text-[28px] font-black">6–3</p>
+          <p className="font-display text-[1.75rem] font-black">6–3</p>
           <p className="font-display text-base font-bold">UI: buttons, labels, tabs and names</p>
-          <p className="font-display text-[11px] font-bold tracking-[0.1em] uppercase">Label</p>
+          <p className="font-display text-[0.6875rem] font-bold tracking-[0.1em] uppercase">
+            Label
+          </p>
           <p className="max-w-prose">
             Reading text is Saira. Sentences, captions, alerts and table numbers use it, and numbers
             line up in columns: 1,204 and 98.6.
           </p>
-          <p className="font-hand text-[22px] font-bold">One hand note per view</p>
+          <p className="font-hand text-[1.375rem] font-bold">One hand note per view</p>
         </div>
       </Section>
 

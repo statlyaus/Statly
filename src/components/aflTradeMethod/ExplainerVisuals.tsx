@@ -73,7 +73,7 @@ function PotView({ d }: { d: DawsonSeason }) {
     <div className="grid gap-5">
       {POOLS.map((k) => (
         <div key={k} className="grid gap-2">
-          <div className="flex justify-between text-[14px]">
+          <div className="flex justify-between text-[0.875rem]">
             <b className="font-display font-semibold">{POOL_NAME[k]}</b>
             <span>
               {d.clubs} × 100 = {f0(d.clubs * 100)}
@@ -93,10 +93,10 @@ function PotView({ d }: { d: DawsonSeason }) {
         </div>
       ))}
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-muted pt-4">
-        <span className="font-display text-[44px] font-bold leading-none tracking-[-0.03em]">
+        <span className="font-display text-[2.75rem] font-bold leading-none tracking-[-0.03em]">
           {f0(d.clubs * 300)}
         </span>
-        <span className="max-w-[40ch] text-[15px]">
+        <span className="max-w-[40ch] text-[0.9375rem]">
           PAV in the {d.season} pot. The blocks show how big each part is, not who gets what. The
           outlined block is Adelaide; its real share comes next.
         </span>
@@ -143,12 +143,14 @@ function ClubPool({ k, d }: { k: Pool; d: DawsonSeason }) {
     <div className="grid gap-4">
       <Ledger lines={lines} />
       <Scale value={a.rating[k]} fill={POOL_FILL[k]} />
-      <div className="ground-tint flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3 text-[15px]">
+      <div className="ground-tint flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3 text-[0.9375rem]">
         <span>
           Its share: {f0(d.clubs * 100)} × rating {f4(a.rating[k])} ÷ all {d.clubs} ratings{' '}
           {f3(a.allRatings[k])}
         </span>
-        <strong className="font-display text-[28px] font-bold leading-none">{f1(a.pav[k])}</strong>
+        <strong className="font-display text-[1.75rem] font-bold leading-none">
+          {f1(a.pav[k])}
+        </strong>
       </div>
       <Tally
         label={`Adelaide's value in ${d.season}`}
@@ -202,7 +204,7 @@ function PlayerPool({ k, d }: { k: Pool; d: DawsonSeason }) {
   return (
     <div className="grid gap-3">
       <div className="overflow-x-auto">
-        <table className={cn(tableStyles.compactTable, 'text-[13px]')}>
+        <table className={cn(tableStyles.compactTable, 'text-[0.8125rem]')}>
           <thead>
             <tr className={tableStyles.headRow}>
               <th scope="col" className={tableStyles.compactTh}>
@@ -258,12 +260,14 @@ function PlayerPool({ k, d }: { k: Pool; d: DawsonSeason }) {
           style={{ width: `${Math.max(0, Math.min(100, share * 100))}%` }}
         />
       </div>
-      <div className="ground-tint flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3 text-[15px]">
+      <div className="ground-tint flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3 text-[0.9375rem]">
         <span>
           His share ({pct(share)}): Adelaide&apos;s {name} value {f2(d.adelaide.pav[k])} ×{' '}
           {f1(w.score[k])} ÷ {f1(w.clubScore[k])}
         </span>
-        <strong className="font-display text-[28px] font-bold leading-none">{f2(w.pav[k])}</strong>
+        <strong className="font-display text-[1.75rem] font-bold leading-none">
+          {f2(w.pav[k])}
+        </strong>
       </div>
       <Tally
         label="His value so far"
@@ -289,16 +293,16 @@ function SeasonView({ d }: { d: DawsonSeason }) {
     <div className="grid gap-4">
       <div className="grid gap-3">
         <div className="ground-ink grid gap-3 p-6">
-          <span className="font-display text-[13px] font-semibold text-primary">
+          <span className="font-display text-[0.8125rem] font-semibold text-primary">
             His PAV for {d.season}
           </span>
-          <div className="font-display text-[96px] font-extrabold leading-[0.85] tracking-[-0.05em]">
+          <div className="font-display text-[6rem] font-extrabold leading-[0.85] tracking-[-0.05em]">
             {f2(d.dawson.total)}
           </div>
-          <p className="text-[15px] text-muted-foreground">
+          <p className="text-[0.9375rem] text-muted-foreground">
             {f2(parts.off)} attack + {f2(parts.mid)} midfield + {f2(parts.def)} defence
           </p>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-[0.8125rem] text-muted-foreground">
             Each part is rounded so the three add up to his total.
           </p>
         </div>
@@ -309,7 +313,7 @@ function SeasonView({ d }: { d: DawsonSeason }) {
         </div>
       </div>
       <div className="grid gap-2">
-        <p className="text-[15px]">
+        <p className="text-[0.9375rem]">
           <b>
             {ordinal(r.position)} of {f0(r.of)}
           </b>{' '}
@@ -324,7 +328,7 @@ function SeasonView({ d }: { d: DawsonSeason }) {
               style={{ left: scale(v) }}
             >
               <i className="h-8 w-0.5 bg-muted-foreground" />
-              <span className="whitespace-nowrap text-[11px] text-muted-foreground">
+              <span className="whitespace-nowrap text-[0.6875rem] text-muted-foreground">
                 {name} {f1(v)}
               </span>
             </div>

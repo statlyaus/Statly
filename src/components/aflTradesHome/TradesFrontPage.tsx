@@ -85,7 +85,7 @@ export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
             id="record-deal"
             className="flex scroll-mt-20 flex-wrap items-end gap-x-12 gap-y-6 pt-4"
           >
-            <div className="[--sc-title-size:clamp(44px,4.8vw,78px)]">
+            <div className="[--sc-title-size:clamp(2.75rem,4.8vw,4.875rem)]">
               <CameronTitle as="p" />
             </div>
             <div className="flex max-w-xl flex-[1_1_22rem] flex-col gap-4">

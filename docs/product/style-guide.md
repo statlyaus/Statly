@@ -24,6 +24,11 @@ strings.
 - MUST use the three brand typefaces in their roles: Geist for display and UI, Saira for reading,
   Caveat for hand notes (`font-display`, `font-sans`, `font-hand`). NEVER load
   another font outside the story collage exception. NEVER set text below 11px.
+- MUST set text sizes in rem, never px, so text grows when the reader raises their browser's text
+  size (Apple's [Text views](https://developer.apple.com/design/human-interface-guidelines/text-views)
+  guidance, 2026-12-13). The sizes in this guide are what each rem works out to at the default
+  16px. SVG chart labels scale with their chart, and the share card is a fixed image, so both are
+  exempt. `tests/unit/textViews.test.ts` checks every size in `src`.
 - MUST write sentence case, Australian English, and the copy patterns under [Content](#content).
   NEVER "successfully", "please", "sorry", "oops", an exclamation mark in system messages, or any
   pattern under [Patterns that read as machine-written](#patterns-that-read-as-machine-written).
@@ -262,7 +267,10 @@ One primitive per job, in `src/components/ui/`.
   league names and links turn off autofill and autocorrect. Known choices get a menu or chips, not a
   text box. Pasting always works, and an invite link pasted into the code box fills in the code. The
   button that submits stays unavailable until the required fields are filled.
-  `tests/unit/dataEntryKeyboards.test.ts` checks every search and number field.
+  `tests/unit/dataEntryKeyboards.test.ts` checks every search and number field. On a touch screen
+  every text field and text area reads at 16px (1rem), because iOS zooms the page into a smaller
+  field and leaves it zoomed; one rule in `src/index.css` does this. Long text goes in a text area,
+  never a one-line field, and stays selectable once posted so people can copy it.
 - **Menus, dialogs, sheets, toasts, tooltips:** hand-cut with the hard shadow, through
   `floatingStyles` (light: white with a 2.5px ink edge; ink: toasts and tooltips). Menu rows use
   `menuItemStyles`: the current row gets the sun highlighter swipe (`highlighter`), the pointer or

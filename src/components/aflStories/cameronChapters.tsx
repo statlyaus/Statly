@@ -52,7 +52,11 @@ const CONFETTI: readonly (readonly [number, number, number, number, string, numb
   [87, 22, 1.5, 2.8, 'var(--sc-navy)', 1],
 ];
 
-const noteLine = { margin: 0, fontSize: 'clamp(18px, 1.9vw, 26px)', lineHeight: 1.3 } as const;
+const noteLine = {
+  margin: 0,
+  fontSize: 'clamp(1.125rem, 1.9vw, 1.625rem)',
+  lineHeight: 1.3,
+} as const;
 
 function CircledPick({ pick }: { pick: string }) {
   return (
@@ -60,7 +64,7 @@ function CircledPick({ pick }: { pick: string }) {
       <Sketch name="circle" left="-14%" top="-10%" width="128%" style={{ height: '118%' }} />
       <span
         className="sc-hand"
-        style={{ position: 'relative', fontSize: 'clamp(40px, 5vw, 76px)', lineHeight: 1 }}
+        style={{ position: 'relative', fontSize: 'clamp(2.5rem, 5vw, 4.75rem)', lineHeight: 1 }}
       >
         {pick}
       </span>
@@ -115,19 +119,27 @@ export const CAMERON_CHAPTERS: readonly StoryChapter[] = [
         >
           <p
             className="sc-marker"
-            style={{ margin: 0, fontSize: 'clamp(26px, 3.2vw, 48px)', lineHeight: 1 }}
+            style={{ margin: 0, fontSize: 'clamp(1.625rem, 3.2vw, 3rem)', lineHeight: 1 }}
           >
             One way
           </p>
           <p
             className="sc-label"
-            style={{ margin: '0.6rem 0 0', fontSize: 'clamp(13px, 1.3vw, 18px)', lineHeight: 1.3 }}
+            style={{
+              margin: '0.6rem 0 0',
+              fontSize: 'clamp(0.8125rem, 1.3vw, 1.125rem)',
+              lineHeight: 1.3,
+            }}
           >
             Dartmoor → Western Sydney
           </p>
           <p
             className="sc-label"
-            style={{ margin: '0.4rem 0 0', fontWeight: 500, fontSize: 'clamp(11px, 1vw, 14px)' }}
+            style={{
+              margin: '0.4rem 0 0',
+              fontWeight: 500,
+              fontSize: 'clamp(0.6875rem, 1vw, 0.875rem)',
+            }}
           >
             Nov 2010 · Underage recruit
           </p>
@@ -272,13 +284,17 @@ export const CAMERON_CHAPTERS: readonly StoryChapter[] = [
         >
           <p
             className="sc-label"
-            style={{ margin: 0, fontSize: 'clamp(28px, 3.4vw, 50px)', lineHeight: 1 }}
+            style={{ margin: 0, fontSize: 'clamp(1.75rem, 3.4vw, 3.125rem)', lineHeight: 1 }}
           >
             Lodged
           </p>
           <p
             className="sc-label"
-            style={{ margin: '0.2rem 0 0', fontWeight: 500, fontSize: 'clamp(11px, 1vw, 14px)' }}
+            style={{
+              margin: '0.2rem 0 0',
+              fontWeight: 500,
+              fontSize: 'clamp(0.6875rem, 1vw, 0.875rem)',
+            }}
           >
             in the dying seconds
           </p>
@@ -326,13 +342,21 @@ export const CAMERON_CHAPTERS: readonly StoryChapter[] = [
         >
           <p
             className="sc-label"
-            style={{ margin: 0, fontSize: 'clamp(12px, 1.1vw, 15px)', color: 'var(--sc-grey)' }}
+            style={{
+              margin: 0,
+              fontSize: 'clamp(0.75rem, 1.1vw, 0.9375rem)',
+              color: 'var(--sc-grey)',
+            }}
           >
             Price paid
           </p>
           <p
             className="sc-marker"
-            style={{ margin: '0.3rem 0 0', fontSize: 'clamp(24px, 3vw, 46px)', lineHeight: 1.02 }}
+            style={{
+              margin: '0.3rem 0 0',
+              fontSize: 'clamp(1.5rem, 3vw, 2.875rem)',
+              lineHeight: 1.02,
+            }}
           >
             3 × first-round picks
           </p>
@@ -455,7 +479,7 @@ export const CAMERON_CHAPTERS: readonly StoryChapter[] = [
             style={{
               margin: 0,
               fontWeight: 500,
-              fontSize: 'clamp(11px, 1vw, 14px)',
+              fontSize: 'clamp(0.6875rem, 1vw, 0.875rem)',
               color: 'var(--brand-hairline)',
             }}
           >
@@ -467,7 +491,7 @@ export const CAMERON_CHAPTERS: readonly StoryChapter[] = [
               justifyContent: 'space-between',
               gap: '1rem',
               margin: '0.8rem 0 0',
-              fontSize: 'clamp(18px, 2.05vw, 31px)',
+              fontSize: 'clamp(1.125rem, 2.05vw, 1.9375rem)',
               lineHeight: 1.1,
               whiteSpace: 'nowrap',
             }}
@@ -482,7 +506,7 @@ export const CAMERON_CHAPTERS: readonly StoryChapter[] = [
               gap: '1rem',
               margin: '0.3rem 0 0',
               fontWeight: 500,
-              fontSize: 'clamp(18px, 2vw, 30px)',
+              fontSize: 'clamp(1.125rem, 2vw, 1.875rem)',
               lineHeight: 1.1,
               color: 'color-mix(in srgb, var(--sc-paper) 62%, var(--sc-ink))',
             }}
@@ -496,7 +520,7 @@ export const CAMERON_CHAPTERS: readonly StoryChapter[] = [
           style={{
             ...place({ left: '3%', top: '68%', rotate: -4, z: 6 }),
             margin: 0,
-            fontSize: 'clamp(44px, 5.6vw, 88px)',
+            fontSize: 'clamp(2.75rem, 5.6vw, 5.5rem)',
             lineHeight: 1.05,
             color: 'var(--sc-red)',
           }}
