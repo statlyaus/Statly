@@ -17,7 +17,6 @@ import {
   getRosterSizeFromPositionLimits,
   normalizeDraftAutoPickRules,
   normalizeDraftPickOrderMode,
-  normalizeDraftPositionLimits,
   type PositionLimitKey,
 } from '@/lib/draftSettings';
 import type { League } from '@/types/leagues';
@@ -140,14 +139,11 @@ export function useDraftManager({
     void refreshDraftState();
   }, [refreshDraftState]);
 
-  const updatePositionLimit = (key: PositionLimitKey, value: string) => {
-    const parsed = Number.parseInt(value, 10);
+  // The box only sends a whole number in range, so it is stored as typed.
+  const updatePositionLimit = (key: PositionLimitKey, value: number) => {
     setDraftSettings((prev) => ({
       ...prev,
-      positionLimits: normalizeDraftPositionLimits({
-        ...prev.positionLimits,
-        [key]: Number.isFinite(parsed) ? parsed : DEFAULT_DRAFT_POSITION_LIMITS[key],
-      }),
+      positionLimits: { ...prev.positionLimits, [key]: value },
     }));
   };
 

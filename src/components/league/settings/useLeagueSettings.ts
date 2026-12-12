@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { League, LeagueFixtureGenerationMode } from '@/types/leagues';
 import type { DraftAutoPickRules, PositionLimitKey } from '@/lib/draftSettings';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
+import { useFieldErrors } from '@/components/ui/WholeNumberField';
 import {
   createFallbackLeagueSettings,
   normalizeLeagueSettingsPayload,
@@ -46,6 +47,8 @@ export function useLeagueSettings({
   const loadGenerationRef = useRef(0);
   const saveGenerationRef = useRef(0);
   const saveAbortControllerRef = useRef<AbortController | null>(null);
+  // Number boxes showing an error; Save waits until they are fixed.
+  const { hasFieldErrors, reportFieldError } = useFieldErrors();
 
   useEffect(() => {
     setSettings(createFallbackLeagueSettings(league));
@@ -219,6 +222,8 @@ export function useLeagueSettings({
     updateFixtureGenerationMode,
     handleSaveSettings,
     formDisabled,
+    hasFieldErrors,
+    reportFieldError,
     draftStructureLock,
     teamFillPercent,
   };

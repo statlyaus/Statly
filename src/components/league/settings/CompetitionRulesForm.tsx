@@ -1,6 +1,7 @@
 'use client';
 
 import { buttonStyles } from '@/components/ui/controlStyles';
+import { useFieldErrors, WholeNumberField } from '@/components/ui/WholeNumberField';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { LeagueFixtureGenerationMode } from '@/types/leagues';
 import { MAX_AFL_SEASON_ROUND } from '@/server/leagues/competitionRules';
@@ -10,6 +11,8 @@ import {
   type CompetitionSnapshot,
 } from './competitionSettingsModel';
 import type { CompetitionSettingsState } from './useCompetitionSettings';
+
+const NUMBER_INPUT_CLASS = 'h-10 rounded-md border border-border bg-field px-3';
 
 /** Competition rules form with save and publish, read-only once published. */
 export function CompetitionRulesForm({
@@ -39,6 +42,8 @@ export function CompetitionRulesForm({
     badRounds.length > 0
       ? `${badRounds.map((entry) => `"${entry}"`).join(', ')} ${badRounds.length === 1 ? 'is not an AFL round' : 'are not AFL rounds'}. Use rounds 1 to ${MAX_AFL_SEASON_ROUND}, separated by commas.`
       : null;
+  const { hasFieldErrors, reportFieldError } = useFieldErrors();
+  const holdSave = isSaving || Boolean(roundsError) || hasFieldErrors;
 
   return (
     <>
@@ -46,32 +51,26 @@ export function CompetitionRulesForm({
         disabled={!editable}
         className="mt-5 grid gap-4 md:grid-cols-2 lg:grid-cols-3 disabled:opacity-70"
       >
-        <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-          Start AFL round
-          <input
-            type="number"
-            inputMode="numeric"
-            min="1"
-            value={rules.seasonStartAflRound}
-            onChange={(event) =>
-              setRules({ ...rules, seasonStartAflRound: Number(event.target.value) || 1 })
-            }
-            className="h-10 rounded-md border border-border bg-field px-3"
-          />
-        </label>
-        <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-          Regular-season rounds
-          <input
-            type="number"
-            inputMode="numeric"
-            min="1"
-            value={rules.regularSeasonRounds}
-            onChange={(event) =>
-              setRules({ ...rules, regularSeasonRounds: Number(event.target.value) || 1 })
-            }
-            className="h-10 rounded-md border border-border bg-field px-3"
-          />
-        </label>
+        <WholeNumberField
+          id="competition-start-round"
+          label="Start AFL round"
+          min={1}
+          max={MAX_AFL_SEASON_ROUND}
+          value={rules.seasonStartAflRound}
+          onValueChange={(seasonStartAflRound) => setRules({ ...rules, seasonStartAflRound })}
+          onErrorChange={reportFieldError}
+          inputClassName={NUMBER_INPUT_CLASS}
+        />
+        <WholeNumberField
+          id="competition-regular-rounds"
+          label="Regular-season rounds"
+          min={1}
+          max={MAX_AFL_SEASON_ROUND}
+          value={rules.regularSeasonRounds}
+          onValueChange={(regularSeasonRounds) => setRules({ ...rules, regularSeasonRounds })}
+          onErrorChange={reportFieldError}
+          inputClassName={NUMBER_INPUT_CLASS}
+        />
         <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
           Fixture generation
           <select
@@ -119,19 +118,15 @@ export function CompetitionRulesForm({
             <option value="THURSDAY_7PM_AEST">Thursday 7:00 pm in league timezone</option>
           </select>
         </label>
-        <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-          Interchange slots
-          <input
-            type="number"
-            inputMode="numeric"
-            min="0"
-            value={rules.interchangeSlots}
-            onChange={(event) =>
-              setRules({ ...rules, interchangeSlots: Math.max(0, Number(event.target.value) || 0) })
-            }
-            className="h-10 rounded-md border border-border bg-field px-3"
-          />
-        </label>
+        <WholeNumberField
+          id="competition-interchange"
+          label="Interchange slots"
+          min={0}
+          value={rules.interchangeSlots}
+          onValueChange={(interchangeSlots) => setRules({ ...rules, interchangeSlots })}
+          onErrorChange={reportFieldError}
+          inputClassName={NUMBER_INPUT_CLASS}
+        />
         <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
           Standings tie-break category
           <select
@@ -177,7 +172,7 @@ export function CompetitionRulesForm({
           <button
             type="button"
             onClick={() => void saveRules()}
-            disabled={isSaving || Boolean(roundsError)}
+            disabled={holdSave}
             className={buttonStyles()}
           >
             Save rules
@@ -187,7 +182,7 @@ export function CompetitionRulesForm({
           <button
             type="button"
             onClick={() => void publish()}
-            disabled={isSaving || Boolean(roundsError)}
+            disabled={holdSave}
             className={buttonStyles({ variant: 'primary' })}
           >
             Publish competition

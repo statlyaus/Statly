@@ -1,3 +1,4 @@
+import { WholeNumberField } from '@/components/ui/WholeNumberField';
 import {
   selectableLeagueFormatOptions,
   NO_LOSERS_EXPLANATION,
@@ -36,6 +37,8 @@ interface ScoringSettingsPanelProps {
   lockReason?: string | null;
   disabled?: boolean;
   onChange: (value: ScoringSettingsValue) => void;
+  // Told when a lineup slot box shows or clears an error, so the form can hold Save.
+  onFieldError?: (id: string, error: string | null) => void;
   // The league format is independent of scoring but sits beside it; it locks with the draft.
   format: LeagueFormatSettingsValue;
   formatLockReason?: string | null;
@@ -44,6 +47,9 @@ interface ScoringSettingsPanelProps {
 
 const SELECT_CLASS =
   'h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar';
+
+// The settings form's cap on one lineup slot type.
+const MAX_LINEUP_SLOTS = 20;
 
 const SLOT_LABELS: Record<keyof LeagueLineupSlotSettings, string> = {
   FWD: 'Forwards',
@@ -58,6 +64,7 @@ export function ScoringSettingsPanel({
   lockReason,
   disabled,
   onChange,
+  onFieldError,
   format,
   formatLockReason,
   onFormatChange,
@@ -162,27 +169,20 @@ export function ScoringSettingsPanel({
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {(Object.keys(SLOT_LABELS) as Array<keyof LeagueLineupSlotSettings>).map((slot) => (
-          <label key={slot} className="flex flex-col gap-2 text-sm font-medium text-foreground">
-            {SLOT_LABELS[slot]}
-            <input
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={20}
-              disabled={disabled || isLocked}
-              value={value.lineupSlots[slot]}
-              onChange={(event) =>
-                onChange({
-                  ...value,
-                  lineupSlots: {
-                    ...value.lineupSlots,
-                    [slot]: Number.parseInt(event.target.value, 10) || 1,
-                  },
-                })
-              }
-              className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
-            />
-          </label>
+          <WholeNumberField
+            key={slot}
+            id={`lineup-slot-${slot}`}
+            label={SLOT_LABELS[slot]}
+            min={1}
+            max={MAX_LINEUP_SLOTS}
+            disabled={disabled || isLocked}
+            value={value.lineupSlots[slot]}
+            onValueChange={(count) =>
+              onChange({ ...value, lineupSlots: { ...value.lineupSlots, [slot]: count } })
+            }
+            onErrorChange={onFieldError}
+            inputClassName="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+          />
         ))}
       </div>
 

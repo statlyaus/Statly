@@ -37,6 +37,8 @@ export function LeagueSettingsPanel({
     updateFixtureGenerationMode,
     handleSaveSettings,
     formDisabled,
+    hasFieldErrors,
+    reportFieldError,
     draftStructureLock,
   } = form;
 
@@ -125,6 +127,7 @@ export function LeagueSettingsPanel({
           value={settings.scoring}
           lockReason={settings.locks.scoring}
           disabled={formDisabled}
+          onFieldError={reportFieldError}
           onChange={(scoring) => setSettings((current) => ({ ...current, scoring }))}
           format={settings.format}
           formatLockReason={draftStructureLock}
@@ -159,7 +162,7 @@ export function LeagueSettingsPanel({
           <button
             type="button"
             onClick={() => void handleSaveSettings()}
-            disabled={formDisabled}
+            disabled={formDisabled || hasFieldErrors}
             className={buttonStyles({ variant: 'primary' })}
           >
             {isSaving ? 'Saving...' : 'Save league settings'}
