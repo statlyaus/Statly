@@ -246,6 +246,8 @@ export default function DraftHistoryDetailPage() {
                   />
                   <input
                     id="draft-detail-search"
+                    type="search"
+                    enterKeyHint="search"
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
                     className="h-10 w-full rounded-md border border-input bg-background pl-10 pr-3 text-sm outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/20"

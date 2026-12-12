@@ -43,7 +43,7 @@ const settingsPayload = {
       timePerPick: 120,
       pickOrder: 'random',
       timeZone: 'Australia/Melbourne',
-      autoPickRules: { enabled: true, strategy: 'queue-first' },
+      autoPickRules: { enabled: true },
     },
     waiver: { waiverRule: 'rolling', faabBudget: 100 },
   },

@@ -46,6 +46,12 @@ describe('CommissionerWorkspace', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Keepers League' })).toBeInTheDocument();
     expect(screen.getByText(/2 of 8 teams/)).toHaveTextContent('Invite code KEEP01');
+    expect(
+      screen.getByText(
+        'Anyone with the link or code can join until the league is full or the draft starts.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Share invite' })).toBeInTheDocument();
     expect(memberRow('Owner FC')).toHaveTextContent('Olive · Owner');
     expect(
       within(memberRow('Owner FC')).queryByRole('button', { name: /Remove/ })

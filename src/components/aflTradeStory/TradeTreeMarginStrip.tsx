@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 
-import { ease, marginAt, marginText, railTop } from './marginMotion';
+import { ease, leaderOf, marginAt, marginText, railTop } from './marginMotion';
 import type { TreeMargin, TreeMarginPoint } from './tradeTreeModel';
 import { canAnimate, type RailColours } from './tradeTreeRailMotion';
 
 /** The phone strip's width in its units; on a wider screen the strip takes the tree's own width. */
 export const PHONE_STRIP_W = 343;
-const STRIP_Y = 78;
+/** The strip's line: under the checkpoint, the club ahead and the margin, stacked as on the rail. */
+const STRIP_Y = 100;
 /** The phone strip sits 16 units in from the card's edge; the wide strip runs flush with the tree. */
 const STRIP_L = 16;
 
@@ -39,6 +40,7 @@ export function TradeTreeMarginStrip({
   const line = useRef<SVGPathElement>(null);
   const knob = useRef<SVGCircleElement>(null);
   const dot = useRef<SVGCircleElement>(null);
+  const who = useRef<SVGTextElement>(null);
   const big = useRef<SVGTextElement>(null);
   const when = useRef<SVGTextElement>(null);
   const ticks = useRef<(SVGGElement | null)[]>([]);
@@ -53,8 +55,13 @@ export function TradeTreeMarginStrip({
     [mid, top]
   );
   const scale = [top, top / 2, 0, -top / 2, -top];
-  // Room for "End of 2026" either side of its centre.
-  const labelX = (cx: number) => Math.max(70, Math.min(width - 70, cx));
+  // Room for "End of 2026", or the longer club name (Geist 700 is about 0.58em a letter), either
+  // side of the labels' centre.
+  const room = Math.max(
+    70,
+    (Math.max(margin.upper.length, margin.lower.length) * 15 * 0.58) / 2 + inset + 4
+  );
+  const labelX = (cx: number) => Math.max(room, Math.min(width - room, cx));
   const tickHidden = (tick: number, cx: number) => Math.abs(x(tick) - cx) < 26;
 
   const draw = useCallback(
@@ -65,6 +72,11 @@ export function TradeTreeMarginStrip({
       knob.current?.setAttribute('cx', String(cx));
       dot.current?.setAttribute('cx', String(cx));
       dot.current?.setAttribute('fill', colour);
+      if (who.current) {
+        who.current.setAttribute('x', String(labelX(cx)));
+        who.current.setAttribute('fill', colour);
+        who.current.textContent = leaderOf(value, margin.upper, margin.lower) ?? '';
+      }
       if (big.current) {
         big.current.setAttribute('x', String(labelX(cx)));
         big.current.setAttribute('fill', colour);
@@ -116,14 +128,15 @@ export function TradeTreeMarginStrip({
 
   const cx = x(last.value);
   const colour = last.value >= 0 ? colours.upper : colours.lower;
-  // Only the checkpoint above the number: the clubs sit at the strip's two ends (owner, 2026-11-28).
+  // The checkpoint, then the club ahead, then the margin, as the rail stacks them; the clubs' names
+  // also sit at the strip's two ends (owner, 2026-11-28).
   const stripWhen = last.label;
   return (
     <svg
       ref={holder}
       className={width === PHONE_STRIP_W ? 'tt-strip tt-strip-phone' : 'tt-strip tt-strip-wide'}
       aria-hidden="true"
-      viewBox={`0 0 ${width} 146`}
+      viewBox={`0 0 ${width} 168`}
     >
       {scale.map((tick, at) => (
         <g
@@ -152,12 +165,12 @@ export function TradeTreeMarginStrip({
           </text>
         </g>
       ))}
-      <text x={inset} y="140" fontSize="15" fontWeight="700" fill={colours.upper}>
+      <text x={inset} y="162" fontSize="15" fontWeight="700" fill={colours.upper}>
         {margin.upper}
       </text>
       <text
         x={width - inset}
-        y="140"
+        y="162"
         textAnchor="end"
         fontSize="15"
         fontWeight="700"
@@ -183,9 +196,21 @@ export function TradeTreeMarginStrip({
       />
       <circle ref={dot} cx={cx} cy={STRIP_Y - 8} r="3.5" fill={colour} />
       <text
-        ref={big}
+        ref={who}
+        className="tt-strip-who"
         x={labelX(cx)}
         y="36"
+        textAnchor="middle"
+        fontSize="15"
+        fontWeight="700"
+        fill={colour}
+      >
+        {leaderOf(last.value, margin.upper, margin.lower) ?? ''}
+      </text>
+      <text
+        ref={big}
+        x={labelX(cx)}
+        y="60"
         textAnchor="middle"
         fontSize="22"
         fontWeight="900"

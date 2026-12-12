@@ -5,7 +5,8 @@ const { draftRepository, statlyZStatsLookup } = vi.hoisted(() => ({
   draftRepository: {
     transaction: vi.fn(),
     getDraftAggregate: vi.fn(),
-    findQueuedPlayer: vi.fn(),
+    listQueuedPlayers: vi.fn(),
+    listPlayerPositions: vi.fn(),
     findPlayer: vi.fn(),
     listAvailableAutoPickCandidates: vi.fn(),
     createPick: vi.fn(),
@@ -69,7 +70,8 @@ describe('DraftApplicationService completion projection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     draftRepository.transaction.mockImplementation((work) => work({}));
-    draftRepository.findQueuedPlayer.mockResolvedValue(null);
+    draftRepository.listQueuedPlayers.mockResolvedValue([]);
+    draftRepository.listPlayerPositions.mockResolvedValue([]);
     draftRepository.listAvailableAutoPickCandidates.mockResolvedValue([
       {
         id: 'player-2',
@@ -382,7 +384,7 @@ describe('DraftApplicationService completion projection', () => {
       actorUserId: 'statly-dev-tester',
     });
 
-    expect(draftRepository.findQueuedPlayer).toHaveBeenCalledWith({}, 'draft-1', 'member-1', []);
+    expect(draftRepository.listQueuedPlayers).toHaveBeenCalledWith({}, 'draft-1', 'member-1', []);
     expect(draftRepository.listAvailableAutoPickCandidates).toHaveBeenCalledWith({}, []);
     expect(draftRepository.createPick).toHaveBeenCalledWith(
       {},
@@ -431,17 +433,15 @@ describe('DraftApplicationService completion projection', () => {
       ],
       picks: [],
     });
-    draftRepository.findQueuedPlayer.mockResolvedValue({
-      id: 'queue-1',
-      playerId: 'queued-player',
-    });
-    draftRepository.findPlayer.mockResolvedValue({
-      id: 'queued-player',
-      name: 'Queued Player',
-      position: 'FWD',
-      club: 'Carlton',
-      active: true,
-    });
+    draftRepository.listQueuedPlayers.mockResolvedValue([
+      {
+        id: 'queued-player',
+        name: 'Queued Player',
+        position: 'FWD',
+        club: 'Carlton',
+        active: true,
+      },
+    ]);
     draftRepository.createPick.mockResolvedValue({
       id: 'pick-1',
       draftId: 'draft-1',
@@ -664,4 +664,140 @@ describe('DraftApplicationService completion projection', () => {
       expect(draftRepository.createPick).not.toHaveBeenCalled();
     }
   );
+});
+
+describe('DraftApplicationService auto-pick roster fit', () => {
+  const ruckFullDraft = () => ({
+    id: 'draft-1',
+    leagueId: 'league-1',
+    status: DraftStatus.LIVE,
+    currentPick: 3,
+    totalPicks: 6,
+    round: 3,
+    direction: DraftDirection.FORWARD,
+    startedAt: new Date('2026-06-07T00:00:00.000Z'),
+    completedAt: null,
+    pickStartedAt: new Date('2026-06-07T00:00:00.000Z'),
+    pickDeadlineAt: new Date('2026-06-07T00:02:00.000Z'),
+    pausedRemainingSeconds: null,
+    schedulingVersion: 3,
+    settings: {
+      rosterSize: 4,
+      benchSize: 1,
+      pickSeconds: 120,
+      allowAutoPick: true,
+      selectedCategories: ['goals', 'tackles'],
+      positionLimits: { DEF: 1, MID: 1, RUC: 1, FWD: 1, BENCH: 1 },
+      autoPickRules: { enabled: true },
+      draftType: 'LINEAR',
+    },
+    managerUserIds: ['statly-dev-tester'],
+    participants: [
+      {
+        memberId: 'member-1',
+        userId: 'statly-dev-tester',
+        slot: 1,
+        displayName: 'Statly Dev Tester',
+        role: 'OWNER',
+      },
+    ],
+    picks: [
+      {
+        id: 'p1',
+        overall: 1,
+        round: 1,
+        slot: 1,
+        memberId: 'member-1',
+        playerId: 'ruck-1',
+        auto: false,
+      },
+      {
+        id: 'p2',
+        overall: 2,
+        round: 2,
+        slot: 1,
+        memberId: 'member-1',
+        playerId: 'ruck-2',
+        auto: false,
+      },
+    ],
+  });
+  const player = (id: string, position: string) => ({
+    id,
+    name: id,
+    position,
+    club: 'Sydney',
+    active: true,
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    draftRepository.transaction.mockImplementation((work) => work({}));
+    draftRepository.getDraftAggregate.mockResolvedValue(ruckFullDraft());
+    // Two rucks hold the ruck spot and the only bench spot.
+    draftRepository.listPlayerPositions.mockResolvedValue(['RUC', 'RUC']);
+    draftRepository.createPick.mockImplementation(async (_tx, input) => ({
+      id: 'pick-3',
+      draftId: 'draft-1',
+      overall: 3,
+      round: 3,
+      slot: 1,
+      memberId: 'member-1',
+      playerId: input.playerId,
+      auto: true,
+      player: player(input.playerId, 'MID'),
+      member: { user: { id: 'statly-dev-tester', displayName: 'Tester', email: 't@statly.local' } },
+    }));
+    draftRepository.transitionDraftClock.mockResolvedValue({
+      count: 1,
+      schedulingVersion: 4,
+      events: [{ id: 'event-1' }],
+    });
+    draftRepository.toEventPick.mockReturnValue({ id: 'pick-3' });
+    draftRepository.createDraftEvents.mockResolvedValue([{ id: 'event-1' }]);
+  });
+
+  const pickedPlayerId = () => draftRepository.createPick.mock.calls[0]?.[1]?.playerId;
+
+  it('skips a queued ruck the team has no room for and takes the next queued player', async () => {
+    draftRepository.listQueuedPlayers.mockResolvedValue([
+      player('queued-ruck', 'RUC'),
+      player('queued-def', 'DEF'),
+    ]);
+
+    const service = new DraftApplicationService({ projectDraftInTx: vi.fn() } as never);
+    const result = await service.autoPick({ draftId: 'draft-1', actorUserId: 'statly-dev-tester' });
+
+    expect(draftRepository.listPlayerPositions).toHaveBeenCalledWith({}, ['ruck-1', 'ruck-2']);
+    expect(pickedPlayerId()).toBe('queued-def');
+    expect(result.data.wasQueued).toBe(true);
+    expect(draftRepository.listAvailableAutoPickCandidates).not.toHaveBeenCalled();
+  });
+
+  it('passes over a higher-rated ruck for the best player who fits', async () => {
+    draftRepository.listQueuedPlayers.mockResolvedValue([player('queued-ruck', 'RUC')]);
+    draftRepository.listAvailableAutoPickCandidates.mockResolvedValue([
+      player('statly-high', 'RUC'),
+      player('statly-low', 'MID'),
+    ]);
+
+    const service = new DraftApplicationService({ projectDraftInTx: vi.fn() } as never);
+    const result = await service.autoPick({ draftId: 'draft-1', actorUserId: 'statly-dev-tester' });
+
+    expect(pickedPlayerId()).toBe('statly-low');
+    expect(result.data.wasQueued).toBe(false);
+  });
+
+  it('still picks when nobody left fits, so the draft can finish', async () => {
+    draftRepository.listQueuedPlayers.mockResolvedValue([]);
+    draftRepository.listAvailableAutoPickCandidates.mockResolvedValue([
+      player('statly-low', 'RUC'),
+      player('statly-high', 'RUC'),
+    ]);
+
+    const service = new DraftApplicationService({ projectDraftInTx: vi.fn() } as never);
+    await service.autoPick({ draftId: 'draft-1', actorUserId: 'statly-dev-tester' });
+
+    expect(pickedPlayerId()).toBe('statly-high');
+  });
 });

@@ -1,12 +1,13 @@
 'use client';
 
 import { ChevronRight } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
-import { copyText } from '@/lib/copyText';
+import { INVITE_ACCESS_SUMMARY } from '@/lib/leagues/inviteAccess';
 import { MIN_LEAGUE_TEAMS } from '@/lib/leagues/leagueCapacity';
 import { CategoryBoxScore, MatchupScoreLine } from '@/components/scores/MatchupScore';
 import { buttonStyles } from '@/components/ui/controlStyles';
+import { ShareButton } from '@/components/ui/ShareButton';
 import type { League, LeagueMember } from '@/types/leagues';
 import { getTeamInitials, getTeamLogoImageStyle } from '../leagueTabPanelUtils';
 import {
@@ -96,36 +97,10 @@ export function SetupChecklist({
   noFixturesYet: boolean;
   onNavigate: (target: OverviewTarget) => void;
 }) {
-  const [copied, setCopied] = useState(false);
-  // Set when neither the Clipboard API nor the legacy copy worked: the link is shown to copy by hand.
-  const [manualCopyUrl, setManualCopyUrl] = useState<string | null>(null);
-  const manualCopyRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (!manualCopyUrl) return;
-    manualCopyRef.current?.focus();
-    manualCopyRef.current?.select();
-  }, [manualCopyUrl]);
-  // Read in the browser only: this panel is server-rendered too.
-  const [canShare, setCanShare] = useState(false);
-  useEffect(() => setCanShare(typeof navigator.share === 'function'), []);
-  const inviteUrl = () =>
-    `${window.location.origin}/leagues/join?code=${encodeURIComponent(league.code)}`;
   const scheduledFor = draftNeedsDate(league, draftBlockers)
     ? null
     : formatLeagueDateTime(league.draftDate, league.timeZone);
   const needsTeams = draftBlockers.some((b) => b.code === 'insufficient_members');
-
-  async function copyInviteLink() {
-    const url = inviteUrl();
-    const ok = await copyText(url);
-    setCopied(ok);
-    setManualCopyUrl(ok ? null : url);
-  }
-
-  function shareInvite() {
-    // A dismissed share sheet rejects; there is nothing to recover.
-    navigator.share({ title: `Join ${league.name} on Statly`, url: inviteUrl() }).catch(() => {});
-  }
 
   const buttonClass = buttonStyles({ className: 'shrink-0' });
   const rowClass = 'flex flex-wrap items-center justify-between gap-3 px-4 py-3';
@@ -151,33 +126,15 @@ export function SetupChecklist({
               {memberCount} of {league.maxTeams} teams · code{' '}
               <code className="font-sans font-semibold text-foreground">{league.code}</code>
             </p>
+            <p className="text-muted-foreground">{INVITE_ACCESS_SUMMARY}</p>
           </div>
-          <div className="flex gap-2">
-            {canShare ? (
-              <button type="button" onClick={shareInvite} className={buttonClass}>
-                Share
-              </button>
-            ) : null}
-            <button type="button" onClick={() => void copyInviteLink()} className={buttonClass}>
-              {copied ? 'Copied' : 'Copy invite link'}
-            </button>
-          </div>
-          {manualCopyUrl ? (
-            <div className="w-full">
-              <label htmlFor="overview-invite-link" className="text-destructive-text">
-                Copy failed — select and copy the link
-              </label>
-              <input
-                id="overview-invite-link"
-                ref={manualCopyRef}
-                type="text"
-                readOnly
-                value={manualCopyUrl}
-                onFocus={(event) => event.currentTarget.select()}
-                className="mt-1 min-h-11 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
-              />
-            </div>
-          ) : null}
+          <ShareButton
+            title={`Join ${league.name} on Statly`}
+            text={`Join ${league.name} on Statly with invite code ${league.code}.`}
+            url={`/leagues/join?code=${encodeURIComponent(league.code)}`}
+            label="Share invite"
+            variant="primary"
+          />
         </li>
         <li className={rowClass}>
           <div>
@@ -215,13 +172,6 @@ export function SetupChecklist({
           </li>
         ) : null}
       </ul>
-      <p role="status" className="sr-only">
-        {copied
-          ? 'Invite link copied'
-          : manualCopyUrl
-            ? 'Copy failed — select and copy the link'
-            : ''}
-      </p>
     </section>
   );
 }

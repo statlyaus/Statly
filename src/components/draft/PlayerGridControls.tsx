@@ -76,7 +76,8 @@ export function PlayerGridControls({
             <input
               ref={searchInputRef}
               id="player-search"
-              type="text"
+              type="search"
+              enterKeyHint="search"
               value={searchQuery}
               onChange={(event) => onSearchChange(event.target.value)}
               placeholder="Search players by name, position, or club..."

@@ -77,6 +77,7 @@ export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
             <input
               id="match-log-search"
               type="search"
+              enterKeyHint="search"
               placeholder="Search season, round, opponent, or ground"
               value={filters.searchTerm}
               onChange={(event) => handleFilterChange('searchTerm', event.target.value)}

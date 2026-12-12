@@ -21,6 +21,8 @@ const getPublicClubRoute = cache(resolvePublicClubRoute);
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const route = await getPublicClubRoute((await params).clubSlug);
+  if (route.kind === 'missing')
+    return { title: 'Page not found | Statly', robots: { index: false, follow: false } };
   if (route.kind !== 'club')
     return { title: 'AFL club trades | Statly', robots: { index: false, follow: false } };
   const club = route.model.chains.clubName;

@@ -254,7 +254,15 @@ One primitive per job, in `src/components/ui/`.
   picked (done 2026-11-20 on the public trade pages; the rest move screen by screen).
 - **Fields:** `fieldStyles`, white with a 2px ink edge on every ground (done 2026-11-20), label
   above, hint or error below with the error associated with the field. Errors keep what was typed.
-  `border-input` is the field edge only; any other edge uses `border-border`.
+  `border-input` is the field edge only; any other edge uses `border-border`. Entering data follows
+  Apple's [Entering data](https://developer.apple.com/design/human-interface-guidelines/entering-data)
+  guidance (owner, 2026-12-12). A field brings up the keyboard its data needs: a search box is
+  `type="search"` with `enterKeyHint="search"`, which also gives it the browser's clear button, and
+  a number field sets `inputMode="numeric"` (or `"decimal"` when it takes fractions). Codes, team and
+  league names and links turn off autofill and autocorrect. Known choices get a menu or chips, not a
+  text box. Pasting always works, and an invite link pasted into the code box fills in the code. The
+  button that submits stays unavailable until the required fields are filled.
+  `tests/unit/dataEntryKeyboards.test.ts` checks every search and number field.
 - **Menus, dialogs, sheets, toasts, tooltips:** hand-cut with the hard shadow, through
   `floatingStyles` (light: white with a 2.5px ink edge; ink: toasts and tooltips). Menu rows use
   `menuItemStyles`: the current row gets the sun highlighter swipe (`highlighter`), the pointer or
@@ -291,6 +299,13 @@ One primitive per job, in `src/components/ui/`.
   chart's guernsey bars are the one exception, under Club colours). Fantasy charts (standings
   race, category bars, trade centre) done 2026-11-20; the public value-line chart waits on the owner's
   call on trades with more than two clubs.
+- Drag and drop: a list people reorder uses `SortableList` with `MoveButtons`
+  (`src/components/ui/SortableList.tsx`), which follow Apple's drag-and-drop guidance. The grip is the
+  only drag handle. The lifted row is translucent and floats with the cut edge and hard shadow. A drop
+  where the row started saves nothing, and a drop during a save is refused while focus stays on the
+  grip. Each pick-up, move and drop is read out with the row's name and place. The up and down
+  buttons do the same job without dragging and keep focus on the moved row. In use since 2026-12-12
+  in the draft queue and the commissioner's draft order.
 
 ### Club colours
 

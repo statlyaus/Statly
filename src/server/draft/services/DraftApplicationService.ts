@@ -7,6 +7,8 @@ import { findLeagueFormatStartBlocker } from '@/server/leagues/leagueFormat';
 import { MIN_LEAGUE_TEAMS } from '@/server/leagues/leagueCapacity';
 import { lockLeagueRow } from '@/server/leagues/leagueRowLock';
 import { resolveDraftStartPickTotal } from './draftStartPickTotal';
+import { createAutoPickRosterFit } from '../domain/autoPickRosterFit';
+import { normalizeDraftPositionLimits } from '@/lib/draftSettings';
 import {
   buildAvailableDraftPlayer,
   calculateStatlyZScores,
@@ -185,7 +187,7 @@ function assertCanManageDraftCommand(
   }
 }
 
-async function selectHighestStatlyZAvailablePlayer(
+async function rankAvailablePlayersByStatlyZ(
   tx: TxClient,
   input: {
     excludedPlayerIds: string[];
@@ -193,13 +195,13 @@ async function selectHighestStatlyZAvailablePlayer(
     categoryDirections?: DraftSettingsSnapshot['categoryDirections'];
     statsLookup?: DraftPlayerStatsLookup;
   }
-): Promise<DraftPlayerSnapshot | null> {
+): Promise<DraftPlayerSnapshot[]> {
   const candidates = await draftRepository.listAvailableAutoPickCandidates(
     tx,
     input.excludedPlayerIds
   );
   if (candidates.length === 0) {
-    return null;
+    return [];
   }
 
   const statsLookup = input.statsLookup ?? (await loadDraftPlayerStatsLookup({}, tx));
@@ -238,7 +240,7 @@ async function selectHighestStatlyZAvailablePlayer(
     if (positionCompare !== 0) return positionCompare;
 
     return a.name.localeCompare(b.name);
-  })[0];
+  });
 }
 
 function buildClockTransitionEvents(input: {
@@ -705,31 +707,39 @@ export class DraftApplicationService {
       );
       const excludedPlayerIds = draft.picks.map((pick) => pick.playerId);
 
-      const queueItem = await draftRepository.findQueuedPlayer(
-        tx,
-        draftId,
-        turn.participant.memberId,
-        excludedPlayerIds
+      // One rule for every league, as ESPN and Yahoo do it: the manager's queue in order, then the
+      // best-rated player, skipping anyone whose position the team can no longer fit. If nobody
+      // fits, the queue and then the best-rated player are taken anyway so the draft still ends.
+      const memberId = turn.participant.memberId;
+      const [queuedPlayers, draftedPositions] = await Promise.all([
+        draftRepository.listQueuedPlayers(tx, draftId, memberId, excludedPlayerIds),
+        draftRepository.listPlayerPositions(
+          tx,
+          draft.picks.filter((pick) => pick.memberId === memberId).map((pick) => pick.playerId)
+        ),
+      ]);
+      const fitsRoster = createAutoPickRosterFit(
+        normalizeDraftPositionLimits(draft.settings.positionLimits),
+        draftedPositions
       );
 
-      let selectedPlayer: DraftPlayerSnapshot | null = null;
-      let wasQueued = false;
-
-      if (queueItem) {
-        const queuedPlayer = await draftRepository.findPlayer(tx, queueItem.playerId);
-        if (queuedPlayer?.active) {
-          selectedPlayer = queuedPlayer;
-          wasQueued = true;
-        }
-      }
+      let selectedPlayer: DraftPlayerSnapshot | null =
+        queuedPlayers.find((player) => fitsRoster(player.position)) ?? null;
+      let wasQueued = selectedPlayer !== null;
 
       if (!selectedPlayer) {
-        selectedPlayer = await selectHighestStatlyZAvailablePlayer(tx, {
+        const ranked = await rankAvailablePlayersByStatlyZ(tx, {
           excludedPlayerIds,
           selectedCategories: draft.settings.selectedCategories,
           categoryDirections: draft.settings.categoryDirections,
           statsLookup: preloadedStatsLookup,
         });
+        selectedPlayer = ranked.find((player) => fitsRoster(player.position)) ?? null;
+        if (!selectedPlayer && queuedPlayers.length > 0) {
+          selectedPlayer = queuedPlayers[0];
+          wasQueued = true;
+        }
+        selectedPlayer ??= ranked[0] ?? null;
       }
 
       if (!selectedPlayer) {

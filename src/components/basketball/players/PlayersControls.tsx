@@ -106,6 +106,7 @@ export function PlayersControls({
           Filter by name or team
           <input
             type="search"
+            enterKeyHint="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Player or team, e.g. Jokic or DEN"

@@ -189,7 +189,8 @@ describe('public trade pages', () => {
 
   it('says what the list shows and which trade is open, for screen readers', async () => {
     listStoriesMock.mockResolvedValue(available(list));
-    const status = () => document.querySelector('[aria-live="polite"]');
+    // The list's own region comes last; the Share button's copy notice comes first.
+    const status = () => [...document.querySelectorAll('[aria-live="polite"]')].at(-1);
     const { unmount } = render(await listPage({ year: 'all' }));
     const [top] = tradeLinksOnPage();
     const open = list.stories.find(

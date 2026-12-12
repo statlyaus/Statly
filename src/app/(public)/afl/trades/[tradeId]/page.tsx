@@ -23,8 +23,10 @@ type Params = { params: Promise<{ tradeId: string }> };
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const tradeId = parseTradeRouteId((await params).tradeId);
   const read = tradeId === null ? null : await publicTradeStoryReads.loadStory(tradeId);
-  if (!read?.available || read.value === null)
+  if (read?.available === false)
     return { title: 'AFL trade | Statly', robots: { index: false, follow: false } };
+  if (read === null || read.value === null)
+    return { title: 'Page not found | Statly', robots: { index: false, follow: false } };
   const { story } = read.value;
   const path = tradeStoryHref(story.trade.id, 'public');
   return publicPageMetadata({

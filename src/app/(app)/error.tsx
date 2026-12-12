@@ -5,15 +5,15 @@ import { RouteErrorState } from '@/components/ui/RouteErrorState';
 // Renders inside the app shell, so navigation stays usable when one page fails.
 export default function AppRouteError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   return (
     <RouteErrorState
       error={error}
-      reset={reset}
+      retry={retry}
       boundary="app-route"
       homeHref="/dashboard"
       homeLabel="Go to dashboard"

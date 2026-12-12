@@ -166,6 +166,7 @@ export function ScoringSettingsPanel({
             {SLOT_LABELS[slot]}
             <input
               type="number"
+              inputMode="numeric"
               min={1}
               max={20}
               disabled={disabled || isLocked}

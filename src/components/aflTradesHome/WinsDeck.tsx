@@ -1,8 +1,15 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type KeyboardEvent,
+} from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Pause, Play } from 'lucide-react';
 
 import {
   CHART_HEIGHT,
@@ -13,6 +20,7 @@ import {
 } from './winsDeckDraw';
 import type { WinsDeckCard } from './winsDeckModel';
 import { cardFades, deckLayout, hoverTarget, springTo } from './winsDeckMotion';
+import { WinsDeckValues } from './WinsDeckValues';
 import { ClubBadge } from '@/components/aflTradeStory/ClubBadge';
 import { focusOutline } from '@/components/ui/controlStyles';
 
@@ -22,8 +30,9 @@ import { focusOutline } from '@/components/ui/controlStyles';
  * spring and settles on the chosen card when the pointer leaves. The pointer is hit-tested against
  * where the cards really are, with a sticky margin, so nearing the edge of the wide open card does not
  * tip the deck over. A card's chart and words fade in as it reaches full width. Until someone touches
- * it, the deck turns over every few seconds. Below 48rem the cards stack, all open, and nothing moves;
- * with reduced motion the deck snaps instead of gliding and never turns by itself.
+ * it or presses pause, the deck turns over every few seconds; once paused it stays paused until someone
+ * presses play. Below 48rem the cards stack, all open, and nothing moves; with reduced motion the deck
+ * snaps instead of gliding and never turns by itself, so it shows no pause button.
  */
 
 // The card fills its box, so its outline sits just inside the edge, as the trade ladder's rows do.
@@ -33,6 +42,18 @@ const insetOutline =
 const GAP = 12;
 const TURN_MS = 5200;
 const CLICK_LOCK_MS = 900;
+
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+
+const watchMotion = (onChange: () => void) => {
+  if (typeof window.matchMedia !== 'function') return () => {};
+  const query = window.matchMedia(REDUCED_MOTION);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+};
+
+const motionReduced = () =>
+  typeof window.matchMedia === 'function' && window.matchMedia(REDUCED_MOTION).matches;
 
 /** Size a chart's pixels to its CSS width, so its fine lines stay crisp; returns the scale. */
 function sharpen(chart: HTMLCanvasElement, cssWidth?: number): number {
@@ -47,9 +68,12 @@ function sharpen(chart: HTMLCanvasElement, cssWidth?: number): number {
 
 export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
   const [open, setOpen] = useState(0);
-  const [held, setHeld] = useState(false);
-  const live = useRef({ open: 0, held: false });
-  live.current = { open, held };
+  const [paused, setPaused] = useState(false);
+  const still = useSyncExternalStore(watchMotion, motionReduced, () => false);
+  // The counter is silent while the deck turns by itself and announces each change someone makes.
+  const turning = !paused && !still;
+  const live = useRef({ open: 0, paused: false });
+  live.current = { open, paused };
   const deck = useRef<HTMLOListElement>(null);
   const pointer = useRef({ x: 0, on: false });
   const lockUntil = useRef(0);
@@ -68,7 +92,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
       typeof IntersectionObserver !== 'function'
     )
       return;
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const still = window.matchMedia(REDUCED_MOTION);
     const wide = window.matchMedia('(min-width: 48rem)');
     const style = getComputedStyle(list);
     const paint: WinsDeckPaint = {
@@ -261,7 +285,8 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
     wide.addEventListener('change', drawStill);
     still.addEventListener('change', handleMotionChange);
     const turn = window.setInterval(() => {
-      if (!live.current.held && !still.matches && wide.matches) setOpen((value) => (value + 1) % n);
+      if (!live.current.paused && !still.matches && wide.matches)
+        setOpen((value) => (value + 1) % n);
     }, TURN_MS);
     return () => {
       wakeRef.current = () => {};
@@ -278,13 +303,13 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
     // briefly so moving the cursor toward "Open the trade" does not accidentally tip into a neighbor.
     pointer.current = { ...pointer.current, on: false };
     lockUntil.current = performance.now() + CLICK_LOCK_MS;
-    setHeld(true);
+    setPaused(true);
     setOpen((index + cards.length) % cards.length);
   };
 
   const scrubChart = (clientX: number) => {
     pointer.current = { x: clientX, on: true };
-    if (!held) setHeld(true);
+    if (!paused) setPaused(true);
     wakeRef.current();
   };
 
@@ -308,7 +333,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
           if (event.pointerType !== 'mouse') return;
           scrubChart(event.clientX);
         }}
-        onFocus={() => setHeld(true)}
+        onFocus={() => setPaused(true)}
         onPointerLeave={() => {
           pointer.current = { ...pointer.current, on: false };
           wakeRef.current();
@@ -393,7 +418,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
                 <span className="sr-only">
                   Net PAV{' '}
                   {card.points
-                    .map(({ reading, net }) => `${reading.toLowerCase()} ${net.toFixed(1)}`)
+                    .map(({ reading, value }) => `${reading.toLowerCase()} ${value}`)
                     .join(', ')}
                   .
                 </span>
@@ -419,6 +444,8 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
                     </div>
                   ))}
                 </dl>
+                {/* Stacked on a phone every card is open, so each carries its own values. */}
+                <WinsDeckValues card={card} className="md:hidden" />
                 <div className="mt-auto flex items-center justify-between gap-3">
                   <Link
                     href={card.href}
@@ -446,9 +473,23 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
         ))}
       </ol>
       <div className="mt-5 hidden items-center gap-4 md:flex">
+        {still ? null : (
+          <button
+            type="button"
+            aria-label={turning ? 'Pause the wins' : 'Play the wins'}
+            onClick={() => setPaused(turning)}
+            className={`inline-flex size-11 shrink-0 items-center justify-center rounded-cut border border-foreground hover:bg-foreground hover:text-background ${focusOutline}`}
+          >
+            {turning ? (
+              <Pause className="size-5" aria-hidden="true" />
+            ) : (
+              <Play className="size-5" aria-hidden="true" />
+            )}
+          </button>
+        )}
         <span
           className="min-w-16 font-display text-sm font-semibold tabular-nums"
-          aria-live={held ? 'polite' : 'off'}
+          aria-live={turning ? 'off' : 'polite'}
         >
           {String(open + 1).padStart(2, '0')} / {String(cards.length).padStart(2, '0')}
         </span>
@@ -491,6 +532,16 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
           <ArrowRight className="size-5" aria-hidden="true" />
         </button>
       </div>
+      {cards[open] ? (
+        <WinsDeckValues
+          card={cards[open]}
+          className="mt-2 hidden max-w-sm md:block"
+          // The table follows the open card, so opening it pauses the deck.
+          onToggle={(event) => {
+            if (event.currentTarget.open) setPaused(true);
+          }}
+        />
+      ) : null}
     </>
   );
 }

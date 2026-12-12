@@ -155,6 +155,7 @@ export function TradeBuilder({
               Find a player
               <input
                 type="search"
+                enterKeyHint="search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Name, NBA team or fantasy team"

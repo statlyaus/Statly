@@ -1,7 +1,7 @@
-import { render } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { marginText } from '@/components/aflTradeStory/marginMotion';
+import { leaderOf, marginText } from '@/components/aflTradeStory/marginMotion';
 import { TradeTree } from '@/components/aflTradeStory/TradeTree';
 import { tradeTree } from '@/components/aflTradeStory/tradeTreeModel';
 import { aflTradeStorySamples } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
@@ -51,5 +51,45 @@ describe('trade tree margin rail', () => {
         Node.DOCUMENT_POSITION_FOLLOWING
       );
     }
+  });
+
+  it.each(trades)('names the club ahead on the strip, as the rail does, for %s', (tradeId) => {
+    const story = aflTradeStorySamples.load(tradeId)!.story;
+    const margin = tradeTree(story).margin;
+    if (!margin) return;
+    const last = margin.points.at(-1)!;
+    const leader = leaderOf(last.value, margin.upper, margin.lower);
+    const { container, unmount } = render(<TradeTree story={story} />);
+    for (const strip of container.querySelectorAll('svg.tt-strip')) {
+      const who = strip.querySelector('.tt-strip-who');
+      expect(who, strip.getAttribute('class')!).not.toBeNull();
+      expect(who!.textContent).toBe(leader ?? '');
+    }
+    unmount();
+  });
+
+  it.each(trades)('reads the margin history to screen readers in %s', (tradeId) => {
+    const story = aflTradeStorySamples.load(tradeId)!.story;
+    const margin = tradeTree(story).margin;
+    const { unmount } = render(<TradeTree story={story} />);
+    const list = screen.queryByRole('list', { name: 'Who was ahead on the trade, over time' });
+    if (!margin) {
+      expect(list).toBeNull();
+      unmount();
+      return;
+    }
+    const items = within(list!)
+      .getAllByRole('listitem')
+      .map(({ textContent }) => textContent);
+    expect(items).toHaveLength(margin.points.length);
+    margin.points.forEach((point, at) => {
+      const leader = leaderOf(point.value, margin.upper, margin.lower);
+      expect(items[at]).toContain(point.label);
+      if (leader) {
+        expect(items[at]).toContain(`${leader} ahead by ${Math.abs(point.value).toFixed(1)} PAV`);
+      } else expect(items[at]).toMatch(/level/u);
+      if (point.pendingCount > 0) expect(items[at]).toMatch(/not in yet/u);
+    });
+    unmount();
   });
 });
