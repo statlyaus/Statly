@@ -29,6 +29,9 @@ const memberCommandMocks = vi.hoisted(() => ({
   transferLeagueOwnership: vi.fn(),
 }));
 
+const activityMocks = vi.hoisted(() => ({ announceMemberChange: vi.fn() }));
+vi.mock('@/server/leagues/memberActivity', () => activityMocks);
+
 const prismaMocks = vi.hoisted(() => ({
   leagueFindUnique: vi.fn(),
 }));
@@ -192,6 +195,45 @@ describe('league membership route Firestore architecture', () => {
     expect(firestoreMocks.collection).not.toHaveBeenCalled();
   });
 
+  it('tells the league when a manager joins by invite code', async () => {
+    const batch = { commit: vi.fn().mockResolvedValue(undefined), set: vi.fn(), update: vi.fn() };
+    authMocks.getAuthenticatedUserId.mockResolvedValue('joining-user');
+    memberCommandMocks.findPrismaLeagueIdByInviteCode.mockResolvedValue('league-1');
+    memberCommandMocks.joinLeague.mockResolvedValue({
+      ok: true,
+      data: {
+        member: {
+          id: 'member-new',
+          leagueId: 'league-1',
+          userId: 'joining-user',
+          role: 'member',
+          teamName: 'New Team',
+          joinedAt: '2026-12-13T01:00:00.000Z',
+          isActive: true,
+        },
+        memberCount: 3,
+        draftSlot: 3,
+        league: { id: 'league-1', name: 'AFL Keepers', inviteCode: 'JOIN1234', draftDate: null },
+      },
+    });
+    firestoreMocks.batch.mockReturnValue(batch);
+    firestoreMocks.collection.mockReturnValue({ doc: vi.fn(() => ({})) });
+
+    const { POST: joinLeague } = await import('../../src/app/api/leagues/join/route');
+    const response = await joinLeague(
+      jsonRequest('/api/leagues/join', { code: 'join1234', teamName: 'New Team' })
+    );
+
+    expect(response.status).toBe(201);
+    expect(activityMocks.announceMemberChange).toHaveBeenCalledWith({
+      leagueId: 'league-1',
+      memberId: 'member-new',
+      teamName: 'New Team',
+      change: 'joined',
+      at: new Date('2026-12-13T01:00:00.000Z'),
+    });
+  });
+
   it('updates a Prisma league member through the command, then projects it to Firestore', async () => {
     const batch = { commit: vi.fn().mockResolvedValue(undefined), set: vi.fn(), update: vi.fn() };
     authMocks.getAuthenticatedUserId.mockResolvedValue('owner-user');
@@ -284,7 +326,13 @@ describe('league membership route Firestore architecture', () => {
     authMocks.getAuthenticatedUserId.mockResolvedValue('owner-user');
     memberCommandMocks.removeLeagueMember.mockResolvedValue({
       ok: true,
-      data: { removedUserId: 'target-user', memberCount: 2 },
+      data: {
+        removedUserId: 'target-user',
+        memberCount: 2,
+        member: { id: 'member-target', teamName: 'Target Team' },
+        left: false,
+        leftAt: new Date('2026-12-13T01:00:00.000Z'),
+      },
     });
     firestoreMocks.batch.mockReturnValue(batch);
     firestoreMocks.collection.mockImplementation((collectionName: string) => {
@@ -338,6 +386,13 @@ describe('league membership route Firestore architecture', () => {
     expect(memberCommandMocks.removeLeagueMember.mock.invocationCallOrder[0]).toBeLessThan(
       batch.commit.mock.invocationCallOrder[0]
     );
+    expect(activityMocks.announceMemberChange).toHaveBeenCalledWith({
+      leagueId: 'league-1',
+      memberId: 'member-target',
+      teamName: 'Target Team',
+      change: 'removed',
+      at: new Date('2026-12-13T01:00:00.000Z'),
+    });
   });
 
   it('refuses removal after the draft starts without writing the Firestore projection', async () => {

@@ -219,7 +219,7 @@
 }
 .mh-lede {
   max-width: 32.64cqw;
-  font-size: max(15px, 1.32cqw);
+  font-size: max(0.9375rem, 1.32cqw);
   line-height: 1.5;
   color: var(--foreground);
 }
@@ -313,11 +313,11 @@
     padding: 1.5rem 0 1.5rem max(2.5rem, calc((100cqw - 1152px) / 2 + 2.5rem));
   }
   .mh-title {
-    font-size: clamp(40px, 14cqh, 76px);
+    font-size: clamp(2.5rem, 14cqh, 4.75rem);
   }
   .mh-lede {
     max-width: 38rem;
-    font-size: clamp(15px, 4.2cqh, 19px);
+    font-size: clamp(0.9375rem, 4.2cqh, 1.1875rem);
   }
 }
 
@@ -380,12 +380,12 @@
   padding: 1rem 1.5rem;
   background: #f1ead9; /* The ticket stub: the slip's one art colour. */
   border-bottom: 2px dashed color-mix(in srgb, var(--foreground) 25%, transparent);
-  font-size: 12px;
+  font-size: 0.75rem;
   letter-spacing: 0.2em;
   color: color-mix(in srgb, var(--foreground) 60%, transparent);
 }
 .mh-slip-no {
-  font-size: 36px;
+  font-size: 2.25rem;
   line-height: 1;
   letter-spacing: 0;
   color: var(--sc-red);
@@ -399,7 +399,7 @@
 }
 .mh-slip-kicker {
   grid-column: 1 / -1;
-  font-size: 14px;
+  font-size: 0.875rem;
   letter-spacing: 0.2em;
   color: var(--sc-red);
 }
@@ -415,13 +415,13 @@
 }
 .mh-slip-label {
   display: block;
-  font-size: 11px;
+  font-size: 0.6875rem;
   letter-spacing: 0.18em;
   /* The secondary text token: 7.4:1 on the slip's paper (ink at 55% was 4.1:1). */
   color: var(--sc-grey);
 }
 .mh-slip-entry {
-  font-size: clamp(28px, 2.4vw, 34px);
+  font-size: clamp(1.75rem, 2.4vw, 2.125rem);
   line-height: 1.05;
 }
 .mh-slip-ring {
@@ -461,20 +461,20 @@
   border: 3px double var(--sc-red);
   color: var(--sc-red);
   opacity: 0.85;
-  font-size: 22px;
+  font-size: 1.375rem;
   letter-spacing: 0.15em;
   transform: rotate(-12deg);
 }
 .mh-slip-value {
   display: block;
   margin-top: 0.5rem;
-  font-size: clamp(64px, 5.3vw, 76px);
+  font-size: clamp(4rem, 5.3vw, 4.75rem);
   line-height: 1;
   color: var(--sc-navy);
 }
 .mh-slip-note {
   display: block;
-  font-size: 24px;
+  font-size: 1.5rem;
   color: var(--sc-navy);
 }
 .mh-slip-cta {
@@ -486,7 +486,7 @@
   padding: 0 20px;
   background: var(--sc-ink);
   color: var(--brand-paper);
-  font-size: 15px;
+  font-size: 0.9375rem;
   letter-spacing: 0.12em;
 }
 .mh-slip:hover .mh-slip-cta {
@@ -505,7 +505,7 @@
     border-right: 2px dashed color-mix(in srgb, var(--foreground) 25%, transparent);
   }
   .mh-slip-no {
-    font-size: 48px;
+    font-size: 3rem;
   }
   .mh-slip-fields {
     padding: 2rem 2.25rem;

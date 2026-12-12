@@ -138,13 +138,18 @@ describe('league member commands', () => {
       targetUserId: bravoUserId,
     });
 
-    expect(result).toEqual({
-      ok: true,
-      data: { removedUserId: bravoUserId, memberCount: 3 },
-    });
-
     const removed = await prisma.leagueMember.findUniqueOrThrow({
       where: { id: memberIds[2] },
+    });
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        removedUserId: bravoUserId,
+        memberCount: 3,
+        member: { id: memberIds[2], teamName: removed.teamName },
+        left: false,
+        leftAt: removed.leftAt,
+      },
     });
     expect(removed).toMatchObject({ isActive: false, status: 'REMOVED', draftSlot: null });
     expect(removed.leftAt).toBeInstanceOf(Date);

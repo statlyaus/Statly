@@ -21,6 +21,14 @@ export interface WaiverClaimFormProps {
   onSubmitClaim?: (player: PlayerOption) => void;
 }
 
+/** What is wrong with a typed bid, or null when it can be submitted. */
+function bidError(draft: string, minimumBid: number): string | null {
+  if (draft.trim() === '') return `Enter a bid of at least ${minimumBid}.`;
+  if (Number(draft) < minimumBid) return `The lowest bid is ${minimumBid}.`;
+  if (!/^\d+$/.test(draft.trim())) return 'Bids are whole numbers.';
+  return null;
+}
+
 /** The selected row's bid, drop player, Submit and Cancel controls. */
 export function WaiverClaimForm({
   player,
@@ -36,23 +44,32 @@ export function WaiverClaimForm({
   onDropChange,
   onSubmitClaim,
 }: WaiverClaimFormProps): React.JSX.Element {
+  // The box keeps what was typed, so it can be cleared to type a new bid; only a valid bid goes up.
+  const [draft, setDraft] = React.useState(String(bidAmount));
+  const error = bidError(draft, minimumBid);
+  const bidId = `waiver-bid-${player.id}`;
+  const describedBy = error ? `${bidId}-error` : bidBlockedReason ? `${bidId}-blocked` : undefined;
+
   return (
     <div className="space-y-3">
       <div className="grid gap-2 sm:grid-cols-2">
         <div>
-          <label
-            htmlFor={`waiver-bid-${player.id}`}
-            className="text-xs font-medium text-muted-foreground"
-          >
+          <label htmlFor={bidId} className="text-xs font-medium text-muted-foreground">
             FAAB bid
           </label>
           <input
-            id={`waiver-bid-${player.id}`}
+            id={bidId}
             type="number"
             inputMode="numeric"
             min={minimumBid}
-            value={bidAmount}
-            onChange={(event) => onBidChange(Math.max(minimumBid, Number(event.target.value) || 0))}
+            value={draft}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              if (!bidError(event.target.value, minimumBid))
+                onBidChange(Number(event.target.value));
+            }}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={describedBy}
             className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
           />
         </div>
@@ -82,9 +99,7 @@ export function WaiverClaimForm({
         <button
           type="button"
           onClick={() => onSubmitClaim?.(player)}
-          disabled={
-            !onSubmitClaim || submitting || bidBlockedReason !== null || bidAmount < minimumBid
-          }
+          disabled={!onSubmitClaim || submitting || bidBlockedReason !== null || error !== null}
           aria-label={`Submit claim for ${player.name}`}
           className={cn(buttonStyles({ variant: 'primary', size: 'sm' }), 'min-h-11 px-3 text-xs')}
         >
@@ -100,7 +115,16 @@ export function WaiverClaimForm({
           Cancel
         </button>
       </div>
-      {bidBlockedReason && <p className="text-xs text-muted-foreground">{bidBlockedReason}</p>}
+      {error ? (
+        <p id={`${bidId}-error`} className="text-xs font-medium text-destructive-text">
+          {error}
+        </p>
+      ) : null}
+      {bidBlockedReason && (
+        <p id={`${bidId}-blocked`} className="text-xs text-muted-foreground">
+          {bidBlockedReason}
+        </p>
+      )}
       {submitError && (
         <p role="alert" className="text-xs text-destructive-text">
           {submitError}

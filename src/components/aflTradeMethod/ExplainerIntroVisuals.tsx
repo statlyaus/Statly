@@ -3,7 +3,7 @@ import { useId } from 'react';
 import { DAWSON_SEASONS, DAWSON_TRADE } from './dawsonExample';
 import { f2 } from './explainerFormat';
 
-export const label = 'font-display text-[12px] font-semibold text-muted-foreground';
+export const label = 'font-display text-[0.75rem] font-semibold text-muted-foreground';
 
 export const lastOf = <T,>(items: readonly [T, ...T[]] | readonly T[]): T => {
   const item = items.at(-1);
@@ -33,10 +33,10 @@ export function IntroWhat() {
   return (
     <div className="grid gap-5">
       <div className="ground-cobalt grid grid-cols-[auto_1fr] items-center gap-6 px-6 py-4">
-        <span className="font-display text-[56px] font-extrabold leading-none tracking-[-0.04em]">
+        <span className="font-display text-[3.5rem] font-extrabold leading-none tracking-[-0.04em]">
           PAV
         </span>
-        <dl className="grid text-[13px]">
+        <dl className="grid text-[0.8125rem]">
           {facts.map(([k, v]) => (
             <div
               key={k}
@@ -66,12 +66,12 @@ export function IntroWhat() {
               >
                 <Sketch kind={kind} />
                 <span
-                  className={`font-display font-bold leading-none ${first ? 'text-[30px] font-extrabold tracking-[-0.02em]' : 'text-[22px]'}`}
+                  className={`font-display font-bold leading-none ${first ? 'text-[1.875rem] font-extrabold tracking-[-0.02em]' : 'text-[1.375rem]'}`}
                 >
                   {year}
                 </span>
-                <span className="text-[14px] font-semibold leading-tight">{who}</span>
-                <span className="text-[12px] leading-snug text-muted-foreground">
+                <span className="text-[0.875rem] font-semibold leading-tight">{who}</span>
+                <span className="text-[0.75rem] leading-snug text-muted-foreground">
                   {sport ? `${sport} · ` : ''}
                   {note}
                 </span>
@@ -292,8 +292,8 @@ export function IntroWhy() {
     <div className="grid gap-3">
       {points.map(([head, body]) => (
         <div key={head} className="grid gap-1 border-2 border-foreground bg-card p-4">
-          <span className="font-display text-[18px] font-bold">{head}</span>
-          <span className="text-[15px] leading-relaxed">{body}</span>
+          <span className="font-display text-[1.125rem] font-bold">{head}</span>
+          <span className="text-[0.9375rem] leading-relaxed">{body}</span>
         </div>
       ))}
     </div>
@@ -311,8 +311,8 @@ export function ListPanel({
 }) {
   return (
     <div className={`${ground} grid content-start gap-3 p-5`}>
-      <span className="font-display text-[18px] font-bold">{head}</span>
-      <ul className="grid gap-2 text-[15px] leading-snug">
+      <span className="font-display text-[1.125rem] font-bold">{head}</span>
+      <ul className="grid gap-2 text-[0.9375rem] leading-snug">
         {items.map((t) => (
           <li key={t} className="border-t border-foreground/15 pt-2">
             {t}
@@ -339,24 +339,46 @@ export function IntroUse() {
 
 /* ---------- Meet Dawson ---------- */
 
-export function Bars({ bars }: { bars: readonly { key: string; value: number; label: string }[] }) {
+/** PAV bars with a title; screen readers hear a list, "2022: 20.94 PAV", in place of the drawing. */
+export function Bars({
+  title,
+  bars,
+}: {
+  title: string;
+  bars: readonly { key: string; value: number; label: string }[];
+}) {
   const max = Math.max(...bars.map((x) => x.value)) * 1.15;
+  const titleId = useId();
   // Each label sits above or below its bar, never on it, so it reads on the white panel.
   return (
-    <div className="flex h-52 items-stretch gap-3">
-      {bars.map((x) => (
-        <div key={x.key} className="flex flex-1 flex-col items-center justify-end gap-1">
-          <span className="text-[13px] font-semibold">{x.label}</span>
-          <span
-            className="w-full bg-primary"
-            style={{ height: `calc((100% - 3rem) * ${x.value / max})` }}
-          />
-          <em className="text-[12px] not-italic text-muted-foreground">{x.key}</em>
-        </div>
-      ))}
-    </div>
+    <figure aria-labelledby={titleId} className="grid gap-2">
+      <figcaption id={titleId} className={label}>
+        {title}
+      </figcaption>
+      <div className="flex h-52 items-stretch gap-3" aria-hidden="true">
+        {bars.map((x) => (
+          <div key={x.key} className="flex flex-1 flex-col items-center justify-end gap-1">
+            <span className="text-[0.8125rem] font-semibold">{x.label}</span>
+            <span
+              className="w-full bg-primary"
+              style={{ height: `calc((100% - 3rem) * ${x.value / max})` }}
+            />
+            <em className="text-[0.75rem] not-italic text-muted-foreground">{x.key}</em>
+          </div>
+        ))}
+      </div>
+      <ul className="sr-only">
+        {bars.map((x) => (
+          <li key={x.key}>
+            {x.key}: {x.label} PAV
+          </li>
+        ))}
+      </ul>
+    </figure>
   );
 }
+
+export const SEASON_BARS_TITLE = 'His PAV for Adelaide, each season';
 
 export const seasonBars = DAWSON_SEASONS.map((x) => ({
   key: String(x.season),
@@ -369,25 +391,22 @@ export function Meet() {
     <div className="grid gap-5">
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-2 border-foreground p-4">
         <div className="grid gap-1">
-          <span className="text-[13px] text-muted-foreground">From</span>
-          <span className="font-display text-[22px] font-bold">{DAWSON_TRADE.from}</span>
+          <span className="text-[0.8125rem] text-muted-foreground">From</span>
+          <span className="font-display text-[1.375rem] font-bold">{DAWSON_TRADE.from}</span>
         </div>
-        <span className="font-display text-[28px]" aria-hidden="true">
+        <span className="font-display text-[1.75rem]" aria-hidden="true">
           →
         </span>
         <div className="grid gap-1 text-right">
-          <span className="text-[13px] text-muted-foreground">To</span>
-          <span className="font-display text-[22px] font-bold">{DAWSON_TRADE.to}</span>
+          <span className="text-[0.8125rem] text-muted-foreground">To</span>
+          <span className="font-display text-[1.375rem] font-bold">{DAWSON_TRADE.to}</span>
         </div>
-        <p className="col-span-3 border-t border-muted pt-2 text-[14px]">
+        <p className="col-span-3 border-t border-muted pt-2 text-[0.875rem]">
           Jordan Dawson, {DAWSON_TRADE.tradeYear} trade period. Adelaide gave{' '}
           {DAWSON_TRADE.pickLabel}.
         </p>
       </div>
-      <div className="grid gap-2">
-        <span className={label}>His PAV for Adelaide, each season</span>
-        <Bars bars={seasonBars} />
-      </div>
+      <Bars title={SEASON_BARS_TITLE} bars={seasonBars} />
     </div>
   );
 }

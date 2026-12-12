@@ -33,7 +33,7 @@ export function ClubLogoRow({ clubs }: { clubs: readonly { clubId: string; name:
       >
         <h2
           id="club-logos"
-          className="m-0 font-display text-[13px] font-semibold uppercase leading-none tracking-[0.14em] text-muted-foreground"
+          className="m-0 font-display text-[0.8125rem] font-semibold uppercase leading-none tracking-[0.14em] text-muted-foreground"
         >
           Pick your club
         </h2>

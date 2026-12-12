@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { League } from '@/types/leagues';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { MAX_TEAM_SYMBOL_ZOOM, MIN_TEAM_SYMBOL_ZOOM } from '@/lib/teamSymbol';
@@ -18,9 +19,11 @@ export function TeamIdentitySection({ form, league }: { form: TeamSettingsForm; 
     setPendingTeamSymbolUploadDataUrl,
     teamSymbolMessage,
     isSavingTeamSymbol,
+    hasUnsavedTeamSymbol,
     saveTeamSymbol,
     handleTeamSymbolUpload,
   } = form;
+  const uploadHintId = useId();
 
   return (
     <section className="rounded-lg border border-border bg-card p-5">
@@ -63,16 +66,22 @@ export function TeamIdentitySection({ form, league }: { form: TeamSettingsForm; 
             </label>
 
             <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-              <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-                Upload team symbol
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={(event) => void handleTeamSymbolUpload(event.target.files?.[0])}
-                  className="block w-full text-sm text-muted-foreground file:mr-4 file:rounded-md file:border-0 file:bg-muted file:px-4 file:py-2 file:text-sm file:font-semibold file:text-foreground"
-                />
-              </label>
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-2">
+                <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
+                  Upload team symbol
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    aria-describedby={uploadHintId}
+                    onChange={(event) => void handleTeamSymbolUpload(event.target.files?.[0])}
+                    className="block w-full text-sm text-muted-foreground file:mr-4 file:rounded-md file:border-0 file:bg-muted file:px-4 file:py-2 file:text-sm file:font-semibold file:text-foreground"
+                  />
+                </label>
+                <span id={uploadHintId} className="text-xs font-normal text-muted-foreground">
+                  PNG, JPEG or WebP, up to 2 MB.
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => void saveTeamSymbol(teamSymbolUrl)}
@@ -89,6 +98,9 @@ export function TeamIdentitySection({ form, league }: { form: TeamSettingsForm; 
                 >
                   Clear
                 </button>
+                <p aria-live="polite" className="text-sm text-muted-foreground">
+                  {hasUnsavedTeamSymbol ? 'Unsaved changes' : ''}
+                </p>
               </div>
             </div>
           </div>

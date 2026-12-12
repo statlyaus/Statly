@@ -35,6 +35,7 @@ export function MatchLogFilters({ table }: { table: MatchLogTableState }) {
                   className="h-9 min-w-0 flex-1 rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:ring-2 focus:ring-ring"
                   value={filters.minStatlyValue}
                   onChange={(e) => handleFilterChange('minStatlyValue', e.target.value)}
+                  aria-label="Minimum Statly value"
                 />
                 <input
                   id="max-points-input"

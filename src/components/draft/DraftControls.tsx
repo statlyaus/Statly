@@ -152,7 +152,7 @@ const DraftControls = memo(function DraftControls({
               </div>
               <div className="min-w-0 space-y-1">
                 <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center rounded-cut border border-border bg-muted px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.24em] text-muted-foreground">
+                  <span className="inline-flex items-center rounded-cut border border-border bg-muted px-2.5 py-1 text-[0.6875rem] font-semibold uppercase tracking-[0.24em] text-muted-foreground">
                     League owner
                   </span>
                   <span

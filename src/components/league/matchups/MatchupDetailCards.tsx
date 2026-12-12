@@ -209,7 +209,7 @@ export function BoxScoreSlot({ slot }: { slot: string }) {
   const isInterchange = slot === 'INTERCHANGE';
   return (
     <span
-      className={`inline-flex h-6 w-11 items-center justify-center rounded-sm text-[11px] font-bold ${
+      className={`inline-flex h-6 w-11 items-center justify-center rounded-sm text-[0.6875rem] font-bold ${
         isInterchange
           ? 'border border-border text-foreground'
           : 'bg-brand-bar text-brand-bar-foreground'
@@ -246,7 +246,7 @@ export function PlayerCategoryCell({
       {rawValue !== undefined ? (
         // BR-40: the raw line stays visible; a zeroed value is struck through, a halved one is
         // shown as "of" its raw value.
-        <span className="block text-[11px] font-normal text-muted-foreground">
+        <span className="block text-[0.6875rem] font-normal text-muted-foreground">
           <span aria-hidden="true">
             {zeroed ? (
               <s>{formatCategoryValue(rawValue, category.category)}</s>

@@ -71,4 +71,33 @@ describe('GET /api/draft-trades/export', () => {
     expect(res.status).toBe(200);
     expect(body).toContain('trade-1,2025,1,"\'=HYPERLINK(""https://example.test"")",Carlton');
   });
+
+  it('names the file after the filters that shaped it', async () => {
+    listDraftTradesByYearMock.mockResolvedValue([]);
+
+    const req = new NextRequest(
+      'http://localhost/api/draft-trades/export?year=2025&club=carlton&type=future_pick&q=Pick%2010'
+    );
+    const res = await GET(req);
+
+    expect(res.headers.get('Content-Disposition')).toBe(
+      'attachment; filename="draft-trades-2025-carlton-future-pick-pick-10.csv"'
+    );
+  });
+
+  it('keeps the unfiltered file name and strips unsafe filter characters', async () => {
+    listDraftTradesByYearMock.mockResolvedValue([]);
+
+    const plain = await GET(new NextRequest('http://localhost/api/draft-trades/export?year=2025'));
+    const unsafe = await GET(
+      new NextRequest('http://localhost/api/draft-trades/export?year=2025&club=%22%3B%20x%3D%2F..')
+    );
+
+    expect(plain.headers.get('Content-Disposition')).toBe(
+      'attachment; filename="draft-trades-2025.csv"'
+    );
+    expect(unsafe.headers.get('Content-Disposition')).toBe(
+      'attachment; filename="draft-trades-2025-x.csv"'
+    );
+  });
 });

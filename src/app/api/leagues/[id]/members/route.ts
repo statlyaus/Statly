@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebaseAdmin';
 import { commonErrors } from '@/lib/apiResponse';
+import { announceMemberChange } from '@/server/leagues/memberActivity';
 import { withRequestTracing } from '@/lib/requestTracing';
 import { prisma } from '@/lib/prisma';
 import type { LeagueMember } from '@/types/leagues';
@@ -191,11 +192,19 @@ async function handleRemoveMember(
     await batch.commit();
   });
 
+  await announceMemberChange({
+    leagueId: input.leagueId,
+    memberId: result.data.member.id,
+    teamName: result.data.member.teamName,
+    change: result.data.left ? 'left' : 'removed',
+    at: result.data.leftAt,
+  });
+
   tracer.complete(200, { action: 'member-removed' });
   return NextResponse.json({
     success: true,
     message: 'Member removed successfully',
-    data: result.data,
+    data: { removedUserId: result.data.removedUserId, memberCount: result.data.memberCount },
   });
 }
 

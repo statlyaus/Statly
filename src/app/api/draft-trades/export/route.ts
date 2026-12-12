@@ -18,6 +18,20 @@ const querySchema = z.object({
   q: z.string().trim().min(1).max(120).optional(),
 });
 
+/** A file name that says which filters shaped the export, safe to put in a header. */
+function exportFilename(parts: ReadonlyArray<string | number | undefined>): string {
+  const slugs = parts
+    .map((part) =>
+      String(part ?? '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 40)
+    )
+    .filter(Boolean);
+  return `${slugs.join('-')}.csv`;
+}
+
 export async function GET(request: NextRequest) {
   const limited = await limitPublicTradeRequest(request);
   if (limited) return limited;
@@ -68,7 +82,8 @@ export async function GET(request: NextRequest) {
       ),
     ];
 
-    const filename = `draft-trades-${parsed.data.year}.csv`;
+    const { year, club, type, q } = parsed.data;
+    const filename = exportFilename(['draft-trades', year, club, type, q]);
     return new NextResponse(lines.join('\n'), {
       status: 200,
       headers: {

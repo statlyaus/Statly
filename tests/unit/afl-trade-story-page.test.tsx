@@ -3,6 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AflTradeStoryPage, headline } from '@/components/aflTradeStory/AflTradeStoryPage';
 import { BidMatchShareCard } from '@/components/aflTradeStory/BidMatchShareCard';
+import { pavBar } from '@/components/aflTradeStory/TradePlayerCards';
 import { TradeTree } from '@/components/aflTradeStory/TradeTree';
 import { aflTradeStorySamples } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
 import type { AflTradeAssetLedgerBidMatch } from '@/server/aflTradeIntelligence/valuation/assetLedgerContracts';
@@ -46,6 +47,20 @@ beforeAll(() => {
 
 afterEach(() => {
   window.history.replaceState(null, '', '/');
+});
+
+describe('player card bars: one scale from a zero line', () => {
+  it('runs right for positive PAV and left for negative, and draws nothing at zero', () => {
+    // All positive: zero is the left edge.
+    expect(pavBar(50, 0, 100)).toEqual({ left: 0, width: 50 });
+    expect(pavBar(0, 0, 100)).toBeNull();
+    // A negative value moves zero in from the left, and its bar runs back from there.
+    expect(pavBar(30, -20, 80)).toEqual({ left: 20, width: 30 });
+    expect(pavBar(-20, -20, 80)).toEqual({ left: 0, width: 20 });
+    expect(pavBar(-5, -20, 80)).toEqual({ left: 15, width: 5 });
+    // Nothing to scale against.
+    expect(pavBar(0, 0, 0)).toBeNull();
+  });
 });
 
 describe('private trade page: the Cameron trade (Geelong ⇄ GWS, 2020)', () => {
@@ -112,6 +127,27 @@ describe('private trade page: the Cameron trade (Geelong ⇄ GWS, 2020)', () => 
     const mcmahon = within(players).getByRole('heading', { name: /Liam McMahon/u }).parentElement!;
     expect(textOf(mcmahon)).toContain('0.0 PAV produced');
     expect(textOf(mcmahon)).toContain('Left Collingwood · value is final');
+  });
+
+  it('draws each card’s bar in its side’s colour, with no bar for nothing', () => {
+    renderPage(TRADE.cameron);
+    const players = section('Who they ended up with');
+    expect(textOf(players)).toContain(
+      'A filled dot means the player is still at the club, and an outlined dot means he has left.'
+    );
+    expect(textOf(players)).not.toMatch(/green/iu);
+    const fillOf = (name: RegExp) =>
+      within(players).getByRole('heading', { name }).parentElement!.querySelector('[data-pav-bar]');
+    // Two sides (style guide): Geelong is first by name, so cobalt; GWS ink.
+    expect(fillOf(/Jeremy Cameron/u)).toHaveClass('bg-primary');
+    const gws = within(players).getByRole('heading', {
+      name: 'What GWS ended up with',
+    }).nextElementSibling!;
+    const gwsFills = [...gws.querySelectorAll('[data-pav-bar]')];
+    expect(gwsFills.length).toBeGreaterThan(0);
+    for (const fill of gwsFills) expect(fill).toHaveClass('bg-foreground');
+    // Liam McMahon produced 0.0 PAV: an empty track, never a sliver.
+    expect(fillOf(/Liam McMahon/u)).toBeNull();
   });
 
   it('names the club a player came from when it is in none of the lineage’s trades', () => {
@@ -642,6 +678,35 @@ describe('bid match card: a 2026 Draftguru order bid (owner, 2026-11-24)', () =>
       'Dougie Cochrane has not played a season yet, so his value is projected from pick 1.'
     );
     expect(textOf(card)).not.toContain('price is not known');
+  });
+
+  it('keys the bar’s three parts: this pick, the other picks and the points short', () => {
+    const card = renderCard(portBid());
+    const key = card.querySelector('[data-bar-key]')!;
+    expect(key.textContent).toBe('This pickOther picksPoints short');
+    // Each part has its own fill, so the other picks and the shortfall never look alike.
+    const fills = [...key.querySelectorAll('i')].map((swatch) => swatch.className);
+    expect(fills[0]).toContain('bg-primary');
+    expect(fills[1]).toContain('bg-foreground');
+    expect(fills[2]).toContain('bg-muted');
+    const segments = [...card.querySelectorAll('[data-bid-bar] > span')];
+    expect(segments.map((segment) => segment.className)).toEqual([
+      expect.stringContaining('bg-foreground'),
+      expect.stringContaining('bg-primary'),
+    ]);
+    // With no shortfall there is no pale part, so the key leaves it out.
+    const paid = renderCard(
+      portBid({
+        pricing: {
+          status: 'shared',
+          ruleId: 'afl-bid-price-2026-ladder',
+          pricePoints: 2345,
+          leftover: null,
+          deficit: null,
+        },
+      })
+    );
+    expect(paid.querySelector('[data-bar-key]')!.textContent).toBe('This pickOther picks');
   });
 
   it('names the leftover pick and its player, and says the card’s pick is the one traded as another number', () => {

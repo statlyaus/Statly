@@ -106,7 +106,7 @@
 }
 .ttk-name {
   font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.2;
   white-space: nowrap;
@@ -115,7 +115,7 @@
   min-height: 3em;
   max-width: 44rem;
   margin: 0.25rem 0 0;
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.45;
   color: var(--muted-foreground);
 }
@@ -147,7 +147,7 @@
 }
 .tt-foot {
   margin: 1rem 0 0;
-  font-size: 12.5px;
+  font-size: 0.78125rem;
   line-height: 1.5;
   color: var(--muted-foreground);
 }
@@ -275,7 +275,7 @@ section.tt svg text {
   margin: 0.75rem 0 0 auto;
   padding: 0 16px;
   font:
-    600 14px var(--font-geist),
+    600 0.875rem var(--font-geist),
     ui-sans-serif,
     system-ui,
     sans-serif;

@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { adminDb } from '@/lib/firebaseAdmin';
 import { commonErrors } from '@/lib/apiResponse';
+import { announceMemberChange } from '@/server/leagues/memberActivity';
 import type { JoinLeagueRequest } from '@/types/leagues';
 import { queueLeagueMembershipSet } from '@/lib/leagueMembership';
 import {
@@ -37,6 +38,13 @@ async function joinPrismaLeague(
   }
 
   await projectJoinToFirestoreBestEffort(result.data);
+  await announceMemberChange({
+    leagueId: result.data.league.id,
+    memberId: result.data.member.id,
+    teamName: result.data.member.teamName,
+    change: 'joined',
+    at: new Date(result.data.member.joinedAt),
+  });
 
   return NextResponse.json(
     {
