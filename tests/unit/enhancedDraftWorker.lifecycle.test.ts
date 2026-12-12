@@ -1,22 +1,31 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { draftExpiryReconciler, draftQueue, redis, workerInstances, queueEventInstances } =
-  vi.hoisted(() => ({
-    draftExpiryReconciler: {
-      reconcileAllLiveDrafts: vi.fn(),
-    },
-    draftQueue: {
-      clean: vi.fn(),
-      remove: vi.fn(),
-      add: vi.fn(),
-    },
-    redis: {
-      set: vi.fn(),
-      eval: vi.fn(),
-    },
-    workerInstances: [] as Array<Record<string, ReturnType<typeof vi.fn>>>,
-    queueEventInstances: [] as Array<Record<string, ReturnType<typeof vi.fn>>>,
-  }));
+const {
+  draftExpiryReconciler,
+  draftStartReconciler,
+  draftQueue,
+  redis,
+  workerInstances,
+  queueEventInstances,
+} = vi.hoisted(() => ({
+  draftExpiryReconciler: {
+    reconcileAllLiveDrafts: vi.fn(),
+  },
+  draftStartReconciler: {
+    reconcileDueDrafts: vi.fn(),
+  },
+  draftQueue: {
+    clean: vi.fn(),
+    remove: vi.fn(),
+    add: vi.fn(),
+  },
+  redis: {
+    set: vi.fn(),
+    eval: vi.fn(),
+  },
+  workerInstances: [] as Array<Record<string, ReturnType<typeof vi.fn>>>,
+  queueEventInstances: [] as Array<Record<string, ReturnType<typeof vi.fn>>>,
+}));
 
 vi.mock('bullmq', () => ({
   Worker: class {
@@ -82,6 +91,9 @@ vi.mock('@/server/draft/services/DraftRealtimePublisher', () => ({
 vi.mock('@/server/draft/services/DraftExpiryReconciler', () => ({
   draftExpiryReconciler,
 }));
+vi.mock('@/server/draft/services/DraftStartReconciler', () => ({
+  draftStartReconciler,
+}));
 
 import { EnhancedDraftWorker } from '@/server/workers/enhancedDraftWorker';
 
@@ -97,6 +109,7 @@ describe('EnhancedDraftWorker reconciliation lifecycle', () => {
       repairedCount: 0,
       skippedCount: 0,
     });
+    draftStartReconciler.reconcileDueDrafts.mockResolvedValue({});
   });
 
   afterEach(() => {
@@ -119,6 +132,39 @@ describe('EnhancedDraftWorker reconciliation lifecycle', () => {
     expect(draftExpiryReconciler.reconcileAllLiveDrafts).toHaveBeenCalledTimes(2);
     expect(workerInstances.at(-1)?.close).toHaveBeenCalledOnce();
     expect(queueEventInstances.at(-1)?.close).toHaveBeenCalledOnce();
+  });
+
+  it('runs the scheduled-start pass before the timer pass, on startup and every tick, outside the lease', async () => {
+    // Another worker owns the timer lease: the start pass still runs.
+    redis.set.mockResolvedValue(null);
+    const worker = new EnhancedDraftWorker('worker-3');
+
+    await worker.start();
+    expect(draftStartReconciler.reconcileDueDrafts).toHaveBeenCalledTimes(1);
+    expect(draftStartReconciler.reconcileDueDrafts).toHaveBeenCalledWith({ horizonMs: 5_000 });
+
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(draftStartReconciler.reconcileDueDrafts).toHaveBeenCalledTimes(2);
+    expect(draftExpiryReconciler.reconcileAllLiveDrafts).not.toHaveBeenCalled();
+
+    redis.set.mockResolvedValue('OK');
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(draftStartReconciler.reconcileDueDrafts.mock.invocationCallOrder[2]).toBeLessThan(
+      draftExpiryReconciler.reconcileAllLiveDrafts.mock.invocationCallOrder[0]
+    );
+
+    await worker.shutdown();
+  });
+
+  it('keeps the timer pass running when the scheduled-start pass fails', async () => {
+    draftStartReconciler.reconcileDueDrafts.mockRejectedValue(new Error('database unavailable'));
+    const worker = new EnhancedDraftWorker('worker-4');
+
+    await worker.start();
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(draftExpiryReconciler.reconcileAllLiveDrafts).toHaveBeenCalledTimes(2);
+    await worker.shutdown();
   });
 
   it('reports a failed draft job to Sentry with the job, so its league is tagged', async () => {
