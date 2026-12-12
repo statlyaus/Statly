@@ -6,6 +6,7 @@ import { closeBloodsuckerWindowAfterDraft } from '@/server/leagues/bloodsuckerAu
 import { findLeagueFormatStartBlocker } from '@/server/leagues/leagueFormat';
 import { MIN_LEAGUE_TEAMS } from '@/server/leagues/leagueCapacity';
 import { lockLeagueRow } from '@/server/leagues/leagueRowLock';
+import { resolveDraftStartPickTotal } from './draftStartPickTotal';
 import {
   buildAvailableDraftPlayer,
   calculateStatlyZScores,
@@ -57,6 +58,10 @@ type LifecycleCommandData = {
 };
 
 type TxClient = PrismaNS.TransactionClient;
+
+const START_TRANSACTION_OPTIONS = {
+  isolationLevel: PrismaNS.TransactionIsolationLevel.ReadCommitted,
+};
 
 function buildPickDeadline(startedAt: Date, pickSeconds: number): Date {
   return new Date(startedAt.getTime() + pickSeconds * 1000);
@@ -229,7 +234,21 @@ export class DraftApplicationService {
   }): Promise<DraftCommandResult<LifecycleCommandData>> {
     const { draftId } = input;
 
+    // READ COMMITTED, with the League row locked before anything is read: joins, leaves and settings
+    // saves take the same lock but never write the Draft row, so a Serializable snapshot taken before
+    // the lock would still show the order and members from before them. Each read after the lock
+    // sees what they committed. transitionDraftClock fences status and version, so the transition
+    // does not need Serializable.
     const result = await draftRepository.transaction(async (tx) => {
+      const leagueId = await draftRepository.findDraftLeagueId(tx, draftId);
+      if (!leagueId) {
+        throw new Error('not_found:Draft not found');
+      }
+      // BR-02, BR-06: the format and Bloodsucker lock once the draft starts. The League row lock
+      // serialises this with a settings save, which takes the same lock and re-reads the draft
+      // before writing: whichever commits second sees the other.
+      await lockLeagueRow(tx, leagueId);
+
       const draft = await draftRepository.getDraftAggregate(tx, draftId);
       if (!draft) {
         throw new Error('not_found:Draft not found');
@@ -255,14 +274,13 @@ export class DraftApplicationService {
         );
       }
 
-      // BR-02, BR-06: the format and Bloodsucker lock once the draft starts, so check them here.
-      // The League row lock serialises this with a settings save, which takes the same lock and
-      // re-reads the draft before writing: whichever commits second sees the other.
-      await lockLeagueRow(tx, draft.leagueId);
       const formatBlocker = await findLeagueFormatStartBlocker(tx, draft.leagueId);
       if (formatBlocker) {
         throw new Error(`bad_request:${formatBlocker.message}`);
       }
+
+      // The stored total dates from when the draft room was made; teams have joined and left since.
+      const totalPicks = await resolveDraftStartPickTotal(tx, draft);
 
       const startedAt = new Date();
       const pickDeadlineAt = buildPickDeadline(startedAt, draft.settings.pickSeconds);
@@ -293,6 +311,7 @@ export class DraftApplicationService {
         expectedStatus: DraftStatus.SCHEDULED,
         expectedCurrentPick: draft.currentPick,
         status: DraftStatus.LIVE,
+        totalPicks,
         startedAt,
         completedAt: null,
         pickStartedAt: startedAt,
@@ -321,7 +340,7 @@ export class DraftApplicationService {
           schedulingVersion,
         },
       };
-    });
+    }, START_TRANSACTION_OPTIONS);
 
     return result;
   }

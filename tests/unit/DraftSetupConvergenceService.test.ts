@@ -199,7 +199,8 @@ describe('ensureLeagueDraftSetupConverged', () => {
       },
       draft: {
         create: vi.fn(),
-        update: vi.fn().mockResolvedValue({ ...staleDraft, totalPicks: 4 }),
+        update: vi.fn(),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       draftOrder: {
         create: vi.fn(),
@@ -238,12 +239,40 @@ describe('ensureLeagueDraftSetupConverged', () => {
       now: new Date('2026-05-02T00:05:00.000Z'),
     });
 
-    expect(tx.draft.update).toHaveBeenCalledWith({
-      where: { id: 'draft-1' },
+    // Fenced on SCHEDULED in the write itself: convergence holds no League lock, so the draft may
+    // have started since it was read.
+    expect(tx.draft.updateMany).toHaveBeenCalledWith({
+      where: { id: 'draft-1', status: DraftStatus.SCHEDULED },
       data: { totalPicks: 4 },
     });
+    expect(tx.draft.update).not.toHaveBeenCalled();
     expect(tx.draftOrder.deleteMany).not.toHaveBeenCalled();
     expect(readiness.totalPicks).toBe(4);
+  });
+
+  it('leaves the pick total of a live draft alone when settings or the player pool change', async () => {
+    const startAt = new Date('2026-05-02T00:00:00.000Z');
+    const league = buildLeagueWithDraft(startAt);
+    // A live draft at pick 30 of 34. The pool shrank to 10 players, which would cap the total at
+    // the 29 picks already made: currentPick would pass totalPicks and the draft would never end.
+    const liveDraft = {
+      ...league.drafts[0],
+      status: DraftStatus.LIVE,
+      currentPick: 30,
+      totalPicks: 34,
+      startedAt: startAt,
+    };
+    const { tx, client } = buildConvergenceMocks({ ...league, drafts: [liveDraft] });
+    tx.player.count.mockResolvedValue(10);
+
+    await ensureLeagueDraftSetupConverged({
+      prismaClient: client as never,
+      leagueId: 'league-1',
+      now: new Date('2026-05-02T00:05:00.000Z'),
+    });
+
+    expect(tx.draft.update).not.toHaveBeenCalled();
+    expect(tx.draft.updateMany).not.toHaveBeenCalled();
   });
 
   it('does not rewrite the draft order of a live draft when the member count drifts', async () => {
@@ -363,6 +392,7 @@ function buildConvergenceMocks(league: Record<string, unknown>) {
         .fn()
         .mockResolvedValue({ ...buildLeagueWithDraft(new Date()).drafts[0], id: 'draft-new' }),
       update: vi.fn().mockResolvedValue({}),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     draftOrder: {
       create: vi.fn().mockResolvedValue({}),

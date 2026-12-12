@@ -1,0 +1,297 @@
+import { useEffect, useRef, useState, useTransition } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+
+import { authenticatedFetch } from '@/lib/authenticatedFetch';
+import type {
+  LeagueTradeCentreSnapshot,
+  LeagueTradeDto,
+  TradeActionName,
+  TradeView,
+} from '@/server/leagues/trades/tradeContracts';
+
+import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
+
+import type { TradeComposerSubmission } from './TradeComposer';
+import { useTradeCentreLiveRefresh } from './useTradeCentreLiveRefresh';
+import { getTradeAcceptanceSummary } from './tradeRulePresentation';
+import { createIdempotencyKey, describeTradeOutcome } from './tradeCentreCommands';
+
+interface UseTradeCentreOptions {
+  leagueId: string;
+  currentUserId?: string;
+  snapshot: LeagueTradeCentreSnapshot | null;
+  requestedPlayerId?: string | null;
+  ownerMemberId?: string | null;
+}
+
+/**
+ * Trade centre state: offers or composer, the view tabs in the URL, and every trade command,
+ * each sent once with an idempotency key and announced by the status the server stored.
+ */
+export function useTradeCentre({
+  leagueId,
+  currentUserId,
+  snapshot,
+  requestedPlayerId,
+  ownerMemberId,
+}: UseTradeCentreOptions) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [isNavigating, startNavigation] = useTransition();
+  const [pendingTradeId, setPendingTradeId] = useState<string | null>(null);
+  const [isComposerSubmitting, setIsComposerSubmitting] = useState(false);
+  const [counterTrade, setCounterTrade] = useState<LeagueTradeDto | null>(null);
+  const [workspaceMode, setWorkspaceMode] = useState<'offers' | 'compose'>(() =>
+    requestedPlayerId || ownerMemberId ? 'compose' : 'offers'
+  );
+  const [composerFocusRequest, setComposerFocusRequest] = useState(0);
+  const [composerError, setComposerError] = useState<string | null>(null);
+  const [mutationError, setMutationError] = useState<string | null>(null);
+  const { confirm, requestText, dialog: confirmDialog } = useConfirmDialog();
+  const [announcement, setAnnouncement] = useState('');
+  const composerHeadingRef = useRef<HTMLHeadingElement>(null);
+  const offersHeadingRef = useRef<HTMLHeadingElement>(null);
+  const commandKeysRef = useRef(new Map<string, string>());
+  // The server renders the snapshot from Prisma, so a refresh is the catch-up: live on each trade
+  // event and reconnect, or by polling the viewer's trade revision when no Socket.IO room delivers.
+  useTradeCentreLiveRefresh({
+    leagueId,
+    currentUserId,
+    revision: snapshot?.revision ?? null,
+    onChange: () => router.refresh(),
+  });
+
+  useEffect(() => {
+    if (composerFocusRequest === 0) return;
+    if (workspaceMode === 'compose') composerHeadingRef.current?.focus();
+    else offersHeadingRef.current?.focus();
+  }, [composerFocusRequest, workspaceMode]);
+
+  function navigateToView(view: TradeView, cursor?: string): void {
+    const next = new URLSearchParams(searchParams?.toString());
+    next.set('tab', 'trades');
+    next.set('tradeView', view);
+    if (cursor) next.set('tradeCursor', cursor);
+    else next.delete('tradeCursor');
+    setComposerError(null);
+    setMutationError(null);
+    startNavigation(() => router.replace(`${pathname}?${next.toString()}`, { scroll: false }));
+  }
+
+  async function postCommand(
+    path: string,
+    body: Record<string, unknown>,
+    action: TradeActionName | 'propose',
+    setRequestError: (message: string | null) => void = setMutationError
+  ): Promise<boolean> {
+    setRequestError(null);
+    try {
+      const response = await authenticatedFetch(
+        path,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        },
+        currentUserId
+      );
+      const payload = (await response.json().catch(() => null)) as {
+        error?: string;
+        status?: string;
+      } | null;
+      if (!response.ok) {
+        throw new Error(payload?.error || `Trade request failed (${response.status}).`);
+      }
+      setAnnouncement(describeTradeOutcome(action, payload?.status));
+      router.refresh();
+      return true;
+    } catch (error) {
+      setRequestError(
+        error instanceof Error ? error.message : "That didn't go through. Try again."
+      );
+      return false;
+    }
+  }
+
+  async function submitComposer(submission: TradeComposerSubmission): Promise<boolean> {
+    setMutationError(null);
+    setIsComposerSubmitting(true);
+    try {
+      if (counterTrade) {
+        const commandSignature = JSON.stringify({
+          command: 'counter',
+          tradeId: counterTrade.id,
+          version: counterTrade.version,
+          submission,
+        });
+        const saved = await postCommand(
+          `/api/leagues/${encodeURIComponent(leagueId)}/trades/${encodeURIComponent(counterTrade.id)}/actions`,
+          {
+            action: 'counter',
+            expectedVersion: counterTrade.version,
+            sendingPlayerIds: submission.sendingPlayerIds,
+            receivingPlayerIds: submission.receivingPlayerIds,
+            message: submission.message,
+            idempotencyKey: getCommandKey(commandSignature, 'counter'),
+          },
+          'counter',
+          setComposerError
+        );
+        if (saved) {
+          commandKeysRef.current.delete(commandSignature);
+          setCounterTrade(null);
+          showOffers();
+        }
+        return saved;
+      }
+
+      const commandSignature = JSON.stringify({ command: 'proposal', submission });
+      const saved = await postCommand(
+        `/api/leagues/${encodeURIComponent(leagueId)}/trades`,
+        {
+          ...submission,
+          idempotencyKey: getCommandKey(commandSignature, 'proposal'),
+        },
+        'propose',
+        setComposerError
+      );
+      if (saved) {
+        commandKeysRef.current.delete(commandSignature);
+        showOffers();
+      }
+      return saved;
+    } finally {
+      setIsComposerSubmitting(false);
+    }
+  }
+
+  async function handleAction(
+    trade: LeagueTradeDto,
+    action: Exclude<TradeActionName, 'counter'>
+  ): Promise<void> {
+    if (action === 'accept' || action === 'approve') {
+      const confirmed = await confirm(
+        action === 'accept'
+          ? {
+              title: 'Accept this trade?',
+              description: snapshot ? getTradeAcceptanceSummary(snapshot.rules) : undefined,
+              confirmLabel: 'Accept trade',
+            }
+          : {
+              title: 'Approve this trade?',
+              description: 'The players swap straight away.',
+              confirmLabel: 'Approve trade',
+            }
+      );
+      if (!confirmed) return;
+    }
+
+    let reason: string | undefined;
+    if (action === 'reject') {
+      const response = await requestText({
+        title: 'Reject this trade?',
+        description: 'Both teams see your reason.',
+        inputLabel: 'Reason',
+        required: true,
+        confirmLabel: 'Reject trade',
+        tone: 'danger',
+      });
+      if (response === null) return;
+      reason = response.trim();
+      if (!reason) {
+        setMutationError('Add a reason to reject.');
+        return;
+      }
+    }
+
+    setComposerError(null);
+    setPendingTradeId(trade.id);
+    try {
+      const commandSignature = JSON.stringify({
+        command: action,
+        tradeId: trade.id,
+        version: trade.version,
+        reason: reason ?? null,
+      });
+      const saved = await postCommand(
+        `/api/leagues/${encodeURIComponent(leagueId)}/trades/${encodeURIComponent(trade.id)}/actions`,
+        {
+          action,
+          expectedVersion: trade.version,
+          idempotencyKey: getCommandKey(commandSignature, action),
+          ...(reason ? { reason } : {}),
+        },
+        action
+      );
+      if (saved) commandKeysRef.current.delete(commandSignature);
+    } finally {
+      setPendingTradeId(null);
+    }
+  }
+
+  function startCounter(trade: LeagueTradeDto): void {
+    setComposerError(null);
+    setMutationError(null);
+    setCounterTrade(trade);
+    setWorkspaceMode('compose');
+    requestWorkspaceHeadingFocus();
+  }
+
+  function cancelCounter(): void {
+    setComposerError(null);
+    setCounterTrade(null);
+    showOffers();
+  }
+
+  function openComposer(): void {
+    setComposerError(null);
+    setMutationError(null);
+    setCounterTrade(null);
+    setWorkspaceMode('compose');
+    requestWorkspaceHeadingFocus();
+  }
+
+  function showOffers(): void {
+    setComposerError(null);
+    setCounterTrade(null);
+    setWorkspaceMode('offers');
+    requestWorkspaceHeadingFocus();
+  }
+
+  function requestWorkspaceHeadingFocus(): void {
+    setComposerFocusRequest((request) => request + 1);
+  }
+
+  function getCommandKey(signature: string, command: string): string {
+    const existing = commandKeysRef.current.get(signature);
+    if (existing) return existing;
+    const created = createIdempotencyKey(command);
+    commandKeysRef.current.set(signature, created);
+    return created;
+  }
+
+  return {
+    router,
+    isNavigating,
+    pendingTradeId,
+    isComposerSubmitting,
+    counterTrade,
+    workspaceMode,
+    composerError,
+    mutationError,
+    confirmDialog,
+    announcement,
+    composerHeadingRef,
+    offersHeadingRef,
+    navigateToView,
+    submitComposer,
+    handleAction,
+    startCounter,
+    cancelCounter,
+    openComposer,
+    showOffers,
+  };
+}
+
+export type TradeCentreState = ReturnType<typeof useTradeCentre>;
