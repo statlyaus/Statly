@@ -111,7 +111,23 @@ The lobby-open and draft-start BullMQ jobs are keyed by draft id and carry it wi
 worker acts on that draft only after checking it still belongs to the league and is `SCHEDULED`.
 Rescheduling or cancelling replaces only that draft's jobs, never another draft's in the same league.
 A start job without a draft id (enqueued before this keying) is refused and logged rather than
-resolved to "the league's draft"; rescheduling the draft enqueues a keyed job.
+resolved to "the league's draft"; the worker start pass below still starts that draft at its saved start time.
+
+Scheduled starts do not depend on BullMQ keeping a job. Every league settings save, after draft
+setup convergence, queues the draft's start job for its start time when the draft is `SCHEDULED`
+and the time is in the future, or removes its jobs when the time was cleared; a queue failure is
+logged and never fails the save. On every reconciliation tick (30 seconds), each worker runs a
+start pass before the pick-timer pass and without the timer lease
+(`src/server/draft/services/DraftStartReconciler.ts`). It reads `SCHEDULED` drafts from Prisma,
+queues the start job for one due before the next tick, and starts one whose start time has passed,
+then arms its first pick timer. A refused start (for example too few teams) is logged once per
+start time. A draft may start late by itself only within 15 minutes of its start time; past that
+it waits for the commissioner to press Start or set a new time (owner decision, 2026-12-12). A
+start job re-reads `LeagueSettings.startAt` when it runs, and does nothing if the time was
+cleared, moved more than 5 seconds later, or is more than 15 minutes past. The lobby job queues
+the start job before publishing the opened lobby, so a failed publish cannot lose the start.
+Creating a draft never sets `startedAt`; only the start does.
+
 Draft structure (position limits and bench, draft type, pick order) can change only while the draft
 is `SCHEDULED`; the league settings API refuses a change after that with 409
 `DRAFT_STRUCTURE_LOCKED`. See [settings locks](../product/league-competition-rules.md#settings-locks).

@@ -107,4 +107,19 @@ describe('league draft create response', () => {
       data: expect.objectContaining({ remindersEnabled: stored }),
     });
   });
+
+  it.each([
+    ['without a start time', {}],
+    ['with a start time', { scheduledTime: '2027-03-01T19:30', timeZone: 'Australia/Melbourne' }],
+  ])('leaves a new draft unstarted %s, so members can still join', async (_label, extra) => {
+    arrangeLeague();
+    tx.draft.create.mockClear();
+
+    const response = await postDraft(extra);
+
+    expect(response.status).toBe(201);
+    const { data } = tx.draft.create.mock.calls[0][0];
+    expect(data.status).toBe('SCHEDULED');
+    expect(data.startedAt ?? null).toBeNull();
+  });
 });
