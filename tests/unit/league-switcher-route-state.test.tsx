@@ -83,7 +83,7 @@ describe('LeagueSwitcher route state', () => {
       'utf8'
     );
     const navigationSource = readFileSync(
-      join(process.cwd(), 'src/components/navigation/MainNavigation.tsx'),
+      join(process.cwd(), 'src/components/navigation/navigationConfig.tsx'),
       'utf8'
     );
 

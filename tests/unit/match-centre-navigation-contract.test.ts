@@ -9,7 +9,10 @@ function readRepoFile(path: string): string {
 
 describe('live scoring and AFL match route ownership', () => {
   it('keeps Live Scoring primary and leaves AFL matches separate from league matchups', () => {
-    const navigation = readRepoFile('src/components/navigation/MainNavigation.tsx');
+    const navigation =
+      readRepoFile('src/components/navigation/MainNavigation.tsx') +
+      '\n' +
+      readRepoFile('src/components/navigation/navigationConfig.tsx');
     const matchesPage = readRepoFile('src/app/(app)/matches/page.tsx');
     const liveScoringPage = readRepoFile('src/app/(app)/live-scoring/page.tsx');
 
