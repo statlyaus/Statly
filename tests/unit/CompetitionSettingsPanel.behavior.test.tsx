@@ -142,4 +142,43 @@ describe('CompetitionSettingsPanel fixture generation', () => {
     ).toBeInTheDocument();
     expect(await screen.findByText(/Fixture version 1 was published/)).toBeInTheDocument();
   });
+  it('shows every publish refusal detail and re-enables the buttons', async () => {
+    authenticatedFetchMock.mockImplementation((_url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        return Promise.resolve(
+          response(
+            {
+              success: false,
+              error: 'Not ready',
+              details: ['Need an even team count.', 'Set the finals size.'],
+            },
+            false
+          )
+        );
+      }
+      return Promise.resolve(response(competitionPayload('AUTOMATIC')));
+    });
+
+    render(<Harness leagueId="league-1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Publish competition' }));
+
+    expect(
+      await screen.findByText('Need an even team count. Set the finals size.')
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Publish competition' })).toBeEnabled();
+  });
+
+  it('falls back to the action message when a rules save fails without an error', async () => {
+    authenticatedFetchMock.mockImplementation((_url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') return Promise.resolve(response({ success: false }, false));
+      return Promise.resolve(response(competitionPayload('AUTOMATIC')));
+    });
+
+    render(<Harness leagueId="league-1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Save rules' }));
+
+    expect(await screen.findByText('Failed to save competition rules.')).toBeInTheDocument();
+  });
 });
