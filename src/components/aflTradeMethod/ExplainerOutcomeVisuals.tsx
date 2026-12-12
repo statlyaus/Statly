@@ -3,13 +3,20 @@ import { cn } from '@/lib/utils';
 
 import { DAWSON_TRADE, type Pool } from './dawsonExample';
 import { f0, f1, f2, pct, POOL_FILL, POOL_NAME, roundToTotal } from './explainerFormat';
-import { Bars, label, lastOf, ListPanel, seasonBars } from './ExplainerIntroVisuals';
+import {
+  Bars,
+  label,
+  lastOf,
+  ListPanel,
+  SEASON_BARS_TITLE,
+  seasonBars,
+} from './ExplainerIntroVisuals';
 
 export function Stint() {
   const produced = lastOf(DAWSON_TRADE.dawsonLine).produced;
   return (
     <div className="grid gap-6">
-      <Bars bars={seasonBars} />
+      <Bars title={SEASON_BARS_TITLE} bars={seasonBars} />
       <p className="text-[15px]">
         Five seasons at Adelaide: {seasonBars.map((x) => x.label).join(' + ')} ={' '}
         <strong className="font-display font-bold">{f2(produced)} PAV</strong> produced for the club
@@ -26,11 +33,12 @@ export function ValueLine() {
   const last = lastOf(line);
   const lastPick = lastOf(pick);
   const outcome = DAWSON_TRADE.pickOutcome;
+  const title = 'Dawson’s value line at Adelaide, end of each season';
   return (
     <div className="grid gap-4">
       <div className="grid gap-2">
-        <span className={label}>Dawson&apos;s value line at Adelaide, end of each season</span>
-        <div className="flex h-36 items-end gap-3 pt-5">
+        <span className={label}>{title}</span>
+        <div data-value-line-bars aria-hidden="true" className="flex h-36 items-end gap-3 pt-5">
           {line.map((x) => (
             <div
               key={x.season}
@@ -51,7 +59,7 @@ export function ValueLine() {
             </div>
           ))}
         </div>
-        <div className="flex gap-4 pt-5 text-[13px]">
+        <div className="flex gap-4 pt-5 text-[13px]" aria-hidden="true">
           <span className="inline-flex items-center gap-1.5">
             <i className="inline-block h-3 w-3 bg-primary" />
             Produced so far
@@ -61,6 +69,44 @@ export function ValueLine() {
             Expected still to come
           </span>
         </div>
+        <details>
+          <summary className="cursor-pointer text-[13px] text-muted-foreground">
+            Show the values
+          </summary>
+          <table className={cn(tableStyles.compactTable, 'mt-2 text-[13px]')}>
+            <caption className="sr-only">{title}</caption>
+            <thead>
+              <tr className={tableStyles.headRow}>
+                <th scope="col" className={tableStyles.compactTh}>
+                  Season
+                </th>
+                {['Produced', 'Expected', 'Total'].map((head) => (
+                  <th
+                    key={head}
+                    scope="col"
+                    className={cn(tableStyles.compactTh, tableStyles.number)}
+                  >
+                    {head}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {line.map((x) => (
+                <tr key={x.season} className={tableStyles.row}>
+                  <th scope="row" className={cn(tableStyles.compactTd, 'font-normal')}>
+                    {x.season}
+                  </th>
+                  {[x.produced, x.expected, x.value].map((v, i) => (
+                    <td key={i} className={cn(tableStyles.compactTd, tableStyles.number)}>
+                      {f1(v)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
       </div>
       <Ledger
         lines={[

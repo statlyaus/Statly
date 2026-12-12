@@ -339,24 +339,46 @@ export function IntroUse() {
 
 /* ---------- Meet Dawson ---------- */
 
-export function Bars({ bars }: { bars: readonly { key: string; value: number; label: string }[] }) {
+/** PAV bars with a title; screen readers hear a list, "2022: 20.94 PAV", in place of the drawing. */
+export function Bars({
+  title,
+  bars,
+}: {
+  title: string;
+  bars: readonly { key: string; value: number; label: string }[];
+}) {
   const max = Math.max(...bars.map((x) => x.value)) * 1.15;
+  const titleId = useId();
   // Each label sits above or below its bar, never on it, so it reads on the white panel.
   return (
-    <div className="flex h-52 items-stretch gap-3">
-      {bars.map((x) => (
-        <div key={x.key} className="flex flex-1 flex-col items-center justify-end gap-1">
-          <span className="text-[13px] font-semibold">{x.label}</span>
-          <span
-            className="w-full bg-primary"
-            style={{ height: `calc((100% - 3rem) * ${x.value / max})` }}
-          />
-          <em className="text-[12px] not-italic text-muted-foreground">{x.key}</em>
-        </div>
-      ))}
-    </div>
+    <figure aria-labelledby={titleId} className="grid gap-2">
+      <figcaption id={titleId} className={label}>
+        {title}
+      </figcaption>
+      <div className="flex h-52 items-stretch gap-3" aria-hidden="true">
+        {bars.map((x) => (
+          <div key={x.key} className="flex flex-1 flex-col items-center justify-end gap-1">
+            <span className="text-[13px] font-semibold">{x.label}</span>
+            <span
+              className="w-full bg-primary"
+              style={{ height: `calc((100% - 3rem) * ${x.value / max})` }}
+            />
+            <em className="text-[12px] not-italic text-muted-foreground">{x.key}</em>
+          </div>
+        ))}
+      </div>
+      <ul className="sr-only">
+        {bars.map((x) => (
+          <li key={x.key}>
+            {x.key}: {x.label} PAV
+          </li>
+        ))}
+      </ul>
+    </figure>
   );
 }
+
+export const SEASON_BARS_TITLE = 'His PAV for Adelaide, each season';
 
 export const seasonBars = DAWSON_SEASONS.map((x) => ({
   key: String(x.season),
@@ -384,10 +406,7 @@ export function Meet() {
           {DAWSON_TRADE.pickLabel}.
         </p>
       </div>
-      <div className="grid gap-2">
-        <span className={label}>His PAV for Adelaide, each season</span>
-        <Bars bars={seasonBars} />
-      </div>
+      <Bars title={SEASON_BARS_TITLE} bars={seasonBars} />
     </div>
   );
 }

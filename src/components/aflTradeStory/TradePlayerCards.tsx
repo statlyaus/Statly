@@ -14,6 +14,29 @@ import {
   valueText,
   type AflTradePageBidShare,
 } from './tradePageModel';
+import { SIDE_STROKES, sideStrokes } from './valueLineChart';
+
+/**
+ * A card's bar on the cards' shared scale, in per cent of the track: it starts at the zero line and
+ * runs right for positive PAV, left for negative. Zero PAV, or nothing to scale against, draws none.
+ */
+export function pavBar(
+  value: number,
+  low: number,
+  high: number
+): { left: number; width: number } | null {
+  const span = high - low;
+  if (span <= 0 || value === 0) return null;
+  const zero = (Math.abs(low) / span) * 100;
+  const width = (Math.abs(value) / span) * 100;
+  return { left: value > 0 ? zero : zero - width, width };
+}
+
+/** The cards' scale: from the lowest value (or zero) to the highest (or zero). */
+interface PavScale {
+  readonly low: number;
+  readonly high: number;
+}
 
 /** How the club got the player, in one sentence. */
 export function acquiredText(
@@ -45,12 +68,15 @@ export function acquiredText(
 function PlayerCard({
   player,
   tradeYears,
-  maxValue,
+  scale,
+  fill,
   shares,
 }: {
   player: AflTradeStoryPlayer;
   tradeYears: ReadonlyMap<string, number>;
-  maxValue: number;
+  scale: PavScale;
+  /** The bar's fill: the side's colour on a two-club trade. */
+  fill: string;
   shares: ReadonlyMap<string, AflTradePageBidShare>;
 }) {
   const value = knownPav(player.value);
@@ -59,6 +85,7 @@ function PlayerCard({
   const away = player.group === 'got_away';
   const share = bidShareOf(player, shares);
   const holder = outcome.kind === 'player' || outcome.kind === 'bid_share' ? outcome : null;
+  const bar = value === null ? null : pavBar(value, scale.low, scale.high);
   return (
     <li className={`border border-border p-4 ${away ? 'bg-muted' : 'bg-card'}`}>
       <h4 className="flex items-center gap-2 font-semibold">
@@ -103,14 +130,23 @@ function PlayerCard({
             : `${outcome.kind === 'bid_share' ? 'left' : 'Left'} ${holder.clubName} · value is final`}
         </p>
       ) : null}
-      <div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden bg-muted">
-        {value !== null && maxValue > 0 ? (
-          <span
-            className={`block h-full ${away ? 'bg-muted-foreground' : 'bg-primary'}`}
-            style={{ width: `${Math.max(1, (Math.max(0, value) / maxValue) * 100)}%` }}
-          />
-        ) : null}
-      </div>
+      {value === null ? null : (
+        <div aria-hidden="true" className="relative mt-2 h-1.5 bg-muted">
+          {bar ? (
+            <span
+              data-pav-bar
+              className={`absolute inset-y-0 ${fill}`}
+              style={{ left: `${bar.left}%`, width: `${bar.width}%` }}
+            />
+          ) : null}
+          {scale.low < 0 ? (
+            <span
+              className="absolute -inset-y-0.5 w-px bg-foreground"
+              style={{ left: `${(Math.abs(scale.low) / (scale.high - scale.low)) * 100}%` }}
+            />
+          ) : null}
+        </div>
+      )}
     </li>
   );
 }
@@ -124,7 +160,17 @@ export function TradePlayerCards({
   shares: ReadonlyMap<string, AflTradePageBidShare>;
 }) {
   const tradeYears = new Map(story.lineage.trades.map(({ tradeId, year }) => [tradeId, year]));
-  const maxValue = Math.max(0, ...story.players.map(({ value }) => knownPav(value) ?? 0));
+  const values = story.players.map(({ value }) => knownPav(value) ?? 0);
+  const scale = { low: Math.min(0, ...values), high: Math.max(0, ...values) };
+  // Two sides (style guide): cobalt for the club first by name, ink for the other. Players now at
+  // other clubs are on neither side.
+  const sides = sideStrokes(story.nets.tradeAlone);
+  const fillOf = ({ group, clubId }: AflTradeStoryPlayer) =>
+    group === 'got_away'
+      ? 'bg-muted-foreground'
+      : sides?.get(clubId) === SIDE_STROKES[1]
+        ? 'bg-foreground'
+        : 'bg-primary';
   const groups = [
     ...story.trade.clubs.map((club) => ({
       key: club.clubId,
@@ -148,7 +194,8 @@ export function TradePlayerCards({
         Who they ended up with
       </h2>
       <p className="mt-1 text-muted-foreground">
-        Each player, after every later trade. A green dot means the player is still at the club.
+        Each player, after every later trade. A filled dot means the player is still at the club,
+        and an outlined dot means he has left.
       </p>
       {groups.map((group) => (
         <div key={group.key}>
@@ -162,7 +209,8 @@ export function TradePlayerCards({
                 key={`${player.group}:${player.clubId}:${player.assetId}`}
                 player={player}
                 tradeYears={tradeYears}
-                maxValue={maxValue}
+                scale={scale}
+                fill={fillOf(player)}
                 shares={shares}
               />
             ))}

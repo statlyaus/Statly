@@ -202,6 +202,28 @@ function LeftoverNote({ bid }: { bid: AflTradePageBidShare['bid'] }) {
   );
 }
 
+/** The bar's key: one swatch per part the bar draws. The table under it holds the numbers. */
+function BarKey({ others, short }: { others: boolean; short: boolean }) {
+  const parts: [string, string][] = [
+    ['bg-primary', 'This pick'],
+    ...(others ? ([['bg-foreground', 'Other picks']] as [string, string][]) : []),
+    ...(short ? ([['border border-border bg-muted', 'Points short']] as [string, string][]) : []),
+  ];
+  return (
+    <p
+      data-bar-key
+      className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 ts-small text-muted-foreground"
+    >
+      {parts.map(([fill, name]) => (
+        <span key={name} className="inline-flex items-center gap-1.5">
+          <i className={`inline-block size-3 ${fill}`} />
+          {name}
+        </span>
+      ))}
+    </p>
+  );
+}
+
 /**
  * A pick spent matching a bid, shown as a swap: the pick bought a share of the nominee, in
  * proportion to the points it covered of the AFL price. The price, points and shares come from the
@@ -261,16 +283,19 @@ export function BidMatchShareCard({
       />
 
       {price !== null ? (
-        <div aria-hidden="true" className="mt-3 flex h-4 overflow-hidden bg-muted">
-          {match.spentPicks.map((pick, index) => (
-            <span
-              key={pick.nativePickId}
-              className={`h-full border-r-2 border-card ${
-                index === spentIndex ? 'bg-primary' : 'bg-border'
-              }`}
-              style={{ width: `${((pick.countedPoints ?? 0) / price) * 100}%` }}
-            />
-          ))}
+        <div aria-hidden="true" className="mt-3">
+          <div data-bid-bar className="flex h-4 overflow-hidden bg-muted">
+            {match.spentPicks.map((pick, index) => (
+              <span
+                key={pick.nativePickId}
+                className={`h-full border-r-2 border-card ${
+                  index === spentIndex ? 'bg-primary' : 'bg-foreground'
+                }`}
+                style={{ width: `${((pick.countedPoints ?? 0) / price) * 100}%` }}
+              />
+            ))}
+          </div>
+          <BarKey others={match.spentPicks.length > 1} short={short !== null} />
         </div>
       ) : null}
 
