@@ -25,8 +25,9 @@ outbox rows are kept: they also back unread counts, channel sequences and read p
 
 A private trade stage (`trade:proposed`, `trade:countered`, `trade:declined`, `trade:withdrawn`,
 `trade:expired`) reaches only the two teams in the trade, read from the thread in the database
-(`src/server/leagues/trades/tradeAudience.ts`). Acceptance into review, vetoes, rulings and completion
-stay league-wide (owner decision 2026-11-15).
+(`src/server/leagues/trades/tradeAudience.ts`). So does `trade:invalidated` for an offer that was
+never accepted, since the league never saw it. Acceptance into review, vetoes, rulings, completion and
+the invalidation of a trade already in review stay league-wide (owner decision 2026-11-15).
 
 The Trade Centre catches up like league chat (`useTradeCentreLiveRefresh`). While no live room is
 delivering (no Socket.IO process, a disconnected socket, or a join the server never answers), it
