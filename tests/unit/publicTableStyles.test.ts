@@ -42,7 +42,7 @@ const fantasyTables = [
   'src/components/matchLogs/MatchLogGrid.tsx',
   'src/components/ModularDashboard.tsx',
   'src/components/commissioner/CommissionerWorkspace.tsx',
-  'src/components/draft/PlayerGrid.tsx',
+  'src/components/draft/PlayerGridTable.tsx',
   'src/components/league/LeagueTeamsPanel.tsx',
   'src/components/league/matchups/LeagueMatchupsPanel.tsx',
   'src/components/league/overview/LeagueOverviewPanel.tsx',
