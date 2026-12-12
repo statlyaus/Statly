@@ -23,7 +23,8 @@ type ReadClockIdentity = {
 
 /**
  * Authenticated self-healing read boundary. Authorization always precedes the only operation that
- * may repair/schedule a LIVE clock, and returned LIVE data must match the accepted job revision.
+ * may repair/schedule a LIVE clock, and returned LIVE data must match the accepted job revision,
+ * except while Redis scheduling is deferred: then the persisted state is returned without a job.
  */
 export class DraftAuthorizedReadService {
   async authorizeMember(draftId: string, authenticatedUserId: string): Promise<void> {
@@ -42,7 +43,14 @@ export class DraftAuthorizedReadService {
     await this.authorizeMember(input.draftId, input.authenticatedUserId);
 
     for (let attempt = 1; attempt <= MAX_READY_READ_ATTEMPTS; attempt += 1) {
-      const ready = await draftClockCoordinator.ensureReady(input.draftId);
+      const ready = await draftClockCoordinator.ensureReady(input.draftId, {
+        tolerateSchedulingFailure: true,
+      });
+      if (ready.schedulingDeferred) {
+        // Redis could not take the expiry job. Serve the persisted state anyway: picks only need
+        // PostgreSQL, and the worker's reconciler re-arms the timer once Redis is back.
+        return input.load();
+      }
       const receipt: DraftClockScheduleReceipt | null = ready.receipt;
       const value = await input.load(receipt?.token.stateRevision);
 

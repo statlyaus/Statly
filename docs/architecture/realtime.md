@@ -238,6 +238,13 @@ repeat that reconciliation at startup and on a bounded interval under a distribu
 are harmless because execution revalidates persisted status, deadline, and revision. Cron and Firebase
 Functions may wake or enqueue work, but they do not decide which player is selected.
 
+Draft room reads tolerate a Redis outage. The draft and picks routes and both socket joins still
+converge the clock in Prisma, but if BullMQ cannot take the expiry job they return the persisted
+state instead of failing, so members can keep picking. After one failure, reads in that process skip
+Redis for 10 seconds rather than each waiting out the command timeout. Each deferred read increments
+`draft_clock_scheduling_deferred_total{reason}` with `scheduling_failed` or `cooldown`. The worker's
+reconciliation interval re-arms the pick timer once Redis is back.
+
 Production startup fails closed when required Redis connectivity is unavailable. Tests and production
 builds may use explicit repository-supported disabled modes; they must not silently carry into a real
 deployment.

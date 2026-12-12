@@ -109,6 +109,7 @@ export const METRICS = {
   leadershipAcquired: 'socketio_timer_leadership_acquired_total',
   leadershipLost: 'socketio_timer_leadership_lost_total',
   draftClockConvergence: 'draft_clock_convergence_total',
+  draftClockSchedulingDeferred: 'draft_clock_scheduling_deferred_total',
   draftOutboxFlushes: 'draft_outbox_flushes_total',
   draftOutboxEvents: 'draft_outbox_events_total',
   draftRealtimeStatePreparationRetries: 'draft_realtime_state_preparation_retries_total',
