@@ -94,10 +94,11 @@ export function DraftClubTradeHistory({
     return { min: Math.min(...years), max: Math.max(...years) };
   }, [refs]);
 
+  // No year means nothing to export: the route would answer with an error file.
   const exportHref =
     exportYear != null
       ? `/api/draft-trades/export?club=${encodeURIComponent(clubSlug)}&year=${encodeURIComponent(String(exportYear))}`
-      : `/api/draft-trades/export?club=${encodeURIComponent(clubSlug)}&year=`;
+      : null;
 
   return (
     <section className="space-y-6">
@@ -137,9 +138,11 @@ export function DraftClubTradeHistory({
             </nav>
           </div>
           <div className="flex flex-wrap items-center gap-2 lg:justify-end">
-            <a href={exportHref} className={buttonStyles({ variant: 'primary', size: 'sm' })}>
-              Export latest year
-            </a>
+            {exportHref && (
+              <a href={exportHref} className={buttonStyles({ variant: 'primary', size: 'sm' })}>
+                {`Export ${exportYear} CSV`}
+              </a>
+            )}
             <span className={`${draftHubSkyPillClass} tabular-nums`}>{refs.length} trades</span>
           </div>
         </div>
