@@ -1,0 +1,321 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { fetchApi } from '@/lib/api';
+import { MIN_LEAGUE_TEAMS } from '@/lib/leagues/leagueCapacity';
+import {
+  draftScheduleFromInstant,
+  type DraftScheduleValue,
+  resolveDraftSchedule,
+} from '@/lib/draftSchedule';
+import {
+  DEFAULT_DRAFT_AUTO_PICK_RULES,
+  DEFAULT_DRAFT_POSITION_LIMITS,
+  type DraftAutoPickRules,
+  getBenchSizeFromPositionLimits,
+  getRosterSizeFromPositionLimits,
+  normalizeDraftAutoPickRules,
+  normalizeDraftPickOrderMode,
+  normalizeDraftPositionLimits,
+  type PositionLimitKey,
+} from '@/lib/draftSettings';
+import type { League } from '@/types/leagues';
+import { getConnectivityErrorMessage, isConnectivityError } from '@/utils/errorHandling';
+import {
+  buildDraftCreatePayload,
+  buildDraftParticipants,
+  DRAFT_START_OFFSET_MS,
+  type DraftManagerProps,
+  type DraftResponseShape,
+  type DraftSettings,
+  type ExistingDraft,
+  getMinimumDraftStartDate,
+  getOrderedDraftMembers,
+  type LeagueDraftReadModel,
+  toDraftScheduleValue,
+  toExistingDraft,
+  toScheduledTime,
+} from '../draftManagerHelpers';
+
+function isDraftLinkedToLeague(league: League, createdDraft: DraftResponseShape): boolean {
+  return createdDraft.leagueId === league.id || createdDraft.league?.id === league.id;
+}
+
+import { useDraftOrder } from './useDraftOrder';
+
+/** Commissioner draft setup: readiness, settings, draft order and creating the league's draft. */
+export function useDraftManager({
+  league,
+  members,
+  currentUserId,
+  onDraftCreated,
+  onJoinDraftRoom,
+}: DraftManagerProps) {
+  const router = useRouter();
+  const [showDraftSettings, setShowDraftSettings] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [existingDraft, setExistingDraft] = useState<ExistingDraft | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const [draftSettings, setDraftSettings] = useState<DraftSettings>({
+    scheduledTime: '',
+    draftType: 'snake',
+    timePerPick: 120,
+    timeZone: 'Australia/Melbourne',
+    enableReminders: true,
+    pickOrder: normalizeDraftPickOrderMode(league.pickOrder),
+    positionLimits: { ...DEFAULT_DRAFT_POSITION_LIMITS },
+    autoPickRules: { ...DEFAULT_DRAFT_AUTO_PICK_RULES },
+  });
+
+  const { draftOrderMembers, draftOrderRandomized, randomizeDraftOrder, moveDraftOrderMember } =
+    useDraftOrder(members, (pickOrder) => setDraftSettings((prev) => ({ ...prev, pickOrder })));
+
+  const currentMember = members.find((member) => member.userId === currentUserId);
+  // Mirrors the server's rule (`membership.canManage`): the league owner or a co-commissioner. Every
+  // member carries a role, so a role name is not commissioner access. The server still decides.
+  const isCommissioner =
+    (Boolean(currentUserId) && currentUserId === league.ownerId) ||
+    currentMember?.isCoCommissioner === true;
+  const hasEnoughMembers = members.length >= MIN_LEAGUE_TEAMS;
+  const canCreateDraft = isCommissioner && hasEnoughMembers && !existingDraft;
+
+  const refreshDraftState = useCallback(async () => {
+    try {
+      const response = await fetchApi(`leagues/${league.id}/draft`);
+      const data = response.data as LeagueDraftReadModel | undefined;
+      if (response.success && data?.draft) {
+        setExistingDraft(toExistingDraft(data.draft));
+      } else if (response.success) {
+        setExistingDraft(null);
+      }
+    } catch (error) {
+      // Handle different types of errors
+      if (error instanceof Error) {
+        if (isConnectivityError(error)) {
+          console.warn('Development server not running or API unreachable');
+          setError(getConnectivityErrorMessage());
+        } else {
+          console.error('Error checking existing draft:', error);
+          setError(`Failed to check draft status: ${error.message}`);
+        }
+      } else {
+        console.error('Unknown error checking draft:', error);
+        setError('An unexpected error occurred while checking draft status');
+      }
+    }
+  }, [league.id]);
+
+  // Initialize schedule defaults on mount.
+  useEffect(() => {
+    setDraftSettings((prev) => {
+      let next = prev;
+
+      try {
+        const userTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        if (userTimeZone && userTimeZone !== next.timeZone) {
+          next = { ...next, timeZone: userTimeZone };
+        }
+      } catch {
+        // Ignore if not available
+      }
+
+      if (!next.scheduledTime) {
+        const defaultSchedule = draftScheduleFromInstant(
+          new Date(Date.now() + DRAFT_START_OFFSET_MS),
+          next.timeZone
+        );
+        next = {
+          ...next,
+          scheduledTime: toScheduledTime(defaultSchedule),
+        };
+      }
+
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    void refreshDraftState();
+  }, [refreshDraftState]);
+
+  const updatePositionLimit = (key: PositionLimitKey, value: string) => {
+    const parsed = Number.parseInt(value, 10);
+    setDraftSettings((prev) => ({
+      ...prev,
+      positionLimits: normalizeDraftPositionLimits({
+        ...prev.positionLimits,
+        [key]: Number.isFinite(parsed) ? parsed : DEFAULT_DRAFT_POSITION_LIMITS[key],
+      }),
+    }));
+  };
+
+  const updateAutoPickRules = (next: Partial<DraftAutoPickRules>) => {
+    setDraftSettings((prev) => ({
+      ...prev,
+      autoPickRules: normalizeDraftAutoPickRules({ ...prev.autoPickRules, ...next }),
+    }));
+  };
+
+  const updateDraftSchedule = (value: DraftScheduleValue) => {
+    setDraftSettings((prev) => ({
+      ...prev,
+      scheduledTime: toScheduledTime(value),
+      timeZone: value.timeZone,
+    }));
+  };
+
+  const createDraft = async () => {
+    if (!canCreateDraft) return;
+
+    setSavingDraft(true);
+    setError(null);
+
+    try {
+      const scheduleResolution = resolveDraftSchedule(
+        toDraftScheduleValue(draftSettings),
+        getMinimumDraftStartDate()
+      );
+      if (scheduleResolution.status !== 'valid') {
+        setError(
+          scheduleResolution.status === 'invalid'
+            ? scheduleResolution.error.message
+            : 'Choose a draft date and start time.'
+        );
+        return;
+      }
+
+      const orderedMembers = getOrderedDraftMembers({
+        members,
+        draftOrderMembers,
+        draftSettings,
+        draftOrderRandomized,
+      });
+      const participants = buildDraftParticipants({ orderedMembers, league });
+      const draftPayload = buildDraftCreatePayload({
+        league,
+        members,
+        draftSettings,
+        participants,
+      });
+
+      const response = await fetchApi('drafts', {
+        method: 'POST',
+        body: JSON.stringify(draftPayload),
+      });
+
+      if (response.success) {
+        const createdDraft = response.data as DraftResponseShape;
+
+        if (!isDraftLinkedToLeague(league, createdDraft)) {
+          throw new Error('Draft was created without the expected league link');
+        }
+
+        setExistingDraft(toExistingDraft(createdDraft));
+        await refreshDraftState();
+
+        setShowDraftSettings(false);
+
+        const draftId = createdDraft.id;
+        if (onDraftCreated) {
+          onDraftCreated(draftId);
+        } else {
+          // Navigate to draft room by default
+          router.push(`/drafts/${draftId}`);
+        }
+      } else {
+        throw new Error(response.error || 'Failed to create draft');
+      }
+    } catch (error) {
+      if (error instanceof Error) {
+        if (isConnectivityError(error)) {
+          setError(getConnectivityErrorMessage());
+        } else {
+          setError(error.message);
+        }
+      } else {
+        setError('Failed to create draft');
+      }
+      console.error('Draft creation error:', error);
+    } finally {
+      setSavingDraft(false);
+    }
+  };
+
+  const joinDraftRoom = () => {
+    if (existingDraft) {
+      if (onJoinDraftRoom) {
+        onJoinDraftRoom(existingDraft.id);
+      } else {
+        router.push(`/drafts/${existingDraft.id}`);
+      }
+    }
+  };
+
+  const draftSchedule = toDraftScheduleValue(draftSettings);
+  const rosterSize = getRosterSizeFromPositionLimits(draftSettings.positionLimits);
+  const benchSize = getBenchSizeFromPositionLimits(draftSettings.positionLimits);
+  const totalDraftPicks = members.length * rosterSize;
+  const readinessItems = [
+    {
+      label: 'League members',
+      detail: `${members.length}/${league.maxTeams} teams joined`,
+      complete: hasEnoughMembers,
+      incompleteLabel: 'Need at least 4 teams',
+    },
+    {
+      label: 'Commissioner access',
+      detail: isCommissioner
+        ? 'You can configure and launch the draft'
+        : 'Owner or co-commissioner only',
+      complete: isCommissioner,
+      incompleteLabel: 'Commissioner only',
+    },
+    {
+      label: 'Roster shape',
+      detail: `${rosterSize} roster spots per team, ${benchSize} bench`,
+      complete: true,
+      incompleteLabel: '',
+    },
+  ];
+
+  return {
+    league,
+    members,
+    currentUserId,
+    onDraftCreated,
+    onJoinDraftRoom,
+    showDraftSettings,
+    setShowDraftSettings,
+    savingDraft,
+    setSavingDraft,
+    existingDraft,
+    setExistingDraft,
+    error,
+    setError,
+    draftOrderRandomized,
+    draftSettings,
+    setDraftSettings,
+    currentMember,
+    isCommissioner,
+    hasEnoughMembers,
+    canCreateDraft,
+    draftOrderMembers,
+    refreshDraftState,
+    randomizeDraftOrder,
+    moveDraftOrderMember,
+    updatePositionLimit,
+    updateAutoPickRules,
+    updateDraftSchedule,
+    createDraft,
+    joinDraftRoom,
+    draftSchedule,
+    rosterSize,
+    benchSize,
+    totalDraftPicks,
+    readinessItems,
+  };
+}
+
+export type DraftManagerState = ReturnType<typeof useDraftManager>;
