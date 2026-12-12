@@ -11,7 +11,7 @@ import { join } from 'node:path';
 const RECIPES = 'src/components/ui/controlStyles.ts';
 // The development style guide lists every colour token by name and shows each as a swatch.
 const STYLE_GUIDE = 'src/app/dev/styleguide/page.tsx';
-const RESULT_BADGES = new Set([RECIPES, 'src/components/MatchLogTable.tsx']);
+const RESULT_BADGES = new Set([RECIPES, 'src/components/matchLogs/matchLogFormat.tsx']);
 const RESULT_TOKEN = /(?:--|-)result-(?:win|loss|draw)\b/;
 const RESULT_BADGE_TONE = /\btone:[^,}\n]*'(?:win|loss|draw)'/;
 

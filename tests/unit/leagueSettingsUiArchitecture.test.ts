@@ -56,10 +56,11 @@ describe('league settings UI architecture', () => {
       join(process.cwd(), 'src/components/league/settings/ScoringSettingsPanel.tsx'),
       'utf8'
     );
-    const competitionSettingsSource = readFileSync(
-      join(process.cwd(), 'src/components/league/settings/CompetitionSettingsPanel.tsx'),
-      'utf8'
-    );
+    const competitionSettingsSource = ['CompetitionSettingsPanel.tsx', 'CompetitionRulesForm.tsx']
+      .map((name) =>
+        readFileSync(join(process.cwd(), 'src/components/league/settings', name), 'utf8')
+      )
+      .join('\n');
 
     expect(utilsSource).toContain('REAL_DATA_NINE_CATEGORY_PRESET');
     expect(settingsSource).toContain('<ScoringSettingsPanel');
