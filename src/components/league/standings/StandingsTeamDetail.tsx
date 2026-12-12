@@ -1,0 +1,89 @@
+import Link from 'next/link';
+
+import { ResultChip } from '@/components/scores/MatchupScore';
+
+import {
+  describeResult,
+  matchCentreHref,
+  RESULT_TO_CHIP,
+  type StandingsData,
+  type StandingsTeam,
+} from './standingsFormat';
+
+/** A team's highest and lowest rank, roster link and round-by-round results. */
+export function StandingsTeamDetail({
+  team,
+  data,
+  leagueId,
+  teamsById,
+}: {
+  team: StandingsTeam;
+  data: StandingsData;
+  leagueId: string;
+  teamsById: ReadonlyMap<string, StandingsTeam>;
+}) {
+  const isYou = team.memberId === data.viewerMemberId;
+  return (
+    <div className="sticky left-0 w-[min(100%,calc(100vw-4rem))] px-4 py-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-xs text-muted-foreground">
+          {team.bestRank !== null
+            ? `Highest ${ordinal(team.bestRank)} · lowest ${ordinal(team.worstRank ?? team.bestRank)} this season`
+            : 'No completed rounds yet'}
+        </p>
+        <Link
+          href={`/leagues/${encodeURIComponent(leagueId)}/teams/${encodeURIComponent(team.memberId)}`}
+          className="text-xs font-semibold text-foreground underline underline-offset-4 hover:no-underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+        >
+          View {team.teamName} roster
+        </Link>
+      </div>
+      <ol className="mt-2 grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+        {team.results.map((result) => {
+          const opponent = result.opponentId ? teamsById.get(result.opponentId) : null;
+          const text = describeResult(result, opponent?.teamName ?? null);
+          const involvesYou =
+            isYou || (result.opponentId !== null && result.opponentId === data.viewerMemberId);
+          const body = (
+            <>
+              <span className="w-8 shrink-0 text-xs font-semibold text-muted-foreground">
+                R{result.round}
+              </span>
+              {result.result ? (
+                <ResultChip result={RESULT_TO_CHIP[result.result]} className="size-5 shrink-0" />
+              ) : (
+                <span className="size-5 shrink-0" />
+              )}
+              <span className="min-w-0 truncate text-sm text-foreground first-letter:uppercase">
+                {text}
+              </span>
+            </>
+          );
+          return (
+            <li key={`${result.round}-${result.phase}`}>
+              {involvesYou && result.status !== 'BYE' && result.status !== 'SCHEDULED' ? (
+                <Link
+                  href={matchCentreHref(leagueId, result.round)}
+                  className="flex min-h-9 items-center gap-2 rounded-md border border-border bg-card px-2 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+                >
+                  {body}
+                  <span className="sr-only">, open in Match Centre</span>
+                </Link>
+              ) : (
+                <span className="flex min-h-9 items-center gap-2 rounded-md border border-border bg-card px-2">
+                  {body}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+function ordinal(value: number): string {
+  const mod100 = value % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${value}th`;
+  return `${value}${['th', 'st', 'nd', 'rd'][value % 10] ?? 'th'}`;
+}

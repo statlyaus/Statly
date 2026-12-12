@@ -1,48 +1,15 @@
 'use client';
 
-import { ChevronDown, ChevronUp } from 'lucide-react';
-import Link from 'next/link';
 import { Fragment, useMemo, useState, type CSSProperties } from 'react';
 
-import { ResultChip, TeamMark } from '@/components/scores/MatchupScore';
-import { badgeStyles, resultFill, tableStyles } from '@/components/ui/controlStyles';
+import { badgeStyles, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
-import {
-  describeResult,
-  formatGamesBack,
-  formatPct,
-  formatRecord,
-  formatStreak,
-  matchCentreHref,
-  RESULT_TO_CHIP,
-  streakValue,
-  type StandingsData,
-  type StandingsTeam,
-} from './standingsFormat';
-import { FinalsChance, FormChips, Movement } from './StandingsBits';
-
-type SortKey = 'rank' | 'winPct' | 'gamesBack' | 'finals' | 'categoryWinPct' | 'streak';
-
-const SORTS: Record<
-  SortKey,
-  { label: string; value: (team: StandingsTeam) => number; highFirst: boolean }
-> = {
-  rank: { label: 'Ladder position', value: (team) => team.rank, highFirst: false },
-  winPct: { label: 'Win percentage', value: (team) => team.winPct ?? -1, highFirst: true },
-  gamesBack: { label: 'Games back', value: (team) => team.gamesBack, highFirst: false },
-  finals: {
-    label: 'Finals chance',
-    value: (team) => team.finals?.chance ?? -1,
-    highFirst: true,
-  },
-  categoryWinPct: {
-    label: 'Category win percentage',
-    value: (team) => team.categoryWinPct ?? -1,
-    highFirst: true,
-  },
-  streak: { label: 'Streak', value: (team) => streakValue(team.streak), highFirst: true },
-};
+import type { StandingsData } from './standingsFormat';
+import { SortHeader } from './StandingsLadderParts';
+import { StandingsLadderRow } from './StandingsLadderRow';
+import { StandingsTeamDetail } from './StandingsTeamDetail';
+import { SORTS, type SortKey } from './standingsLadderSort';
 
 // Minimum widths: rank 5.5rem and the stat columns (56rem with finals), plus the team column (at
 // least 9rem on phones, 13rem from sm). Narrower screens scroll with rank and team pinned.
@@ -153,154 +120,24 @@ export function StandingsLadder({
           </thead>
           <tbody>
             {rows.map((team) => {
-              const isYou = team.memberId === data.viewerMemberId;
               const isOpen = expanded === team.memberId;
-              const rowBg = isYou ? 'bg-accent' : 'bg-card';
-              const opponent = team.upcoming?.opponentId
-                ? teamsById.get(team.upcoming.opponentId)
-                : null;
-              const liveResult = team.results.find((result) => result.status === 'LIVE');
               return (
                 <Fragment key={team.memberId}>
-                  <tr
-                    aria-label={`${team.rank}. ${team.teamName}${isYou ? ' (your team)' : ''}`}
-                    className={cn(tableStyles.row, 'h-14', rowBg)}
-                  >
-                    <td className={cn(tableStyles.td, 'sticky left-0 z-10 py-0 pl-4 pr-2', rowBg)}>
-                      <span className="flex items-center gap-2">
-                        <span className="w-6 text-right font-sans text-lg font-bold tabular-nums text-foreground">
-                          {team.rank}
-                        </span>
-                        <Movement value={team.movement} />
-                      </span>
-                    </td>
-                    <td
-                      className={cn(
-                        tableStyles.td,
-                        'sticky left-[5.5rem] z-10 py-1.5 pl-0 pr-2 shadow-[1px_0_0_0_var(--border)]',
-                        rowBg
-                      )}
-                    >
-                      <button
-                        type="button"
-                        aria-expanded={isOpen}
-                        aria-controls={`standings-detail-${team.memberId}`}
-                        onClick={() => setExpanded(isOpen ? null : team.memberId)}
-                        className="flex w-full min-w-0 items-center gap-2.5 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
-                      >
-                        <TeamMark teamName={team.teamName} logoUrl={team.teamLogoUrl} size="sm" />
-                        <span className="min-w-0 flex-1">
-                          <span className="flex items-center gap-1.5">
-                            <span className="truncate font-semibold text-foreground">
-                              {team.teamName}
-                            </span>
-                            {isYou ? (
-                              <span className="shrink-0 rounded-sm bg-brand-bar px-1 text-[0.6875rem] font-bold leading-4 text-brand-bar-foreground">
-                                YOU
-                              </span>
-                            ) : null}
-                          </span>
-                        </span>
-                        {isOpen ? (
-                          <ChevronUp
-                            aria-hidden="true"
-                            className="hidden size-4 shrink-0 text-muted-foreground sm:block"
-                          />
-                        ) : (
-                          <ChevronDown
-                            aria-hidden="true"
-                            className="hidden size-4 shrink-0 text-muted-foreground sm:block"
-                          />
-                        )}
-                      </button>
-                    </td>
-                    <td
-                      className={cn(
-                        tableStyles.td,
-                        tableStyles.number,
-                        'px-2 py-0 font-semibold text-foreground'
-                      )}
-                    >
-                      {formatRecord(team.wins, team.losses, team.draws)}
-                    </td>
-                    <td
-                      className={cn(
-                        tableStyles.td,
-                        tableStyles.number,
-                        'px-2 py-0 text-foreground'
-                      )}
-                    >
-                      {formatPct(team.winPct)}
-                    </td>
-                    <td
-                      className={cn(
-                        tableStyles.td,
-                        tableStyles.number,
-                        'px-2 py-0 text-muted-foreground'
-                      )}
-                    >
-                      {formatGamesBack(team.gamesBack)}
-                    </td>
-                    {hasOdds ? (
-                      <td className={cn(tableStyles.td, tableStyles.number, 'px-2 py-0')}>
-                        <FinalsChance finals={team.finals} />
-                      </td>
-                    ) : null}
-                    <td className={cn(tableStyles.td, tableStyles.number, 'px-2 py-0')}>
-                      <CategoryBar team={team} />
-                    </td>
-                    <td
-                      className={cn(
-                        tableStyles.td,
-                        tableStyles.number,
-                        'px-2 py-0 font-semibold text-foreground'
-                      )}
-                    >
-                      {formatStreak(team.streak)}
-                    </td>
-                    <td className={cn(tableStyles.td, 'px-3 py-0')}>
-                      <FormChips form={team.form} />
-                    </td>
-                    <td className={cn(tableStyles.td, 'px-3 py-0')}>
-                      {team.upcoming ? (
-                        <span className="flex min-w-0 items-center gap-2">
-                          {opponent ? (
-                            <TeamMark
-                              teamName={opponent.teamName}
-                              logoUrl={opponent.teamLogoUrl}
-                              size="sm"
-                            />
-                          ) : null}
-                          <span className="min-w-0">
-                            <span className="block truncate text-foreground">
-                              {opponent ? `v ${opponent.teamName}` : 'Bye'}
-                            </span>
-                            {liveResult ? (
-                              <span className="block text-xs text-foreground">
-                                <span className="font-bold uppercase text-status-live">Live</span>{' '}
-                                <span className="tabular-nums">
-                                  {liveResult.categoriesFor}–{liveResult.categoriesAgainst}
-                                </span>
-                              </span>
-                            ) : (
-                              <span className="block text-xs text-muted-foreground">
-                                Round {team.upcoming.round}
-                              </span>
-                            )}
-                          </span>
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground">–</span>
-                      )}
-                    </td>
-                  </tr>
+                  <StandingsLadderRow
+                    team={team}
+                    data={data}
+                    teamsById={teamsById}
+                    hasOdds={hasOdds}
+                    isOpen={isOpen}
+                    onToggle={() => setExpanded(isOpen ? null : team.memberId)}
+                  />
                   {isOpen ? (
                     <tr
                       id={`standings-detail-${team.memberId}`}
                       className={cn(tableStyles.row, 'bg-muted')}
                     >
                       <td colSpan={columnCount} className="p-0">
-                        <TeamDetail
+                        <StandingsTeamDetail
                           team={team}
                           data={data}
                           leagueId={leagueId}
@@ -340,162 +177,4 @@ export function StandingsLadder({
       </p>
     </div>
   );
-}
-
-function SortHeader({
-  sort,
-  onSort,
-  sortKey,
-  children,
-  align = 'right',
-  className = '',
-}: {
-  sort: { key: SortKey; flipped: boolean };
-  onSort: (key: SortKey) => void;
-  sortKey: SortKey;
-  children: React.ReactNode;
-  align?: 'left' | 'right';
-  className?: string;
-}) {
-  const active = sort.key === sortKey;
-  const highFirst = SORTS[sortKey].highFirst !== sort.flipped;
-  const state = active ? (highFirst ? 'descending' : 'ascending') : 'none';
-  return (
-    <th
-      scope="col"
-      aria-sort={state}
-      className={cn(
-        tableStyles.th,
-        align === 'right' && tableStyles.number,
-        'px-0 py-2 align-middle',
-        className
-      )}
-    >
-      <button
-        type="button"
-        onClick={() => onSort(sortKey)}
-        className={`inline-flex min-h-8 w-full items-center gap-1 rounded-sm px-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar ${
-          align === 'right' ? 'justify-end' : 'justify-start'
-        } ${active ? 'text-foreground' : ''}`}
-      >
-        {children}
-        <span className="sr-only">, sort by {SORTS[sortKey].label.toLowerCase()}</span>
-        {active ? (
-          state === 'descending' ? (
-            <ChevronDown aria-hidden="true" className="size-3.5" />
-          ) : (
-            <ChevronUp aria-hidden="true" className="size-3.5" />
-          )
-        ) : null}
-      </button>
-    </th>
-  );
-}
-
-function CategoryBar({ team }: { team: StandingsTeam }) {
-  const total = team.categoryWins + team.categoryLosses + team.categoryDraws;
-  const segments = [
-    { key: 'win', count: team.categoryWins },
-    { key: 'draw', count: team.categoryDraws },
-    { key: 'loss', count: team.categoryLosses },
-  ] as const;
-  return (
-    <span className="flex flex-col items-end gap-1">
-      <span className="tabular-nums text-foreground">
-        {formatRecord(team.categoryWins, team.categoryLosses, team.categoryDraws)}
-        <span className="ml-1.5 text-xs text-muted-foreground">
-          {formatPct(team.categoryWinPct)}
-        </span>
-      </span>
-      {/* An ink container with 1px gaps, so the white loss segment and the stone draw both show. */}
-      {total > 0 ? (
-        <span aria-hidden="true" className="flex h-2 w-full max-w-28 gap-px bg-foreground p-px">
-          {segments.map(({ key, count }) =>
-            count > 0 ? (
-              <span key={key} className={`h-full ${resultFill[key]}`} style={{ flexGrow: count }} />
-            ) : null
-          )}
-        </span>
-      ) : (
-        <span aria-hidden="true" className="h-2 w-full max-w-28 bg-muted" />
-      )}
-    </span>
-  );
-}
-
-function TeamDetail({
-  team,
-  data,
-  leagueId,
-  teamsById,
-}: {
-  team: StandingsTeam;
-  data: StandingsData;
-  leagueId: string;
-  teamsById: ReadonlyMap<string, StandingsTeam>;
-}) {
-  const isYou = team.memberId === data.viewerMemberId;
-  return (
-    <div className="sticky left-0 w-[min(100%,calc(100vw-4rem))] px-4 py-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-xs text-muted-foreground">
-          {team.bestRank !== null
-            ? `Highest ${ordinal(team.bestRank)} · lowest ${ordinal(team.worstRank ?? team.bestRank)} this season`
-            : 'No completed rounds yet'}
-        </p>
-        <Link
-          href={`/leagues/${encodeURIComponent(leagueId)}/teams/${encodeURIComponent(team.memberId)}`}
-          className="text-xs font-semibold text-foreground underline underline-offset-4 hover:no-underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
-        >
-          View {team.teamName} roster
-        </Link>
-      </div>
-      <ol className="mt-2 grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
-        {team.results.map((result) => {
-          const opponent = result.opponentId ? teamsById.get(result.opponentId) : null;
-          const text = describeResult(result, opponent?.teamName ?? null);
-          const involvesYou =
-            isYou || (result.opponentId !== null && result.opponentId === data.viewerMemberId);
-          const body = (
-            <>
-              <span className="w-8 shrink-0 text-xs font-semibold text-muted-foreground">
-                R{result.round}
-              </span>
-              {result.result ? (
-                <ResultChip result={RESULT_TO_CHIP[result.result]} className="size-5 shrink-0" />
-              ) : (
-                <span className="size-5 shrink-0" />
-              )}
-              <span className="min-w-0 truncate text-sm text-foreground first-letter:uppercase">
-                {text}
-              </span>
-            </>
-          );
-          return (
-            <li key={`${result.round}-${result.phase}`}>
-              {involvesYou && result.status !== 'BYE' && result.status !== 'SCHEDULED' ? (
-                <Link
-                  href={matchCentreHref(leagueId, result.round)}
-                  className="flex min-h-9 items-center gap-2 rounded-md border border-border bg-card px-2 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
-                >
-                  {body}
-                  <span className="sr-only">, open in Match Centre</span>
-                </Link>
-              ) : (
-                <span className="flex min-h-9 items-center gap-2 rounded-md border border-border bg-card px-2">
-                  {body}
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-    </div>
-  );
-}
-
-function ordinal(value: number): string {
-  const mod100 = value % 100;
-  if (mod100 >= 11 && mod100 <= 13) return `${value}th`;
-  return `${value}${['th', 'st', 'nd', 'rd'][value % 10] ?? 'th'}`;
 }
