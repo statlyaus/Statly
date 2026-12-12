@@ -87,9 +87,16 @@ async function ensureDraftRoomExists(client: ConvergenceClient, leagueId: string
         existingDraft.orders.length === drafters.length &&
         drafters.every((member) => orderMemberIds.has(member.id));
       if (orderIsCurrent) {
-        if (existingDraft.totalPicks !== totalPicks) {
-          await tx.draft.update({
-            where: { id: existingDraft.id },
+        // Only a draft that has not started takes a new total; startDraft fixes it at the start. A
+        // started draft keeps its own, or a shrunken pool could drop it below the current pick and
+        // the draft would never complete. The status is fenced in the write, not just checked here,
+        // because convergence holds no League lock and the draft may have started since it was read.
+        if (
+          existingDraft.status === DraftStatus.SCHEDULED &&
+          existingDraft.totalPicks !== totalPicks
+        ) {
+          await tx.draft.updateMany({
+            where: { id: existingDraft.id, status: DraftStatus.SCHEDULED },
             data: { totalPicks },
           });
         }

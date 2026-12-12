@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const { draftRepository } = vi.hoisted(() => ({
   draftRepository: {
     transaction: vi.fn(),
+    findDraftLeagueId: vi.fn(),
     getDraftAggregate: vi.fn(),
     updateDraftLobbyState: vi.fn(),
     transitionDraftClock: vi.fn(),
@@ -70,10 +71,21 @@ function aggregate(overrides: Record<string, unknown> = {}) {
   };
 }
 
-// startDraft reads the league format inside the transaction; a standard league has no blocker.
+// startDraft reads the league format and members inside the transaction: a standard league whose
+// active members match the draft order, and a player pool to draft from.
 const tx = {
   $queryRaw: vi.fn().mockResolvedValue([]),
-  league: { findUnique: vi.fn().mockResolvedValue(null) },
+  player: { count: vi.fn().mockResolvedValue(500) },
+  league: {
+    findUnique: vi.fn().mockResolvedValue({
+      settings: { leagueFormat: 'STANDARD', bloodsuckerMemberId: null },
+      members: ['member-1', 'member-a', 'member-b', 'member-c'].map((id) => ({
+        id,
+        isActive: true,
+        status: 'ACTIVE',
+      })),
+    }),
+  },
 };
 
 describe('DraftApplicationService lifecycle clock outbox', () => {
@@ -82,6 +94,7 @@ describe('DraftApplicationService lifecycle clock outbox', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-06-07T00:00:30.000Z'));
     draftRepository.transaction.mockImplementation((work) => work(tx));
+    draftRepository.findDraftLeagueId.mockResolvedValue('league-1');
     draftRepository.updateDraftLobbyState.mockResolvedValue({ count: 1 });
     draftRepository.transitionDraftClock.mockImplementation(async (_tx, input) => ({
       count: 1,
