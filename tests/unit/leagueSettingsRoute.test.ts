@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   convergeDraftSetup: vi.fn(),
   countActions: vi.fn(),
   findDraft: vi.fn(),
+  scheduleDraftStart: vi.fn(),
+  cancelDraftStart: vi.fn(),
 }));
 
 vi.mock('@/lib/serverAuth', () => ({
@@ -37,6 +39,10 @@ vi.mock('@/lib/prisma', () => ({
   },
 }));
 vi.mock('@/lib/firebaseAdmin', () => ({ adminDb: {} }));
+vi.mock('@/server/queue/draftQueue', () => ({
+  scheduleDraftStart: mocks.scheduleDraftStart,
+  cancelDraftStart: mocks.cancelDraftStart,
+}));
 vi.mock('@/lib/leagueMembership', () => ({ listActiveLeagueMembers: vi.fn() }));
 
 import { PUT } from '@/app/api/leagues/[id]/settings/route';
@@ -426,3 +432,105 @@ function settingsRequest(body: unknown): NextRequest {
     headers: { 'content-type': 'application/json' },
   });
 }
+
+describe('league settings route draft start jobs', () => {
+  const futureStartAt = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
+
+  // A SCHEDULED draft as both the lock check and the post-save job sync read it.
+  function scheduledDraftRow(startAt: Date | null) {
+    return {
+      ...draftRow('SCHEDULED'),
+      id: 'draft-1',
+      leagueId: 'league-1',
+      league: { settings: { startAt, pickSeconds: 120 } },
+    };
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.authenticate.mockResolvedValue('owner-user');
+    mocks.getAccess.mockResolvedValue({ isMember: true, canManage: true });
+    mocks.findLeague.mockResolvedValue(league);
+    mocks.updateLeague.mockResolvedValue(league);
+    mocks.updateSettings.mockResolvedValue(league.settings);
+    runWriteTransaction();
+    mocks.countActions.mockResolvedValue(0);
+    mocks.scheduleDraftStart.mockResolvedValue(undefined);
+    mocks.cancelDraftStart.mockResolvedValue(undefined);
+  });
+
+  it('schedules the start job after convergence creates the draft', async () => {
+    const order: string[] = [];
+    mocks.convergeDraftSetup.mockImplementation(async () => {
+      order.push('converge');
+    });
+    mocks.scheduleDraftStart.mockImplementation(async () => {
+      order.push('schedule');
+    });
+    mocks.findDraft.mockResolvedValue(scheduledDraftRow(futureStartAt));
+
+    const response = await PUT(
+      settingsRequest({ draft: { draftDate: futureStartAt.toISOString() } }),
+      { params: Promise.resolve({ id: 'league-1' }) }
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.scheduleDraftStart).toHaveBeenCalledWith(
+      { draftId: 'draft-1', leagueId: 'league-1' },
+      futureStartAt,
+      120_000,
+      true
+    );
+    expect(order).toEqual(['converge', 'schedule']);
+    expect(mocks.cancelDraftStart).not.toHaveBeenCalled();
+  });
+
+  it('reschedules on a save that does not touch the start time', async () => {
+    mocks.findDraft.mockResolvedValue(scheduledDraftRow(futureStartAt));
+
+    const response = await PUT(settingsRequest({ trade: { tradeLimit: 5 } }), {
+      params: Promise.resolve({ id: 'league-1' }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(mocks.scheduleDraftStart).toHaveBeenCalledOnce();
+  });
+
+  it('cancels the start jobs when the start time is cleared', async () => {
+    mocks.findDraft.mockResolvedValue(scheduledDraftRow(null));
+
+    const response = await PUT(settingsRequest({ draft: { draftDate: null } }), {
+      params: Promise.resolve({ id: 'league-1' }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(mocks.cancelDraftStart).toHaveBeenCalledWith('draft-1');
+    expect(mocks.scheduleDraftStart).not.toHaveBeenCalled();
+  });
+
+  it('leaves the jobs of a draft that is no longer SCHEDULED alone', async () => {
+    mocks.findDraft.mockResolvedValue({
+      ...scheduledDraftRow(futureStartAt),
+      ...draftRow('LIVE'),
+    });
+
+    await PUT(settingsRequest({ trade: { tradeLimit: 5 } }), {
+      params: Promise.resolve({ id: 'league-1' }),
+    });
+
+    expect(mocks.scheduleDraftStart).not.toHaveBeenCalled();
+    expect(mocks.cancelDraftStart).not.toHaveBeenCalled();
+  });
+
+  it('saves the settings even when scheduling the start job fails', async () => {
+    mocks.findDraft.mockResolvedValue(scheduledDraftRow(futureStartAt));
+    mocks.scheduleDraftStart.mockRejectedValue(new Error('redis down'));
+
+    const response = await PUT(
+      settingsRequest({ draft: { draftDate: futureStartAt.toISOString() } }),
+      { params: Promise.resolve({ id: 'league-1' }) }
+    );
+
+    expect(response.status).toBe(200);
+  });
+});
