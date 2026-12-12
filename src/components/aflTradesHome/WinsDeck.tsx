@@ -69,7 +69,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
     )
       return;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const wide = window.matchMedia('(min-width: 64rem)');
+    const wide = window.matchMedia('(min-width: 48rem)');
     const style = getComputedStyle(list);
     const paint: WinsDeckPaint = {
       ground: style.getPropertyValue('--muted').trim() || 'Canvas',
@@ -303,7 +303,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
     <>
       <ol
         ref={deck}
-        className="mt-8 grid gap-3 md:grid-cols-2 lg:flex lg:h-[464px]"
+        className="mt-8 grid gap-3 md:flex md:h-[464px]"
         onPointerMove={(event) => {
           if (event.pointerType !== 'mouse') return;
           scrubChart(event.clientX);
@@ -322,7 +322,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
             style={
               { '--shown': index === 0 ? 1 : 0, '--hidden': index === 0 ? 0 : 1 } as CSSProperties
             }
-            className="group relative min-w-0 overflow-hidden border border-border/60 bg-card transition-colors hover:border-foreground/25 lg:flex-[1_1_0]"
+            className="group relative min-w-0 overflow-hidden border border-border/60 bg-card transition-colors hover:border-foreground/25 md:flex-[1_1_0]"
           >
             <button
               type="button"
@@ -330,33 +330,33 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
               aria-controls={`win-${card.tradeId}`}
               onClick={() => choose(index)}
               onKeyDown={handleArrowKey}
-              className={`absolute inset-0 z-[2] hidden w-full cursor-pointer text-left group-data-[shown=true]:z-0 lg:block ${insetOutline}`}
+              className={`absolute inset-0 z-[2] hidden w-full cursor-pointer text-left group-data-[shown=true]:z-0 md:block ${insetOutline}`}
             >
               <span
                 aria-hidden="true"
-                className="absolute inset-x-0 top-6 text-center font-display text-5xl font-light leading-none text-muted-foreground opacity-[var(--hidden)]"
+                className="absolute inset-x-0 top-6 text-center font-display text-3xl font-light leading-none text-muted-foreground opacity-[var(--hidden)] lg:text-5xl"
               >
                 {String(index + 1).padStart(2, '0')}.
               </span>
               {/* The button is named by what it shows: the club, the year and its result. */}
-              <span className="absolute inset-x-0 bottom-5 top-24 flex flex-col items-center justify-between gap-3 opacity-[var(--hidden)]">
+              <span className="absolute inset-x-0 bottom-5 top-20 flex flex-col items-center justify-between gap-3 opacity-[var(--hidden)] lg:top-24">
                 <span className="flex flex-col items-center gap-1.5">
                   <ClubBadge clubName={card.clubName} named />
                   <span className="font-display text-xs font-medium leading-none tabular-nums text-muted-foreground">
                     {card.year}
                   </span>
                 </span>
-                <span className="rotate-180 whitespace-nowrap font-display text-2xl font-semibold leading-none [writing-mode:vertical-rl]">
+                <span className="rotate-180 whitespace-nowrap font-display text-xl font-semibold leading-none [writing-mode:vertical-rl] lg:text-2xl">
                   {card.clubName}
                 </span>
-                <span className="font-display text-xl font-semibold tabular-nums text-primary">
+                <span className="font-display text-sm font-semibold tabular-nums text-primary lg:text-xl">
                   {card.net}
                 </span>
               </span>
             </button>
             <div
               id={`win-${card.tradeId}`}
-              className="relative z-[1] flex h-full flex-col lg:absolute lg:inset-y-0 lg:left-0 lg:w-full lg:min-w-[var(--panel,404px)] lg:translate-x-[calc((1_-_var(--shown))_*_-18px)] lg:opacity-[var(--shown)] lg:group-data-[shown=false]:pointer-events-none lg:group-data-[visible=false]:invisible"
+              className="relative z-[1] flex h-full flex-col md:absolute md:inset-y-0 md:left-0 md:w-full md:min-w-[var(--panel,404px)] md:translate-x-[calc((1_-_var(--shown))_*_-18px)] md:opacity-[var(--shown)] md:group-data-[shown=false]:pointer-events-none md:group-data-[visible=false]:invisible"
             >
               <canvas
                 aria-hidden="true"
@@ -373,7 +373,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
                 }}
                 className="block aspect-[404/200] w-full touch-pan-y bg-muted"
               />
-              <div className="flex flex-1 flex-col gap-2.5 px-5 pb-3 pt-4 xl:px-6">
+              <div className="flex flex-1 flex-col gap-2.5 px-4 pb-3 pt-4 lg:px-5 xl:px-6">
                 <span className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
                   <span className="min-w-0">{card.heading}</span>
                   <span
@@ -383,7 +383,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
                     {String(index + 1).padStart(2, '0')}.
                   </span>
                 </span>
-                <span className="flex items-baseline justify-between gap-2 font-display text-2xl font-semibold leading-none xl:gap-3 xl:text-3xl">
+                <span className="flex items-baseline justify-between gap-2 font-display text-xl font-semibold leading-none lg:text-2xl xl:gap-3 xl:text-3xl">
                   <span className="flex min-w-0 items-center gap-2">
                     <ClubBadge clubName={card.clubName} named />
                     <b className="truncate font-semibold">{card.clubName}</b>
@@ -445,7 +445,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
           </li>
         ))}
       </ol>
-      <div className="mt-5 hidden items-center gap-4 lg:flex">
+      <div className="mt-5 hidden items-center gap-4 md:flex">
         <span
           className="min-w-16 font-display text-sm font-semibold tabular-nums"
           aria-live={held ? 'polite' : 'off'}
