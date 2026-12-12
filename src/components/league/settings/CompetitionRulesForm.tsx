@@ -3,7 +3,12 @@
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { LeagueFixtureGenerationMode } from '@/types/leagues';
-import type { CompetitionRules, CompetitionSnapshot } from './competitionSettingsModel';
+import { MAX_AFL_SEASON_ROUND } from '@/server/leagues/competitionRules';
+import {
+  invalidExcludedRounds,
+  type CompetitionRules,
+  type CompetitionSnapshot,
+} from './competitionSettingsModel';
 import type { CompetitionSettingsState } from './useCompetitionSettings';
 
 /** Competition rules form with save and publish, read-only once published. */
@@ -29,6 +34,11 @@ export function CompetitionRulesForm({
     saveRules,
     publish,
   } = settings;
+  const badRounds = invalidExcludedRounds(excludedRounds);
+  const roundsError =
+    badRounds.length > 0
+      ? `${badRounds.map((entry) => `"${entry}"`).join(', ')} ${badRounds.length === 1 ? 'is not an AFL round' : 'are not AFL rounds'}. Use rounds 1 to ${MAX_AFL_SEASON_ROUND}, separated by commas.`
+      : null;
 
   return (
     <>
@@ -141,15 +151,25 @@ export function CompetitionRulesForm({
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-2 text-sm font-medium text-foreground md:col-span-2">
-          Excluded AFL rounds
-          <input
-            value={excludedRounds}
-            onChange={(event) => setExcludedRounds(event.target.value)}
-            placeholder="For example: 3, 13"
-            className="h-10 rounded-md border border-border bg-field px-3"
-          />
-        </label>
+        <div className="flex flex-col gap-2 md:col-span-2">
+          <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
+            Excluded AFL rounds
+            <input
+              value={excludedRounds}
+              onChange={(event) => setExcludedRounds(event.target.value)}
+              placeholder="For example: 3, 13"
+              autoComplete="off"
+              aria-invalid={roundsError ? true : undefined}
+              aria-describedby={roundsError ? 'excluded-rounds-error' : undefined}
+              className="h-10 rounded-md border border-border bg-field px-3 aria-[invalid=true]:border-destructive"
+            />
+          </label>
+          {roundsError ? (
+            <span id="excluded-rounds-error" className="text-sm font-medium text-destructive-text">
+              {roundsError}
+            </span>
+          ) : null}
+        </div>
       </fieldset>
 
       <div className="mt-5 flex flex-wrap gap-3">
@@ -157,7 +177,7 @@ export function CompetitionRulesForm({
           <button
             type="button"
             onClick={() => void saveRules()}
-            disabled={isSaving}
+            disabled={isSaving || Boolean(roundsError)}
             className={buttonStyles()}
           >
             Save rules
@@ -167,7 +187,7 @@ export function CompetitionRulesForm({
           <button
             type="button"
             onClick={() => void publish()}
-            disabled={isSaving}
+            disabled={isSaving || Boolean(roundsError)}
             className={buttonStyles({ variant: 'primary' })}
           >
             Publish competition
