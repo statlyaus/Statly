@@ -13,6 +13,7 @@ vi.mock('@/lib/logger', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
+import { LeagueBusyError } from '@/server/leagues/leagueRowLock';
 import { invalidatePendingTradesForPlayers } from '@/server/leagues/rosterSwap';
 import { processDueLeagueTrades } from '@/server/leagues/trades/tradeService';
 
@@ -41,6 +42,52 @@ describe('processDueLeagueTrades', () => {
 
     expect(prismaMocks.$transaction).toHaveBeenCalledTimes(2);
     expect(tx.leagueTradeThread.findFirst).toHaveBeenCalledOnce();
+  });
+
+  it('waits for a busy league once, then skips its other threads for the run', async () => {
+    prismaMocks.leagueTradeThread.findMany.mockResolvedValue([
+      { id: 'thread-a1', leagueId: 'league-a', status: 'OPEN', version: 1 },
+      { id: 'thread-a2', leagueId: 'league-a', status: 'OPEN', version: 1 },
+      { id: 'thread-b1', leagueId: 'league-b', status: 'OPEN', version: 1 },
+    ]);
+    const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      leagueTradeThread: { findFirst: vi.fn().mockResolvedValue(null) },
+    };
+    prismaMocks.$transaction
+      .mockRejectedValueOnce(new LeagueBusyError('league-a'))
+      .mockImplementation(async (work: (client: typeof tx) => unknown) => work(tx));
+
+    await expect(processDueLeagueTrades(new Date('2026-10-14T00:00:00Z'))).resolves.toBe(0);
+
+    // thread-a1 found league-a busy; thread-a2 is not tried; thread-b1 is.
+    expect(prismaMocks.$transaction).toHaveBeenCalledTimes(2);
+    expect(tx.leagueTradeThread.findFirst).toHaveBeenCalledOnce();
+  });
+
+  it('starts no thread once its time budget is spent and leaves the rest for the next run', async () => {
+    prismaMocks.leagueTradeThread.findMany.mockResolvedValue([
+      { id: 'thread-a', leagueId: 'league-a', status: 'OPEN', version: 1 },
+      { id: 'thread-b', leagueId: 'league-b', status: 'OPEN', version: 1 },
+    ]);
+    const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      leagueTradeThread: { findFirst: vi.fn().mockResolvedValue(null) },
+    };
+    let elapsed = 0;
+    prismaMocks.$transaction.mockImplementation(async (work: (client: typeof tx) => unknown) => {
+      elapsed += 20_000;
+      return work(tx);
+    });
+
+    await processDueLeagueTrades(new Date('2026-10-14T00:00:00Z'), 50, {
+      budgetMs: 15_000,
+      clock: () => elapsed,
+    });
+
+    expect(prismaMocks.$transaction).toHaveBeenCalledOnce();
+    // The stranded-review sweep is left for the next run too.
+    expect(prismaMocks.$queryRaw).not.toHaveBeenCalled();
   });
 });
 
