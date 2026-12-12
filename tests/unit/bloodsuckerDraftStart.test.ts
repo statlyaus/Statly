@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { draftRepository } = vi.hoisted(() => ({
   draftRepository: {
     transaction: vi.fn(),
+    findDraftLeagueId: vi.fn(),
     getDraftAggregate: vi.fn(),
     updateDraftLobbyState: vi.fn(),
   },
@@ -27,6 +28,7 @@ function txFor(settings: { leagueFormat: string; bloodsuckerMemberId: string | n
     $queryRaw: vi.fn().mockResolvedValue([]),
     // BR-09: the Bloodsucker holds no draft order slot.
     draftOrder: { count: vi.fn().mockResolvedValue(0) },
+    player: { count: vi.fn().mockResolvedValue(500) },
     league: {
       findUnique: vi.fn().mockResolvedValue({
         settings,
@@ -36,23 +38,25 @@ function txFor(settings: { leagueFormat: string; bloodsuckerMemberId: string | n
   };
 }
 
+function aggregateWithOrder(orderMemberIds: string[]) {
+  return {
+    id: 'draft-1',
+    leagueId: 'league-1',
+    status: DraftStatus.SCHEDULED,
+    currentPick: 1,
+    participants: orderMemberIds.map((memberId) => ({ memberId, userId: `user-${memberId}` })),
+    managerUserIds: ['owner-user'],
+    settings: { pickSeconds: 60 },
+    schedulingVersion: 0,
+    picks: [],
+  };
+}
+
 describe('starting a Bloodsucker draft', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    draftRepository.getDraftAggregate.mockResolvedValue({
-      id: 'draft-1',
-      leagueId: 'league-1',
-      status: DraftStatus.SCHEDULED,
-      participants: [
-        { userId: 'owner-user' },
-        { userId: 'user-2' },
-        { userId: 'user-3' },
-        { userId: 'user-4' },
-      ],
-      managerUserIds: ['owner-user'],
-      settings: { pickSeconds: 60 },
-      schedulingVersion: 0,
-    });
+    draftRepository.findDraftLeagueId.mockResolvedValue('league-1');
+    draftRepository.getDraftAggregate.mockResolvedValue(aggregateWithOrder(activeIds));
     // Stop at the first write so the test only covers the guard.
     draftRepository.updateDraftLobbyState.mockRejectedValue(new Error('passed the guard'));
   });
@@ -79,6 +83,10 @@ describe('starting a Bloodsucker draft', () => {
     ['a Bloodsucker league with its Bloodsucker', 'BLOODSUCKER', 'member-3'],
     ['a standard league', 'STANDARD', null],
   ])('lets %s start', async (_label, leagueFormat, bloodsuckerMemberId) => {
+    // BR-09: the order holds every active member except the Bloodsucker.
+    draftRepository.getDraftAggregate.mockResolvedValue(
+      aggregateWithOrder(activeIds.filter((id) => id !== bloodsuckerMemberId))
+    );
     draftRepository.transaction.mockImplementation((work) =>
       work(txFor({ leagueFormat, bloodsuckerMemberId }))
     );

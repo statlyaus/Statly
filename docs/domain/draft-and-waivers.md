@@ -106,6 +106,14 @@ the readiness blocker `insufficient_members` and `DraftApplicationService.startD
 constant; `startDraft` is the one that binds, because the room button and the scheduled worker both
 go through it. A draft that is already running is not affected.
 
+The pick total is set again at the start, because teams join and leave after the draft room is made.
+`startDraft` locks the League row, reads the draft order after the lock and works the total out from
+it: a full roster for each team in the order (the Bloodsucker is never in it), capped by the active
+player pool. It refuses to start when the order no longer matches the league's active
+drafters (save the settings, or ask the commissioner to, so the order is rebuilt) or when there are
+no players to draft. Saving league settings changes the total only while the draft is `SCHEDULED`; a
+started draft keeps the total it started with.
+
 Draft start times are stored as instants with an explicit league timezone for display and scheduling.
 The lobby-open and draft-start BullMQ jobs are keyed by draft id and carry it with the league id; the
 worker acts on that draft only after checking it still belongs to the league and is `SCHEDULED`.

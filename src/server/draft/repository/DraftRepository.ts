@@ -395,6 +395,12 @@ export class DraftRepository {
     };
   }
 
+  /** The draft's league, so a command can lock the League row before it reads the draft. */
+  async findDraftLeagueId(tx: TxClient, draftId: string): Promise<string | null> {
+    const draft = await tx.draft.findUnique({ where: { id: draftId }, select: { leagueId: true } });
+    return draft?.leagueId ?? null;
+  }
+
   async getDraftAggregate(tx: TxClient, draftId: string): Promise<DraftAggregate | null> {
     const draft = await tx.draft.findUnique({
       where: { id: draftId },
@@ -601,6 +607,7 @@ export class DraftRepository {
       expectedClockDurationSeconds?: number | null;
       status?: DraftStatus;
       currentPick?: number;
+      totalPicks?: number;
       round?: number;
       direction?:
         PrismaNS.EnumDraftDirectionFieldUpdateOperationsInput['set'] | 'FORWARD' | 'REVERSE';
@@ -656,6 +663,7 @@ export class DraftRepository {
       data: {
         ...(input.status ? { status: input.status } : {}),
         ...(input.currentPick !== undefined ? { currentPick: input.currentPick } : {}),
+        ...(input.totalPicks !== undefined ? { totalPicks: input.totalPicks } : {}),
         ...(input.round !== undefined ? { round: input.round } : {}),
         ...(input.direction !== undefined ? { direction: input.direction } : {}),
         ...(input.startedAt !== undefined ? { startedAt: input.startedAt } : {}),
