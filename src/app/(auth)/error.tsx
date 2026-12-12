@@ -5,16 +5,16 @@ import { RouteErrorState } from '@/components/ui/RouteErrorState';
 // The sign-in group's layout has no landmark of its own, so this page supplies <main>.
 export default function AuthRouteError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   return (
     <main className="min-h-screen bg-background text-foreground">
       <RouteErrorState
         error={error}
-        reset={reset}
+        retry={retry}
         boundary="auth-route"
         homeHref="/"
         homeLabel="Go home"
