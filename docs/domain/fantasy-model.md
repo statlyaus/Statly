@@ -79,6 +79,10 @@ Firestore member documents are written afterwards as a compatibility projection.
 member update and team settings routes treat a league with no Prisma row as not found; they never
 decide existence, membership or a write from Firestore.
 
+Once a join, leave or removal has committed, the route posts it to the league's Activity feed
+(`MEMBER_JOINED`, `MEMBER_LEFT`, `MEMBER_REMOVED`; `src/server/leagues/memberActivity.ts`), so
+members see who came and went. A failed post is logged and leaves the membership change in place.
+
 ## League creation defaults
 
 The normalization boundary in `src/server/leagues/createLeagueContract.ts` supplies defaults when a
