@@ -1,0 +1,254 @@
+'use client';
+
+import { AnimatePresence, motion } from 'framer-motion';
+import { EyeIcon } from '@heroicons/react/24/outline';
+import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
+import {
+  formatNumberCell,
+  formatRound,
+  formatVenue,
+  getResultBadge,
+  getValueColor,
+} from './matchLogFormat';
+import { OpponentCell, SortButton } from './MatchLogTableParts';
+import type { MatchLogTableState } from './useMatchLogTableState';
+
+// Separate borders keep the sticky head's rule in place, so head cells carry their own rule.
+const headCell = cn(tableStyles.th, 'border-b border-border px-3');
+const headNumberCell = cn(headCell, tableStyles.number);
+const numberCell = cn(tableStyles.td, tableStyles.number, 'px-3 font-medium');
+
+/** The sortable match log table. */
+export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
+  const {
+    playerName,
+    onMatchSelect,
+    showAdvancedStats,
+    compact,
+    setSelectedMatch,
+    stats,
+    filteredAndSortedLogs,
+    sortField,
+    sortDirection,
+    handleSort,
+  } = table;
+  const sortProps = { sortField, sortDirection, onSort: handleSort };
+
+  return (
+    <div className={cn(tableStyles.frame, 'max-h-[680px] max-w-full overflow-auto')}>
+      <table
+        className={cn(tableStyles.table, 'table-fixed border-separate border-spacing-0')}
+        style={{ minWidth: compact ? 980 : 1240 }}
+        aria-label={`${playerName ?? 'Player'} match logs table`}
+        aria-rowcount={filteredAndSortedLogs.length + 1}
+      >
+        <colgroup>
+          <col className="w-20" />
+          <col className="w-20" />
+          <col className="w-[260px]" />
+          <col className="w-[180px]" />
+          {!compact && <col className="w-20" />}
+          {!compact && <col className="w-20" />}
+          <col className="w-16" />
+          <col className="w-16" />
+          <col className="w-16" />
+          <col className="w-16" />
+          {!compact && <col className="w-16" />}
+          {!compact && <col className="w-16" />}
+          {!compact && <col className="w-16" />}
+          <col className="w-24" />
+          {!compact && <col className="w-24" />}
+        </colgroup>
+        <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 text-sm font-medium text-muted-foreground backdrop-blur">
+          <tr className={tableStyles.headRow}>
+            <th className={headCell}>
+              <SortButton {...sortProps} field="season">
+                Season
+              </SortButton>
+            </th>
+            <th className={headCell}>
+              <SortButton {...sortProps} field="round">
+                Round
+              </SortButton>
+            </th>
+            <th className={headCell}>
+              <SortButton {...sortProps} field="opponent">
+                Opponent
+              </SortButton>
+            </th>
+            <th className={headCell}>Ground</th>
+            {!compact && <th className={headCell}>Result</th>}
+            {!compact && (
+              <th className={headNumberCell}>
+                <SortButton {...sortProps} field="goals" align="right">
+                  Goals
+                </SortButton>
+              </th>
+            )}
+            <th className={headNumberCell}>
+              <SortButton {...sortProps} field="disposals" align="right">
+                D
+              </SortButton>
+            </th>
+            <th className={headNumberCell}>
+              <SortButton {...sortProps} field="marks" align="right">
+                M
+              </SortButton>
+            </th>
+            <th className={headNumberCell}>
+              <SortButton {...sortProps} field="tackles" align="right">
+                T
+              </SortButton>
+            </th>
+            <th className={headNumberCell}>
+              <SortButton {...sortProps} field="clearances" align="right">
+                CLR
+              </SortButton>
+            </th>
+            {!compact && (
+              <>
+                <th className={headNumberCell}>
+                  <SortButton {...sortProps} field="inside50s" align="right">
+                    I50
+                  </SortButton>
+                </th>
+                <th className={headNumberCell}>
+                  <SortButton {...sortProps} field="rebound50s" align="right">
+                    R50
+                  </SortButton>
+                </th>
+                <th className={headNumberCell}>
+                  <SortButton {...sortProps} field="hitouts" align="right">
+                    HO
+                  </SortButton>
+                </th>
+              </>
+            )}
+            <th className={headNumberCell}>
+              <SortButton {...sortProps} field="totalValue" align="right">
+                Value
+              </SortButton>
+            </th>
+            {showAdvancedStats && !compact && (
+              <>
+                <th className={cn(headNumberCell, 'px-2 py-2')}>
+                  <SortButton {...sortProps} field="superCoachScore" align="right">
+                    SC Score
+                  </SortButton>
+                </th>
+                <th className={cn(headNumberCell, 'px-2 py-2')}>
+                  <SortButton {...sortProps} field="dreamTeamScore" align="right">
+                    DT Score
+                  </SortButton>
+                </th>
+                <th className={cn(headNumberCell, 'px-2 py-2')}>TOG%</th>
+              </>
+            )}
+            {!compact && <th className={headNumberCell}>Actions</th>}
+          </tr>
+        </thead>
+        <tbody className="bg-background">
+          <AnimatePresence>
+            {filteredAndSortedLogs.map((log, index) => (
+              <motion.tr
+                key={`${log.round}-${log.opponent}-${log.matchDate ?? 'no-date'}-${index}`}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -20 }}
+                transition={{ delay: index * 0.05 }}
+                className={cn(
+                  tableStyles.linkRow,
+                  // Separate borders keep the sticky head's rule, so the row rule sits on its cells.
+                  '[&:last-child>td]:border-b-0 [&>td]:border-b [&>td]:border-border',
+                  'cursor-pointer duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
+                )}
+                tabIndex={0}
+                aria-label={`${log.season ?? 'Unknown season'} round ${formatRound(log.round)} versus ${log.opponent} at ${formatVenue(log.venue)}. Press Enter to review.`}
+                aria-rowindex={index + 2}
+                onClick={() => {
+                  setSelectedMatch(log);
+                  onMatchSelect?.(log);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    setSelectedMatch(log);
+                    onMatchSelect?.(log);
+                  }
+                }}
+              >
+                <td
+                  className={cn(tableStyles.td, 'px-3 font-semibold text-foreground tabular-nums')}
+                >
+                  {log.season ?? '—'}
+                </td>
+                <td
+                  className={cn(tableStyles.td, 'px-3 font-semibold text-foreground tabular-nums')}
+                >
+                  {formatRound(log.round)}
+                </td>
+                <td className={cn(tableStyles.td, 'px-3')}>
+                  <OpponentCell opponent={log.opponent} />
+                </td>
+                <td className={cn(tableStyles.td, 'px-3 text-muted-foreground')}>
+                  <span className="block truncate">{formatVenue(log.venue)}</span>
+                </td>
+                {!compact && (
+                  <td className={cn(tableStyles.td, 'px-3')}>{getResultBadge(log.result)}</td>
+                )}
+                {!compact && <td className={numberCell}>{formatNumberCell(log.goals)}</td>}
+                <td className={numberCell}>{formatNumberCell(log.disposals)}</td>
+                <td className={numberCell}>{formatNumberCell(log.marks)}</td>
+                <td className={numberCell}>{formatNumberCell(log.tackles)}</td>
+                <td className={numberCell}>{formatNumberCell(log.clearances)}</td>
+                {!compact && (
+                  <>
+                    <td className={numberCell}>{formatNumberCell(log.inside50s)}</td>
+                    <td className={numberCell}>{formatNumberCell(log.rebound50s)}</td>
+                    <td className={numberCell}>{formatNumberCell(log.hitouts)}</td>
+                  </>
+                )}
+                <td
+                  className={cn(
+                    tableStyles.td,
+                    tableStyles.number,
+                    'px-3 font-semibold',
+                    stats ? getValueColor(log.totalValue, stats.avgStatlyValue) : ''
+                  )}
+                >
+                  {typeof log.totalValue === 'number' ? log.totalValue.toFixed(2) : '-'}
+                </td>
+                {showAdvancedStats && !compact && (
+                  <>
+                    <td className={numberCell}>{log.superCoachScore ?? '—'}</td>
+                    <td className={numberCell}>{log.dreamTeamScore ?? '—'}</td>
+                    <td className={numberCell}>
+                      {log.timeOnGround ? `${log.timeOnGround}%` : '-'}
+                    </td>
+                  </>
+                )}
+                {!compact && (
+                  <td className={cn(tableStyles.td, tableStyles.number, 'px-3')}>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedMatch(log);
+                      }}
+                      className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 gap-1 px-3 text-xs')}
+                      aria-label="View match details"
+                    >
+                      <EyeIcon className="size-4" />
+                      View
+                    </button>
+                  </td>
+                )}
+              </motion.tr>
+            ))}
+          </AnimatePresence>
+        </tbody>
+      </table>
+    </div>
+  );
+}
