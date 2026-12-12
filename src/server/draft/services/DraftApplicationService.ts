@@ -30,6 +30,7 @@ import type {
   DraftLifecycleEventPayload,
   DraftOutboxPayload,
   DraftPickEventPayload,
+  DraftPickSnapshot,
   DraftPlayerSnapshot,
   DraftSettingsSnapshot,
 } from '../domain/draftTypes';
@@ -117,7 +118,8 @@ async function transactPick(
   try {
     return await draftRepository.transaction(async (tx) => {
       const result = await work(tx);
-      if (result.isComplete) {
+      // A replay wrote nothing, so the rosters it would project were projected by the original.
+      if (result.isComplete && !result.data.idempotent) {
         await rosterProjection.projectDraftInTx(tx, {
           leagueId: result.leagueId,
           draftId: result.draftId,
@@ -137,6 +139,35 @@ async function transactPick(
     }
     return error.replay(existing);
   }
+}
+
+// The pick a member already made at the pick number they named, returned as made, never re-written.
+function replayExistingPick(
+  draft: DraftAggregate,
+  existing: FilledPick,
+  snapshot: DraftPickSnapshot
+): PickResult {
+  return {
+    draftId: draft.id,
+    leagueId: draft.leagueId,
+    isComplete: draft.status === DraftStatus.COMPLETED,
+    currentPick: draft.currentPick,
+    events: buildCommandEvents(),
+    publishState: false,
+    outboxEventIds: [],
+    data: {
+      pick: { player: { id: existing.player.id, name: existing.player.name } },
+      eventPick: draftRepository.toEventPick(
+        existing,
+        snapshot.overall,
+        snapshot.round,
+        snapshot.slot
+      ),
+      idempotent: true,
+      schedulingVersion: draft.schedulingVersion,
+      pickDeadlineAt: draft.pickDeadlineAt?.toISOString() ?? null,
+    },
+  };
 }
 
 function assertCanManageDraftCommand(
@@ -434,12 +465,18 @@ export class DraftApplicationService {
     });
   }
 
+  /**
+   * `expectedOverall` is the pick the client meant. A retry or a second tab must not land the
+   * choice on a later turn: the same player at that pick by the same member replays, and any other
+   * pick number than the current one is refused. Without it the pick goes to the current turn.
+   */
   async makePick(input: {
     draftId: string;
     actorUserId: string;
     playerId: string;
+    expectedOverall?: number;
   }): Promise<DraftCommandResult<PickCommandData>> {
-    const { draftId, actorUserId, playerId } = input;
+    const { draftId, actorUserId, playerId, expectedOverall } = input;
 
     const result = await transactPick(draftId, this.rosterProjectionService, async (tx) => {
       const draft = await draftRepository.getDraftAggregate(tx, draftId);
@@ -447,14 +484,42 @@ export class DraftApplicationService {
         throw new Error('not_found:Draft not found');
       }
 
-      assertDraftIsLive(draft);
-      assertCurrentPickIsOpen(draft);
-
       const actingParticipant = draft.participants.find(
         (participant) => participant.userId === actorUserId
       );
+      const pickAtExpected =
+        expectedOverall === undefined
+          ? undefined
+          : draft.picks.find((pick) => pick.overall === expectedOverall);
+      if (
+        pickAtExpected &&
+        actingParticipant &&
+        pickAtExpected.memberId === actingParticipant.memberId &&
+        pickAtExpected.playerId === playerId
+      ) {
+        const existing = await draftRepository.findPickByOverall(
+          tx,
+          draftId,
+          pickAtExpected.overall
+        );
+        if (existing) return replayExistingPick(draft, existing, pickAtExpected);
+      }
+
+      assertDraftIsLive(draft);
+      assertCurrentPickIsOpen(draft);
+
       if (!actingParticipant) {
         throw new Error('forbidden:Not a member of this league');
+      }
+
+      if (expectedOverall !== undefined && expectedOverall !== draft.currentPick) {
+        if (expectedOverall > draft.currentPick) {
+          throw new Error('conflict:Draft state changed. Refresh and try again.');
+        }
+        if (pickAtExpected?.memberId === actingParticipant.memberId && pickAtExpected.auto) {
+          throw new Error('conflict:Your pick window closed and the pick was made for you.');
+        }
+        throw new Error('conflict:That pick has already been made. The board has moved on.');
       }
 
       const turn = assertActorTurn(draft, actingParticipant.memberId);

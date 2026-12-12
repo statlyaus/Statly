@@ -160,16 +160,16 @@ export function mergePersistedPicks(existing: DraftPick[], incoming: DraftPick[]
   return Array.from(picksById.values()).sort((a, b) => getPickOrder(a) - getPickOrder(b));
 }
 
-/** Maps a failed pick command to what the room tells the manager and the recovery it offers. */
+/**
+ * Maps a failed pick command to what the room tells the manager and the recovery it offers. A 4xx
+ * is the server refusing the pick as sent, so resending it cannot succeed and no retry is offered
+ * for a 400 or 409; the room resyncs the board instead.
+ */
 export function describePickFailure(err: unknown): {
   message: string;
   recovery: NonNullable<DraftPickFeedback['recovery']>;
 } {
   const status = (err as { status?: unknown } | null)?.status;
-  if (status === 409) {
-    return { message: 'That player was just drafted by someone else.', recovery: 'choose-another' };
-  }
-  if (status === 423) return { message: 'Not your turn to pick.', recovery: 'choose-another' };
   // Without a 4xx rejection (a timeout, network loss or 5xx) the server may already have saved the
   // pick, so resubmitting could fail confusingly; refresh to check instead.
   if (typeof status !== 'number' || status >= 500) {
@@ -178,8 +178,39 @@ export function describePickFailure(err: unknown): {
       recovery: 'refresh',
     };
   }
-  const message = err instanceof Error && err.message ? err.message : 'Failed to make pick';
-  return { message, recovery: 'retry' };
+  const serverMessage = err instanceof Error && err.message ? err.message : 'Failed to make pick';
+  const reason = serverMessage.toLowerCase();
+  if (status === 409) {
+    if (reason.includes('made for you')) {
+      return {
+        message: 'Your pick window closed and the pick was made for you.',
+        recovery: 'choose-another',
+      };
+    }
+    if (reason.includes('state changed') || reason.includes('scheduling changed')) {
+      return { message: "The board changed. It's been refreshed.", recovery: 'choose-another' };
+    }
+    return { message: 'That pick has already been made.', recovery: 'choose-another' };
+  }
+  if (status === 400) {
+    if (reason.includes('not your turn')) {
+      return { message: "It's not your turn to pick.", recovery: 'choose-another' };
+    }
+    if (reason.includes('already picked')) {
+      return {
+        message: 'That player has already been drafted. Choose another player.',
+        recovery: 'choose-another',
+      };
+    }
+    return { message: serverMessage, recovery: 'choose-another' };
+  }
+  return { message: serverMessage, recovery: 'retry' };
+}
+
+/** A 4xx means the server refused the pick as sent, which usually means the board is behind. */
+export function isPickRejection(err: unknown): boolean {
+  const status = (err as { status?: unknown } | null)?.status;
+  return typeof status === 'number' && status >= 400 && status < 500;
 }
 
 export function reconcileQueueWithPicks(queue: unknown, picks: DraftPick[]): string[] {
