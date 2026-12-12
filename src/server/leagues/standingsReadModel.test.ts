@@ -55,6 +55,35 @@ describe('buildLeagueStandings', () => {
     ]);
   });
 
+  it('carries a team symbol framing only when the owner moved or zoomed it', () => {
+    const [framed, plain] = buildLeagueStandings({
+      members: [
+        {
+          id: 'member-1',
+          teamName: 'Framed',
+          teamLogoUrl: 'https://cdn.example.com/a.png',
+          teamLogoPositionX: 70,
+          teamLogoPositionY: 30,
+          teamLogoZoom: 2,
+          draftSlot: 1,
+        },
+        {
+          id: 'member-2',
+          teamName: 'Centred',
+          teamLogoUrl: 'https://cdn.example.com/b.png',
+          teamLogoPositionX: 50,
+          teamLogoPositionY: 50,
+          teamLogoZoom: 1,
+          draftSlot: 2,
+        },
+      ],
+      standings: [],
+    });
+
+    expect(framed.teamLogoFraming).toEqual({ positionX: 70, positionY: 30, zoom: 2 });
+    expect(plain).not.toHaveProperty('teamLogoFraming');
+  });
+
   it('returns every active team with a zero record before standings are persisted', () => {
     expect(
       buildLeagueStandings({

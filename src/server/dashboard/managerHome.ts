@@ -19,6 +19,11 @@ import {
   REAL_DATA_NINE_CATEGORY_PRESET,
   type FantasyCategoryKey,
 } from '@/types/fantasyCategories';
+import {
+  TEAM_SYMBOL_FRAMING_SELECT,
+  logoFramingFields,
+  type TeamSymbolFraming,
+} from '@/lib/teamSymbol';
 
 type ManagerHomeClient = Pick<
   PrismaClient,
@@ -45,6 +50,8 @@ export type ManagerHomeLeagueStatus =
 export interface ManagerHomeTeam {
   teamName: string;
   logoUrl: string | null;
+  /** Only when the owner moved or zoomed the symbol in team settings. */
+  logoFraming?: TeamSymbolFraming;
 }
 
 export type CategoryResult = 'won' | 'lost' | 'drawn' | 'pending';
@@ -74,6 +81,7 @@ export interface ManagerHomeLadderRow {
   position: number;
   teamName: string;
   logoUrl: string | null;
+  logoFraming?: TeamSymbolFraming;
   wins: number;
   losses: number;
   draws: number;
@@ -87,6 +95,7 @@ export interface ManagerHomeLeague {
   leagueName: string;
   teamName: string;
   logoUrl: string | null;
+  logoFraming?: TeamSymbolFraming;
   role: 'commissioner' | 'manager';
   memberCount: number;
   maxTeams: number;
@@ -173,6 +182,7 @@ export async function loadManagerHome(
         role: true,
         teamName: true,
         teamLogoUrl: true,
+        ...TEAM_SYMBOL_FRAMING_SELECT,
         isActive: true,
         status: true,
         league: {
@@ -195,6 +205,7 @@ export async function loadManagerHome(
                 id: true,
                 teamName: true,
                 teamLogoUrl: true,
+                ...TEAM_SYMBOL_FRAMING_SELECT,
                 draftSlot: true,
                 isActive: true,
                 status: true,
@@ -323,6 +334,7 @@ export async function loadManagerHome(
               position: position + 1,
               teamName: row.teamName,
               logoUrl: row.teamLogoUrl,
+              ...(row.teamLogoFraming ? { logoFraming: row.teamLogoFraming } : {}),
               wins: row.wins,
               losses: row.losses,
               draws: row.draws,
@@ -385,7 +397,11 @@ export async function loadManagerHome(
               yourCategoryWins: isHome ? found.homeCategoryWins : found.awayCategoryWins,
               opponentCategoryWins: isHome ? found.awayCategoryWins : found.homeCategoryWins,
               opponent: opponent
-                ? { teamName: opponent.teamName, logoUrl: opponent.teamLogoUrl }
+                ? {
+                    teamName: opponent.teamName,
+                    logoUrl: opponent.teamLogoUrl,
+                    ...logoFramingFields(opponent),
+                  }
                 : null,
               categories: parseCategories(league.categoriesJson).map((key) => {
                 const row = rows.find((candidate) => candidate.category === key);
@@ -448,6 +464,7 @@ export async function loadManagerHome(
         leagueName: league.name,
         teamName: membership.teamName,
         logoUrl: membership.teamLogoUrl,
+        ...logoFramingFields(membership),
         role: membership.role === 'OWNER' ? 'commissioner' : 'manager',
         memberCount: activeMembers.length,
         maxTeams: league.settings.maxTeams,

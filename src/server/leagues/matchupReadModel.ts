@@ -67,7 +67,11 @@ import {
 } from './noLosersScreens';
 import { calculateStandingsRows } from './standingsService';
 import { inferUnselectedDidNotPlay, loadTeamSheetStatlyPlayerIds } from './unselectedPlayers';
-import { buildLeagueStandings, type LeagueStandingReadRow } from './standingsReadModel';
+import {
+  buildLeagueStandings,
+  type CurrentLeagueMember,
+  type LeagueStandingReadRow,
+} from './standingsReadModel';
 import { normalizeLineupSlots } from './lineupSettings';
 import type {
   CategoryScoreResult,
@@ -75,13 +79,23 @@ import type {
   LeagueScoringMode,
   RatioParts,
 } from './scoringTypes';
+import {
+  TEAM_SYMBOL_FRAMING_SELECT,
+  teamLogoFramingFields,
+  type TeamSymbolFraming,
+} from '@/lib/teamSymbol';
 
 type MatchupTeamSide = 'home' | 'away' | 'draw';
+
+/** A league member as the matchup reads load them. */
+type MatchupMemberRow = Omit<CurrentLeagueMember, 'draftSlot'>;
 
 export interface LeagueMatchupTeamSummary {
   id: string;
   teamName: string;
   teamLogoUrl: string | null;
+  /** Only when the owner moved or zoomed the symbol in team settings. */
+  teamLogoFraming?: TeamSymbolFraming;
   categoryWins: number;
   categoryLosses: number;
   categoryDraws: number;
@@ -141,6 +155,7 @@ export interface LeagueMatchupCard {
     id: string;
     teamName: string;
     teamLogoUrl: string | null;
+    teamLogoFraming?: TeamSymbolFraming;
   } | null;
   homeCategoryWins: number;
   awayCategoryWins: number;
@@ -326,7 +341,7 @@ function buildTeamSummary({
   score,
   players,
 }: {
-  member: { id: string; teamName: string; teamLogoUrl: string | null } | null;
+  member: MatchupMemberRow | null;
   score:
     | {
         categoryWins: number;
@@ -347,6 +362,7 @@ function buildTeamSummary({
     id: member.id,
     teamName: member.teamName,
     teamLogoUrl: member.teamLogoUrl,
+    ...teamLogoFramingFields(member),
     categoryWins: score?.categoryWins ?? 0,
     categoryLosses: score?.categoryLosses ?? 0,
     categoryDraws: score?.categoryDraws ?? 0,
@@ -480,9 +496,9 @@ export function buildMatchupCard({
   noLosersFormat = false,
 }: {
   matchup: Awaited<ReturnType<typeof prisma.leagueMatchup.findMany>>[number] & {
-    homeMember: { id: string; teamName: string; teamLogoUrl: string | null } | null;
-    awayMember: { id: string; teamName: string; teamLogoUrl: string | null } | null;
-    byeMember: { id: string; teamName: string; teamLogoUrl: string | null } | null;
+    homeMember: MatchupMemberRow | null;
+    awayMember: MatchupMemberRow | null;
+    byeMember: MatchupMemberRow | null;
     scores: Array<{
       memberId: string;
       categoriesJson: unknown;
@@ -582,6 +598,7 @@ export function buildMatchupCard({
           id: matchup.byeMember.id,
           teamName: matchup.byeMember.teamName,
           teamLogoUrl: matchup.byeMember.teamLogoUrl,
+          ...teamLogoFramingFields(matchup.byeMember),
         }
       : null,
     homeCategoryWins: provisionalResult?.homeCategoryWins ?? matchup.homeCategoryWins,
@@ -1028,7 +1045,13 @@ export async function loadLeagueMatchupReadModel({
     prisma.leagueMember.findMany({
       // Removed managers keep their rows but no longer have a team on the ladder.
       where: { leagueId, isActive: true },
-      select: { id: true, teamName: true, teamLogoUrl: true, draftSlot: true },
+      select: {
+        id: true,
+        teamName: true,
+        teamLogoUrl: true,
+        ...TEAM_SYMBOL_FRAMING_SELECT,
+        draftSlot: true,
+      },
     }),
   ]);
   const liveTotals = activeCompetitionRound?.aflRound
@@ -1293,7 +1316,13 @@ export async function recalculateLeagueRoundMatchups({
     prisma.leagueMember.findMany({
       // Removed managers keep their rows but no longer have a team on the ladder.
       where: { leagueId, isActive: true },
-      select: { id: true, teamName: true, teamLogoUrl: true, draftSlot: true },
+      select: {
+        id: true,
+        teamName: true,
+        teamLogoUrl: true,
+        ...TEAM_SYMBOL_FRAMING_SELECT,
+        draftSlot: true,
+      },
     }),
   ]);
   const aflRound = resolveAflRoundForScoring({

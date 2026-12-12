@@ -1,6 +1,7 @@
 import { LeagueNotificationBell } from '@/components/league/social/LeagueNotificationBell';
 import { TeamMark } from '@/components/scores/MatchupScore';
 import type { League, LeagueMember } from '@/types/leagues';
+import { teamSymbolFramingOf } from '@/lib/teamSymbol';
 
 interface LeagueHeaderProps {
   league: League;
@@ -38,7 +39,11 @@ export function LeagueHeader({
       </div>
       {viewer ? (
         <div className="flex min-w-0 items-center gap-2.5">
-          <TeamMark teamName={viewer.teamName} logoUrl={viewer.teamLogoUrl ?? null} />
+          <TeamMark
+            teamName={viewer.teamName}
+            logoUrl={viewer.teamLogoUrl ?? null}
+            logoFraming={teamSymbolFramingOf(viewer)}
+          />
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-foreground">{viewer.teamName}</p>
             <p className="text-xs text-muted-foreground">

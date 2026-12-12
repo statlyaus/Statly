@@ -19,7 +19,7 @@ export function MatchupStrip({ data, leagueId }: { data: MyTeamData; leagueId: s
   return (
     <div className="flex flex-col gap-3 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-center gap-3">
-        <TeamMark teamName={team.teamName} logoUrl={team.logoUrl} />
+        <TeamMark teamName={team.teamName} logoUrl={team.logoUrl} logoFraming={team.logoFraming} />
         <div className="min-w-0">
           <p className="truncate font-display text-lg font-bold leading-tight text-foreground">
             {team.teamName}
@@ -38,7 +38,11 @@ export function MatchupStrip({ data, leagueId }: { data: MyTeamData; leagueId: s
               {describeRecord(opponent) ?? 'No results yet'}
             </p>
           </div>
-          <TeamMark teamName={opponent.teamName} logoUrl={opponent.logoUrl} />
+          <TeamMark
+            teamName={opponent.teamName}
+            logoUrl={opponent.logoUrl}
+            logoFraming={opponent.logoFraming}
+          />
           <Link
             href={`/leagues/${encodeURIComponent(leagueId)}?tab=matchups`}
             className="inline-flex min-h-11 shrink-0 items-center gap-0.5 rounded-md px-2 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"

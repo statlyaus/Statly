@@ -96,7 +96,12 @@ function LadderRail({ league }: { league: ManagerHomeLeague }) {
                 </td>
                 <td className={cn(tableStyles.td, 'px-2 py-0')}>
                   <span className="flex items-center gap-2">
-                    <TeamMark teamName={row.teamName} logoUrl={row.logoUrl} size="sm" />
+                    <TeamMark
+                      teamName={row.teamName}
+                      logoUrl={row.logoUrl}
+                      logoFraming={row.logoFraming}
+                      size="sm"
+                    />
                     <span className="min-w-0 truncate">
                       {row.teamName}
                       {row.isYou ? <span className="sr-only"> (your team)</span> : null}

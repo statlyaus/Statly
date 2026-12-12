@@ -1,3 +1,5 @@
+import type { TeamSymbolFraming } from '@/lib/teamSymbol';
+
 export type SocialMessageType = 'member' | 'system';
 export type SocialChannel = 'chat' | 'board' | 'activity';
 export type SocialModerationStatus = 'active' | 'removed';
@@ -11,6 +13,8 @@ export type SocialAuthor = {
   displayName: string;
   teamName: string;
   avatarUrl?: string;
+  /** How the team symbol in `avatarUrl` is framed, when its owner moved or zoomed it. */
+  avatarFraming?: TeamSymbolFraming;
 };
 
 export type SocialDiscussionContext = {

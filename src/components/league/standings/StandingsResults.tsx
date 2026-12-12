@@ -100,7 +100,12 @@ export function StandingsResults({
                       <span className="w-5 text-right text-sm font-bold tabular-nums text-foreground">
                         {team.rank}
                       </span>
-                      <TeamMark teamName={team.teamName} logoUrl={team.teamLogoUrl} size="sm" />
+                      <TeamMark
+                        teamName={team.teamName}
+                        logoUrl={team.teamLogoUrl}
+                        logoFraming={team.teamLogoFraming}
+                        size="sm"
+                      />
                       <span className="truncate font-semibold text-foreground">
                         {team.teamName}
                       </span>

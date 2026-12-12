@@ -62,7 +62,12 @@ export function StandingsLadderRow({
           onClick={onToggle}
           className="flex w-full min-w-0 items-center gap-2.5 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
         >
-          <TeamMark teamName={team.teamName} logoUrl={team.teamLogoUrl} size="sm" />
+          <TeamMark
+            teamName={team.teamName}
+            logoUrl={team.teamLogoUrl}
+            logoFraming={team.teamLogoFraming}
+            size="sm"
+          />
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5">
               <span className="truncate font-semibold text-foreground">{team.teamName}</span>
@@ -125,7 +130,12 @@ export function StandingsLadderRow({
         {team.upcoming ? (
           <span className="flex min-w-0 items-center gap-2">
             {opponent ? (
-              <TeamMark teamName={opponent.teamName} logoUrl={opponent.teamLogoUrl} size="sm" />
+              <TeamMark
+                teamName={opponent.teamName}
+                logoUrl={opponent.teamLogoUrl}
+                logoFraming={opponent.teamLogoFraming}
+                size="sm"
+              />
             ) : null}
             <span className="min-w-0">
               <span className="block truncate text-foreground">

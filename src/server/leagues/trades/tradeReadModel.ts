@@ -34,6 +34,7 @@ import {
   type TradeView,
 } from './tradeContracts';
 import { effectiveVetoThreshold, getAllowedTradeActions } from './tradePolicy';
+import { TEAM_SYMBOL_FRAMING_SELECT, teamLogoFramingFields } from '@/lib/teamSymbol';
 
 const PAGE_SIZE = 20;
 const terminalStatuses: LeagueTradeThreadStatus[] = [
@@ -111,6 +112,7 @@ export async function loadAuthorizedLeagueTradeCentre({
         isCoCommissioner: true,
         teamName: true,
         teamLogoUrl: true,
+        ...TEAM_SYMBOL_FRAMING_SELECT,
         rosterPlayers: {
           select: { player: { select: { id: true, name: true, club: true, position: true } } },
           orderBy: [{ acquiredAt: 'asc' }, { createdAt: 'asc' }],
@@ -146,6 +148,7 @@ export async function loadAuthorizedLeagueTradeCentre({
     memberId: member.id,
     teamName: member.teamName,
     teamLogoUrl: member.teamLogoUrl,
+    ...teamLogoFramingFields(member),
     isViewer: member.id === access.memberId,
     isCommissioner: member.isCoCommissioner || member.userId === access.ownerId,
     players: member.rosterPlayers.map(({ player }) => player),
