@@ -2,7 +2,16 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const source = readFileSync(join(process.cwd(), 'src/components/league/LeagueTabs.tsx'), 'utf8');
+const source = [
+  'LeagueTabs.tsx',
+  'leagueTabPanels.tsx',
+  'leagueTabModel.ts',
+  'LeagueTabNav.tsx',
+  'LeagueDraftTab.tsx',
+  'useLeagueTabs.ts',
+]
+  .map((name) => readFileSync(join(process.cwd(), 'src/components/league', name), 'utf8'))
+  .join('\n');
 
 describe('LeagueTabs deferred panel architecture', () => {
   it('keeps overview immediate and loads feature-owned panels through dynamic boundaries', () => {

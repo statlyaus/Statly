@@ -5,22 +5,28 @@ import { LeagueOverviewPanel } from '@/components/league/overview/LeagueOverview
 import { LeagueTeamsPanel } from '@/components/league/LeagueTeamsPanel';
 import { BloodsuckerBanner } from '@/components/league/bloodsucker/BloodsuckerBanner';
 import { useBloodsuckerSummary } from '@/components/league/bloodsucker/useBloodsuckerSummary';
-import { useState, useEffect, useMemo, useRef } from 'react';
-import dynamic from 'next/dynamic';
-import { useSearchParams, usePathname, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import type { League, LeagueMember } from '@/types/leagues';
-import { FANTASY_CATEGORIES } from '@/types/fantasyCategories';
-import { authenticatedFetch } from '@/lib/authenticatedFetch';
-import { logger } from '@/lib/logger';
-import { buttonStyles } from '@/components/ui/controlStyles';
 import { SectionErrorBoundary } from '@/components/ui/ErrorBoundary';
-import { isRecord } from './leagueTabPanelUtils';
-import { createIntentPreloader } from './leagueTabPreloader';
 import type {
   LeagueTradeCentreSnapshot,
   LeagueTradeDigest,
 } from '@/server/leagues/trades/tradeContracts';
+import {
+  LeagueMatchupsPanel,
+  LeagueMyTeamPanel,
+  LeaguePanelError,
+  LeagueSettingsPanel,
+  LeagueStandingsPanel,
+  LeagueTradeCentrePanel,
+  LeagueWaiversContainer,
+  TeamSettingsPanel,
+} from './leagueTabPanels';
+import { getDraftStatusLabel } from './leagueTabModel';
+import { LeagueTabNav } from './LeagueTabNav';
+import { LeagueDraftTab } from './LeagueDraftTab';
+import { useLeagueOverviewFacts, useLeagueTabs } from './useLeagueTabs';
+import { useOverviewWaiverClaims } from './useOverviewWaiverClaims';
 
 interface LeagueTabsProps {
   league: League;
@@ -33,247 +39,6 @@ interface LeagueTabsProps {
   initialTab?: string;
 }
 
-type TabType =
-  | 'overview'
-  | 'teams'
-  | 'roster'
-  | 'matchups'
-  | 'lineup'
-  | 'standings'
-  | 'trades'
-  | 'waivers'
-  | 'draft'
-  | 'social'
-  | 'posts'
-  | 'activity'
-  | 'team-settings'
-  | 'league-settings';
-
-function LeaguePanelLoading({ label }: { label: string }) {
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      aria-busy="true"
-      className="min-h-48 rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground"
-    >
-      Loading {label}…
-    </div>
-  );
-}
-
-const CHUNK_LOAD_ERROR_PATTERN =
-  /ChunkLoadError|Loading chunk .* failed|Failed to fetch dynamically imported module|Importing a module script failed|module factory is not available/i;
-
-function isChunkLoadError(error: Error | undefined): boolean {
-  return Boolean(error && CHUNK_LOAD_ERROR_PATTERN.test(`${error.name}: ${error.message}`));
-}
-
-function LeaguePanelError({
-  error,
-  resetError,
-  retryCount,
-  maxRetries,
-  onReturnToOverview,
-}: {
-  error?: Error;
-  resetError: () => void;
-  retryCount: number;
-  maxRetries: number;
-  onReturnToOverview: () => void;
-}) {
-  const requiresReload = isChunkLoadError(error) || retryCount >= maxRetries;
-
-  return (
-    <section
-      role="alert"
-      aria-labelledby="league-panel-error-heading"
-      className="flex min-h-48 flex-col justify-center rounded-xl border border-destructive-text/30 bg-destructive-soft p-6"
-    >
-      <h2 id="league-panel-error-heading" className="text-lg font-semibold text-foreground">
-        This league section could not be loaded
-      </h2>
-      <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-        Your league navigation is still available. Retry this section or return to the overview.
-      </p>
-      <div className="mt-5 flex flex-wrap gap-3">
-        <button
-          type="button"
-          onClick={requiresReload ? () => window.location.reload() : resetError}
-          className={buttonStyles({ variant: 'primary' })}
-        >
-          {requiresReload ? 'Reload page' : 'Try section again'}
-        </button>
-        <button type="button" onClick={onReturnToOverview} className={buttonStyles()}>
-          Return to overview
-        </button>
-      </div>
-    </section>
-  );
-}
-
-const loadMatchupsPanel = () =>
-  import('./matchups/LeagueMatchupsPanel').then((module) => module.LeagueMatchupsPanel);
-const loadLineupPanel = () =>
-  import('./myteam/LeagueMyTeamPanel').then((module) => module.LeagueMyTeamPanel);
-const loadStandingsPanel = () =>
-  import('./matchups/LeagueStandingsPanel').then((module) => module.LeagueStandingsPanel);
-const loadTradeCentrePanel = () =>
-  import('./trades/LeagueTradeCentrePanel').then((module) => module.LeagueTradeCentrePanel);
-const loadWaiversPanel = () => import('@/components/waivers/LeagueWaiversContainer');
-const loadDraftPanel = () => import('./DraftManager');
-const loadTeamSettingsPanel = () =>
-  import('./LeagueSettingsPanels').then((module) => module.TeamSettingsPanel);
-const loadLeagueSettingsPanel = () =>
-  import('./LeagueSettingsPanels').then((module) => module.LeagueSettingsPanel);
-
-const LeagueMatchupsPanel = dynamic(
-  () => import('./matchups/LeagueMatchupsPanel').then((module) => module.LeagueMatchupsPanel),
-  {
-    loading: () => <LeaguePanelLoading label="matchups" />,
-  }
-);
-const LeagueMyTeamPanel = dynamic(
-  () => import('./myteam/LeagueMyTeamPanel').then((module) => module.LeagueMyTeamPanel),
-  {
-    loading: () => <LeaguePanelLoading label="your lineup" />,
-  }
-);
-const LeagueStandingsPanel = dynamic(
-  () => import('./matchups/LeagueStandingsPanel').then((module) => module.LeagueStandingsPanel),
-  {
-    loading: () => <LeaguePanelLoading label="standings" />,
-  }
-);
-const LeagueTradeCentrePanel = dynamic(
-  () => import('./trades/LeagueTradeCentrePanel').then((module) => module.LeagueTradeCentrePanel),
-  {
-    loading: () => <LeaguePanelLoading label="trades" />,
-  }
-);
-const LeagueWaiversContainer = dynamic(
-  () => import('@/components/waivers/LeagueWaiversContainer'),
-  {
-    loading: () => <LeaguePanelLoading label="waivers" />,
-  }
-);
-const DraftManager = dynamic(() => import('./DraftManager'), {
-  loading: () => <LeaguePanelLoading label="draft management" />,
-});
-const TeamSettingsPanel = dynamic(
-  () => import('./LeagueSettingsPanels').then((module) => module.TeamSettingsPanel),
-  {
-    loading: () => <LeaguePanelLoading label="team settings" />,
-  }
-);
-const LeagueSettingsPanel = dynamic(
-  () => import('./LeagueSettingsPanels').then((module) => module.LeagueSettingsPanel),
-  {
-    loading: () => <LeaguePanelLoading label="league settings" />,
-  }
-);
-
-const TAB_PANEL_PRELOADERS: Partial<Record<TabType, () => Promise<unknown>>> = {
-  roster: loadLineupPanel,
-  matchups: loadMatchupsPanel,
-  lineup: loadLineupPanel,
-  standings: loadStandingsPanel,
-  trades: loadTradeCentrePanel,
-  waivers: loadWaiversPanel,
-  draft: loadDraftPanel,
-  'team-settings': loadTeamSettingsPanel,
-  'league-settings': loadLeagueSettingsPanel,
-};
-
-const preloadLeagueTab = createIntentPreloader(TAB_PANEL_PRELOADERS, (tabId, error) => {
-  logger.warn('League tab preload failed', {
-    tabId,
-    error: error instanceof Error ? error.message : String(error),
-  });
-});
-
-interface Tab {
-  id: TabType;
-  name: string;
-  icon?: React.ReactNode;
-  badge?: number;
-}
-
-interface TabGroup {
-  id: 'play' | 'league' | 'social' | 'settings';
-  name: string;
-  tabs: Tab[];
-}
-
-type OverviewWaiverClaim = {
-  id: string;
-  playerId: string;
-  playerName: string;
-  bidAmount?: number;
-};
-
-const LEAGUE_TAB_GROUPS = [
-  {
-    id: 'play',
-    name: 'Play',
-    tabIds: ['overview', 'roster', 'lineup', 'matchups', 'trades', 'waivers', 'draft'],
-  },
-  { id: 'league', name: 'League', tabIds: ['teams', 'standings'] },
-  { id: 'social', name: 'Social', tabIds: ['social', 'posts', 'activity'] },
-  { id: 'settings', name: 'Settings', tabIds: ['team-settings', 'league-settings'] },
-] as const satisfies ReadonlyArray<{
-  id: TabGroup['id'];
-  name: string;
-  tabIds: readonly TabType[];
-}>;
-
-type GroupedLeagueTabId = (typeof LEAGUE_TAB_GROUPS)[number]['tabIds'][number];
-const allLeagueTabsAreGrouped: Exclude<TabType, GroupedLeagueTabId> extends never ? true : never =
-  true;
-void allLeagueTabsAreGrouped;
-
-const TAB_IDS: readonly TabType[] = LEAGUE_TAB_GROUPS.flatMap((group) => group.tabIds);
-
-function groupLeagueTabs(tabs: readonly Tab[]): TabGroup[] {
-  const tabsById = new Map(tabs.map((tab) => [tab.id, tab]));
-
-  return LEAGUE_TAB_GROUPS.map((group) => ({
-    id: group.id,
-    name: group.name,
-    tabs: group.tabIds
-      .map((tabId) => tabsById.get(tabId))
-      .filter((tab): tab is Tab => Boolean(tab)),
-  })).filter((group) => group.tabs.length > 0);
-}
-
-function getTabOptionLabel(tab: Tab): string {
-  return tab.badge ? `${tab.name} (${tab.badge} unread)` : tab.name;
-}
-
-/** League menu items that open the league social page, and the view each opens ('' = chat). */
-const SOCIAL_PAGE_VIEWS = { social: '', posts: 'board', activity: 'activity' } as const;
-
-function isLeagueTab(value: unknown): value is TabType {
-  return typeof value === 'string' && TAB_IDS.includes(value as TabType);
-}
-
-function getLeagueTabFromSearch(
-  value: string | null,
-  canAccessCompetitionRules = false
-): TabType | null {
-  // Squad and lineup live on one "My Team" tab; old roster links land there.
-  if (value === 'roster') return 'lineup';
-  if (value === 'settings' || value === 'league-settings') {
-    return canAccessCompetitionRules ? 'league-settings' : 'team-settings';
-  }
-
-  return isLeagueTab(value) ? value : null;
-}
-
-function getDraftStatusLabel(status: string | null | undefined): string {
-  return `Draft ${(status ?? 'not started').replace(/_/g, ' ')}`;
-}
-
 export default function LeagueTabs({
   league,
   members,
@@ -284,22 +49,16 @@ export default function LeagueTabs({
   initialTradeDigest = null,
   initialTab,
 }: LeagueTabsProps): React.JSX.Element {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const pathname = usePathname();
-  const requestedTab = searchParams?.get('tab') ?? null;
-  const initialCompetitionRulesAccess =
-    currentUserId === league.ownerId ||
-    members.some(
-      (member) =>
-        member.userId === currentUserId &&
-        (member.role === 'owner' || member.role === 'manager' || member.isCoCommissioner === true)
-    );
-  const [activeTab, setActiveTab] = useState<TabType>(
-    () =>
-      getLeagueTabFromSearch(initialTab ?? requestedTab, initialCompetitionRulesAccess) ??
-      'overview'
-  );
+  const {
+    activeTab,
+    handleTabChange,
+    tabGroups,
+    currentMember,
+    isAdmin,
+    canAccessCompetitionRules,
+    selectedPlayerId,
+    selectedPlayerOwnerMemberId,
+  } = useLeagueTabs({ league, members, currentUserId, initialTradeCentre, initialTab });
   const isBloodsuckerLeague = league.leagueFormat === 'BLOODSUCKER';
   const { summary: bloodsuckerSummary, failed: bloodsuckerFailed } = useBloodsuckerSummary(
     league.id,
@@ -307,293 +66,25 @@ export default function LeagueTabs({
     currentUserId,
     activeTab
   );
-  const [overviewWaiverClaims, setOverviewWaiverClaims] = useState<OverviewWaiverClaim[]>([]);
-  const [overviewWaiversStatus, setOverviewWaiversStatus] = useState<
-    'idle' | 'loading' | 'ready' | 'error'
-  >('idle');
-  const [socialUnread, setSocialUnread] = useState({ chat: 0, board: 0, activity: 0 });
-  const hasReconciledUrl = useRef(false);
-
-  const currentMember = members.find((member) => member.userId === currentUserId);
-  const selectedPlayerId = searchParams?.get('playerId') ?? null;
-  const selectedPlayerOwnerMemberId = searchParams?.get('ownerMemberId') ?? null;
-  const isLeagueOwner = Boolean(currentUserId) && currentUserId === league.ownerId;
-  const isAdmin =
-    isLeagueOwner || currentMember?.role === 'owner' || currentMember?.role === 'manager';
-  const isCoCommissioner = currentMember?.isCoCommissioner === true;
-  const canAccessCompetitionRules = isAdmin || isCoCommissioner;
-  const activeMembers = members.filter((member) => member.isActive !== false);
-  const waiverOrder = league.waiverWire?.waiverOrder ?? [];
-  const waiverPriorityIndex = currentMember
-    ? waiverOrder.findIndex(
-        (memberId) => memberId === currentMember.id || memberId === currentMember.userId
-      )
-    : -1;
-  const waiverPriorityLabel =
-    waiverPriorityIndex >= 0 ? `Priority ${waiverPriorityIndex + 1}` : 'Not set';
-  const waiverPolicyLabel = league.waiverRule ?? league.waiverWire?.waiverResetPolicy ?? 'weekly';
-  const categoryLabels = league.categories.map(
-    (category) => FANTASY_CATEGORIES[category]?.label ?? category
+  const { overviewWaiverClaims, overviewWaiversStatus } = useOverviewWaiverClaims(
+    league.id,
+    currentUserId
   );
-
-  useEffect(() => {
-    if (!currentUserId) return;
-    let cancelled = false;
-    void authenticatedFetch(`/api/leagues/${league.id}/social/summary`, {}, currentUserId)
-      .then(async (response) => {
-        if (!response.ok) return null;
-        return (await response.json()) as {
-          data?: {
-            unread?: { chat?: number; conversations?: number; board?: number; activity?: number };
-          };
-        };
-      })
-      .then((body) => {
-        if (cancelled || !body?.data?.unread) return;
-        setSocialUnread({
-          // The Chat badge counts league chat plus the coach's DMs and groups.
-          chat: (body.data.unread.chat ?? 0) + (body.data.unread.conversations ?? 0),
-          board: body.data.unread.board ?? 0,
-          activity: body.data.unread.activity ?? 0,
-        });
-      })
-      .catch(() => {
-        // Social has its own retry state; league navigation remains available.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [currentUserId, league.id]);
-
-  useEffect(() => {
-    if (!hasReconciledUrl.current && initialTab && requestedTab === null) {
-      hasReconciledUrl.current = true;
-      return;
-    }
-
-    hasReconciledUrl.current = true;
-    const urlTab = getLeagueTabFromSearch(requestedTab, canAccessCompetitionRules) ?? 'overview';
-    setActiveTab((currentTab) => (currentTab === urlTab ? currentTab : urlTab));
-  }, [canAccessCompetitionRules, initialTab, requestedTab]);
-
-  const handleTabChange = (tabId: TabType) => {
-    void preloadLeagueTab(tabId);
-    // Chat, Posts and Activity live on the league social page, one view each.
-    const socialView = SOCIAL_PAGE_VIEWS[tabId as keyof typeof SOCIAL_PAGE_VIEWS];
-    if (socialView !== undefined) {
-      router.push(`/leagues/${league.id}/social${socialView ? `?view=${socialView}` : ''}`);
-      return;
-    }
-    setActiveTab(tabId);
-    const newUrl = `${pathname}?tab=${tabId}`;
-    router.push(newUrl, { scroll: false });
-  };
-
-  const baseTabs: Tab[] = [
-    { id: 'overview', name: 'Overview' },
-    { id: 'teams', name: 'Teams' },
-    { id: 'lineup', name: 'My Team' },
-    { id: 'matchups', name: 'Matchups' },
-    { id: 'standings', name: 'Standings' },
-    {
-      id: 'trades',
-      name: 'Trades',
-      badge:
-        initialTradeCentre && initialTradeCentre.counts.inbox + initialTradeCentre.counts.review > 0
-          ? initialTradeCentre.counts.inbox + initialTradeCentre.counts.review
-          : undefined,
-    },
-    { id: 'waivers', name: 'Waivers' },
-    { id: 'draft', name: 'Draft' },
-    { id: 'social', name: 'Chat', badge: socialUnread.chat || undefined },
-    { id: 'posts', name: 'Posts', badge: socialUnread.board || undefined },
-    { id: 'activity', name: 'Activity', badge: socialUnread.activity || undefined },
-    { id: 'team-settings', name: 'Team Settings' },
-  ];
-  const tabs: Tab[] = canAccessCompetitionRules
-    ? [
-        ...baseTabs,
-        { id: 'league-settings', name: isAdmin ? 'League Settings' : 'Competition Rules' },
-      ]
-    : baseTabs;
-  const tabGroups = groupLeagueTabs(tabs);
-  const waiverMembersIndex = useMemo(
-    () =>
-      Object.fromEntries(
-        members.map((member) => [
-          member.userId,
-          {
-            userId: member.userId,
-            teamId: member.id,
-            teamName: member.teamName,
-          },
-        ])
-      ),
-    [members]
-  );
+  const {
+    activeMembers,
+    waiverPriorityIndex,
+    waiverPriorityLabel,
+    waiverPolicyLabel,
+    categoryLabels,
+    waiverMembersIndex,
+  } = useLeagueOverviewFacts(league, members, currentMember);
   const draftReadiness = league.draftReadiness ?? null;
-  const isDraftComplete =
-    draftReadiness?.status === 'completed' ||
-    draftReadiness?.lifecycle.isComplete === true ||
-    league.status === 'completed';
-  const draftRoomPath =
-    !isDraftComplete && draftReadiness?.draftId && draftReadiness.lifecycle.canEnterRoom
-      ? `/drafts/${draftReadiness.draftId}`
-      : null;
-  useEffect(() => {
-    if (!currentUserId) return;
-
-    const controller = new AbortController();
-
-    async function loadOverviewWaivers() {
-      setOverviewWaiversStatus('loading');
-
-      try {
-        const response = await fetch(
-          `/api/leagues/${encodeURIComponent(league.id)}/waivers?playersLimit=0&activityLimit=0`,
-          { signal: controller.signal }
-        );
-        const payload = (await response.json().catch(() => ({}))) as unknown;
-
-        if (!response.ok) {
-          throw new Error(`status ${response.status}`);
-        }
-
-        const claims = isRecord(payload) && Array.isArray(payload.claims) ? payload.claims : [];
-        const playersIndex =
-          isRecord(payload) && isRecord(payload.playersIndex) ? payload.playersIndex : {};
-        const pendingClaims = claims
-          .map((claim): OverviewWaiverClaim | null => {
-            if (!isRecord(claim)) return null;
-            const id = typeof claim.id === 'string' ? claim.id : null;
-            const playerId = typeof claim.playerId === 'string' ? claim.playerId : null;
-            const status = typeof claim.status === 'string' ? claim.status : 'PENDING';
-
-            if (!id || !playerId || status !== 'PENDING') return null;
-
-            const player = playersIndex[playerId];
-            const playerName =
-              isRecord(player) && typeof player.name === 'string'
-                ? player.name
-                : `Player ${playerId}`;
-
-            return {
-              id,
-              playerId,
-              playerName,
-              bidAmount: typeof claim.bidAmount === 'number' ? claim.bidAmount : undefined,
-            };
-          })
-          .filter((claim): claim is OverviewWaiverClaim => claim !== null)
-          .slice(0, 3);
-
-        if (!controller.signal.aborted) {
-          setOverviewWaiverClaims(pendingClaims);
-          setOverviewWaiversStatus('ready');
-        }
-      } catch {
-        if (!controller.signal.aborted) {
-          setOverviewWaiverClaims([]);
-          setOverviewWaiversStatus('error');
-        }
-      }
-    }
-
-    void loadOverviewWaivers();
-
-    return () => {
-      controller.abort();
-    };
-  }, [currentUserId, league.id]);
 
   return (
     <div className="space-y-6">
       <div className="space-y-5">
         <LeagueHeader league={league} members={members} currentUserId={currentUserId} />
-        <div className="border border-border bg-card">
-          <nav className="max-w-full" aria-label="League sections">
-            <div className="p-3 md:hidden">
-              <label
-                htmlFor="league-section-select"
-                className="mb-1.5 block text-sm font-semibold text-foreground"
-              >
-                League section
-              </label>
-              <select
-                id="league-section-select"
-                value={activeTab}
-                onChange={(event) => {
-                  const tabId = event.target.value as TabType;
-                  handleTabChange(tabId);
-                }}
-                className="block h-11 w-full rounded-md border border-border bg-card px-3 text-sm font-semibold text-foreground focus:border-brand-bar focus:outline-none focus:ring-2 focus:ring-brand-bar/25"
-              >
-                {tabGroups.map((group) => (
-                  <optgroup key={group.id} label={group.name}>
-                    {group.tabs.map((tab) => (
-                      <option key={tab.id} value={tab.id}>
-                        {getTabOptionLabel(tab)}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-            </div>
-
-            <div className="hidden max-w-full overflow-x-auto overscroll-x-contain px-2 md:flex [scrollbar-width:thin]">
-              {tabGroups.map((group, groupIndex) => (
-                <div
-                  key={group.id}
-                  role="group"
-                  aria-label={`${group.name} sections`}
-                  className="flex shrink-0"
-                >
-                  {groupIndex > 0 && (
-                    <span aria-hidden="true" className="mx-2 my-3.5 w-px shrink-0 bg-border" />
-                  )}
-                  {group.tabs.map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => handleTabChange(tab.id)}
-                      onPointerEnter={() => void preloadLeagueTab(tab.id)}
-                      onPointerDown={() => void preloadLeagueTab(tab.id)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          void preloadLeagueTab(tab.id);
-                        }
-                      }}
-                      onFocus={(event) => {
-                        event.currentTarget.scrollIntoView({
-                          block: 'nearest',
-                          inline: 'nearest',
-                        });
-                      }}
-                      aria-current={activeTab === tab.id ? 'page' : undefined}
-                      className={`scroll-mx-3 inline-flex h-12 shrink-0 items-center justify-center border-b-2 px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-bar ${
-                        activeTab === tab.id
-                          ? 'border-brand-bar text-foreground'
-                          : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
-                      }`}
-                    >
-                      <span className="flex items-center gap-1.5">
-                        <span>{tab.name}</span>
-                        {tab.badge && (
-                          <span
-                            aria-label={`${tab.badge} unread`}
-                            className="min-w-5 rounded-sm bg-primary px-1.5 text-center text-xs font-bold leading-5 text-primary-foreground"
-                          >
-                            {tab.badge}
-                          </span>
-                        )}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              ))}
-            </div>
-          </nav>
-        </div>
+        <LeagueTabNav activeTab={activeTab} tabGroups={tabGroups} onTabChange={handleTabChange} />
 
         {/* Tab Content */}
         <div>
@@ -704,52 +195,7 @@ export default function LeagueTabs({
               )}
 
               {activeTab === 'draft' && (
-                <div className="space-y-4">
-                  {draftReadiness && (
-                    <div className="rounded-lg border border-border bg-card p-4">
-                      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                        <div>
-                          <h2 className="text-lg font-semibold text-foreground">
-                            {draftRoomPath ? 'Draft room ready' : 'Draft setup status'}
-                          </h2>
-                          <p className="mt-1 text-sm text-muted-foreground">
-                            {draftRoomPath
-                              ? draftReadiness.lifecycle.isRunning
-                                ? 'The draft is live now.'
-                                : 'The lobby is available for this league.'
-                              : (draftReadiness.blockers[0]?.message ??
-                                'Save draft settings to prepare the draft room.')}
-                          </p>
-                        </div>
-                        {draftRoomPath && (
-                          <button
-                            type="button"
-                            onClick={() => router.push(draftRoomPath)}
-                            className={buttonStyles({ variant: 'primary' })}
-                          >
-                            Enter draft room
-                          </button>
-                        )}
-                      </div>
-                      {!draftRoomPath && draftReadiness.blockers.length > 1 && (
-                        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-                          {draftReadiness.blockers.slice(1).map((blocker) => (
-                            <li key={blocker.id ?? `${blocker.code}:${blocker.message}`}>
-                              {blocker.message}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  )}
-                  <DraftManager
-                    league={league}
-                    members={members}
-                    currentUserId={currentUserId}
-                    onDraftCreated={(draftId) => router.push(`/drafts/${draftId}`)}
-                    onJoinDraftRoom={(draftId) => router.push(`/drafts/${draftId}`)}
-                  />
-                </div>
+                <LeagueDraftTab league={league} members={members} currentUserId={currentUserId} />
               )}
 
               {activeTab === 'team-settings' && (

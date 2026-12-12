@@ -1,0 +1,170 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import type { League, LeagueMember } from '@/types/leagues';
+import { FANTASY_CATEGORIES } from '@/types/fantasyCategories';
+import type { LeagueTradeCentreSnapshot } from '@/server/leagues/trades/tradeContracts';
+import { preloadLeagueTab } from './leagueTabPanels';
+import {
+  SOCIAL_PAGE_VIEWS,
+  getLeagueTabFromSearch,
+  groupLeagueTabs,
+  type Tab,
+  type TabType,
+} from './leagueTabModel';
+import { useLeagueSocialUnread } from './useLeagueSocialUnread';
+
+interface UseLeagueTabsOptions {
+  league: League;
+  members: LeagueMember[];
+  currentUserId?: string;
+  initialTradeCentre: LeagueTradeCentreSnapshot | null;
+  initialTab?: string;
+}
+
+/**
+ * The league page's active tab, kept in step with `?tab=`, plus the viewer's role and the
+ * menu built from it.
+ */
+export function useLeagueTabs({
+  league,
+  members,
+  currentUserId,
+  initialTradeCentre,
+  initialTab,
+}: UseLeagueTabsOptions) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const pathname = usePathname();
+  const requestedTab = searchParams?.get('tab') ?? null;
+  const initialCompetitionRulesAccess =
+    currentUserId === league.ownerId ||
+    members.some(
+      (member) =>
+        member.userId === currentUserId &&
+        (member.role === 'owner' || member.role === 'manager' || member.isCoCommissioner === true)
+    );
+  const [activeTab, setActiveTab] = useState<TabType>(
+    () =>
+      getLeagueTabFromSearch(initialTab ?? requestedTab, initialCompetitionRulesAccess) ??
+      'overview'
+  );
+  const socialUnread = useLeagueSocialUnread(league.id, currentUserId);
+  const hasReconciledUrl = useRef(false);
+
+  const currentMember = members.find((member) => member.userId === currentUserId);
+  const selectedPlayerId = searchParams?.get('playerId') ?? null;
+  const selectedPlayerOwnerMemberId = searchParams?.get('ownerMemberId') ?? null;
+  const isLeagueOwner = Boolean(currentUserId) && currentUserId === league.ownerId;
+  const isAdmin =
+    isLeagueOwner || currentMember?.role === 'owner' || currentMember?.role === 'manager';
+  const isCoCommissioner = currentMember?.isCoCommissioner === true;
+  const canAccessCompetitionRules = isAdmin || isCoCommissioner;
+
+  useEffect(() => {
+    if (!hasReconciledUrl.current && initialTab && requestedTab === null) {
+      hasReconciledUrl.current = true;
+      return;
+    }
+
+    hasReconciledUrl.current = true;
+    const urlTab = getLeagueTabFromSearch(requestedTab, canAccessCompetitionRules) ?? 'overview';
+    setActiveTab((currentTab) => (currentTab === urlTab ? currentTab : urlTab));
+  }, [canAccessCompetitionRules, initialTab, requestedTab]);
+
+  const handleTabChange = (tabId: TabType) => {
+    void preloadLeagueTab(tabId);
+    // Chat, Posts and Activity live on the league social page, one view each.
+    const socialView = SOCIAL_PAGE_VIEWS[tabId as keyof typeof SOCIAL_PAGE_VIEWS];
+    if (socialView !== undefined) {
+      router.push(`/leagues/${league.id}/social${socialView ? `?view=${socialView}` : ''}`);
+      return;
+    }
+    setActiveTab(tabId);
+    const newUrl = `${pathname}?tab=${tabId}`;
+    router.push(newUrl, { scroll: false });
+  };
+
+  const baseTabs: Tab[] = [
+    { id: 'overview', name: 'Overview' },
+    { id: 'teams', name: 'Teams' },
+    { id: 'lineup', name: 'My Team' },
+    { id: 'matchups', name: 'Matchups' },
+    { id: 'standings', name: 'Standings' },
+    {
+      id: 'trades',
+      name: 'Trades',
+      badge:
+        initialTradeCentre && initialTradeCentre.counts.inbox + initialTradeCentre.counts.review > 0
+          ? initialTradeCentre.counts.inbox + initialTradeCentre.counts.review
+          : undefined,
+    },
+    { id: 'waivers', name: 'Waivers' },
+    { id: 'draft', name: 'Draft' },
+    { id: 'social', name: 'Chat', badge: socialUnread.chat || undefined },
+    { id: 'posts', name: 'Posts', badge: socialUnread.board || undefined },
+    { id: 'activity', name: 'Activity', badge: socialUnread.activity || undefined },
+    { id: 'team-settings', name: 'Team Settings' },
+  ];
+  const tabs: Tab[] = canAccessCompetitionRules
+    ? [
+        ...baseTabs,
+        { id: 'league-settings', name: isAdmin ? 'League Settings' : 'Competition Rules' },
+      ]
+    : baseTabs;
+  const tabGroups = groupLeagueTabs(tabs);
+
+  return {
+    activeTab,
+    handleTabChange,
+    tabGroups,
+    currentMember,
+    isAdmin,
+    canAccessCompetitionRules,
+    selectedPlayerId,
+    selectedPlayerOwnerMemberId,
+  };
+}
+
+/** Per-league figures the overview tab shows: active teams, waiver priority, categories. */
+export function useLeagueOverviewFacts(
+  league: League,
+  members: LeagueMember[],
+  currentMember: LeagueMember | undefined
+) {
+  const activeMembers = members.filter((member) => member.isActive !== false);
+  const waiverOrder = league.waiverWire?.waiverOrder ?? [];
+  const waiverPriorityIndex = currentMember
+    ? waiverOrder.findIndex(
+        (memberId) => memberId === currentMember.id || memberId === currentMember.userId
+      )
+    : -1;
+  const waiverPriorityLabel =
+    waiverPriorityIndex >= 0 ? `Priority ${waiverPriorityIndex + 1}` : 'Not set';
+  const waiverPolicyLabel = league.waiverRule ?? league.waiverWire?.waiverResetPolicy ?? 'weekly';
+  const categoryLabels = league.categories.map(
+    (category) => FANTASY_CATEGORIES[category]?.label ?? category
+  );
+  const waiverMembersIndex = useMemo(
+    () =>
+      Object.fromEntries(
+        members.map((member) => [
+          member.userId,
+          {
+            userId: member.userId,
+            teamId: member.id,
+            teamName: member.teamName,
+          },
+        ])
+      ),
+    [members]
+  );
+
+  return {
+    activeMembers,
+    waiverPriorityIndex,
+    waiverPriorityLabel,
+    waiverPolicyLabel,
+    categoryLabels,
+    waiverMembersIndex,
+  };
+}
