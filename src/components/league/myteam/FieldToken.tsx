@@ -102,7 +102,7 @@ export function Token({
           <span
             aria-hidden="true"
             data-glyph={view.slot}
-            className={`flex size-8 items-center justify-center rounded-full border-2 border-dashed text-[11px] font-bold before:content-[attr(data-glyph)] ${
+            className={`flex size-8 items-center justify-center rounded-full border-2 border-dashed text-[0.6875rem] font-bold before:content-[attr(data-glyph)] ${
               onGrass
                 ? view.target
                   ? 'border-background bg-primary text-primary-foreground'

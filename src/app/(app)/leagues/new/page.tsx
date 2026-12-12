@@ -166,7 +166,7 @@ export default function NewLeaguePage() {
           </button>
 
           <header className="mt-6">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+            <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
               Commissioner setup
             </p>
             <h1 className="mt-2 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">

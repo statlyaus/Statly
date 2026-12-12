@@ -73,7 +73,7 @@ export function TradeScarf({
           {story.nets.tradeAlone.map((net) => (
             <li key={net.clubId} className="flex items-center gap-2">
               <ClubBadge clubName={net.clubName} />
-              <span className="text-[20px] leading-tight font-bold tabular-nums">
+              <span className="text-[1.25rem] leading-tight font-bold tabular-nums">
                 {netText(net)}
               </span>
             </li>

@@ -17,7 +17,7 @@ export function Stint() {
   return (
     <div className="grid gap-6">
       <Bars title={SEASON_BARS_TITLE} bars={seasonBars} />
-      <p className="text-[15px]">
+      <p className="text-[0.9375rem]">
         Five seasons at Adelaide: {seasonBars.map((x) => x.label).join(' + ')} ={' '}
         <strong className="font-display font-bold">{f2(produced)} PAV</strong> produced for the club
         so far.
@@ -50,16 +50,16 @@ export function ValueLine() {
                 className="border-2 border-dashed border-primary bg-accent"
                 style={{ height: `${(x.expected / x.value) * 100}%` }}
               />
-              <span className="absolute -top-5 left-1/2 -translate-x-1/2 text-[12px] font-semibold">
+              <span className="absolute -top-5 left-1/2 -translate-x-1/2 text-[0.75rem] font-semibold">
                 {f1(x.value)}
               </span>
-              <em className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[11px] not-italic text-muted-foreground">
+              <em className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[0.6875rem] not-italic text-muted-foreground">
                 {x.season}
               </em>
             </div>
           ))}
         </div>
-        <div className="flex gap-4 pt-5 text-[13px]" aria-hidden="true">
+        <div className="flex gap-4 pt-5 text-[0.8125rem]" aria-hidden="true">
           <span className="inline-flex items-center gap-1.5">
             <i className="inline-block h-3 w-3 bg-primary" />
             Produced so far
@@ -70,10 +70,10 @@ export function ValueLine() {
           </span>
         </div>
         <details>
-          <summary className="cursor-pointer text-[13px] text-muted-foreground">
+          <summary className="cursor-pointer text-[0.8125rem] text-muted-foreground">
             Show the values
           </summary>
-          <table className={cn(tableStyles.compactTable, 'mt-2 text-[13px]')}>
+          <table className={cn(tableStyles.compactTable, 'mt-2 text-[0.8125rem]')}>
             <caption className="sr-only">{title}</caption>
             <thead>
               <tr className={tableStyles.headRow}>
@@ -135,7 +135,7 @@ export function ExpectedView() {
   return (
     <div className="grid gap-3">
       <div className="overflow-x-auto">
-        <table className={cn(tableStyles.compactTable, 'text-[13px]')}>
+        <table className={cn(tableStyles.compactTable, 'text-[0.8125rem]')}>
           <thead>
             <tr className={tableStyles.headRow}>
               <th scope="col" className={tableStyles.compactTh}>
@@ -192,7 +192,7 @@ export function ExpectedView() {
           </tbody>
         </table>
       </div>
-      <p className="text-[14px] text-muted-foreground">
+      <p className="text-[0.875rem] text-muted-foreground">
         That&apos;s about {f1(e.expectedSeasons)} more seasons and {f0(e.expectedGames)} more games
         at Adelaide, on average. Figures are rounded to two decimals so they add up.
       </p>
@@ -228,13 +228,13 @@ export function PicksView() {
             key={head}
             className="grid content-start gap-1 border-2 border-foreground bg-card p-3"
           >
-            <span className="text-[13px] text-muted-foreground">{head}</span>
-            <span className="font-display text-[24px] font-bold leading-none">{value}</span>
-            <span className="text-[13px] leading-snug">{body}</span>
+            <span className="text-[0.8125rem] text-muted-foreground">{head}</span>
+            <span className="font-display text-[1.5rem] font-bold leading-none">{value}</span>
+            <span className="text-[0.8125rem] leading-snug">{body}</span>
           </div>
         ))}
       </div>
-      <div className="ground-tint grid gap-1 p-4 text-[14px]">
+      <div className="ground-tint grid gap-1 p-4 text-[0.875rem]">
         <b className="font-display">Matched bids</b>
         <span>
           A pick that covered 600 of the 1,000 draft points a bid needed owns 60% of the player
@@ -284,7 +284,7 @@ export function Misses() {
 
 export function Ledger({ lines }: { lines: readonly [string, string][] }) {
   return (
-    <dl className="grid text-[15px]">
+    <dl className="grid text-[0.9375rem]">
       {lines.map(([name, value], i) => (
         <div
           key={name}
@@ -310,7 +310,7 @@ export function Tally({
   return (
     <div className="grid gap-2">
       <span className={label}>{head}</span>
-      <div className="flex flex-wrap gap-2 text-[14px]">
+      <div className="flex flex-wrap gap-2 text-[0.875rem]">
         {items.map(({ k, value }) => (
           <span
             key={k}
@@ -352,7 +352,7 @@ export function Scale({ value, fill }: { value: number; fill: string }) {
       {ticks.map(([t, l]) => (
         <span
           key={t}
-          className="absolute top-[26px] -translate-x-1/2 whitespace-nowrap text-[11px] text-muted-foreground"
+          className="absolute top-[26px] -translate-x-1/2 whitespace-nowrap text-[0.6875rem] text-muted-foreground"
           style={{ left: l }}
         >
           {t}
