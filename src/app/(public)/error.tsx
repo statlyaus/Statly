@@ -5,15 +5,15 @@ import { RouteErrorState } from '@/components/ui/RouteErrorState';
 // Renders inside the public header and footer, so visitors keep navigation when one page fails.
 export default function PublicRouteError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   return (
     <RouteErrorState
       error={error}
-      reset={reset}
+      retry={retry}
       boundary="public-route"
       homeHref="/"
       homeLabel="Go home"
