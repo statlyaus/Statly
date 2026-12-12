@@ -9,6 +9,7 @@ const files = [
   'src/components/navigation/MainNavigation.tsx',
   'src/app/(app)/drafts/page.tsx',
   'src/app/(app)/leagues/join/page.tsx',
+  'src/components/navigation/PublicSiteShell.tsx',
 ];
 
 function read(path: string): string {

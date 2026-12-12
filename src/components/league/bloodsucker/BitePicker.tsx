@@ -90,7 +90,7 @@ function PlayerGroups({
           if (inGroup.length === 0) return null;
           return (
             <div key={group} className="mt-3">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <h3 className="text-xs font-semibold text-muted-foreground">
                 {SLOT_GROUP_LABELS[group]}
               </h3>
               <ul className="mt-1 grid gap-1">

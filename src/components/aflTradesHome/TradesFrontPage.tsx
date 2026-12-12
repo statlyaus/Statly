@@ -179,7 +179,7 @@ export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
                     ) : (
                       <span className="col-start-2 row-start-1 flex flex-wrap items-center gap-x-2 sm:w-full sm:flex-col sm:items-start sm:gap-1 sm:px-1.5 sm:pb-2">
                         {biggest === null ? (
-                          <span className="font-hand text-xl leading-none text-primary">
+                          <span className="font-hand text-2xl leading-none text-primary">
                             projected
                           </span>
                         ) : null}

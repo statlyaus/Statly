@@ -122,7 +122,7 @@ export function DraftTradeDetail({
                           withCircle
                           decorative
                         />
-                        <span className="text-sm font-medium text-foreground/90">{name}</span>
+                        <span className="text-sm font-medium text-foreground">{name}</span>
                       </div>
                     ))}
                   </div>

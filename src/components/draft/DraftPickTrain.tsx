@@ -175,7 +175,7 @@ export default function DraftPickTrain({
               <div className="min-w-0">
                 <p className="truncate text-base font-semibold leading-6">{teamLabel}</p>
                 {slot.teamName && slot.teamName !== slot.displayName && (
-                  <p className="mt-1 truncate text-sm opacity-80">{slot.displayName}</p>
+                  <p className="mt-1 truncate text-sm text-muted-foreground">{slot.displayName}</p>
                 )}
               </div>
 
@@ -188,7 +188,7 @@ export default function DraftPickTrain({
                 >
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold">{slot.player.name}</p>
-                    <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs opacity-75">
+                    <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
                       <span>{slot.player.position}</span>
                       <span aria-hidden="true">/</span>
                       <ClubSquare club={slot.player.club} />

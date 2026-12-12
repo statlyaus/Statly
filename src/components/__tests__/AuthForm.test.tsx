@@ -238,7 +238,7 @@ describe('AuthForm', () => {
     render(<AuthForm initialMode="signup" />);
 
     await user.type(screen.getByLabelText('Password'), 'password123');
-    await user.type(screen.getByLabelText('Confirm Password'), 'different123');
+    await user.type(screen.getByLabelText('Confirm password'), 'different123');
 
     await waitFor(() => {
       expect(screen.getByText('Passwords do not match')).toBeInTheDocument();
@@ -304,7 +304,7 @@ describe('AuthForm', () => {
     render(<AuthForm initialMode="signup" />);
 
     expect(screen.getByLabelText('Password')).toHaveAttribute('autocomplete', 'new-password');
-    expect(screen.getByLabelText('Confirm Password')).toHaveAttribute(
+    expect(screen.getByLabelText('Confirm password')).toHaveAttribute(
       'autocomplete',
       'new-password'
     );

@@ -14,7 +14,7 @@ export function renderReceiveSummary(
     return <p className="text-xs text-muted-foreground">No received assets recorded</p>;
   }
   return summary.map((entry) => (
-    <p key={`${keyPrefix}-${entry.clubName}`} className="text-xs leading-snug text-foreground/85">
+    <p key={`${keyPrefix}-${entry.clubName}`} className="text-xs leading-snug text-foreground">
       <span className="font-semibold">{entry.clubName}</span>
       <span>{` receives ${formatReceiveSummary(entry)}`}</span>
     </p>

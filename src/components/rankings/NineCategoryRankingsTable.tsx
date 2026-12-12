@@ -122,7 +122,7 @@ function NineCategoryRankingsTable({ players }: Props): React.JSX.Element {
                       {shortLabel}
                     </abbr>
                   </div>
-                  <div className="text-xs opacity-75">avg/z</div>
+                  <div className="text-xs">avg/z</div>
                 </th>
               ))}
             </tr>

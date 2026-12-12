@@ -130,11 +130,11 @@ export function AuthPasswordFields({ form }: { form: AuthFormState }) {
         )}
       </div>
 
-      {/* Confirm Password Field (for signup) */}
+      {/* Confirm password Field (for signup) */}
       {isSignup && (
         <div className="space-y-2">
           <label htmlFor="confirmPassword" className="block text-sm font-semibold text-foreground">
-            Confirm Password
+            Confirm password
           </label>
           <div className="relative group">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">

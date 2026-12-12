@@ -203,7 +203,7 @@ export function useMatchLogTableState({
     { field: 'season', label: 'Season' },
     { field: 'round', label: 'Round' },
     { field: 'opponent', label: 'Opponent' },
-    { field: 'totalValue', label: 'Statly Value' },
+    { field: 'totalValue', label: 'Statly value' },
     { field: 'disposals', label: 'Disposals' },
     { field: 'marks', label: 'Marks' },
     { field: 'tackles', label: 'Tackles' },
