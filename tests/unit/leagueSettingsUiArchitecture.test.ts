@@ -15,10 +15,18 @@ describe('league settings UI architecture', () => {
       .map((name) => readFileSync(join(process.cwd(), 'src/components/league', name), 'utf8'))
       .join('\n');
   const leagueSettingsSource = () =>
-    readFileSync(
-      join(process.cwd(), 'src/components/league/settings/LeagueSettingsPanel.tsx'),
-      'utf8'
-    );
+    [
+      'LeagueSettingsPanel.tsx',
+      'useLeagueSettings.ts',
+      'LeagueBasicsSection.tsx',
+      'LeagueDraftSettingsSection.tsx',
+      'LeagueRosterSettingsSection.tsx',
+      'LeagueAutoPickWaiverSection.tsx',
+    ]
+      .map((name) =>
+        readFileSync(join(process.cwd(), 'src/components/league/settings', name), 'utf8')
+      )
+      .join('\n');
   const teamSettingsSource = () =>
     readFileSync(
       join(process.cwd(), 'src/components/league/settings/TeamSettingsPanel.tsx'),
