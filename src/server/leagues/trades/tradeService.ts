@@ -382,6 +382,14 @@ async function moveStrandedAdminReviews(
         if (reviewMode === 'admin') return null;
 
         if (reviewMode === 'none') {
+          // Completing now moves players, so a traded player whose game has started holds it
+          // until the round ends, as the due-review sweep does.
+          const { firstPlayerIds, secondPlayerIds } = offeredExchange(thread);
+          await enforcePlayersMovable(
+            thread.leagueId,
+            [...firstPlayerIds, ...secondPlayerIds],
+            now
+          );
           return (await finalizeTrade(tx, thread, null, now)).status === 'COMPLETED';
         }
         const transition = determineAcceptanceTransition(

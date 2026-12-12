@@ -479,7 +479,8 @@ A player whose AFL game has started in the round in progress cannot leave his ro
 ends (owner decision 2026-11-08), whatever the lock policy: a free-agent drop answers 409, a waiver
 claim that would drop him fails at settlement, and a trade that includes him is refused at proposal,
 counter, acceptance and commissioner approval (409, code `PLAYER_LOCKED`); a vetoable trade whose
-review ends mid-round waits and completes at the first run after the round ends. The check reads the
+review ends mid-round, and a commissioner review left with nobody to approve or vote on it, wait
+and complete at the first run after the round ends. The check reads the
 official fixture start times (the source lineup locks use), not a lineup row's stamped `lockedAt`; a
 player whose game start is unknown is held once the round has started, and unreadable match timing
 refuses the move (503) rather than guessing. A player who does leave a roster is removed from that
