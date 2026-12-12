@@ -6,6 +6,7 @@ import type {
 } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
 
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ShareButton } from '@/components/ui/ShareButton';
 import { textLinkStyles } from '@/components/ui/controlStyles';
 
 import './tradeStory.css';
@@ -154,7 +155,14 @@ export function TradesListPage({
         className={`relative bg-card lg:min-h-0 lg:overflow-y-auto lg:border-r lg:border-border xl:col-start-2 xl:row-start-1 ${previewing ? 'max-lg:hidden' : ''}`}
       >
         <div className="px-4 pt-4 pb-3">
-          <h1 className="font-display ts-head font-extrabold tracking-tight">AFL trades, valued</h1>
+          {/* Shares the list as filtered, without an open trade: a link titled for the list should
+              not open on one trade's preview. */}
+          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+            <h1 className="font-display ts-head font-extrabold tracking-tight">
+              AFL trades, valued
+            </h1>
+            <ShareButton size="sm" url={tradesListHref({ ...query, trade: null })} />
+          </div>
           <p className="mt-1 ts-small text-muted-foreground">
             Each club’s result so far, in PAV. {source.label}.{' '}
             <Link href="/afl/trades/method" prefetch={false} className={underline}>
