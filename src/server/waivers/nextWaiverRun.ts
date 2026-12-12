@@ -1,4 +1,19 @@
-import { isWaiverRunHour } from './waiverSchedule';
+/** Waivers run once a day, at 6 am Melbourne time. */
+export const WAIVER_RUN_TIME_ZONE = 'Australia/Melbourne';
+export const WAIVER_RUN_HOUR = 6;
+
+// The scheduler runs hourly in UTC, so daylight saving is handled here: the daily run is the one that
+// lands in the 6 am Melbourne hour.
+export function isWaiverRunHour(now: Date): boolean {
+  const hour = Number(
+    new Intl.DateTimeFormat('en-AU', {
+      timeZone: WAIVER_RUN_TIME_ZONE,
+      hour: 'numeric',
+      hourCycle: 'h23',
+    }).format(now)
+  );
+  return hour === WAIVER_RUN_HOUR;
+}
 
 const HOUR_MS = 60 * 60 * 1000;
 
