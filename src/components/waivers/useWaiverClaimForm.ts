@@ -1,0 +1,223 @@
+import { useEffect, useMemo, useState } from 'react';
+
+import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
+import {
+  getSortValue,
+  normalizeCategories,
+  readPlayerTeam,
+  type PlayerOption,
+  type WaiverClaimSubmitResult,
+  type WaiverFAABSystemProps,
+  type WaiverSortKey,
+} from './waiverHelpers';
+
+type UseWaiverClaimFormOptions = Required<
+  Pick<
+    WaiverFAABSystemProps,
+    'userClaims' | 'availablePlayers' | 'rosterDropOptions' | 'selectedCategories' | 'minimumBid'
+  >
+> &
+  Pick<
+    WaiverFAABSystemProps,
+    | 'onSubmitClaim'
+    | 'currentBalance'
+    | 'totalBudget'
+    | 'balanceStatus'
+    | 'initialPlayerId'
+    | 'onSearchPlayers'
+  >;
+
+/**
+ * Waiver wire state: search, position filter and sort over the pool, the FAAB balance shown and
+ * whether it blocks bidding, and the confirm-then-submit claim flow.
+ */
+export function useWaiverClaimForm({
+  userClaims,
+  availablePlayers,
+  rosterDropOptions,
+  selectedCategories,
+  minimumBid,
+  onSubmitClaim,
+  currentBalance,
+  totalBudget,
+  balanceStatus = 'loaded',
+  initialPlayerId,
+  onSearchPlayers,
+}: UseWaiverClaimFormOptions) {
+  const [searchTerm, setSearchTerm] = useState('');
+  useEffect(() => {
+    onSearchPlayers?.(searchTerm.trim());
+  }, [onSearchPlayers, searchTerm]);
+  const [positionFilter, setPositionFilter] = useState('ALL');
+  const [sortBy, setSortBy] = useState<WaiverSortKey>('statlyZ');
+  const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
+  const [dropPlayerId, setDropPlayerId] = useState('');
+  const [bidAmount, setBidAmount] = useState(minimumBid);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<string | null>(null);
+  const visibleCategories = useMemo(
+    () => normalizeCategories(selectedCategories),
+    [selectedCategories]
+  );
+  const availablePositions = useMemo(() => {
+    const positions = new Set(
+      availablePlayers
+        .map((player) => player.position)
+        .filter((position): position is string => Boolean(position))
+    );
+    return ['ALL', ...Array.from(positions).sort()];
+  }, [availablePlayers]);
+  const filteredPlayers = useMemo(() => {
+    const normalizedSearch = searchTerm.trim().toLowerCase();
+    const filtered = availablePlayers.filter((player) => {
+      const team = readPlayerTeam(player);
+      const matchesSearch =
+        normalizedSearch.length === 0 ||
+        player.name.toLowerCase().includes(normalizedSearch) ||
+        team.toLowerCase().includes(normalizedSearch) ||
+        (player.position || '').toLowerCase().includes(normalizedSearch);
+      const matchesPosition = positionFilter === 'ALL' || player.position === positionFilter;
+
+      return matchesSearch && matchesPosition;
+    });
+
+    return filtered.sort((a, b) => {
+      const aValue = getSortValue(a, sortBy);
+      const bValue = getSortValue(b, sortBy);
+      if (aValue < bValue) return sortBy === 'statlyZ' ? 1 : -1;
+      if (aValue > bValue) return sortBy === 'statlyZ' ? -1 : 1;
+      return a.name.localeCompare(b.name);
+    });
+  }, [availablePlayers, positionFilter, searchTerm, sortBy]);
+  const selectedPlayer = useMemo(
+    () => availablePlayers.find((player) => player.id === selectedPlayerId) ?? null,
+    [availablePlayers, selectedPlayerId]
+  );
+  // Never stand the league budget in for a balance that did not load.
+  // A league with no budget does not use FAAB; one whose settings never loaded is unknown.
+  const hasBalance = typeof currentBalance === 'number';
+  const balanceUnavailable =
+    !hasBalance &&
+    balanceStatus !== 'loading' &&
+    (typeof totalBudget === 'number' || balanceStatus === 'failed');
+  const balanceLabel =
+    balanceStatus === 'loading' && !hasBalance
+      ? 'Loading…'
+      : hasBalance
+        ? `$${currentBalance}`
+        : balanceUnavailable
+          ? 'Unavailable'
+          : 'Not used';
+  const bidBlockedReason = hasBalance
+    ? null
+    : balanceStatus === 'loading'
+      ? 'Loading your FAAB balance…'
+      : balanceUnavailable
+        ? 'Your FAAB balance is unavailable. Reload before bidding.'
+        : null;
+
+  const handleSelectPlayer = (playerId: string | null) => {
+    setSelectedPlayerId(playerId);
+    setDropPlayerId('');
+    setBidAmount(minimumBid);
+    setSubmitError(null);
+  };
+
+  useEffect(() => {
+    if (!initialPlayerId || selectedPlayerId === initialPlayerId) return;
+    const player = availablePlayers.find((candidate) => candidate.id === initialPlayerId);
+    if (!player) return;
+
+    setSelectedPlayerId(initialPlayerId);
+    setSearchTerm(player.name);
+    setDropPlayerId('');
+    setBidAmount(minimumBid);
+  }, [availablePlayers, initialPlayerId, minimumBid, selectedPlayerId]);
+
+  const handleSubmitClaim = async (player: PlayerOption) => {
+    const dropPlayerName = rosterDropOptions.find((option) => option.id === dropPlayerId)?.name;
+    const balanceAfterBid = typeof currentBalance === 'number' ? currentBalance - bidAmount : null;
+    const confirmed = await confirm({
+      title: `Bid $${bidAmount} on ${player.name}?`,
+      description: [
+        dropPlayerName
+          ? `${dropPlayerName} will be dropped if the claim succeeds.`
+          : 'No player will be dropped.',
+        balanceAfterBid === null ? null : `FAAB left after this bid: $${balanceAfterBid}.`,
+        'Claims are processed automatically at 6 am Melbourne time.',
+      ]
+        .filter(Boolean)
+        .join(' '),
+      confirmLabel: 'Place bid',
+    });
+    if (!confirmed || !onSubmitClaim) return;
+
+    setSubmitting(true);
+    setSubmitError(null);
+    setConfirmation(null);
+    let result: WaiverClaimSubmitResult;
+    try {
+      result = await onSubmitClaim({
+        playerId: player.id,
+        playerName: player.name,
+        playerPosition: player.position || '',
+        playerTeam: readPlayerTeam(player),
+        action: 'add',
+        dropPlayerId: dropPlayerId || undefined,
+        dropPlayerName,
+        bidAmount,
+        priority: userClaims.length + 1,
+        status: 'pending',
+        submittedAt: new Date(),
+        userId: '',
+        userName: 'You',
+      });
+    } catch {
+      result = { ok: false, error: 'Failed to submit waiver claim' };
+    } finally {
+      setSubmitting(false);
+    }
+
+    if (!result.ok) {
+      setSubmitError(result.error);
+      return;
+    }
+    const stored = result.claim;
+    setConfirmation(
+      [
+        `Claim stored: ${stored.playerName}`,
+        typeof stored.bidAmount === 'number' ? `, bid $${stored.bidAmount}` : '',
+        stored.dropPlayerName ? `, drop ${stored.dropPlayerName}` : '',
+        '.',
+      ].join('')
+    );
+    handleSelectPlayer(null);
+  };
+
+  return {
+    confirmDialog,
+    searchTerm,
+    setSearchTerm,
+    positionFilter,
+    setPositionFilter,
+    sortBy,
+    setSortBy,
+    visibleCategories,
+    availablePositions,
+    filteredPlayers,
+    selectedPlayer,
+    dropPlayerId,
+    setDropPlayerId,
+    bidAmount,
+    setBidAmount,
+    submitting,
+    submitError,
+    confirmation,
+    balanceLabel,
+    bidBlockedReason,
+    handleSelectPlayer,
+    handleSubmitClaim,
+  };
+}

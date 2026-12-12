@@ -1,0 +1,269 @@
+'use client';
+
+import React from 'react';
+import Image from 'next/image';
+
+import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
+import { getTeamAbbreviation, getTeamLogo } from '@/lib/teamLogos';
+import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
+import {
+  ACTIONS_COLUMN_WIDTH,
+  formatCategoryAverage,
+  PLAYER_COLUMN_WIDTH,
+  PROFILE_COLUMN_WIDTH,
+  readCategoryAverage,
+  readPlayerTeam,
+  readStatlyZ,
+  STAT_COLUMN_WIDTH,
+  type PlayerOption,
+} from './waiverHelpers';
+import { NoLosersClubLine } from './WaiverPanels';
+import { WaiverClaimForm } from './WaiverClaimForm';
+
+export function WaiverPlayerTable({
+  players,
+  visibleCategories,
+  selectedPlayerId,
+  bidAmount,
+  dropPlayerId,
+  minimumBid,
+  rosterDropOptions,
+  submitting,
+  submitError,
+  bidBlockedReason,
+  onSelectPlayer,
+  onBidChange,
+  onDropChange,
+  onSubmitClaim,
+}: {
+  players: PlayerOption[];
+  visibleCategories: FantasyCategoryKey[];
+  selectedPlayerId: string | null;
+  bidAmount: number;
+  dropPlayerId: string;
+  minimumBid: number;
+  rosterDropOptions: PlayerOption[];
+  submitting: boolean;
+  submitError: string | null;
+  bidBlockedReason: string | null;
+  onSelectPlayer: (playerId: string | null) => void;
+  onBidChange: (value: number) => void;
+  onDropChange: (value: string) => void;
+  onSubmitClaim?: (player: PlayerOption) => void;
+}): React.JSX.Element {
+  const statColumnCount = Math.max(visibleCategories.length, 1);
+  const tableMinWidth =
+    PLAYER_COLUMN_WIDTH +
+    PROFILE_COLUMN_WIDTH +
+    statColumnCount * STAT_COLUMN_WIDTH +
+    ACTIONS_COLUMN_WIDTH;
+
+  return (
+    <div className="relative min-h-0">
+      <div className="max-h-[680px] overflow-auto">
+        <table
+          className={cn(tableStyles.table, 'table-fixed')}
+          style={{ minWidth: tableMinWidth }}
+          aria-label="Available waiver players"
+        >
+          <caption className="sr-only">
+            Available waiver players with profile, league stats, and waiver claim actions.
+          </caption>
+          <colgroup>
+            <col style={{ width: PLAYER_COLUMN_WIDTH }} />
+            <col style={{ width: PROFILE_COLUMN_WIDTH }} />
+            {visibleCategories.length > 0 ? (
+              visibleCategories.map((category) => (
+                <col key={category} style={{ width: STAT_COLUMN_WIDTH }} />
+              ))
+            ) : (
+              <col style={{ width: STAT_COLUMN_WIDTH }} />
+            )}
+            <col style={{ width: ACTIONS_COLUMN_WIDTH }} />
+          </colgroup>
+          <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 text-sm font-medium text-muted-foreground backdrop-blur">
+            <tr className={cn(tableStyles.headRow, 'bg-transparent')}>
+              <th
+                scope="col"
+                rowSpan={visibleCategories.length > 0 ? 2 : 1}
+                className={cn(tableStyles.th, 'sm:px-5')}
+              >
+                Player
+              </th>
+              <th
+                scope="col"
+                rowSpan={visibleCategories.length > 0 ? 2 : 1}
+                className={tableStyles.th}
+              >
+                Profile
+              </th>
+              <th
+                scope={visibleCategories.length > 0 ? 'colgroup' : 'col'}
+                colSpan={visibleCategories.length > 0 ? visibleCategories.length : 1}
+                className={cn(tableStyles.th, 'border-x border-border/70')}
+              >
+                League Stats
+              </th>
+              <th
+                scope="col"
+                rowSpan={visibleCategories.length > 0 ? 2 : 1}
+                className={cn(tableStyles.th, 'sm:px-5')}
+              >
+                Actions
+              </th>
+            </tr>
+            {visibleCategories.length > 0 && (
+              <tr className={cn(tableStyles.headRow, 'border-t border-border/70 bg-transparent')}>
+                {visibleCategories.map((category) => {
+                  const categoryData = FANTASY_CATEGORIES[category];
+
+                  return (
+                    <th
+                      key={category}
+                      scope="col"
+                      aria-label={categoryData.label}
+                      className={cn(
+                        tableStyles.th,
+                        tableStyles.number,
+                        'border-l border-border/70 px-3 py-2 first:border-l'
+                      )}
+                      title={categoryData.label}
+                    >
+                      {categoryData.abbrev}
+                    </th>
+                  );
+                })}
+              </tr>
+            )}
+          </thead>
+          <tbody>
+            {players.map((player) => {
+              const team = readPlayerTeam(player);
+              const teamLogo = getTeamLogo(team);
+              const teamAbbreviation = getTeamAbbreviation(team);
+              const isSelected = selectedPlayerId === player.id;
+              const statlyZ = readStatlyZ(player);
+
+              return (
+                <tr
+                  key={player.id}
+                  className={cn(
+                    tableStyles.row,
+                    'transition-colors hover:bg-muted/50',
+                    isSelected && 'bg-primary/5'
+                  )}
+                >
+                  <th scope="row" className={cn(tableStyles.td, 'font-normal sm:px-5')}>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-md border border-border bg-background p-1.5">
+                        <Image
+                          src={teamLogo}
+                          alt=""
+                          aria-hidden="true"
+                          width={32}
+                          height={32}
+                          unoptimized={teamLogo.endsWith('.svg')}
+                          className="h-8 max-w-8 object-contain"
+                          style={{ width: 'auto' }}
+                        />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="truncate text-base font-semibold text-foreground">
+                          {player.name}
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                          <span className="rounded-md border border-border bg-muted px-2 py-0.5 font-semibold text-foreground">
+                            {player.position || 'UNK'}
+                          </span>
+                          <span className="rounded-md border border-border bg-background px-2 py-0.5 font-medium text-foreground">
+                            {teamAbbreviation || '-'}
+                          </span>
+                          <span>{team || 'Club pending'}</span>
+                          {player.noLosersClub ? (
+                            <NoLosersClubLine club={player.noLosersClub} />
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+                  </th>
+                  <td className={tableStyles.td}>
+                    <div className="space-y-2">
+                      <div>
+                        <div className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                          Statly Z
+                        </div>
+                        <div className="mt-1 text-lg font-semibold leading-none text-foreground">
+                          {statlyZ === null ? 'Pending' : statlyZ.toFixed(2)}
+                        </div>
+                      </div>
+                      <span className="inline-flex rounded-md border border-border bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
+                        On waivers
+                      </span>
+                    </div>
+                  </td>
+                  {visibleCategories.length > 0 ? (
+                    visibleCategories.map((category) => (
+                      <td
+                        key={category}
+                        className={cn(
+                          tableStyles.td,
+                          tableStyles.number,
+                          'border-l border-border/60 px-3 font-semibold text-foreground'
+                        )}
+                        aria-label={`${FANTASY_CATEGORIES[category].label}: ${formatCategoryAverage(
+                          readCategoryAverage(player, category),
+                          category
+                        )}`}
+                      >
+                        <span className="inline-flex min-w-12 justify-end tabular-nums">
+                          {formatCategoryAverage(readCategoryAverage(player, category), category)}
+                        </span>
+                      </td>
+                    ))
+                  ) : (
+                    <td
+                      className={cn(
+                        tableStyles.td,
+                        'border-l border-border/60 text-muted-foreground'
+                      )}
+                    >
+                      League categories pending.
+                    </td>
+                  )}
+                  <td className={cn(tableStyles.td, 'border-l border-border/60 px-3')}>
+                    {isSelected ? (
+                      <WaiverClaimForm
+                        player={player}
+                        bidAmount={bidAmount}
+                        dropPlayerId={dropPlayerId}
+                        minimumBid={minimumBid}
+                        rosterDropOptions={rosterDropOptions}
+                        submitting={submitting}
+                        submitError={submitError}
+                        bidBlockedReason={bidBlockedReason}
+                        onSelectPlayer={onSelectPlayer}
+                        onBidChange={onBidChange}
+                        onDropChange={onDropChange}
+                        onSubmitClaim={onSubmitClaim}
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onSelectPlayer(player.id)}
+                        className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 w-full px-3 text-xs')}
+                        aria-label={`Claim ${player.name}`}
+                      >
+                        Claim
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
