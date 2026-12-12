@@ -34,7 +34,11 @@ import {
   toSocialReply,
 } from './socialDto';
 import { SocialError } from './socialErrors';
-import { notifyMembersOfPost, postNotificationKind } from './socialNotifications';
+import {
+  notifyMembersOfPost,
+  notifyPostAuthorOfReply,
+  postNotificationKind,
+} from './socialNotifications';
 import {
   createMessageSchema,
   createPostSchema,
@@ -381,7 +385,9 @@ export async function deleteSocialPost(
       },
       include: socialPostInclude,
     });
-    await tx.leagueNotification.deleteMany({ where: { postId } });
+    await tx.leagueNotification.deleteMany({
+      where: { OR: [{ postId }, { reply: { postId } }] },
+    });
     await retainModerationRecord(tx, access, {
       contentType: 'post',
       contentId: postId,
@@ -418,7 +424,7 @@ export async function createSocialReply(
     async (tx) => {
       const post = await tx.socialPost.findFirst({
         where: { id: postId, leagueId, seasonId: access.seasonId },
-        select: { id: true, isLocked: true, deletedAt: true },
+        select: { id: true, isLocked: true, deletedAt: true, authorMemberId: true },
       });
       if (!post) throw new SocialError('NOT_FOUND', 'Discussion not found');
       if (post.isLocked || post.deletedAt) {
@@ -446,6 +452,10 @@ export async function createSocialReply(
       });
       const reply = toSocialReply(record, userId);
       await enqueueSocialEvent(tx, access, 'BOARD', 'social:reply', 'reply', record.id, reply);
+      await notifyPostAuthorOfReply(tx, access, {
+        id: record.id,
+        postAuthorMemberId: post.authorMemberId,
+      });
       return { resultType: 'reply', resultId: record.id, value: reply };
     }
   );
@@ -510,6 +520,7 @@ export async function deleteSocialReply(
       data: { deletedAt: new Date(), moderationStatus: 'REMOVED' },
       include: socialReplyInclude,
     });
+    await tx.leagueNotification.deleteMany({ where: { replyId } });
     await retainModerationRecord(tx, access, {
       contentType: 'reply',
       contentId: replyId,
