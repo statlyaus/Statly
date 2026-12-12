@@ -147,7 +147,7 @@ export function LeagueSettingsPanel({
         <div className="flex flex-col items-end gap-2 sm:flex-row sm:items-center sm:justify-end">
           {message?.type === 'error' && (
             <div role="alert" className="max-w-md text-sm text-destructive-text sm:text-right">
-              <p className="font-semibold">Your changes weren&apos;t saved.</p>
+              <p className="font-semibold">{"Your changes weren't saved."}</p>
               <p>{message.text}</p>
             </div>
           )}
