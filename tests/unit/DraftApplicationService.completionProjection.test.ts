@@ -601,4 +601,67 @@ describe('DraftApplicationService completion projection', () => {
     ).rejects.toThrow('conflict:Draft scheduling changed');
     expect(draftRepository.createPick).not.toHaveBeenCalled();
   });
+  it.each([
+    ['paused', { status: DraftStatus.PAUSED, pickDeadlineAt: null, pausedRemainingSeconds: 40 }],
+    ['completed', { status: DraftStatus.COMPLETED, currentPick: 4 }],
+    ['auto-pick off', { settings: { allowAutoPick: false } }],
+  ])(
+    'tells a stale expiry job the scheduling changed when the draft is %s',
+    async (_label, overrides) => {
+      const { settings, ...draftOverrides } = overrides as Record<string, unknown> & {
+        settings?: Record<string, unknown>;
+      };
+      draftRepository.getDraftAggregate.mockResolvedValue({
+        id: 'draft-1',
+        leagueId: 'league-1',
+        status: DraftStatus.LIVE,
+        currentPick: 2,
+        totalPicks: 3,
+        round: 1,
+        direction: DraftDirection.FORWARD,
+        startedAt: new Date('2026-06-07T00:00:00.000Z'),
+        completedAt: null,
+        pickStartedAt: new Date('2026-06-07T00:02:00.000Z'),
+        pickDeadlineAt: new Date('2026-06-07T00:04:00.000Z'),
+        pausedRemainingSeconds: null,
+        schedulingVersion: 5,
+        settings: {
+          rosterSize: 3,
+          benchSize: 0,
+          pickSeconds: 120,
+          allowAutoPick: true,
+          selectedCategories: ['goals', 'tackles'],
+          positionLimits: {},
+          autoPickRules: {},
+          draftType: 'SNAKE',
+          ...settings,
+        },
+        managerUserIds: ['statly-dev-tester'],
+        participants: [
+          {
+            memberId: 'member-1',
+            userId: 'statly-dev-tester',
+            slot: 1,
+            displayName: 'Statly Dev Tester',
+            role: 'OWNER',
+          },
+        ],
+        picks: [],
+        ...draftOverrides,
+      });
+
+      const service = new DraftApplicationService({
+        projectDraftInTx: vi.fn(),
+      } as never);
+
+      await expect(
+        service.autoPick({
+          draftId: 'draft-1',
+          expectedSchedulingVersion: 4,
+          requireExpired: true,
+        })
+      ).rejects.toThrow('conflict:Draft scheduling changed');
+      expect(draftRepository.createPick).not.toHaveBeenCalled();
+    }
+  );
 });

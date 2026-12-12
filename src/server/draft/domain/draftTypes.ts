@@ -98,7 +98,8 @@ export type LiveDraftClockToken = Extract<DraftClockToken, { status: 'LIVE' }>;
 
 export interface DraftClockScheduleReceipt {
   token: LiveDraftClockToken;
-  jobId: string;
+  /** The accepted BullMQ expiry job, or null when the league has auto-pick off and needs none. */
+  jobId: string | null;
   acceptedAt: Date;
   repaired: boolean;
 }

@@ -54,6 +54,20 @@ describe('DraftExpiryReconciler', () => {
     expect(draftClockCoordinator.ensureReady).toHaveBeenCalledWith('draft-1');
   });
 
+  it('counts an auto-pick-off draft as skipped, since it gets no expiry job', async () => {
+    draftClockCoordinator.ensureReady.mockResolvedValue({
+      receipt: { jobId: null },
+      repaired: false,
+    });
+
+    await expect(new DraftExpiryReconciler().reconcileDraft('draft-1')).resolves.toEqual({
+      scheduledCount: 0,
+      repairedCount: 0,
+      skippedCount: 1,
+      failedCount: 0,
+    });
+  });
+
   it('reports a durable repair only after scheduling its reloaded winning revision', async () => {
     draftClockCoordinator.ensureReady.mockResolvedValue({ receipt, repaired: true });
 

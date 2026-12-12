@@ -188,6 +188,13 @@ it. Its JSON body must carry `expectedSchedulingVersion` (the clock revision the
 the route always passes `requireExpired: true`, so it answers 400 without the version, 409 when the
 clock has not run out or the draft has moved on, and 403 for anyone who does not manage the draft.
 
+When the league has auto-pick off, an expired clock waits until the manager on the clock picks or the
+commissioner acts, and no expiry job is scheduled for that turn. The room read and outbox publish still
+get a ready revision without a job. An expiry job can lose a race to a pause, a manual pick or the
+final pick. The auto-pick command checks the scheduling version first, so a stale job gets
+`conflict:Draft scheduling changed`, and the worker logs any `conflict:` result as a skip instead of
+failing and retrying the job.
+
 `clockDurationSeconds` is captured for the current turn and is immutable for that scheduling revision.
 Changing league settings affects a later turn; it cannot stretch or reset the clock already on the
 clock. A LIVE clock is valid only when it has a positive captured duration, start, deadline, no paused
