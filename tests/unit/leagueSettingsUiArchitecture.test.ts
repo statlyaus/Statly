@@ -28,10 +28,17 @@ describe('league settings UI architecture', () => {
       )
       .join('\n');
   const teamSettingsSource = () =>
-    readFileSync(
-      join(process.cwd(), 'src/components/league/settings/TeamSettingsPanel.tsx'),
-      'utf8'
-    );
+    [
+      'TeamSettingsPanel.tsx',
+      'useTeamSettings.ts',
+      'teamSettingsModel.ts',
+      'TeamDetailsSection.tsx',
+      'TeamIdentitySection.tsx',
+    ]
+      .map((name) =>
+        readFileSync(join(process.cwd(), 'src/components/league/settings', name), 'utf8')
+      )
+      .join('\n');
   const panelUtilsSource = () =>
     readFileSync(join(process.cwd(), 'src/components/league/leagueTabPanelUtils.ts'), 'utf8');
 

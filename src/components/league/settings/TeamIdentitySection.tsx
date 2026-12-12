@@ -1,0 +1,157 @@
+import type { League } from '@/types/leagues';
+import { buttonStyles } from '@/components/ui/controlStyles';
+import { MAX_TEAM_SYMBOL_ZOOM, MIN_TEAM_SYMBOL_ZOOM } from '@/lib/teamSymbol';
+import { getTeamLogoPositionValue, getTeamLogoZoomValue } from '../leagueTabPanelUtils';
+import type { TeamSettingsForm } from './useTeamSettings';
+
+/** Team symbol URL or upload, save and clear, and the zoom and centre sliders. */
+export function TeamIdentitySection({ form, league }: { form: TeamSettingsForm; league: League }) {
+  const {
+    teamSymbolUrl,
+    setTeamSymbolUrl,
+    teamSymbolPositionX,
+    setTeamSymbolPositionX,
+    teamSymbolPositionY,
+    setTeamSymbolPositionY,
+    teamSymbolZoom,
+    setTeamSymbolZoom,
+    setPendingTeamSymbolUploadDataUrl,
+    teamSymbolMessage,
+    isSavingTeamSymbol,
+    saveTeamSymbol,
+    handleTeamSymbolUpload,
+  } = form;
+
+  return (
+    <section className="rounded-lg border border-border bg-card p-5">
+      <div className="grid gap-6 lg:grid-cols-[minmax(280px,360px)_minmax(0,1fr)] lg:items-start">
+        <div>
+          <h3 className="text-base font-semibold text-foreground">Team identity</h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Position the image used for your team across {league.name}.
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-5">
+          {teamSymbolMessage && (
+            <div
+              role="status"
+              className={`rounded-lg border px-4 py-3 text-sm ${
+                teamSymbolMessage.type === 'success'
+                  ? 'border-border bg-muted text-foreground'
+                  : 'border-destructive-text/30 bg-destructive-soft text-destructive-text'
+              }`}
+            >
+              {teamSymbolMessage.text}
+            </div>
+          )}
+
+          <div className="grid gap-4">
+            <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
+              Team symbol URL
+              <input
+                type="url"
+                value={teamSymbolUrl.startsWith('data:') ? '' : teamSymbolUrl}
+                placeholder="https://example.com/team-symbol.png"
+                onChange={(event) => {
+                  setPendingTeamSymbolUploadDataUrl(null);
+                  setTeamSymbolUrl(event.target.value);
+                }}
+                className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+              />
+            </label>
+
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+              <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
+                Upload team symbol
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(event) => void handleTeamSymbolUpload(event.target.files?.[0])}
+                  className="block w-full text-sm text-muted-foreground file:mr-4 file:rounded-md file:border-0 file:bg-muted file:px-4 file:py-2 file:text-sm file:font-semibold file:text-foreground"
+                />
+              </label>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => void saveTeamSymbol(teamSymbolUrl)}
+                  disabled={isSavingTeamSymbol}
+                  className={buttonStyles({ variant: 'primary' })}
+                >
+                  {isSavingTeamSymbol ? 'Saving...' : 'Save team symbol'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void saveTeamSymbol('')}
+                  disabled={isSavingTeamSymbol}
+                  className={buttonStyles()}
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid gap-4">
+            <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
+              Zoom
+              <div className="flex items-center gap-3">
+                <span className="w-10 text-xs text-muted-foreground">1x</span>
+                <input
+                  type="range"
+                  min={MIN_TEAM_SYMBOL_ZOOM}
+                  max={MAX_TEAM_SYMBOL_ZOOM}
+                  step="0.05"
+                  value={teamSymbolZoom}
+                  onChange={(event) =>
+                    setTeamSymbolZoom(getTeamLogoZoomValue(Number(event.target.value)))
+                  }
+                  className="w-full accent-brand-bar"
+                />
+                <span className="w-12 text-right text-xs text-muted-foreground">
+                  {teamSymbolZoom.toFixed(2)}x
+                </span>
+              </div>
+            </label>
+            <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
+              Horizontal centre
+              <div className="flex items-center gap-3">
+                <span className="w-10 text-xs text-muted-foreground">Left</span>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="1"
+                  value={teamSymbolPositionX}
+                  onChange={(event) =>
+                    setTeamSymbolPositionX(getTeamLogoPositionValue(Number(event.target.value)))
+                  }
+                  className="w-full accent-brand-bar"
+                />
+                <span className="w-10 text-right text-xs text-muted-foreground">Right</span>
+              </div>
+            </label>
+            <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
+              Vertical centre
+              <div className="flex items-center gap-3">
+                <span className="w-10 text-xs text-muted-foreground">Top</span>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="1"
+                  value={teamSymbolPositionY}
+                  onChange={(event) =>
+                    setTeamSymbolPositionY(getTeamLogoPositionValue(Number(event.target.value)))
+                  }
+                  className="w-full accent-brand-bar"
+                />
+                <span className="w-10 text-right text-xs text-muted-foreground">Bottom</span>
+              </div>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
