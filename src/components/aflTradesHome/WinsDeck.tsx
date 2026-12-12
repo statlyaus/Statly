@@ -536,7 +536,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
         <WinsDeckValues
           card={cards[open]}
           className="mt-2 hidden max-w-sm md:block"
-          // The table follows the open card, so reading it stops the deck turning under it.
+          // The table follows the open card, so opening it pauses the deck.
           onToggle={(event) => {
             if (event.currentTarget.open) setPaused(true);
           }}
