@@ -197,51 +197,57 @@ export default function LeagueSocialShell({
       >
         <LeagueChatPanel
           messages={controller.messages}
-          hasEarlierMessages={Boolean(controller.messagesCursor)}
-          loading={controller.loading}
-          loadingEarlier={controller.loadingEarlierMessages}
-          sending={controller.sendingMessage}
-          canPublish={controller.summary?.canPublish ?? false}
-          canManage={controller.summary?.canManage ?? false}
-          mutedUntil={controller.summary?.mutedUntil}
-          error={controller.error}
-          submitError={controller.submitError}
+          status={{
+            hasEarlierMessages: Boolean(controller.messagesCursor),
+            loading: controller.loading,
+            loadingEarlier: controller.loadingEarlierMessages,
+            sending: controller.sendingMessage,
+            error: controller.error,
+            submitError: controller.submitError,
+          }}
+          permissions={{
+            canPublish: controller.summary?.canPublish ?? false,
+            canManage: controller.summary?.canManage ?? false,
+            mutedUntil: controller.summary?.mutedUntil,
+          }}
+          composer={{
+            label: composerLabel,
+            draftScope:
+              currentUserId && controller.summary
+                ? {
+                    userId: currentUserId,
+                    leagueId,
+                    leagueSeasonId: controller.summary.seasonId,
+                    surface: composerSurface,
+                    ...(composerContext
+                      ? {
+                          discussion: {
+                            type: composerContext.type,
+                            id: composerContext.id,
+                          },
+                        }
+                      : {}),
+                  }
+                : undefined,
+            context: composerContext,
+            onClearContext: onClearComposerContext,
+            onDismissSubmitError: controller.clearSubmitError,
+          }}
+          actions={{
+            onLatestVisibleChange: (isLatestVisible) =>
+              handleLatestVisibleChange('chat', isLatestVisible),
+            onRetry: controller.retry,
+            onLoadEarlier: controller.loadEarlierMessages,
+            onSend: controller.sendMessage,
+            onReport: (messageId, reason, details) =>
+              controller.reportContent('message', messageId, reason, details),
+            onRemove: (messageId, reason) =>
+              controller.moderateContent('message', messageId, reason),
+            onEdit: controller.editMessage,
+            onDelete: controller.deleteMessage,
+          }}
           visible={visible && activeView === 'chat'}
           compact={compact}
-          composerLabel={composerLabel}
-          draftScope={
-            currentUserId && controller.summary
-              ? {
-                  userId: currentUserId,
-                  leagueId,
-                  leagueSeasonId: controller.summary.seasonId,
-                  surface: composerSurface,
-                  ...(composerContext
-                    ? {
-                        discussion: {
-                          type: composerContext.type,
-                          id: composerContext.id,
-                        },
-                      }
-                    : {}),
-                }
-              : undefined
-          }
-          composerContext={composerContext}
-          onClearComposerContext={onClearComposerContext}
-          onDismissSubmitError={controller.clearSubmitError}
-          onLatestVisibleChange={(isLatestVisible) =>
-            handleLatestVisibleChange('chat', isLatestVisible)
-          }
-          onRetry={controller.retry}
-          onLoadEarlier={controller.loadEarlierMessages}
-          onSend={controller.sendMessage}
-          onReport={(messageId, reason, details) =>
-            controller.reportContent('message', messageId, reason, details)
-          }
-          onRemove={(messageId, reason) => controller.moderateContent('message', messageId, reason)}
-          onEdit={controller.editMessage}
-          onDelete={controller.deleteMessage}
         />
       </div>
 
@@ -289,26 +295,31 @@ export default function LeagueSocialShell({
           <MessageBoardPanel
             posts={controller.posts}
             categories={controller.summary?.categories ?? []}
-            loading={controller.loading}
-            loadingMore={controller.loadingMorePosts}
-            creating={controller.creatingPost}
-            hasMore={Boolean(controller.postsCursor)}
-            canPublish={controller.summary?.canPublish ?? false}
-            canManage={controller.summary?.canManage ?? false}
-            mutedUntil={controller.summary?.mutedUntil}
-            error={controller.error}
-            submitError={controller.submitError}
+            sort={controller.postSort}
+            status={{
+              loading: controller.loading,
+              loadingMore: controller.loadingMorePosts,
+              creating: controller.creatingPost,
+              hasMore: Boolean(controller.postsCursor),
+              error: controller.error,
+              submitError: controller.submitError,
+            }}
+            permissions={{
+              canPublish: controller.summary?.canPublish ?? false,
+              canManage: controller.summary?.canManage ?? false,
+              mutedUntil: controller.summary?.mutedUntil,
+            }}
+            actions={{
+              onRetry: controller.retry,
+              onLoadMore: controller.loadMorePosts,
+              onSelectPost: handleSelectPost,
+              onCreatePost: controller.createPost,
+              onSortChange: controller.setPostSort,
+              onLatestVisibleChange: (isLatestVisible) =>
+                handleLatestVisibleChange('board', isLatestVisible),
+            }}
             visible={visible && activeView === 'board'}
             compact={compact}
-            onRetry={controller.retry}
-            onLoadMore={controller.loadMorePosts}
-            onSelectPost={handleSelectPost}
-            onCreatePost={controller.createPost}
-            sort={controller.postSort}
-            onSortChange={controller.setPostSort}
-            onLatestVisibleChange={(isLatestVisible) =>
-              handleLatestVisibleChange('board', isLatestVisible)
-            }
           />
         )}
       </div>

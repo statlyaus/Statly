@@ -18,25 +18,30 @@ import { assignMemberColours, memberColourIndex } from './SocialAuthor';
 import SocialComposer from './SocialComposer';
 import type { SocialComposerDraftScope } from './socialComposerDraft';
 
-interface LeagueChatPanelProps {
-  messages: SocialMessage[];
+export interface SocialMemberPermissions {
+  canPublish: boolean;
+  canManage: boolean;
+  mutedUntil?: string | null;
+}
+
+export interface LeagueChatStatus {
   hasEarlierMessages: boolean;
   loading: boolean;
   loadingEarlier: boolean;
   sending: boolean;
-  canPublish: boolean;
-  canManage: boolean;
-  mutedUntil?: string | null;
   error?: string | null;
   submitError?: string | null;
-  visible?: boolean;
-  compact?: boolean;
-  composerLabel?: string;
+}
+
+export interface LeagueChatComposerConfig {
+  label?: string;
   draftScope?: SocialComposerDraftScope;
-  composerContext?: SocialDiscussionContext | null;
-  onClearComposerContext?: () => void;
+  context?: SocialDiscussionContext | null;
+  onClearContext?: () => void;
   onDismissSubmitError?: () => void;
-  onLatestVisibleChange?: (visible: boolean) => void;
+}
+
+export interface LeagueChatActions {
   onRetry: () => Promise<void> | void;
   onLoadEarlier: () => Promise<void> | void;
   onSend: (input: CreateSocialMessageInput) => Promise<void>;
@@ -46,6 +51,17 @@ interface LeagueChatPanelProps {
   onEdit?: (messageId: string, content: string) => Promise<void>;
   /** Deletes the member's own message. Omit to hide the control. */
   onDelete?: (messageId: string) => Promise<void>;
+  onLatestVisibleChange?: (visible: boolean) => void;
+}
+
+export interface LeagueChatPanelProps {
+  messages: SocialMessage[];
+  status: LeagueChatStatus;
+  permissions: SocialMemberPermissions;
+  actions: LeagueChatActions;
+  composer?: LeagueChatComposerConfig;
+  visible?: boolean;
+  compact?: boolean;
 }
 
 const BOTTOM_THRESHOLD_PX = 72;
@@ -83,31 +99,30 @@ function isMessageContinuation(message: SocialMessage, previous?: SocialMessage)
 
 export default function LeagueChatPanel({
   messages,
-  hasEarlierMessages,
-  loading,
-  loadingEarlier,
-  sending,
-  canPublish,
-  canManage,
-  mutedUntil,
-  error,
-  submitError,
+  status,
+  permissions,
+  actions,
+  composer,
   visible = true,
   compact = false,
-  composerLabel = 'Message league chat',
-  draftScope,
-  composerContext,
-  onClearComposerContext,
-  onDismissSubmitError,
-  onLatestVisibleChange,
-  onRetry,
-  onLoadEarlier,
-  onSend,
-  onReport,
-  onRemove,
-  onEdit,
-  onDelete,
 }: LeagueChatPanelProps): React.JSX.Element {
+  const { hasEarlierMessages, loading, loadingEarlier, sending, error, submitError } = status;
+  const { canPublish, canManage, mutedUntil } = permissions;
+  const {
+    onLatestVisibleChange,
+    onRetry,
+    onLoadEarlier,
+    onSend,
+    onReport,
+    onRemove,
+    onEdit,
+    onDelete,
+  } = actions;
+  const composerLabel = composer?.label ?? 'Message league chat';
+  const draftScope = composer?.draftScope;
+  const composerContext = composer?.context;
+  const onClearComposerContext = composer?.onClearContext;
+  const onDismissSubmitError = composer?.onDismissSubmitError;
   const scrollRef = useRef<HTMLDivElement>(null);
   const previousLastIdRef = useRef<string | null>(null);
   const previousScrollHeightRef = useRef<number | null>(null);

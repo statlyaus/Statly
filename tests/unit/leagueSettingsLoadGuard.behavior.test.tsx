@@ -40,7 +40,7 @@ const settingsPayload = {
       timeZone: 'Australia/Perth',
       autoPickRules: { enabled: true, strategy: 'queue-first' },
     },
-    waiver: { waiverRule: 'weekly', faabBudget: null },
+    waiver: { waiverRule: 'rolling', faabBudget: null },
   },
 };
 

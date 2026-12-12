@@ -37,7 +37,7 @@ async function createLeague(inviteCode: string) {
         timeZone: 'Australia/Melbourne',
         draftType: 'snake',
         pickOrder: 'random',
-        waiverRule: 'weekly',
+        waiverRule: 'rolling',
       },
     },
     { generateInviteCode: () => inviteCode }

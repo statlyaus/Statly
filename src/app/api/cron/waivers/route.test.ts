@@ -26,7 +26,12 @@ const URL_BASE = 'http://localhost/api/cron/waivers';
 
 describe('/api/cron/waivers', () => {
   beforeEach(() => {
-    processDueLeagueWaiversMock.mockResolvedValue({ ran: true, leagues: [], failedLeagueIds: [] });
+    processDueLeagueWaiversMock.mockResolvedValue({
+      ran: true,
+      leagues: [],
+      failedLeagueIds: [],
+      deferredLeagueIds: [],
+    });
   });
 
   afterEach(() => {
@@ -92,6 +97,7 @@ describe('/api/cron/waivers', () => {
       ran: true,
       leagues: [{ leagueId: 'league-b', processed: 1, results: [] }],
       failedLeagueIds: ['league-a'],
+      deferredLeagueIds: [],
     });
 
     const response = await GET(

@@ -1,6 +1,7 @@
 /**
  * The daily 6 am Melbourne waiver run against PostgreSQL: due claims are processed in that hour only,
- * and claims whose waiver period has not ended are left pending.
+ * claims whose waiver period has not ended are left pending, and every claim on a contested player
+ * competes at the run where the first of them is due.
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -21,10 +22,23 @@ const LEAGUE = 'int-waiver-schedule-league';
 const SETTINGS = 'int-waiver-schedule-settings';
 const USER = 'int-waiver-schedule-user';
 const MEMBER = `${USER}-member`;
+const RIVAL_USER = 'int-waiver-schedule-rival';
+const RIVAL = `${RIVAL_USER}-member`;
 const PLAYERS = ['int-waiver-schedule-due', 'int-waiver-schedule-later'];
 // 6:30 am and 7:30 am in Melbourne on 15 January (daylight saving, UTC+11).
 const SIX_AM = new Date('2026-01-14T19:30:00Z');
 const SEVEN_AM = new Date('2026-01-14T20:30:00Z');
+// Due just before that day's 6 am run, and just after it.
+const BEFORE_RUN = new Date('2026-01-14T18:59:00Z');
+const AFTER_RUN = new Date('2026-01-14T19:15:00Z');
+const DAY_BEFORE = new Date('2026-01-13T19:00:00Z');
+
+// The run only takes claims made by its 6 am cut-off, so claims under test are dated the day before.
+const backdateClaims = () =>
+  prisma.teamAction.updateMany({
+    where: { leagueId: LEAGUE, actionType: 'WAIVER_CLAIM' },
+    data: { createdAt: DAY_BEFORE },
+  });
 
 // Firestore is a write-only compatibility projection here; nothing under test reads it back.
 const firestoreDoc = {
@@ -41,13 +55,18 @@ const removeFixture = () =>
     leagueIds: [LEAGUE],
     playerIds: PLAYERS,
     settingsIds: [SETTINGS],
-    userIds: [USER],
+    userIds: [USER, RIVAL_USER],
   });
 
 beforeEach(async () => {
   await removeFixture();
-  await prisma.user.create({
-    data: { id: USER, email: `${USER}@statly.local`, passwordHash: 'x', displayName: USER },
+  await prisma.user.createMany({
+    data: [USER, RIVAL_USER].map((id) => ({
+      id,
+      email: `${id}@statly.local`,
+      passwordHash: 'x',
+      displayName: id,
+    })),
   });
   await prisma.player.createMany({
     data: PLAYERS.map((id) => ({ id, name: id, club: 'Test', position: 'MID' })),
@@ -75,6 +94,17 @@ beforeEach(async () => {
   await prisma.leagueMember.create({
     data: { id: MEMBER, leagueId: LEAGUE, userId: USER, role: 'OWNER', teamName: 'Early Risers' },
   });
+  // Joins second, so has the worse waiver priority.
+  await prisma.leagueMember.create({
+    data: {
+      id: RIVAL,
+      leagueId: LEAGUE,
+      userId: RIVAL_USER,
+      role: 'MANAGER',
+      teamName: 'Night Owls',
+      joinedAt: new Date(Date.now() + 1_000),
+    },
+  });
   for (const playerId of PLAYERS) {
     await store.submitClaim({
       leagueId: LEAGUE,
@@ -88,13 +118,13 @@ beforeEach(async () => {
   // One claim's waiver period has ended by 6 am; the other's has not ended at all yet.
   await prisma.teamAction.updateMany({
     where: { leagueId: LEAGUE, details: { path: ['playerId'], equals: PLAYERS[0] } },
-    data: { processingAt: new Date(SIX_AM.getTime() - 60_000) },
+    data: { processingAt: BEFORE_RUN },
   });
   await prisma.teamAction.updateMany({
     where: { leagueId: LEAGUE, details: { path: ['playerId'], equals: PLAYERS[1] } },
-    // Processing itself judges due-ness by the real clock, so "not yet" must be in the real future.
     data: { processingAt: new Date(Date.now() + 24 * 60 * 60_000) },
   });
+  await backdateClaims();
 });
 
 afterAll(removeFixture);
@@ -108,13 +138,24 @@ const statusOf = async (playerId: string) =>
   ).status;
 
 describe('daily waiver run', () => {
-  it('does nothing outside the 6 am Melbourne hour', async () => {
-    await expect(processDueLeagueWaivers(SEVEN_AM, service)).resolves.toEqual({
-      ran: false,
-      leagues: [],
-      failedLeagueIds: [],
+  it('leaves a claim that fell due after the 6 am run for the next day', async () => {
+    await prisma.teamAction.updateMany({
+      where: { leagueId: LEAGUE, details: { path: ['playerId'], equals: PLAYERS[0] } },
+      data: { processingAt: AFTER_RUN },
     });
+
+    const run = await processDueLeagueWaivers(SEVEN_AM, service);
+
+    expect(run.leagues.map((league) => league.leagueId)).not.toContain(LEAGUE);
     expect(await statusOf(PLAYERS[0])).toBe('PENDING');
+  });
+
+  it('settles at a later tick that day a due claim the 6 am run did not', async () => {
+    const run = await processDueLeagueWaivers(SEVEN_AM, service);
+
+    expect(run.failedLeagueIds).not.toContain(LEAGUE);
+    expect(await statusOf(PLAYERS[0])).toBe('PROCESSED');
+    expect(await statusOf(PLAYERS[1])).toBe('PENDING');
   });
 
   it('processes due claims at 6 am and leaves claims that are not yet due', async () => {
@@ -130,5 +171,107 @@ describe('daily waiver run', () => {
     expect(
       await prisma.leagueRosterPlayer.count({ where: { leagueId: LEAGUE, playerId: PLAYERS[0] } })
     ).toBe(1);
+  });
+
+  it('awards a contested player by priority, not to the claim that fell due first', async () => {
+    // The rival's claim on the later player is due now; the better-priority member's claim on him
+    // was submitted later and is not due until tomorrow. Both compete at this run. The member's
+    // other claim is removed so a win there cannot drop them to last priority first.
+    await prisma.teamAction.deleteMany({
+      where: { leagueId: LEAGUE, details: { path: ['playerId'], equals: PLAYERS[0] } },
+    });
+    const rivalClaim = await store.submitClaim({
+      leagueId: LEAGUE,
+      userId: RIVAL_USER,
+      teamId: RIVAL,
+      playerId: PLAYERS[1],
+      priority: 1,
+      waiverSettings: { system: 'PRIORITY' },
+    });
+    await prisma.teamAction.update({
+      where: { id: rivalClaim.id },
+      data: { processingAt: BEFORE_RUN },
+    });
+    await backdateClaims();
+
+    const run = await processDueLeagueWaivers(SIX_AM, service);
+
+    expect(run.failedLeagueIds).toEqual([]);
+    expect(
+      await prisma.leagueRosterPlayer.findMany({
+        where: { leagueId: LEAGUE, playerId: PLAYERS[1] },
+        select: { memberId: true },
+      })
+    ).toEqual([{ memberId: MEMBER }]);
+    expect(
+      (await prisma.teamAction.findUniqueOrThrow({ where: { id: rivalClaim.id } })).status
+    ).toBe('REJECTED');
+  });
+
+  it('awards a contested FAAB player to the higher bid, even when that claim is not due yet', async () => {
+    // The member, with the better priority, bids low and is due now; the rival bids high on the
+    // same player and is not due until tomorrow. Only the bid can make the rival win.
+    await prisma.teamAction.deleteMany({ where: { leagueId: LEAGUE, actionType: 'WAIVER_CLAIM' } });
+    await prisma.leagueSettings.update({ where: { id: SETTINGS }, data: { faabBudget: 100 } });
+    const faab = { system: 'FAAB' as const, faabBudget: 100 };
+    const memberClaim = await store.submitClaim({
+      leagueId: LEAGUE,
+      userId: USER,
+      teamId: MEMBER,
+      playerId: PLAYERS[1],
+      priority: 1,
+      bidAmount: 2,
+      waiverSettings: faab,
+    });
+    await prisma.teamAction.update({
+      where: { id: memberClaim.id },
+      data: { processingAt: BEFORE_RUN },
+    });
+    await store.submitClaim({
+      leagueId: LEAGUE,
+      userId: RIVAL_USER,
+      teamId: RIVAL,
+      playerId: PLAYERS[1],
+      priority: 1,
+      bidAmount: 10,
+      waiverSettings: faab,
+    });
+    await backdateClaims();
+
+    const run = await processDueLeagueWaivers(SIX_AM, service);
+
+    expect(run.failedLeagueIds).toEqual([]);
+    expect(
+      await prisma.leagueRosterPlayer.findMany({
+        where: { leagueId: LEAGUE, playerId: PLAYERS[1] },
+        select: { memberId: true },
+      })
+    ).toEqual([{ memberId: RIVAL }]);
+    expect(
+      (await prisma.teamAction.findUniqueOrThrow({ where: { id: memberClaim.id } })).status
+    ).toBe('REJECTED');
+  });
+
+  it('keeps a claim made after the 6 am run out of a later tick, even on a contested player', async () => {
+    // The member's claim on the later player is due by 6 am; the rival claims him after 6 am.
+    await prisma.teamAction.updateMany({
+      where: { leagueId: LEAGUE, details: { path: ['playerId'], equals: PLAYERS[1] } },
+      data: { processingAt: BEFORE_RUN },
+    });
+    const late = await store.submitClaim({
+      leagueId: LEAGUE,
+      userId: RIVAL_USER,
+      teamId: RIVAL,
+      playerId: PLAYERS[1],
+      priority: 1,
+      waiverSettings: { system: 'PRIORITY' },
+    });
+    await prisma.teamAction.update({ where: { id: late.id }, data: { createdAt: AFTER_RUN } });
+
+    await processDueLeagueWaivers(SEVEN_AM, service);
+
+    expect((await prisma.teamAction.findUniqueOrThrow({ where: { id: late.id } })).status).toBe(
+      'PENDING'
+    );
   });
 });

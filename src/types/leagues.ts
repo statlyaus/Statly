@@ -6,7 +6,8 @@ import type { SocialNotificationPreferences } from './social';
 export type LeagueType = 'public' | 'private';
 export type LeagueStatus = 'preseason' | 'active' | 'completed';
 export type TradeReview = 'none' | 'admin' | 'veto';
-export type WaiverResetPolicy = 'weekly' | 'rolling';
+/** Non-FAAB waivers always run in rolling priority order; a FAAB budget switches to bids. */
+export type WaiverRuleOption = 'rolling';
 export type MemberRole = 'owner' | 'manager' | 'member';
 export type DraftTypeOption = 'snake' | 'linear';
 export type DraftPickOrder = 'random' | 'manual';
@@ -32,7 +33,6 @@ export interface TradeSettings {
 export interface WaiverWireSettings {
   waiverOrder: string[]; // Array of team IDs in order
   waiverPeriodHours: number; // Hours before waivers process
-  waiverResetPolicy: WaiverResetPolicy;
 }
 
 // Main League Interface
@@ -53,7 +53,7 @@ export interface League {
   timeZone?: string; // IANA timezone name for league scheduling
   draftType?: DraftTypeOption;
   pickOrder?: DraftPickOrder;
-  waiverRule?: WaiverResetPolicy;
+  waiverRule?: WaiverRuleOption;
   scoringMode?: LeagueScoringMode;
   fixtureGenerationMode?: LeagueFixtureGenerationMode;
   leagueFormat?: LeagueFormat;
@@ -104,7 +104,7 @@ export interface CreateLeagueRequest {
   timeZone?: string;
   draftType?: DraftTypeOption;
   pickOrder?: DraftPickOrder;
-  waiverRule?: WaiverResetPolicy;
+  waiverRule?: WaiverRuleOption;
   scoringMode?: LeagueScoringMode;
   fixtureGenerationMode?: LeagueFixtureGenerationMode;
   leagueFormat?: LeagueFormat;

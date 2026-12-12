@@ -1,10 +1,9 @@
 'use client';
 
 import type { DraftAutoPickRules } from '@/lib/draftSettings';
-import type { LeagueSettingsWaiverRule } from './leagueSettingsNormalize';
 import type { LeagueSettingsForm } from './useLeagueSettings';
 
-/** Auto-pick switch and strategy, waiver rule and FAAB budget. */
+/** Auto-pick switch and strategy, and the FAAB budget (waivers are otherwise rolling priority). */
 export function LeagueAutoPickWaiverSection({ form }: { form: LeagueSettingsForm }) {
   const { settings, setSettings, updateAutoPickRules } = form;
 
@@ -35,27 +34,6 @@ export function LeagueAutoPickWaiverSection({ form }: { form: LeagueSettingsForm
             <option value="queue-first">Queue first</option>
             <option value="best-available">Best available</option>
             <option value="fill-positions">Fill positions</option>
-          </select>
-        </label>
-        <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-          Waiver Rule
-          <select
-            value={settings.waiver.waiverRule}
-            onChange={(event) =>
-              setSettings((current) => ({
-                ...current,
-                waiver: {
-                  ...current.waiver,
-                  waiverRule: event.target.value as LeagueSettingsWaiverRule,
-                },
-              }))
-            }
-            className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
-          >
-            <option value="weekly" disabled={settings.format.leagueFormat === 'BLOODSUCKER'}>
-              Weekly
-            </option>
-            <option value="rolling">Rolling</option>
           </select>
         </label>
         <label className="flex flex-col gap-2 text-sm font-medium text-foreground">

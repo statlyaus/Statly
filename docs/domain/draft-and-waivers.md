@@ -316,9 +316,12 @@ the league's settings) did not load. Bids are refused while the balance is loadi
 rather than standing in the league budget.
 
 Waiver settings live in Prisma's `LeagueSettings`. A league uses FAAB when `faabBudget` is set (each
-member's budget); otherwise a `ROLLING` league uses priority order. Commissioners set or clear the
+member's budget); otherwise it uses rolling priority order. `waiverRule` has one value, `ROLLING`: the
+old weekly rule never reset anything and was removed on 2026-12-12 (owner decision), with every league
+moved to `ROLLING`. The settings API ignores an incoming `waiverRule`, so an old client that still
+sends the weekly value is saved as rolling. Commissioners set or clear the
 budget through the league settings API (`waiver.faabBudget`: a whole number of at least 1, or
-`null`). The minimum bid is 1 and the waiver period is 24 hours. The budget is locked once the active season has any waiver
+`null`). The minimum bid is 1 and the waiver period is 24 hours. A claim falls due when its own waiver period ends, but claims on one player compete together: when any claim on a player is due, every pending claim on that player is settled at that run by priority or bid, so a claim made a few hours earlier cannot win only because it fell due a day sooner. The budget is locked once the active season has any waiver
 claim, because members' balances are derived from it when a claim first touches them. Firestore holds no waiver settings.
 
 ### Concurrent writers
@@ -332,10 +335,15 @@ unique key is re-read outside the aborted transaction: it is replayed as idempot
 holds the player that call sent, and refused otherwise. Two first claims in a league can both create
 priority rows; the second keeps the first's rows, but the two members can end up sharing a priority
 number, because priority is not unique. That is accepted. Waivers run automatically once a day, at 6 am Melbourne time: a Netlify scheduled function calls
-`/api/cron/waivers` hourly, and only the run in the 6 am Melbourne hour processes leagues with due
-claims, so the time holds through daylight saving. Leagues are processed one at a time; a league
-whose run throws keeps its claims pending and the others still run, but the route then answers
-HTTP 500 with the failed league ids and logs an error, so the scheduler records a failed run. A second
+`/api/cron/waivers` hourly, and each call settles the claims that were due by the latest 6 am
+Melbourne run, so the time holds through daylight saving. The tick in the 6 am hour does the day's
+run; later ticks that day retry what it left, and a claim that falls due after 6 am waits for the
+next day's run. Leagues are processed one at a time, the league with the oldest due claim first. A
+league whose run throws keeps its claims pending and the others still run, but the route then
+answers HTTP 500 with the failed league ids and logs an error, so the scheduler records a failed
+run; the next tick retries it, so a league busy being scored at 6 am is settled within the hour
+after. A call stops starting leagues after 20 seconds, inside the scheduler's timeout, and lists
+the leagues it left in `deferredLeagueIds` for the next tick. A second
 scheduled function calls `/api/cron/bloodsucker` every 5 minutes; for now it only closes Bloodsucker
 exclusive windows that are due and auto-fills the Bloodsucker's roster (#1280), under the League row
 lock, and it too answers HTTP 500 with the failed league ids. A draft that completes with no window

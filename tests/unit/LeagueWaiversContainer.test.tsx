@@ -17,26 +17,37 @@ vi.mock('@/contexts/AuthContext', () => ({
 
 vi.mock('@/components/waivers/WaiverFAABSystem', () => ({
   default: function MockWaiverSystem(props: {
-    availablePlayers: Array<{ id: string; name: string }>;
-    rosterDropOptions: Array<{ id: string; name: string }>;
-    userClaims: Array<{ id: string; playerName: string }>;
-    selectedCategories: string[];
-    currentBalance?: number;
-    onSubmitClaim?: (claim: {
-      playerId: string;
-      bidAmount: number;
-    }) => Promise<{ ok: boolean; error?: string; claim?: { playerName: string } }>;
+    playerPool?: {
+      availablePlayers?: Array<{ id: string; name: string }>;
+      rosterDropOptions?: Array<{ id: string; name: string }>;
+      selectedCategories?: string[];
+      hasMorePlayers?: boolean;
+    };
+    userClaims?: Array<{ id: string; playerName: string }>;
+    budget?: {
+      currentBalance?: number;
+      balanceStatus?: 'loading' | 'loaded' | 'failed';
+    };
+    actions?: {
+      onSubmitClaim?: (claim: {
+        playerId: string;
+        bidAmount: number;
+      }) => Promise<{ ok: boolean; error?: string; claim?: { playerName: string } }>;
+    };
   }) {
     waiverSystemSpy(props);
     const [result, setResult] = React.useState('');
 
     return (
       <section aria-label="Waiver system">
-        <span>{props.availablePlayers.length} players</span>
+        <span>{props.playerPool?.availablePlayers?.length ?? 0} players</span>
         <button
           type="button"
           onClick={async () => {
-            const outcome = await props.onSubmitClaim?.({ playerId: 'player-1', bidAmount: 1 });
+            const outcome = await props.actions?.onSubmitClaim?.({
+              playerId: 'player-1',
+              bidAmount: 1,
+            });
             setResult(
               outcome?.ok ? `stored ${outcome.claim?.playerName}` : `error ${outcome?.error}`
             );
@@ -122,21 +133,25 @@ describe('LeagueWaiversContainer', () => {
     await waitFor(() => {
       expect(waiverSystemSpy).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          availablePlayers: [
-            {
-              id: 'player-1',
-              name: 'Darcy Cameron',
-              team: 'COL',
-              position: 'RUC',
-              statlyZScore: 6.85,
-              stats: { goals: 0.2, tackles: 4.8, inside50s: 1.1 },
-            },
-          ],
-          rosterDropOptions: [{ id: 'owned-1', name: 'Nick Daicos', team: 'COL', position: 'MID' }],
+          playerPool: expect.objectContaining({
+            availablePlayers: [
+              {
+                id: 'player-1',
+                name: 'Darcy Cameron',
+                team: 'COL',
+                position: 'RUC',
+                statlyZScore: 6.85,
+                stats: { goals: 0.2, tackles: 4.8, inside50s: 1.1 },
+              },
+            ],
+            rosterDropOptions: [
+              { id: 'owned-1', name: 'Nick Daicos', team: 'COL', position: 'MID' },
+            ],
+            selectedCategories: ['goals', 'tackles', 'inside50s'],
+            hasMorePlayers: true,
+          }),
           userClaims: [expect.objectContaining({ id: 'claim-1', playerName: 'Darcy Cameron' })],
-          selectedCategories: ['goals', 'tackles', 'inside50s'],
-          currentBalance: 91,
-          hasMorePlayers: true,
+          budget: expect.objectContaining({ currentBalance: 91 }),
         })
       );
     });
@@ -195,8 +210,8 @@ describe('LeagueWaiversContainer', () => {
     await waitFor(() => {
       expect(waiverSystemSpy).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          availablePlayers: [player],
-          currentBalance: 91,
+          playerPool: expect.objectContaining({ availablePlayers: [player] }),
+          budget: expect.objectContaining({ currentBalance: 91 }),
         })
       );
     });
@@ -248,13 +263,13 @@ describe('LeagueWaiversContainer', () => {
     render(<LeagueWaiversContainer leagueId="league-1" membersIndex={{}} />);
 
     expect(waiverSystemSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ balanceStatus: 'loading' })
+      expect.objectContaining({ budget: expect.objectContaining({ balanceStatus: 'loading' }) })
     );
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent('Waiver data temporarily unavailable');
     });
     expect(waiverSystemSpy).toHaveBeenLastCalledWith(
-      expect.objectContaining({ balanceStatus: 'failed' })
+      expect.objectContaining({ budget: expect.objectContaining({ balanceStatus: 'failed' }) })
     );
 
     await user.click(screen.getByRole('button', { name: 'Retry waiver data' }));
@@ -267,9 +282,11 @@ describe('LeagueWaiversContainer', () => {
     });
     expect(waiverSystemSpy).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        availablePlayers: [player],
-        currentBalance: 91,
-        balanceStatus: 'loaded',
+        playerPool: expect.objectContaining({ availablePlayers: [player] }),
+        budget: expect.objectContaining({
+          currentBalance: 91,
+          balanceStatus: 'loaded',
+        }),
       })
     );
   });
@@ -351,7 +368,9 @@ describe('LeagueWaiversContainer', () => {
 
     await waitFor(() => {
       expect(waiverSystemSpy).toHaveBeenLastCalledWith(
-        expect.objectContaining({ availablePlayers: [player] })
+        expect.objectContaining({
+          playerPool: expect.objectContaining({ availablePlayers: [player] }),
+        })
       );
     });
 
@@ -372,9 +391,9 @@ describe('LeagueWaiversContainer', () => {
     await waitFor(() => {
       expect(waiverSystemSpy).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          availablePlayers: [player],
+          playerPool: expect.objectContaining({ availablePlayers: [player] }),
           userClaims: [expect.objectContaining({ id: 'claim-1', playerName: 'Darcy Cameron' })],
-          currentBalance: 90,
+          budget: expect.objectContaining({ currentBalance: 90 }),
         })
       );
     });
@@ -419,7 +438,7 @@ describe('LeagueWaiversContainer', () => {
 
     await waitFor(() => {
       expect(waiverSystemSpy).toHaveBeenLastCalledWith(
-        expect.objectContaining({ currentBalance: 0 })
+        expect.objectContaining({ budget: expect.objectContaining({ currentBalance: 0 }) })
       );
     });
 

@@ -140,7 +140,7 @@ export function useLeagueOverviewFacts(
     : -1;
   const waiverPriorityLabel =
     waiverPriorityIndex >= 0 ? `Priority ${waiverPriorityIndex + 1}` : 'Not set';
-  const waiverPolicyLabel = league.waiverRule ?? league.waiverWire?.waiverResetPolicy ?? 'weekly';
+  const waiverPolicyLabel = league.waiverRule ?? 'rolling';
   const categoryLabels = league.categories.map(
     (category) => FANTASY_CATEGORIES[category]?.label ?? category
   );

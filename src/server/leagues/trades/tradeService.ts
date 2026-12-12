@@ -99,6 +99,7 @@ export async function createLeagueTrade(
     throw new TradeServiceError('INVALID_INPUT', 'Trade proposal is invalid.');
   }
   const canonicalSelection = await resolveTradePlayerSelection(
+    leagueId,
     parsed.data.sendingPlayerIds,
     parsed.data.receivingPlayerIds
   );
@@ -143,6 +144,7 @@ export async function executeLeagueTradeAction(
     canonicalInput = {
       ...parsed.data,
       ...(await resolveTradePlayerSelection(
+        leagueId,
         parsed.data.sendingPlayerIds,
         parsed.data.receivingPlayerIds
       )),
@@ -172,12 +174,25 @@ export async function executeLeagueTradeAction(
   return result;
 }
 
+/**
+ * The ids a trade stores and moves. An id a roster row in this league holds is kept as it is: an
+ * older row can still hold an alias of a merged player, and the ownership check and the swap match
+ * rows by their stored id. Any other id resolves to its canonical player.
+ */
 async function resolveTradePlayerSelection(
+  leagueId: string,
   sendingPlayerIds: readonly string[],
   receivingPlayerIds: readonly string[]
 ): Promise<{ sendingPlayerIds: string[]; receivingPlayerIds: string[] }> {
   const requestedPlayerIds = [...sendingPlayerIds, ...receivingPlayerIds];
-  const resolvedPlayerIds = await resolveCanonicalPlayerIds(requestedPlayerIds);
+  const [resolvedPlayerIds, rosterRows] = await Promise.all([
+    resolveCanonicalPlayerIds(requestedPlayerIds),
+    prisma.leagueRosterPlayer.findMany({
+      where: { leagueId, playerId: { in: requestedPlayerIds } },
+      select: { playerId: true },
+    }),
+  ]);
+  for (const { playerId } of rosterRows) resolvedPlayerIds.set(playerId, playerId);
   if (requestedPlayerIds.some((playerId) => !resolvedPlayerIds.has(playerId))) {
     throw new TradeServiceError('INVALID_INPUT', 'One or more selected players no longer exist.');
   }
@@ -382,6 +397,14 @@ async function moveStrandedAdminReviews(
         if (reviewMode === 'admin') return null;
 
         if (reviewMode === 'none') {
+          // Completing now moves players, so a traded player whose game has started holds it
+          // until the round ends, as the due-review sweep does.
+          const { firstPlayerIds, secondPlayerIds } = offeredExchange(thread);
+          await enforcePlayersMovable(
+            thread.leagueId,
+            [...firstPlayerIds, ...secondPlayerIds],
+            now
+          );
           return (await finalizeTrade(tx, thread, null, now)).status === 'COMPLETED';
         }
         const transition = determineAcceptanceTransition(
@@ -581,6 +604,19 @@ async function executeActionInTransaction(
         thread.currentOffer.reviewHours
       );
       if (transition.shouldFinalize) return finalizeTrade(tx, thread, access.memberId, now);
+      // A trade that could never complete does not go to a review that can only end invalidated.
+      const unplayable = await findUnplayableTradeReason(tx, access, thread);
+      if (unplayable) {
+        return resolveThread(
+          tx,
+          thread,
+          'INVALIDATED',
+          'INVALIDATED',
+          access.memberId,
+          now,
+          unplayable
+        );
+      }
 
       await claimThreadVersion(tx, thread.id, thread.version, 'OPEN', {
         status: transition.threadStatus,
@@ -620,6 +656,40 @@ async function executeActionInTransaction(
   }
 }
 
+const UNPLAYABLE_TRADE_CODES = new Set([
+  'ROSTER_CHANGED',
+  'ROSTER_LIMIT_EXCEEDED',
+  'TRADE_LIMIT_REACHED',
+  'BLOODSUCKER_CANNOT_TRADE',
+  'BITTEN_PLAYER_TRADE_BACK',
+]);
+
+// The checks a trade must pass to complete, run under the League row lock. Returns the code that
+// makes the trade unplayable as it stands, or null; any other failure is thrown.
+async function findUnplayableTradeReason(
+  tx: Transaction,
+  access: TradeAccess,
+  thread: LoadedTrade
+): Promise<string | null> {
+  const { firstPlayerIds, secondPlayerIds } = offeredExchange(thread);
+  try {
+    await enforceBloodsuckerTradeRules(tx, access, offeredExchange(thread));
+    await validateTradeLimits(tx, access, [thread.memberOneId, thread.memberTwoId], thread.id);
+    await validateRosterExchange(tx, access, {
+      firstMemberId: thread.memberOneId,
+      secondMemberId: thread.memberTwoId,
+      firstPlayerIds,
+      secondPlayerIds,
+    });
+    return null;
+  } catch (error) {
+    if (error instanceof TradeServiceError && UNPLAYABLE_TRADE_CODES.has(error.code)) {
+      return error.code;
+    }
+    throw error;
+  }
+}
+
 async function counterTrade(
   tx: Transaction,
   access: TradeAccess,
@@ -639,6 +709,8 @@ async function counterTrade(
     firstPlayerIds: input.sendingPlayerIds,
     secondPlayerIds: input.receivingPlayerIds,
   });
+  // A counter is a new offer, so it meets the limit a new offer meets.
+  await validateTradeLimits(tx, access, [access.memberId, otherMemberId], thread.id);
   const playerSnapshots = await validateRosterExchange(tx, access, {
     firstMemberId: access.memberId,
     secondMemberId: otherMemberId,
@@ -802,40 +874,12 @@ async function finalizeTrade(
 
   const access = await requireTradeAccessByMember(tx, thread.leagueId, actorMemberId, thread);
 
-  const { firstPlayerIds, secondPlayerIds } = offeredExchange(thread);
-  try {
-    // A trade the review cron completes (no actor) is invalidated rather than retried forever.
-    await enforceBloodsuckerTradeRules(tx, access, offeredExchange(thread));
-    await validateTradeLimits(tx, access, [thread.memberOneId, thread.memberTwoId], thread.id);
-    await validateRosterExchange(tx, access, {
-      firstMemberId: thread.memberOneId,
-      secondMemberId: thread.memberTwoId,
-      firstPlayerIds,
-      secondPlayerIds,
-    });
-  } catch (error) {
-    if (
-      error instanceof TradeServiceError &&
-      [
-        'ROSTER_CHANGED',
-        'ROSTER_LIMIT_EXCEEDED',
-        'TRADE_LIMIT_REACHED',
-        'BLOODSUCKER_CANNOT_TRADE',
-        'BITTEN_PLAYER_TRADE_BACK',
-      ].includes(error.code)
-    ) {
-      return resolveThread(
-        tx,
-        thread,
-        'INVALIDATED',
-        'INVALIDATED',
-        actorMemberId,
-        now,
-        error.code
-      );
-    }
-    throw error;
+  // A trade the review cron completes (no actor) is invalidated rather than retried forever.
+  const unplayable = await findUnplayableTradeReason(tx, access, thread);
+  if (unplayable) {
+    return resolveThread(tx, thread, 'INVALIDATED', 'INVALIDATED', actorMemberId, now, unplayable);
   }
+  const { firstPlayerIds, secondPlayerIds } = offeredExchange(thread);
 
   await claimThreadVersion(tx, thread.id, thread.version, thread.status, {
     status: 'COMPLETED',

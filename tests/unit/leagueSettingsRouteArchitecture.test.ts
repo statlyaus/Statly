@@ -99,9 +99,7 @@ describe('league settings route architecture', () => {
     expect(source).toContain('categories: normalizeLeagueCategories(data.categories)');
     expect(source).toContain('positionLimits: normalizeDraftPositionLimits(data.positionLimits)');
     expect(source).toContain('autoPickRules: normalizeDraftAutoPickRules(data.autoPickRules)');
-    expect(source).toContain(
-      "waiverRule: String(data.waiverRule ?? data.waiverWire?.waiverResetPolicy ?? 'weekly')"
-    );
+    expect(source).toContain("waiverRule: 'rolling'");
   });
 
   it('requires persisted league identity instead of a magic local fixture', () => {

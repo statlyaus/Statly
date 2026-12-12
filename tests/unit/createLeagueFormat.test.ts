@@ -67,14 +67,14 @@ describe('creating a league with a format', () => {
     expect(tx.leagueSettings.create).not.toHaveBeenCalled();
   });
 
-  it('defaults to a standard league with weekly waivers', async () => {
+  it('defaults to a standard league with rolling waivers', async () => {
     const { result, tx } = create({});
 
     await expect(result).resolves.toMatchObject({
-      league: { leagueFormat: 'STANDARD', waiverRule: 'weekly' },
+      league: { leagueFormat: 'STANDARD', waiverRule: 'rolling' },
     });
     expect(tx.leagueSettings.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ leagueFormat: 'STANDARD', waiverRule: 'WEEKLY' }),
+      data: expect.objectContaining({ leagueFormat: 'STANDARD', waiverRule: 'ROLLING' }),
     });
   });
 
@@ -101,18 +101,18 @@ describe('creating a league with a format', () => {
   });
 
   it.each(['H2H_EACH_CATEGORY', 'H2H_MOST_CATEGORIES'] as const)(
-    'stores a No Losers league with %s and the standard weekly waivers (No Losers BR-01, BR-03)',
+    'stores a No Losers league with %s and the standard rolling waivers (No Losers BR-01, BR-03)',
     async (scoringMode) => {
       const { result, tx } = create({ leagueFormat: 'NO_LOSERS', scoringMode });
 
       await expect(result).resolves.toMatchObject({
-        league: { leagueFormat: 'NO_LOSERS', scoringMode, waiverRule: 'weekly' },
+        league: { leagueFormat: 'NO_LOSERS', scoringMode, waiverRule: 'rolling' },
       });
       expect(tx.leagueSettings.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           leagueFormat: 'NO_LOSERS',
           scoringMode,
-          waiverRule: 'WEEKLY',
+          waiverRule: 'ROLLING',
         }),
       });
     }
@@ -126,15 +126,5 @@ describe('creating a league with a format', () => {
       code: 'BLOODSUCKER_INSUFFICIENT_TEAMS',
     });
     expect(tx.league.create).not.toHaveBeenCalled();
-  });
-
-  it('refuses a Bloodsucker league with weekly waivers', async () => {
-    const { result, tx } = create({ leagueFormat: 'BLOODSUCKER', waiverRule: 'weekly' });
-
-    await expect(result).rejects.toMatchObject({
-      status: 400,
-      code: 'BLOODSUCKER_REQUIRES_ROLLING',
-    });
-    expect(tx.leagueSettings.create).not.toHaveBeenCalled();
   });
 });

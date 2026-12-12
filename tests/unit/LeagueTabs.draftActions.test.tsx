@@ -69,7 +69,6 @@ const completedLeague: League = {
   waiverWire: {
     waiverOrder: [],
     waiverPeriodHours: 24,
-    waiverResetPolicy: 'weekly',
   },
   createdAt: '2026-06-01T00:00:00.000Z',
   status: 'completed',
@@ -139,9 +138,9 @@ describe('LeagueTabs draft actions', () => {
 
     expect(screen.getByText('DEF requires more available players.')).toBeInTheDocument();
     expect(screen.getByText('MID requires more available players.')).toBeInTheDocument();
-    expect(
-      consoleError.mock.calls.some((call) => String(call[0]).includes('same key'))
-    ).toBe(false);
+    expect(consoleError.mock.calls.some((call) => String(call[0]).includes('same key'))).toBe(
+      false
+    );
     consoleError.mockRestore();
   });
 });

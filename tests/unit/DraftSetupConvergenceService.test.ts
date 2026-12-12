@@ -24,7 +24,7 @@ function buildSettings(startAt: Date) {
     allowAutoPick: true,
     draftType: DraftType.SNAKE,
     pickOrder: PickOrder.RANDOM,
-    waiverRule: WaiverRule.WEEKLY,
+    waiverRule: WaiverRule.ROLLING,
     positionLimitsJson: { DEF: 5, MID: 4, RUC: 1, FWD: 3, BENCH: 4 },
     startAt,
     timeZone: 'Australia/Melbourne',

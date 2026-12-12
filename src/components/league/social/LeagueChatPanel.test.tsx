@@ -43,17 +43,20 @@ function renderPanel(messages: SocialMessage[] = []) {
   return render(
     <LeagueChatPanel
       messages={messages}
-      hasEarlierMessages={false}
-      loading={false}
-      loadingEarlier={false}
-      sending={false}
-      canPublish
-      canManage={false}
-      onRetry={vi.fn()}
-      onLoadEarlier={vi.fn()}
-      onSend={vi.fn()}
-      onReport={vi.fn()}
-      onRemove={vi.fn()}
+      status={{
+        hasEarlierMessages: false,
+        loading: false,
+        loadingEarlier: false,
+        sending: false,
+      }}
+      permissions={{ canPublish: true, canManage: false }}
+      actions={{
+        onRetry: vi.fn(),
+        onLoadEarlier: vi.fn(),
+        onSend: vi.fn(),
+        onReport: vi.fn(),
+        onRemove: vi.fn(),
+      }}
     />
   );
 }
@@ -142,25 +145,30 @@ describe('LeagueChatPanel', () => {
     render(
       <LeagueChatPanel
         messages={[]}
-        hasEarlierMessages={false}
-        loading={false}
-        loadingEarlier={false}
-        sending={false}
-        canPublish
-        canManage={false}
-        composerContext={{
-          type: 'player',
-          id: 'player-1',
-          title: 'Jordan Example',
-          subtitle: 'MID · Statly United',
-          metadata: { status: 'Available' },
+        status={{
+          hasEarlierMessages: false,
+          loading: false,
+          loadingEarlier: false,
+          sending: false,
         }}
-        onClearComposerContext={onClearComposerContext}
-        onRetry={vi.fn()}
-        onLoadEarlier={vi.fn()}
-        onSend={onSend}
-        onReport={vi.fn()}
-        onRemove={vi.fn()}
+        permissions={{ canPublish: true, canManage: false }}
+        composer={{
+          context: {
+            type: 'player',
+            id: 'player-1',
+            title: 'Jordan Example',
+            subtitle: 'MID · Statly United',
+            metadata: { status: 'Available' },
+          },
+          onClearContext: onClearComposerContext,
+        }}
+        actions={{
+          onRetry: vi.fn(),
+          onLoadEarlier: vi.fn(),
+          onSend,
+          onReport: vi.fn(),
+          onRemove: vi.fn(),
+        }}
       />
     );
 
@@ -182,17 +190,20 @@ describe('LeagueChatPanel', () => {
     render(
       <LeagueChatPanel
         messages={[]}
-        hasEarlierMessages={false}
-        loading={false}
-        loadingEarlier={false}
-        sending={false}
-        canPublish={false}
-        canManage={false}
-        onRetry={vi.fn()}
-        onLoadEarlier={vi.fn()}
-        onSend={vi.fn()}
-        onReport={vi.fn()}
-        onRemove={vi.fn()}
+        status={{
+          hasEarlierMessages: false,
+          loading: false,
+          loadingEarlier: false,
+          sending: false,
+        }}
+        permissions={{ canPublish: false, canManage: false }}
+        actions={{
+          onRetry: vi.fn(),
+          onLoadEarlier: vi.fn(),
+          onSend: vi.fn(),
+          onReport: vi.fn(),
+          onRemove: vi.fn(),
+        }}
       />
     );
 
@@ -208,18 +219,20 @@ describe('LeagueChatPanel', () => {
     render(
       <LeagueChatPanel
         messages={[]}
-        hasEarlierMessages={false}
-        loading={false}
-        loadingEarlier={false}
-        sending={false}
-        canPublish
-        canManage={false}
-        mutedUntil={mutedUntil}
-        onRetry={vi.fn()}
-        onLoadEarlier={vi.fn()}
-        onSend={vi.fn()}
-        onReport={vi.fn()}
-        onRemove={vi.fn()}
+        status={{
+          hasEarlierMessages: false,
+          loading: false,
+          loadingEarlier: false,
+          sending: false,
+        }}
+        permissions={{ canPublish: true, canManage: false, mutedUntil }}
+        actions={{
+          onRetry: vi.fn(),
+          onLoadEarlier: vi.fn(),
+          onSend: vi.fn(),
+          onReport: vi.fn(),
+          onRemove: vi.fn(),
+        }}
       />
     );
 
@@ -236,19 +249,22 @@ describe('LeagueChatPanel', () => {
     render(
       <LeagueChatPanel
         messages={[]}
-        hasEarlierMessages={false}
-        loading={false}
-        loadingEarlier={false}
-        sending={false}
-        canPublish
-        canManage={false}
-        submitError="Connection interrupted"
-        onDismissSubmitError={onDismissSubmitError}
-        onRetry={vi.fn()}
-        onLoadEarlier={vi.fn()}
-        onSend={vi.fn()}
-        onReport={vi.fn()}
-        onRemove={vi.fn()}
+        status={{
+          hasEarlierMessages: false,
+          loading: false,
+          loadingEarlier: false,
+          sending: false,
+          submitError: 'Connection interrupted',
+        }}
+        permissions={{ canPublish: true, canManage: false }}
+        composer={{ onDismissSubmitError }}
+        actions={{
+          onRetry: vi.fn(),
+          onLoadEarlier: vi.fn(),
+          onSend: vi.fn(),
+          onReport: vi.fn(),
+          onRemove: vi.fn(),
+        }}
       />
     );
 
@@ -271,19 +287,22 @@ describe('LeagueChatPanel', () => {
       render(
         <LeagueChatPanel
           messages={messages}
-          hasEarlierMessages={false}
-          loading={false}
-          loadingEarlier={false}
-          sending={false}
-          canPublish
-          canManage={false}
-          onRetry={vi.fn()}
-          onLoadEarlier={vi.fn()}
-          onSend={vi.fn()}
-          onReport={vi.fn()}
-          onRemove={vi.fn()}
-          onEdit={onEdit}
-          onDelete={onDelete}
+          status={{
+            hasEarlierMessages: false,
+            loading: false,
+            loadingEarlier: false,
+            sending: false,
+          }}
+          permissions={{ canPublish: true, canManage: false }}
+          actions={{
+            onRetry: vi.fn(),
+            onLoadEarlier: vi.fn(),
+            onSend: vi.fn(),
+            onReport: vi.fn(),
+            onRemove: vi.fn(),
+            onEdit,
+            onDelete,
+          }}
           {...overrides}
         />
       );
@@ -401,10 +420,16 @@ describe('LeagueChatPanel', () => {
 
     it('offers a muted member delete but not edit, and no options on a removed message', async () => {
       const user = userEvent.setup();
-      renderOwn({ mutedUntil: '2099-01-01T00:00:00.000Z' }, [
-        ownMessage,
-        { ...ownMessage, id: 'own-removed', moderationStatus: 'removed' },
-      ]);
+      renderOwn(
+        {
+          permissions: {
+            canPublish: true,
+            canManage: false,
+            mutedUntil: '2099-01-01T00:00:00.000Z',
+          },
+        },
+        [ownMessage, { ...ownMessage, id: 'own-removed', moderationStatus: 'removed' }]
+      );
 
       expect(screen.getAllByRole('button', { name: /^Message options for/ })).toHaveLength(1);
       await openOptions(user);

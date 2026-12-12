@@ -11,7 +11,7 @@ export const CHART_WIDTH = 404;
 export const CHART_HEIGHT = 200;
 
 const X0 = 44;
-const X1 = CHART_WIDTH - 30;
+const X1 = CHART_WIDTH - 28;
 const MID = 98;
 const HALF_MAX = 66;
 const STRANDS = 38;
@@ -69,16 +69,26 @@ export function drawDeal(
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.fillStyle = paint.ground;
   ctx.fillRect(0, 0, CHART_WIDTH, CHART_HEIGHT);
-  const gradient = ctx.createLinearGradient(0, 0, CHART_WIDTH, 0);
+  // Quiet centre axis from the trade to the final season, grounding the symmetric ribbon.
+  ctx.save();
+  ctx.globalAlpha = 0.14;
+  ctx.strokeStyle = paint.quiet;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(X0, MID);
+  ctx.lineTo(X1, MID);
+  ctx.stroke();
+  ctx.restore();
+  const gradient = ctx.createLinearGradient(0, 0, X1, 0);
   gradient.addColorStop(0, `${colours.from}55`);
-  gradient.addColorStop(X0 / CHART_WIDTH, `${colours.to}80`);
+  gradient.addColorStop(X0 / X1, `${colours.to}80`);
   gradient.addColorStop(1, `${colours.to}e6`);
   ctx.strokeStyle = gradient;
   ctx.lineWidth = 0.75;
   for (let strand = 0; strand < STRANDS; strand++) {
     const u = (strand / (STRANDS - 1)) * 2 - 1;
     ctx.beginPath();
-    for (let x = 0; x <= CHART_WIDTH; x += 4) {
+    for (let x = 0; x <= X1; x += 4) {
       const h = half(x);
       const dx = x - pointer.x;
       const near = Math.exp(-(dx * dx) / 4200) * pointer.strength;
@@ -90,17 +100,36 @@ export function drawDeal(
     }
     ctx.stroke();
   }
-  ctx.font = `500 10px ${paint.font}`;
+  const hasSeason = pointer.season !== null && n > 0;
+  const activeIndex = hasSeason ? Math.max(0, Math.min(n - 1, Math.round(pointer.season!))) : -1;
+  const isHovering = pointer.strength > 0.03;
   ctx.textAlign = 'center';
-  ctx.fillStyle = paint.quiet;
-  points.forEach(({ mark }, k) => ctx.fillText(mark, seasonX(k, n), CHART_HEIGHT - 6));
-  if (pointer.season === null || pointer.strength <= 0.03) return;
-  const k = Math.max(0, Math.min(n - 1, Math.round(pointer.season)));
+  points.forEach(({ mark }, k) => {
+    const isActive = k === activeIndex;
+    ctx.font = `${isActive ? '600' : '500'} 10px ${paint.font}`;
+    ctx.fillStyle = isActive ? paint.ink : paint.quiet;
+    ctx.globalAlpha = isActive && !isHovering ? 0.78 : 1;
+    ctx.fillText(mark, seasonX(k, n), CHART_HEIGHT - 6);
+  });
+  ctx.globalAlpha = 1;
+  if (!hasSeason || pointer.season === null) return;
   const x = X0 + (n > 1 ? (pointer.season * (X1 - X0)) / (n - 1) : 0);
   const h = half(x);
-  const point = points[k];
+  const point = points[activeIndex];
   if (!point) return;
-  ctx.globalAlpha = Math.min(1, pointer.strength * 1.2);
+  // At rest (strength = 0) the latest season sits quietly anchored; on hover it reaches full contrast.
+  const alpha = isHovering ? Math.min(1, 0.72 + pointer.strength * 0.28) : 0.72;
+  // Subtle stem anchoring the floating reading pill to the active season column.
+  if (MID - h - 6 > 26) {
+    ctx.globalAlpha = alpha * 0.35;
+    ctx.strokeStyle = paint.quiet;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x, 26);
+    ctx.lineTo(x, MID - h - 6);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = alpha;
   ctx.strokeStyle = paint.quiet;
   ctx.lineWidth = 1;
   ctx.beginPath();

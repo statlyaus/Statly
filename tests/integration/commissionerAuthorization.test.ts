@@ -48,7 +48,7 @@ describe('commissioner authorization', () => {
         autoPickRulesJson: {},
         draftType: DraftType.SNAKE,
         pickOrder: PickOrder.MANUAL,
-        waiverRule: WaiverRule.WEEKLY,
+        waiverRule: WaiverRule.ROLLING,
         startAt: new Date(),
         timeZone: 'Australia/Melbourne',
       },

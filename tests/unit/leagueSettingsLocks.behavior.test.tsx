@@ -45,7 +45,7 @@ function settingsPayload(locks: { scoring: string | null; draftStructure: string
         timeZone: 'Australia/Melbourne',
         autoPickRules: { enabled: true, strategy: 'queue-first' },
       },
-      waiver: { waiverRule: 'weekly', faabBudget: null },
+      waiver: { waiverRule: 'rolling', faabBudget: null },
     },
   };
 }

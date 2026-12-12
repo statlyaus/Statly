@@ -37,7 +37,6 @@ const league: League = {
   waiverWire: {
     waiverOrder: ['member-1', 'member-2'],
     waiverPeriodHours: 24,
-    waiverResetPolicy: 'rolling',
   },
   createdAt: '2026-06-01T00:00:00.000Z',
   status: 'completed',

@@ -61,24 +61,30 @@ export default function LeagueWaiversContainer(
         </div>
       )}
       <WaiverFAABSystem
+        budget={{
+          currentBalance: waivers.remainingFAAB,
+          pendingBids: waivers.pendingBids,
+          totalBudget: waivers.totalBudget,
+          balanceStatus: waivers.balanceStatus,
+          userTeamName: waivers.userTeamName,
+          minimumBid: waivers.minimumBid,
+        }}
+        playerPool={{
+          availablePlayers: waivers.availablePlayers,
+          rosterDropOptions: waivers.rosterDropOptions,
+          selectedCategories: waivers.selectedCategories,
+          onLoadMorePlayers: waivers.hasMorePlayers ? waivers.handleLoadMorePlayers : undefined,
+          loadingMorePlayers: waivers.loadingMorePlayers,
+          hasMorePlayers: waivers.hasMorePlayers,
+          initialPlayerId: props.initialPlayerId,
+          onSearchPlayers: waivers.setPlayersSearch,
+        }}
         userClaims={waivers.mappedClaims}
-        availablePlayers={waivers.availablePlayers}
-        rosterDropOptions={waivers.rosterDropOptions}
-        onSubmitClaim={waivers.handleSubmitClaim}
-        onCancelClaim={waivers.handleCancelClaim}
         activityItems={waivers.namedActivity}
-        currentBalance={waivers.remainingFAAB}
-        pendingBids={waivers.pendingBids}
-        totalBudget={waivers.totalBudget}
-        balanceStatus={waivers.balanceStatus}
-        userTeamName={waivers.userTeamName}
-        minimumBid={waivers.minimumBid}
-        selectedCategories={waivers.selectedCategories}
-        onLoadMorePlayers={waivers.hasMorePlayers ? waivers.handleLoadMorePlayers : undefined}
-        loadingMorePlayers={waivers.loadingMorePlayers}
-        hasMorePlayers={waivers.hasMorePlayers}
-        initialPlayerId={props.initialPlayerId}
-        onSearchPlayers={waivers.setPlayersSearch}
+        actions={{
+          onSubmitClaim: waivers.handleSubmitClaim,
+          onCancelClaim: waivers.handleCancelClaim,
+        }}
         timeZone={props.timeZone}
       />
 

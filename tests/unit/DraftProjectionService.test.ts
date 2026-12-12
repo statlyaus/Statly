@@ -214,7 +214,7 @@ describe('DraftProjectionService', () => {
           allowAutoPick: true,
           draftType: DraftType.SNAKE,
           pickOrder: PickOrder.RANDOM,
-          waiverRule: WaiverRule.WEEKLY,
+          waiverRule: WaiverRule.ROLLING,
         },
       },
       orders: [

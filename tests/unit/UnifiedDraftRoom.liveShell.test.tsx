@@ -471,7 +471,7 @@ describe('UnifiedDraftRoom live shell composition', () => {
     render(<UnifiedDraftRoom draftId="draft-1" userId="statly-dev-tester" />);
 
     const playerGridProps = playerGridSpy.mock.calls.at(-1)?.[0];
-    expect(playerGridProps.sortBy).toBe('statlyZ');
+    expect(playerGridProps.filters.sortBy).toBe('statlyZ');
     expect(playerGridProps.players.map((player: { name: string }) => player.name)).toEqual([
       'Elite Scored',
       'Average Scored',
@@ -484,7 +484,7 @@ describe('UnifiedDraftRoom live shell composition', () => {
 
     render(<UnifiedDraftRoom draftId="draft-1" userId="statly-dev-tester" />);
 
-    expect(playerGridSpy.mock.calls.at(-1)?.[0]).toEqual(
+    expect(playerGridSpy.mock.calls.at(-1)?.[0].selection).toEqual(
       expect.objectContaining({ isLoading: true, isQueueMutationPending: false })
     );
     expect(draftWatchlistSpy.mock.calls.at(-1)?.[0]).toEqual(
@@ -523,8 +523,8 @@ describe('UnifiedDraftRoom live shell composition', () => {
     expect(retryingButton).toHaveFocus();
     expect(screen.getByRole('status')).toHaveTextContent('Retrying queue update…');
     expect(screen.getByRole('status')).not.toContainElement(retryingButton);
-    expect(playerGridSpy.mock.calls.at(-1)?.[0].isLoading).toBe(false);
-    expect(playerGridSpy.mock.calls.at(-1)?.[0].isQueueMutationPending).toBe(true);
+    expect(playerGridSpy.mock.calls.at(-1)?.[0].selection.isLoading).toBe(false);
+    expect(playerGridSpy.mock.calls.at(-1)?.[0].selection.isQueueMutationPending).toBe(true);
     expect(draftWatchlistSpy.mock.calls.at(-1)?.[0].isLoading).toBe(false);
     expect(draftWatchlistSpy.mock.calls.at(-1)?.[0].isQueueMutationPending).toBe(true);
     expect(updateQueueSpy).toHaveBeenNthCalledWith(1, ['player-1']);
@@ -539,7 +539,7 @@ describe('UnifiedDraftRoom live shell composition', () => {
     expect(dismissButton).toBe(retryButton);
     expect(dismissButton).toHaveFocus();
     expect(screen.getByRole('status')).toHaveTextContent('Queue saved.');
-    expect(playerGridSpy.mock.calls.at(-1)?.[0].isQueueMutationPending).toBe(false);
+    expect(playerGridSpy.mock.calls.at(-1)?.[0].selection.isQueueMutationPending).toBe(false);
     expect(draftWatchlistSpy.mock.calls.at(-1)?.[0].isQueueMutationPending).toBe(false);
   });
 
@@ -726,7 +726,7 @@ describe('UnifiedDraftRoom live shell composition', () => {
       expect(screen.getByRole('status', { name: 'Pick availability' })).toHaveTextContent(
         'Reconnecting. Picks are paused until the board is up to date.'
       );
-      expect(playerGridSpy.mock.calls.at(-1)?.[0].canMakePick).toBe(false);
+      expect(playerGridSpy.mock.calls.at(-1)?.[0].selection.canMakePick).toBe(false);
       expect(draftWatchlistSpy.mock.calls.at(-1)?.[0].canDraft).toBe(false);
       expect(renderedClockPhase()).toBe('SYNCING');
       expect(livePickHeaderSpy.mock.calls.at(-1)?.[0].canMakePick).toBe(false);
@@ -751,7 +751,7 @@ describe('UnifiedDraftRoom live shell composition', () => {
     render(<UnifiedDraftRoom draftId="draft-1" userId="statly-dev-tester" />);
 
     expect(screen.queryByRole('status', { name: 'Pick availability' })).not.toBeInTheDocument();
-    expect(playerGridSpy.mock.calls.at(-1)?.[0].canMakePick).toBe(true);
+    expect(playerGridSpy.mock.calls.at(-1)?.[0].selection.canMakePick).toBe(true);
     expect(draftWatchlistSpy.mock.calls.at(-1)?.[0].canDraft).toBe(true);
     expect(renderedClockPhase()).toBe('LIVE');
   });
@@ -777,7 +777,7 @@ describe('UnifiedDraftRoom live shell composition', () => {
     render(<UnifiedDraftRoom draftId="draft-1" userId="statly-dev-tester" />);
 
     expect(screen.queryByRole('status', { name: 'Pick availability' })).not.toBeInTheDocument();
-    expect(playerGridSpy.mock.calls.at(-1)?.[0].canMakePick).toBe(true);
+    expect(playerGridSpy.mock.calls.at(-1)?.[0].selection.canMakePick).toBe(true);
     expect(draftWatchlistSpy.mock.calls.at(-1)?.[0].canDraft).toBe(true);
     expect(renderedClockPhase()).toBe('LIVE');
   });

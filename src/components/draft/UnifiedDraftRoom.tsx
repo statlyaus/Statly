@@ -627,29 +627,35 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                   className="ground-white h-full min-h-[30rem] border-border bg-card text-foreground"
                   players={filteredPlayers}
                   totalPlayers={playersList.length}
-                  onPlayerSelect={handlePlayerSelect}
-                  onAddToQueue={handleAddToQueue}
-                  onToggleWatchlist={handleToggleWatchlist}
-                  canMakePick={canMakePick}
-                  queuedPlayerIds={me?.queue || []}
-                  watchedPlayerIds={watchlistItems.map((item) => item.playerId)}
-                  pendingWatchlistPlayerIds={draft.pendingWatchlistPlayerIds}
                   selectedCategories={selectedCategories}
                   categoryDirections={categoryDirections}
-                  searchQuery={searchQuery}
-                  onSearchChange={setSearchQuery}
-                  positionFilter={positionFilter}
-                  onPositionFilterChange={setPositionFilter}
-                  availablePositions={availablePositions}
-                  sortBy={sortBy}
-                  onSortChange={setSortBy}
-                  statSeason={draft.statSeason}
-                  statSeasons={draft.statSeasons}
-                  onStatSeasonChange={(season) => {
-                    void draft.setStatSeason(season);
+                  selection={{
+                    canMakePick,
+                    queuedPlayerIds: me?.queue || [],
+                    watchedPlayerIds: watchlistItems.map((item) => item.playerId),
+                    pendingWatchlistPlayerIds: draft.pendingWatchlistPlayerIds,
+                    isLoading: draft.isSaving,
+                    isQueueMutationPending,
                   }}
-                  isLoading={draft.isSaving}
-                  isQueueMutationPending={isQueueMutationPending}
+                  filters={{
+                    searchQuery,
+                    onSearchChange: setSearchQuery,
+                    positionFilter,
+                    onPositionFilterChange: setPositionFilter,
+                    availablePositions,
+                    sortBy,
+                    onSortChange: setSortBy,
+                    statSeason: draft.statSeason,
+                    statSeasons: draft.statSeasons,
+                    onStatSeasonChange: (season) => {
+                      void draft.setStatSeason(season);
+                    },
+                  }}
+                  actions={{
+                    onPlayerSelect: handlePlayerSelect,
+                    onAddToQueue: handleAddToQueue,
+                    onToggleWatchlist: handleToggleWatchlist,
+                  }}
                   emptyStateMessage={emptyPlayerMessage}
                 />
               </div>

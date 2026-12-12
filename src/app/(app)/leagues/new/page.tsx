@@ -71,7 +71,6 @@ export default function NewLeaguePage() {
   });
   const [draftType, setDraftType] = useState('snake');
   const [pickOrder, setPickOrder] = useState('random');
-  const [waiverRule, setWaiverRule] = useState('weekly');
   const [leagueFormat, setLeagueFormat] = useState<LeagueFormat>('STANDARD');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -140,7 +139,6 @@ export default function NewLeaguePage() {
           timeZone: draftSchedule.timeZone,
           draftType,
           pickOrder,
-          waiverRule,
           leagueFormat,
         }),
       });
@@ -272,12 +270,7 @@ export default function NewLeaguePage() {
                 id="leagueFormat"
                 value={leagueFormat}
                 aria-describedby="leagueFormat-help"
-                onChange={(e) => {
-                  const nextFormat = parseLeagueFormat(e.target.value);
-                  setLeagueFormat(nextFormat);
-                  // A Bloodsucker league runs rolling waivers with no FAAB.
-                  if (nextFormat === 'BLOODSUCKER') setWaiverRule('rolling');
-                }}
+                onChange={(e) => setLeagueFormat(parseLeagueFormat(e.target.value))}
                 className="mt-2 h-11 w-full rounded-2xl border border-border bg-field px-3 text-sm font-semibold text-foreground outline-none transition focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20"
               >
                 {selectableLeagueFormatOptions().map((option) => (
@@ -310,7 +303,7 @@ export default function NewLeaguePage() {
               description="Schedule the draft now, or leave it open and choose a time after managers join."
             />
 
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="draftType" className="text-sm font-semibold text-foreground">
                   Draft type
@@ -338,23 +331,6 @@ export default function NewLeaguePage() {
                 >
                   <option value="random">Random</option>
                   <option value="manual">Manual</option>
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="waiverRule" className="text-sm font-semibold text-foreground">
-                  Waiver rule
-                </label>
-                <select
-                  id="waiverRule"
-                  value={waiverRule}
-                  onChange={(e) => setWaiverRule(e.target.value)}
-                  className="mt-2 h-11 w-full rounded-2xl border border-border bg-field px-3 text-sm font-semibold text-foreground outline-none transition focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20"
-                >
-                  <option value="weekly" disabled={leagueFormat === 'BLOODSUCKER'}>
-                    Weekly reset
-                  </option>
-                  <option value="rolling">Rolling</option>
                 </select>
               </div>
             </div>
@@ -415,7 +391,7 @@ export default function NewLeaguePage() {
               value: formatDraftScheduleSummary(draftSchedule) ?? 'Unscheduled',
               preserveCase: true,
             },
-            { icon: ShieldCheck, label: 'Waivers', value: waiverRule },
+            { icon: ShieldCheck, label: 'Waivers', value: 'rolling' },
           ].map((item) => {
             const Icon = item.icon;
             return (
