@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
-import { Worker, QueueEvents } from 'bullmq';
+import { Worker } from 'bullmq';
 
 import { DRAFT_JOB_OPTIONS, SCHEDULED_DRAFT_EARLY_START_TOLERANCE_MS } from '@/lib/constants/draft';
 import { logger } from '@/lib/logger';
@@ -129,7 +129,6 @@ export async function reconcileLiveDraftPickExpiryJobs(): Promise<number> {
 
 class EnhancedDraftWorker {
   private worker: Worker<DraftJobData>;
-  private queueEvents: QueueEvents;
   private metrics: WorkerMetrics;
   private cleanupInterval?: ReturnType<typeof setInterval>;
   private reconciliationInterval?: ReturnType<typeof setInterval>;
@@ -155,17 +154,13 @@ class EnhancedDraftWorker {
       removeOnFail: { count: 50 },
     });
 
-    this.queueEvents = new QueueEvents('draftQueue', {
-      connection: ScalableRedisConnection.getInstance().getQueueEventsClient(),
-    });
-
     this.setupEventHandlers();
   }
 
   public async start(): Promise<void> {
     if (this.started) return;
     this.started = true;
-    await Promise.all([this.worker.waitUntilReady(), this.queueEvents.waitUntilReady()]);
+    await this.worker.waitUntilReady();
     this.metrics.ready = true;
     this.metrics.runtimeError = undefined;
     this.metrics.lastErrorAt = undefined;
@@ -297,36 +292,28 @@ class EnhancedDraftWorker {
       switch (inferredKind) {
         case 'draft:pick-expiry': {
           const { draftId, schedulingVersion } = this.getPickExpiryJobData(job);
-          const aggregate = await draftRepository.transaction((tx) =>
-            draftRepository.getDraftAggregate(tx, draftId)
+          const schedule = await draftRepository.read((client) =>
+            draftRepository.getLiveDraftPickExpirySchedule(client, draftId)
           );
 
-          if (!aggregate) {
-            logger.warn('Skipping pick expiry for missing draft', { draftId });
+          if (!schedule) {
+            logger.info('Skipping pick expiry for missing or non-live draft', { draftId });
             break;
           }
 
-          if (aggregate.status !== 'LIVE') {
-            logger.info('Skipping pick expiry for non-live draft', {
-              draftId,
-              status: aggregate.status,
-            });
-            break;
-          }
-
-          if (aggregate.schedulingVersion !== schedulingVersion) {
+          if (schedule.schedulingVersion !== schedulingVersion) {
             logger.info('Skipping stale pick expiry job', {
               draftId,
-              expectedSchedulingVersion: aggregate.schedulingVersion,
+              expectedSchedulingVersion: schedule.schedulingVersion,
               jobSchedulingVersion: schedulingVersion,
             });
             break;
           }
 
-          if (aggregate.pickDeadlineAt && aggregate.pickDeadlineAt.getTime() > Date.now()) {
+          if (schedule.pickDeadlineAt && schedule.pickDeadlineAt.getTime() > Date.now()) {
             logger.info('Skipping early pick expiry job', {
               draftId,
-              pickDeadlineAt: aggregate.pickDeadlineAt.toISOString(),
+              pickDeadlineAt: schedule.pickDeadlineAt.toISOString(),
             });
             break;
           }
@@ -459,16 +446,6 @@ class EnhancedDraftWorker {
       });
     });
 
-    this.queueEvents.on('error', (err: Error) => {
-      this.metrics.runtimeError = err.message;
-      this.metrics.lastErrorAt = new Date();
-      logger.error('Queue events runtime error', {
-        workerId: this.metrics.workerId,
-        error: err.message,
-        stack: err.stack,
-      });
-    });
-
     this.worker.on('completed', (job: Job<DraftJobData>) => {
       logger.debug('Job completed', { jobId: job.id, workerId: this.metrics.workerId });
     });
@@ -480,11 +457,6 @@ class EnhancedDraftWorker {
 
     this.worker.on('stalled', (jobId: string) => {
       logger.warn('Job stalled', { jobId, workerId: this.metrics.workerId });
-    });
-
-    this.queueEvents.on('failed', ({ jobId, failedReason }) => {
-      // The same failures as the worker's `failed` event, which reports them to Sentry.
-      logger.warn('Queue event failed', { jobId, failedReason });
     });
   }
 
@@ -546,10 +518,7 @@ class EnhancedDraftWorker {
       clearInterval(this.cleanupInterval);
       this.cleanupInterval = undefined;
     }
-    const shutdownResults = await Promise.allSettled([
-      this.worker.close(),
-      this.queueEvents.close(),
-    ]);
+    const shutdownResults = await Promise.allSettled([this.worker.close()]);
     for (const result of shutdownResults) {
       if (result.status === 'rejected') {
         logger.warn('Error during worker shutdown', {

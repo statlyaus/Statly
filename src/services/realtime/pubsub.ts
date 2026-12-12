@@ -148,6 +148,8 @@ export class DraftPubSub {
   private sub?: IORedisClient | IORedisCluster;
   private started = false;
   private startPromise: Promise<void> | null = null;
+  private pmessageHandler?: (...args: unknown[]) => void;
+  private lifecycleAttached = false;
 
   private getPublisher(): IORedisClient | IORedisCluster {
     this.pub ??= getPublisherClient();
@@ -213,7 +215,22 @@ export class DraftPubSub {
       };
 
       if ('on' in sub && typeof sub.on === 'function') {
+        if (this.pmessageHandler && 'off' in sub && typeof sub.off === 'function') {
+          sub.off('pmessage', this.pmessageHandler);
+        }
+        this.pmessageHandler = handler;
         sub.on('pmessage', handler);
+        if (!this.lifecycleAttached) {
+          this.lifecycleAttached = true;
+          const markDisconnected = () => {
+            if (this.started) {
+              this.started = false;
+              logger.warn('DraftPubSub subscriber disconnected; will re-subscribe on recovery');
+            }
+          };
+          sub.on('close', markDisconnected);
+          sub.on('end', markDisconnected);
+        }
       } else {
         throw new Error('Redis client does not support event listeners');
       }
