@@ -80,7 +80,7 @@ describe('DraftManager calendar UX', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Prepare draft settings' }));
 
-    expect(screen.getByText('Format and Clock')).toBeInTheDocument();
+    expect(screen.getByText('Format and clock')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Draft start time' })).toBeInTheDocument();
     expect(screen.getByLabelText('Start time')).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'League time zone' })).toBeInTheDocument();

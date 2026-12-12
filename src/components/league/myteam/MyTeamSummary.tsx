@@ -142,7 +142,7 @@ export function ReadinessRow({
   if (data.setupRequired) {
     notes.push(
       data.canManageCompetition
-        ? 'Publish the competition in League Settings to add opponents, dates and lock times.'
+        ? 'Publish the competition in League settings to add opponents, dates and lock times.'
         : 'Opponents, dates and lock times appear once the commissioner publishes the competition.'
     );
   }

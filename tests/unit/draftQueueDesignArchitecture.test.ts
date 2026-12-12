@@ -9,8 +9,13 @@ describe('draft queue design architecture', () => {
   it('uses compact token-based rail sections instead of legacy wide cards', () => {
     const queueSource = source();
 
-    expect(queueSource).toContain('flex min-h-0 flex-1 flex-col gap-3');
-    expect(queueSource).toContain('border border-border bg-background p-3');
+    // The rail is already a box, so its sections are not boxed again (style guide, "Cards"; Apple
+    // HIG, Boxes): a hairline rule splits them and each is named by its visible title.
+    expect(queueSource).toContain('flex min-h-0 flex-1 flex-col');
+    expect(queueSource).not.toContain('rounded-md border border-border bg-background p-3');
+    expect(queueSource).toContain('border-t border-border p-3');
+    expect(queueSource).toContain('aria-labelledby={queueTitleId}');
+    expect(queueSource).toContain('aria-labelledby={addTitleId}');
     expect(queueSource).toContain('bg-card');
     expect(queueSource).toContain('text-muted-foreground');
     expect(queueSource).toContain('truncate');

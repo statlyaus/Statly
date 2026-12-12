@@ -25,7 +25,7 @@ export function SignedInCard({ form, user }: { form: AuthFormState; user: AuthUs
         </div>
         <div className="min-w-0 flex-1">
           <h3 id="auth-signed-in-heading" className="text-xl font-semibold text-foreground">
-            Welcome back!
+            Welcome back
           </h3>
           <p className="truncate text-muted-foreground">{user.displayName || user.email}</p>
           <p className="mt-1 flex items-center gap-2 text-sm text-success">
@@ -36,14 +36,14 @@ export function SignedInCard({ form, user }: { form: AuthFormState; user: AuthUs
       </div>
 
       <dl className="mt-5 grid gap-3 sm:grid-cols-2">
-        <div className="flex items-center gap-3 rounded-md bg-muted p-3">
+        <div className="flex items-center gap-3">
           <ShieldCheck aria-hidden="true" className="h-6 w-6 text-muted-foreground" />
           <div>
             <dt className="text-xs font-medium text-muted-foreground">Status</dt>
             <dd className="font-semibold text-foreground">Active</dd>
           </div>
         </div>
-        <div className="flex items-center gap-3 rounded-md bg-muted p-3">
+        <div className="flex items-center gap-3">
           <Mail aria-hidden="true" className="h-6 w-6 text-muted-foreground" />
           <div>
             <dt className="text-xs font-medium text-muted-foreground">Email</dt>

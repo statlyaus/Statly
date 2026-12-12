@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useId, useState } from 'react';
 import { ListPlus, Pencil, Trash2, X } from 'lucide-react';
 import type { DraftPlayer } from '@/types/draft';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -22,6 +22,8 @@ export default function DraftQueue({
   isLoading,
 }: DraftQueueProps) {
   const [isEditing, setIsEditing] = useState(false);
+  const queueTitleId = useId();
+  const addTitleId = useId();
   const { confirm: confirmInPage, dialog: confirmDialog } = useConfirmDialog();
   // The queue being saved stays on screen until the save settles, so a moved player stays where it
   // was put. A failed save falls back to the room's queue, which owns the error and the retry.
@@ -90,16 +92,14 @@ export default function DraftQueue({
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
+    <div className="flex min-h-0 flex-1 flex-col">
       {confirmDialog}
-      <section
-        className="rounded-md border border-border bg-background p-3"
-        aria-label="Draft queue"
-        aria-busy={controlsDisabled}
-      >
+      <section className="p-3" aria-labelledby={queueTitleId} aria-busy={controlsDisabled}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-foreground">Draft Queue</h2>
+            <h2 id={queueTitleId} className="text-sm font-semibold text-foreground">
+              Draft queue
+            </h2>
             <p className="mt-1 text-xs text-muted-foreground">
               {controlsDisabled
                 ? 'Saving queue…'
@@ -134,7 +134,7 @@ export default function DraftQueue({
         </div>
 
         {queueEntries.length === 0 ? (
-          <div className="mt-3 rounded-md border border-dashed border-border bg-muted/30 px-3 py-5 text-center">
+          <div className="mt-3 px-3 py-5 text-center">
             <ListPlus className="mx-auto h-6 w-6 text-muted-foreground" aria-hidden="true" />
             <p className="mt-2 text-sm font-medium text-foreground">Your queue is empty</p>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -208,19 +208,21 @@ export default function DraftQueue({
       </section>
 
       <section
-        className="flex min-h-0 flex-1 flex-col rounded-md border border-border bg-background p-3"
-        aria-label="Available players for queue"
+        className="flex min-h-0 flex-1 flex-col border-t border-border p-3"
+        aria-labelledby={addTitleId}
         aria-busy={controlsDisabled}
       >
         <div className="min-w-0">
-          <h2 className="text-sm font-semibold text-foreground">Add to Queue</h2>
+          <h2 id={addTitleId} className="text-sm font-semibold text-foreground">
+            Add to queue
+          </h2>
           <p className="mt-1 text-xs text-muted-foreground">
             {availableForQueue.length} available players
           </p>
         </div>
 
         {availableForQueue.length === 0 ? (
-          <p className="mt-3 rounded-md border border-dashed border-border bg-muted/30 px-3 py-4 text-center text-sm text-muted-foreground">
+          <p className="mt-3 px-3 py-4 text-center text-sm text-muted-foreground">
             No available players to add.
           </p>
         ) : (

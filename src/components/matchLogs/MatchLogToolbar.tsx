@@ -32,7 +32,7 @@ export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
       <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <h2 className="text-lg font-semibold text-foreground">
-            {playerName ? `${playerName}'s Match Logs` : 'Match Logs'}
+            {playerName ? `${playerName}'s match logs` : 'Match logs'}
           </h2>
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <span className={badgeStyles({ caps: false })}>

@@ -47,7 +47,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   return NextResponse.json(
     {
       error:
-        'Fixtures are published from Competition Rules. To change a published fixture, edit it under Fixtures in Competition Rules in League Settings.',
+        'Fixtures are published from Competition rules. To change a published fixture, edit it under Fixtures in Competition rules in League settings.',
     },
     { status: 409 }
   );

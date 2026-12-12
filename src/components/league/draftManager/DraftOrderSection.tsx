@@ -1,5 +1,6 @@
 'use client';
 
+import { useId } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { MoveButtons, SortableList } from '@/components/ui/SortableList';
@@ -8,6 +9,7 @@ import type { DraftManagerState } from './useDraftManager';
 
 /** Draft order list the commissioner can randomise, drag into order or move with the arrows. */
 export function DraftOrderSection({ manager }: { manager: DraftManagerState }) {
+  const titleId = useId();
   const {
     draftOrderRandomized,
     draftSettings,
@@ -18,10 +20,12 @@ export function DraftOrderSection({ manager }: { manager: DraftManagerState }) {
   } = manager;
 
   return (
-    <section className="border border-border bg-background p-5">
+    <section className="border border-border bg-background p-5" aria-labelledby={titleId}>
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h4 className="text-base font-semibold text-foreground">Draft Order</h4>
+          <h4 id={titleId} className="text-base font-semibold text-foreground">
+            Draft order
+          </h4>
           <p className="mt-1 text-sm text-muted-foreground">
             Randomise the order or fine-tune the queue before creating the room.
           </p>

@@ -46,7 +46,7 @@ export function LeagueSettingsPanel({
     return (
       <div className="flex flex-col gap-6">
         <div>
-          <h2 className="text-xl font-semibold text-foreground">Competition Rules</h2>
+          <h2 className="text-xl font-semibold text-foreground">Competition rules</h2>
           <p className="mt-1 text-sm text-muted-foreground">Co-commissioner controls</p>
         </div>
         <CompetitionSettingsPanel
@@ -62,7 +62,7 @@ export function LeagueSettingsPanel({
   const settingsHeader = (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
       <div>
-        <h2 className="text-xl font-semibold text-foreground">League Settings</h2>
+        <h2 className="text-xl font-semibold text-foreground">League settings</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           {isAdmin ? 'Commissioner controls' : 'Read-only league settings'}
         </p>

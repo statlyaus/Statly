@@ -21,7 +21,7 @@ export function DraftManagerHeader({ manager }: { manager: DraftManagerState }) 
             opens to league members.
           </p>
         </div>
-        <div className="grid min-w-0 grid-cols-3 overflow-hidden border border-border bg-background text-center sm:min-w-80">
+        <div className="grid min-w-0 grid-cols-3 text-center sm:min-w-80">
           <div className="border-r border-border p-3">
             <p className="text-xs font-medium text-muted-foreground">Teams</p>
             <p className="mt-1 text-lg font-semibold text-foreground">{members.length}</p>

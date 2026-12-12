@@ -83,7 +83,7 @@ describe('DraftQueue component', () => {
     expect(queueItems[1]).toHaveTextContent('2');
     expect(queueItems[1]).toHaveTextContent('Known Player');
 
-    const availableSection = screen.getByRole('region', { name: 'Available players for queue' });
+    const availableSection = screen.getByRole('region', { name: 'Add to queue' });
     expect(within(availableSection).queryByText('Known Player')).not.toBeInTheDocument();
     expect(within(availableSection).getByText('Available Player')).toBeInTheDocument();
   });
@@ -109,7 +109,7 @@ describe('DraftQueue component', () => {
       'aria-busy',
       'true'
     );
-    expect(screen.getByRole('region', { name: 'Available players for queue' })).toHaveAttribute(
+    expect(screen.getByRole('region', { name: 'Add to queue' })).toHaveAttribute(
       'aria-busy',
       'true'
     );
@@ -212,10 +212,9 @@ describe('DraftQueue component', () => {
       screen.getByRole('button', { name: 'Finish editing draft queue' }),
       screen.getByRole('button', { name: 'Clear draft queue' }),
       screen.getByRole('button', { name: 'Remove Known Player from queue' }),
-      within(screen.getByRole('region', { name: 'Available players for queue' })).getByRole(
-        'button',
-        { name: 'Add' }
-      ),
+      within(screen.getByRole('region', { name: 'Add to queue' })).getByRole('button', {
+        name: 'Add',
+      }),
     ];
     for (const control of controls) {
       expect(control.className).toMatch(/(^|\s)(min-h-11|size-11)(\s|$)/);
@@ -292,9 +291,7 @@ describe('DraftQueue component', () => {
     await pressOnHandle(handle, ' ');
     await pressOnHandle(handle, ' ');
 
-    await waitFor(() =>
-      expect(dragAnnouncement()).toBe('Known Player stays at position 1.')
-    );
+    await waitFor(() => expect(dragAnnouncement()).toBe('Known Player stays at position 1.'));
     expect(onQueueUpdate).not.toHaveBeenCalled();
   });
 

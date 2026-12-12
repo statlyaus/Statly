@@ -155,7 +155,7 @@ export default function NewLeaguePage() {
   return (
     <div className="min-h-screen bg-muted text-foreground">
       <div className="mx-auto grid w-full max-w-[1180px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:px-8">
-        <section className="rounded-[28px] border border-border bg-card p-5 shadow-[0_22px_70px_-46px_rgba(23,34,48,0.35)] sm:p-6">
+        <section className="min-w-0">
           <button
             type="button"
             onClick={() => router.push('/dashboard#leagues')}
@@ -383,7 +383,13 @@ export default function NewLeaguePage() {
           </form>
         </section>
 
-        <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+        <aside
+          aria-labelledby="league-summary-title"
+          className="space-y-4 border border-border bg-card p-4 lg:sticky lg:top-24 lg:self-start"
+        >
+          <h2 id="league-summary-title" className="text-base font-semibold text-foreground">
+            League summary
+          </h2>
           {[
             { icon: Trophy, label: 'League size', value: `${teamCount} teams` },
             { icon: Settings2, label: 'Scoring', value: scoringFormat.replace('-', ' ') },
@@ -397,10 +403,7 @@ export default function NewLeaguePage() {
           ].map((item) => {
             const Icon = item.icon;
             return (
-              <div
-                key={item.label}
-                className="rounded-[24px] border border-border bg-card p-4 shadow-[0_18px_55px_-44px_rgba(23,34,48,0.35)]"
-              >
+              <div key={item.label}>
                 <div className="flex items-center gap-3">
                   <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-accent text-brand-bar">
                     <Icon className="h-5 w-5" aria-hidden="true" />
