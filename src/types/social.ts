@@ -192,6 +192,27 @@ export type SocialNotificationPreferences = {
   systemActivityInApp: boolean;
 };
 
+/** What a league notice is about; each kind has its own switch in chat settings. */
+export type LeagueNotificationKind = 'ANNOUNCEMENT' | 'TRADE_TALK' | 'BOARD_POST';
+
+export interface LeagueNotificationItem {
+  id: string;
+  kind: LeagueNotificationKind;
+  /** The post's title. */
+  title: string;
+  /** The posting team, or null once that member is gone. */
+  actorTeamName: string | null;
+  /** The view the notice opens. */
+  href: string;
+  createdAt: string;
+  read: boolean;
+}
+
+export interface LeagueNotificationList {
+  unread: number;
+  items: LeagueNotificationItem[];
+}
+
 export const DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES: SocialNotificationPreferences = {
   chatInApp: true,
   boardPosts: false,

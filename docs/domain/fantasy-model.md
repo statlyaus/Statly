@@ -83,6 +83,13 @@ Once a join, leave or removal has committed, the route posts it to the league's 
 (`MEMBER_JOINED`, `MEMBER_LEFT`, `MEMBER_REMOVED`; `src/server/leagues/memberActivity.ts`), so
 members see who came and went. A failed post is logged and leaves the membership change in place.
 
+New board posts reach members through the bell in the league header. The post's transaction writes
+one `LeagueNotification` row per other active member whose switch is on in social notifications:
+announcements, trade discussions, or all message-board posts, which covers every category
+(`src/server/leagues/social/socialNotifications.ts`). Removing a post deletes its rows. The bell
+reads and marks them through `/api/leagues/[id]/social/notifications`, scoped to the member's
+league and season. Replies, mentions and the two in-app badge switches are not wired yet.
+
 ## League creation defaults
 
 The normalization boundary in `src/server/leagues/createLeagueContract.ts` supplies defaults when a

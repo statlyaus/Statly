@@ -9,7 +9,6 @@ import type {
   SocialPostThread,
   SocialReply,
 } from '@/types/social';
-import { DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES } from '@/types/social';
 
 import { requireLeagueSocialAccess } from './socialAccess';
 import {
@@ -21,6 +20,7 @@ import {
   toSocialPost,
   toSocialReply,
 } from './socialDto';
+import { parseSocialPreferences } from './socialNotifications';
 import {
   LEAGUE_CHAT_EVENTS,
   LEAGUE_CHAT_MESSAGES,
@@ -157,23 +157,6 @@ export async function getLeagueSocialSummary(
     preferences: parseSocialPreferences(member?.notificationSettingsJson),
     categories: categories.map(toSocialCategory),
   };
-}
-
-function parseSocialPreferences(value: unknown) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES;
-  }
-  const stored = value as Record<string, unknown>;
-  const social =
-    stored.social && typeof stored.social === 'object' && !Array.isArray(stored.social)
-      ? (stored.social as Record<string, unknown>)
-      : {};
-  return Object.fromEntries(
-    Object.entries(DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES).map(([key, fallback]) => [
-      key,
-      typeof social[key] === 'boolean' ? social[key] : fallback,
-    ])
-  ) as typeof DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES;
 }
 
 /**
