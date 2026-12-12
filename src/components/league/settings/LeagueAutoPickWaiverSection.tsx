@@ -1,9 +1,8 @@
 'use client';
 
-import type { DraftAutoPickRules } from '@/lib/draftSettings';
 import type { LeagueSettingsForm } from './useLeagueSettings';
 
-/** Auto-pick switch and strategy, and the FAAB budget (waivers are otherwise rolling priority). */
+/** Auto-pick switch, and the FAAB budget (waivers are otherwise rolling priority). */
 export function LeagueAutoPickWaiverSection({ form }: { form: LeagueSettingsForm }) {
   const { settings, setSettings, updateAutoPickRules } = form;
 
@@ -20,22 +19,10 @@ export function LeagueAutoPickWaiverSection({ form }: { form: LeagueSettingsForm
           />
           Enable Auto-Pick
         </label>
-        <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-          Auto-Pick Strategy
-          <select
-            value={settings.draft.autoPickRules.strategy}
-            onChange={(event) =>
-              updateAutoPickRules({
-                strategy: event.target.value as DraftAutoPickRules['strategy'],
-              })
-            }
-            className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
-          >
-            <option value="queue-first">Queue first</option>
-            <option value="best-available">Best available</option>
-            <option value="fill-positions">Fill positions</option>
-          </select>
-        </label>
+        <p className="text-sm text-muted-foreground">
+          Auto-pick takes the manager&apos;s queue first, then the best-rated player, and skips
+          positions their team has already filled.
+        </p>
         <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
           FAAB budget
           <input
