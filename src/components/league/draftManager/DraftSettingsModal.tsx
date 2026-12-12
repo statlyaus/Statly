@@ -1,0 +1,112 @@
+'use client';
+
+import { motion } from 'framer-motion';
+import { PlayIcon } from '@heroicons/react/24/outline';
+import { DraftScheduleField } from '@/components/draft/DraftScheduleField';
+import { buttonStyles, floatingStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
+import { Spinner } from '@/components/ui/Spinner';
+import { getMinimumDraftStartDate } from '../draftManagerHelpers';
+import { DraftAutoPickSection } from './DraftAutoPickSection';
+import { DraftOrderSection } from './DraftOrderSection';
+import { DraftPositionLimitsSection } from './DraftPositionLimitsSection';
+import { DraftRosterShapeSection } from './DraftRosterShapeSection';
+import type { DraftManagerState } from './useDraftManager';
+
+/** Draft settings dialog: schedule, rules, order, roster shape and auto-pick. */
+export function DraftSettingsModal({ manager }: { manager: DraftManagerState }) {
+  const {
+    members,
+    setShowDraftSettings,
+    savingDraft,
+    draftSettings,
+    updateDraftSchedule,
+    createDraft,
+    draftSchedule,
+    totalDraftPicks,
+  } = manager;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
+    >
+      <motion.div
+        initial={{ scale: 0.95, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        className={cn(
+          floatingStyles(),
+          'flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden'
+        )}
+      >
+        <div className="border-b border-border p-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                Draft setup
+              </p>
+              <h3 className="mt-2 text-2xl font-semibold text-foreground">Draft Settings</h3>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+                Configure the launch time, order, roster shape, and automation before the draft room
+                opens.
+              </p>
+            </div>
+            <div className="border border-border bg-background px-4 py-3 text-sm">
+              <p className="font-medium text-foreground">{members.length} teams</p>
+              <p className="text-muted-foreground">{totalDraftPicks} total picks</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-6">
+          <DraftScheduleField
+            value={draftSchedule}
+            onChange={updateDraftSchedule}
+            heading="Draft start time"
+            description="Set the league-local time when the draft room should open."
+            allowUnscheduled={false}
+            minimumInstant={getMinimumDraftStartDate()}
+          />
+
+          <DraftPositionLimitsSection manager={manager} />
+
+          <DraftOrderSection manager={manager} />
+
+          <DraftRosterShapeSection manager={manager} />
+
+          <DraftAutoPickSection manager={manager} />
+        </div>
+
+        <div className="flex flex-col gap-3 border-t border-border bg-card p-6 sm:flex-row">
+          <button
+            type="button"
+            onClick={() => setShowDraftSettings(false)}
+            disabled={savingDraft}
+            className={buttonStyles({ className: 'flex-1' })}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={createDraft}
+            disabled={savingDraft || !draftSettings.scheduledTime}
+            className={buttonStyles({ variant: 'primary', className: 'flex-1' })}
+          >
+            {savingDraft ? (
+              <>
+                <Spinner size="sm" inherit />
+                <span>Creating...</span>
+              </>
+            ) : (
+              <>
+                <PlayIcon className="size-5" />
+                <span>Create Draft</span>
+              </>
+            )}
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
