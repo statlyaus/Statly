@@ -813,14 +813,16 @@ export class PrismaWaiverClaimStore implements ClaimStore {
     };
   }
 
-  async loadPendingClaims(leagueId: string): Promise<WaiverClaim[]> {
+  // Claims whose waiver period has ended, plus every other pending claim on the same player: claims on
+  // one player compete at one run by priority or bid, whenever each was submitted. Without this, a
+  // claim made a few hours earlier is due a run earlier and wins outright.
+  async loadPendingClaims(leagueId: string, now = new Date()): Promise<WaiverClaim[]> {
     const actions = (await this.db.teamAction.findMany({
       where: {
         leagueId,
         ...inActiveSeason(leagueId),
         actionType: 'WAIVER_CLAIM',
         status: 'PENDING',
-        OR: [{ processingAt: null }, { processingAt: { lte: new Date() } }],
       },
       orderBy: [{ processingAt: 'asc' }, { createdAt: 'asc' }],
       select: {
@@ -834,7 +836,11 @@ export class PrismaWaiverClaimStore implements ClaimStore {
       },
     })) as CanonicalWaiverActionRow[];
 
-    return this.mapActionsToClaims(leagueId, actions);
+    const claims = await this.mapActionsToClaims(leagueId, actions);
+    const isDue = (claim: WaiverClaim) =>
+      !claim.processingAt || claim.processingAt.getTime() <= now.getTime();
+    const contestedPlayerIds = new Set(claims.filter(isDue).map((claim) => claim.playerId));
+    return claims.filter((claim) => contestedPlayerIds.has(claim.playerId));
   }
 
   // A member's most recent claims, newest first, with statuses in the words the waivers page uses.

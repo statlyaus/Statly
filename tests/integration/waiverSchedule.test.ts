@@ -1,6 +1,7 @@
 /**
  * The daily 6 am Melbourne waiver run against PostgreSQL: due claims are processed in that hour only,
- * and claims whose waiver period has not ended are left pending.
+ * claims whose waiver period has not ended are left pending, and every claim on a contested player
+ * competes at the run where the first of them is due.
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -21,6 +22,8 @@ const LEAGUE = 'int-waiver-schedule-league';
 const SETTINGS = 'int-waiver-schedule-settings';
 const USER = 'int-waiver-schedule-user';
 const MEMBER = `${USER}-member`;
+const RIVAL_USER = 'int-waiver-schedule-rival';
+const RIVAL = `${RIVAL_USER}-member`;
 const PLAYERS = ['int-waiver-schedule-due', 'int-waiver-schedule-later'];
 // 6:30 am and 7:30 am in Melbourne on 15 January (daylight saving, UTC+11).
 const SIX_AM = new Date('2026-01-14T19:30:00Z');
@@ -41,13 +44,18 @@ const removeFixture = () =>
     leagueIds: [LEAGUE],
     playerIds: PLAYERS,
     settingsIds: [SETTINGS],
-    userIds: [USER],
+    userIds: [USER, RIVAL_USER],
   });
 
 beforeEach(async () => {
   await removeFixture();
-  await prisma.user.create({
-    data: { id: USER, email: `${USER}@statly.local`, passwordHash: 'x', displayName: USER },
+  await prisma.user.createMany({
+    data: [USER, RIVAL_USER].map((id) => ({
+      id,
+      email: `${id}@statly.local`,
+      passwordHash: 'x',
+      displayName: id,
+    })),
   });
   await prisma.player.createMany({
     data: PLAYERS.map((id) => ({ id, name: id, club: 'Test', position: 'MID' })),
@@ -74,6 +82,17 @@ beforeEach(async () => {
   await activateLeagueSeason(prisma, LEAGUE);
   await prisma.leagueMember.create({
     data: { id: MEMBER, leagueId: LEAGUE, userId: USER, role: 'OWNER', teamName: 'Early Risers' },
+  });
+  // Joins second, so has the worse waiver priority.
+  await prisma.leagueMember.create({
+    data: {
+      id: RIVAL,
+      leagueId: LEAGUE,
+      userId: RIVAL_USER,
+      role: 'MANAGER',
+      teamName: 'Night Owls',
+      joinedAt: new Date(Date.now() + 1_000),
+    },
   });
   for (const playerId of PLAYERS) {
     await store.submitClaim({
@@ -130,5 +149,82 @@ describe('daily waiver run', () => {
     expect(
       await prisma.leagueRosterPlayer.count({ where: { leagueId: LEAGUE, playerId: PLAYERS[0] } })
     ).toBe(1);
+  });
+
+  it('awards a contested player by priority, not to the claim that fell due first', async () => {
+    // The rival's claim on the later player is due now; the better-priority member's claim on him
+    // was submitted later and is not due until tomorrow. Both compete at this run. The member's
+    // other claim is removed so a win there cannot drop them to last priority first.
+    await prisma.teamAction.deleteMany({
+      where: { leagueId: LEAGUE, details: { path: ['playerId'], equals: PLAYERS[0] } },
+    });
+    const rivalClaim = await store.submitClaim({
+      leagueId: LEAGUE,
+      userId: RIVAL_USER,
+      teamId: RIVAL,
+      playerId: PLAYERS[1],
+      priority: 1,
+      waiverSettings: { system: 'PRIORITY' },
+    });
+    await prisma.teamAction.update({
+      where: { id: rivalClaim.id },
+      data: { processingAt: new Date(SIX_AM.getTime() - 60_000) },
+    });
+
+    const run = await processDueLeagueWaivers(SIX_AM, service);
+
+    expect(run.failedLeagueIds).toEqual([]);
+    expect(
+      await prisma.leagueRosterPlayer.findMany({
+        where: { leagueId: LEAGUE, playerId: PLAYERS[1] },
+        select: { memberId: true },
+      })
+    ).toEqual([{ memberId: MEMBER }]);
+    expect(
+      (await prisma.teamAction.findUniqueOrThrow({ where: { id: rivalClaim.id } })).status
+    ).toBe('REJECTED');
+  });
+
+  it('awards a contested FAAB player to the higher bid, even when that claim is not due yet', async () => {
+    // The member, with the better priority, bids low and is due now; the rival bids high on the
+    // same player and is not due until tomorrow. Only the bid can make the rival win.
+    await prisma.teamAction.deleteMany({ where: { leagueId: LEAGUE, actionType: 'WAIVER_CLAIM' } });
+    await prisma.leagueSettings.update({ where: { id: SETTINGS }, data: { faabBudget: 100 } });
+    const faab = { system: 'FAAB' as const, faabBudget: 100 };
+    const memberClaim = await store.submitClaim({
+      leagueId: LEAGUE,
+      userId: USER,
+      teamId: MEMBER,
+      playerId: PLAYERS[1],
+      priority: 1,
+      bidAmount: 2,
+      waiverSettings: faab,
+    });
+    await prisma.teamAction.update({
+      where: { id: memberClaim.id },
+      data: { processingAt: new Date(SIX_AM.getTime() - 60_000) },
+    });
+    await store.submitClaim({
+      leagueId: LEAGUE,
+      userId: RIVAL_USER,
+      teamId: RIVAL,
+      playerId: PLAYERS[1],
+      priority: 1,
+      bidAmount: 10,
+      waiverSettings: faab,
+    });
+
+    const run = await processDueLeagueWaivers(SIX_AM, service);
+
+    expect(run.failedLeagueIds).toEqual([]);
+    expect(
+      await prisma.leagueRosterPlayer.findMany({
+        where: { leagueId: LEAGUE, playerId: PLAYERS[1] },
+        select: { memberId: true },
+      })
+    ).toEqual([{ memberId: RIVAL }]);
+    expect(
+      (await prisma.teamAction.findUniqueOrThrow({ where: { id: memberClaim.id } })).status
+    ).toBe('REJECTED');
   });
 });

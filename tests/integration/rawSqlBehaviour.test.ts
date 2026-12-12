@@ -147,7 +147,7 @@ const submit = (index: number, bidAmount?: number) =>
     waiverSettings: bidAmount === undefined ? { system: 'PRIORITY' } : FAAB,
   });
 
-// Claims are read one by one: loadPendingClaims only returns claims whose waiver period has ended.
+// Claims are read one by one: loadPendingClaims only returns claims on players with a claim that is due.
 const waiverOrder = async (claimIds: string[]) =>
   (await Promise.all(claimIds.map((id) => store().loadClaim(LEAGUE, id))))
     .sort((left, right) => (left?.waiverPriority ?? 0) - (right?.waiverPriority ?? 0))
