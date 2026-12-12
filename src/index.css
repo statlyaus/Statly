@@ -298,6 +298,30 @@
   }
 }
 
+/* Apple's Text views guidance (style guide, "Fields"): on a touch screen every text field and text
+   area reads at 1rem at least, because iOS zooms the page into a field set smaller than 16px and
+   leaves it zoomed. Outside any layer so it outranks a field's text-sm; fields already set larger
+   keep their size. */
+@media (pointer: coarse) {
+  :is(
+    input:not(
+      [type='checkbox'],
+      [type='radio'],
+      [type='range'],
+      [type='color'],
+      [type='file'],
+      [type='button'],
+      [type='submit'],
+      [type='reset'],
+      [type='image']
+    ),
+    textarea,
+    select
+  ):not(.text-lg, .text-xl, .text-2xl) {
+    font-size: 1rem;
+  }
+}
+
 /* Torn tape for badges (style guide, "Badges"): a ragged clip and about one degree off straight,
    alternating direction between sibling badges. A still tilt is not motion, so reduced motion keeps
    it. */

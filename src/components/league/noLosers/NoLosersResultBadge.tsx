@@ -9,7 +9,7 @@ export function NoLosersResultBadge({ result }: { result: NoLosersPlayerResult }
     <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-muted-foreground">
       <span
         aria-hidden="true"
-        className={`inline-flex size-4 items-center justify-center rounded-sm text-[10px] font-bold ${resultStyle[label.tone].className}`}
+        className={`inline-flex size-4 items-center justify-center rounded-sm text-[0.6875rem] font-bold ${resultStyle[label.tone].className}`}
       >
         {label.badge}
       </span>

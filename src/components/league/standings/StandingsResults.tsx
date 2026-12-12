@@ -71,11 +71,11 @@ export function StandingsResults({
                 >
                   R{round.round}
                   {round.status === 'LIVE' ? (
-                    <span className="block text-[0.625rem] font-bold uppercase text-status-live">
+                    <span className="block text-[0.6875rem] font-bold uppercase text-status-live">
                       Live
                     </span>
                   ) : round.phase === 'FINALS' ? (
-                    <span className="block text-[0.625rem] font-bold uppercase">Final</span>
+                    <span className="block text-[0.6875rem] font-bold uppercase">Final</span>
                   ) : null}
                 </th>
               ))}
@@ -178,7 +178,7 @@ function ResultCell({
         <span className="text-xs font-bold tabular-nums text-foreground">
           {result.categoriesFor}–{result.categoriesAgainst}
         </span>
-        <span className="text-[0.625rem] font-bold uppercase text-status-live">Live</span>
+        <span className="text-[0.6875rem] font-bold uppercase text-status-live">Live</span>
       </span>
     ) : (
       <span className="text-xs text-muted-foreground">
