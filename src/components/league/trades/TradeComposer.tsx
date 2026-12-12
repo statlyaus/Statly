@@ -293,7 +293,12 @@ export function TradeComposer({
           <div className="relative min-w-0 flex-1 sm:flex-none">
             {partner ? (
               <span className="pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2">
-                <TeamMark teamName={partner.teamName} logoUrl={partner.teamLogoUrl} size="sm" />
+                <TeamMark
+                  teamName={partner.teamName}
+                  logoUrl={partner.teamLogoUrl}
+                  logoFraming={partner.teamLogoFraming}
+                  size="sm"
+                />
               </span>
             ) : null}
             <select

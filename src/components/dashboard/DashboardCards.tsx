@@ -97,7 +97,11 @@ export function Scorecard({
       <div className="mt-3">
         {matchup.opponent ? (
           <MatchupScoreLine
-            you={{ teamName: league.teamName, logoUrl: league.logoUrl }}
+            you={{
+              teamName: league.teamName,
+              logoUrl: league.logoUrl,
+              logoFraming: league.logoFraming,
+            }}
             opponent={matchup.opponent}
             yourWins={matchup.yourCategoryWins}
             opponentWins={matchup.opponentCategoryWins}
@@ -174,7 +178,11 @@ export function TeamCard({ league, now }: { league: ManagerHomeLeague; now: Date
       aria-labelledby={`team-${league.leagueId}`}
     >
       <header className="flex items-center gap-3 px-4 py-3 sm:px-5">
-        <TeamMark teamName={league.teamName} logoUrl={league.logoUrl} />
+        <TeamMark
+          teamName={league.teamName}
+          logoUrl={league.logoUrl}
+          logoFraming={league.logoFraming}
+        />
         <div className="min-w-0 flex-1">
           <h3
             id={`team-${league.leagueId}`}
