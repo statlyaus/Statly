@@ -4,7 +4,16 @@ import { describe, expect, it } from 'vitest';
 
 describe('league settings UI architecture', () => {
   const leagueTabsSource = () =>
-    readFileSync(join(process.cwd(), 'src/components/league/LeagueTabs.tsx'), 'utf8');
+    [
+      'LeagueTabs.tsx',
+      'leagueTabPanels.tsx',
+      'leagueTabModel.ts',
+      'LeagueTabNav.tsx',
+      'LeagueDraftTab.tsx',
+      'useLeagueTabs.ts',
+    ]
+      .map((name) => readFileSync(join(process.cwd(), 'src/components/league', name), 'utf8'))
+      .join('\n');
   const leagueSettingsSource = () =>
     readFileSync(
       join(process.cwd(), 'src/components/league/settings/LeagueSettingsPanel.tsx'),

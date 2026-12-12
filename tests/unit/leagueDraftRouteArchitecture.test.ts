@@ -62,10 +62,16 @@ describe('league draft route architecture', () => {
   });
 
   it('allows normalized manager roles to use league admin settings', () => {
-    const leagueTabsSource = readFileSync(
-      join(process.cwd(), 'src/components/league/LeagueTabs.tsx'),
-      'utf8'
-    );
+    const leagueTabsSource = [
+      'LeagueTabs.tsx',
+      'leagueTabPanels.tsx',
+      'leagueTabModel.ts',
+      'LeagueTabNav.tsx',
+      'LeagueDraftTab.tsx',
+      'useLeagueTabs.ts',
+    ]
+      .map((name) => readFileSync(join(process.cwd(), 'src/components/league', name), 'utf8'))
+      .join('\n');
 
     expect(leagueTabsSource).toContain(
       'const isLeagueOwner = Boolean(currentUserId) && currentUserId === league.ownerId;'
