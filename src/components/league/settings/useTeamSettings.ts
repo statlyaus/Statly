@@ -15,6 +15,16 @@ import {
   type TeamNotificationToggleKey,
 } from './teamSettingsModel';
 
+/** The team symbol as last saved, to tell when the form has changes still to save. */
+function savedTeamSymbolOf(member: LeagueMember | undefined) {
+  return {
+    url: member?.teamLogoUrl ?? '',
+    positionX: getTeamLogoPositionValue(member?.teamLogoPositionX),
+    positionY: getTeamLogoPositionValue(member?.teamLogoPositionY),
+    zoom: getTeamLogoZoomValue(member?.teamLogoZoom),
+  };
+}
+
 interface UseTeamSettingsOptions {
   league: League;
   currentUserId?: string;
@@ -54,6 +64,12 @@ export function useTeamSettings({
   >(null);
   const [teamSymbolMessage, setTeamSymbolMessage] = useState<LeagueSettingsMessage | null>(null);
   const [isSavingTeamSymbol, setIsSavingTeamSymbol] = useState(false);
+  const [savedTeamSymbol, setSavedTeamSymbol] = useState(() => savedTeamSymbolOf(currentMember));
+  const hasUnsavedTeamSymbol =
+    teamSymbolUrl !== savedTeamSymbol.url ||
+    teamSymbolPositionX !== savedTeamSymbol.positionX ||
+    teamSymbolPositionY !== savedTeamSymbol.positionY ||
+    teamSymbolZoom !== savedTeamSymbol.zoom;
 
   useEffect(() => {
     setTeamName(currentMember?.teamName ?? '');
@@ -63,6 +79,12 @@ export function useTeamSettings({
     setTeamSymbolPositionY(getTeamLogoPositionValue(currentMember?.teamLogoPositionY));
     setTeamSymbolZoom(getTeamLogoZoomValue(currentMember?.teamLogoZoom));
     setPendingTeamSymbolUploadDataUrl(null);
+    setSavedTeamSymbol({
+      url: currentMember?.teamLogoUrl ?? '',
+      positionX: getTeamLogoPositionValue(currentMember?.teamLogoPositionX),
+      positionY: getTeamLogoPositionValue(currentMember?.teamLogoPositionY),
+      zoom: getTeamLogoZoomValue(currentMember?.teamLogoZoom),
+    });
   }, [
     currentMember?.notificationSettings,
     currentMember?.teamLogoPositionX,
@@ -71,6 +93,14 @@ export function useTeamSettings({
     currentMember?.teamLogoZoom,
     currentMember?.teamName,
   ]);
+
+  // Leaving with an unsaved team symbol would lose it.
+  useEffect(() => {
+    if (!hasUnsavedTeamSymbol) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasUnsavedTeamSymbol]);
 
   const updateNotificationSetting = (key: TeamNotificationToggleKey, value: boolean) => {
     setNotificationSettings((current) => ({ ...current, [key]: value }));
@@ -177,6 +207,7 @@ export function useTeamSettings({
       setTeamSymbolPositionY(getTeamLogoPositionValue(nextMember.teamLogoPositionY));
       setTeamSymbolZoom(getTeamLogoZoomValue(nextMember.teamLogoZoom));
       setPendingTeamSymbolUploadDataUrl(null);
+      setSavedTeamSymbol(savedTeamSymbolOf(nextMember));
       onMemberChange?.(nextMember);
       setTeamSymbolMessage({ type: 'success', text: 'Team symbol saved.' });
     } catch (error) {
@@ -232,6 +263,7 @@ export function useTeamSettings({
     setPendingTeamSymbolUploadDataUrl,
     teamSymbolMessage,
     isSavingTeamSymbol,
+    hasUnsavedTeamSymbol,
     saveTeamSymbol,
     handleTeamSymbolUpload,
   };
