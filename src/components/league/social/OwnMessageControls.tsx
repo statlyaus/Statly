@@ -59,6 +59,7 @@ export function MessageEditForm({
       <textarea
         id="edit-own-message"
         ref={inputRef}
+        enterKeyHint="done"
         value={content}
         maxLength={maxLength}
         rows={2}

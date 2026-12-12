@@ -35,6 +35,8 @@ export function TeamDetailsSection({
               Team name
               <input
                 type="text"
+                autoComplete="off"
+                autoCorrect="off"
                 value={teamName}
                 onChange={(event) => setTeamName(event.target.value)}
                 className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"

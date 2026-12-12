@@ -1,6 +1,7 @@
 'use client';
 
 import { TIME_PER_PICK_OPTIONS, type DraftPickOrderMode } from '@/lib/draftSettings';
+import { COMMON_TIMEZONES } from '@/lib/timezone';
 import {
   fromDateTimeLocalValue,
   toDateTimeLocalValue,
@@ -11,6 +12,11 @@ import type { LeagueSettingsForm } from './useLeagueSettings';
 /** Draft date, type, pick order, time per pick and time zone. */
 export function LeagueDraftSettingsSection({ form }: { form: LeagueSettingsForm }) {
   const { settings, updateDraftSettings, draftStructureLock } = form;
+  // A zone saved before the menu existed, or set through the API, stays listed so it is not lost.
+  const savedZone = settings.draft.timeZone;
+  const timeZoneOptions = COMMON_TIMEZONES.some((option) => option.value === savedZone)
+    ? COMMON_TIMEZONES
+    : [{ value: savedZone, label: savedZone }, ...COMMON_TIMEZONES];
 
   return (
     <section className="rounded-lg border border-border bg-card p-5">
@@ -79,13 +85,18 @@ export function LeagueDraftSettingsSection({ form }: { form: LeagueSettingsForm 
           </select>
         </label>
         <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-          Time Zone
-          <input
-            type="text"
+          Time zone
+          <select
             value={settings.draft.timeZone}
             onChange={(event) => updateDraftSettings({ timeZone: event.target.value })}
             className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
-          />
+          >
+            {timeZoneOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
         </label>
       </div>
     </section>

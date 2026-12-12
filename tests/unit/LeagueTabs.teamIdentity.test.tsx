@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import LeagueTabs from '@/components/league/LeagueTabs';
 import type { League, LeagueMember } from '@/types/leagues';
@@ -72,13 +72,19 @@ const settingsPayload = {
       timePerPick: 120,
       pickOrder: 'random',
       timeZone: 'Australia/Melbourne',
-      autoPickRules: { enabled: true, strategy: 'queue-first' },
+      autoPickRules: { enabled: true },
     },
     waiver: { waiverRule: 'rolling' },
   },
 };
 
 describe('LeagueTabs team identity settings', () => {
+  beforeAll(async () => {
+    // The team settings tab is a next/dynamic panel. Load its module graph once up front, so the
+    // first test does not race a cold import against findBy's one-second wait on a slow CI runner.
+    await import('@/components/league/LeagueSettingsPanels');
+  }, 30_000);
+
   beforeEach(() => {
     authenticatedFetchMock.mockReset();
   });

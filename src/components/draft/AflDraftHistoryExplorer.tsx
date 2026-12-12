@@ -218,6 +218,7 @@ export function AflDraftHistoryExplorer({ response, query, filterNotice = null }
                 <input
                   name="q"
                   type="search"
+                  enterKeyHint="search"
                   maxLength={160}
                   defaultValue={query.q}
                   placeholder="Search Harry Kyle or pick 14"

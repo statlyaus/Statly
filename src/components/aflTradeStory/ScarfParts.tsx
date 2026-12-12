@@ -1,10 +1,8 @@
 import type { AflTradeStory } from '@/server/aflTradeIntelligence/valuation/realizedTradeStory';
 
 import {
-  clampLines,
   scarfPanelLabel,
   scarfPanelTitle,
-  wrapText,
   type ScarfPlayer,
   type ScarfStep,
 } from './scarfTimeline';
@@ -165,15 +163,15 @@ export function Callout({
   step,
   x,
   above,
-  wrap,
+  lines,
 }: {
   step: ScarfStep;
   x: number;
   above: boolean;
-  wrap: number;
+  /** The step's text as wrapped and clamped by `calloutText`. */
+  lines: readonly string[];
 }) {
   const major = step.kind === 'major';
-  const lines = clampLines(wrapText(step.text, wrap), 4);
   const boxTop = above ? 24 : 324;
   const pinStart = above ? boxTop + 64 + lines.length * 17 : topEdge(x) + BAND;
   const pinEnd = above ? topEdge(x) : 318;

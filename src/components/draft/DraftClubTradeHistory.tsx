@@ -181,6 +181,7 @@ export function DraftClubTradeHistory({
             <input
               id={searchId}
               type="search"
+              enterKeyHint="search"
               className={cn(fieldStyles({ size: 'sm' }), 'w-full')}
               placeholder="Title, year, pick text, trade id…"
               value={query}

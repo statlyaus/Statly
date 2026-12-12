@@ -161,6 +161,8 @@ export default function PlayerSearch({
         }
         break;
       case 'Escape':
+        // A search field clears itself on Escape; here Escape only closes the list.
+        e.preventDefault();
         setIsOpen(false);
         setSelectedIndex(-1);
         break;
@@ -239,7 +241,8 @@ export default function PlayerSearch({
         />
         <input
           ref={inputRef}
-          type="text"
+          type="search"
+          enterKeyHint="search"
           value={query}
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}

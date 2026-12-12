@@ -51,6 +51,7 @@ export function TeamIdentitySection({ form, league }: { form: TeamSettingsForm; 
               Team symbol URL
               <input
                 type="url"
+                autoComplete="off"
                 value={teamSymbolUrl.startsWith('data:') ? '' : teamSymbolUrl}
                 placeholder="https://example.com/team-symbol.png"
                 onChange={(event) => {

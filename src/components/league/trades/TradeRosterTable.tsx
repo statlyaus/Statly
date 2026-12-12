@@ -97,6 +97,7 @@ export function TradeRosterTable({
           <input
             id={`${id}-search`}
             type="search"
+            enterKeyHint="search"
             value={query}
             disabled={disabled}
             onChange={(event) => setQuery(event.target.value)}

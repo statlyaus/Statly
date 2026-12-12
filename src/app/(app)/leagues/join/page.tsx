@@ -11,8 +11,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import { fetchApi } from '@/lib/api';
 import { LEAGUE_CONSTRAINTS } from '@/types/leagues';
 
+// A pasted invite link (/leagues/join?code=...) gives its code; anything else is the code itself.
 function normalizeInviteCode(value: string): string {
-  return value
+  const linkCode = /[?&]code=([^&#\s]+)/i.exec(value)?.[1];
+  return (linkCode ?? value)
     .replace(/[^a-z0-9]/gi, '')
     .toUpperCase()
     .slice(0, LEAGUE_CONSTRAINTS.code.length);
@@ -199,14 +201,18 @@ export default function JoinLeaguePage() {
                 type="text"
                 value={code}
                 onChange={(e) => setCode(normalizeInviteCode(e.target.value))}
-                placeholder="ABC123"
-                maxLength={8}
+                placeholder="ABCD1234"
+                autoComplete="off"
+                autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck={false}
+                aria-describedby="code-hint"
                 className="mt-2 h-12 w-full rounded-2xl border border-border bg-field px-3 text-center font-mono text-lg font-semibold tracking-[0.2em] text-foreground outline-none transition placeholder:tracking-normal placeholder:text-muted-foreground focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20"
                 disabled={loading}
                 required
               />
-              <p className="mt-2 text-sm text-muted-foreground">
-                Ask the commissioner for the league invite code.
+              <p id="code-hint" className="mt-2 text-sm text-muted-foreground">
+                Type the 8-character code or paste the invite link your commissioner sent.
               </p>
             </div>
 
@@ -220,7 +226,9 @@ export default function JoinLeaguePage() {
                 value={teamName}
                 onChange={(e) => setTeamName(e.target.value)}
                 placeholder="My Statly Team"
-                maxLength={30}
+                maxLength={LEAGUE_CONSTRAINTS.teamName.maxLength}
+                autoComplete="off"
+                autoCorrect="off"
                 className="mt-2 h-11 w-full rounded-2xl border border-border bg-field px-3 text-sm font-medium text-foreground outline-none transition placeholder:text-muted-foreground focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20"
                 disabled={loading}
               />
@@ -237,7 +245,7 @@ export default function JoinLeaguePage() {
 
             <button
               type="submit"
-              disabled={loading || !code.trim()}
+              disabled={loading || code.length !== LEAGUE_CONSTRAINTS.code.length}
               className={buttonStyles({ variant: 'primary', className: 'w-full' })}
             >
               {loading && <Spinner size="sm" inherit />}

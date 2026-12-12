@@ -40,6 +40,7 @@ export function CompetitionRulesForm({
           Start AFL round
           <input
             type="number"
+            inputMode="numeric"
             min="1"
             value={rules.seasonStartAflRound}
             onChange={(event) =>
@@ -52,6 +53,7 @@ export function CompetitionRulesForm({
           Regular-season rounds
           <input
             type="number"
+            inputMode="numeric"
             min="1"
             value={rules.regularSeasonRounds}
             onChange={(event) =>
@@ -111,6 +113,7 @@ export function CompetitionRulesForm({
           Interchange slots
           <input
             type="number"
+            inputMode="numeric"
             min="0"
             value={rules.interchangeSlots}
             onChange={(event) =>
