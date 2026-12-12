@@ -408,9 +408,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
                         className={row.other ? 'truncate text-muted-foreground' : 'truncate'}
                       >
                         {row.label}
-                        {row.other && card.otherDetail ? (
-                          <span className="text-muted-foreground/75"> · {card.otherDetail}</span>
-                        ) : null}
+                        {row.other && card.otherDetail ? <span> · {card.otherDetail}</span> : null}
                       </dt>
                       <dd
                         className={`m-0 text-right font-semibold tabular-nums ${row.other ? 'text-muted-foreground' : ''}`}
@@ -436,7 +434,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
                     />
                   </Link>
                   {card.roundedSumDiffers ? (
-                    <span className="text-[11px] tabular-nums text-muted-foreground/80">
+                    <span className="text-xs tabular-nums text-muted-foreground">
                       Rounded to 0.1
                     </span>
                   ) : null}
