@@ -1453,9 +1453,20 @@ async function resetTradeState(): Promise<void> {
       tradeVetoThreshold: 3,
     },
   });
-  await prisma.leagueRosterPlayer.update({
+  // Upserted: a test may drop him.
+  await prisma.leagueRosterPlayer.upsert({
     where: { leagueId_playerId: { leagueId: ids.league, playerId: ids.firstPlayer } },
-    data: { memberId: ids.firstMember, acquiredBy: 'DRAFT' },
+    update: { memberId: ids.firstMember, acquiredBy: 'DRAFT' },
+    create: {
+      id: 'trade-test-roster-player-first',
+      leagueId: ids.league,
+      memberId: ids.firstMember,
+      playerId: ids.firstPlayer,
+      acquiredBy: 'DRAFT',
+    },
+  });
+  await prisma.teamAction.deleteMany({
+    where: { leagueId: ids.league, actionType: 'DROP_PLAYER' },
   });
   await prisma.leagueRosterPlayer.update({
     where: { leagueId_playerId: { leagueId: ids.league, playerId: ids.secondPlayer } },
