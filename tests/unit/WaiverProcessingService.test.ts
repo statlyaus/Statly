@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('@/server/leagues/pendingTradeInvalidation', () => ({
+  invalidatePendingTradesForPlayers: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock('@/lib/firebaseAdmin', () => ({
   adminDb: {},
 }));

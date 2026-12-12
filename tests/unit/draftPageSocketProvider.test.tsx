@@ -19,7 +19,7 @@ vi.mock('lucide-react', async (importOriginal) => ({
   LockKeyhole: () => <svg data-testid="lock-keyhole" />,
 }));
 
-vi.mock('@/AuthContext', () => ({
+vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({
     user: { uid: 'statly-dev-tester' },
   }),

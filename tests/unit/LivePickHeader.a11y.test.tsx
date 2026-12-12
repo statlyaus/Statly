@@ -1,7 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import LivePickHeader from '@/components/LivePickHeader';
+import LivePickHeader from '@/components/draft/LivePickHeader';
 
 const draftData = {
   id: 'draft-1',

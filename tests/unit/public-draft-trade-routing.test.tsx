@@ -24,7 +24,7 @@ vi.mock('@/components/ui/ErrorBoundary', () => ({
   PageErrorBoundary: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
-vi.mock('@/AuthContext', () => ({
+vi.mock('@/contexts/AuthContext', () => ({
   AuthProvider: ({ children }: { children: ReactNode }) => (
     <div data-testid="auth-provider">{children}</div>
   ),

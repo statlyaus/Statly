@@ -25,7 +25,7 @@ vi.mock('next/image', () => ({
   default: ({ alt }: { alt: string }) => <span role="img" aria-label={alt} />,
 }));
 
-vi.mock('@/AuthContext', () => ({
+vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ user: mocks.user, logout: vi.fn(), loading: false }),
 }));
 

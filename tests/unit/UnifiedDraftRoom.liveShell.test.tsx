@@ -97,7 +97,7 @@ vi.mock('@/components/ui/ErrorBoundary', () => ({
   default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-vi.mock('@/components/LivePickHeader', () => ({
+vi.mock('@/components/draft/LivePickHeader', () => ({
   default: (props: { isYourTurn: boolean; draftData: unknown }) => {
     livePickHeaderSpy(props);
     return (
@@ -112,7 +112,7 @@ vi.mock('@/components/LivePickHeader', () => ({
   },
 }));
 
-vi.mock('@/components/PickFeed', () => ({
+vi.mock('@/components/draft/PickFeed', () => ({
   default: ({ className, contentId }: { className?: string; contentId?: string }) => {
     pickFeedSpy({ className, contentId });
 
@@ -153,7 +153,7 @@ vi.mock('@/components/draft/DraftLeftRail', () => ({
   },
 }));
 
-vi.mock('@/components/DraftWatchlist', () => ({
+vi.mock('@/components/draft/DraftWatchlist', () => ({
   default: (props: { isLoading: boolean; isQueueMutationPending: boolean }) => {
     draftWatchlistSpy(props);
     return <div>Watchlist panel</div>;

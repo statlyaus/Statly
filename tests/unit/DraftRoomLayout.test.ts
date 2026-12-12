@@ -9,7 +9,7 @@ describe('draft room layout sizing', () => {
       'utf8'
     );
     const livePickHeader = readFileSync(
-      join(process.cwd(), 'src/components/LivePickHeader.tsx'),
+      join(process.cwd(), 'src/components/draft/LivePickHeader.tsx'),
       'utf8'
     );
     const draftControls = readFileSync(

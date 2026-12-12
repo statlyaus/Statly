@@ -2,10 +2,10 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useAuth } from '@/AuthContext';
-import AuthForm from '@/components/AuthForm';
+import { useAuth } from '@/contexts/AuthContext';
+import AuthForm from '@/components/auth/AuthForm';
 
-vi.mock('@/AuthContext', () => ({ useAuth: vi.fn() }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 
 // Obviously fake, assembled so secret scanners do not read it as a credential.

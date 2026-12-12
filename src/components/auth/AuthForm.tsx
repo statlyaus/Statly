@@ -7,11 +7,11 @@ import { cn } from '@/lib/utils';
 import { LogIn, AlertTriangle, UserPlus } from 'lucide-react';
 import { Spinner } from '@/components/ui/Spinner';
 import type { AuthFormProps } from '@/components/auth/authFormHelpers';
-import { AuthEmailField } from './auth/AuthEmailField';
-import { AuthPasswordFields } from './auth/AuthPasswordFields';
-import { AuthSocialButtons } from './auth/AuthSocialButtons';
-import { SignedInCard } from './auth/SignedInCard';
-import { useAuthForm } from './auth/useAuthForm';
+import { AuthEmailField } from './AuthEmailField';
+import { AuthPasswordFields } from './AuthPasswordFields';
+import { AuthSocialButtons } from './AuthSocialButtons';
+import { SignedInCard } from './SignedInCard';
+import { useAuthForm } from './useAuthForm';
 
 const AuthForm = (props: AuthFormProps) => {
   const form = useAuthForm(props);

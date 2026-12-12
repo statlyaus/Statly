@@ -1,6 +1,6 @@
 'use client';
 
-import { useAuth } from '@/AuthContext';
+import { useAuth } from '@/contexts/AuthContext';
 import Alert from '@/components/ui/Alert';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { Spinner } from '@/components/ui/Spinner';

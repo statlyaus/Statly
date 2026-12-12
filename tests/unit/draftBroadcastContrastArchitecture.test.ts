@@ -9,9 +9,9 @@ const draftFiles = [
   ...readdirSync(join(process.cwd(), 'src/components/draft'))
     .filter((name) => name.endsWith('.tsx') && !name.endsWith('.test.tsx'))
     .map((name) => `src/components/draft/${name}`),
-  'src/components/LivePickHeader.tsx',
-  'src/components/DraftWatchlist.tsx',
-  'src/components/PickFeed.tsx',
+  'src/components/draft/LivePickHeader.tsx',
+  'src/components/draft/DraftWatchlist.tsx',
+  'src/components/draft/PickFeed.tsx',
 ];
 
 const solidFill = /\bbg-(brand-bar|success)(?![-\w])/;

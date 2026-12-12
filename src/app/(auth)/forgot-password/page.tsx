@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import ForgotPasswordForm from './ForgotPasswordForm';
-import Button from '@/components/Button';
+import Button from '@/components/ui/Button';
 
 export const revalidate = 0;
 export const dynamic = 'force-dynamic';

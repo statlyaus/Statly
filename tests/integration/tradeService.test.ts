@@ -463,6 +463,29 @@ describe.sequential('league trade service transactions', () => {
     await expect(ownerOf(ids.secondPlayer)).resolves.toBe(ids.secondMember);
   });
 
+  it('closes an open offer when one of its players is dropped', async () => {
+    const created = await createTrade();
+    const { dropRosterPlayerInTransaction } = await import('@/server/rosters/rosterDrop');
+
+    await prisma.$transaction((tx) =>
+      dropRosterPlayerInTransaction(tx, {
+        leagueId: ids.league,
+        memberId: ids.firstMember,
+        playerId: ids.firstPlayer,
+        now,
+      })
+    );
+
+    await expect(
+      prisma.leagueTradeThread.findUniqueOrThrow({ where: { id: created.threadId } })
+    ).resolves.toMatchObject({ status: 'INVALIDATED' });
+    await expect(
+      prisma.leagueTradeOutboxEvent.count({
+        where: { threadId: created.threadId, eventType: 'trade:invalidated' },
+      })
+    ).resolves.toBe(1);
+  });
+
   it('invalidates instead of starting a review when a VETO trade can no longer complete', async () => {
     await setReviewMode('VETO', 3);
     const created = await createTrade();
@@ -1516,9 +1539,20 @@ async function resetTradeState(): Promise<void> {
       tradeVetoThreshold: 3,
     },
   });
-  await prisma.leagueRosterPlayer.update({
+  // Upserted: a test may drop him.
+  await prisma.leagueRosterPlayer.upsert({
     where: { leagueId_playerId: { leagueId: ids.league, playerId: ids.firstPlayer } },
-    data: { memberId: ids.firstMember, acquiredBy: 'DRAFT' },
+    update: { memberId: ids.firstMember, acquiredBy: 'DRAFT' },
+    create: {
+      id: 'trade-test-roster-player-first',
+      leagueId: ids.league,
+      memberId: ids.firstMember,
+      playerId: ids.firstPlayer,
+      acquiredBy: 'DRAFT',
+    },
+  });
+  await prisma.teamAction.deleteMany({
+    where: { leagueId: ids.league, actionType: 'DROP_PLAYER' },
   });
   await prisma.leagueRosterPlayer.update({
     where: { leagueId_playerId: { leagueId: ids.league, playerId: ids.secondPlayer } },

@@ -17,10 +17,10 @@ vi.mock('@/components/league/social/LeagueSocialWidgetProvider', () => ({
 vi.mock('@/components/ui/ErrorBoundary', () => ({
   default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
-vi.mock('@/components/LivePickHeader', () => ({ default: () => null }));
-vi.mock('@/components/PickFeed', () => ({ default: () => null }));
+vi.mock('@/components/draft/LivePickHeader', () => ({ default: () => null }));
+vi.mock('@/components/draft/PickFeed', () => ({ default: () => null }));
 vi.mock('@/components/draft/DraftLeftRail', () => ({ default: () => null }));
-vi.mock('@/components/DraftWatchlist', () => ({ default: () => null }));
+vi.mock('@/components/draft/DraftWatchlist', () => ({ default: () => null }));
 vi.mock('@/components/draft/ConnectionStatus', () => ({ default: () => null }));
 vi.mock('@/components/draft/DraftControls', () => ({ default: () => null }));
 vi.mock('@/components/draft/DraftQueue', () => ({ default: () => null }));

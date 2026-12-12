@@ -10,7 +10,7 @@ const navigationMocks = vi.hoisted(() => ({
   useSearchParams: vi.fn(),
 }));
 
-vi.mock('@/AuthContext', () => ({
+vi.mock('@/contexts/AuthContext', () => ({
   useAuth: authMocks.useAuth,
 }));
 

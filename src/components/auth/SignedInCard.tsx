@@ -3,7 +3,7 @@
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import { LogOut, CheckCircle2, Mail, ShieldCheck, User } from 'lucide-react';
-import type { AuthUser } from '@/AuthContext';
+import type { AuthUser } from '@/contexts/AuthContext';
 import type { AuthFormState } from './useAuthForm';
 
 /** Shown to a signed-in user: who they are, their status and a sign-out button. */

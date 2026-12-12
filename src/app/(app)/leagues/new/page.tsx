@@ -13,7 +13,7 @@ import {
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { Spinner } from '@/components/ui/Spinner';
 
-import { useAuth } from '@/AuthContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { DraftScheduleField } from '@/components/draft/DraftScheduleField';
 import { fetchApi } from '@/lib/api';
 import {
