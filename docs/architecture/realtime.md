@@ -226,6 +226,15 @@ hydrated only after the winning shared baseline. A client may fall back to v1 on
 is established. The server invalidates and drains pending v2 cleanup before accepting that v1 join, so
 a late rollback cannot remove the fallback subscription.
 
+When the draft room client sees a sequence gap or a reconnect, it keeps the room on screen with
+picks paused and resyncs in the background. The resync reads the draft and its whole persisted pick
+set with the HTTP cache bypassed, and only a baseline that includes the picks lifts the pause. A
+failed read is retried after 1, 2 and 4 seconds and so on, capped at 15 seconds, until one lands or
+the room closes; only the first load shows an error screen. A pick request that gets no answer within
+10 seconds is reported as unconfirmed and the room is read back. When a connected v2 socket has not
+delivered a saved pick within 5 seconds, the client puts the pick on the board and rejoins for a
+fresh baseline.
+
 Protocol v1 remains a temporary compatibility path for clients that omit capabilities or explicitly
 request v1. An explicit unsupported capability set fails; it does not silently downgrade. The legacy
 in-memory websocket manager is v1-only and is not an authority for Prisma-backed v2 rooms.
