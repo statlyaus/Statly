@@ -25,7 +25,8 @@ function pageOpenedBy(event: MouseEvent): string | null {
 
 function Bar() {
   const pathname = usePathname();
-  const search = useSearchParams().toString();
+  // Null outside the App Router (the Pages Router types); this shell only renders inside it.
+  const search = useSearchParams()?.toString() ?? '';
   const [shown, setShown] = useState(false);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 

@@ -102,20 +102,14 @@ describe('navigation progress bar', () => {
   });
 
   it.each([
-    ['the same page', <a href="/afl/trades">Same</a>, {}],
-    ['a place on this page', <a href="#results">Same</a>, {}],
-    ['another site', <a href="https://example.com/">Same</a>, {}],
-    ['a download', <a href="/api/draft-trades/export?year=2024">Same</a>, {}],
-    [
-      'a new tab',
-      <a href="/afl/trades/method" target="_blank">
-        Same
-      </a>,
-      {},
-    ],
-    ['a modified click', <a href="/afl/trades/method">Same</a>, { metaKey: true }],
+    ['the same page', { href: '/afl/trades' }, {}],
+    ['a place on this page', { href: '#results' }, {}],
+    ['another site', { href: 'https://example.com/' }, {}],
+    ['a download', { href: '/api/draft-trades/export?year=2024' }, {}],
+    ['a new tab', { href: '/afl/trades/method', target: '_blank' }, {}],
+    ['a modified click', { href: '/afl/trades/method' }, { metaKey: true }],
   ])('stays hidden for a link to %s', (_label, link, modifiers) => {
-    render(<Page links={link} />);
+    render(<Page links={<a {...link}>Same</a>} />);
 
     fireEvent.click(screen.getByText('Same'), modifiers);
     act(() => vi.advanceTimersByTime(1000));
