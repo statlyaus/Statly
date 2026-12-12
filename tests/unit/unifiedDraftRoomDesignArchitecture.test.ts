@@ -10,7 +10,10 @@ describe('unified draft room design architecture', () => {
     const roomSource = source();
 
     // The page sits on stone; the panels and the side drawer are white grounds on it.
-    expect(roomSource).toContain('className="ground-stone min-h-screen"');
+    // The room fills the screen under the route's room bar, not past it.
+    expect(roomSource).toContain(
+      'className="ground-stone min-h-[calc(100vh-var(--draft-room-bar))]"'
+    );
     expect(roomSource).toContain('ground-white');
     expect(roomSource).not.toContain('draft-broadcast');
     expect(roomSource).toContain('bg-overlay');
@@ -70,7 +73,7 @@ describe('unified draft room design architecture', () => {
     expect(roomSource).toContain('max-w-[2100px]');
     expect(roomSource).toContain('min-h-[30rem]');
     expect(roomSource).toMatch(
-      /className="ground-white sticky top-4 flex h-full min-h-\[30rem\] max-h-\[calc\(100vh-2rem\)\] flex-col overflow-hidden/
+      /className="ground-white sticky top-\[calc\(var\(--draft-room-bar\)\+1rem\)\] flex h-full min-h-\[30rem\] max-h-\[calc\(100vh-var\(--draft-room-bar\)-2rem\)\] flex-col overflow-hidden/
     );
     expect(roomSource).toContain('2xl:grid-cols-[20rem_minmax(0,1fr)_22rem]');
     expect(roomSource).toContain('hidden min-h-0 lg:block');

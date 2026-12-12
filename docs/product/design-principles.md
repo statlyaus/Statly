@@ -59,8 +59,8 @@ Full-screen surfaces follow Apple's "Going full screen" guidance:
 
 - People choose when to go in and when to leave. A route never enters or leaves full screen by
   itself, even when the draft ends.
-- One way out stays on screen in every state, including loading, errors and crashes. The draft
-  room's sticky bar (`DraftRoomBar` in `src/app/(app)/drafts/[id]/page.tsx`) sits outside the room's
+- One way out stays on screen whatever the room is doing, including loading, errors and crashes.
+  The draft room's sticky bar (`DraftRoomBar` in `src/app/(app)/drafts/[id]/page.tsx`) sits outside the room's
   error boundary for that reason. Its height is the `--draft-room-bar` token, which the sticky rails
   and the page's scroll padding read.
 - Anything that moves by itself, such as the home page's wins deck, pauses while the page is hidden

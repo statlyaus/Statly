@@ -49,7 +49,7 @@ describe('development tools architecture', () => {
     const root = /^:root \{([\s\S]*?)^\}/mu.exec(read('src/index.css'))![1]!;
     const tokens = [...root.matchAll(/^\s*(--[a-z0-9-]+):/gmu)]
       .map(([, name]) => name!)
-      .filter((name) => !['--radius', '--app-shell-max-width'].includes(name));
+      .filter((name) => !['--radius', '--app-shell-max-width', '--draft-room-bar'].includes(name));
     expect(tokens.length).toBeGreaterThan(40);
     expect(tokens.filter((name) => !page.includes(`name: '${name}'`))).toEqual([]);
   });
