@@ -21,6 +21,7 @@ import {
   checkpointName,
   nearestCheckpoint,
   valueLineChart,
+  valueLineTakeaway,
   type ValueLineSeries,
 } from './valueLineChart';
 
@@ -120,8 +121,9 @@ export function TradeValueLine(
       <h2 id="value-line-title" className="ts-head font-semibold">
         This trade over time
       </h2>
+      <p className="mt-1 max-w-[68ch] font-semibold text-foreground">{valueLineTakeaway(nets)}</p>
       <p className="mt-1 max-w-[68ch] text-muted-foreground">
-        Each club’s net on this trade at the trade, at each draft and at the end of each season.
+        Each club’s net PAV on this trade at the trade, at each draft and at the end of each season.
         Above the middle line, the club is ahead.
         {anyPending ? ' A hollow point leaves out values not in yet.' : null}
       </p>

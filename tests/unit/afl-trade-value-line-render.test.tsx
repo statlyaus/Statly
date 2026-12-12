@@ -11,8 +11,9 @@ import type {
 /**
  * The drawn "This trade over time" chart, pinned before the paper surface replaced the --ts-* tokens.
  * Trades with three or four clubs keep today's chart (owner, 2026-11-20), so their line paths,
- * club strokes, dashes and points must not move. Colour token names and class lists are normalised:
- * the surface may rename the roles the chart reads, never its geometry.
+ * club strokes, dashes and points must not move unless a change means to move them (the 2026-12-12
+ * chart review moved the y-axis to 1, 2, 2.5 and 5 steps and kept every end label). Colour token
+ * names and class lists are normalised: the surface may rename the roles the chart reads.
  */
 
 const CHECKPOINTS: AflTradeStoryNetPoint['checkpoint'][] = [
@@ -49,7 +50,9 @@ const story = (nets: AflTradeStoryTradeNet[]) =>
 // The two sides of a two-club trade (`--primary`, `--foreground`) stay named, so the snapshot tells
 // cobalt from ink.
 const normalise = (markup: string) =>
-  markup.replace(/var\(--(?!(?:vl|primary|foreground)\))[a-z0-9-]+\)/gu, 'var(--token)').replace(/ class="[^"]*"/gu, '');
+  markup
+    .replace(/var\(--(?!(?:vl|primary|foreground)\))[a-z0-9-]+\)/gu, 'var(--token)')
+    .replace(/ class="[^"]*"/gu, '');
 
 const render = (nets: AflTradeStoryTradeNet[]) =>
   normalise(renderToStaticMarkup(<TradeValueLine story={story(nets)} />));

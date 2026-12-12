@@ -4419,11 +4419,16 @@ code change. Top to bottom:
   chain's trade and club counts and its biggest values; then the trade's highest-value players as
   club-coloured panels in the order they arrived, each trade, other clubs' deals and draft of the chain
   pinned along it, and each club's net on this trade at the end. It is a static SVG drawn on the server, with the same facts listed for screen readers. That list
-  names clubs in full where the picture abbreviates them, and keeps a surname of more than one word
-  whole ("van Rooyen"). Its
-  events slot shows the story's sourced events, which are empty for now.
+  names clubs in full where the picture abbreviates them, lists every asset and pick a callout
+  shortens to "and N more", and keeps a surname of more than one word whole ("van Rooyen"). One line
+  above the band says how to read it (panels in arrival order, all one width whatever their PAV; pins
+  for each trade, draft and event; the end block for where the trade stands), and a "Show the
+  shortened notes in full" disclosure under it lists each callout that is cut short (2026-12-12 chart
+  review). Its events slot shows the story's sourced events, which are empty for now.
 - **This trade over time** (value-line method step 7): each club's line on this trade as a chart, at the
-  trade, each draft and each season end, symmetric about zero so above the middle line is ahead. A
+  trade, each draft and each season end, symmetric about zero so above the middle line is ahead. It
+  leads with one line naming the club ahead at the latest checkpoint and its net in PAV. The y-axis
+  steps by 1, 2, 2.5 or 5 times a power of ten (at least 5), two or three steps each side of zero. A
   point whose net leaves out a pending value is hollow. A readout above the chart is its legend: it
   rests on the latest checkpoint and follows the pointer, or the arrow keys on the chart's slider.
   The slider's value text reads each point out, so the readout is not a live region as well.
@@ -4431,7 +4436,8 @@ code change. Top to bottom:
   first by name, ink for the other, never by who leads. On a trade of three or four clubs each line
   is the club's guernsey colour, else its trim, else the page ink, whichever first reaches 3:1 on the
   theme's surface (`valueLineChart.ts`), and a club whose colour looks like an earlier club's gets
-  its own dash pattern. The chart is drawn at its
+  its own dash pattern. Every line keeps its end label: labels that would overlap are nudged apart
+  inside the plot rather than dropped. The chart is drawn at its
   container's width, so it never scrolls sideways.
 - **Trade details:** what each club gave, what every asset became, its value now and its value at the
   trade beside it, and each club's net on this trade with its at-trade net beside it (never subtracted).

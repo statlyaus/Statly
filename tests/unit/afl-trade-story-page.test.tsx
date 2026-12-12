@@ -164,16 +164,42 @@ describe('private trade page: the Cameron trade (Geelong ⇄ GWS, 2020)', () => 
       '2021. Draft',
       '2022. Draft',
     ]);
+    expect(textOf(figure)).toContain(
+      'Panels are the biggest values in the order they arrived, all the same width whatever their PAV.'
+    );
     expect(textOf(figure)).toContain('6 trades in the chain');
     expect(textOf(figure)).toContain('Biggest values');
-    expect(textOf(figure)).toContain(
-      'Geelong get Jeremy Cameron and 2 more. GWS get 2021 4th round and 3 more.'
+    // The text alternative lists every asset and pick the callouts shorten.
+    const spoken = figure.querySelector('figcaption')!;
+    expect(textOf(spoken)).toContain(
+      '2020. This trade. Geelong get Jeremy Cameron, 2021 2nd round (GWS) and 2021 2nd round (ESS). GWS get 2021 4th round, pick 20 → pick 25, pick 15 (WCE) and pick 13.'
     );
     expect(textOf(figure)).toContain('This trade now (2026) Geelong +50.9 GWS −50.9');
-    expect(textOf(figure)).toContain(
-      '2020. Draft. Cook (pick 25), Angwin (pick 18), Stone (pick 15) and'
+    expect(textOf(spoken)).toContain(
+      '2020. Draft. Cook (pick 25), Angwin (pick 18), Stone (pick 15), McCreery (pick 44)'
     );
-    expect(textOf(figure)).toContain('2026: Geelong +50.9, GWS −50.9.');
+    expect(textOf(spoken)).toContain('2026: Geelong +50.9, GWS −50.9.');
+  });
+
+  it('lists the scarf’s shortened notes in full behind a visible disclosure', () => {
+    renderPage(TRADE.cameron);
+    const figure = screen.getByRole('figure', {
+      name: 'Timeline of the Geelong and GWS trade, 2020',
+    });
+    const notes = within(figure).getByText('Show the shortened notes in full').closest('details')!;
+    expect(notes.open).toBe(false);
+    const items = within(notes).getAllByRole('listitem', { hidden: true }).map(textOf);
+    // Only the notes a callout cuts short: a trade's or draft's list past its first items.
+    expect(items.map((item) => item.split(' ').slice(0, 2).join(' '))).toEqual([
+      '2020, This',
+      '2020, Collingwood',
+      '2020, Draft',
+      '2021, Geelong',
+      '2021, Draft',
+    ]);
+    expect(items[0]).toBe(
+      '2020, This trade Geelong get Jeremy Cameron, 2021 2nd round (GWS) and 2021 2nd round (ESS). GWS get 2021 4th round, pick 20 → pick 25, pick 15 (WCE) and pick 13.'
+    );
   });
 });
 
@@ -467,6 +493,14 @@ describe('private trade page: the lineage map', () => {
 });
 
 describe('private trade page: this trade over time (#789 step 7)', () => {
+  it('leads with who is ahead now and names the unit', () => {
+    renderPage(TRADE.cameron);
+    const chart = section('This trade over time');
+    expect(textOf(chart)).toContain(
+      'This trade over time Geelong are ahead at the end of 2026, with a net of +50.9 PAV. Each club’s net PAV on this trade'
+    );
+  });
+
   it('reads each club’s net at the latest checkpoint first, as the chart’s legend', () => {
     renderPage(TRADE.cameron);
     const chart = section('This trade over time');

@@ -14,7 +14,7 @@ import {
   Panels,
   topEdge,
 } from './ScarfParts';
-import { scarfPlayers, scarfSteps } from './scarfTimeline';
+import { calloutText, scarfPlayers, scarfSteps } from './scarfTimeline';
 import { clubStyle, formatPav, netText } from './tradePageModel';
 import { clubList } from './tradeTitle';
 
@@ -50,6 +50,15 @@ export function TradeScarf({
     const style = clubStyle(clubName ?? '');
     return [style.fill, style.trim];
   };
+  const callouts = steps.map((step, index) => {
+    const x = first + index * spacing;
+    const wrap = Math.max(
+      18,
+      Math.min(34, Math.floor((Math.min(2 * spacing, width - x) - 20) / 7.5))
+    );
+    return { step, x, above: index % 2 === 0, ...calloutText(step, wrap) };
+  });
+  const cut = callouts.filter((callout) => callout.cut);
 
   return (
     <figure
@@ -127,7 +136,13 @@ export function TradeScarf({
       </div>
 
       <div className="bg-muted">
-        <p className="px-4 pt-3 ts-small text-muted-foreground lg:hidden">
+        <p className="max-w-[80ch] px-4 pt-3 ts-small text-muted-foreground">
+          {players.length > 0
+            ? 'Panels are the biggest values in the order they arrived, all the same width whatever their PAV. '
+            : null}
+          Pins mark each trade, draft and event, and the end block shows where the trade stands now.
+        </p>
+        <p className="px-4 pt-1 ts-small text-muted-foreground lg:hidden">
           Swipe sideways to follow the timeline.
         </p>
         <div
@@ -160,18 +175,26 @@ export function TradeScarf({
               <Panels players={players} start={bandStart} end={endX} bandMid={bandMid} />
             </g>
             <EndBlock story={story} throughSeason={throughSeason} x={endX} />
-            {steps.map((step, index) => {
-              const x = first + index * spacing;
-              const wrap = Math.max(
-                18,
-                Math.min(34, Math.floor((Math.min(2 * spacing, width - x) - 20) / 7.5))
-              );
-              return (
-                <Callout key={step.key} step={step} x={x} above={index % 2 === 0} wrap={wrap} />
-              );
-            })}
+            {callouts.map(({ step, x, above, lines }) => (
+              <Callout key={step.key} step={step} x={x} above={above} lines={lines} />
+            ))}
           </svg>
         </div>
+        {cut.length > 0 ? (
+          <details className="px-4 pb-3">
+            <summary className="cursor-pointer py-2 ts-small text-muted-foreground">
+              Show the shortened notes in full
+            </summary>
+            <ul className="max-w-[80ch] space-y-2 ts-small">
+              {cut.map(({ step }) => (
+                <li key={step.key}>
+                  <span className="block text-muted-foreground">{`${step.label}, ${step.named}`}</span>
+                  <span className="block">{step.full ?? step.text}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
       </div>
 
       <figcaption className="sr-only">

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
+  calloutText,
   clampLines,
   scarfPanelTitle,
   surname,
@@ -153,6 +154,32 @@ describe('trade page model helpers', () => {
     ]);
     expect(clampLines(['one', 'two,', 'three'], 2)).toEqual(['one', 'two…']);
     expect(clampLines(['one'], 2)).toEqual(['one']);
+  });
+
+  it('says when a scarf callout leaves part of its step out', () => {
+    const step = {
+      key: 'trade:t',
+      kind: 'trade' as const,
+      year: 2020,
+      label: '2020',
+      title: 'GEE ⇄ GWS',
+      named: 'Geelong and GWS trade',
+      text: 'Geelong get Jeremy Cameron and 2 more.',
+      full: 'Geelong get Jeremy Cameron, pick 13 and pick 17.',
+      spoken: '',
+    };
+    // A shortened list is cut however wide the callout is.
+    expect(calloutText(step, 34)).toEqual({
+      lines: ['Geelong get Jeremy Cameron and 2', 'more.'],
+      cut: true,
+    });
+    const whole = { ...step, text: step.full, full: null };
+    expect(calloutText(whole, 34).cut).toBe(false);
+    // Past four lines, the callout ends in an ellipsis and is cut too.
+    expect(calloutText(whole, 10)).toEqual({
+      lines: ['Geelong', 'get Jeremy', 'Cameron,', 'pick 13…'],
+      cut: true,
+    });
   });
 
   it('keeps a surname that has more than one word whole', () => {
