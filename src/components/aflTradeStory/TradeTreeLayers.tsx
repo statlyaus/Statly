@@ -10,6 +10,7 @@ import {
   laneLabel,
   MUTED,
   PAPER,
+  RULE,
   type Branch,
   type HeldBy,
   type HeldByOf,
@@ -37,7 +38,9 @@ export function LaneBars({
   hatch: string;
   halo?: boolean;
 }) {
-  const fillOf = { received: INK, other: MUTED, away: `url(#${hatch})` } as const;
+  // Received is solid ink; another club's bars carry an ink edge, so the other club in the trade
+  // (a grey fill) and a club outside it (hatched) differ from it by more than tone.
+  const fillOf = { received: INK, other: RULE, away: `url(#${hatch})` } as const;
   const xOf = (at: number) => colX(at) + (at === lane.onward?.beforeColumn ? -18 : 0);
   return (
     <>
@@ -47,6 +50,8 @@ export function LaneBars({
         const to = Math.min(next ? xOf(next.from) : stop, stop);
         if (to <= from) return null;
         const held = heldBy(span);
+        // An edged bar needs room for its grey core: at a thin lane's 3 units the two ink edges meet.
+        const h = held === 'other' ? Math.max(w, 7) : w;
         return span.pick ? (
           <rect
             key={span.from}
@@ -62,15 +67,15 @@ export function LaneBars({
             key={span.from}
             data-key={`${held} bar`}
             x={from}
-            y={y - w / 2}
+            y={y - h / 2}
             width={to - from}
-            height={w}
+            height={h}
             {...(halo
               ? haloPaint(0)
               : {
                   fill: fillOf[held],
-                  stroke: held === 'away' ? INK : 'none',
-                  strokeWidth: 0.8,
+                  stroke: held === 'received' ? 'none' : INK,
+                  strokeWidth: 1,
                 })}
           />
         );

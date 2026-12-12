@@ -2,7 +2,10 @@ import Link from 'next/link';
 
 import './tradeStory.css';
 
+import { ShareButton } from '@/components/ui/ShareButton';
+
 import { ClubBadge } from './ClubBadge';
+import { tradePageTitle } from './tradeTitle';
 import { TradeName } from './ReadAs';
 import { TradeCollage } from './TradeCollage';
 import { TradeDetails } from './TradeDetails';
@@ -19,6 +22,7 @@ import {
   netText,
   storyClubNames,
   tradeStoriesHref,
+  tradeStoryHref,
   type AflTradePageModel,
   headline,
 } from './tradePageModel';
@@ -48,12 +52,24 @@ export function AflTradeStoryPage({ model }: { model: AflTradePageModel }) {
     <div className="afl-trade-story min-h-screen" data-surface="paper">
       <Shell className="mx-auto w-full max-w-6xl px-4 pt-5 pb-16 sm:px-6">
         <TradePageNotice source={model.source} />
-        <nav aria-label="Breadcrumb" className="mb-3 ts-small text-muted-foreground">
-          <Link href={tradeStoriesHref(audience)} className="underline underline-offset-2">
-            {audience === 'public' ? 'AFL trades' : 'Private trades'}
-          </Link>{' '}
-          / {story.trade.year} / <TradeName clubs={story.trade.clubs} />
-        </nav>
+        {/* The Share button sits in the page's top bar, beside where the reader is (Apple HIG,
+            Collaboration and sharing). Private pages are not for sharing, so they have none. */}
+        <div className="mb-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <nav aria-label="Breadcrumb" className="ts-small text-muted-foreground">
+            <Link href={tradeStoriesHref(audience)} className="underline underline-offset-2">
+              {audience === 'public' ? 'AFL trades' : 'Private trades'}
+            </Link>{' '}
+            / {story.trade.year} / <TradeName clubs={story.trade.clubs} />
+          </nav>
+          {audience === 'public' ? (
+            <ShareButton
+              title={tradePageTitle(story)}
+              text={`${headline(model)}.`}
+              url={tradeStoryHref(story.trade.id, 'public')}
+              size="sm"
+            />
+          ) : null}
+        </div>
 
         {audience === 'public' ? (
           <>

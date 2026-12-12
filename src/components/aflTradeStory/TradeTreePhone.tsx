@@ -100,6 +100,8 @@ export function TradeTreePhone({
       const to = Math.min(next ? xOf(lane, next.from) : stop, stop);
       if (to <= from) return null;
       const held = heldBy(lane)(span);
+      // Room for an edged bar's grey core, as on the desktop.
+      const h = held === 'other' ? Math.max(w, 6) : w;
       const glow = { fill: HALO, stroke: HALO, strokeWidth: 10, strokeLinejoin: 'round' as const };
       return span.pick ? (
         <rect
@@ -116,15 +118,16 @@ export function TradeTreePhone({
           key={span.from}
           data-key={halo ? `${held} bar` : undefined}
           x={from}
-          y={laneY - w / 2}
+          y={laneY - h / 2}
           width={to - from}
-          height={w}
+          height={h}
           {...(halo
             ? glow
             : {
-                fill: { received: INK, other: MUTED, away: `url(#${hatch})` }[held],
-                stroke: held === 'away' ? INK : 'none',
-                strokeWidth: 0.7,
+                // As on the desktop: an ink edge round any bar that is not the receiving club's.
+                fill: { received: INK, other: RULE, away: `url(#${hatch})` }[held],
+                stroke: held === 'received' ? 'none' : INK,
+                strokeWidth: 0.9,
               })}
         />
       );

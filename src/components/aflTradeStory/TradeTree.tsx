@@ -10,7 +10,7 @@ import { TradeTreeRail } from './TradeTreeRail';
 import { checkpointText, clubSquare, formatPav } from './tradePageModel';
 import { tradeTree, type TradeTree as TreeModel, type TreeLane } from './tradeTreeModel';
 import { TradeTreePhone } from './TradeTreePhone';
-import { pathText, valueText } from './tradeTreeText';
+import { marginPointText, pathText, valueText } from './tradeTreeText';
 import {
   chartGeometry,
   clubLabel,
@@ -347,6 +347,13 @@ export function TradeTree({ story, compact = false }: { story: AflTradeStory; co
           </li>
         ))}
       </ol>
+      {margin ? (
+        <ol className="tt-list" aria-label="Who was ahead on the trade, over time">
+          {margin.points.map((point) => (
+            <li key={`${point.label}-${point.column}`}>{marginPointText(point, margin)}</li>
+          ))}
+        </ol>
+      ) : null}
       {compact ? null : (
         <p className="tt-foot">
           PAV (Player Approximate Value) to {checkpointText(story.checkpoint)}: what each player has
