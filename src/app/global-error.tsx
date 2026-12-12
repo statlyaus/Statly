@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { ArrowPathIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline';
+import { RefreshCw, AlertTriangle } from 'lucide-react';
 
 import { buttonStyles } from '@/components/ui/controlStyles';
 // global-error replaces the root layout, so it must load the global styles and tokens itself.
@@ -25,7 +25,7 @@ export default function GlobalError({
         <main className="flex min-h-screen items-center justify-center bg-background p-4 text-foreground">
           <div className="max-w-md text-center">
             <div className="mx-auto mb-4 h-12 w-12 text-destructive-text">
-              <ExclamationTriangleIcon aria-hidden="true" />
+              <AlertTriangle aria-hidden="true" />
             </div>
             <h1 className="mb-2 text-2xl font-semibold">Something went wrong</h1>
             <p className="mb-4 text-muted-foreground">
@@ -42,7 +42,7 @@ export default function GlobalError({
                 onClick={reset}
                 className={buttonStyles({ variant: 'primary' })}
               >
-                <ArrowPathIcon aria-hidden="true" className="size-5" />
+                <RefreshCw aria-hidden="true" className="size-5" />
                 Try again
               </button>
               {/* A full page load, because the root layout itself failed. */}

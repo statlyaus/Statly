@@ -4,7 +4,7 @@ import { type ReactElement, useEffect, useId, useRef, useState } from 'react';
 
 import { useRouter } from 'next/navigation';
 
-import { MagnifyingGlassIcon } from '@heroicons/react/24/outline';
+import { Search } from 'lucide-react';
 
 import { floatingStyles, menuItemStyles } from '@/components/ui/controlStyles';
 import { useDebounce } from '@/hooks/useDebounce';
@@ -234,7 +234,7 @@ export default function PlayerSearch({
   return (
     <div ref={rootRef} className={`relative ${className}`}>
       <div className="relative">
-        <MagnifyingGlassIcon
+        <Search
           className={`absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-field-placeholder`}
         />
         <input

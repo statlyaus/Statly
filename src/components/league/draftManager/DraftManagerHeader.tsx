@@ -1,6 +1,6 @@
 'use client';
 
-import { PlayIcon } from '@heroicons/react/24/outline';
+import { Play } from 'lucide-react';
 import type { DraftManagerState } from './useDraftManager';
 
 /** Draft panel heading with the team, pick and roster counts. */
@@ -12,7 +12,7 @@ export function DraftManagerHeader({ manager }: { manager: DraftManagerState }) 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-2xl">
           <div className="mb-3 inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
-            <PlayIcon className="h-4 w-4 text-primary" />
+            <Play className="h-4 w-4 text-primary" />
             Draft Management
           </div>
           <h2 className="text-2xl font-semibold text-foreground">Prepare the league draft room</h2>

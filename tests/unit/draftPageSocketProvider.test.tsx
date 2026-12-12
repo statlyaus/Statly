@@ -13,7 +13,8 @@ vi.mock('next/link', () => ({
   ),
 }));
 
-vi.mock('lucide-react', () => ({
+vi.mock('lucide-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('lucide-react')>()),
   AlertTriangle: () => <svg data-testid="alert-triangle" />,
   LockKeyhole: () => <svg data-testid="lock-keyhole" />,
 }));

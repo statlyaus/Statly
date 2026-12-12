@@ -1,7 +1,7 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { PlayIcon } from '@heroicons/react/24/outline';
+import { Play } from 'lucide-react';
 import { DraftScheduleField } from '@/components/draft/DraftScheduleField';
 import { buttonStyles, floatingStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
@@ -100,7 +100,7 @@ export function DraftSettingsModal({ manager }: { manager: DraftManagerState }) 
               </>
             ) : (
               <>
-                <PlayIcon className="size-5" />
+                <Play className="size-5" />
                 <span>Create Draft</span>
               </>
             )}

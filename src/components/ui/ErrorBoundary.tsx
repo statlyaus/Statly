@@ -3,7 +3,7 @@
 import React, { Component } from 'react';
 import type { ReactNode } from 'react';
 import { unstable_rethrow } from 'next/navigation';
-import { ExclamationTriangleIcon, ArrowPathIcon } from '@heroicons/react/24/outline';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { logger } from '@/lib/logger';
 import { captureError } from '@/lib/sentry-utils';
 import { buttonStyles } from './controlStyles';
@@ -178,7 +178,7 @@ function DefaultErrorFallback({
     >
       <div className="text-center max-w-md">
         <div className="mx-auto mb-4 h-12 w-12 text-destructive-text">
-          <ExclamationTriangleIcon aria-hidden="true" />
+          <AlertTriangle aria-hidden="true" />
         </div>
 
         <h2
@@ -205,7 +205,7 @@ function DefaultErrorFallback({
               onClick={resetError}
               className={buttonStyles({ variant: 'primary' })}
             >
-              <ArrowPathIcon aria-hidden="true" className="size-5" />
+              <RefreshCw aria-hidden="true" className="size-5" />
               Try again {retryCount > 0 && `(${maxRetries - retryCount} attempts left)`}
             </button>
           )}

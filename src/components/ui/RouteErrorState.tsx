@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import Link from 'next/link';
-import { ArrowPathIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline';
+import { RefreshCw, AlertTriangle } from 'lucide-react';
 
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { captureError } from '@/lib/sentry-utils';
@@ -38,7 +38,7 @@ export function RouteErrorState({
     <div className="flex min-h-[60vh] items-center justify-center p-4">
       <div className="max-w-md text-center">
         <div className="mx-auto mb-4 h-12 w-12 text-destructive-text">
-          <ExclamationTriangleIcon aria-hidden="true" />
+          <AlertTriangle aria-hidden="true" />
         </div>
         <h1 className="mb-2 text-2xl font-semibold text-foreground">This page could not load</h1>
         <p className="mb-4 text-muted-foreground">{hint}</p>
@@ -47,7 +47,7 @@ export function RouteErrorState({
         )}
         <div className="flex flex-col items-center gap-2 sm:flex-row sm:justify-center">
           <button type="button" onClick={reset} className={buttonStyles({ variant: 'primary' })}>
-            <ArrowPathIcon aria-hidden="true" className="size-5" />
+            <RefreshCw aria-hidden="true" className="size-5" />
             Try again
           </button>
           <Link href={homeHref} className={buttonStyles()}>

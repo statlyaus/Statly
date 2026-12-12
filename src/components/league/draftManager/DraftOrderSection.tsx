@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowDownIcon, ArrowPathIcon, ArrowUpIcon } from '@heroicons/react/24/outline';
+import { ArrowDown, RefreshCw, ArrowUp } from 'lucide-react';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import type { DraftPickOrderMode } from '@/lib/draftSettings';
@@ -27,7 +27,7 @@ export function DraftOrderSection({ manager }: { manager: DraftManagerState }) {
           </p>
         </div>
         <button type="button" onClick={randomizeDraftOrder} className={buttonStyles()}>
-          <ArrowPathIcon className="size-5" />
+          <RefreshCw className="size-5" />
           Randomise
         </button>
       </div>
@@ -74,7 +74,7 @@ export function DraftOrderSection({ manager }: { manager: DraftManagerState }) {
                 aria-label={`Move ${member.teamName} up in draft order`}
                 className={cn(buttonStyles({ size: 'sm' }), 'size-9 px-0')}
               >
-                <ArrowUpIcon className="size-4" />
+                <ArrowUp className="size-4" />
               </button>
               <button
                 type="button"
@@ -83,7 +83,7 @@ export function DraftOrderSection({ manager }: { manager: DraftManagerState }) {
                 aria-label={`Move ${member.teamName} down in draft order`}
                 className={cn(buttonStyles({ size: 'sm' }), 'size-9 px-0')}
               >
-                <ArrowDownIcon className="size-4" />
+                <ArrowDown className="size-4" />
               </button>
             </div>
           </div>

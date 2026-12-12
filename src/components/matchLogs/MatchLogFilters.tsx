@@ -1,7 +1,7 @@
 'use client';
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { XMarkIcon } from '@heroicons/react/24/outline';
+import { X } from 'lucide-react';
 import { buttonStyles, fieldLabelStyles } from '@/components/ui/controlStyles';
 import type { MatchLogTableState } from './useMatchLogTableState';
 
@@ -69,7 +69,7 @@ export function MatchLogFilters({ table }: { table: MatchLogTableState }) {
 
             <div className="flex items-end">
               <button type="button" onClick={clearFilters} className={buttonStyles({ size: 'sm' })}>
-                <XMarkIcon className="size-4" />
+                <X className="size-4" />
                 Clear Filters
               </button>
             </div>

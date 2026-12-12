@@ -1,7 +1,7 @@
 'use client';
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { EyeIcon } from '@heroicons/react/24/outline';
+import { Eye } from 'lucide-react';
 import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import {
@@ -239,7 +239,7 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
                       className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 gap-1 px-3 text-xs')}
                       aria-label="View match details"
                     >
-                      <EyeIcon className="size-4" />
+                      <Eye className="size-4" />
                       View
                     </button>
                   </td>

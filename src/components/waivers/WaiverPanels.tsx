@@ -1,12 +1,7 @@
 'use client';
 
 import React from 'react';
-import {
-  CheckCircleIcon,
-  ClockIcon,
-  ExclamationTriangleIcon,
-  XCircleIcon,
-} from '@heroicons/react/24/outline';
+import { CheckCircle2, Clock, AlertTriangle, XCircle } from 'lucide-react';
 
 import { clubRecordSrText, formatClubRecord } from '@/components/league/noLosers/noLosersDisplay';
 import { buttonStyles } from '@/components/ui/controlStyles';
@@ -56,15 +51,15 @@ export function NoLosersClubLine({ club }: { club: WaiverNoLosersClub }) {
 
 export function ClaimStatusIcon({ status }: { status: WaiverClaimStatus }): React.JSX.Element {
   if (status === 'successful') {
-    return <CheckCircleIcon className="h-5 w-5 text-success" aria-hidden="true" />;
+    return <CheckCircle2 className="h-5 w-5 text-success" aria-hidden="true" />;
   }
   if (status === 'failed') {
-    return <XCircleIcon className="h-5 w-5 text-destructive-text" aria-hidden="true" />;
+    return <XCircle className="h-5 w-5 text-destructive-text" aria-hidden="true" />;
   }
   if (status === 'outbid') {
-    return <ExclamationTriangleIcon className="h-5 w-5 text-muted-foreground" aria-hidden="true" />;
+    return <AlertTriangle className="h-5 w-5 text-muted-foreground" aria-hidden="true" />;
   }
-  return <ClockIcon className="h-5 w-5 text-muted-foreground" aria-hidden="true" />;
+  return <Clock className="h-5 w-5 text-muted-foreground" aria-hidden="true" />;
 }
 
 export function WaiverOverview(): React.JSX.Element {
@@ -189,7 +184,7 @@ export function WaiverToolbar({
 export function EmptyWaiverTable(): React.JSX.Element {
   return (
     <div className="flex min-h-80 flex-col items-center justify-center border border-border bg-card px-6 py-12 text-center text-card-foreground">
-      <ClockIcon className="mb-3 h-10 w-10 text-muted-foreground" aria-hidden="true" />
+      <Clock className="mb-3 h-10 w-10 text-muted-foreground" aria-hidden="true" />
       <h2 className="text-lg font-semibold text-foreground">No free agents available</h2>
       <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">
         Every player is currently rostered or the waiver pool has not loaded yet.

@@ -1,7 +1,7 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { CheckCircleIcon, PlayIcon } from '@heroicons/react/24/outline';
+import { CheckCircle2, Play } from 'lucide-react';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { getStatusBadge } from './draftManagerParts';
@@ -27,7 +27,7 @@ export function ExistingDraftCard({
       <div className="flex items-center justify-between">
         <div>
           <div className="mb-2 flex items-center space-x-3">
-            <CheckCircleIcon className="h-5 w-5 text-primary" />
+            <CheckCircle2 className="h-5 w-5 text-primary" />
             <h3 className="font-semibold text-foreground">Draft Created</h3>
             {getStatusBadge(existingDraft.status)}
           </div>
@@ -43,7 +43,7 @@ export function ExistingDraftCard({
           onClick={joinDraftRoom}
           className={buttonStyles({ variant: 'primary' })}
         >
-          <PlayIcon className="size-5" />
+          <Play className="size-5" />
           <span>Join Draft Room</span>
         </button>
       </div>

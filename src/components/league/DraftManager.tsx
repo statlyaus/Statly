@@ -1,6 +1,6 @@
 'use client';
 
-import { ExclamationTriangleIcon } from '@heroicons/react/24/outline';
+import { AlertTriangle } from 'lucide-react';
 import { alertStyles } from '@/components/ui/controlStyles';
 import type { DraftManagerProps } from './draftManagerHelpers';
 import { DraftManagerHeader } from './draftManager/DraftManagerHeader';
@@ -23,7 +23,7 @@ export default function DraftManager(props: DraftManagerProps) {
           role="alert"
           className={`mx-6 mt-6 flex items-center space-x-2 p-4 ${alertStyles({ tone: 'error' })}`}
         >
-          <ExclamationTriangleIcon className="h-5 w-5 text-destructive-text" />
+          <AlertTriangle className="h-5 w-5 text-destructive-text" />
           <span>{error}</span>
         </div>
       )}

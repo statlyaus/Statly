@@ -148,7 +148,6 @@
     "@giphy/js-fetch-api": "5.8.0",
     "@headlessui/react": "^2.2.10",
     "@hello-pangea/dnd": "^18.0.1",
-    "@heroicons/react": "^2.2.0",
     "@netlify/blobs": "11.1.12",
     "@prisma/client": "^6.19.3",
     "@sentry/nextjs": "^11.24.0",

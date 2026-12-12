@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import { motion } from 'framer-motion';
-import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/react/24/outline';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { getTeamAbbreviation, getTeamLogo } from '@/lib/teamLogos';
 import type { SortDirection, SortField } from './matchLogTableTypes';
 
@@ -63,9 +63,9 @@ export const SortButton = ({
     {sortField === field && (
       <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ duration: 0.2 }}>
         {sortDirection === 'asc' ? (
-          <ChevronUpIcon className="w-4 h-4" />
+          <ChevronUp className="w-4 h-4" />
         ) : (
-          <ChevronDownIcon className="w-4 h-4" />
+          <ChevronDown className="w-4 h-4" />
         )}
       </motion.div>
     )}

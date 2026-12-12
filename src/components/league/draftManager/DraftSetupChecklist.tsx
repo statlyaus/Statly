@@ -1,11 +1,6 @@
 'use client';
 
-import {
-  CalendarIcon,
-  CheckCircleIcon,
-  CogIcon,
-  ExclamationTriangleIcon,
-} from '@heroicons/react/24/outline';
+import { Calendar, CheckCircle2, Settings, AlertTriangle } from 'lucide-react';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import type { DraftManagerState } from './useDraftManager';
 
@@ -27,9 +22,9 @@ export function DraftSetupChecklist({ manager }: { manager: DraftManagerState })
                   <p className="mt-1 text-sm text-muted-foreground">{item.detail}</p>
                 </div>
                 {item.complete ? (
-                  <CheckCircleIcon className="h-5 w-5 shrink-0 text-primary" />
+                  <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />
                 ) : (
-                  <ExclamationTriangleIcon className="h-5 w-5 shrink-0 text-destructive-text" />
+                  <AlertTriangle className="h-5 w-5 shrink-0 text-destructive-text" />
                 )}
               </div>
               {!item.complete && (
@@ -43,7 +38,7 @@ export function DraftSetupChecklist({ manager }: { manager: DraftManagerState })
 
         <div className="border border-border bg-background p-4">
           <div className="flex items-center gap-2">
-            <CogIcon className="h-5 w-5 text-primary" />
+            <Settings className="h-5 w-5 text-primary" />
             <h3 className="font-semibold text-foreground">Draft setup preview</h3>
           </div>
           <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
@@ -81,7 +76,7 @@ export function DraftSetupChecklist({ manager }: { manager: DraftManagerState })
             onClick={() => setShowDraftSettings(true)}
             className={buttonStyles({ variant: 'primary', className: 'mt-4 w-full' })}
           >
-            <CalendarIcon className="size-5" />
+            <Calendar className="size-5" />
             <span>Prepare draft settings</span>
           </button>
         )}

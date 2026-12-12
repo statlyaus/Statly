@@ -2,13 +2,7 @@
 
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
-import {
-  ArrowRightOnRectangleIcon,
-  CheckCircleIcon,
-  EnvelopeIcon,
-  ShieldCheckIcon,
-  UserIcon,
-} from '@heroicons/react/24/outline';
+import { LogOut, CheckCircle2, Mail, ShieldCheck, User } from 'lucide-react';
 import type { AuthUser } from '@/contexts/AuthContext';
 import type { AuthFormState } from './useAuthForm';
 
@@ -26,7 +20,7 @@ export function SignedInCard({ form, user }: { form: AuthFormState; user: AuthUs
           {user.photoURL ? (
             <img src={user.photoURL} alt="" className="h-full w-full object-cover" />
           ) : (
-            <UserIcon aria-hidden="true" className="h-7 w-7" />
+            <User aria-hidden="true" className="h-7 w-7" />
           )}
         </div>
         <div className="min-w-0 flex-1">
@@ -35,7 +29,7 @@ export function SignedInCard({ form, user }: { form: AuthFormState; user: AuthUs
           </h3>
           <p className="truncate text-muted-foreground">{user.displayName || user.email}</p>
           <p className="mt-1 flex items-center gap-2 text-sm text-success">
-            <CheckCircleIcon aria-hidden="true" className="h-4 w-4" />
+            <CheckCircle2 aria-hidden="true" className="h-4 w-4" />
             Authenticated
           </p>
         </div>
@@ -43,14 +37,14 @@ export function SignedInCard({ form, user }: { form: AuthFormState; user: AuthUs
 
       <dl className="mt-5 grid gap-3 sm:grid-cols-2">
         <div className="flex items-center gap-3 rounded-md bg-muted p-3">
-          <ShieldCheckIcon aria-hidden="true" className="h-6 w-6 text-muted-foreground" />
+          <ShieldCheck aria-hidden="true" className="h-6 w-6 text-muted-foreground" />
           <div>
             <dt className="text-xs font-medium text-muted-foreground">Status</dt>
             <dd className="font-semibold text-foreground">Active</dd>
           </div>
         </div>
         <div className="flex items-center gap-3 rounded-md bg-muted p-3">
-          <EnvelopeIcon aria-hidden="true" className="h-6 w-6 text-muted-foreground" />
+          <Mail aria-hidden="true" className="h-6 w-6 text-muted-foreground" />
           <div>
             <dt className="text-xs font-medium text-muted-foreground">Email</dt>
             <dd className="font-semibold text-foreground">
@@ -65,7 +59,7 @@ export function SignedInCard({ form, user }: { form: AuthFormState; user: AuthUs
         onClick={handleLogout}
         className={cn(buttonStyles({ variant: 'outline' }), 'mt-5 text-destructive-text')}
       >
-        <ArrowRightOnRectangleIcon aria-hidden="true" className="h-5 w-5" />
+        <LogOut aria-hidden="true" className="h-5 w-5" />
         Sign Out
       </button>
     </section>
