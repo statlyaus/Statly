@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
+import { NavigationProgress } from '@/components/navigation/NavigationProgress';
 import { PublicNavigation } from '@/components/navigation/PublicNavigation';
 import { focusOutline } from '@/components/ui/controlStyles';
 
@@ -66,6 +67,7 @@ export function PublicSiteShell({
             <span aria-hidden="true" className="hidden h-6 w-px bg-border sm:block" />
             <PublicNavigation markCurrentPage={markCurrentPage} />
           </nav>
+          <NavigationProgress />
         </header>
         <main id="main-content" tabIndex={-1} className="w-full min-w-0 flex-1 outline-none">
           {children}
