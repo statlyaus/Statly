@@ -261,7 +261,9 @@ One primitive per job, in `src/components/ui/`.
   a number field sets `inputMode="numeric"` (or `"decimal"` when it takes fractions). Codes, team and
   league names and links turn off autofill and autocorrect. Known choices get a menu or chips, not a
   text box. Pasting always works, and an invite link pasted into the code box fills in the code. The
-  button that submits stays unavailable until the required fields are filled.
+  button that submits stays unavailable until the required fields are filled. A field checks what is
+  typed as it is typed, says what is wrong beside it, and never quietly changes the value: a waiver
+  bid below the minimum gets a message, not the minimum.
   `tests/unit/dataEntryKeyboards.test.ts` checks every search and number field.
 - **Menus, dialogs, sheets, toasts, tooltips:** hand-cut with the hard shadow, through
   `floatingStyles` (light: white with a 2.5px ink edge; ink: toasts and tooltips). Menu rows use
