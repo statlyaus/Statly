@@ -64,11 +64,9 @@ describe('league settings UI architecture', () => {
     const settingsSource = leagueSettingsSource();
 
     expect(settingsSource).toContain('FAAB budget');
-    expect(settingsSource).toContain("value={settings.waiver.faabBudget ?? ''}");
-    // An empty field switches FAAB off rather than defaulting to a budget.
-    expect(settingsSource).toContain(
-      "event.target.value === '' ? null : Number.parseInt(event.target.value, 10)"
-    );
+    // An empty box switches FAAB off rather than defaulting to a budget
+    // (behaviour in settingsNumberFields.test.tsx).
+    expect(settingsSource).toContain('value={settings.waiver.faabBudget ?? null}');
     // Changing the budget keeps the rest of the waiver settings (the rule is always rolling).
     expect(settingsSource.match(/waiver: \{\n\s+\.\.\.current\.waiver,/g)).toHaveLength(1);
   });

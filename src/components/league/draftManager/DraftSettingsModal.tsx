@@ -6,6 +6,7 @@ import { DraftScheduleField } from '@/components/draft/DraftScheduleField';
 import { buttonStyles, floatingStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import { Spinner } from '@/components/ui/Spinner';
+import { useFieldErrors } from '@/components/ui/WholeNumberField';
 import { getMinimumDraftStartDate } from '../draftManagerHelpers';
 import { DraftAutoPickSection } from './DraftAutoPickSection';
 import { DraftOrderSection } from './DraftOrderSection';
@@ -25,6 +26,8 @@ export function DraftSettingsModal({ manager }: { manager: DraftManagerState }) 
     draftSchedule,
     totalDraftPicks,
   } = manager;
+  // Position limit boxes showing an error; Create Draft waits until they are fixed.
+  const { hasFieldErrors, reportFieldError } = useFieldErrors();
 
   return (
     <motion.div
@@ -73,7 +76,7 @@ export function DraftSettingsModal({ manager }: { manager: DraftManagerState }) 
 
           <DraftOrderSection manager={manager} />
 
-          <DraftRosterShapeSection manager={manager} />
+          <DraftRosterShapeSection manager={manager} onFieldError={reportFieldError} />
 
           <DraftAutoPickSection manager={manager} />
         </div>
@@ -90,7 +93,7 @@ export function DraftSettingsModal({ manager }: { manager: DraftManagerState }) 
           <button
             type="button"
             onClick={createDraft}
-            disabled={savingDraft || !draftSettings.scheduledTime}
+            disabled={savingDraft || !draftSettings.scheduledTime || hasFieldErrors}
             className={buttonStyles({ variant: 'primary', className: 'flex-1' })}
           >
             {savingDraft ? (

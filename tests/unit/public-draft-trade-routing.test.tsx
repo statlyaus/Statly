@@ -51,6 +51,7 @@ vi.mock('@/server/aflTradeIntelligence/publication/publicTradeStoryReads', () =>
 const navigation = vi.hoisted(() => ({ pathname: '/draft/trades' }));
 
 vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
   usePathname: () => navigation.pathname,
 }));
 
@@ -71,7 +72,7 @@ describe('public AFL draft trade routing', () => {
 
     const promise = screen.getByRole('heading', {
       level: 1,
-      name: 'AFL trades, valued by what happened next',
+      name: 'Which club came out ahead in every AFL trade since 2019',
     });
 
     expect(promise).toBeVisible();

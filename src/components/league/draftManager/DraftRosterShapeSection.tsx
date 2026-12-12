@@ -1,11 +1,18 @@
 'use client';
 
 import { useId } from 'react';
-import { POSITION_LIMIT_KEYS } from '@/lib/draftSettings';
+import { WholeNumberField } from '@/components/ui/WholeNumberField';
+import { maxPositionLimit, POSITION_LIMIT_KEYS } from '@/lib/draftSettings';
 import type { DraftManagerState } from './useDraftManager';
 
-/** Per-position roster limits. */
-export function DraftRosterShapeSection({ manager }: { manager: DraftManagerState }) {
+/** Per-position roster limits. `onFieldError` hears when a box shows or clears an error. */
+export function DraftRosterShapeSection({
+  manager,
+  onFieldError,
+}: {
+  manager: DraftManagerState;
+  onFieldError?: (id: string, error: string | null) => void;
+}) {
   const titleId = useId();
   const { draftSettings, updatePositionLimit, rosterSize, benchSize } = manager;
 
@@ -26,24 +33,19 @@ export function DraftRosterShapeSection({ manager }: { manager: DraftManagerStat
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {POSITION_LIMIT_KEYS.map((key) => (
-          <div key={key}>
-            <label
-              htmlFor={`position-${key}`}
-              className="block text-xs font-semibold uppercase text-muted-foreground"
-            >
-              {key}
-            </label>
-            <input
-              id={`position-${key}`}
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={key === 'BENCH' ? 20 : 30}
-              value={draftSettings.positionLimits[key]}
-              onChange={(e) => updatePositionLimit(key, e.target.value)}
-              className="mt-1 w-full rounded-cut border border-input bg-background px-3 py-2 text-sm text-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring"
-            />
-          </div>
+          <WholeNumberField
+            key={key}
+            id={`position-${key}`}
+            label={key}
+            min={0}
+            max={maxPositionLimit(key)}
+            value={draftSettings.positionLimits[key]}
+            onValueChange={(value) => updatePositionLimit(key, value)}
+            onErrorChange={onFieldError}
+            className="flex flex-col"
+            labelClassName="block text-xs font-semibold uppercase text-muted-foreground"
+            inputClassName="mt-1 w-full rounded-cut border border-input bg-background px-3 py-2 text-sm text-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring"
+          />
         ))}
       </div>
     </section>

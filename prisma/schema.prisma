@@ -76,6 +76,7 @@ model League {
   socialConversations       SocialConversation[]
   socialConversationMembers SocialConversationMember[]
   socialMessageReactions    SocialMessageReaction[]
+  leagueNotifications       LeagueNotification[]
   tradeThreads              LeagueTradeThread[]
   tradeCommands             LeagueTradeCommand[]
   tradeOutboxEvents         LeagueTradeOutboxEvent[]
@@ -137,6 +138,7 @@ model LeagueMember {
   socialConversationsCreated SocialConversation[]       @relation("SocialConversationCreator")
   socialConversationMembers  SocialConversationMember[]
   socialMessageReactions     SocialMessageReaction[]
+  leagueNotifications        LeagueNotification[]
   tradeThreadsAsMemberOne    LeagueTradeThread[]        @relation("TradeThreadMemberOne")
   tradeThreadsAsMemberTwo    LeagueTradeThread[]        @relation("TradeThreadMemberTwo")
   proposedTradeOffers        LeagueTradeOffer[]         @relation("TradeOfferProposer")
@@ -186,6 +188,7 @@ model LeagueSeason {
   socialConversations       SocialConversation[]
   socialConversationMembers SocialConversationMember[]
   socialMessageReactions    SocialMessageReaction[]
+  leagueNotifications       LeagueNotification[]
   tradeThreads              LeagueTradeThread[]
   tradeCommands             LeagueTradeCommand[]
   tradeOutboxEvents         LeagueTradeOutboxEvent[]
@@ -1179,6 +1182,7 @@ model SocialPost {
   category         SocialBoardCategory    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   authorMember     LeagueMember?          @relation("SocialPostAuthor", fields: [authorMemberId], references: [id], onDelete: SetNull)
   replies          SocialReply[]
+  notifications    LeagueNotification[]
 
   @@index([leagueId, seasonId, isPinned, latestActivityAt])
   @@index([categoryId, latestActivityAt])
@@ -1443,6 +1447,33 @@ model SocialMessageReaction {
   @@unique([messageId, userId, emoji])
   @@index([leagueId, seasonId])
   @@index([memberId])
+}
+
+enum LeagueNotificationKind {
+  ANNOUNCEMENT
+  TRADE_TALK
+  BOARD_POST
+}
+
+/// One member's in-app notice about a league post, written in the post's transaction when the
+/// member's switch for that kind is on. The link is built from the source when read.
+model LeagueNotification {
+  id                String                 @id @default(cuid())
+  leagueId          String
+  seasonId          String
+  recipientMemberId String
+  kind              LeagueNotificationKind
+  postId            String?
+  readAt            DateTime?
+  createdAt         DateTime               @default(now())
+  league            League                 @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  season            LeagueSeason           @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  recipient         LeagueMember           @relation(fields: [recipientMemberId], references: [id], onDelete: Cascade)
+  post              SocialPost?            @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([recipientMemberId, postId])
+  @@index([recipientMemberId, seasonId, readAt, createdAt])
+  @@index([postId])
 }
 
 enum TradeReviewMode {

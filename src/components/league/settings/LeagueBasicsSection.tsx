@@ -3,6 +3,7 @@
 import { useId } from 'react';
 import type { League } from '@/types/leagues';
 import { MAX_LEAGUE_TEAMS, MIN_LEAGUE_TEAMS } from '@/lib/leagues/leagueCapacity';
+import { WholeNumberField } from '@/components/ui/WholeNumberField';
 import { SeasonYearControl } from './SeasonYearControl';
 import type { LeagueSettingsForm } from './useLeagueSettings';
 
@@ -19,7 +20,7 @@ export function LeagueBasicsSection({
   currentUserId?: string;
 }) {
   const titleId = useId();
-  const { settings, updateLeagueSettings, teamFillPercent } = form;
+  const { settings, updateLeagueSettings, teamFillPercent, reportFieldError } = form;
 
   return (
     <section className="rounded-lg border border-border bg-card p-5" aria-labelledby={titleId}>
@@ -47,22 +48,16 @@ export function LeagueBasicsSection({
             className="h-10 rounded-md border border-border bg-muted px-3 font-mono text-muted-foreground"
           />
         </label>
-        <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-          Max Teams
-          <input
-            type="number"
-            inputMode="numeric"
-            min={MIN_LEAGUE_TEAMS}
-            max={MAX_LEAGUE_TEAMS}
-            value={settings.league.maxTeams}
-            onChange={(event) =>
-              updateLeagueSettings({
-                maxTeams: Number.parseInt(event.target.value, 10) || MIN_LEAGUE_TEAMS,
-              })
-            }
-            className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
-          />
-        </label>
+        <WholeNumberField
+          id="league-max-teams"
+          label="Max Teams"
+          min={MIN_LEAGUE_TEAMS}
+          max={MAX_LEAGUE_TEAMS}
+          value={settings.league.maxTeams}
+          onValueChange={(maxTeams) => updateLeagueSettings({ maxTeams })}
+          onErrorChange={reportFieldError}
+          inputClassName="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+        />
         <SeasonYearControl leagueId={league.id} currentUserId={currentUserId} />
         <div className="flex flex-col gap-2 text-sm font-medium text-foreground">
           Team count

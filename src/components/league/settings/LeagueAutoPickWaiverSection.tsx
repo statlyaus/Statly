@@ -1,12 +1,13 @@
 'use client';
 
 import { useId } from 'react';
+import { WholeNumberField } from '@/components/ui/WholeNumberField';
 import type { LeagueSettingsForm } from './useLeagueSettings';
 
 /** Auto-pick switch, and the FAAB budget (waivers are otherwise rolling priority). */
 export function LeagueAutoPickWaiverSection({ form }: { form: LeagueSettingsForm }) {
   const titleId = useId();
-  const { settings, setSettings, updateAutoPickRules } = form;
+  const { settings, setSettings, updateAutoPickRules, reportFieldError } = form;
 
   return (
     <section className="rounded-lg border border-border bg-card p-5" aria-labelledby={titleId}>
@@ -27,33 +28,28 @@ export function LeagueAutoPickWaiverSection({ form }: { form: LeagueSettingsForm
           Auto-pick takes the manager&apos;s queue first, then the best-rated player, and skips
           positions their team has already filled.
         </p>
-        <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-          FAAB budget
-          <input
-            type="number"
-            inputMode="numeric"
-            min={1}
-            step={1}
-            placeholder="Off"
-            disabled={settings.format.leagueFormat === 'BLOODSUCKER'}
-            value={settings.waiver.faabBudget ?? ''}
-            onChange={(event) =>
-              setSettings((current) => ({
-                ...current,
-                waiver: {
-                  ...current.waiver,
-                  // Empty means FAAB off; the API rejects anything that is not a whole number of at least 1.
-                  faabBudget:
-                    event.target.value === '' ? null : Number.parseInt(event.target.value, 10),
-                },
-              }))
-            }
-            className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
-          />
-          <span className="text-xs font-normal text-muted-foreground">
-            Leave blank to use waiver priority order.
-          </span>
-        </label>
+        <WholeNumberField
+          id="league-faab-budget"
+          label="FAAB budget"
+          optional
+          min={1}
+          placeholder="Off"
+          hint="Leave blank to use waiver priority order."
+          disabled={settings.format.leagueFormat === 'BLOODSUCKER'}
+          value={settings.waiver.faabBudget ?? null}
+          // Empty means FAAB off; anything else must be a whole number of at least 1, as the API requires.
+          onValueChange={(faabBudget) =>
+            setSettings((current) => ({
+              ...current,
+              waiver: {
+                ...current.waiver,
+                faabBudget,
+              },
+            }))
+          }
+          onErrorChange={reportFieldError}
+          inputClassName="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+        />
       </div>
     </section>
   );

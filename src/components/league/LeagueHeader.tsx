@@ -1,3 +1,4 @@
+import { LeagueNotificationBell } from '@/components/league/social/LeagueNotificationBell';
 import { TeamMark } from '@/components/scores/MatchupScore';
 import type { League, LeagueMember } from '@/types/leagues';
 
@@ -44,6 +45,7 @@ export function LeagueHeader({
               {isCommissioner ? 'Your team · Commissioner' : 'Your team'}
             </p>
           </div>
+          <LeagueNotificationBell leagueId={league.id} currentUserId={viewer.userId} />
         </div>
       ) : null}
     </header>

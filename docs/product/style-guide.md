@@ -268,7 +268,8 @@ One primitive per job, in `src/components/ui/`.
   text box. Pasting always works, and an invite link pasted into the code box fills in the code. The
   button that submits stays unavailable until the required fields are filled. A field checks what is
   typed as it is typed, says what is wrong beside it, and never quietly changes the value: a waiver
-  bid below the minimum gets a message, not the minimum.
+  bid below the minimum gets a message, not the minimum. Whole-number boxes use `WholeNumberField`
+  (`src/components/ui/WholeNumberField.tsx`), and its form holds Save while one shows an error.
   `tests/unit/dataEntryKeyboards.test.ts` checks every search and number field. On a touch screen
   every text field and text area reads at 16px (1rem), because iOS zooms the page into a smaller
   field and leaves it zoomed; one rule in `src/index.css` does this. Long text goes in a text area,
