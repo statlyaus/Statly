@@ -1,11 +1,11 @@
 'use client';
 
 import React, { useCallback, useState } from 'react';
-import { DragDropContext, Draggable, Droppable } from '@hello-pangea/dnd';
-import { GripVertical, ListPlus, Pencil, Trash2, X } from 'lucide-react';
+import { ListPlus, Pencil, Trash2, X } from 'lucide-react';
 import type { DraftPlayer } from '@/types/draft';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { buttonStyles } from '@/components/ui/controlStyles';
+import { MoveButtons, SortableList, moveItem } from '@/components/ui/SortableList';
 import { cn } from '@/lib/utils';
 
 interface DraftQueueProps {
@@ -23,10 +23,13 @@ export default function DraftQueue({
 }: DraftQueueProps) {
   const [isEditing, setIsEditing] = useState(false);
   const { confirm: confirmInPage, dialog: confirmDialog } = useConfirmDialog();
-  const [isMutationPending, setIsMutationPending] = useState(false);
-  const controlsDisabled = isLoading || isMutationPending;
+  // The queue being saved stays on screen until the save settles, so a moved player stays where it
+  // was put. A failed save falls back to the room's queue, which owns the error and the retry.
+  const [pendingQueue, setPendingQueue] = useState<string[] | null>(null);
+  const controlsDisabled = isLoading || pendingQueue !== null;
+  const shownQueue = pendingQueue ?? queue;
 
-  const queueEntries = queue.map((playerId) => ({
+  const queueEntries = shownQueue.map((playerId) => ({
     playerId,
     player: availablePlayers.find((player) => player.id === playerId),
   }));
@@ -35,37 +38,31 @@ export default function DraftQueue({
     async (nextQueue: string[]) => {
       if (controlsDisabled) return;
 
-      setIsMutationPending(true);
+      setPendingQueue(nextQueue);
       try {
         await onQueueUpdate(nextQueue);
       } catch {
         // The room-level mutation boundary owns recoverable feedback. Keep this local control
         // resilient when a caller rejects so fire-and-forget queue actions never leak a promise.
       } finally {
-        setIsMutationPending(false);
+        setPendingQueue(null);
       }
     },
     [controlsDisabled, onQueueUpdate]
   );
 
-  const handleDragEnd = useCallback(
-    (result: any) => {
-      if (!result.destination) return;
-
-      const items = Array.from(queue);
-      const [reorderedItem] = items.splice(result.source.index, 1);
-      items.splice(result.destination.index, 0, reorderedItem);
-
-      void commitQueue(items);
+  const handleMovePlayer = useCallback(
+    (from: number, to: number) => {
+      void commitQueue(moveItem(shownQueue, from, to));
     },
-    [commitQueue, queue]
+    [commitQueue, shownQueue]
   );
 
   const handleRemovePlayer = useCallback(
     (playerId: string) => {
-      void commitQueue(queue.filter((id) => id !== playerId));
+      void commitQueue(shownQueue.filter((id) => id !== playerId));
     },
-    [commitQueue, queue]
+    [commitQueue, shownQueue]
   );
 
   const handleClearQueue = useCallback(() => {
@@ -81,15 +78,15 @@ export default function DraftQueue({
 
   const handleAddToQueue = useCallback(
     (player: DraftPlayer) => {
-      if (queue.includes(player.id)) return;
+      if (shownQueue.includes(player.id)) return;
 
-      void commitQueue([...queue, player.id]);
+      void commitQueue([...shownQueue, player.id]);
     },
-    [commitQueue, queue]
+    [commitQueue, shownQueue]
   );
 
   const availableForQueue = availablePlayers.filter(
-    (player) => !queue.includes(player.id) && player.isAvailable
+    (player) => !shownQueue.includes(player.id) && player.isAvailable
   );
 
   return (
@@ -145,87 +142,68 @@ export default function DraftQueue({
             </p>
           </div>
         ) : (
-          <DragDropContext onDragEnd={handleDragEnd}>
-            <Droppable droppableId="draft-queue">
-              {(provided) => (
-                <ol
-                  {...provided.droppableProps}
-                  ref={provided.innerRef}
-                  className="mt-3 flex max-h-72 flex-col gap-2 overflow-y-auto pr-1"
-                  aria-label="Queued players"
-                >
-                  {queueEntries.map(({ playerId, player }, index) => (
-                    <Draggable
-                      key={playerId}
-                      draggableId={playerId}
-                      index={index}
-                      isDragDisabled={!isEditing || controlsDisabled}
-                    >
-                      {(provided, snapshot) => (
-                        <li
-                          ref={provided.innerRef}
-                          {...provided.draggableProps}
-                          {...provided.dragHandleProps}
-                          className={cn(
-                            'rounded-md border border-border bg-card px-3 py-2 text-card-foreground transition-colors',
-                            snapshot.isDragging && 'border-primary shadow-lg',
-                            isEditing && 'cursor-grab active:cursor-grabbing'
-                          )}
-                        >
-                          <div className="flex items-center gap-2">
-                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-semibold text-muted-foreground">
-                              {index + 1}
-                            </span>
+          <SortableList
+            items={queueEntries}
+            getId={(entry) => entry.playerId}
+            getName={(entry) => entry.player?.name ?? 'Queued player'}
+            onMove={handleMovePlayer}
+            busy={controlsDisabled}
+            label="Queued players"
+            className="mt-3 flex max-h-72 flex-col gap-2 overflow-y-auto pr-1"
+            rowClassName="rounded-md border border-border bg-card px-3 py-2 text-card-foreground transition-colors"
+            renderRow={({ playerId, player }, index, handle) => (
+              <>
+                <div className="flex items-center gap-2">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-semibold text-muted-foreground">
+                    {index + 1}
+                  </span>
 
-                            {isEditing && (
-                              <GripVertical
-                                className="h-4 w-4 shrink-0 text-muted-foreground"
-                                aria-hidden="true"
-                              />
-                            )}
-
-                            <div className="min-w-0 flex-1">
-                              <h3 className="truncate text-sm font-semibold text-foreground">
-                                {player?.name ?? 'Queued player'}
-                              </h3>
-                              <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                                {player ? (
-                                  <>
-                                    <span className="rounded-md bg-muted px-1.5 py-0.5 font-medium text-muted-foreground">
-                                      {player.position}
-                                    </span>
-                                    <span className="truncate">{player.club}</span>
-                                    {player.adp && (
-                                      <span className="shrink-0">ADP {player.adp}</span>
-                                    )}
-                                  </>
-                                ) : (
-                                  <span>Player details loading</span>
-                                )}
-                              </div>
-                            </div>
-
-                            {isEditing && (
-                              <button
-                                type="button"
-                                onClick={() => handleRemovePlayer(playerId)}
-                                disabled={controlsDisabled}
-                                className={cn(buttonStyles(), 'size-11 shrink-0 px-0')}
-                                aria-label={`Remove ${player?.name ?? 'queued player'} from queue`}
-                              >
-                                <X className="size-5" />
-                              </button>
-                            )}
-                          </div>
-                        </li>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="truncate text-sm font-semibold text-foreground">
+                      {player?.name ?? 'Queued player'}
+                    </h3>
+                    <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                      {player ? (
+                        <>
+                          <span className="rounded-md bg-muted px-1.5 py-0.5 font-medium text-muted-foreground">
+                            {player.position}
+                          </span>
+                          <span className="truncate">{player.club}</span>
+                          {player.adp && <span className="shrink-0">ADP {player.adp}</span>}
+                        </>
+                      ) : (
+                        <span>Player details loading</span>
                       )}
-                    </Draggable>
-                  ))}
-                  {provided.placeholder}
-                </ol>
-              )}
-            </Droppable>
-          </DragDropContext>
+                    </div>
+                  </div>
+
+                  {handle}
+                </div>
+
+                {isEditing && (
+                  <div className="mt-2 flex justify-end gap-1">
+                    <MoveButtons
+                      name={player?.name ?? 'queued player'}
+                      index={index}
+                      count={queueEntries.length}
+                      listName="queue"
+                      busy={controlsDisabled}
+                      onMove={handleMovePlayer}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleRemovePlayer(playerId)}
+                      disabled={controlsDisabled}
+                      className={cn(buttonStyles(), 'size-11 shrink-0 px-0')}
+                      aria-label={`Remove ${player?.name ?? 'queued player'} from queue`}
+                    >
+                      <X className="size-5" />
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          />
         )}
       </section>
 

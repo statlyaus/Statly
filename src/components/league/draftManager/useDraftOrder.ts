@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { moveItem } from '@/components/ui/SortableList';
 import type { DraftPickOrderMode } from '@/lib/draftSettings';
 import type { LeagueMember } from '@/types/leagues';
 
@@ -47,20 +48,12 @@ export function useDraftOrder(
     onPickOrderChange('random');
   };
 
-  const moveDraftOrderMember = (memberId: string, direction: -1 | 1) => {
+  /** Moves the team at `from` to `to` (a drag or an up/down press) and makes the order manual. */
+  const reorderDraftOrder = (from: number, to: number) => {
     onPickOrderChange('manual');
     setDraftOrderRandomized(false);
-    setDraftOrderMemberIds((current) => {
-      const fromIndex = current.indexOf(memberId);
-      const toIndex = fromIndex + direction;
-      if (fromIndex < 0 || toIndex < 0 || toIndex >= current.length) {
-        return current;
-      }
-      const next = [...current];
-      [next[fromIndex], next[toIndex]] = [next[toIndex], next[fromIndex]];
-      return next;
-    });
+    setDraftOrderMemberIds((current) => moveItem(current, from, to));
   };
 
-  return { draftOrderMembers, draftOrderRandomized, randomizeDraftOrder, moveDraftOrderMember };
+  return { draftOrderMembers, draftOrderRandomized, randomizeDraftOrder, reorderDraftOrder };
 }

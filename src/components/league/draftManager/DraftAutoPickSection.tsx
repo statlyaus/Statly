@@ -1,6 +1,5 @@
 'use client';
 
-import type { DraftAutoPickRules } from '@/lib/draftSettings';
 import type { DraftManagerState } from './useDraftManager';
 
 /** Auto-pick rules used when a team runs out of time. */
@@ -24,31 +23,11 @@ export function DraftAutoPickSection({ manager }: { manager: DraftManagerState }
                 Auto-pick when clock expires
               </label>
               <p className="mt-1 text-sm text-muted-foreground">
-                Keeps the draft moving when a manager misses their pick.
+                Keeps the draft moving when a manager misses their pick. It takes their queue first,
+                then the best-rated player, and skips positions their team has already filled.
               </p>
             </div>
           </div>
-          <label
-            htmlFor="autoPickStrategy"
-            className="mt-3 block text-sm font-medium text-foreground"
-          >
-            Auto-pick Priority
-          </label>
-          <select
-            id="autoPickStrategy"
-            value={draftSettings.autoPickRules.strategy}
-            onChange={(e) =>
-              updateAutoPickRules({
-                strategy: e.target.value as DraftAutoPickRules['strategy'],
-              })
-            }
-            disabled={!draftSettings.autoPickRules.enabled}
-            className="mt-1 w-full rounded-cut border border-input bg-background px-3 py-2 text-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring disabled:bg-muted disabled:text-muted-foreground"
-          >
-            <option value="queue-first">Queue first, then best available</option>
-            <option value="best-available">Best available</option>
-            <option value="fill-positions">Fill position needs</option>
-          </select>
         </div>
 
         {/* Enable Reminders */}

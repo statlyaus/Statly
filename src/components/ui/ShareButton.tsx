@@ -1,0 +1,108 @@
+'use client';
+
+import { Share } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+
+import { buttonStyles, type ButtonStyleProps } from '@/components/ui/controlStyles';
+import { copyText } from '@/lib/copyText';
+import { cn } from '@/lib/utils';
+
+export interface ShareButtonProps {
+  /** What is shared, as the share sheet titles it. */
+  title: string;
+  /** A plain-text version of the content, so a message or note gets more than a bare link. */
+  text?: string;
+  /** A site path (`/afl/trades/123`) or a full URL. A path is resolved against this site. */
+  url: string;
+  /** The button's words. "Share" unless the place calls for something plainer. */
+  label?: string;
+  variant?: ButtonStyleProps['variant'];
+  size?: ButtonStyleProps['size'];
+  className?: string;
+}
+
+const MANUAL_COPY = 'Copy failed. Select the link and copy it.';
+
+type Outcome = { kind: 'idle' } | { kind: 'copied' } | { kind: 'manual'; url: string };
+
+/**
+ * The one Share control (Apple HIG, Collaboration and sharing: a Share button in a convenient
+ * place that opens the system share sheet). It opens the browser's share sheet where there is one,
+ * and copies the link where there is not, so every device gets one button that does the expected
+ * thing. If copying fails too, the link appears selected for copying by hand.
+ */
+export function ShareButton({
+  title,
+  text,
+  url,
+  label = 'Share',
+  variant = 'outline',
+  size = 'md',
+  className,
+}: ShareButtonProps) {
+  const [outcome, setOutcome] = useState<Outcome>({ kind: 'idle' });
+  const manualRef = useRef<HTMLInputElement>(null);
+  const manualId = useId();
+
+  useEffect(() => {
+    if (outcome.kind !== 'manual') return;
+    manualRef.current?.focus();
+    manualRef.current?.select();
+  }, [outcome]);
+
+  useEffect(() => {
+    if (outcome.kind !== 'copied') return;
+    const timer = window.setTimeout(() => setOutcome({ kind: 'idle' }), 4000);
+    return () => window.clearTimeout(timer);
+  }, [outcome]);
+
+  async function share() {
+    const absolute = new URL(url, window.location.origin).toString();
+    const data: ShareData = { title, url: absolute, ...(text ? { text } : {}) };
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share(data);
+        return;
+      } catch (error) {
+        // Closing the sheet is a choice, not a failure.
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+        // Anything else (a denied permission): copy the link instead.
+      }
+    }
+    const copied = await copyText(absolute);
+    setOutcome(copied ? { kind: 'copied' } : { kind: 'manual', url: absolute });
+  }
+
+  return (
+    <div className={cn('flex flex-col items-start gap-1', className)}>
+      <button
+        type="button"
+        onClick={() => void share()}
+        className={buttonStyles({ variant, size, className: 'shrink-0' })}
+      >
+        <Share aria-hidden="true" className="size-4" />
+        {outcome.kind === 'copied' ? 'Link copied' : label}
+      </button>
+      {/* Mounted from the start so screen readers announce the copy when it happens. */}
+      <p aria-live="polite" className="sr-only">
+        {outcome.kind === 'copied' ? 'Link copied' : outcome.kind === 'manual' ? MANUAL_COPY : ''}
+      </p>
+      {outcome.kind === 'manual' ? (
+        <div className="w-full min-w-64">
+          <label htmlFor={manualId} className="text-sm text-destructive-text">
+            {MANUAL_COPY}
+          </label>
+          <input
+            id={manualId}
+            ref={manualRef}
+            type="text"
+            readOnly
+            value={outcome.url}
+            onFocus={(event) => event.currentTarget.select()}
+            className="mt-1 min-h-11 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+}
