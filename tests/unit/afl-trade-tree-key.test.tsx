@@ -141,7 +141,7 @@ describe('other club marks', () => {
         <LaneBars
           lane={lane}
           y={100}
-          w={10}
+          w={3}
           colX={(at) => 300 + at * 50}
           stop={800}
           heldBy={other()}
@@ -154,6 +154,8 @@ describe('other club marks', () => {
     for (const rect of drawn) {
       expect(rect.getAttribute('fill')).toBe('var(--border)');
       expect(rect.getAttribute('stroke')).toBe('var(--foreground)');
+      // A thin lane's edged bar keeps room for its grey core between the two ink edges.
+      expect(Number(rect.getAttribute('height'))).toBeGreaterThanOrEqual(7);
     }
   });
 
@@ -168,6 +170,7 @@ describe('other club marks', () => {
     for (const rect of drawn) {
       expect(rect.getAttribute('fill')).toBe('var(--border)');
       expect(rect.getAttribute('stroke')).toBe('var(--foreground)');
+      expect(Number(rect.getAttribute('height'))).toBeGreaterThanOrEqual(6);
     }
   });
 

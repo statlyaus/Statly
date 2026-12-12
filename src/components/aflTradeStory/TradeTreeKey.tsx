@@ -39,7 +39,7 @@ const MEANING: Record<MarkKind, { readonly name: string; readonly says: string }
   },
   pick: {
     name: 'Still a pick',
-    says: 'Not yet used. It becomes a player at the draft dot.',
+    says: 'Not yet used in a draft. A draft dot marks where it became a player.',
   },
   traded: {
     name: 'Traded on',

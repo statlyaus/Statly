@@ -50,6 +50,8 @@ export function LaneBars({
         const to = Math.min(next ? xOf(next.from) : stop, stop);
         if (to <= from) return null;
         const held = heldBy(span);
+        // An edged bar needs room for its grey core: at a thin lane's 3 units the two ink edges meet.
+        const h = held === 'other' ? Math.max(w, 7) : w;
         return span.pick ? (
           <rect
             key={span.from}
@@ -65,9 +67,9 @@ export function LaneBars({
             key={span.from}
             data-key={`${held} bar`}
             x={from}
-            y={y - w / 2}
+            y={y - h / 2}
             width={to - from}
-            height={w}
+            height={h}
             {...(halo
               ? haloPaint(0)
               : {
