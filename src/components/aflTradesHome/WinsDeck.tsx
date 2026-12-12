@@ -218,10 +218,28 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
 
     wakeRef.current = schedule;
 
+    // Like a slideshow, the deck turns by itself only while people can see it, and coming back
+    // gives the card they left a full turn before the next one opens.
+    let turn = 0;
+    const startTurning = () => {
+      window.clearInterval(turn);
+      turn = window.setInterval(() => {
+        if (document.hidden || !visible) return;
+        if (!live.current.held && !still.matches && wide.matches)
+          setOpen((value) => (value + 1) % n);
+      }, TURN_MS);
+    };
+    const handleVisibility = () => {
+      if (!document.hidden) startTurning();
+    };
+
     const watch = new IntersectionObserver(([entry]) => {
+      const wasVisible = visible;
       visible = entry?.isIntersecting ?? true;
-      if (visible) schedule();
-      else stopFrame();
+      if (visible) {
+        schedule();
+        if (!wasVisible) startTurning();
+      } else stopFrame();
     });
     watch.observe(list);
 
@@ -260,13 +278,13 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
     drawStill();
     wide.addEventListener('change', drawStill);
     still.addEventListener('change', handleMotionChange);
-    const turn = window.setInterval(() => {
-      if (!live.current.held && !still.matches && wide.matches) setOpen((value) => (value + 1) % n);
-    }, TURN_MS);
+    startTurning();
+    document.addEventListener('visibilitychange', handleVisibility);
     return () => {
       wakeRef.current = () => {};
       stopFrame();
       window.clearInterval(turn);
+      document.removeEventListener('visibilitychange', handleVisibility);
       watch.disconnect();
       wide.removeEventListener('change', drawStill);
       still.removeEventListener('change', handleMotionChange);
