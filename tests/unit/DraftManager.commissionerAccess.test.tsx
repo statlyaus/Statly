@@ -25,7 +25,7 @@ const league: League = {
   maxTeams: 12,
   categories: ['goals', 'tackles', 'inside50s'],
   tradeSettings: { tradeLimit: 10, tradeReview: 'none' },
-  waiverWire: { waiverOrder: [], waiverPeriodHours: 24, waiverResetPolicy: 'weekly' },
+  waiverWire: { waiverOrder: [], waiverPeriodHours: 24 },
   createdAt: '2026-06-01T00:00:00.000Z',
   status: 'preseason',
 };

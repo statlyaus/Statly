@@ -71,7 +71,7 @@ async function seedLeague() {
       allowAutoPick: true,
       draftType: 'SNAKE',
       pickOrder: 'MANUAL',
-      waiverRule: 'WEEKLY',
+      waiverRule: 'ROLLING',
       timeZone: 'Australia/Melbourne',
       locked: false,
       competitionRulesVersion: 1,

@@ -38,7 +38,7 @@ function renderPanel(overrides: Partial<React.ComponentProps<typeof LeagueOvervi
       draftStatusLabel="Draft blocked"
       waiverPriorityIndex={-1}
       waiverPriorityLabel="Not set"
-      waiverPolicyLabel="weekly"
+      waiverPolicyLabel="rolling"
       categoryLabels={['Goals', 'Tackles', 'Inside 50s']}
       waiverClaims={[]}
       waiversStatus="idle"

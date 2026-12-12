@@ -95,7 +95,7 @@ const league = {
     autoPickRulesJson: null,
     draftType: 'SNAKE',
     pickOrder: 'RANDOM',
-    waiverRule: 'WEEKLY',
+    waiverRule: 'ROLLING',
     faabBudget: null,
     startAt: new Date('2026-08-15T09:00:00.000Z'),
     timeZone: 'Australia/Melbourne',

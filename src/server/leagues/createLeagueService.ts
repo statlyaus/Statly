@@ -29,10 +29,7 @@ import {
 } from '@/types/leagues';
 import { REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
 import { startLeagueSeason } from '@/server/leagues/activeSeason';
-import {
-  getBloodsuckerLeagueSizeError,
-  getLeagueFormatWaiverError,
-} from '@/server/leagues/leagueFormat';
+import { getBloodsuckerLeagueSizeError } from '@/server/leagues/leagueFormat';
 import {
   BLOODSUCKER_UNAVAILABLE_MESSAGE,
   isBloodsuckerSelectable,
@@ -75,7 +72,6 @@ export class LeagueCreationError extends Error {
       | 'VALIDATION'
       | 'CONFLICT'
       | 'PROJECTION'
-      | 'BLOODSUCKER_REQUIRES_ROLLING'
       | 'BLOODSUCKER_UNAVAILABLE'
       | 'BLOODSUCKER_INSUFFICIENT_TEAMS'
   ) {
@@ -261,24 +257,7 @@ function normalizeAndValidateInput(input: CreateLeagueRequest): NormalizedCreate
   if (sizeError) {
     throw new LeagueCreationError(sizeError, 400, 'BLOODSUCKER_INSUFFICIENT_TEAMS');
   }
-  // BR-03: a Bloodsucker league defaults to rolling waivers and refuses weekly ones.
-  const waiverError = getLeagueFormatWaiverError({
-    leagueFormat: normalized.leagueFormat,
-    waiverRule: resolveWaiverRule(input),
-    faabBudget: null,
-  });
-  if (waiverError) {
-    throw new LeagueCreationError(waiverError.error, 400, waiverError.code);
-  }
   return normalized;
-}
-
-function resolveWaiverRule(input: CreateLeagueRequest): WaiverRule {
-  if (input.waiverRule === 'rolling') return WaiverRule.ROLLING;
-  if (input.waiverRule === undefined && input.leagueFormat === 'BLOODSUCKER') {
-    return WaiverRule.ROLLING;
-  }
-  return WaiverRule.WEEKLY;
 }
 
 function parseDraftStart(value: string | undefined): Date | null {
@@ -359,7 +338,8 @@ function buildSettingsData(
     allowAutoPick: true,
     draftType: input.draftType === 'linear' ? DraftType.LINEAR : DraftType.SNAKE,
     pickOrder: input.pickOrder === 'manual' ? PickOrder.MANUAL : PickOrder.RANDOM,
-    waiverRule: resolveWaiverRule(input),
+    // Every league starts on rolling priority waivers with no FAAB budget (BR-03 for Bloodsucker).
+    waiverRule: WaiverRule.ROLLING,
     startAt: draftStart,
     timeZone: normalized.timeZone,
     locked: false,
@@ -409,8 +389,6 @@ function buildLeagueResponse(input: {
     waiverWire: {
       waiverOrder: [],
       waiverPeriodHours: input.command.input.waiverWire?.waiverPeriodHours ?? 24,
-      waiverResetPolicy:
-        resolveWaiverRule(input.command.input) === WaiverRule.ROLLING ? 'rolling' : 'weekly',
     },
     createdAt: input.createdAt.toISOString(),
     status: 'preseason',
@@ -419,8 +397,7 @@ function buildLeagueResponse(input: {
     ...(input.draftStart ? { draftDate: input.draftStart.toISOString() } : {}),
     draftType: input.command.input.draftType ?? 'snake',
     pickOrder: input.command.input.pickOrder ?? 'random',
-    waiverRule:
-      resolveWaiverRule(input.command.input) === WaiverRule.ROLLING ? 'rolling' : 'weekly',
+    waiverRule: 'rolling',
     scoringMode: input.normalized.scoringMode,
     fixtureGenerationMode: input.normalized.fixtureGenerationMode,
     leagueFormat: input.normalized.leagueFormat,

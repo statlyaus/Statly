@@ -134,9 +134,7 @@ export function LeagueSettingsPanel({
               format,
               // A Bloodsucker league runs rolling waivers with no FAAB (BR-03).
               ...(format.leagueFormat === 'BLOODSUCKER'
-                ? {
-                    waiver: { ...current.waiver, waiverRule: 'rolling' as const, faabBudget: null },
-                  }
+                ? { waiver: { ...current.waiver, faabBudget: null } }
                 : {}),
             }))
           }

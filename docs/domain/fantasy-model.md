@@ -89,8 +89,9 @@ client omits optional values:
 - UTC timezone
 - automatic fixture generation
 - `H2H_EACH_CATEGORY` scoring
-- the `STANDARD` league format; a `BLOODSUCKER` league is independent of scoring mode, needs rolling
-  waivers with no FAAB (it defaults to rolling), and has its Bloodsucker member chosen later in
+- rolling priority waivers with no FAAB budget (the only waiver rule)
+- the `STANDARD` league format; a `BLOODSUCKER` league is independent of scoring mode, can never use
+  FAAB, and has its Bloodsucker member chosen later in
   settings or drawn in the draft lobby; a `NO_LOSERS` league is independent of scoring mode and has no setup rules of its own
   (see [league formats](../product/league-competition-rules.md#league-formats))
 - the real-data nine-category preset

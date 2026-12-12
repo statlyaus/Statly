@@ -108,8 +108,8 @@ The setup rules (implemented in #1278, owned by `src/server/leagues/leagueFormat
   [Bloodsucker screens](#bloodsucker-screens)). A league is created with the format only; the member
   is set once managers have joined. A settings change that sets a new Bloodsucker is audited with
   `method: CHOSEN`.
-- Waivers must be `ROLLING` with no FAAB budget. Create and settings refuse anything else with code
-  `BLOODSUCKER_REQUIRES_ROLLING`; a Bloodsucker league created without a waiver rule gets rolling.
+- Waivers are rolling priority with no FAAB budget. Every league is rolling, so settings refuse only a
+  FAAB budget, with code `BLOODSUCKER_REQUIRES_ROLLING`. Leagues are created with no budget.
 - The format and the Bloodsucker lock with the draft structure (see [Settings locks](#settings-locks)).
 - If the Bloodsucker leaves or is removed, the setting is cleared and the change audited. A
   Bloodsucker who is no longer active also counts as unset everywhere it is read.
@@ -389,7 +389,7 @@ setup rules (implemented in #1291, owned by `src/server/leagues/leagueFormat.ts`
 
 - No Losers works with either scoring mode and any category selection and directions. It has no
   settings of its own, no Bloodsucker (choosing it clears one), and no setup rules beyond a standard
-  league's: any waiver rule and FAAB, the standard team counts, and no extra readiness blockers.
+  league's: FAAB allowed, the standard team counts, and no extra readiness blockers.
 - The format locks with the draft structure (see [Settings locks](#settings-locks)). Because No Losers
   changes scoring, moving into or out of it also locks with scoring when the competition is published
   (409 `SCORING_SETTINGS_LOCKED`), even before the draft starts. Every change is audited as

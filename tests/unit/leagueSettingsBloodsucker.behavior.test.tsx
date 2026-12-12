@@ -45,7 +45,7 @@ const settingsPayload = {
       timeZone: 'Australia/Melbourne',
       autoPickRules: { enabled: true, strategy: 'queue-first' },
     },
-    waiver: { waiverRule: 'weekly', faabBudget: 100 },
+    waiver: { waiverRule: 'rolling', faabBudget: 100 },
   },
 };
 
@@ -59,7 +59,7 @@ describe('choosing Bloodsucker in league settings (BR-03)', () => {
     authenticatedFetchMock.mockResolvedValue({ ok: true, json: async () => settingsPayload });
   });
 
-  it('saves rolling waivers with no FAAB and locks the weekly and FAAB inputs', async () => {
+  it('saves rolling waivers with no FAAB and locks the FAAB input', async () => {
     render(
       <LeagueSettingsPanel
         league={{ id: 'league-1', name: 'Premier', code: 'CODE', maxTeams: 8 } as League}
@@ -76,9 +76,8 @@ describe('choosing Bloodsucker in league settings (BR-03)', () => {
     fireEvent.change(formatSelect, { target: { value: 'BLOODSUCKER' } });
     fireEvent.change(screen.getByLabelText(/^Bloodsucker/), { target: { value: 'member-2' } });
 
-    expect((screen.getByRole('option', { name: /weekly/i }) as HTMLOptionElement).disabled).toBe(
-      true
-    );
+    expect(screen.getByLabelText(/FAAB budget/)).toBeDisabled();
+    expect(screen.queryByLabelText(/Waiver rule/i)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Save league settings' }));
 
@@ -132,7 +131,7 @@ describe('choosing No Losers in league settings (No Losers BR-01, BR-03, BR-04)'
     authenticatedFetchMock.mockResolvedValue({ ok: true, json: async () => settingsPayload });
   });
 
-  it('explains the result rule and saves the format with the weekly waivers and FAAB kept', async () => {
+  it('explains the result rule and saves the format with the FAAB budget kept', async () => {
     render(
       <LeagueSettingsPanel
         league={{ id: 'league-1', name: 'Premier', code: 'CODE', maxTeams: 8 } as League}
@@ -153,9 +152,6 @@ describe('choosing No Losers in league settings (No Losers BR-01, BR-03, BR-04)'
       screen.getByText(/clangers, frees against and turnovers are zeroed too/)
     ).toBeInTheDocument();
     expect(screen.queryByLabelText(/^Bloodsucker/)).not.toBeInTheDocument();
-    expect((screen.getByRole('option', { name: /weekly/i }) as HTMLOptionElement).disabled).toBe(
-      false
-    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Save league settings' }));
 
@@ -167,7 +163,7 @@ describe('choosing No Losers in league settings (No Losers BR-01, BR-03, BR-04)'
     const putCall = authenticatedFetchMock.mock.calls.find(([, init]) => init?.method === 'PUT');
     const body = JSON.parse(putCall?.[1].body as string);
     expect(body.format).toMatchObject({ leagueFormat: 'NO_LOSERS' });
-    expect(body.waiver).toMatchObject({ waiverRule: 'weekly', faabBudget: 100 });
+    expect(body.waiver).toMatchObject({ waiverRule: 'rolling', faabBudget: 100 });
   });
 });
 

@@ -225,7 +225,7 @@ model LeagueSettings {
   autoPickRulesJson       Json?
   draftType               DraftType
   pickOrder               PickOrder                   @default(RANDOM)
-  waiverRule              WaiverRule                  @default(WEEKLY)
+  waiverRule              WaiverRule                  @default(ROLLING)
   /// FAAB budget per member; null means the league does not use FAAB.
   faabBudget              Int?
   startAt                 DateTime?
@@ -267,8 +267,8 @@ enum PickOrder {
   MANUAL
 }
 
+/// Non-FAAB waivers always use rolling priority; the old weekly rule (it reset nothing) went on 2026-12-12.
 enum WaiverRule {
-  WEEKLY
   ROLLING
 }
 

@@ -31,14 +31,15 @@ export const BLOODSUCKER_REQUIRES_ROLLING_MESSAGE =
 
 export const normalizeLeagueFormat = parseLeagueFormat;
 
-/** BR-03: Bloodsucker waivers are ROLLING, so "priority 1" is a real priority, not a FAAB tie-break. */
+/**
+ * BR-03: Bloodsucker waivers run in rolling priority with no FAAB, so "priority 1" is a real
+ * priority, not a FAAB tie-break. Every non-FAAB league is rolling, so only a budget can break it.
+ */
 export function getLeagueFormatWaiverError(input: {
   leagueFormat: LeagueFormat;
-  waiverRule: string;
   faabBudget: number | null;
 }): { code: 'BLOODSUCKER_REQUIRES_ROLLING'; error: string } | null {
-  if (input.leagueFormat !== 'BLOODSUCKER') return null;
-  if (input.waiverRule.toUpperCase() === 'ROLLING' && input.faabBudget === null) return null;
+  if (input.leagueFormat !== 'BLOODSUCKER' || input.faabBudget === null) return null;
   return { code: 'BLOODSUCKER_REQUIRES_ROLLING', error: BLOODSUCKER_REQUIRES_ROLLING_MESSAGE };
 }
 

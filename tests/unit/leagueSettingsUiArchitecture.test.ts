@@ -60,7 +60,7 @@ describe('league settings UI architecture', () => {
     expect(settingsSource).toContain('body: JSON.stringify(settings)');
   });
 
-  it('lets a commissioner set or clear the FAAB budget without losing the waiver rule', () => {
+  it('lets a commissioner set or clear the FAAB budget without losing other waiver fields', () => {
     const settingsSource = leagueSettingsSource();
 
     expect(settingsSource).toContain('FAAB budget');
@@ -69,8 +69,8 @@ describe('league settings UI architecture', () => {
     expect(settingsSource).toContain(
       "event.target.value === '' ? null : Number.parseInt(event.target.value, 10)"
     );
-    // Changing either waiver field keeps the other one.
-    expect(settingsSource.match(/waiver: \{\n\s+\.\.\.current\.waiver,/g)).toHaveLength(2);
+    // Changing the budget keeps the rest of the waiver settings (the rule is always rolling).
+    expect(settingsSource.match(/waiver: \{\n\s+\.\.\.current\.waiver,/g)).toHaveLength(1);
   });
 
   it('renders the canonical fantasy settings groups instead of the old fake trade form', () => {
