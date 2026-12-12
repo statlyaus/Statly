@@ -1783,7 +1783,7 @@ describe('DraftProvider initial hydration', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('pick-feedback')).toHaveTextContent(
-        'failed:That player was just drafted by someone else.'
+        'failed:That pick has already been made.'
       );
     });
     expect(screen.getByTestId('pick-recovery')).toHaveTextContent('choose-another');

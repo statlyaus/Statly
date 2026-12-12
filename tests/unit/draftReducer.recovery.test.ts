@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { reducer } from '@/contexts/draft/draftReducer';
+import { describePickFailure, reducer } from '@/contexts/draft/draftReducer';
 import { normalizeCommandPick, normalizeSnapshot } from '@/contexts/draft/draftNormalize';
 import type { DraftState } from '@/contexts/draft/draftTypes';
 
@@ -124,5 +124,73 @@ describe('draft reducer recovery', () => {
     });
 
     expect(next.connection.lastPersistedSyncAt).toBe(NOW);
+  });
+});
+
+describe('describePickFailure', () => {
+  const rejection = (status: number, message: string) =>
+    Object.assign(new Error(message), { status });
+
+  it('tells the manager the pick was made for them when their window closed', () => {
+    expect(
+      describePickFailure(rejection(409, 'Your pick window closed and the pick was made for you.'))
+    ).toEqual({
+      message: 'Your pick window closed and the pick was made for you.',
+      recovery: 'choose-another',
+    });
+  });
+
+  it('says the pick has already been made when the turn moved on or the slot was filled', () => {
+    for (const serverMessage of [
+      'That pick has already been made. The board has moved on.',
+      'Pick slot already filled',
+    ]) {
+      expect(describePickFailure(rejection(409, serverMessage))).toEqual({
+        message: 'That pick has already been made.',
+        recovery: 'choose-another',
+      });
+    }
+  });
+
+  it('says the board changed and was refreshed when draft state changed under the pick', () => {
+    for (const serverMessage of [
+      'Draft state changed. Refresh and try again.',
+      'Draft scheduling changed',
+    ]) {
+      expect(describePickFailure(rejection(409, serverMessage))).toEqual({
+        message: "The board changed. It's been refreshed.",
+        recovery: 'choose-another',
+      });
+    }
+  });
+
+  it("offers no retry when it is not the manager's turn", () => {
+    expect(describePickFailure(rejection(400, 'Not your turn to pick'))).toEqual({
+      message: "It's not your turn to pick.",
+      recovery: 'choose-another',
+    });
+  });
+
+  it('asks for another player when the player is already picked', () => {
+    expect(describePickFailure(rejection(400, 'Player already picked'))).toEqual({
+      message: 'That player has already been drafted. Choose another player.',
+      recovery: 'choose-another',
+    });
+  });
+
+  it('shows the server reason without a futile retry for any other 400', () => {
+    expect(describePickFailure(rejection(400, 'Roster is full'))).toEqual({
+      message: 'Roster is full',
+      recovery: 'choose-another',
+    });
+  });
+
+  it('no longer treats 423 as a turn rejection', () => {
+    expect(describePickFailure(rejection(423, 'Locked')).message).toBe('Locked');
+  });
+
+  it('asks for a refresh when the server gave no answer', () => {
+    expect(describePickFailure(rejection(503, 'Service unavailable')).recovery).toBe('refresh');
+    expect(describePickFailure(new Error('network')).recovery).toBe('refresh');
   });
 });

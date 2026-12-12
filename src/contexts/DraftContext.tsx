@@ -50,6 +50,7 @@ import {
 } from './draft/draftNormalize';
 import {
   describePickFailure,
+  isPickRejection,
   reconcileParticipantQueues,
   reconcileQueueWithPicks,
   reducer,
@@ -551,15 +552,17 @@ export function DraftProvider({
         source: 'persisted',
       });
 
+      // Silent: a failed read mid-draft is left to the next poll. The full-screen error is for the
+      // first load only.
       if (!draftStateDelta) {
-        await forceRefresh();
+        await refreshSnapshot(true);
       }
     } catch {
       // Socket delivery is still primary; persisted-pick polling is a silent catch-up path.
     }
   }, [
     draftId,
-    forceRefresh,
+    refreshSnapshot,
     state.connection.lastEventAt,
     state.connection.protocol,
     state.connection.status,
@@ -674,11 +677,20 @@ export function DraftProvider({
       });
       dispatch({ type: 'SET_SAVING', saving: true });
       invalidatePrivateStateHydration();
+      // The pick this choice is for. The server refuses it once the board has moved on, so a late
+      // retry or a second tab cannot spend the manager's next turn.
+      const expectedOverall = Number(
+        stateRef.current.draft?.currentPick ?? stateRef.current.liveState?.currentPick
+      );
       try {
         const res = await fetchApi(`drafts/${draftId}/picks`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ playerId }),
+          body: JSON.stringify(
+            Number.isInteger(expectedOverall) && expectedOverall > 0
+              ? { playerId, expectedOverall }
+              : { playerId }
+          ),
           signal: AbortSignal.timeout(PICK_COMMAND_TIMEOUT_MS),
         });
         const pick = normalizeCommandPick(res?.data?.pick ?? res?.pick, state.participants);
@@ -740,6 +752,8 @@ export function DraftProvider({
           failPick(message, recovery, player.name);
           // A timeout or lost response may hide a saved pick, so read the room back quietly.
           if (recovery === 'refresh') void refreshSnapshot(true);
+          // A refusal means the board is behind the server: resync it in the background.
+          if (isPickRejection(err)) void resyncFromDatabase().catch(() => undefined);
         }
       } finally {
         if (isMounted.current) dispatch({ type: 'SET_SAVING', saving: false });
@@ -751,6 +765,7 @@ export function DraftProvider({
       invalidatePrivateStateHydration,
       refreshSnapshot,
       rejoin,
+      resyncFromDatabase,
       state.availablePlayers,
       state.participants,
     ]

@@ -186,6 +186,11 @@ function renderRoom(initialSnapshot: typeof INITIAL_SNAPSHOT | null = INITIAL_SN
   );
 }
 
+const pickPosts = () =>
+  fetchApi.mock.calls.filter(
+    ([endpoint, init]) => endpoint === 'drafts/draft-1/picks' && init?.method === 'POST'
+  );
+
 const draftReads = () =>
   fetchApi.mock.calls.filter(([endpoint, init]) => endpoint === 'drafts/draft-1' && !init?.method);
 
@@ -334,7 +339,7 @@ describe('DraftProvider recovery', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pick player 1' }));
     await waitFor(() =>
       expect(screen.getByTestId('pick-feedback')).toHaveTextContent(
-        'failed:That player was just drafted by someone else.'
+        'failed:That pick has already been made.'
       )
     );
 
@@ -342,7 +347,7 @@ describe('DraftProvider recovery', () => {
       await new Promise((resolve) => setTimeout(resolve, 5300));
     });
     expect(screen.getByTestId('pick-feedback')).toHaveTextContent(
-      'failed:That player was just drafted by someone else.'
+      'failed:That pick has already been made.'
     );
   }, 10_000);
 
@@ -376,6 +381,83 @@ describe('DraftProvider recovery', () => {
       expect(screen.getByTestId('pick-feedback')).toHaveTextContent('none');
     });
   }, 10_000);
+
+  it('names the pick it is made for in the pick request', async () => {
+    fetchApi.mockImplementation(async (endpoint: string, init?: { method?: string }) => {
+      if (endpoint === 'drafts/draft-1/picks' && init?.method === 'POST') {
+        return { success: true, data: { currentPick: 2, isComplete: false, pick: PICK } };
+      }
+      if (endpoint === 'drafts/draft-1') return draftRead(2, 4);
+      return EMPTY_PRIVATE_READ;
+    });
+
+    renderRoom();
+    fireEvent.click(screen.getByRole('button', { name: 'Pick player 1' }));
+
+    await waitFor(() => expect(pickPosts().length).toBe(1));
+    expect(JSON.parse(pickPosts()[0][1].body)).toEqual({
+      playerId: 'player-1',
+      expectedOverall: 1,
+    });
+  });
+
+  it('resyncs the board silently after a pick is refused', async () => {
+    fetchApi.mockImplementation(async (endpoint: string, init?: { method?: string }) => {
+      if (endpoint === 'drafts/draft-1/picks' && init?.method === 'POST') {
+        throw Object.assign(new Error('That pick has already been made. The board has moved on.'), {
+          status: 409,
+        });
+      }
+      if (endpoint.startsWith('drafts/draft-1/picks?page=')) {
+        // The worker made pick 1 with another player while this click was in flight.
+        const autoPick = {
+          ...PICK,
+          auto: true,
+          player: { id: 'player-2', name: 'Second Player', position: 'DEF', club: 'Geelong' },
+        };
+        return { success: true, data: { picks: [autoPick], pagination: { hasMore: false } } };
+      }
+      if (endpoint === 'drafts/draft-1') return draftRead(2, 4);
+      return EMPTY_PRIVATE_READ;
+    });
+
+    renderRoom();
+    fireEvent.click(screen.getByRole('button', { name: 'Pick player 1' }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('pick-feedback')).toHaveTextContent(
+        'failed:That pick has already been made.'
+      )
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('pick-order')).toHaveTextContent('pick-1');
+      expect(screen.getByTestId('current-pick')).toHaveTextContent('2');
+    });
+    expect(screen.getByTestId('pick-recovery')).toHaveTextContent('choose-another');
+    expect(screen.getByTestId('draft-error')).toHaveTextContent('none');
+  });
+
+  it('keeps the room on screen when the background pick poll cannot read the draft', async () => {
+    vi.useFakeTimers();
+    fetchApi.mockImplementation(async (endpoint: string) => {
+      if (endpoint.startsWith('drafts/draft-1/picks?')) {
+        return { success: true, data: { picks: [PICK], pagination: { hasMore: false } } };
+      }
+      if (endpoint === 'drafts/draft-1') {
+        throw Object.assign(new Error('Service unavailable'), { status: 503 });
+      }
+      return EMPTY_PRIVATE_READ;
+    });
+
+    renderRoom();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+
+    expect(draftReads().length).toBeGreaterThan(0);
+    expect(screen.getByTestId('draft-error')).toHaveTextContent('none');
+    expect(screen.getByTestId('draft-name')).toHaveTextContent('Live Draft');
+  });
 
   it('reads the draft with the HTTP cache bypassed so the clock is not computed from a 304 body', async () => {
     fetchApi.mockImplementation(async (endpoint: string) => {

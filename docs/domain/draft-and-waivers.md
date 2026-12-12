@@ -50,6 +50,10 @@ renumbers the Bloodsucker back to 1 (`src/server/waivers/pinnedWaiverPriority.ts
 Stale, duplicate, or concurrent commands must be rejected or converge to the same committed result.
 Client success is never inferred from a local timer reaching zero or an optimistic row update.
 
+A pick names the pick number it was made for (`expectedOverall`). The server refuses it with a 409
+once the turn has moved on, so a late retry or a second tab cannot land the choice on the manager's
+next pick; the same player resent for a pick the member already made returns that pick unchanged.
+
 Every shared draft mutation also increments the draft-scoped event sequence and writes its sequenced
 outbox record in the same transaction. Sequence values are never inferred from timestamps, Redis
 ordering, or browser receipt order. Pre-v2 outbox rows with no sequence remain legacy history and are

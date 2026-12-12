@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -105,5 +106,78 @@ describe('handlePickCommand request body', () => {
 
     expect(response.status).toBe(400);
     expect(mocks.makePick).not.toHaveBeenCalled();
+  });
+});
+
+describe('handlePickCommand expected pick', () => {
+  beforeEach(() => {
+    mocks.makePick.mockReset();
+    mocks.getAuthenticatedUserId.mockResolvedValue('signed-in-user');
+  });
+
+  function bodyRequest(body: unknown) {
+    return new NextRequest('http://localhost/api/drafts/draft-1/pick', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  }
+
+  it('forwards the pick number the client meant', async () => {
+    mocks.makePick.mockResolvedValue({
+      data: { eventPick: { id: 'pick-1' }, idempotent: false },
+      currentPick: 8,
+      isComplete: false,
+    });
+
+    const response = await handlePickCommand(
+      bodyRequest({ playerId: 'player-1', expectedOverall: 7 }),
+      Promise.resolve({ id: 'draft-1' })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.makePick).toHaveBeenCalledWith(expect.objectContaining({ expectedOverall: 7 }));
+  });
+
+  it('refuses a pick number that is not a positive whole number', async () => {
+    const response = await handlePickCommand(
+      bodyRequest({ playerId: 'player-1', expectedOverall: 0 }),
+      Promise.resolve({ id: 'draft-1' })
+    );
+
+    expect(response.status).toBe(400);
+    expect(mocks.makePick).not.toHaveBeenCalled();
+  });
+
+  it('answers 409, not 500, when Serializable retries run out (P2034)', async () => {
+    mocks.makePick.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError(
+        'Transaction failed due to a write conflict or a deadlock. Please retry your transaction',
+        { code: 'P2034', clientVersion: 'test' }
+      )
+    );
+
+    const response = await handlePickCommand(
+      bodyRequest({ playerId: 'player-1', expectedOverall: 7 }),
+      Promise.resolve({ id: 'draft-1' })
+    );
+
+    expect(response.status).toBe(409);
+    expect(JSON.stringify(await response.json())).toContain(
+      'Draft state changed. Refresh and try again.'
+    );
+  });
+
+  it('answers 409 when the database reports a serialization failure (40001)', async () => {
+    mocks.makePick.mockRejectedValue(
+      new Error('Error occurred during query execution: code: "40001", could not serialize access')
+    );
+
+    const response = await handlePickCommand(
+      bodyRequest({ playerId: 'player-1' }),
+      Promise.resolve({ id: 'draft-1' })
+    );
+
+    expect(response.status).toBe(409);
   });
 });

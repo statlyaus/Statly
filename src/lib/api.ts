@@ -51,7 +51,7 @@ export async function fetchJson<T>(input: RequestInfo | URL, init?: FetchJsonIni
 
 import { readStoredDevelopmentAuthUserId } from '@/lib/devAuth';
 
-/** Callers such as the draft room choose recovery by status (409 taken, 423 not your turn). */
+/** The draft room picks its recovery by status and message (409 conflict, 400 refused). */
 function withHttpStatus(error: Error, status: number): Error & { status: number } {
   return Object.assign(error, { status });
 }

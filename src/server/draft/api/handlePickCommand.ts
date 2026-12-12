@@ -1,5 +1,6 @@
 import { after, type NextRequest } from 'next/server';
 
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 
 import { successResponse, errorResponse, commonErrors } from '@/lib/apiResponse';
@@ -16,6 +17,15 @@ export function splitDraftCommandError(message: string): [kind: string, detail: 
   const separator = message.indexOf(':');
   if (separator < 0) return ['internal', message];
   return [message.slice(0, separator), message.slice(separator + 1)];
+}
+
+/**
+ * Serializable retries ran out (Prisma P2034, PostgreSQL 40001). Checked before the "kind: detail"
+ * split, because Prisma's own message has colons in it and would split into a nonsense kind.
+ */
+export function isSerializationFailure(error: unknown): boolean {
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') return true;
+  return error instanceof Error && error.message.includes('40001');
 }
 
 /**
@@ -89,6 +99,8 @@ export async function handlePickCommand(
     const body = await request.json().catch(() => null);
     const schema = z.object({
       playerId: z.string().min(1),
+      // The pick number the client meant, so a retry cannot land the choice on a later turn.
+      expectedOverall: z.number().int().positive().optional(),
     });
     const parsed = schema.safeParse(body);
     if (!parsed.success) {
@@ -104,6 +116,7 @@ export async function handlePickCommand(
       draftId,
       actorUserId: userId,
       playerId: canonicalPlayerId,
+      expectedOverall: parsed.data.expectedOverall,
     });
 
     const eventPick = result.data.eventPick ?? null;
@@ -127,7 +140,9 @@ export async function handlePickCommand(
     });
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
-    const [kind, detail] = splitDraftCommandError(msg);
+    const [kind, detail] = isSerializationFailure(error)
+      ? ['conflict', 'Draft state changed. Refresh and try again.']
+      : splitDraftCommandError(msg);
 
     const logBase = {
       method: request.method,
