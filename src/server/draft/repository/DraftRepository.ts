@@ -506,13 +506,14 @@ export class DraftRepository {
     });
   }
 
-  async findQueuedPlayer(
+  /** The member's queued players still available, in queue order. */
+  async listQueuedPlayers(
     tx: TxClient,
     draftId: string,
     memberId: string,
     excludedPlayerIds: string[]
-  ) {
-    return tx.preDraftQueue.findFirst({
+  ): Promise<DraftPlayerSnapshot[]> {
+    const rows = await tx.preDraftQueue.findMany({
       where: {
         draftId,
         memberId,
@@ -523,10 +524,27 @@ export class DraftRepository {
       },
       orderBy: [{ rank: 'asc' }, { createdAt: 'asc' }],
       select: {
-        id: true,
-        playerId: true,
+        player: {
+          select: {
+            id: true,
+            name: true,
+            position: true,
+            club: true,
+            active: true,
+          },
+        },
       },
     });
+    return rows.map((row) => row.player);
+  }
+
+  async listPlayerPositions(tx: TxClient, playerIds: string[]): Promise<(string | null)[]> {
+    if (playerIds.length === 0) return [];
+    const players = await tx.player.findMany({
+      where: { id: { in: playerIds } },
+      select: { position: true },
+    });
+    return players.map((player) => player.position);
   }
 
   async createPick(
