@@ -597,8 +597,14 @@ export function reducer(state: DraftState, action: Action): DraftState {
         }
         next = candidate;
       }
+      const nextPickFeedback =
+        next.pickFeedback?.status === 'submitting' &&
+        next.picks.some((pick) => String(pick.player?.id) === String(next.pickFeedback?.playerId))
+          ? null
+          : next.pickFeedback;
       return {
         ...next,
+        pickFeedback: nextPickFeedback,
         connection: {
           ...next.connection,
           status: 'connected',
