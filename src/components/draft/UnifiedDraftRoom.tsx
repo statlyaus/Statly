@@ -84,16 +84,22 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
   const isOwner = draft.draft?.managerUserIds?.includes(userId) === true;
 
   // While the room may be showing an out-of-date board, the server may already have moved on: picks
-  // pause and the clock shows as syncing. Without the live socket, database reads every few seconds
-  // keep the board current, so a 1 s tick re-checks how recent the last one was.
+  // pause and the clock shows as syncing. Without the live socket, schedule a single timer for the
+  // exact staleness threshold instead of re-rendering the entire room every second.
   const socketConnected = draft.connection.status === 'connected';
+  const lastPersistedSyncAt = draft.connection.lastPersistedSyncAt;
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
     if (socketConnected) return;
-    setNowMs(Date.now());
-    const intervalId = window.setInterval(() => setNowMs(Date.now()), 1000);
-    return () => window.clearInterval(intervalId);
-  }, [socketConnected]);
+    const now = Date.now();
+    setNowMs(now);
+    if (lastPersistedSyncAt === undefined) return;
+    const staleAt = lastPersistedSyncAt + 2 * PERSISTED_PICK_BACKFILL_INTERVAL_MS + 1;
+    const delayMs = staleAt - now;
+    if (delayMs <= 0) return;
+    const timeoutId = window.setTimeout(() => setNowMs(Date.now()), delayMs);
+    return () => window.clearTimeout(timeoutId);
+  }, [socketConnected, lastPersistedSyncAt]);
   const isBoardStale = isDraftBoardStale(
     draft.connection,
     nowMs,

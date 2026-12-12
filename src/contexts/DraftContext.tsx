@@ -135,7 +135,28 @@ export function DraftProvider({
     };
   }, [initialSnapshot]);
 
+  const hydratedPlayersKeyRef = useRef<string | null>(null);
+  const availablePlayersRef = useRef(initial.availablePlayers);
+  const draftLoadedRef = useRef<boolean>(Boolean(initial.draft));
+  const v2PickConfirmTimeoutRef = useRef<number | null>(null);
+
   const [state, dispatch] = useReducer(reducer, initial);
+  availablePlayersRef.current = state.availablePlayers;
+  draftLoadedRef.current = Boolean(state.draft);
+
+  useEffect(() => {
+    hydratedPlayersKeyRef.current = null;
+    if (v2PickConfirmTimeoutRef.current !== null) {
+      window.clearTimeout(v2PickConfirmTimeoutRef.current);
+      v2PickConfirmTimeoutRef.current = null;
+    }
+    return () => {
+      if (v2PickConfirmTimeoutRef.current !== null) {
+        window.clearTimeout(v2PickConfirmTimeoutRef.current);
+        v2PickConfirmTimeoutRef.current = null;
+      }
+    };
+  }, [draftId]);
 
   const memberId = useMemo(() => {
     const me = state.participants.find(
@@ -204,7 +225,9 @@ export function DraftProvider({
 
   const hydrateAvailablePlayers = useCallback(
     async (statSeason?: number | null, force = false) => {
+      const hydrationKey = `${draftId}:${statSeason ?? 'latest'}`;
       if (availablePlayersHydratingRef.current && !force) return;
+      if (!force && hydratedPlayersKeyRef.current === hydrationKey) return;
 
       availablePlayersHydratingRef.current = true;
 
@@ -219,6 +242,7 @@ export function DraftProvider({
         });
 
         if (!isMounted.current) return;
+        hydratedPlayersKeyRef.current = hydrationKey;
         dispatch({ type: 'SET_AVAILABLE_PLAYERS', ...hydration });
       } catch {
         // Keep the draft usable even if the player pool hydrate fails.
@@ -373,8 +397,10 @@ export function DraftProvider({
   }, [draftId, state.draft, state.participants, state.picks.length]);
 
   useEffect(() => {
+    const hydrationKey = `${draftId}:${state.statSeason ?? 'latest'}`;
     if (
       !state.draft ||
+      hydratedPlayersKeyRef.current === hydrationKey ||
       !shouldStartAvailablePlayerHydration(
         state.availablePlayers,
         availablePlayersHydratingRef.current
@@ -383,7 +409,7 @@ export function DraftProvider({
       return;
     }
     void hydrateAvailablePlayers(state.statSeason);
-  }, [state.draft, state.availablePlayers, state.statSeason, hydrateAvailablePlayers]);
+  }, [draftId, state.draft, state.availablePlayers, state.statSeason, hydrateAvailablePlayers]);
 
   useEffect(() => {
     if (!shouldHydratePersistedPicks(state.draft, state.picks)) return;
@@ -405,17 +431,20 @@ export function DraftProvider({
   // the private queue and watchlist reloads, and leaves a failure to the next poll.
   const refreshSnapshot = useCallback(
     async (silent: boolean) => {
-      if (!silent) dispatch({ type: 'SET_LOADING', loading: true });
+      const showInitialLoader = !silent && !draftLoadedRef.current;
+      if (showInitialLoader) dispatch({ type: 'SET_LOADING', loading: true });
       try {
         const res = await fetchApi(`drafts/${draftId}`);
         const snap = normalizeSnapshot(res?.data ?? res);
         if (!isMounted.current) return;
         dispatch({ type: 'SET_SNAPSHOT', snapshot: snap });
+        const hydrationKey = `${draftId}:${state.statSeason ?? 'latest'}`;
         if (
           !silent &&
           snap.draft &&
+          hydratedPlayersKeyRef.current !== hydrationKey &&
           shouldStartAvailablePlayerHydration(
-            snap.availablePlayers,
+            availablePlayersRef.current,
             availablePlayersHydratingRef.current
           )
         ) {
@@ -431,7 +460,8 @@ export function DraftProvider({
           error: err?.message ?? 'Failed to refresh draft state',
         });
       } finally {
-        if (isMounted.current && !silent) dispatch({ type: 'SET_LOADING', loading: false });
+        if (isMounted.current && showInitialLoader)
+          dispatch({ type: 'SET_LOADING', loading: false });
       }
     },
     [draftId, hydrateAvailablePlayers, hydratePrivateDraftState, memberId, state.statSeason]
@@ -626,23 +656,39 @@ export function DraftProvider({
         });
         const pick = normalizeCommandPick(res?.data?.pick ?? res?.pick, state.participants);
         if (pick) {
-          const commandData = res?.data ?? res ?? {};
-          const delta: DraftDelta = {
-            type: 'PICK_MADE',
-            payload: {
-              pick,
-              currentPick: commandData.currentPick,
-              isComplete: commandData.isComplete,
-              status: commandData.status,
-              round: commandData.round,
-              direction: commandData.direction,
-              pickStartedAt: commandData.pickStartedAt,
-              pickDeadlineAt: commandData.pickDeadlineAt,
-            },
-            ts: Date.now(),
-          };
-          dispatch({ type: 'APPLY_DELTAS', deltas: [delta] });
-          dispatch({ type: 'SET_PICK_FEEDBACK', feedback: null });
+          const isV2Connected =
+            state.connection.protocol === 2 && state.connection.status === 'connected';
+          if (isV2Connected) {
+            // Keep pickFeedback in 'submitting' until the authoritative v2 PICK_MADE commit lands
+            // (cleared in APPLY_V2_COMMIT), with a safety fallback if the socket drops mid-flight.
+            if (v2PickConfirmTimeoutRef.current !== null) {
+              window.clearTimeout(v2PickConfirmTimeoutRef.current);
+            }
+            v2PickConfirmTimeoutRef.current = window.setTimeout(() => {
+              v2PickConfirmTimeoutRef.current = null;
+              if (isMounted.current) {
+                dispatch({ type: 'SET_PICK_FEEDBACK', feedback: null });
+              }
+            }, 5000);
+          } else {
+            const commandData = res?.data ?? res ?? {};
+            const delta: DraftDelta = {
+              type: 'PICK_MADE',
+              payload: {
+                pick,
+                currentPick: commandData.currentPick,
+                isComplete: commandData.isComplete,
+                status: commandData.status,
+                round: commandData.round,
+                direction: commandData.direction,
+                pickStartedAt: commandData.pickStartedAt,
+                pickDeadlineAt: commandData.pickDeadlineAt,
+              },
+              ts: Date.now(),
+            };
+            dispatch({ type: 'APPLY_DELTAS', deltas: [delta] });
+            dispatch({ type: 'SET_PICK_FEEDBACK', feedback: null });
+          }
         } else if (isMounted.current) {
           failPick(
             'The pick was sent but the room did not receive confirmation. Refresh the room.',
@@ -659,7 +705,14 @@ export function DraftProvider({
         if (isMounted.current) dispatch({ type: 'SET_SAVING', saving: false });
       }
     },
-    [draftId, invalidatePrivateStateHydration, state.availablePlayers, state.participants]
+    [
+      draftId,
+      invalidatePrivateStateHydration,
+      state.availablePlayers,
+      state.connection.protocol,
+      state.connection.status,
+      state.participants,
+    ]
   );
 
   const updateQueue = useCallback(
@@ -734,18 +787,12 @@ export function DraftProvider({
       const normalizedPlayerId = String(playerId);
       const player = state.availablePlayers.find((entry) => String(entry.id) === String(playerId));
       if (!player) {
-        dispatch({
-          type: 'SET_ERROR',
-          error: 'Player is not available to add to watchlist',
-        });
+        console.warn('Player is not available to add to watchlist', { playerId });
         return;
       }
 
       if (!memberId) {
-        dispatch({
-          type: 'SET_ERROR',
-          error: 'Unable to identify your draft membership',
-        });
+        console.warn('Unable to identify draft membership for watchlist update');
         return;
       }
 
@@ -800,12 +847,8 @@ export function DraftProvider({
           await hydratePrivateDraftState(memberId);
         }
       } catch (err: any) {
-        if (isMounted.current) {
-          dispatch({
-            type: 'SET_ERROR',
-            error: err?.message ?? 'Failed to add player to watchlist',
-          });
-        }
+        // Never dispatch fatal SET_ERROR for a watchlist failure (that would unmount the live draft room).
+        console.warn('Failed to add player to watchlist', err);
         dispatch({ type: 'REMOVE_WATCHLIST_ITEM', playerId: normalizedPlayerId });
       } finally {
         if (isMounted.current) {
@@ -832,10 +875,7 @@ export function DraftProvider({
     async (playerId: string) => {
       const normalizedPlayerId = String(playerId);
       if (!memberId) {
-        dispatch({
-          type: 'SET_ERROR',
-          error: 'Unable to identify your draft membership',
-        });
+        console.warn('Unable to identify draft membership for watchlist removal');
         return;
       }
 
@@ -856,12 +896,8 @@ export function DraftProvider({
           method: 'DELETE',
         });
       } catch (err: any) {
-        if (isMounted.current) {
-          dispatch({
-            type: 'SET_ERROR',
-            error: err?.message ?? 'Failed to remove player from watchlist',
-          });
-        }
+        // Never dispatch fatal SET_ERROR for a watchlist failure (that would unmount the live draft room).
+        console.warn('Failed to remove player from watchlist', err);
         dispatch({ type: 'MERGE_WATCHLIST_ITEM', item: existingItem });
       } finally {
         if (isMounted.current) {
@@ -933,7 +969,9 @@ export function DraftProvider({
     return !!(live && onClock);
   }, [state.draft, state.liveState, state.participants.length, me?.id, yourSlot]);
 
-  const canMakePick = Boolean(state.liveState?.isYourTurn) || (isYourTurn && !state.isSaving);
+  const isPickSubmitting = state.pickFeedback?.status === 'submitting';
+  const canMakePick =
+    !state.isSaving && !isPickSubmitting && (Boolean(state.liveState?.isYourTurn) || isYourTurn);
 
   const dismissPickFeedback = useCallback(() => {
     dispatch({ type: 'SET_PICK_FEEDBACK', feedback: null });
