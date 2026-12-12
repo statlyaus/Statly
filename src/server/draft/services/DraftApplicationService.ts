@@ -256,6 +256,118 @@ function buildClockTransitionEvents(input: {
   }));
 }
 
+// Writes the pick, clears it from every queue and moves the clock on, fenced on the scheduling version
+// and pick number. A unique violation becomes PickSlotTakenError so transactPick can replay or refuse it.
+async function commitPickInTx(
+  tx: TxClient,
+  draft: DraftAggregate,
+  turn: { round: number; slot: number },
+  input: { memberId: string; playerId: string; auto: boolean; wasQueued?: boolean }
+): Promise<PickResult> {
+  const { memberId, playerId, auto } = input;
+  const queued = input.wasQueued === undefined ? {} : { wasQueued: input.wasQueued };
+  try {
+    const pick = await draftRepository.createPick(tx, {
+      draftId: draft.id,
+      overall: draft.currentPick,
+      round: turn.round,
+      slot: turn.slot,
+      memberId,
+      playerId,
+      auto,
+    });
+
+    await draftRepository.removePlayerFromAllDraftQueues(tx, draft.id, playerId);
+
+    const nextState = buildNextDraftState(draft);
+    const transitionedAt = new Date();
+    const nextSchedulingVersion = draft.schedulingVersion + 1;
+    const nextPickStartedAt = nextState.isComplete ? null : transitionedAt;
+    const pickDeadlineAt = nextPickStartedAt
+      ? buildPickDeadline(nextPickStartedAt, draft.settings.pickSeconds)
+      : null;
+    const clockDurationSeconds = nextState.isComplete
+      ? (draft.clockDurationSeconds ?? draft.settings.pickSeconds)
+      : draft.settings.pickSeconds;
+
+    const eventPick = draftRepository.toEventPick(pick, draft.currentPick, turn.round, turn.slot);
+    const eventPayload = {
+      ...eventPick,
+      currentPick: nextState.nextPick,
+      status: nextState.isComplete ? DraftStatus.COMPLETED : draft.status,
+      nextRound: nextState.nextRound,
+      nextDirection: nextState.nextDirection,
+      pickStartedAt: nextState.isComplete ? null : nextPickStartedAt?.toISOString(),
+      pickDeadlineAt: pickDeadlineAt?.toISOString() ?? null,
+      schedulingVersion: nextSchedulingVersion,
+      durationSeconds: clockDurationSeconds,
+      serverNow: transitionedAt.toISOString(),
+      isComplete: nextState.isComplete,
+    };
+    const pickEvent = auto ? 'draft:auto-pick' : 'draft:pick-made';
+    const events = nextState.isComplete
+      ? buildCommandEvents(pickEvent, 'draft:completed')
+      : buildCommandEvents(pickEvent);
+    const transition = await draftRepository.transitionDraftClock(tx, {
+      draftId: draft.id,
+      leagueId: draft.leagueId,
+      currentSchedulingVersion: draft.schedulingVersion,
+      expectedStatus: DraftStatus.LIVE,
+      expectedCurrentPick: draft.currentPick,
+      status: nextState.isComplete ? DraftStatus.COMPLETED : DraftStatus.LIVE,
+      currentPick: nextState.nextPick,
+      ...(!nextState.isComplete
+        ? { round: nextState.nextRound, direction: nextState.nextDirection }
+        : {}),
+      ...(nextState.isComplete ? { completedAt: transitionedAt } : {}),
+      pickStartedAt: nextPickStartedAt,
+      pickDeadlineAt,
+      pausedRemainingSeconds: null,
+      clockDurationSeconds,
+      events: buildClockTransitionEvents({ events, payload: eventPayload }),
+    });
+    if (transition.count !== 1) {
+      throw new Error('conflict:Draft scheduling changed');
+    }
+
+    return {
+      draftId: draft.id,
+      leagueId: draft.leagueId,
+      isComplete: nextState.isComplete,
+      currentPick: nextState.nextPick,
+      events,
+      publishState: true,
+      outboxEventIds: transition.events.map((event) => event.id),
+      data: {
+        pick: { player: { id: pick.player.id, name: pick.player.name } },
+        ...queued,
+        eventPick,
+        schedulingVersion: nextSchedulingVersion,
+        pickDeadlineAt: pickDeadlineAt?.toISOString() ?? null,
+      },
+    };
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    throw new PickSlotTakenError(draft.currentPick, playerId, (existing) => ({
+      draftId: draft.id,
+      leagueId: draft.leagueId,
+      isComplete: draft.currentPick + 1 > draft.totalPicks,
+      currentPick: Math.min(draft.currentPick + 1, draft.totalPicks + 1),
+      events: buildCommandEvents(),
+      publishState: false,
+      outboxEventIds: [],
+      data: {
+        pick: { player: { id: existing.player.id, name: existing.player.name } },
+        ...queued,
+        eventPick: draftRepository.toEventPick(existing, draft.currentPick, turn.round, turn.slot),
+        idempotent: true,
+        schedulingVersion: draft.schedulingVersion,
+        pickDeadlineAt: draft.pickDeadlineAt?.toISOString() ?? null,
+      },
+    }));
+  }
+}
+
 export class DraftApplicationService {
   constructor(private readonly rosterProjectionService = new RosterProjectionService()) {}
 
@@ -535,130 +647,11 @@ export class DraftApplicationService {
         throw new Error('bad_request:Roster is full');
       }
 
-      try {
-        const pick = await draftRepository.createPick(tx, {
-          draftId,
-          overall: draft.currentPick,
-          round: turn.round,
-          slot: turn.slot,
-          memberId: actingParticipant.memberId,
-          playerId,
-          auto: false,
-        });
-
-        await draftRepository.removePlayerFromAllDraftQueues(tx, draftId, playerId);
-
-        const nextState = buildNextDraftState(draft);
-        const transitionedAt = new Date();
-        const nextSchedulingVersion = draft.schedulingVersion + 1;
-        const nextPickStartedAt = nextState.isComplete ? null : transitionedAt;
-        const pickDeadlineAt = nextPickStartedAt
-          ? buildPickDeadline(nextPickStartedAt, draft.settings.pickSeconds)
-          : null;
-        const clockDurationSeconds = nextState.isComplete
-          ? (draft.clockDurationSeconds ?? draft.settings.pickSeconds)
-          : draft.settings.pickSeconds;
-
-        const eventPick = draftRepository.toEventPick(
-          pick,
-          draft.currentPick,
-          turn.round,
-          turn.slot
-        );
-        const eventPayload = {
-          ...eventPick,
-          currentPick: nextState.nextPick,
-          status: nextState.isComplete ? DraftStatus.COMPLETED : draft.status,
-          nextRound: nextState.nextRound,
-          nextDirection: nextState.nextDirection,
-          pickStartedAt: nextState.isComplete ? null : nextPickStartedAt?.toISOString(),
-          pickDeadlineAt: pickDeadlineAt?.toISOString() ?? null,
-          schedulingVersion: nextSchedulingVersion,
-          durationSeconds: clockDurationSeconds,
-          serverNow: transitionedAt.toISOString(),
-          isComplete: nextState.isComplete,
-        };
-        const events = nextState.isComplete
-          ? buildCommandEvents('draft:pick-made', 'draft:completed')
-          : buildCommandEvents('draft:pick-made');
-        const transition = await draftRepository.transitionDraftClock(tx, {
-          draftId,
-          leagueId: draft.leagueId,
-          currentSchedulingVersion: draft.schedulingVersion,
-          expectedStatus: DraftStatus.LIVE,
-          expectedCurrentPick: draft.currentPick,
-          status: nextState.isComplete ? DraftStatus.COMPLETED : DraftStatus.LIVE,
-          currentPick: nextState.nextPick,
-          ...(!nextState.isComplete
-            ? { round: nextState.nextRound, direction: nextState.nextDirection }
-            : {}),
-          ...(nextState.isComplete ? { completedAt: transitionedAt } : {}),
-          pickStartedAt: nextPickStartedAt,
-          pickDeadlineAt,
-          pausedRemainingSeconds: null,
-          clockDurationSeconds,
-          events: buildClockTransitionEvents({ events, payload: eventPayload }),
-        });
-        if (transition.count !== 1) {
-          throw new Error('conflict:Draft scheduling changed');
-        }
-        const outboxEventIds = transition.events.map((event) => event.id);
-
-        return {
-          draftId,
-          leagueId: draft.leagueId,
-          isComplete: nextState.isComplete,
-          currentPick: nextState.nextPick,
-          events,
-          publishState: true,
-          outboxEventIds,
-          data: {
-            pick: {
-              player: {
-                id: pick.player.id,
-                name: pick.player.name,
-              },
-            },
-            eventPick,
-            schedulingVersion: nextSchedulingVersion,
-            pickDeadlineAt: pickDeadlineAt?.toISOString() ?? null,
-          },
-        };
-      } catch (error) {
-        if (isUniqueViolation(error)) {
-          throw new PickSlotTakenError(draft.currentPick, playerId, (existing) => {
-            const eventPick = draftRepository.toEventPick(
-              existing,
-              draft.currentPick,
-              turn.round,
-              turn.slot
-            );
-            return {
-              draftId,
-              leagueId: draft.leagueId,
-              isComplete: draft.currentPick + 1 > draft.totalPicks,
-              currentPick: Math.min(draft.currentPick + 1, draft.totalPicks + 1),
-              events: buildCommandEvents(),
-              publishState: false,
-              outboxEventIds: [],
-              data: {
-                pick: {
-                  player: {
-                    id: existing.player.id,
-                    name: existing.player.name,
-                  },
-                },
-                eventPick,
-                idempotent: true,
-                schedulingVersion: draft.schedulingVersion,
-                pickDeadlineAt: draft.pickDeadlineAt?.toISOString() ?? null,
-              },
-            };
-          });
-        }
-
-        throw error;
-      }
+      return commitPickInTx(tx, draft, turn, {
+        memberId: actingParticipant.memberId,
+        playerId,
+        auto: false,
+      });
     });
 
     if (result.isComplete) {
@@ -743,125 +736,12 @@ export class DraftApplicationService {
         throw new Error('bad_request:No available players to auto-pick');
       }
 
-      try {
-        const pick = await draftRepository.createPick(tx, {
-          draftId,
-          overall: draft.currentPick,
-          round: turn.round,
-          slot: turn.slot,
-          memberId: turn.participant.memberId,
-          playerId: selectedPlayer.id,
-          auto: true,
-        });
-
-        await draftRepository.removePlayerFromAllDraftQueues(tx, draftId, selectedPlayer.id);
-
-        const nextState = buildNextDraftState(draft);
-        const transitionedAt = new Date();
-        const nextSchedulingVersion = draft.schedulingVersion + 1;
-        const nextPickStartedAt = nextState.isComplete ? null : transitionedAt;
-        const pickDeadlineAt = nextPickStartedAt
-          ? buildPickDeadline(nextPickStartedAt, draft.settings.pickSeconds)
-          : null;
-        const clockDurationSeconds = nextState.isComplete
-          ? (draft.clockDurationSeconds ?? draft.settings.pickSeconds)
-          : draft.settings.pickSeconds;
-
-        const eventPick = draftRepository.toEventPick(
-          pick,
-          draft.currentPick,
-          turn.round,
-          turn.slot
-        );
-        const eventPayload = {
-          ...eventPick,
-          currentPick: nextState.nextPick,
-          status: nextState.isComplete ? DraftStatus.COMPLETED : draft.status,
-          nextRound: nextState.nextRound,
-          nextDirection: nextState.nextDirection,
-          pickStartedAt: nextState.isComplete ? null : nextPickStartedAt?.toISOString(),
-          pickDeadlineAt: pickDeadlineAt?.toISOString() ?? null,
-          schedulingVersion: nextSchedulingVersion,
-          durationSeconds: clockDurationSeconds,
-          serverNow: transitionedAt.toISOString(),
-          isComplete: nextState.isComplete,
-        };
-        const events = nextState.isComplete
-          ? buildCommandEvents('draft:auto-pick', 'draft:completed')
-          : buildCommandEvents('draft:auto-pick');
-        const transition = await draftRepository.transitionDraftClock(tx, {
-          draftId,
-          leagueId: draft.leagueId,
-          currentSchedulingVersion: draft.schedulingVersion,
-          expectedStatus: DraftStatus.LIVE,
-          expectedCurrentPick: draft.currentPick,
-          status: nextState.isComplete ? DraftStatus.COMPLETED : DraftStatus.LIVE,
-          currentPick: nextState.nextPick,
-          ...(!nextState.isComplete
-            ? { round: nextState.nextRound, direction: nextState.nextDirection }
-            : {}),
-          ...(nextState.isComplete ? { completedAt: transitionedAt } : {}),
-          pickStartedAt: nextPickStartedAt,
-          pickDeadlineAt,
-          pausedRemainingSeconds: null,
-          clockDurationSeconds,
-          events: buildClockTransitionEvents({ events, payload: eventPayload }),
-        });
-        if (transition.count !== 1) {
-          throw new Error('conflict:Draft scheduling changed');
-        }
-        const outboxEventIds = transition.events.map((event) => event.id);
-
-        return {
-          draftId,
-          leagueId: draft.leagueId,
-          isComplete: nextState.isComplete,
-          currentPick: nextState.nextPick,
-          events,
-          publishState: true,
-          outboxEventIds,
-          data: {
-            pick: {
-              player: {
-                id: pick.player.id,
-                name: pick.player.name,
-              },
-            },
-            wasQueued,
-            eventPick,
-            schedulingVersion: nextSchedulingVersion,
-            pickDeadlineAt: pickDeadlineAt?.toISOString() ?? null,
-          },
-        };
-      } catch (error) {
-        if (isUniqueViolation(error)) {
-          throw new PickSlotTakenError(draft.currentPick, selectedPlayer.id, (existing) => {
-            return {
-              draftId,
-              leagueId: draft.leagueId,
-              isComplete: draft.currentPick + 1 > draft.totalPicks,
-              currentPick: Math.min(draft.currentPick + 1, draft.totalPicks + 1),
-              events: buildCommandEvents(),
-              publishState: false,
-              outboxEventIds: [],
-              data: {
-                pick: {
-                  player: {
-                    id: existing.player.id,
-                    name: existing.player.name,
-                  },
-                },
-                wasQueued,
-                idempotent: true,
-                schedulingVersion: draft.schedulingVersion,
-                pickDeadlineAt: draft.pickDeadlineAt?.toISOString() ?? null,
-              },
-            };
-          });
-        }
-
-        throw error;
-      }
+      return commitPickInTx(tx, draft, turn, {
+        memberId: turn.participant.memberId,
+        playerId: selectedPlayer.id,
+        auto: true,
+        wasQueued,
+      });
     });
 
     if (result.isComplete) {

@@ -19,10 +19,11 @@ function envelope(eventType: string): SocialRealtimeEnvelope {
   };
 }
 
-function client() {
+function client(acceptedAt: Date | null = null) {
   const findUnique = vi.fn().mockResolvedValue({
     memberOne: { userId: 'user-a' },
     memberTwo: { userId: 'user-b' },
+    currentOffer: { acceptedAt },
   });
   return {
     findUnique,
@@ -53,6 +54,17 @@ describe('privateTradeAudience', () => {
     const { db, findUnique } = client();
     await expect(privateTradeAudience(db, envelope(eventType))).resolves.toBeNull();
     expect(findUnique).not.toHaveBeenCalled();
+  });
+
+  it('limits the invalidation of an offer that was never accepted to the two teams', async () => {
+    await expect(privateTradeAudience(client().db, envelope('trade:invalidated'))).resolves.toEqual(
+      new Set(['user-a', 'user-b'])
+    );
+  });
+
+  it('leaves league-wide the invalidation of a trade accepted into review', async () => {
+    const { db } = client(new Date('2026-07-19T09:00:00.000Z'));
+    await expect(privateTradeAudience(db, envelope('trade:invalidated'))).resolves.toBeNull();
   });
 
   it('delivers to nobody when the thread no longer exists', async () => {

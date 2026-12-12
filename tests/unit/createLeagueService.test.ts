@@ -322,7 +322,7 @@ function buildInput(overrides: Partial<CreateLeagueRequest> = {}): CreateLeagueR
     timeZone: 'Australia/Sydney',
     draftType: 'snake',
     pickOrder: 'random',
-    waiverRule: 'weekly',
+    waiverRule: 'rolling',
     ...overrides,
   };
 }

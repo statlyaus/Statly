@@ -172,7 +172,7 @@ describe('NewLeaguePage draft schedule', () => {
     expect(screen.getByRole('option', { name: 'No Losers' })).toBeInTheDocument();
   });
 
-  it('creates a Bloodsucker league with rolling waivers and no weekly option (BR-03)', async () => {
+  it('creates a Bloodsucker league with no waiver rule to choose (BR-03)', async () => {
     vi.stubEnv('NEXT_PUBLIC_STATLY_ENABLE_BLOODSUCKER', 'true');
     render(<NewLeaguePage />);
 
@@ -183,7 +183,7 @@ describe('NewLeaguePage draft schedule', () => {
       target: { value: 'BLOODSUCKER' },
     });
 
-    expect(screen.getByRole('option', { name: /weekly/i })).toBeDisabled();
+    expect(screen.queryByLabelText(/Waiver rule/)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Create league' }));
     await waitFor(() => expect(mocks.fetchApi).toHaveBeenCalledTimes(1));
@@ -191,11 +191,11 @@ describe('NewLeaguePage draft schedule', () => {
     const [, request] = mocks.fetchApi.mock.calls[0] as [string, { body: string }];
     expect(JSON.parse(request.body)).toMatchObject({
       leagueFormat: 'BLOODSUCKER',
-      waiverRule: 'rolling',
     });
+    expect(JSON.parse(request.body)).not.toHaveProperty('waiverRule');
   });
 
-  it('explains No Losers and creates it with the standard weekly waivers (No Losers BR-04)', async () => {
+  it('explains No Losers and creates it with the standard rolling waivers (No Losers BR-04)', async () => {
     render(<NewLeaguePage />);
 
     fireEvent.change(screen.getByLabelText(/League name/), {
@@ -206,7 +206,6 @@ describe('NewLeaguePage draft schedule', () => {
     });
 
     expect(screen.getByText(/a draw or a loss by 1 to 5 points counts half/)).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: /weekly/i })).not.toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Create league' }));
     await waitFor(() => expect(mocks.fetchApi).toHaveBeenCalledTimes(1));
@@ -214,7 +213,6 @@ describe('NewLeaguePage draft schedule', () => {
     const [, request] = mocks.fetchApi.mock.calls[0] as [string, { body: string }];
     expect(JSON.parse(request.body)).toMatchObject({
       leagueFormat: 'NO_LOSERS',
-      waiverRule: 'weekly',
     });
   });
 

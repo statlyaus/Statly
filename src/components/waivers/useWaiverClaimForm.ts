@@ -6,26 +6,22 @@ import {
   normalizeCategories,
   readPlayerTeam,
   type PlayerOption,
+  type WaiverBudgetState,
+  type WaiverClaimActions,
   type WaiverClaimSubmitResult,
   type WaiverFAABSystemProps,
+  type WaiverPlayerPool,
   type WaiverSortKey,
 } from './waiverHelpers';
 
-type UseWaiverClaimFormOptions = Required<
-  Pick<
-    WaiverFAABSystemProps,
-    'userClaims' | 'availablePlayers' | 'rosterDropOptions' | 'selectedCategories' | 'minimumBid'
-  >
-> &
-  Pick<
-    WaiverFAABSystemProps,
-    | 'onSubmitClaim'
-    | 'currentBalance'
-    | 'totalBudget'
-    | 'balanceStatus'
-    | 'initialPlayerId'
-    | 'onSearchPlayers'
-  >;
+type UseWaiverClaimFormOptions = Required<Pick<WaiverFAABSystemProps, 'userClaims'>> &
+  Required<
+    Pick<WaiverPlayerPool, 'availablePlayers' | 'rosterDropOptions' | 'selectedCategories'>
+  > &
+  Required<Pick<WaiverBudgetState, 'minimumBid'>> &
+  Pick<WaiverBudgetState, 'currentBalance' | 'totalBudget' | 'balanceStatus'> &
+  Pick<WaiverPlayerPool, 'initialPlayerId' | 'onSearchPlayers'> &
+  Pick<WaiverClaimActions, 'onSubmitClaim'>;
 
 /**
  * Waiver wire state: search, position filter and sort over the pool, the FAAB balance shown and

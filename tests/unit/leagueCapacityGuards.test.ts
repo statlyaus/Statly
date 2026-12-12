@@ -213,7 +213,7 @@ function buildSettings(overrides: { id: string; maxTeams: number }) {
     autoPickRulesJson: null,
     draftType: 'SNAKE',
     pickOrder: 'RANDOM',
-    waiverRule: 'WEEKLY',
+    waiverRule: 'ROLLING',
     startAt: new Date('2026-06-07T09:00:00.000Z'),
     timeZone: 'Australia/Melbourne',
     locked: false,

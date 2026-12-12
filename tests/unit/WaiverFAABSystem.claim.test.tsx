@@ -53,11 +53,12 @@ describe('WaiverFAABSystem claim submission', () => {
 
     render(
       <WaiverFAABSystem
-        availablePlayers={[player]}
-        selectedCategories={['goals', 'tackles', 'inside50s']}
-        currentBalance={75}
-        totalBudget={100}
-        onSubmitClaim={onSubmitClaim}
+        playerPool={{
+          availablePlayers: [player],
+          selectedCategories: ['goals', 'tackles', 'inside50s'],
+        }}
+        budget={{ currentBalance: 75, totalBudget: 100 }}
+        actions={{ onSubmitClaim }}
       />
     );
 
@@ -78,11 +79,12 @@ describe('WaiverFAABSystem claim submission', () => {
 
     render(
       <WaiverFAABSystem
-        availablePlayers={[player]}
-        selectedCategories={['goals', 'tackles', 'inside50s']}
-        currentBalance={75}
-        totalBudget={100}
-        onSubmitClaim={onSubmitClaim}
+        playerPool={{
+          availablePlayers: [player],
+          selectedCategories: ['goals', 'tackles', 'inside50s'],
+        }}
+        budget={{ currentBalance: 75, totalBudget: 100 }}
+        actions={{ onSubmitClaim }}
       />
     );
 
@@ -113,10 +115,12 @@ describe('WaiverFAABSystem claim submission', () => {
 
     render(
       <WaiverFAABSystem
-        availablePlayers={[player]}
-        selectedCategories={['goals', 'tackles', 'inside50s']}
-        totalBudget={100}
-        onSubmitClaim={onSubmitClaim}
+        playerPool={{
+          availablePlayers: [player],
+          selectedCategories: ['goals', 'tackles', 'inside50s'],
+        }}
+        budget={{ totalBudget: 100 }}
+        actions={{ onSubmitClaim }}
       />
     );
 
@@ -137,9 +141,11 @@ describe('WaiverFAABSystem claim submission', () => {
 
     render(
       <WaiverFAABSystem
-        availablePlayers={[player]}
-        selectedCategories={['goals', 'tackles', 'inside50s']}
-        onSubmitClaim={vi.fn()}
+        playerPool={{
+          availablePlayers: [player],
+          selectedCategories: ['goals', 'tackles', 'inside50s'],
+        }}
+        actions={{ onSubmitClaim: vi.fn() }}
       />
     );
 
@@ -158,10 +164,12 @@ describe('WaiverFAABSystem claim submission', () => {
 
     render(
       <WaiverFAABSystem
-        availablePlayers={[player]}
-        selectedCategories={['goals', 'tackles', 'inside50s']}
-        balanceStatus="loading"
-        onSubmitClaim={vi.fn()}
+        playerPool={{
+          availablePlayers: [player],
+          selectedCategories: ['goals', 'tackles', 'inside50s'],
+        }}
+        budget={{ balanceStatus: 'loading' }}
+        actions={{ onSubmitClaim: vi.fn() }}
       />
     );
 
@@ -179,9 +187,11 @@ describe('WaiverFAABSystem claim submission', () => {
   it('shows Unavailable when the waiver data failed before the league settings loaded', () => {
     render(
       <WaiverFAABSystem
-        availablePlayers={[player]}
-        selectedCategories={['goals', 'tackles', 'inside50s']}
-        balanceStatus="failed"
+        playerPool={{
+          availablePlayers: [player],
+          selectedCategories: ['goals', 'tackles', 'inside50s'],
+        }}
+        budget={{ balanceStatus: 'failed' }}
       />
     );
 

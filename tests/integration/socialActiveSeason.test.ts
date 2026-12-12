@@ -41,7 +41,7 @@ async function seedLeagueWithoutSeason() {
       allowAutoPick: true,
       draftType: 'SNAKE',
       pickOrder: 'MANUAL',
-      waiverRule: 'WEEKLY',
+      waiverRule: 'ROLLING',
       startAt: new Date('2027-03-01T00:00:00Z'),
       timeZone: 'Australia/Melbourne',
       locked: false,

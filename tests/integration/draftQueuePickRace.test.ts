@@ -124,7 +124,7 @@ async function seedDraft(client: PrismaClient): Promise<void> {
       allowAutoPick: true,
       draftType: 'SNAKE',
       pickOrder: 'MANUAL',
-      waiverRule: 'WEEKLY',
+      waiverRule: 'ROLLING',
       startAt: startedAt,
       timeZone: 'Australia/Melbourne',
       locked: true,

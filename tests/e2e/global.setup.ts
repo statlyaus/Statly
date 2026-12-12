@@ -511,7 +511,7 @@ async function globalSetup() {
           autoPickRulesJson: { strategy: 'statly-z' },
           draftType: DraftType.SNAKE,
           pickOrder: 'MANUAL',
-          waiverRule: 'WEEKLY',
+          waiverRule: 'ROLLING',
           startAt: now,
           timeZone: 'Australia/Melbourne',
           locked: true,

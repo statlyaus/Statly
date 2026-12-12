@@ -179,15 +179,26 @@ describe('league format settings', () => {
     });
   });
 
-  it.each([
-    ['a FAAB budget', { waiver: { faabBudget: 100 } }],
-    ['weekly waivers', { waiver: { waiverRule: 'weekly' } }],
-  ])('refuses a Bloodsucker league with %s (BR-03)', async (_label, waiver) => {
-    const { status, json } = await put({ ...waiver, format: { leagueFormat: 'BLOODSUCKER' } });
+  it('refuses a Bloodsucker league with a FAAB budget (BR-03)', async () => {
+    const { status, json } = await put({
+      waiver: { faabBudget: 100 },
+      format: { leagueFormat: 'BLOODSUCKER' },
+    });
 
     expect(status).toBe(400);
     expect(json.code).toBe('BLOODSUCKER_REQUIRES_ROLLING');
     expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
+  it('stores rolling waivers when an old client still sends the retired weekly rule', async () => {
+    const { status, json } = await put({
+      waiver: { waiverRule: 'weekly' },
+      format: { leagueFormat: 'BLOODSUCKER', bloodsuckerMemberId: 'member-2' },
+    });
+
+    expect(status).toBe(200);
+    expect(json.data.waiver.waiverRule).toBe('rolling');
+    expect(stored).toMatchObject({ waiverRule: 'ROLLING' });
   });
 
   it('refuses a Bloodsucker league sized below the Bloodsucker minimum', async () => {
@@ -284,15 +295,15 @@ describe('league format settings', () => {
     expect(json.data.format).toMatchObject({ leagueFormat: 'STANDARD', bloodsuckerMemberId: null });
   });
 
-  it('keeps weekly waivers and FAAB for a No Losers league (No Losers BR-03)', async () => {
+  it('keeps FAAB for a No Losers league (No Losers BR-03)', async () => {
     const { status, json } = await put({
-      waiver: { waiverRule: 'weekly', faabBudget: 100 },
+      waiver: { faabBudget: 100 },
       format: { leagueFormat: 'NO_LOSERS' },
     });
 
     expect(status).toBe(200);
     expect(json.data.format.leagueFormat).toBe('NO_LOSERS');
-    expect(stored).toMatchObject({ waiverRule: 'WEEKLY', faabBudget: 100 });
+    expect(stored).toMatchObject({ waiverRule: 'ROLLING', faabBudget: 100 });
   });
 
   it('clears the Bloodsucker and audits the change when the league becomes No Losers', async () => {

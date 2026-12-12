@@ -94,8 +94,28 @@ describe('the deck of the biggest wins', () => {
       // What came in (309.0) less the net (180.4): exactly what Port Adelaide's assets earned.
       { label: 'What Port Adelaide got', value: '−128.6', other: true },
     ]);
+    expect(stk?.otherDetail).toBe('2019 pick 12 (Essendon)');
     // With more than one other club, the row is what the winner gave, not what they all got.
     expect(ade?.rows.at(-1)).toEqual({ label: 'What Adelaide gave', value: '0.0', other: true });
+    expect(ade?.otherDetail).toBeUndefined();
+  });
+
+  it('flags when rounded row values differ from the rounded headline net', () => {
+    const rounded = story('col-19', 2019, [
+      result(
+        'Collingwood',
+        141.61,
+        [
+          ['Darcy Cameron', 116.64],
+          ['2019 pick 62', 25.43],
+        ],
+        [[null, 21.4]]
+      ),
+      result('Sydney', -141.61, [['2019 pick 56 (Collingwood)', 0.46]], [[null, -21.4]]),
+    ]);
+    const [col] = winsDeckCards(biggestWins([rounded], 6));
+    expect(col?.otherDetail).toBe('2019 pick 56');
+    expect(col?.roundedSumDiffers).toBe(true);
   });
 
   it('draws the net at the trade and at each season end, read as words', () => {

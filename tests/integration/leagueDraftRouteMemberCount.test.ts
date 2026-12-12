@@ -53,7 +53,7 @@ async function seedFixture(): Promise<void> {
         autoPickRulesJson: { enabled: true, strategy: 'queue-first' },
         draftType: DraftType.SNAKE,
         pickOrder: PickOrder.MANUAL,
-        waiverRule: WaiverRule.WEEKLY,
+        waiverRule: WaiverRule.ROLLING,
         startAt: now,
         timeZone: 'Australia/Melbourne',
       },

@@ -187,7 +187,7 @@ describe('pre-draft queue authorization', () => {
     expect(repositorySource).toContain('where: { draftId, playerId }');
     expect(repositorySource).not.toContain('tx.queueItem');
     expect(serviceSource).toContain(
-      'draftRepository.removePlayerFromAllDraftQueues(tx, draftId, selectedPlayer.id)'
+      'draftRepository.removePlayerFromAllDraftQueues(tx, draft.id, playerId)'
     );
   });
 });

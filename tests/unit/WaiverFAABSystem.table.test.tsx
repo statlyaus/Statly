@@ -15,30 +15,32 @@ describe('WaiverFAABSystem table view', () => {
 
     render(
       <WaiverFAABSystem
-        availablePlayers={[
-          {
-            id: 'player-1',
-            name: 'Darcy Cameron',
-            team: 'COL',
-            position: 'RUC',
-            ownership: 0,
-            statlyZScore: 6.85,
-            stats: {
-              goals: 0.2,
-              tackles: 4.8,
-              inside50s: 1.1,
+        playerPool={{
+          availablePlayers: [
+            {
+              id: 'player-1',
+              name: 'Darcy Cameron',
+              team: 'COL',
+              position: 'RUC',
+              ownership: 0,
+              statlyZScore: 6.85,
+              stats: {
+                goals: 0.2,
+                tackles: 4.8,
+                inside50s: 1.1,
+              },
             },
-          },
-        ]}
-        rosterDropOptions={[
-          { id: 'owned-1', name: 'Nick Daicos', team: 'COL', position: 'MID' },
-        ]}
-        selectedCategories={['goals', 'tackles', 'inside50s']}
+          ],
+          rosterDropOptions: [{ id: 'owned-1', name: 'Nick Daicos', team: 'COL', position: 'MID' }],
+          selectedCategories: ['goals', 'tackles', 'inside50s'],
+        }}
         userClaims={[]}
-        currentBalance={75}
-        pendingBids={0}
-        totalBudget={100}
-        userTeamName="Statly Testers"
+        budget={{
+          currentBalance: 75,
+          pendingBids: 0,
+          totalBudget: 100,
+          userTeamName: 'Statly Testers',
+        }}
       />
     );
 

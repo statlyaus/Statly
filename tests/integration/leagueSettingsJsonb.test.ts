@@ -45,7 +45,7 @@ describe('LeagueSettings jsonb columns', () => {
           timeZone: 'Australia/Melbourne',
           draftType: 'snake',
           pickOrder: 'random',
-          waiverRule: 'weekly',
+          waiverRule: 'rolling',
           lineupSlots,
           categoryDirections: { tackles: 'LOW_WINS' },
         },
@@ -82,7 +82,7 @@ describe('LeagueSettings jsonb columns', () => {
           timeZone: 'Australia/Melbourne',
           draftType: 'snake',
           pickOrder: 'random',
-          waiverRule: 'weekly',
+          waiverRule: 'rolling',
         },
       },
       { generateInviteCode: () => 'JSONB956' }

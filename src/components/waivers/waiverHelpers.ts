@@ -68,7 +68,7 @@ export type ActivityFeedItem = LeagueActivityItem & {
   teamName?: string;
 };
 
-export interface WaiverFAABSystemProps {
+export interface WaiverBudgetState {
   currentBalance?: number;
   pendingBids?: number;
   totalBudget?: number;
@@ -76,19 +76,31 @@ export interface WaiverFAABSystemProps {
   balanceStatus?: 'loading' | 'loaded' | 'failed';
   userTeamName?: string;
   minimumBid?: number;
-  userClaims?: WaiverClaim[];
+}
+
+export interface WaiverPlayerPool {
   availablePlayers?: PlayerOption[];
   rosterDropOptions?: PlayerOption[];
   selectedCategories?: FantasyCategoryKey[];
-  onSubmitClaim?: (claim: Partial<WaiverClaim>) => Promise<WaiverClaimSubmitResult>;
-  onCancelClaim?: (id: string) => void;
-  activityItems?: ActivityFeedItem[];
-  onLoadMorePlayers?: () => void;
+  initialPlayerId?: string | null;
   loadingMorePlayers?: boolean;
   hasMorePlayers?: boolean;
-  initialPlayerId?: string | null;
+  onLoadMorePlayers?: () => void;
   /** Called with the trimmed search text so the parent can search every available player. */
   onSearchPlayers?: (term: string) => void;
+}
+
+export interface WaiverClaimActions {
+  onSubmitClaim?: (claim: Partial<WaiverClaim>) => Promise<WaiverClaimSubmitResult>;
+  onCancelClaim?: (id: string) => void;
+}
+
+export interface WaiverFAABSystemProps {
+  budget?: WaiverBudgetState;
+  playerPool?: WaiverPlayerPool;
+  userClaims?: WaiverClaim[];
+  activityItems?: ActivityFeedItem[];
+  actions?: WaiverClaimActions;
   timeZone?: string;
 }
 

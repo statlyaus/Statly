@@ -159,7 +159,7 @@ async function seedLiveTimerFixture() {
           autoPickRulesJson: { strategy: 'statly-z' },
           draftType: DraftType.SNAKE,
           pickOrder: 'MANUAL',
-          waiverRule: 'WEEKLY',
+          waiverRule: 'ROLLING',
           startAt: startedAt,
           timeZone: 'Australia/Melbourne',
           locked: true,
