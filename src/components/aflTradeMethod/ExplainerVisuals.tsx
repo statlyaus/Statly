@@ -307,6 +307,11 @@ function SeasonView({ d }: { d: DawsonSeason }) {
             <span key={k} className={POOL_FILL[k]} style={{ flexGrow: Math.max(0, parts[k]) }} />
           ))}
         </div>
+        <Tally
+          label={`His ${d.season} PAV by part`}
+          items={POOLS.map((k) => ({ k, value: f2(parts[k]) }))}
+          total={null}
+        />
       </div>
       <div className="grid gap-2">
         <p className="text-[15px]">
