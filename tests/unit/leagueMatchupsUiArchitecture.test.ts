@@ -14,7 +14,14 @@ describe('league matchups UI architecture', () => {
       readRepoFile('src/components/league/matchups/LeagueMatchupsPanel.tsx') +
       '\n' +
       readRepoFile('src/components/league/matchups/MatchupDetailCards.tsx');
-    const lineupPanel = readRepoFile('src/components/league/myteam/LeagueMyTeamPanel.tsx');
+    const lineupPanel = [
+      'LeagueMyTeamPanel.tsx',
+      'useMyTeamLineup.ts',
+      'useMyTeamFieldActions.tsx',
+      'useLineupAutoFill.ts',
+    ]
+      .map((name) => readRepoFile(`src/components/league/myteam/${name}`))
+      .join('\n');
     const standingsPanel = readRepoFile('src/components/league/matchups/LeagueStandingsPanel.tsx');
     const settingsPanels = readRepoFile('src/components/league/settings/LeagueSettingsPanel.tsx');
     const scoringSettings = readRepoFile('src/components/league/settings/ScoringSettingsPanel.tsx');

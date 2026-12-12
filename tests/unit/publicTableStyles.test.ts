@@ -45,7 +45,6 @@ const fantasyTables = [
   'src/components/draft/PlayerGrid.tsx',
   'src/components/league/LeagueTeamsPanel.tsx',
   'src/components/league/matchups/LeagueMatchupsPanel.tsx',
-  'src/components/league/myteam/LeagueMyTeamPanel.tsx',
   'src/components/league/overview/LeagueOverviewPanel.tsx',
   'src/components/league/standings/StandingsLadder.tsx',
   'src/components/league/standings/StandingsLadderCompact.tsx',
@@ -67,5 +66,26 @@ describe('fantasy tables', () => {
     for (const table of tables) expect(table).toContain('tableStyles.table');
     expect(source).toContain('tableStyles.th');
     expect(source).not.toMatch(/\b(?:odd|even):bg-/u);
+  });
+});
+
+// These tables take their <thead> from one shared head component, so the header check reads it.
+const sharedHeadTables = [
+  'src/components/league/myteam/MyTeamLineupTable.tsx',
+  'src/components/league/myteam/MyTeamBenchTable.tsx',
+];
+const sharedTableHead = 'src/components/league/myteam/MyTeamTableHead.tsx';
+
+describe('fantasy tables with a shared head', () => {
+  it.each(sharedHeadTables)('%s builds every table from tableStyles', (path) => {
+    const source = readFileSync(join(process.cwd(), path), 'utf8');
+    const head = readFileSync(join(process.cwd(), sharedTableHead), 'utf8');
+    const tables = source.match(/<table\b[\s\S]*?>/gu) ?? [];
+
+    expect(tables.length).toBeGreaterThan(0);
+    for (const table of tables) expect(table).toContain('tableStyles.table');
+    expect(source).toContain('<TableHead');
+    expect(head).toContain('tableStyles.th');
+    expect(source + head).not.toMatch(/\b(?:odd|even):bg-/u);
   });
 });
