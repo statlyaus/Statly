@@ -36,6 +36,9 @@ const mocks = vi.hoisted(() => {
       create: vi.fn(),
       updateMany: vi.fn(),
     },
+    leagueNotification: {
+      deleteMany: vi.fn(),
+    },
   };
   return {
     requireLeagueSocialAccess: vi.fn(),
@@ -145,6 +148,9 @@ describe('league social Activity commands', () => {
     expect(data).toMatchObject({ moderationStatus: 'REMOVED' });
     expect(data).not.toHaveProperty('isLocked');
     expect(data).not.toHaveProperty('lockedAt');
+    expect(mocks.tx.leagueNotification.deleteMany).toHaveBeenCalledWith({
+      where: { postId: 'post-1' },
+    });
   });
 
   it('persists validated discussion context with an idempotent member message', async () => {

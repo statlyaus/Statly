@@ -223,3 +223,8 @@ export function parseSocialPageSize(value: string | null): number {
   if (!Number.isFinite(parsed) || parsed < 1) return SOCIAL_PAGE_DEFAULT_SIZE;
   return Math.min(parsed, SOCIAL_PAGE_MAX_SIZE);
 }
+
+export const markNotificationsReadSchema = z.union([
+  z.object({ ids: z.array(z.string().trim().min(1).max(128)).min(1).max(100) }).strict(),
+  z.object({ all: z.literal(true) }).strict(),
+]);

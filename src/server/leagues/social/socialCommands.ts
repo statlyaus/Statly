@@ -34,6 +34,7 @@ import {
   toSocialReply,
 } from './socialDto';
 import { SocialError } from './socialErrors';
+import { notifyMembersOfPost, postNotificationKind } from './socialNotifications';
 import {
   createMessageSchema,
   createPostSchema,
@@ -264,6 +265,13 @@ export async function createSocialPost(
       });
       const post = toSocialPost(record, userId);
       await enqueueSocialEvent(tx, access, 'BOARD', 'social:post', 'post', record.id, post);
+      await notifyMembersOfPost(tx, access, {
+        id: record.id,
+        kind: postNotificationKind({
+          isAnnouncement: parsed.data.isAnnouncement,
+          categorySlug: category.slug,
+        }),
+      });
       return { resultType: 'post', resultId: record.id, value: post };
     }
   );
@@ -373,6 +381,7 @@ export async function deleteSocialPost(
       },
       include: socialPostInclude,
     });
+    await tx.leagueNotification.deleteMany({ where: { postId } });
     await retainModerationRecord(tx, access, {
       contentType: 'post',
       contentId: postId,
