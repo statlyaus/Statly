@@ -48,6 +48,7 @@ export function useAuthForm({
 
   // Form state
   const [isSignup, setIsSignup] = useState(initialMode === 'signup');
+  const [signOutFailed, setSignOutFailed] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -236,12 +237,13 @@ export function useAuthForm({
   };
 
   const handleLogout = async () => {
+    setSignOutFailed(false);
     try {
       await logout();
       showNotification('success', 'Successfully signed out');
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Sign out failed';
-      showNotification('error', message);
+    } catch {
+      // Shown beside the Sign Out button: the toast only renders once the user is signed out.
+      setSignOutFailed(true);
     }
   };
 
@@ -307,6 +309,7 @@ export function useAuthForm({
     checkSessionAndRedirect,
     handleModeSwitch,
     handleLogout,
+    signOutFailed,
   };
 }
 

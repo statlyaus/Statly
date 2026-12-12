@@ -8,7 +8,7 @@ import type { AuthFormState } from './useAuthForm';
 
 /** Shown to a signed-in user: who they are, their status and a sign-out button. */
 export function SignedInCard({ form, user }: { form: AuthFormState; user: AuthUser }) {
-  const { className, handleLogout } = form;
+  const { className, handleLogout, signOutFailed } = form;
 
   return (
     <section
@@ -54,14 +54,21 @@ export function SignedInCard({ form, user }: { form: AuthFormState; user: AuthUs
         </div>
       </dl>
 
-      <button
-        type="button"
-        onClick={handleLogout}
-        className={cn(buttonStyles({ variant: 'outline' }), 'mt-5 text-destructive-text')}
-      >
-        <LogOut aria-hidden="true" className="h-5 w-5" />
-        Sign Out
-      </button>
+      <div className="mt-5 flex flex-col items-start gap-2">
+        <button
+          type="button"
+          onClick={handleLogout}
+          className={cn(buttonStyles({ variant: 'outline' }), 'text-destructive-text')}
+        >
+          <LogOut aria-hidden="true" className="h-5 w-5" />
+          Sign Out
+        </button>
+        {signOutFailed && (
+          <p role="alert" className="text-sm text-destructive-text">
+            You&apos;re still signed in. Check your connection and try again.
+          </p>
+        )}
+      </div>
     </section>
   );
 }

@@ -3,7 +3,6 @@
 import { useState, useCallback, memo, useRef, useEffect } from 'react';
 
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { NotificationToast, useNotification } from '@/hooks/useNotification';
 import { fetchApi } from '@/lib/api';
 import type { DraftStatus } from '@/types/draft';
 
@@ -14,6 +13,29 @@ interface DraftControlsProps {
   onStatusChange?: () => void;
 }
 
+/**
+ * The outcome of the last pause or resume, shown beside the button. `target` is the status it
+ * applies to: a pause success stays while the draft is paused, a failure while the status is
+ * unchanged. When the status moves anywhere else (another commissioner acted), it is dropped.
+ */
+interface ActionResult {
+  tone: 'success' | 'error';
+  text: string;
+  target: DraftStatus;
+}
+
+function failureText(action: 'pause' | 'resume', error: unknown): string {
+  const lead =
+    action === 'pause'
+      ? "The draft didn't pause, so the clock is still running."
+      : "The draft didn't resume, so it's still paused.";
+  const reason = error instanceof Error ? error.message.trim() : '';
+  const sentence = reason && !/[.!?]$/u.test(reason) ? `${reason}.` : reason;
+  return [lead, sentence, 'Try again, or reload the page if it keeps happening.']
+    .filter(Boolean)
+    .join(' ');
+}
+
 const DraftControls = memo(function DraftControls({
   draftId,
   draftStatus,
@@ -22,7 +44,14 @@ const DraftControls = memo(function DraftControls({
 }: DraftControlsProps) {
   const [isLoading, setIsLoading] = useState(false);
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
-  const { notification, showNotification } = useNotification();
+  const [result, setResult] = useState<ActionResult | null>(null);
+  const [resultStatus, setResultStatus] = useState(draftStatus);
+  if (resultStatus !== draftStatus) {
+    setResultStatus(draftStatus);
+    if (result && result.target !== draftStatus) setResult(null);
+  }
+  // A failure that lands after the status already moved no longer applies.
+  if (result?.tone === 'error' && result.target !== draftStatus) setResult(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const isPaused = draftStatus === 'PAUSED';
   const actionLabel = isPaused ? 'Resume draft' : 'Pause draft';
@@ -60,6 +89,7 @@ const DraftControls = memo(function DraftControls({
     });
     if (!confirmed) return;
 
+    setResult(null);
     setIsLoading(true);
     try {
       // Create new AbortController for this request
@@ -71,15 +101,18 @@ const DraftControls = memo(function DraftControls({
         signal: abortControllerRef.current.signal,
       });
 
-      showNotification('success', 'Draft paused. A commissioner can resume it.');
+      setResult({
+        tone: 'success',
+        text: 'Draft paused. A commissioner can resume it.',
+        target: 'PAUSED',
+      });
       onStatusChange?.();
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') {
         return; // Request was aborted, don't show error
       }
       console.error('Error pausing draft:', error);
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      showNotification('error', `Failed to pause draft: ${errorMessage}`);
+      setResult({ tone: 'error', text: failureText('pause', error), target: draftStatus });
     } finally {
       if (!abortControllerRef.current?.signal.aborted) {
         setIsLoading(false);
@@ -87,7 +120,7 @@ const DraftControls = memo(function DraftControls({
       // Clear the controller reference after completion
       abortControllerRef.current = null;
     }
-  }, [draftId, onStatusChange, confirm, showNotification]);
+  }, [draftId, draftStatus, onStatusChange, confirm]);
 
   const handleResumeDraft = useCallback(async () => {
     const confirmed = await confirm({
@@ -99,6 +132,7 @@ const DraftControls = memo(function DraftControls({
     });
     if (!confirmed) return;
 
+    setResult(null);
     setIsLoading(true);
     try {
       // Create new AbortController for this request
@@ -110,21 +144,24 @@ const DraftControls = memo(function DraftControls({
         signal: abortControllerRef.current.signal,
       });
 
-      showNotification('success', 'Draft resumed successfully!');
+      setResult({
+        tone: 'success',
+        text: 'Draft resumed. The clock is running again.',
+        target: 'LIVE',
+      });
       onStatusChange?.();
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') {
         return; // Request was aborted, don't show error
       }
       console.error('Error resuming draft:', error);
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      showNotification('error', `Failed to resume draft: ${errorMessage}`);
+      setResult({ tone: 'error', text: failureText('resume', error), target: draftStatus });
     } finally {
       if (!abortControllerRef.current?.signal.aborted) {
         setIsLoading(false);
       }
     }
-  }, [draftId, onStatusChange, confirm, showNotification]);
+  }, [draftId, draftStatus, onStatusChange, confirm]);
 
   if (!isLeagueOwner) {
     return null;
@@ -133,7 +170,6 @@ const DraftControls = memo(function DraftControls({
   return (
     <>
       {confirmDialog}
-      <NotificationToast notification={notification} />
       {(draftStatus === 'LIVE' || isPaused) && (
         <section className="w-full px-4 pt-4 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-4 border border-border bg-card px-5 py-4 text-foreground sm:flex-row sm:items-center sm:justify-between">
@@ -168,7 +204,7 @@ const DraftControls = memo(function DraftControls({
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-col items-start gap-2 sm:items-end">
               <button
                 type="button"
                 onClick={isPaused ? handleResumeDraft : handlePauseDraft}
@@ -178,6 +214,19 @@ const DraftControls = memo(function DraftControls({
               >
                 {isLoading ? actionVerb : actionLabel}
               </button>
+              {/* The result sits under the button that caused it. A failure stays until the next
+                  try; the polite status region is always mounted so its text is announced. */}
+              {result?.tone === 'error' && (
+                <p role="alert" className="max-w-sm text-sm text-destructive-text sm:text-right">
+                  {result.text}
+                </p>
+              )}
+              <p
+                role="status"
+                className="max-w-sm text-sm text-muted-foreground empty:sr-only sm:text-right"
+              >
+                {result?.tone === 'success' ? result.text : null}
+              </p>
             </div>
           </div>
         </section>
