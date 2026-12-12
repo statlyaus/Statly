@@ -2,7 +2,7 @@
 
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { LineupField } from './LineupField';
-import { MatchupStrip, ReadinessRow } from './MyTeamTableParts';
+import { MatchupStrip, ReadinessRow } from './MyTeamSummary';
 
 import { MyTeamBenchTable } from './MyTeamBenchTable';
 import { MyTeamHeader } from './MyTeamHeader';
