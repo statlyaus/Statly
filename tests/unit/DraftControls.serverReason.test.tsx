@@ -123,9 +123,6 @@ describe('DraftControls server reasons', () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(30_000);
       });
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(2_000);
-      });
       expect(screen.getByRole('alert')).toHaveTextContent('Only live drafts can be paused');
 
       await user.click(screen.getByRole('button', { name: 'Pause draft' }));
@@ -154,5 +151,29 @@ describe('DraftControls server reasons', () => {
 
     rerender(<DraftControls draftId="draft-1" draftStatus="LIVE" isLeagueOwner />);
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  it('hides a pause failure that lands after another commissioner paused the draft', async () => {
+    let refuse: (response: Response) => void = () => {};
+    fetchMock.mockReturnValue(
+      new Promise<Response>((resolve) => {
+        refuse = resolve;
+      })
+    );
+    const { rerender } = render(
+      <DraftControls draftId="draft-1" draftStatus="LIVE" isLeagueOwner />
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Pause draft' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    rerender(<DraftControls draftId="draft-1" draftStatus="PAUSED" isLeagueOwner />);
+    await act(async () => {
+      refuse(refusal('Only live drafts can be paused', 400, 'BAD_REQUEST'));
+    });
+
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    rerender(<DraftControls draftId="draft-1" draftStatus="LIVE" isLeagueOwner />);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

@@ -50,6 +50,8 @@ const DraftControls = memo(function DraftControls({
     setResultStatus(draftStatus);
     if (result && result.target !== draftStatus) setResult(null);
   }
+  // A failure that lands after the status already moved no longer applies.
+  if (result?.tone === 'error' && result.target !== draftStatus) setResult(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const isPaused = draftStatus === 'PAUSED';
   const actionLabel = isPaused ? 'Resume draft' : 'Pause draft';
