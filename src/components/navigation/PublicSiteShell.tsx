@@ -82,7 +82,7 @@ export function PublicSiteShell({
             </div>
             {footerGroups.map((group) => (
               <nav key={group.label} aria-label={group.label}>
-                <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                <h2 className="text-xs font-semibold text-muted-foreground">
                   {group.label}
                 </h2>
                 <ul className="mt-2 flex flex-col">

@@ -50,7 +50,7 @@ export default function ForgotPasswordForm() {
       <form onSubmit={onSubmit} className="space-y-6">
         <div className="space-y-2">
           <label htmlFor="email" className="block text-sm font-semibold text-foreground">
-            Email Address
+            Email address
           </label>
           <div className="relative">
             <input

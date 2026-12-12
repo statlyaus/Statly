@@ -82,7 +82,7 @@ async function renderLeagueSettings() {
       currentUserId="owner"
     />
   );
-  const maxTeams = (await screen.findByLabelText('Max Teams')) as HTMLInputElement;
+  const maxTeams = (await screen.findByLabelText('Max teams')) as HTMLInputElement;
   await waitFor(() => expect(maxTeams).toBeEnabled());
   return maxTeams;
 }

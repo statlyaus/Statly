@@ -31,7 +31,7 @@ function renderWith(overrides: Record<string, unknown>, initialMode: 'login' | '
 
 async function submit(email = 'manager@example.com', password = 'wrong-password') {
   const user = userEvent.setup();
-  await user.type(screen.getByLabelText('Email Address'), email);
+  await user.type(screen.getByLabelText('Email address'), email);
   await user.type(screen.getByLabelText('Password'), password);
   await user.click(screen.getByRole('button', { name: 'Sign In' }));
   return user;
@@ -84,9 +84,9 @@ describe('AuthForm failed sign-in', () => {
   ])('creating an account explains %s', async (code, message) => {
     renderWith({ signup: vi.fn().mockRejectedValue(firebaseError(code)) }, 'signup');
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText('Email Address'), 'new@example.com');
+    await user.type(screen.getByLabelText('Email address'), 'new@example.com');
     await user.type(screen.getByLabelText('Password'), FAKE_PASSWORD);
-    await user.type(screen.getByLabelText('Confirm Password'), FAKE_PASSWORD);
+    await user.type(screen.getByLabelText('Confirm password'), FAKE_PASSWORD);
     await user.click(screen.getByRole('button', { name: 'Create Account' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
@@ -128,7 +128,7 @@ describe('AuthForm failed sign-in', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Sign In' }));
 
-    expect(screen.getByLabelText('Email Address')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Email address')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByLabelText('Password')).toHaveAttribute('aria-invalid', 'true');
   });
 

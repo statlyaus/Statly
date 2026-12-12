@@ -123,7 +123,7 @@ export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
                 <span
                   className={
                     quickFilter === filter
-                      ? 'ml-2 text-warning-foreground/80'
+                      ? 'ml-2 text-warning-foreground'
                       : 'ml-2 text-muted-foreground'
                   }
                 >

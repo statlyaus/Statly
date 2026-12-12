@@ -83,7 +83,7 @@ export default function LiveStatsDemo() {
 
           <div className="flex gap-4 items-center">
             <label htmlFor="poll-interval" className="font-medium">
-              Poll Interval:
+              Poll interval
             </label>
             <select
               id="poll-interval"

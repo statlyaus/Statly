@@ -24,7 +24,7 @@ export function MatchLogFilters({ table }: { table: MatchLogTableState }) {
                 htmlFor="min-points-input"
                 className="mb-1 block text-xs font-semibold text-muted-foreground"
               >
-                Statly Value
+                Statly value
               </label>
               <div className="flex gap-2">
                 <input

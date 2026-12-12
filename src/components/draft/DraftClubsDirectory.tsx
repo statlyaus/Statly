@@ -240,7 +240,7 @@ export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
                   >
                     Trades
                     {tableSort.key === 'trades' ? (
-                      <span className="text-foreground/80" aria-hidden="true">
+                      <span className="text-foreground" aria-hidden="true">
                         {tableSort.dir === 'desc' ? '↓' : '↑'}
                       </span>
                     ) : null}
@@ -269,7 +269,7 @@ export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
                   >
                     Assets
                     {tableSort.key === 'assets' ? (
-                      <span className="text-foreground/80" aria-hidden="true">
+                      <span className="text-foreground" aria-hidden="true">
                         {tableSort.dir === 'desc' ? '↓' : '↑'}
                       </span>
                     ) : null}

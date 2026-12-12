@@ -64,7 +64,7 @@ describe('AuthForm on /login with a signed-in browser', () => {
       );
       expect(auth.logout).toHaveBeenCalledTimes(1);
       expect(replace).not.toHaveBeenCalled();
-      expect(screen.getByLabelText('Email Address')).toBeInTheDocument();
+      expect(screen.getByLabelText('Email address')).toBeInTheDocument();
     }
   );
 

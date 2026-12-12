@@ -125,7 +125,7 @@ const PlayerChart: React.FC<Props> = ({
               labels,
               datasets: [
                 {
-                  label: 'Statly Value',
+                  label: 'Statly value',
                   data: values,
                   borderColor: '#2563eb',
                   backgroundColor: 'rgba(37, 99, 235, 0.1)',
@@ -150,7 +150,7 @@ const PlayerChart: React.FC<Props> = ({
                   callbacks: {
                     title: (context) => fullLabels[context[0].dataIndex] ?? context[0].label,
                     label: (context) =>
-                      `Statly Value: ${context.parsed.y === null ? '-' : context.parsed.y.toFixed(2)}`,
+                      `Statly value: ${context.parsed.y === null ? '-' : context.parsed.y.toFixed(2)}`,
                   },
                 },
               },
@@ -162,7 +162,7 @@ const PlayerChart: React.FC<Props> = ({
                   },
                   title: {
                     display: true,
-                    text: 'Statly Value',
+                    text: 'Statly value',
                   },
                   ticks: {
                     maxTicksLimit: 5,

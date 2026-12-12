@@ -30,7 +30,7 @@ export function LeagueDraftSettingsSection({ form }: { form: LeagueSettingsForm 
       )}
       <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-          Draft Date
+          Draft date
           <input
             type="datetime-local"
             value={toDateTimeLocalValue(settings.draft.draftDate)}
@@ -41,7 +41,7 @@ export function LeagueDraftSettingsSection({ form }: { form: LeagueSettingsForm 
           />
         </label>
         <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-          Draft Type
+          Draft type
           <select
             value={settings.draft.draftType}
             disabled={Boolean(draftStructureLock)}
@@ -57,7 +57,7 @@ export function LeagueDraftSettingsSection({ form }: { form: LeagueSettingsForm 
           </select>
         </label>
         <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-          Pick Order
+          Pick order
           <select
             value={settings.draft.pickOrder}
             disabled={Boolean(draftStructureLock)}
@@ -71,7 +71,7 @@ export function LeagueDraftSettingsSection({ form }: { form: LeagueSettingsForm 
           </select>
         </label>
         <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-          Time Per Pick
+          Time per pick
           <select
             value={settings.draft.timePerPick}
             onChange={(event) =>

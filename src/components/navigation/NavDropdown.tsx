@@ -103,7 +103,7 @@ export function NavDropdown({
                     <span className="mt-0.5">{subItem.icon}</span>
                     <span className="min-w-0">
                       <span className="block text-sm font-medium">{subItem.name}</span>
-                      <span className="mt-1 block text-xs leading-5 opacity-80">
+                      <span className="mt-1 block text-xs leading-5 text-muted-foreground">
                         {subItem.description}
                       </span>
                     </span>

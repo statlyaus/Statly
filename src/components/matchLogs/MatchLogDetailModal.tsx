@@ -35,7 +35,7 @@ export function MatchLogDetailModal({
     >
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-6 pt-4">
         <div className="bg-muted p-3">
-          <div className="text-xs font-medium text-muted-foreground">Statly Value</div>
+          <div className="text-xs font-medium text-muted-foreground">Statly value</div>
           <div className="text-2xl font-semibold tabular-nums text-foreground">
             {typeof selectedMatch.totalValue === 'number'
               ? selectedMatch.totalValue.toFixed(2)

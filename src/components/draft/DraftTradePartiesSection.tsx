@@ -64,7 +64,7 @@ export function DraftTradePartiesSection({
                   </div>
                   <div className="mt-3 border-t border-border pt-3">
                     <p className="text-xs font-semibold text-muted-foreground">Assets received</p>
-                    <p className="mt-1 wrap-break-word whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">
+                    <p className="mt-1 wrap-break-word whitespace-pre-wrap text-sm leading-relaxed text-foreground">
                       {party.assetsRaw}
                     </p>
                   </div>

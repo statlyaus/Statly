@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { DraftTeamLogo } from '@/components/draft/DraftHubState';
 import {
   draftHubClubLogoStripOrder,
+  draftHubHeaderKickerClass,
   draftHubHeroShellClass,
   draftHubSectionPillClass,
   draftHubSkyPillClass,
@@ -32,7 +33,7 @@ export function DraftTradesExplorerHero({ explorer }: { explorer: DraftTradesExp
     <div className={draftHubHeroShellClass}>
       <div className="mb-5 flex flex-col gap-5 border-b border-border pb-5 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-3xl">
-          <p className="text-xs font-semibold text-primary/80">Trade explorer</p>
+          <p className={draftHubHeaderKickerClass}>Trade explorer</p>
           <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground md:text-3xl">
             Research the AFL trade market with list and detail in sync
           </h2>
@@ -52,7 +53,7 @@ export function DraftTradesExplorerHero({ explorer }: { explorer: DraftTradesExp
           >
             <span>Keyboard:</span>
             <kbd className={kbdStyles}>j</kbd>
-            <span className="text-muted-foreground/70" aria-hidden="true">
+            <span aria-hidden="true">
               /
             </span>
             <kbd className={kbdStyles}>k</kbd>

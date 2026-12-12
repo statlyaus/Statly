@@ -20,10 +20,10 @@ export function DraftPositionLimitsSection({ manager }: { manager: DraftManagerS
         </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        {/* Draft Type */}
+        {/* Draft type */}
         <div>
           <label htmlFor="draftType" className="mb-1 block text-sm font-medium text-foreground">
-            Draft Type
+            Draft type
           </label>
           <select
             id="draftType"
@@ -41,10 +41,10 @@ export function DraftPositionLimitsSection({ manager }: { manager: DraftManagerS
           </select>
         </div>
 
-        {/* Time Per Pick */}
+        {/* Time per pick */}
         <div>
           <label htmlFor="timePerPick" className="mb-1 block text-sm font-medium text-foreground">
-            Time Per Pick
+            Time per pick
           </label>
           <select
             id="timePerPick"

@@ -22,7 +22,7 @@ export function LeagueAutoPickWaiverSection({ form }: { form: LeagueSettingsForm
             onChange={(event) => updateAutoPickRules({ enabled: event.target.checked })}
             className="size-4 rounded border-border text-brand-bar focus:ring-brand-bar"
           />
-          Enable Auto-Pick
+          Turn on auto-pick
         </label>
         <p className="text-sm text-muted-foreground">
           Auto-pick takes the manager&apos;s queue first, then the best-rated player, and skips

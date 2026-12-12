@@ -53,7 +53,7 @@ export function DraftTradeReceivesSection({
                     />
                     <span className="min-w-0 leading-snug">
                       <span className="text-foreground">{group.displayClubName}</span>
-                      <span className="font-normal text-foreground/80"> receives</span>
+                      <span className="font-normal text-muted-foreground"> receives</span>
                     </span>
                   </h4>
                   <span className="text-sm tabular-nums text-muted-foreground">

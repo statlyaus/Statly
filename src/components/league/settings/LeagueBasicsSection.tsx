@@ -29,7 +29,7 @@ export function LeagueBasicsSection({
       </h3>
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-          League Name
+          League name
           <input
             type="text"
             autoComplete="off"
@@ -40,7 +40,7 @@ export function LeagueBasicsSection({
           />
         </label>
         <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-          League Code
+          League code
           <input
             type="text"
             value={settings.league.code}
@@ -50,7 +50,7 @@ export function LeagueBasicsSection({
         </label>
         <WholeNumberField
           id="league-max-teams"
-          label="Max Teams"
+          label="Max teams"
           min={MIN_LEAGUE_TEAMS}
           max={MAX_LEAGUE_TEAMS}
           value={settings.league.maxTeams}

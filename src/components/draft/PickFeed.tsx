@@ -172,7 +172,7 @@ export default function PickFeed({
             </p>
           </div>
           <div className="bg-primary px-3 py-2 text-right text-primary-foreground">
-            <div className="text-[0.6875rem] uppercase tracking-normal opacity-80">Visible</div>
+            <div className="text-[0.6875rem] uppercase tracking-normal">Visible</div>
             <div className="text-lg font-semibold leading-none">{filteredPicks.length}</div>
           </div>
         </div>

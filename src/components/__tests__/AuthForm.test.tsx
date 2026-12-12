@@ -83,7 +83,7 @@ describe('AuthForm', () => {
     render(<AuthForm initialMode="login" showModeSwitch={false} />);
 
     // Should still show the main form elements
-    expect(screen.getByLabelText('Email Address')).toBeInTheDocument();
+    expect(screen.getByLabelText('Email address')).toBeInTheDocument();
     expect(screen.getByLabelText('Password')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign In' })).toBeInTheDocument();
 
@@ -97,7 +97,7 @@ describe('AuthForm', () => {
     render(<AuthForm initialMode="login" showModeSwitch={false} />);
 
     // Form should still be accessible
-    const emailInput = screen.getByLabelText('Email Address');
+    const emailInput = screen.getByLabelText('Email address');
     const passwordInput = screen.getByLabelText('Password');
     const submitButton = screen.getByRole('button', { name: 'Sign In' });
 
@@ -172,7 +172,7 @@ describe('AuthForm', () => {
     render(<AuthForm initialMode="login" onSuccess={mockOnSuccess} />);
 
     // Fill in valid credentials
-    await user.type(screen.getByLabelText('Email Address'), 'test@example.com');
+    await user.type(screen.getByLabelText('Email address'), 'test@example.com');
     await user.type(screen.getByLabelText('Password'), 'password123');
 
     // Submit form
@@ -203,7 +203,7 @@ describe('AuthForm', () => {
     render(<AuthForm initialMode="login" />);
 
     // Enter invalid email
-    await user.type(screen.getByLabelText('Email Address'), 'invalid-email');
+    await user.type(screen.getByLabelText('Email address'), 'invalid-email');
     await user.type(screen.getByLabelText('Password'), 'password123');
 
     await waitFor(() => {
@@ -238,7 +238,7 @@ describe('AuthForm', () => {
     render(<AuthForm initialMode="signup" />);
 
     await user.type(screen.getByLabelText('Password'), 'password123');
-    await user.type(screen.getByLabelText('Confirm Password'), 'different123');
+    await user.type(screen.getByLabelText('Confirm password'), 'different123');
 
     await waitFor(() => {
       expect(screen.getByText('Passwords do not match')).toBeInTheDocument();
@@ -284,7 +284,7 @@ describe('AuthForm', () => {
 
     render(<AuthForm initialMode="login" />);
 
-    await user.type(screen.getByLabelText('Email Address'), 'test@example.com');
+    await user.type(screen.getByLabelText('Email address'), 'test@example.com');
     await user.type(screen.getByLabelText('Password'), 'password123');
     await user.click(screen.getByRole('button', { name: 'Sign In' }));
 
@@ -296,7 +296,7 @@ describe('AuthForm', () => {
   it('lets password managers fill sign-in credentials', () => {
     render(<AuthForm initialMode="login" />);
 
-    expect(screen.getByLabelText('Email Address')).toHaveAttribute('autocomplete', 'email');
+    expect(screen.getByLabelText('Email address')).toHaveAttribute('autocomplete', 'email');
     expect(screen.getByLabelText('Password')).toHaveAttribute('autocomplete', 'current-password');
   });
 
@@ -304,7 +304,7 @@ describe('AuthForm', () => {
     render(<AuthForm initialMode="signup" />);
 
     expect(screen.getByLabelText('Password')).toHaveAttribute('autocomplete', 'new-password');
-    expect(screen.getByLabelText('Confirm Password')).toHaveAttribute(
+    expect(screen.getByLabelText('Confirm password')).toHaveAttribute(
       'autocomplete',
       'new-password'
     );
