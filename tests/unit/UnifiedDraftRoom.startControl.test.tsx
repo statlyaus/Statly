@@ -11,9 +11,6 @@ vi.mock('next/link', () => ({
     <a href={href}>{children}</a>
   ),
 }));
-vi.mock('@/components/ui/Modal', () => ({
-  useConfirmation: () => ({ confirm: vi.fn(), ConfirmationModal: null }),
-}));
 vi.mock('@/components/league/social/LeagueSocialWidgetProvider', () => ({
   useLeagueSocialWidget: () => ({ open: vi.fn(), setLeagueContext: vi.fn() }),
 }));

@@ -13,11 +13,12 @@ vi.mock('@/lib/authenticatedFetch', () => ({
   ),
 }));
 
-vi.mock('@/components/ui/Modal', () => ({
+vi.mock('@/components/ui/ConfirmDialog', () => ({
   // Confirm straight away: this test is about what happens after the commissioner confirms.
-  useConfirmation: () => ({
-    confirm: ({ onConfirm }: { onConfirm: () => void | Promise<void> }) => void onConfirm(),
-    ConfirmationModal: null,
+  useConfirmDialog: () => ({
+    confirm: async () => true,
+    requestText: async () => null,
+    dialog: null,
   }),
 }));
 

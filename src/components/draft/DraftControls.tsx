@@ -2,7 +2,7 @@
 
 import { useState, useCallback, memo, useRef, useEffect } from 'react';
 
-import { useConfirmation } from '@/components/ui/Modal';
+import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { NotificationToast, useNotification } from '@/hooks/useNotification';
 import { fetchApi } from '@/lib/api';
 import type { DraftStatus } from '@/types/draft';
@@ -21,7 +21,7 @@ const DraftControls = memo(function DraftControls({
   onStatusChange,
 }: DraftControlsProps) {
   const [isLoading, setIsLoading] = useState(false);
-  const { confirm, ConfirmationModal } = useConfirmation();
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const { notification, showNotification } = useNotification();
   const abortControllerRef = useRef<AbortController | null>(null);
   const isPaused = draftStatus === 'PAUSED';
@@ -50,77 +50,80 @@ const DraftControls = memo(function DraftControls({
     };
   }, []);
 
-  const handlePauseDraft = useCallback(() => {
-    confirm({
+  const handlePauseDraft = useCallback(async () => {
+    const confirmed = await confirm({
       title: 'Pause Draft',
-      message: 'Are you sure you want to pause the draft? This will stop all picks until resumed.',
-      variant: 'warning',
-      onConfirm: async () => {
-        setIsLoading(true);
-        try {
-          // Create new AbortController for this request
-          abortControllerRef.current = new AbortController();
-
-          // fetchApi sends the credential and reads the server's nested error message.
-          await fetchApi(`drafts/${draftId}/pause`, {
-            method: 'POST',
-            signal: abortControllerRef.current.signal,
-          });
-
-          showNotification('success', 'Draft paused. A commissioner can resume it.');
-          onStatusChange?.();
-        } catch (error) {
-          if (error instanceof Error && error.name === 'AbortError') {
-            return; // Request was aborted, don't show error
-          }
-          console.error('Error pausing draft:', error);
-          const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-          showNotification('error', `Failed to pause draft: ${errorMessage}`);
-        } finally {
-          if (!abortControllerRef.current?.signal.aborted) {
-            setIsLoading(false);
-          }
-          // Clear the controller reference after completion
-          abortControllerRef.current = null;
-        }
-      },
+      description:
+        'Are you sure you want to pause the draft? This will stop all picks until resumed.',
+      confirmLabel: 'Confirm',
+      tone: 'danger',
     });
+    if (!confirmed) return;
+
+    setIsLoading(true);
+    try {
+      // Create new AbortController for this request
+      abortControllerRef.current = new AbortController();
+
+      // fetchApi sends the credential and reads the server's nested error message.
+      await fetchApi(`drafts/${draftId}/pause`, {
+        method: 'POST',
+        signal: abortControllerRef.current.signal,
+      });
+
+      showNotification('success', 'Draft paused. A commissioner can resume it.');
+      onStatusChange?.();
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') {
+        return; // Request was aborted, don't show error
+      }
+      console.error('Error pausing draft:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      showNotification('error', `Failed to pause draft: ${errorMessage}`);
+    } finally {
+      if (!abortControllerRef.current?.signal.aborted) {
+        setIsLoading(false);
+      }
+      // Clear the controller reference after completion
+      abortControllerRef.current = null;
+    }
   }, [draftId, onStatusChange, confirm, showNotification]);
 
-  const handleResumeDraft = useCallback(() => {
-    confirm({
+  const handleResumeDraft = useCallback(async () => {
+    const confirmed = await confirm({
       title: 'Resume Draft',
-      message:
+      description:
         'Are you sure you want to resume the draft? Picks will continue from where they left off.',
-      variant: 'info',
-      onConfirm: async () => {
-        setIsLoading(true);
-        try {
-          // Create new AbortController for this request
-          abortControllerRef.current = new AbortController();
-
-          // fetchApi sends the credential and reads the server's nested error message.
-          await fetchApi(`drafts/${draftId}/resume`, {
-            method: 'POST',
-            signal: abortControllerRef.current.signal,
-          });
-
-          showNotification('success', 'Draft resumed successfully!');
-          onStatusChange?.();
-        } catch (error) {
-          if (error instanceof Error && error.name === 'AbortError') {
-            return; // Request was aborted, don't show error
-          }
-          console.error('Error resuming draft:', error);
-          const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-          showNotification('error', `Failed to resume draft: ${errorMessage}`);
-        } finally {
-          if (!abortControllerRef.current?.signal.aborted) {
-            setIsLoading(false);
-          }
-        }
-      },
+      confirmLabel: 'Confirm',
+      tone: 'default',
     });
+    if (!confirmed) return;
+
+    setIsLoading(true);
+    try {
+      // Create new AbortController for this request
+      abortControllerRef.current = new AbortController();
+
+      // fetchApi sends the credential and reads the server's nested error message.
+      await fetchApi(`drafts/${draftId}/resume`, {
+        method: 'POST',
+        signal: abortControllerRef.current.signal,
+      });
+
+      showNotification('success', 'Draft resumed successfully!');
+      onStatusChange?.();
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') {
+        return; // Request was aborted, don't show error
+      }
+      console.error('Error resuming draft:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      showNotification('error', `Failed to resume draft: ${errorMessage}`);
+    } finally {
+      if (!abortControllerRef.current?.signal.aborted) {
+        setIsLoading(false);
+      }
+    }
   }, [draftId, onStatusChange, confirm, showNotification]);
 
   if (!isLeagueOwner) {
@@ -129,7 +132,7 @@ const DraftControls = memo(function DraftControls({
 
   return (
     <>
-      {ConfirmationModal}
+      {confirmDialog}
       <NotificationToast notification={notification} />
       {(draftStatus === 'LIVE' || isPaused) && (
         <section className="w-full px-4 pt-4 sm:px-6 lg:px-8">

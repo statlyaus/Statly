@@ -10,7 +10,6 @@ import LivePickHeader from '@/components/LivePickHeader';
 import PickFeed from '@/components/PickFeed';
 import { useLeagueSocialWidget } from '@/components/league/social/LeagueSocialWidgetProvider';
 import { buttonStyles } from '@/components/ui/controlStyles';
-import { useConfirmation } from '@/components/ui/Modal';
 import DraftErrorBoundary from '@/components/ui/ErrorBoundary';
 import { useDraft } from '@/contexts/DraftContext';
 import { useFocusTrap } from '@/hooks/useAccessibility';
@@ -45,7 +44,6 @@ import {
 
 export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomProps) {
   const draft = useDraft();
-  const { confirm, ConfirmationModal } = useConfirmation();
   const { open: openLeagueSocial, setLeagueContext } = useLeagueSocialWidget();
   const { forceRefresh } = draft;
   // A finished Bloodsucker draw clears the "Choose a Bloodsucker" readiness blocker.
@@ -371,7 +369,6 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
       availablePlayers={playersList}
       onQueueUpdate={handleQueueUpdate}
       isLoading={isQueueMutationPending}
-      confirm={confirm}
     />
   );
   const watchlistPanel = (
@@ -821,7 +818,6 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
           </div>
         )}
       </div>
-      {ConfirmationModal}
     </DraftErrorBoundary>
   );
 }
