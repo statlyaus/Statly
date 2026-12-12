@@ -42,7 +42,7 @@ vi.mock('@/lib/devAuth', () => ({
   readStoredDevelopmentAuthUser: () => null,
 }));
 
-import { AuthProvider, useAuth } from '@/AuthContext';
+import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 
 // Obviously fake, assembled so secret scanners do not read it as a credential.
 const FAKE_PASSWORD = ['not', 'a', 'secret', '1A'].join('-');

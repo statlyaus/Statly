@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 describe('local development auth architecture', () => {
   it('keeps one local development identity shared across auth, fetch, and server auth', () => {
     const devAuth = read('src/lib/devAuth.ts');
-    const authContext = read('src/AuthContext.tsx');
+    const authContext = read('src/contexts/AuthContext.tsx');
     const fetchApi = read('src/lib/api.ts');
     const authenticatedFetch = read('src/lib/authenticatedFetch.ts');
     const serverAuth = read('src/lib/serverAuth.ts');
@@ -54,7 +54,7 @@ describe('local development auth architecture', () => {
   });
 
   it('uses an app-owned auth identity and keeps action errors at the form boundary', () => {
-    const authContext = read('src/AuthContext.tsx');
+    const authContext = read('src/contexts/AuthContext.tsx');
     const authForm = read('src/components/auth/useAuthForm.ts');
 
     expect(authContext).toContain('export interface AuthUser');

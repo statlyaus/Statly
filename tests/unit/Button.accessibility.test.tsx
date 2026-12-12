@@ -3,7 +3,7 @@ import type { AnchorHTMLAttributes, ReactNode } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import Button from '@/components/Button';
+import Button from '@/components/ui/Button';
 
 vi.mock('next/link', () => ({
   default: ({

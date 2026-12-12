@@ -14,7 +14,7 @@ import {
   Users,
 } from 'lucide-react';
 
-import { useAuth } from '@/AuthContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { fetchApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { buildPreferenceCookie, LAST_LEAGUE_ID_COOKIE } from '@/lib/uiPreferences';

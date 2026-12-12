@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
-import { AuthProvider } from '@/AuthContext';
+import { AuthProvider } from '@/contexts/AuthContext';
 import LeagueSocialAppProvider from '@/components/league/social/LeagueSocialAppProvider';
 import AppLayout from '@/components/navigation/AppLayout';
 import PerformanceMonitor from '@/components/PerformanceMonitor';

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { useAuth } from '@/AuthContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { Spinner } from '@/components/ui/Spinner';
 import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
 import WaiverFAABSystem from '@/components/waivers/WaiverFAABSystem';

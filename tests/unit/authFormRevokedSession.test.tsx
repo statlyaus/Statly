@@ -2,12 +2,12 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useAuth } from '@/AuthContext';
-import AuthForm from '@/components/AuthForm';
+import { useAuth } from '@/contexts/AuthContext';
+import AuthForm from '@/components/auth/AuthForm';
 import { clearLoginAutoRedirect } from '@/lib/loginLoopGuard';
 
 const replace = vi.fn();
-vi.mock('@/AuthContext', () => ({ useAuth: vi.fn() }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace }) }));
 
 const firebaseError = (code: string) =>

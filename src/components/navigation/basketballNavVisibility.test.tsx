@@ -13,7 +13,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('next/image', () => ({
   default: ({ alt }: { alt: string }) => <span role="img" aria-label={alt} />,
 }));
-vi.mock('@/AuthContext', () => ({
+vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({
     user: { uid: 'user-1', displayName: 'Robert', email: 'robert@example.test' },
     logout: vi.fn(),

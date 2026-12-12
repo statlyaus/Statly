@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import Link from 'next/link';
 
-import type { AuthUser } from '@/AuthContext';
+import type { AuthUser } from '@/contexts/AuthContext';
 import { TeamMark } from '@/components/scores/MatchupScore';
 import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
 import { fetchJson } from '@/lib/api';

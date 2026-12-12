@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import PickFeed from '@/components/PickFeed';
+import PickFeed from '@/components/draft/PickFeed';
 
 vi.mock('next/image', () => ({
   default: ({ alt, src, ...props }: ImgHTMLAttributes<HTMLImageElement> & { src: string }) => (

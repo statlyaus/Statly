@@ -6,7 +6,7 @@ import LeagueSwitcher from '@/components/navigation/LeagueSwitcher';
 
 const signedInUser = vi.hoisted(() => ({ uid: 'user-1' }));
 
-vi.mock('@/AuthContext', () => ({
+vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ user: signedInUser }),
 }));
 

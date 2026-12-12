@@ -40,7 +40,7 @@ vi.mock('@/lib/devAuth', () => ({
   readStoredDevelopmentAuthUser: () => null,
 }));
 
-import { AuthProvider, useAuth } from '@/AuthContext';
+import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 
 let latestAuth: ReturnType<typeof useAuth> | undefined;
 

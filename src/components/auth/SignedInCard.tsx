@@ -9,7 +9,7 @@ import {
   ShieldCheckIcon,
   UserIcon,
 } from '@heroicons/react/24/outline';
-import type { AuthUser } from '@/AuthContext';
+import type { AuthUser } from '@/contexts/AuthContext';
 import type { AuthFormState } from './useAuthForm';
 
 /** Shown to a signed-in user: who they are, their status and a sign-out button. */

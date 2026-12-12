@@ -14,7 +14,7 @@ import {
   Users,
 } from 'lucide-react';
 
-import { useAuth } from '@/AuthContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { fetchApi } from '@/lib/api';
 import {
   buildPreferenceCookie,

@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   useAuth: vi.fn(),
 }));
 
-vi.mock('@/AuthContext', () => ({
+vi.mock('@/contexts/AuthContext', () => ({
   useAuth: mocks.useAuth,
 }));
 

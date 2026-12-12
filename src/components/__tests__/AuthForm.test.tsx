@@ -1,11 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import AuthForm from '../AuthForm';
-import { useAuth } from '@/AuthContext';
+import AuthForm from '../auth/AuthForm';
+import { useAuth } from '@/contexts/AuthContext';
 
 // Mock the AuthContext
-vi.mock('@/AuthContext', () => ({
+vi.mock('@/contexts/AuthContext', () => ({
   useAuth: vi.fn(),
 }));
 
@@ -136,7 +136,12 @@ describe('AuthForm', () => {
   it('shows the signed-in account without DaisyUI components', () => {
     (useAuth as any).mockReturnValue({
       ...mockAuthContext,
-      user: { uid: 'u1', email: 'manager@example.com', displayName: 'Manager', emailVerified: true },
+      user: {
+        uid: 'u1',
+        email: 'manager@example.com',
+        displayName: 'Manager',
+        emailVerified: true,
+      },
     });
 
     const { container } = render(<AuthForm />);
