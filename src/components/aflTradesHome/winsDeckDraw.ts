@@ -3,8 +3,9 @@ import type { WinsDeckPoint } from './winsDeckModel';
 /**
  * One deal drawn as fine lines (owner, 2026-12-02): they come in from the left in the other club's
  * colour, pinch at the trade, then run through each season as a ribbon whose half-height is the
- * winner's net PAV at that season's end. They drift a little; near the pointer they part and a reading
- * shows the season under it.
+ * winner's net PAV at that season's end. A season the winner was behind has no ribbon, so it hangs a
+ * ring below the midline. The lines drift a little; near the pointer they part and a reading shows the
+ * season under it.
  */
 
 export const CHART_WIDTH = 404;
@@ -12,7 +13,8 @@ export const CHART_HEIGHT = 200;
 
 const X0 = 44;
 const X1 = CHART_WIDTH - 28;
-const MID = 98;
+/** The y the ribbon is drawn about: no height there is level. */
+export const MIDLINE = 98;
 const HALF_MAX = 66;
 const STRANDS = 38;
 
@@ -42,6 +44,25 @@ export function seasonUnder(x: number, n: number): number {
   return Math.round(want) + (want - Math.round(want)) * 0.6;
 }
 
+/** The net that fills the ribbon's half-height: the biggest on the card, never under 180.5. */
+const scaleTop = (points: readonly WinsDeckPoint[]) =>
+  Math.max(180.5, ...points.map(({ net }) => Math.abs(net)));
+
+/**
+ * Where to mark each season the winner was behind: a hollow ring hung below the midline as far as the
+ * ribbon would reach for that net, and at least 6 so a small deficit still shows.
+ */
+export function behindMarks(
+  points: readonly WinsDeckPoint[],
+  top = scaleTop(points)
+): { readonly x: number; readonly y: number }[] {
+  return points.flatMap(({ net, standing }, k) =>
+    standing === 'behind'
+      ? [{ x: seasonX(k, points.length), y: MIDLINE + Math.max(6, (-net / top) * HALF_MAX) }]
+      : []
+  );
+}
+
 export function drawDeal(
   ctx: CanvasRenderingContext2D,
   points: readonly WinsDeckPoint[],
@@ -52,7 +73,7 @@ export function drawDeal(
   paint: WinsDeckPaint
 ): void {
   const n = points.length;
-  const top = Math.max(180.5, ...points.map(({ net }) => Math.abs(net)));
+  const top = scaleTop(points);
   const half = (x: number) => {
     const first = (Math.max(0, points[0]?.net ?? 0) / top) * HALF_MAX;
     if (x <= X0 || n < 2) {
@@ -75,8 +96,8 @@ export function drawDeal(
   ctx.strokeStyle = paint.quiet;
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(X0, MID);
-  ctx.lineTo(X1, MID);
+  ctx.moveTo(X0, MIDLINE);
+  ctx.lineTo(X1, MIDLINE);
   ctx.stroke();
   ctx.restore();
   const gradient = ctx.createLinearGradient(0, 0, X1, 0);
@@ -94,12 +115,31 @@ export function drawDeal(
       const near = Math.exp(-(dx * dx) / 4200) * pointer.strength;
       const drift =
         Math.sin(x * 0.028 + clock * 1.6 + u * 3.1) * (1.2 + 1.6 * near + (x < X0 ? 2 : 0));
-      const y = MID + u * h * (1 + near * 0.12) + drift;
+      const y = MIDLINE + u * h * (1 + near * 0.12) + drift;
       if (x === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
     ctx.stroke();
   }
+  // The ribbon pinches to nothing below zero, so a season behind hangs a ring under the midline
+  // instead of reading as level.
+  ctx.save();
+  ctx.strokeStyle = paint.ink;
+  ctx.fillStyle = paint.ground;
+  ctx.lineWidth = 1;
+  for (const { x, y } of behindMarks(points, top)) {
+    ctx.globalAlpha = 0.55;
+    ctx.beginPath();
+    ctx.moveTo(x, MIDLINE);
+    ctx.lineTo(x, y - 3);
+    ctx.stroke();
+    ctx.globalAlpha = 0.9;
+    ctx.beginPath();
+    ctx.arc(x, y, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
   const hasSeason = pointer.season !== null && n > 0;
   const activeIndex = hasSeason ? Math.max(0, Math.min(n - 1, Math.round(pointer.season!))) : -1;
   const isHovering = pointer.strength > 0.03;
@@ -120,29 +160,28 @@ export function drawDeal(
   // At rest (strength = 0) the latest season sits quietly anchored; on hover it reaches full contrast.
   const alpha = isHovering ? Math.min(1, 0.72 + pointer.strength * 0.28) : 0.72;
   // Subtle stem anchoring the floating reading pill to the active season column.
-  if (MID - h - 6 > 26) {
+  if (MIDLINE - h - 6 > 26) {
     ctx.globalAlpha = alpha * 0.35;
     ctx.strokeStyle = paint.quiet;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(x, 26);
-    ctx.lineTo(x, MID - h - 6);
+    ctx.lineTo(x, MIDLINE - h - 6);
     ctx.stroke();
   }
   ctx.globalAlpha = alpha;
   ctx.strokeStyle = paint.quiet;
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(x, MID - h - 6);
-  ctx.lineTo(x, MID + h + 6);
+  ctx.moveTo(x, MIDLINE - h - 6);
+  ctx.lineTo(x, MIDLINE + h + 6);
   ctx.stroke();
   ctx.fillStyle = paint.ink;
   ctx.beginPath();
-  ctx.arc(x, MID - h, 2.5, 0, Math.PI * 2);
-  ctx.arc(x, MID + h, 2.5, 0, Math.PI * 2);
+  ctx.arc(x, MIDLINE - h, 2.5, 0, Math.PI * 2);
+  ctx.arc(x, MIDLINE + h, 2.5, 0, Math.PI * 2);
   ctx.fill();
-  const sign = point.net < 0 ? '−' : '+';
-  const text = `${point.reading}: ${sign}${Math.abs(point.net).toFixed(1)}`;
+  const text = `${point.reading}: ${point.value}`;
   ctx.font = `600 12px ${paint.font}`;
   const width = ctx.measureText(text).width + 14;
   const left = Math.max(4, Math.min(CHART_WIDTH - width - 4, x - width / 2));
