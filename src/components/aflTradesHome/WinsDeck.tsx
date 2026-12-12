@@ -69,7 +69,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
     )
       return;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const wide = window.matchMedia('(min-width: 48rem)');
+    const wide = window.matchMedia('(min-width: 64rem)');
     const style = getComputedStyle(list);
     const paint: WinsDeckPaint = {
       ground: style.getPropertyValue('--muted').trim() || 'Canvas',
@@ -111,6 +111,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
     // The open card's chart: the strands part under the pointer and the reading follows it.
     const drawCharts = (
       panelWidth: number,
+      cardWidths: readonly number[],
       shownValues: number[],
       activeCanvasRect: DOMRect | null,
       dt: number,
@@ -131,7 +132,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
         const chart = canvases[j];
         const context = contexts[j];
         if (!card || !chart || !context || (shownValues[j] ?? 0) <= 0.01) return;
-        const scale = sharpen(chart, panelWidth);
+        const scale = sharpen(chart, Math.max(panelWidth, Math.floor(cardWidths[j] ?? panelWidth)));
         let reading: number | null = null;
         if (j === live.current.open) {
           if (readingFor !== j) {
@@ -207,7 +208,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
         item.dataset.visible = shown > 0.01 ? 'true' : 'false';
       });
       if (pointer.current.on && hoverUnlocked && biggest !== live.current.open) setOpen(biggest);
-      drawCharts(panelWidth, shownValues, activeCanvasRect, dt, snap);
+      drawCharts(panelWidth, layout.widths, shownValues, activeCanvasRect, dt, snap);
 
       // With reduced motion, snap once per state/pointer change instead of spinning at 60fps.
       if (!snap) {
@@ -302,7 +303,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
     <>
       <ol
         ref={deck}
-        className="mt-8 grid gap-3 md:flex md:h-[440px]"
+        className="mt-8 grid gap-3 md:grid-cols-2 lg:flex lg:h-[464px]"
         onPointerMove={(event) => {
           if (event.pointerType !== 'mouse') return;
           scrubChart(event.clientX);
@@ -321,7 +322,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
             style={
               { '--shown': index === 0 ? 1 : 0, '--hidden': index === 0 ? 0 : 1 } as CSSProperties
             }
-            className="group relative min-w-0 overflow-hidden border border-border/60 bg-card transition-colors hover:border-foreground/25 md:flex-[1_1_0]"
+            className="group relative min-w-0 overflow-hidden border border-border/60 bg-card transition-colors hover:border-foreground/25 lg:flex-[1_1_0]"
           >
             <button
               type="button"
@@ -329,7 +330,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
               aria-controls={`win-${card.tradeId}`}
               onClick={() => choose(index)}
               onKeyDown={handleArrowKey}
-              className={`absolute inset-0 z-[2] hidden w-full cursor-pointer text-left group-data-[shown=true]:z-0 md:block ${insetOutline}`}
+              className={`absolute inset-0 z-[2] hidden w-full cursor-pointer text-left group-data-[shown=true]:z-0 lg:block ${insetOutline}`}
             >
               <span
                 aria-hidden="true"
@@ -355,7 +356,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
             </button>
             <div
               id={`win-${card.tradeId}`}
-              className="relative z-[1] flex flex-col md:absolute md:inset-y-0 md:left-0 md:w-[var(--panel,404px)] md:translate-x-[calc((1_-_var(--shown))_*_-18px)] md:opacity-[var(--shown)] md:group-data-[shown=false]:pointer-events-none md:group-data-[visible=false]:invisible"
+              className="relative z-[1] flex h-full flex-col lg:absolute lg:inset-y-0 lg:left-0 lg:w-full lg:min-w-[var(--panel,404px)] lg:translate-x-[calc((1_-_var(--shown))_*_-18px)] lg:opacity-[var(--shown)] lg:group-data-[shown=false]:pointer-events-none lg:group-data-[visible=false]:invisible"
             >
               <canvas
                 aria-hidden="true"
@@ -372,7 +373,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
                 }}
                 className="block aspect-[404/200] w-full touch-pan-y bg-muted"
               />
-              <div className="flex flex-1 flex-col gap-2.5 px-5 pb-3 pt-4 lg:px-6">
+              <div className="flex flex-1 flex-col gap-2.5 px-5 pb-3 pt-4 xl:px-6">
                 <span className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
                   <span className="min-w-0">{card.heading}</span>
                   <span
@@ -382,7 +383,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
                     {String(index + 1).padStart(2, '0')}.
                   </span>
                 </span>
-                <span className="flex items-baseline justify-between gap-2 font-display text-2xl font-semibold leading-none lg:gap-3 lg:text-3xl">
+                <span className="flex items-baseline justify-between gap-2 font-display text-2xl font-semibold leading-none xl:gap-3 xl:text-3xl">
                   <span className="flex min-w-0 items-center gap-2">
                     <ClubBadge clubName={card.clubName} named />
                     <b className="truncate font-semibold">{card.clubName}</b>
@@ -444,7 +445,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
           </li>
         ))}
       </ol>
-      <div className="mt-5 hidden items-center gap-4 md:flex">
+      <div className="mt-5 hidden items-center gap-4 lg:flex">
         <span
           className="min-w-16 font-display text-sm font-semibold tabular-nums"
           aria-live={held ? 'polite' : 'off'}

@@ -136,7 +136,7 @@ export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
             <p className="mt-4 max-w-[60ch] text-pretty text-lg leading-relaxed text-muted-foreground">
               These trades left one club furthest ahead. Each band pinches at the trade, then widens
               or narrows with that club&apos;s net PAV at each season&apos;s end.{' '}
-              <span className="max-md:hidden">Inspect a season to read it.</span>
+              <span className="max-lg:hidden">Inspect a season to read it.</span>
             </p>
             {/* The deal deck (owner, 2026-12-02, canvas "E. Trade motion"): it magnifies like the
                 Dock, and each card draws its deal as fine lines in the two clubs' colours. */}
