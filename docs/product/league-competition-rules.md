@@ -578,6 +578,9 @@ Further rules (owner decisions 2026-11-15):
 - Accepting a trade runs the same ownership, roster size, trade limit and Bloodsucker checks as
   completing it, whatever review it would get. A trade that fails them is invalidated at accept
   rather than sent to a veto vote or commissioner review that could only end invalidated.
+- A trade keeps the player id a roster row in the league holds, even when that id is an older alias
+  of a merged player, so the ownership check and the swap find the row. Any other id resolves to its
+  canonical player.
 - The trade cron reads past trades it must leave for a later run (a bite waiting, a player whose
   game has started), up to ten batches, so they cannot keep later trades from being processed.
 
