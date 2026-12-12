@@ -40,18 +40,21 @@ function renderBoard(overrides: Partial<React.ComponentProps<typeof MessageBoard
     <MessageBoardPanel
       posts={[announcement]}
       categories={[category]}
-      loading={false}
-      loadingMore={false}
-      creating={false}
-      hasMore={false}
-      canPublish
-      canManage
-      onRetry={vi.fn()}
-      onLoadMore={vi.fn()}
-      onSelectPost={vi.fn()}
-      onCreatePost={vi.fn()}
       sort="latestActivity"
-      onSortChange={vi.fn()}
+      status={{
+        loading: false,
+        loadingMore: false,
+        creating: false,
+        hasMore: false,
+      }}
+      permissions={{ canPublish: true, canManage: true }}
+      actions={{
+        onRetry: vi.fn(),
+        onLoadMore: vi.fn(),
+        onSelectPost: vi.fn(),
+        onCreatePost: vi.fn(),
+        onSortChange: vi.fn(),
+      }}
       {...overrides}
     />
   );
@@ -74,7 +77,7 @@ describe('MessageBoardPanel colour hierarchy', () => {
   });
 
   it('gives unavailable publishing an explicit disabled colour state', () => {
-    renderBoard({ canPublish: false });
+    renderBoard({ permissions: { canPublish: false, canManage: true } });
 
     expect(screen.getByRole('button', { name: 'New post' })).toHaveClass(
       'disabled:bg-transparent',

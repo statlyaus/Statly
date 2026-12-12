@@ -59,21 +59,27 @@ function buildPlayer(index: number): DraftPlayer {
 const defaultProps = {
   players,
   totalPlayers: players.length,
-  onPlayerSelect: vi.fn(),
-  onAddToQueue: vi.fn(),
-  onToggleWatchlist: vi.fn(),
-  canMakePick: true,
-  queuedPlayerIds: [],
-  watchedPlayerIds: [],
   selectedCategories: [...REAL_DATA_NINE_CATEGORY_PRESET],
-  searchQuery: '',
-  onSearchChange: vi.fn(),
-  positionFilter: 'ALL',
-  onPositionFilterChange: vi.fn(),
-  availablePositions: ['ALL', 'MID'],
-  sortBy: 'adp' as const,
-  onSortChange: vi.fn(),
-  isLoading: false,
+  selection: {
+    canMakePick: true,
+    queuedPlayerIds: [] as string[],
+    watchedPlayerIds: [] as string[],
+    isLoading: false,
+  },
+  filters: {
+    searchQuery: '',
+    onSearchChange: vi.fn(),
+    positionFilter: 'ALL',
+    onPositionFilterChange: vi.fn(),
+    availablePositions: ['ALL', 'MID'],
+    sortBy: 'adp' as const,
+    onSortChange: vi.fn(),
+  },
+  actions: {
+    onPlayerSelect: vi.fn(),
+    onAddToQueue: vi.fn(),
+    onToggleWatchlist: vi.fn(),
+  },
 };
 
 describe('PlayerGrid accessibility', () => {
@@ -86,7 +92,10 @@ describe('PlayerGrid accessibility', () => {
     const onAddToQueue = vi.fn();
 
     render(
-      <PlayerGrid {...defaultProps} onPlayerSelect={onPlayerSelect} onAddToQueue={onAddToQueue} />
+      <PlayerGrid
+        {...defaultProps}
+        actions={{ ...defaultProps.actions, onPlayerSelect, onAddToQueue }}
+      />
     );
 
     const table = screen.getByRole('table', { name: /available draft players/i });
@@ -131,9 +140,9 @@ describe('PlayerGrid accessibility', () => {
     expect(statlyZInfo).toHaveFocus();
 
     fireEvent.click(statlyZSort);
-    expect(defaultProps.onSortChange).toHaveBeenCalledWith('statlyZ');
+    expect(defaultProps.filters.onSortChange).toHaveBeenCalledWith('statlyZ');
     fireEvent.click(screen.getByRole('button', { name: 'Sort by Goals' }));
-    expect(defaultProps.onSortChange).toHaveBeenCalledWith('category:goals');
+    expect(defaultProps.filters.onSortChange).toHaveBeenCalledWith('category:goals');
     expect(within(playerRow).getByRole('cell', { name: 'Goals: 1.1' })).toBeInTheDocument();
     expect(within(playerRow).getByRole('cell', { name: 'Inside 50s: 4.2' })).toBeInTheDocument();
     expect(
@@ -166,7 +175,7 @@ describe('PlayerGrid accessibility', () => {
 
   it('never drafts on a row click; the pick needs an explicit confirm', () => {
     const onPlayerSelect = vi.fn();
-    render(<PlayerGrid {...defaultProps} onPlayerSelect={onPlayerSelect} />);
+    render(<PlayerGrid {...defaultProps} actions={{ ...defaultProps.actions, onPlayerSelect }} />);
 
     const table = screen.getByRole('table', { name: /available draft players/i });
     const playerRow = within(table).getByRole('row', { name: /marcus bontempelli/i });
@@ -190,7 +199,13 @@ describe('PlayerGrid accessibility', () => {
 
   it('only highlights a player while the manager is not on the clock', () => {
     const onPlayerSelect = vi.fn();
-    render(<PlayerGrid {...defaultProps} canMakePick={false} onPlayerSelect={onPlayerSelect} />);
+    render(
+      <PlayerGrid
+        {...defaultProps}
+        selection={{ ...defaultProps.selection, canMakePick: false }}
+        actions={{ ...defaultProps.actions, onPlayerSelect }}
+      />
+    );
 
     const table = screen.getByRole('table', { name: /available draft players/i });
     const playerRow = within(table).getByRole('row', { name: /marcus bontempelli/i });
@@ -212,7 +227,7 @@ describe('PlayerGrid accessibility', () => {
         })
     );
 
-    render(<PlayerGrid {...defaultProps} onPlayerSelect={onPlayerSelect} />);
+    render(<PlayerGrid {...defaultProps} actions={{ ...defaultProps.actions, onPlayerSelect }} />);
 
     const selectButton = screen.getByRole('button', { name: /select marcus bontempelli/i });
 
@@ -235,7 +250,12 @@ describe('PlayerGrid accessibility', () => {
   });
 
   it('disables only queue actions while a queue update is pending', () => {
-    render(<PlayerGrid {...defaultProps} isQueueMutationPending />);
+    render(
+      <PlayerGrid
+        {...defaultProps}
+        selection={{ ...defaultProps.selection, isQueueMutationPending: true }}
+      />
+    );
 
     expect(screen.getByRole('button', { name: /add marcus bontempelli to queue/i })).toBeDisabled();
     expect(screen.getByRole('button', { name: /select marcus bontempelli/i })).not.toBeDisabled();
@@ -252,7 +272,7 @@ describe('PlayerGrid accessibility', () => {
         {...defaultProps}
         players={twoPlayers}
         totalPlayers={twoPlayers.length}
-        pendingWatchlistPlayerIds={['player-1']}
+        selection={{ ...defaultProps.selection, pendingWatchlistPlayerIds: ['player-1'] }}
       />
     );
 
@@ -376,7 +396,7 @@ describe('PlayerGrid accessibility', () => {
     render(
       <PlayerGrid
         {...defaultProps}
-        sortBy="category:tackles"
+        filters={{ ...defaultProps.filters, sortBy: 'category:tackles' }}
         categoryDirections={{ goals: 'HIGH_WINS', tackles: 'LOW_WINS' }}
       />
     );

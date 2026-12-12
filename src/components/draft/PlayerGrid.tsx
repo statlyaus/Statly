@@ -24,19 +24,16 @@ import { usePlayerGridKeyboard } from './usePlayerGridKeyboard';
 import { usePlayerGridWindow } from './usePlayerGridWindow';
 import { usePlayerPickSelection } from './usePlayerPickSelection';
 
-interface PlayerGridProps {
-  players: DraftPlayer[];
-  totalPlayers: number;
-  onPlayerSelect: (player: DraftPlayer) => void | Promise<void>;
-  onAddToQueue: (player: DraftPlayer) => void;
-  onToggleWatchlist: (player: DraftPlayer) => void;
+export interface PlayerGridSelection {
   canMakePick: boolean;
   queuedPlayerIds: string[];
   watchedPlayerIds: string[];
   pendingWatchlistPlayerIds?: string[];
-  selectedCategories: FantasyCategoryKey[];
-  /** The league's direction per category; a LOW_WINS category sorts lowest first. */
-  categoryDirections?: CategoryDirections;
+  isLoading: boolean;
+  isQueueMutationPending?: boolean;
+}
+
+export interface PlayerGridFilters {
   searchQuery: string;
   onSearchChange: (query: string) => void;
   positionFilter: string;
@@ -47,8 +44,23 @@ interface PlayerGridProps {
   statSeason?: number | null;
   statSeasons?: number[];
   onStatSeasonChange?: (season: number) => void;
-  isLoading: boolean;
-  isQueueMutationPending?: boolean;
+}
+
+export interface PlayerGridActions {
+  onPlayerSelect: (player: DraftPlayer) => void | Promise<void>;
+  onAddToQueue: (player: DraftPlayer) => void;
+  onToggleWatchlist: (player: DraftPlayer) => void;
+}
+
+export interface PlayerGridProps {
+  players: DraftPlayer[];
+  totalPlayers: number;
+  selectedCategories: FantasyCategoryKey[];
+  /** The league's direction per category; a LOW_WINS category sorts lowest first. */
+  categoryDirections?: CategoryDirections;
+  selection: PlayerGridSelection;
+  filters: PlayerGridFilters;
+  actions: PlayerGridActions;
   emptyStateMessage?: string;
   className?: string;
 }
@@ -56,30 +68,35 @@ interface PlayerGridProps {
 export default function PlayerGrid({
   players,
   totalPlayers,
-  onPlayerSelect,
-  onAddToQueue,
-  onToggleWatchlist,
-  canMakePick,
-  queuedPlayerIds,
-  watchedPlayerIds,
-  pendingWatchlistPlayerIds = [],
   selectedCategories,
   categoryDirections = {},
-  searchQuery,
-  onSearchChange,
-  positionFilter,
-  onPositionFilterChange,
-  availablePositions,
-  sortBy,
-  onSortChange,
-  statSeason,
-  statSeasons,
-  onStatSeasonChange,
-  isLoading,
-  isQueueMutationPending = false,
+  selection,
+  filters,
+  actions,
   emptyStateMessage,
   className,
 }: PlayerGridProps): React.JSX.Element {
+  const {
+    canMakePick,
+    queuedPlayerIds,
+    watchedPlayerIds,
+    pendingWatchlistPlayerIds = [],
+    isLoading,
+    isQueueMutationPending = false,
+  } = selection;
+  const {
+    searchQuery,
+    onSearchChange,
+    positionFilter,
+    onPositionFilterChange,
+    availablePositions,
+    sortBy,
+    onSortChange,
+    statSeason,
+    statSeasons,
+    onStatSeasonChange,
+  } = filters;
+  const { onPlayerSelect, onAddToQueue, onToggleWatchlist } = actions;
   const searchInputRef = useRef<HTMLInputElement>(null);
   const queuedIds = useMemo(() => new Set(queuedPlayerIds), [queuedPlayerIds]);
   const watchedIds = useMemo(() => new Set(watchedPlayerIds), [watchedPlayerIds]);
