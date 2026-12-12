@@ -1,0 +1,227 @@
+import { useEffect, useRef, useState } from 'react';
+import type { League, LeagueFixtureGenerationMode } from '@/types/leagues';
+import type { DraftAutoPickRules, PositionLimitKey } from '@/lib/draftSettings';
+import { authenticatedFetch } from '@/lib/authenticatedFetch';
+import {
+  createFallbackLeagueSettings,
+  normalizeLeagueSettingsPayload,
+  type LeagueSettingsMessage,
+  type LeagueSettingsResponse,
+} from './leagueSettingsNormalize';
+
+interface UseLeagueSettingsOptions {
+  league: League;
+  memberCount: number;
+  isAdmin: boolean;
+  isActive: boolean;
+  currentUserId?: string;
+}
+
+/**
+ * The commissioner's league settings form: loads them from the settings route, keeps Save off
+ * until that load succeeds, and saves the whole form back.
+ */
+export function useLeagueSettings({
+  league,
+  memberCount,
+  isAdmin,
+  isActive,
+  currentUserId,
+}: UseLeagueSettingsOptions) {
+  const [settings, setSettings] = useState<LeagueSettingsResponse>(() =>
+    createFallbackLeagueSettings(league)
+  );
+  const [isLoading, setIsLoading] = useState(false);
+  // Save stays off until the settings GET succeeds for this league, so the
+  // fallback defaults can never be written over the real settings.
+  const [loadState, setLoadState] = useState<{
+    status: 'loading' | 'loaded' | 'failed';
+    league: League;
+  }>(() => ({ status: 'loading', league }));
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const settingsLoaded = loadState.status === 'loaded' && loadState.league === league;
+  const settingsLoadFailed = loadState.status === 'failed' && loadState.league === league;
+  const [isSaving, setIsSaving] = useState(false);
+  const [message, setMessage] = useState<LeagueSettingsMessage | null>(null);
+  const loadGenerationRef = useRef(0);
+  const saveGenerationRef = useRef(0);
+  const saveAbortControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    setSettings(createFallbackLeagueSettings(league));
+  }, [league]);
+
+  useEffect(() => {
+    if (!isActive || !isAdmin) return;
+
+    const controller = new AbortController();
+    const generation = loadGenerationRef.current + 1;
+    loadGenerationRef.current = generation;
+    saveAbortControllerRef.current?.abort();
+    saveAbortControllerRef.current = null;
+    saveGenerationRef.current += 1;
+    setIsSaving(false);
+    async function loadLeagueSettings() {
+      try {
+        setIsLoading(true);
+        setLoadState({ status: 'loading', league });
+        setMessage(null);
+        const response = await authenticatedFetch(
+          `/api/leagues/${league.id}/settings`,
+          { signal: controller.signal },
+          currentUserId
+        );
+        const payload = await response.json();
+
+        if (!response.ok || !payload.success) {
+          throw new Error(payload.error ?? `status ${response.status}`);
+        }
+
+        if (controller.signal.aborted || generation !== loadGenerationRef.current) return;
+        setSettings(normalizeLeagueSettingsPayload(payload.data, league));
+        setLoadState({ status: 'loaded', league });
+      } catch (error) {
+        if (
+          controller.signal.aborted ||
+          generation !== loadGenerationRef.current ||
+          (error instanceof Error && error.name === 'AbortError')
+        ) {
+          return;
+        }
+        setLoadState({ status: 'failed', league });
+      } finally {
+        if (!controller.signal.aborted && generation === loadGenerationRef.current) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadLeagueSettings();
+    return () => {
+      controller.abort();
+      if (generation === loadGenerationRef.current) loadGenerationRef.current += 1;
+      saveAbortControllerRef.current?.abort();
+      saveGenerationRef.current += 1;
+    };
+  }, [currentUserId, isActive, isAdmin, league, loadAttempt]);
+
+  const updateLeagueSettings = (updates: Partial<LeagueSettingsResponse['league']>) => {
+    setSettings((current) => ({
+      ...current,
+      league: { ...current.league, ...updates },
+    }));
+  };
+
+  const updateDraftSettings = (updates: Partial<LeagueSettingsResponse['draft']>) => {
+    setSettings((current) => ({
+      ...current,
+      draft: { ...current.draft, ...updates },
+    }));
+  };
+
+  const updatePositionLimit = (key: PositionLimitKey, value: number) => {
+    setSettings((current) => ({
+      ...current,
+      roster: {
+        ...current.roster,
+        positionLimits: {
+          ...current.roster.positionLimits,
+          [key]: value,
+        },
+      },
+    }));
+  };
+
+  const updateAutoPickRules = (updates: Partial<DraftAutoPickRules>) => {
+    setSettings((current) => ({
+      ...current,
+      draft: {
+        ...current.draft,
+        autoPickRules: { ...current.draft.autoPickRules, ...updates },
+      },
+    }));
+  };
+
+  const handleSaveSettings = async () => {
+    if (!isAdmin) return;
+    if (!settingsLoaded) return;
+
+    const controller = new AbortController();
+    const generation = saveGenerationRef.current + 1;
+    saveGenerationRef.current = generation;
+    saveAbortControllerRef.current?.abort();
+    saveAbortControllerRef.current = controller;
+    try {
+      setIsSaving(true);
+      setMessage(null);
+      const response = await authenticatedFetch(
+        `/api/leagues/${league.id}/settings`,
+        {
+          method: 'PUT',
+          signal: controller.signal,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(settings),
+        },
+        currentUserId
+      );
+      const payload = await response.json();
+
+      if (!response.ok || !payload.success) {
+        throw new Error(payload.error ?? `status ${response.status}`);
+      }
+
+      if (controller.signal.aborted || generation !== saveGenerationRef.current) return;
+      setSettings(normalizeLeagueSettingsPayload(payload.data, league));
+      setMessage({ type: 'success', text: 'League settings saved.' });
+    } catch (error) {
+      if (
+        controller.signal.aborted ||
+        generation !== saveGenerationRef.current ||
+        (error instanceof Error && error.name === 'AbortError')
+      ) {
+        return;
+      }
+      setMessage({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'Failed to save league settings.',
+      });
+    } finally {
+      if (generation === saveGenerationRef.current) {
+        if (saveAbortControllerRef.current === controller) saveAbortControllerRef.current = null;
+        setIsSaving(false);
+      }
+    }
+  };
+
+  const formDisabled = !isAdmin || isSaving || !settingsLoaded;
+  const draftStructureLock = settings.locks.draftStructure;
+  const teamFillPercent = Math.min(100, Math.round((memberCount / settings.league.maxTeams) * 100));
+
+  const updateFixtureGenerationMode = (fixtureGenerationMode: LeagueFixtureGenerationMode) => {
+    setSettings((current) => ({
+      ...current,
+      scoring: { ...current.scoring, fixtureGenerationMode },
+    }));
+  };
+
+  return {
+    settings,
+    setSettings,
+    isLoading,
+    settingsLoadFailed,
+    isSaving,
+    message,
+    retryLoad: () => setLoadAttempt((attempt) => attempt + 1),
+    updateLeagueSettings,
+    updateDraftSettings,
+    updatePositionLimit,
+    updateAutoPickRules,
+    updateFixtureGenerationMode,
+    handleSaveSettings,
+    formDisabled,
+    draftStructureLock,
+    teamFillPercent,
+  };
+}
+
+export type LeagueSettingsForm = ReturnType<typeof useLeagueSettings>;
