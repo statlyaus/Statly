@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { AlertTriangle, LockKeyhole } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, LockKeyhole } from 'lucide-react';
 
 import { useAuth } from '@/contexts/AuthContext';
 import { DraftProvider } from '@/contexts/DraftContext';
@@ -42,6 +42,26 @@ function DraftAccessState({
   );
 }
 
+/**
+ * The draft room fills the screen without the app bar (`isImmersiveAppPath`), so this bar keeps one
+ * way out on screen in every state: loading, failed, finished, even crashed, since it sits outside
+ * the room's error boundary (Apple HIG, "Going full screen").
+ */
+function DraftRoomBar() {
+  return (
+    <nav
+      aria-label="Draft room"
+      data-draft-room-bar
+      className="ground-white sticky top-0 z-40 flex min-h-[var(--draft-room-bar)] items-center border-b border-border bg-card px-4 py-1.5 text-foreground sm:px-6 lg:px-8"
+    >
+      <Link href="/drafts" className={buttonStyles()}>
+        <ArrowLeft className="size-5" aria-hidden="true" />
+        Back to drafts
+      </Link>
+    </nav>
+  );
+}
+
 export default function DraftPage() {
   const params = useParams();
   const { user } = useAuth();
@@ -70,10 +90,13 @@ export default function DraftPage() {
   }
 
   return (
-    <DraftErrorBoundary>
-      <DraftProvider draftId={draftId} userId={user.uid}>
-        <UnifiedDraftRoom draftId={draftId} userId={user.uid} />
-      </DraftProvider>
-    </DraftErrorBoundary>
+    <>
+      <DraftRoomBar />
+      <DraftErrorBoundary>
+        <DraftProvider draftId={draftId} userId={user.uid}>
+          <UnifiedDraftRoom draftId={draftId} userId={user.uid} />
+        </DraftProvider>
+      </DraftErrorBoundary>
+    </>
   );
 }

@@ -180,6 +180,7 @@
   --field-placeholder: var(--brand-secondary-text);
   --ring: var(--brand-bar); /* Focus is cobalt on light grounds */
   --app-shell-max-width: 2100px;
+  --draft-room-bar: 3.75rem; /* The draft room's own bar: a 44px button plus 6px above and below */
 }
 
 /* Grounds (docs/product/style-guide.md, "Grounds"). A ground sets the roles components read, so a
@@ -277,6 +278,10 @@
 }
 
 @layer base {
+  /* Sticky bars set scroll padding, so focus never lands behind the draft room bar. */
+  html:has([data-draft-room-bar]) {
+    scroll-padding-top: calc(var(--draft-room-bar) + 1rem);
+  }
   * {
     /* Raw roles, not the --color-* aliases, so a ground's redefinition reaches bare borders and
        outlines inside it. */
@@ -295,6 +300,30 @@
   /* Display type is Geist, set tight. Headings are sentence case, so no case transform here. */
   .font-display {
     letter-spacing: -0.02em;
+  }
+}
+
+/* Apple's Text views guidance (style guide, "Fields"): on a touch screen every text field and text
+   area reads at 1rem at least, because iOS zooms the page into a field set smaller than 16px and
+   leaves it zoomed. Outside any layer so it outranks a field's text-sm; fields already set larger
+   keep their size. */
+@media (pointer: coarse) {
+  :is(
+    input:not(
+      [type='checkbox'],
+      [type='radio'],
+      [type='range'],
+      [type='color'],
+      [type='file'],
+      [type='button'],
+      [type='submit'],
+      [type='reset'],
+      [type='image']
+    ),
+    textarea,
+    select
+  ):not(.text-lg, .text-xl, .text-2xl) {
+    font-size: 1rem;
   }
 }
 

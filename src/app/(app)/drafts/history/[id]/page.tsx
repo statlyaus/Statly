@@ -155,7 +155,7 @@ export default function DraftHistoryDetailPage() {
           {draft && (
             <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(520px,0.48fr)] xl:items-end">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+                <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
                   Completed draft
                 </p>
                 <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
@@ -270,7 +270,7 @@ export default function DraftHistoryDetailPage() {
 function Metric({ label, value }: { label: string; value: number | string }) {
   return (
     <div className="border border-border bg-background px-4 py-3">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+      <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
         {label}
       </p>
       <p className="mt-1 text-2xl font-semibold">{value}</p>
@@ -282,7 +282,7 @@ function PickFeature({ label, pick }: { label: string; pick: DraftHistoryPick | 
   if (!pick) {
     return (
       <section className="border border-border bg-card p-5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+        <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           {label}
         </p>
         <p className="mt-3 text-sm text-muted-foreground">No pick recorded</p>
@@ -292,7 +292,7 @@ function PickFeature({ label, pick }: { label: string; pick: DraftHistoryPick | 
 
   return (
     <section className="border border-border bg-card p-5">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+      <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
         {label}
       </p>
       <div className="mt-4 flex items-center gap-4">

@@ -41,7 +41,7 @@ export const buttonStyles = cva(
       size: {
         lg: 'min-h-12 border-[2.5px] text-base',
         md: 'min-h-11 border-[2.5px] text-sm',
-        sm: 'min-h-8 border-2 text-[13px]',
+        sm: 'min-h-8 border-2 text-[0.8125rem]',
         xs: 'min-h-7 border-2 text-xs',
       },
     },
@@ -80,7 +80,7 @@ export const resultFill = {
 } as const;
 
 export const badgeStyles = cva(
-  'tape inline-flex items-center gap-1 whitespace-nowrap font-display text-[11px] font-extrabold',
+  'tape inline-flex items-center gap-1 whitespace-nowrap font-display text-[0.6875rem] font-extrabold',
   {
     variants: {
       tone: {
@@ -155,7 +155,7 @@ export const fieldStyles = cva(
 export const fieldLabelStyles = 'flex flex-col gap-1 text-sm font-medium text-foreground';
 
 export const kbdStyles =
-  'rounded-sm border border-border bg-muted px-1 font-sans text-[11px] font-semibold text-foreground';
+  'rounded-sm border border-border bg-muted px-1 font-sans text-[0.6875rem] font-semibold text-foreground';
 
 // Tables (style guide, "Tables"): one frame, a stone header row, hairline rules between rows and
 // never stripes, body rows at least 44px (py-3 around text-sm's 20px line), nothing centred. A number column puts
@@ -170,7 +170,7 @@ export const tableStyles = {
   td: 'px-4 py-3 align-middle',
   number: 'text-right tabular-nums',
   // Compact tables inside a card, figure or disclosure: no frame, 32px rows, and the caller sets the
-  // type size (`ts-small`, `text-[13px]`) because the surrounding prose sets it.
+  // type size (`ts-small`, `text-[0.8125rem]`) because the surrounding prose sets it.
   compactTable: 'w-full border-collapse text-left',
   compactTh: 'px-2 py-1.5 align-bottom text-xs font-semibold text-muted-foreground',
   compactTd: 'px-2 py-1.5 align-middle',

@@ -184,7 +184,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
   // Loading
   if (draft.isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
+      <div className="flex min-h-[calc(100vh-var(--draft-room-bar))] items-center justify-center bg-background">
         <div className="text-center">
           <Spinner size="lg" label="Loading the draft room" className="mb-6" />
           <h2 className="mb-2 text-2xl font-semibold text-foreground">Loading Draft Room</h2>
@@ -197,7 +197,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
   // Error
   if (draft.error) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background p-4">
+      <div className="flex min-h-[calc(100vh-var(--draft-room-bar))] items-center justify-center bg-background p-4">
         <div className="w-full max-w-md text-center">
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center bg-destructive/10">
             <svg
@@ -235,7 +235,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
   // No draft
   if (!draft.draft) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
+      <div className="flex min-h-[calc(100vh-var(--draft-room-bar))] items-center justify-center bg-background">
         <div className="text-center">
           <h2 className="mb-4 text-2xl font-bold text-foreground">Draft Not Found</h2>
           <p className="text-muted-foreground">
@@ -326,7 +326,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
 
   return (
     <DraftErrorBoundary>
-      <div className="ground-stone min-h-screen">
+      <div className="ground-stone min-h-[calc(100vh-var(--draft-room-bar))]">
         {/* Connection Status */}
         <ConnectionStatus
           status={draft.connection.status}
@@ -508,9 +508,6 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                       League chat
                     </button>
                   ) : null}
-                  <Link href="/drafts" className={buttonStyles()}>
-                    Back to drafts
-                  </Link>
                   <Link href={historyHref} className={buttonStyles()}>
                     {historyLinkLabel}
                   </Link>
@@ -619,7 +616,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                 watchlistCount={watchlistItems.length}
                 queuePanel={queuePanel}
                 watchlistPanel={watchlistPanel}
-                className="ground-white h-full min-h-[30rem] border-border bg-card text-foreground lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)]"
+                className="ground-white h-full min-h-[30rem] border-border bg-card text-foreground lg:sticky lg:top-[calc(var(--draft-room-bar)+1rem)] lg:max-h-[calc(100vh-var(--draft-room-bar)-2rem)]"
               />
 
               <div className="flex min-h-0 min-w-0 overflow-x-auto">
@@ -661,7 +658,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
               </div>
 
               <aside className="hidden min-h-0 lg:block" aria-label="Desktop pick feed">
-                <div className="ground-white sticky top-4 flex h-full min-h-[30rem] max-h-[calc(100vh-2rem)] flex-col overflow-hidden border border-border bg-card p-3 text-foreground">
+                <div className="ground-white sticky top-[calc(var(--draft-room-bar)+1rem)] flex h-full min-h-[30rem] max-h-[calc(100vh-var(--draft-room-bar)-2rem)] flex-col overflow-hidden border border-border bg-card p-3 text-foreground">
                   {desktopPickFeed}
                 </div>
               </aside>

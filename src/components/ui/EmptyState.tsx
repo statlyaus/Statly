@@ -46,7 +46,7 @@ export function EmptyState({
     >
       <SherrinMark className="w-28 origin-[50%_85%] text-foreground motion-safe:animate-sherrin-roll" />
       {comingSoon ? (
-        <span className="font-display text-[11px] font-bold uppercase tracking-[0.1em] text-primary">
+        <span className="font-display text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-primary">
           Coming soon
         </span>
       ) : null}

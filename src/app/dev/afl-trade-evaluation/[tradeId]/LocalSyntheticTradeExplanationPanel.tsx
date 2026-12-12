@@ -164,7 +164,7 @@ function ClubExplanation({
             className="inline-flex min-h-11 min-w-12 flex-col items-center justify-center rounded-lg border border-border bg-card px-2 text-foreground"
           >
             <span className="text-base font-bold">{club.grade.grade ?? '—'}</span>
-            <span className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="text-[0.6875rem] font-semibold uppercase tracking-wide text-muted-foreground">
               {club.grade.state === 'provisional' ? 'Provisional' : club.grade.state}
             </span>
           </span>

@@ -278,7 +278,7 @@ export function PlayerLeagueAvailabilityPanel({
           ) : summary.total > 0 ? (
             <div className="shrink-0 text-right">
               <div className="text-sm font-semibold tabular-nums">{summary.addable} available</div>
-              <div className="mt-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+              <div className="mt-1 text-[0.6875rem] font-medium uppercase tracking-wide text-muted-foreground">
                 {summary.waiver} waiver / {summary.owned} owned
               </div>
             </div>
@@ -352,7 +352,7 @@ export function PlayerLeagueAvailabilityPanel({
                           </h3>
                           <span
                             className={cn(
-                              'shrink-0 text-[11px] font-semibold uppercase tracking-wide',
+                              'shrink-0 text-[0.6875rem] font-semibold uppercase tracking-wide',
                               getStatusClass(row.status)
                             )}
                           >
