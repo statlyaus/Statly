@@ -77,7 +77,9 @@ export default function GiphyMessageMedia({ gif }: GiphyMessageMediaProps): Reac
     <div className="mt-2 max-w-[22.5rem]">
       {resolvedGif && resolvedImage ? (
         <>
-          <div className="ground-white relative max-h-60 overflow-hidden bg-accent">
+          {/* The whole GIF, scaled to fit: cropping it to a fixed box cut off the captions many GIFs
+              carry along the bottom. */}
+          <div className="ground-white relative w-fit max-w-full bg-accent">
             <img
               src={resolvedImage.url}
               alt={imageAlt}
@@ -85,7 +87,7 @@ export default function GiphyMessageMedia({ gif }: GiphyMessageMediaProps): Reac
               height={resolvedImage.height}
               loading="lazy"
               decoding="async"
-              className="max-h-60 w-full object-cover"
+              className="block h-auto max-h-60 w-auto max-w-full"
             />
             <button
               ref={expandButtonRef}

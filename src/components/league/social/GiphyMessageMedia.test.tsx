@@ -35,7 +35,7 @@ describe('GiphyMessageMedia', () => {
     };
   });
 
-  it('constrains a GIF in the timeline and opens an accessible expanded preview', async () => {
+  it('fits the whole GIF in the timeline and opens an accessible expanded preview', async () => {
     const user = userEvent.setup();
     const { container } = render(
       <GiphyMessageMedia gif={{ provider: 'giphy', id: 'xT9IgG50Fb7Mi0prBC' }} />
@@ -47,6 +47,8 @@ describe('GiphyMessageMedia', () => {
       'https://media.giphy.com/celebration.gif'
     );
     expect(container.querySelector('.max-h-60')).toBeInTheDocument();
+    // Scaled to fit, never cropped, so a caption along the bottom of the GIF stays in view.
+    expect(screen.getByRole('img', { name: 'Celebration' })).not.toHaveClass('object-cover');
     expect(expand).toHaveClass('bg-background', 'hover:bg-muted');
 
     await user.click(expand);
