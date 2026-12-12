@@ -28,6 +28,9 @@ const PLAYERS = ['int-waiver-schedule-due', 'int-waiver-schedule-later'];
 // 6:30 am and 7:30 am in Melbourne on 15 January (daylight saving, UTC+11).
 const SIX_AM = new Date('2026-01-14T19:30:00Z');
 const SEVEN_AM = new Date('2026-01-14T20:30:00Z');
+// Due just before that day's 6 am run, and just after it.
+const BEFORE_RUN = new Date('2026-01-14T18:59:00Z');
+const AFTER_RUN = new Date('2026-01-14T19:15:00Z');
 
 // Firestore is a write-only compatibility projection here; nothing under test reads it back.
 const firestoreDoc = {
@@ -107,11 +110,10 @@ beforeEach(async () => {
   // One claim's waiver period has ended by 6 am; the other's has not ended at all yet.
   await prisma.teamAction.updateMany({
     where: { leagueId: LEAGUE, details: { path: ['playerId'], equals: PLAYERS[0] } },
-    data: { processingAt: new Date(SIX_AM.getTime() - 60_000) },
+    data: { processingAt: BEFORE_RUN },
   });
   await prisma.teamAction.updateMany({
     where: { leagueId: LEAGUE, details: { path: ['playerId'], equals: PLAYERS[1] } },
-    // Processing itself judges due-ness by the real clock, so "not yet" must be in the real future.
     data: { processingAt: new Date(Date.now() + 24 * 60 * 60_000) },
   });
 });
@@ -127,13 +129,24 @@ const statusOf = async (playerId: string) =>
   ).status;
 
 describe('daily waiver run', () => {
-  it('does nothing outside the 6 am Melbourne hour', async () => {
-    await expect(processDueLeagueWaivers(SEVEN_AM, service)).resolves.toEqual({
-      ran: false,
-      leagues: [],
-      failedLeagueIds: [],
+  it('leaves a claim that fell due after the 6 am run for the next day', async () => {
+    await prisma.teamAction.updateMany({
+      where: { leagueId: LEAGUE, details: { path: ['playerId'], equals: PLAYERS[0] } },
+      data: { processingAt: AFTER_RUN },
     });
+
+    const run = await processDueLeagueWaivers(SEVEN_AM, service);
+
+    expect(run.leagues.map((league) => league.leagueId)).not.toContain(LEAGUE);
     expect(await statusOf(PLAYERS[0])).toBe('PENDING');
+  });
+
+  it('settles at a later tick that day a due claim the 6 am run did not', async () => {
+    const run = await processDueLeagueWaivers(SEVEN_AM, service);
+
+    expect(run.failedLeagueIds).not.toContain(LEAGUE);
+    expect(await statusOf(PLAYERS[0])).toBe('PROCESSED');
+    expect(await statusOf(PLAYERS[1])).toBe('PENDING');
   });
 
   it('processes due claims at 6 am and leaves claims that are not yet due', async () => {
@@ -168,7 +181,7 @@ describe('daily waiver run', () => {
     });
     await prisma.teamAction.update({
       where: { id: rivalClaim.id },
-      data: { processingAt: new Date(SIX_AM.getTime() - 60_000) },
+      data: { processingAt: BEFORE_RUN },
     });
 
     const run = await processDueLeagueWaivers(SIX_AM, service);
@@ -202,7 +215,7 @@ describe('daily waiver run', () => {
     });
     await prisma.teamAction.update({
       where: { id: memberClaim.id },
-      data: { processingAt: new Date(SIX_AM.getTime() - 60_000) },
+      data: { processingAt: BEFORE_RUN },
     });
     await store.submitClaim({
       leagueId: LEAGUE,

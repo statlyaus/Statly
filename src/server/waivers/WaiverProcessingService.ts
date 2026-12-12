@@ -77,7 +77,7 @@ interface ClaimStore {
   acquireProcessingLease?(leagueId: string): Promise<Date | null>;
   releaseProcessingLease?(leagueId: string, startedAt: Date): Promise<void>;
   loadWaiverSettings?(leagueId: string): Promise<WaiverSettings>;
-  loadPendingClaims?(leagueId: string): Promise<WaiverClaim[]>;
+  loadPendingClaims?(leagueId: string, dueBy?: Date): Promise<WaiverClaim[]>;
   // A claim settles in one transaction: these take the settling transaction and never commit alone.
   claimPending(tx: WaiverSettlementTransaction, claim: WaiverClaim): Promise<Date | null>;
   rejectClaim(tx: WaiverSettlementTransaction, claim: WaiverClaim, isFAAB: boolean): Promise<void>;
@@ -309,7 +309,12 @@ export class WaiverProcessingService {
     private readonly claimStore: ClaimStore = new PrismaWaiverClaimStore()
   ) {}
 
-  async processLeague(input: { leagueId: string }): Promise<WaiverProcessingResult> {
+  /**
+   * Settles a league's due claims. `dueBy` is the cut-off for "due" (the scheduled run passes the
+   * 6 am run it belongs to, so a retry later that day settles nothing that fell due after 6 am); a
+   * manual run leaves it out and uses the current time.
+   */
+  async processLeague(input: { leagueId: string; dueBy?: Date }): Promise<WaiverProcessingResult> {
     // One run per league: two runs would each load the same pending claims, debit them twice, and
     // could award one player to two members.
     const lease = await this.claimStore.acquireProcessingLease?.(input.leagueId);
@@ -318,7 +323,7 @@ export class WaiverProcessingService {
     try {
       const [waiverSettings, claims] = await Promise.all([
         this.claimStore.loadWaiverSettings?.(input.leagueId) ?? Promise.resolve({}),
-        this.claimStore.loadPendingClaims?.(input.leagueId) ?? Promise.resolve([]),
+        this.claimStore.loadPendingClaims?.(input.leagueId, input.dueBy) ?? Promise.resolve([]),
       ]);
 
       const result = await this.processClaims({
