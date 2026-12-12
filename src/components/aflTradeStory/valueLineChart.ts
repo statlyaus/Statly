@@ -50,12 +50,16 @@ function checkpointPhrase({ kind, season }: Checkpoint): string {
  */
 export function valueLineTakeaway(nets: readonly AflTradeStoryTradeNet[]): string {
   const latest = nets.map((net) => ({ clubName: net.clubName, point: net.line.at(-1)! }));
-  const [first, second] = [...latest].sort((left, right) => right.point.net - left.point.net);
-  if (!first) return '';
+  const [first, second] = [...latest].sort((left, right) => right.point.net - left.point.net) as [
+    (typeof latest)[number],
+    (typeof latest)[number] | undefined,
+  ];
   const when = checkpointPhrase(first.point.checkpoint);
   const shown = (value: number) => Number(value.toFixed(1));
   if (second && shown(first.point.net) === shown(second.point.net))
-    return `The clubs are level ${when}.`;
+    return nets.length > 2
+      ? `${first.clubName} and ${second.clubName} are level at the top ${when}.`
+      : `The clubs are level ${when}.`;
   const ahead = nets.length > 2 ? 'are furthest ahead' : 'are ahead';
   return `${first.clubName} ${ahead} ${when}, with a net of ${netText(first.point)} PAV.`;
 }

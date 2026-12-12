@@ -116,6 +116,10 @@ describe('value line chart: words', () => {
     expect(valueLineTakeaway(pair('Geelong', 'GWS', [...RISING.slice(0, -1), 0.04]))).toBe(
       'The clubs are level at the end of 2026.'
     );
+    // Two of three clubs level at the top: the third is behind, so the clubs are not all level.
+    expect(
+      valueLineTakeaway([net('Brisbane', [5]), net('Carlton', [5]), net('Fremantle', [-10])])
+    ).toBe('Brisbane and Carlton are level at the top at the trade.');
     // Before a season end, the latest checkpoint is the trade or a draft.
     expect(valueLineTakeaway(pair('Geelong', 'GWS', [3, 12]))).toBe(
       'Geelong are ahead at the 2019 draft, with a net of +12.0 PAV.'
