@@ -191,6 +191,8 @@ export default function NewLeaguePage() {
                 ref={leagueNameInputRef}
                 id="leagueName"
                 type="text"
+                autoComplete="off"
+                autoCorrect="off"
                 value={leagueName}
                 onChange={(e) => {
                   const nextName = e.target.value;

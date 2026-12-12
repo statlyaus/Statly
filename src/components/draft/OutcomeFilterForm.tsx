@@ -25,6 +25,7 @@ export function OutcomeFilterForm({
         <input
           name="q"
           type="search"
+          enterKeyHint="search"
           defaultValue={query.q}
           maxLength={160}
           className="mt-2 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
@@ -46,6 +47,7 @@ export function OutcomeFilterForm({
         <input
           name="year"
           type="number"
+          inputMode="numeric"
           min={1897}
           max={2200}
           defaultValue={query.year ?? ''}

@@ -20,6 +20,7 @@ export function LeagueRosterSettingsSection({ form }: { form: LeagueSettingsForm
             {POSITION_LIMIT_LABELS[key]}
             <input
               type="number"
+              inputMode="numeric"
               min={0}
               max={key === 'BENCH' ? 20 : 30}
               value={settings.roster.positionLimits[key]}

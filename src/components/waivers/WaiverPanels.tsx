@@ -131,6 +131,7 @@ export function WaiverToolbar({
           <input
             id="waiver-player-search"
             type="search"
+            enterKeyHint="search"
             value={searchTerm}
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder="Search players by name, position, or club..."

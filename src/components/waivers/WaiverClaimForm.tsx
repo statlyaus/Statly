@@ -49,6 +49,7 @@ export function WaiverClaimForm({
           <input
             id={`waiver-bid-${player.id}`}
             type="number"
+            inputMode="numeric"
             min={minimumBid}
             value={bidAmount}
             onChange={(event) => onBidChange(Math.max(minimumBid, Number(event.target.value) || 0))}
