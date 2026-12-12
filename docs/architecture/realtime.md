@@ -226,6 +226,15 @@ hydrated only after the winning shared baseline. A client may fall back to v1 on
 is established. The server invalidates and drains pending v2 cleanup before accepting that v1 join, so
 a late rollback cannot remove the fallback subscription.
 
+When the draft room client sees a sequence gap or a reconnect, it keeps the room on screen with
+picks paused and resyncs in the background. The resync reads the draft and its whole persisted pick
+set with the HTTP cache bypassed, and only a baseline that includes the picks lifts the pause. A
+failed read is retried after 1, 2 and 4 seconds and so on, capped at 15 seconds, until one lands or
+the room closes; only the first load shows an error screen. A pick request that gets no answer within
+10 seconds is reported as unconfirmed and the room is read back. When a connected v2 socket has not
+delivered a saved pick within 5 seconds, the client puts the pick on the board and rejoins for a
+fresh baseline.
+
 Protocol v1 remains a temporary compatibility path for clients that omit capabilities or explicitly
 request v1. An explicit unsupported capability set fails; it does not silently downgrade. The legacy
 in-memory websocket manager is v1-only and is not an authority for Prisma-backed v2 rooms.
@@ -237,6 +246,13 @@ draft scheduling revision. Outbox delivery reconciles the latest Prisma clock im
 repeat that reconciliation at startup and on a bounded interval under a distributed lease. Stale jobs
 are harmless because execution revalidates persisted status, deadline, and revision. Cron and Firebase
 Functions may wake or enqueue work, but they do not decide which player is selected.
+
+Draft room reads tolerate a Redis outage. The draft and picks routes and both socket joins still
+converge the clock in Prisma, but if BullMQ cannot take the expiry job they return the persisted
+state instead of failing, so members can keep picking. After one failure, reads in that process skip
+Redis for 10 seconds rather than each waiting out the command timeout. Each deferred read increments
+`draft_clock_scheduling_deferred_total{reason}` with `scheduling_failed` or `cooldown`. The worker's
+reconciliation interval re-arms the pick timer once Redis is back.
 
 Production startup fails closed when required Redis connectivity is unavailable. Tests and production
 builds may use explicit repository-supported disabled modes; they must not silently carry into a real
