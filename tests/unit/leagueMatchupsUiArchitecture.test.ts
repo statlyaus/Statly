@@ -9,7 +9,16 @@ function readRepoFile(path: string): string {
 
 describe('league matchups UI architecture', () => {
   it('adds service-backed league matchups, lineup, standings, and scoring settings surfaces', () => {
-    const leagueTabs = readRepoFile('src/components/league/LeagueTabs.tsx');
+    const leagueTabs = [
+      'LeagueTabs.tsx',
+      'leagueTabPanels.tsx',
+      'leagueTabModel.ts',
+      'LeagueTabNav.tsx',
+      'LeagueDraftTab.tsx',
+      'useLeagueTabs.ts',
+    ]
+      .map((name) => readRepoFile(`src/components/league/${name}`))
+      .join('\n');
     const matchupsPanel =
       readRepoFile('src/components/league/matchups/LeagueMatchupsPanel.tsx') +
       '\n' +

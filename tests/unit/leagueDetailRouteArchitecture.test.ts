@@ -93,10 +93,16 @@ describe('league detail route architecture', () => {
   });
 
   it('keeps the tabbed league overview free of legacy placeholder sections', () => {
-    const tabsSource = readFileSync(
-      join(process.cwd(), 'src/components/league/LeagueTabs.tsx'),
-      'utf8'
-    );
+    const tabsSource = [
+      'LeagueTabs.tsx',
+      'leagueTabPanels.tsx',
+      'leagueTabModel.ts',
+      'LeagueTabNav.tsx',
+      'LeagueDraftTab.tsx',
+      'useLeagueTabs.ts',
+    ]
+      .map((name) => readFileSync(join(process.cwd(), 'src/components/league', name), 'utf8'))
+      .join('\n');
 
     expect(tabsSource).not.toContain(
       "import LeagueOverview from '@/components/league/LeagueOverview'"
