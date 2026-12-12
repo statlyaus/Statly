@@ -21,6 +21,8 @@ export interface ShareButtonProps {
   className?: string;
 }
 
+const MANUAL_COPY = 'Copy failed. Select the link and copy it.';
+
 type Outcome = { kind: 'idle' } | { kind: 'copied' } | { kind: 'manual'; url: string };
 
 /**
@@ -57,14 +59,14 @@ export function ShareButton({
   async function share() {
     const absolute = new URL(url, window.location.origin).toString();
     const data: ShareData = { title, url: absolute, ...(text ? { text } : {}) };
-    if (typeof navigator.share === 'function' && (navigator.canShare?.(data) ?? true)) {
+    if (typeof navigator.share === 'function') {
       try {
         await navigator.share(data);
         return;
       } catch (error) {
         // Closing the sheet is a choice, not a failure.
         if (error instanceof DOMException && error.name === 'AbortError') return;
-        // Anything else (a denied permission, an unsupported payload): copy the link instead.
+        // Anything else (a denied permission): copy the link instead.
       }
     }
     const copied = await copyText(absolute);
@@ -83,12 +85,12 @@ export function ShareButton({
       </button>
       {/* Mounted from the start so screen readers announce the copy when it happens. */}
       <p aria-live="polite" className="sr-only">
-        {outcome.kind === 'copied' ? 'Link copied' : ''}
+        {outcome.kind === 'copied' ? 'Link copied' : outcome.kind === 'manual' ? MANUAL_COPY : ''}
       </p>
       {outcome.kind === 'manual' ? (
         <div className="w-full min-w-64">
           <label htmlFor={manualId} className="text-sm text-destructive-text">
-            Copy failed. Select the link and copy it.
+            {MANUAL_COPY}
           </label>
           <input
             id={manualId}
