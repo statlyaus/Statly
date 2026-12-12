@@ -55,6 +55,19 @@ while identity and action context remain discoverable.
 Full-screen draft/broadcast experiences can opt out of the standard shell, but that ownership must be
 explicit at the route/layout boundary. Do not make each page remember to reconstruct a shared shell.
 
+Full-screen surfaces follow Apple's "Going full screen" guidance:
+
+- People choose when to go in and when to leave. A route never enters or leaves full screen by
+  itself, even when the draft ends.
+- One way out stays on screen in every state, including loading, errors and crashes. The draft
+  room's sticky bar (`DraftRoomBar` in `src/app/(app)/drafts/[id]/page.tsx`) sits outside the room's
+  error boundary for that reason. Its height is the `--draft-room-bar` token, which the sticky rails
+  and the page's scroll padding read.
+- Anything that moves by itself, such as the home page's wins deck, pauses while the page is hidden
+  or scrolled off screen. When people come back, the card they left gets a full turn.
+- The browser keeps content inside the screen's safe area. Leave `viewport-fit=cover` off unless the
+  page pads for the notch and the home indicator.
+
 The shell (`src/components/navigation/AppLayout.tsx`) owns the landmarks: the header's primary links
 sit in `<nav aria-label="Main">`, and the shell renders the page's only `<main id="main-content">`,
 which the skip link targets. Pages under `src/app/(app)` wrap their content in a `<div>` or
