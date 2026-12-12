@@ -1,4 +1,5 @@
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
+import { MAX_AFL_SEASON_ROUND } from '@/server/leagues/competitionRules';
 import type { LeagueFixtureGenerationMode } from '@/types/leagues';
 
 export type CompetitionRules = {
@@ -56,6 +57,17 @@ export interface CompetitionSettingsPanelProps {
   currentUserId?: string;
   fixtureGenerationMode: LeagueFixtureGenerationMode;
   onFixtureGenerationModeChange: (mode: LeagueFixtureGenerationMode) => void;
+}
+
+/** Entries in the excluded-rounds box that are not an AFL round (1 to 24), as typed. */
+export function invalidExcludedRounds(value: string): string[] {
+  return value
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(
+      (entry) =>
+        entry !== '' && !(/^[1-9]\d*$/.test(entry) && Number(entry) <= MAX_AFL_SEASON_ROUND)
+    );
 }
 
 export function parseExcludedRounds(value: string) {
