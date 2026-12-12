@@ -1,6 +1,6 @@
 'use client';
 
-import { EnvelopeIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline';
+import { Mail, AlertTriangle } from 'lucide-react';
 import type { AuthFormState } from './useAuthForm';
 
 /** Email field with inline validation. */
@@ -14,7 +14,7 @@ export function AuthEmailField({ form }: { form: AuthFormState }) {
       </label>
       <div className="relative group">
         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-          <EnvelopeIcon
+          <Mail
             className={`w-5 h-5 transition-colors ${
               showEmailError
                 ? 'text-destructive-text'
@@ -42,7 +42,7 @@ export function AuthEmailField({ form }: { form: AuthFormState }) {
       </div>
       {showEmailError && (
         <p id="email-error" className="text-sm text-destructive-text flex items-center gap-1">
-          <ExclamationTriangleIcon className="w-4 h-4" />
+          <AlertTriangle className="w-4 h-4" />
           {validation.email.message}
         </p>
       )}

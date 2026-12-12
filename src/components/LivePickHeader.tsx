@@ -6,7 +6,7 @@
  */
 
 import { useState, type ReactElement } from 'react';
-import { ClockIcon } from '@heroicons/react/24/outline';
+import { Clock } from 'lucide-react';
 
 import DraftPickTrain from '@/components/draft/DraftPickTrain';
 import {
@@ -203,7 +203,7 @@ export default function LivePickHeader({
                 role="timer"
                 aria-label={timerAriaLabel}
               >
-                <ClockIcon
+                <Clock
                   className={`h-6 w-6 ${timerState.phase === 'LIVE' && timeLeft <= 10 ? 'text-destructive-text' : 'text-muted-foreground'}`}
                   aria-hidden="true"
                 />

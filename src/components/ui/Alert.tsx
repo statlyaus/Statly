@@ -2,13 +2,7 @@
 
 import React from 'react';
 import type { ReactNode } from 'react';
-import {
-  CheckCircleIcon,
-  ExclamationTriangleIcon,
-  InformationCircleIcon,
-  XCircleIcon,
-  XMarkIcon,
-} from '@heroicons/react/24/outline';
+import { CheckCircle2, AlertTriangle, Info, XCircle, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 import { alertStyles, buttonStyles } from './controlStyles';
@@ -24,10 +18,10 @@ const ALERT_TONES: Record<
     iconClasses: string;
   }
 > = {
-  success: { icon: CheckCircleIcon, tone: 'success', iconClasses: 'text-success' },
-  error: { icon: XCircleIcon, tone: 'error', iconClasses: 'text-destructive-text' },
-  warning: { icon: ExclamationTriangleIcon, tone: 'deadline', iconClasses: 'text-foreground' },
-  info: { icon: InformationCircleIcon, tone: 'info', iconClasses: 'text-foreground' },
+  success: { icon: CheckCircle2, tone: 'success', iconClasses: 'text-success' },
+  error: { icon: XCircle, tone: 'error', iconClasses: 'text-destructive-text' },
+  warning: { icon: AlertTriangle, tone: 'deadline', iconClasses: 'text-foreground' },
+  info: { icon: Info, tone: 'info', iconClasses: 'text-foreground' },
 };
 
 interface AlertProps {
@@ -110,7 +104,7 @@ export default function Alert({
                 className={buttonStyles({ variant: 'ghost', size: 'xs' })}
                 aria-label="Dismiss alert"
               >
-                <XMarkIcon className="w-4 h-4" />
+                <X className="w-4 h-4" />
               </button>
             </div>
           )}

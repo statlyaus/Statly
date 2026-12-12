@@ -5,11 +5,7 @@ import { sendPasswordResetEmail } from 'firebase/auth';
 import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
 import { auth } from '@/lib/firebase/clientAuth';
 import { cn } from '@/lib/utils';
-import {
-  EnvelopeIcon,
-  CheckCircleIcon,
-  ExclamationTriangleIcon,
-} from '@heroicons/react/24/outline';
+import { Mail, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { Spinner } from '@/components/ui/Spinner';
 
 function toResetErrorMessage(err: unknown): string {
@@ -67,7 +63,7 @@ export default function ForgotPasswordForm() {
               onChange={(e) => setEmail(e.target.value)}
               required
             />
-            <EnvelopeIcon
+            <Mail
               aria-hidden="true"
               className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground"
             />
@@ -79,10 +75,7 @@ export default function ForgotPasswordForm() {
             role="alert"
             className={`flex items-start gap-3 p-3 text-sm font-medium ${alertStyles({ tone: 'error' })}`}
           >
-            <ExclamationTriangleIcon
-              aria-hidden="true"
-              className="h-5 w-5 shrink-0 text-destructive-text"
-            />
+            <AlertTriangle aria-hidden="true" className="h-5 w-5 shrink-0 text-destructive-text" />
             <span>{error}</span>
           </div>
         )}
@@ -91,7 +84,7 @@ export default function ForgotPasswordForm() {
             role="status"
             className={`flex items-start gap-3 p-3 text-sm font-medium ${alertStyles({ tone: 'success' })}`}
           >
-            <CheckCircleIcon aria-hidden="true" className="h-5 w-5 shrink-0 text-success" />
+            <CheckCircle2 aria-hidden="true" className="h-5 w-5 shrink-0 text-success" />
             <span>{success}</span>
           </div>
         )}

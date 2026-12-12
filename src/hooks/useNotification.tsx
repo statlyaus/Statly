@@ -5,11 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 
 import { floatingStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
-import {
-  CheckCircleIcon,
-  ExclamationTriangleIcon,
-  InformationCircleIcon,
-} from '@heroicons/react/24/outline';
+import { CheckCircle2, AlertTriangle, Info } from 'lucide-react';
 
 export interface NotificationState {
   show: boolean;
@@ -105,14 +101,12 @@ export function NotificationToast({
           >
             <div className="flex items-center gap-2">
               {notification.type === 'success' && (
-                <CheckCircleIcon aria-hidden="true" className="w-5 h-5" />
+                <CheckCircle2 aria-hidden="true" className="w-5 h-5" />
               )}
               {notification.type === 'error' && (
-                <ExclamationTriangleIcon aria-hidden="true" className="w-5 h-5" />
+                <AlertTriangle aria-hidden="true" className="w-5 h-5" />
               )}
-              {notification.type === 'info' && (
-                <InformationCircleIcon aria-hidden="true" className="w-5 h-5" />
-              )}
+              {notification.type === 'info' && <Info aria-hidden="true" className="w-5 h-5" />}
               <span className="text-sm font-medium">{notification.message}</span>
             </div>
           </div>

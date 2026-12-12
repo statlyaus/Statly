@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowPathIcon, InformationCircleIcon } from '@heroicons/react/24/outline';
+import { RefreshCw, Info } from 'lucide-react';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Spinner } from '@/components/ui/Spinner';
@@ -60,7 +60,7 @@ const MatchLogTable = (props: MatchLogTableProps) => {
           action={
             onRefresh ? (
               <button type="button" onClick={onRefresh} className={buttonStyles()}>
-                <ArrowPathIcon className="size-5" aria-hidden="true" />
+                <RefreshCw className="size-5" aria-hidden="true" />
                 Refresh Data
               </button>
             ) : undefined
@@ -84,7 +84,7 @@ const MatchLogTable = (props: MatchLogTableProps) => {
 
           {filteredAndSortedLogs.length === 0 && (
             <div className="py-8 text-center">
-              <InformationCircleIcon className="mx-auto mb-2 h-12 w-12 text-muted-foreground/40" />
+              <Info className="mx-auto mb-2 h-12 w-12 text-muted-foreground/40" />
               <p className="text-sm text-muted-foreground">No matches found with current filters</p>
               <button
                 type="button"

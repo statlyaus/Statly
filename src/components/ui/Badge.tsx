@@ -2,7 +2,7 @@
 
 import React from 'react';
 import type { ReactNode } from 'react';
-import { XMarkIcon } from '@heroicons/react/24/outline';
+import { X } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 // Badge variants
@@ -205,7 +205,7 @@ export default function Badge({
           className={`${sizeConfig.remove} text-current hover:text-opacity-70 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background`}
           aria-label={accessibleRemoveLabel}
         >
-          <XMarkIcon className="w-full h-full" />
+          <X className="w-full h-full" />
         </button>
       )}
     </>

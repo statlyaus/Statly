@@ -2,7 +2,7 @@
 
 import React, { useEffect } from 'react';
 import type { ReactNode } from 'react';
-import { XMarkIcon } from '@heroicons/react/24/outline';
+import { X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { createPortal } from 'react-dom';
 import { buttonStyles, floatingStyles } from '@/components/ui/controlStyles';
@@ -243,7 +243,7 @@ export default function Modal({
                       )}
                       aria-label="Close modal"
                     >
-                      <XMarkIcon className="w-6 h-6" />
+                      <X className="w-6 h-6" />
                     </button>
                   )}
                 </div>

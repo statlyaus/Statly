@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 describe('dependency and runtime hygiene', () => {
-  it('removes only unused UI packages and retains active icon libraries', () => {
+  it('removes unused UI packages and retains lucide-react as the sole icon library', () => {
     const packageJson = JSON.parse(read('package.json')) as {
       dependencies?: Record<string, string>;
     };
@@ -12,7 +12,7 @@ describe('dependency and runtime hygiene', () => {
     expect(dependencies).not.toHaveProperty('react-icons');
     expect(dependencies).not.toHaveProperty('canvas-confetti');
     expect(dependencies).not.toHaveProperty('react-confetti');
-    expect(dependencies).toHaveProperty('@heroicons/react');
+    expect(dependencies).not.toHaveProperty('@heroicons/react');
     expect(dependencies).toHaveProperty('lucide-react');
   });
 

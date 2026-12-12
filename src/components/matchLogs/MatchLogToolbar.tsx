@@ -1,11 +1,6 @@
 'use client';
 
-import {
-  ArrowPathIcon,
-  ArrowsUpDownIcon,
-  FunnelIcon,
-  MagnifyingGlassIcon,
-} from '@heroicons/react/24/outline';
+import { RefreshCw, ArrowUpDown, Filter, Search } from 'lucide-react';
 import { badgeStyles, buttonStyles, chipStyles } from '@/components/ui/controlStyles';
 import type { QuickFilter, SortField } from './matchLogTableTypes';
 import type { MatchLogTableState } from './useMatchLogTableState';
@@ -57,12 +52,12 @@ export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
             onClick={() => setShowFilters(!showFilters)}
             className={chipStyles({ picked: showFilters })}
           >
-            <FunnelIcon className="size-4" />
+            <Filter className="size-4" />
             Filters
           </button>
           {onRefresh && (
             <button type="button" onClick={onRefresh} className={buttonStyles({ size: 'sm' })}>
-              <ArrowPathIcon className="size-4" />
+              <RefreshCw className="size-4" />
               Refresh
             </button>
           )}
@@ -75,7 +70,7 @@ export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
             <label htmlFor="match-log-search" className="sr-only">
               Search match logs
             </label>
-            <MagnifyingGlassIcon
+            <Search
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
             />
@@ -113,7 +108,7 @@ export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
               className={buttonStyles()}
               aria-label={`Sort ${sortDirection === 'desc' ? 'low to high' : 'high to low'}`}
             >
-              <ArrowsUpDownIcon className="size-5" aria-hidden="true" />
+              <ArrowUpDown className="size-5" aria-hidden="true" />
               {sortDirection === 'desc' ? 'High first' : 'Low first'}
             </button>
             {(Object.keys(quickFilterLabels) as QuickFilter[]).map((filter) => (

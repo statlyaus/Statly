@@ -4,11 +4,7 @@ import { motion } from 'framer-motion';
 import { NotificationToast } from '@/hooks/useNotification';
 import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
-import {
-  ArrowRightOnRectangleIcon,
-  ExclamationTriangleIcon,
-  UserPlusIcon,
-} from '@heroicons/react/24/outline';
+import { LogIn, AlertTriangle, UserPlus } from 'lucide-react';
 import { Spinner } from '@/components/ui/Spinner';
 import type { AuthFormProps } from '@/components/auth/authFormHelpers';
 import { AuthEmailField } from './auth/AuthEmailField';
@@ -101,7 +97,7 @@ const AuthForm = (props: AuthFormProps) => {
               animate={{ opacity: 1, scale: 1 }}
               className={`flex items-center gap-3 p-4 ${alertStyles({ tone: 'error' })}`}
             >
-              <ExclamationTriangleIcon className="w-5 h-5 text-destructive-text flex-shrink-0" />
+              <AlertTriangle className="w-5 h-5 text-destructive-text flex-shrink-0" />
               <span className="text-sm font-medium">{error}</span>
             </motion.div>
           )}
@@ -119,11 +115,7 @@ const AuthForm = (props: AuthFormProps) => {
               </>
             ) : (
               <>
-                {isSignup ? (
-                  <UserPlusIcon className="w-5 h-5" />
-                ) : (
-                  <ArrowRightOnRectangleIcon className="w-5 h-5" />
-                )}
+                {isSignup ? <UserPlus className="w-5 h-5" /> : <LogIn className="w-5 h-5" />}
                 <span>{isSignup ? 'Create Account' : 'Sign In'}</span>
               </>
             )}
