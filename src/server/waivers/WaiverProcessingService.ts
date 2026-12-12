@@ -7,6 +7,7 @@ import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 import { findBiteFreeze } from '@/server/leagues/bitePending';
 import { lockLeagueRowOrBusy, SCHEDULED_LEAGUE_LOCK } from '@/server/leagues/leagueRowLock';
 import { inActiveSeason, requireActiveSeasonId } from '@/server/leagues/activeSeason';
+import { invalidatePendingTradesForPlayers } from '@/server/leagues/rosterSwap';
 import {
   describeLockedPlayers,
   findPlayersLockedForMove,
@@ -526,10 +527,19 @@ export class WaiverProcessingService {
         memberId: plan.memberId,
         playerIds: [plan.dropPlayerId],
       });
+      const seasonId = await requireActiveSeasonId(tx, leagueId);
+      // An offer holding the dropped player can no longer complete.
+      await invalidatePendingTradesForPlayers(tx, {
+        leagueId,
+        seasonId,
+        playerIds: [plan.dropPlayerId],
+        reasonCode: 'ROSTER_CHANGED',
+        now: new Date(),
+      });
       await tx.teamAction.create({
         data: {
           leagueId,
-          seasonId: await requireActiveSeasonId(tx, leagueId),
+          seasonId,
           memberId: plan.memberId,
           actionType: 'DROP_PLAYER',
           status: 'PENDING',

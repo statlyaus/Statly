@@ -443,6 +443,29 @@ describe.sequential('league trade service transactions', () => {
     await expect(ownerOf(ids.secondPlayer)).resolves.toBe(ids.secondMember);
   });
 
+  it('closes an open offer when one of its players is dropped', async () => {
+    const created = await createTrade();
+    const { dropRosterPlayerInTransaction } = await import('@/server/rosters/rosterDrop');
+
+    await prisma.$transaction((tx) =>
+      dropRosterPlayerInTransaction(tx, {
+        leagueId: ids.league,
+        memberId: ids.firstMember,
+        playerId: ids.firstPlayer,
+        now,
+      })
+    );
+
+    await expect(
+      prisma.leagueTradeThread.findUniqueOrThrow({ where: { id: created.threadId } })
+    ).resolves.toMatchObject({ status: 'INVALIDATED' });
+    await expect(
+      prisma.leagueTradeOutboxEvent.count({
+        where: { threadId: created.threadId, eventType: 'trade:invalidated' },
+      })
+    ).resolves.toBe(1);
+  });
+
   it('creates an immutable next offer when the recipient counters', async () => {
     const created = await createTrade({ message: 'Opening offer' });
 
