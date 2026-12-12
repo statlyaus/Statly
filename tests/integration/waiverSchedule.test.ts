@@ -31,6 +31,14 @@ const SEVEN_AM = new Date('2026-01-14T20:30:00Z');
 // Due just before that day's 6 am run, and just after it.
 const BEFORE_RUN = new Date('2026-01-14T18:59:00Z');
 const AFTER_RUN = new Date('2026-01-14T19:15:00Z');
+const DAY_BEFORE = new Date('2026-01-13T19:00:00Z');
+
+// The run only takes claims made by its 6 am cut-off, so claims under test are dated the day before.
+const backdateClaims = () =>
+  prisma.teamAction.updateMany({
+    where: { leagueId: LEAGUE, actionType: 'WAIVER_CLAIM' },
+    data: { createdAt: DAY_BEFORE },
+  });
 
 // Firestore is a write-only compatibility projection here; nothing under test reads it back.
 const firestoreDoc = {
@@ -116,6 +124,7 @@ beforeEach(async () => {
     where: { leagueId: LEAGUE, details: { path: ['playerId'], equals: PLAYERS[1] } },
     data: { processingAt: new Date(Date.now() + 24 * 60 * 60_000) },
   });
+  await backdateClaims();
 });
 
 afterAll(removeFixture);
@@ -183,6 +192,7 @@ describe('daily waiver run', () => {
       where: { id: rivalClaim.id },
       data: { processingAt: BEFORE_RUN },
     });
+    await backdateClaims();
 
     const run = await processDueLeagueWaivers(SIX_AM, service);
 
@@ -226,6 +236,7 @@ describe('daily waiver run', () => {
       bidAmount: 10,
       waiverSettings: faab,
     });
+    await backdateClaims();
 
     const run = await processDueLeagueWaivers(SIX_AM, service);
 
@@ -239,5 +250,28 @@ describe('daily waiver run', () => {
     expect(
       (await prisma.teamAction.findUniqueOrThrow({ where: { id: memberClaim.id } })).status
     ).toBe('REJECTED');
+  });
+
+  it('keeps a claim made after the 6 am run out of a later tick, even on a contested player', async () => {
+    // The member's claim on the later player is due by 6 am; the rival claims him after 6 am.
+    await prisma.teamAction.updateMany({
+      where: { leagueId: LEAGUE, details: { path: ['playerId'], equals: PLAYERS[1] } },
+      data: { processingAt: BEFORE_RUN },
+    });
+    const late = await store.submitClaim({
+      leagueId: LEAGUE,
+      userId: RIVAL_USER,
+      teamId: RIVAL,
+      playerId: PLAYERS[1],
+      priority: 1,
+      waiverSettings: { system: 'PRIORITY' },
+    });
+    await prisma.teamAction.update({ where: { id: late.id }, data: { createdAt: AFTER_RUN } });
+
+    await processDueLeagueWaivers(SEVEN_AM, service);
+
+    expect((await prisma.teamAction.findUniqueOrThrow({ where: { id: late.id } })).status).toBe(
+      'PENDING'
+    );
   });
 });

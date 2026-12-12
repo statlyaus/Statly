@@ -845,7 +845,12 @@ export class PrismaWaiverClaimStore implements ClaimStore {
     const isDue = (claim: WaiverClaim) =>
       !claim.processingAt || claim.processingAt.getTime() <= now.getTime();
     const contestedPlayerIds = new Set(claims.filter(isDue).map((claim) => claim.playerId));
-    return claims.filter((claim) => contestedPlayerIds.has(claim.playerId));
+    // A claim made after the cut-off waits for the next run, so a later retry tick settles exactly the
+    // claims its 6 am run would have.
+    return claims.filter(
+      (claim) =>
+        contestedPlayerIds.has(claim.playerId) && claim.createdAt.getTime() <= now.getTime()
+    );
   }
 
   // A member's most recent claims, newest first, with statuses in the words the waivers page uses.
