@@ -78,12 +78,15 @@ Deploy in this order, each against the production database:
 2. Draft room (Socket.IO) on Cloud Run, with production Redis.
 3. BullMQ workers on Cloud Run, one instance each first: the draft worker and the web-vitals worker.
 4. The stats import on Cloud Run, failing closed on Footywire through fitzRoy as it does today.
-5. Delete the old Firebase Cloud Functions from the project. The repository no longer has a
-   `functions/` codebase, so a deploy cannot remove them. Run
-   `firebase functions:delete processWaivers onTeamRosterUpdate onPlayerOwnershipWrite backfillOwnershipPercent`
-   against the production project. `processWaivers` ran a second, stale waiver run on the Firestore
-   copy of waivers; the other three kept Firestore `playerOwnerships` and `availablePlayers`
-   documents that nothing reads.
+5. Delete the old Firebase Cloud Functions from `statly-4cbed`. The repository no longer has a
+   `functions/` codebase, so a deploy cannot remove them, and Google refuses the delete while billing
+   is unlinked (tried 2026-12-12), so run this after billing is relinked. Ten are still deployed, and
+   none has source on `main`:
+   `firebase functions:delete processWaivers onTeamRosterUpdate onPlayerOwnershipWrite backfillOwnershipPercent onDraftPickMade onTradeUpdate onUserWatchlistUpdate processDraftPicks refreshPlayerSeasonStats --region australia-southeast1 --project statly-4cbed --force`
+   and `firebase functions:delete reconcilePendingBidTotals --region us-central1 --project statly-4cbed --force`.
+   `processWaivers` ran a second, stale waiver run on the Firestore copy of waivers. The others are
+   Firestore-era functions whose source the repository has already dropped. Check that
+   `firebase functions:list --project statly-4cbed` shows none afterwards.
 
 ### Container images
 
