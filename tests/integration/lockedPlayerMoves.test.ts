@@ -396,4 +396,43 @@ describe('players whose game has started this round', () => {
     await expect(processDueLeagueTrades(afterRound)).resolves.toBe(1);
     await expect(ownerOf(P.firstStarted)).resolves.toBe(SECOND);
   });
+  it('holds a stranded commissioner review that would complete mid-round until the round ends', async () => {
+    await prisma.leagueSettings.update({
+      where: { id: SETTINGS },
+      data: { tradeReviewMode: 'ADMIN' },
+    });
+    await prisma.league.update({ where: { id: LEAGUE }, data: { ownerId: THIRD_USER } });
+    const created = await propose(
+      P.firstStarted,
+      P.secondWaiting,
+      BEFORE_ROUND,
+      'admin-trade-0001'
+    );
+    await expect(
+      executeLeagueTradeAction(
+        LEAGUE,
+        SECOND_USER,
+        created.threadId,
+        { action: 'accept', expectedVersion: created.version, idempotencyKey: 'admin-trade-0002' },
+        BEFORE_ROUND
+      )
+    ).resolves.toMatchObject({ status: 'PENDING_ADMIN_REVIEW' });
+    // The first team becomes the only commissioner and nobody else is left to vote.
+    await prisma.league.update({ where: { id: LEAGUE }, data: { ownerId: FIRST_USER } });
+    await prisma.leagueMember.update({
+      where: { id: 'int-locked-moves-member-third' },
+      data: { isActive: false, status: 'INACTIVE' },
+    });
+
+    await expect(processDueLeagueTrades(MID_ROUND)).resolves.toBe(0);
+    await expect(
+      prisma.leagueTradeThread.findUniqueOrThrow({ where: { id: created.threadId } })
+    ).resolves.toMatchObject({ status: 'PENDING_ADMIN_REVIEW' });
+    await expect(ownerOf(P.firstStarted)).resolves.toBe(FIRST);
+
+    const afterRound = new Date('2026-07-20T00:00:00.000Z');
+    vi.setSystemTime(afterRound);
+    await expect(processDueLeagueTrades(afterRound)).resolves.toBe(1);
+    await expect(ownerOf(P.firstStarted)).resolves.toBe(SECOND);
+  });
 });
