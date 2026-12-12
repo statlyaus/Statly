@@ -19,6 +19,7 @@ export function TeamSymbolWell({ form, teamName }: { form: TeamSettingsForm; tea
     teamSymbolZoom,
     setPendingTeamSymbolUploadDataUrl,
     handleTeamSymbolUpload,
+    isSavingTeamSymbol,
   } = form;
   const [dropping, setDropping] = useState(false);
   const hintId = useId();
@@ -32,10 +33,12 @@ export function TeamSymbolWell({ form, teamName }: { form: TeamSettingsForm; tea
 
   return (
     <div className="grid w-full max-w-sm gap-2">
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- an image well takes paste and Delete while focused. */}
       <div
         role="group"
         aria-label="Team symbol"
         aria-describedby={hintId}
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- focus is how paste and Delete reach the well.
         tabIndex={0}
         onDragEnter={allowDrop}
         onDragOver={allowDrop}
@@ -53,6 +56,7 @@ export function TeamSymbolWell({ form, teamName }: { form: TeamSettingsForm; tea
         }}
         onKeyDown={(event) => {
           if (event.key !== 'Delete' && event.key !== 'Backspace') return;
+          if (event.metaKey || event.ctrlKey || event.altKey || isSavingTeamSymbol) return;
           event.preventDefault();
           setPendingTeamSymbolUploadDataUrl(null);
           setTeamSymbolUrl('');
