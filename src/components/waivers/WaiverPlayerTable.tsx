@@ -190,7 +190,7 @@ export function WaiverPlayerTable({
                   <td className={tableStyles.td}>
                     <div className="space-y-2">
                       <div>
-                        <div className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                        <div className="text-[0.6875rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">
                           Statly Z
                         </div>
                         <div className="mt-1 text-lg font-semibold leading-none text-foreground">

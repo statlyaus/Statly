@@ -117,7 +117,7 @@ export function PlayerDecisionDashboard({
                     : 'border-border bg-card'
                 }`}
               >
-                <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                <div className="text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                   {category.label}
                 </div>
                 <div className="mt-2 text-xl font-semibold text-foreground">
@@ -166,7 +166,7 @@ export function Metric({
 }): React.JSX.Element {
   return (
     <div className="rounded-md border border-border bg-card p-3">
-      <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+      <div className="text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
         {label}
       </div>
       <div className="mt-2 text-2xl font-semibold text-foreground">{value}</div>

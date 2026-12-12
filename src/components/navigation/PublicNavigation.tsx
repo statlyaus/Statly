@@ -59,7 +59,7 @@ export function PublicNavigation({ markCurrentPage = true }: { markCurrentPage?:
             href={href}
             aria-current={active ? 'page' : undefined}
             aria-label={phoneLabel ? label : undefined}
-            className={`relative -mx-2 inline-flex min-h-11 items-center px-2 text-[15px] whitespace-nowrap transition focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-dashed focus-visible:outline-ring ${
+            className={`relative -mx-2 inline-flex min-h-11 items-center px-2 text-[0.9375rem] whitespace-nowrap transition focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-dashed focus-visible:outline-ring ${
               active ? 'font-bold text-foreground' : 'text-muted-foreground hover:text-foreground'
             }`}
           >

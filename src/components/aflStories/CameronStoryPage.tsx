@@ -34,7 +34,7 @@ export function CameronStoryPage({ tradeHref }: { tradeHref: string | null }) {
           paddingBottom: '2rem',
         }}
       >
-        <div className="sc-bar sc-label" style={{ fontSize: 15 }}>
+        <div className="sc-bar sc-label" style={{ fontSize: '0.9375rem' }}>
           <span>AFL stories · Jeremy Cameron</span>
           <span>2010–22</span>
         </div>
@@ -54,7 +54,7 @@ export function CameronStoryPage({ tradeHref }: { tradeHref: string | null }) {
                 margin: 0,
                 maxWidth: 520,
                 fontStyle: 'italic',
-                fontSize: 23,
+                fontSize: '1.4375rem',
                 lineHeight: 1.45,
                 color: 'var(--sc-ink)',
               }}
@@ -80,7 +80,7 @@ export function CameronStoryPage({ tradeHref }: { tradeHref: string | null }) {
             marginBottom: '2.5rem',
           }}
         >
-          <p className="sc-hand" style={{ fontSize: 30, color: 'var(--sc-red)' }}>
+          <p className="sc-hand" style={{ fontSize: '1.875rem', color: 'var(--sc-red)' }}>
             Rewind to 2010…
           </p>
           <CameronToggleAllButton />
@@ -128,14 +128,21 @@ export function CameronStoryPage({ tradeHref }: { tradeHref: string | null }) {
                     style={{
                       margin: 0,
                       fontWeight: 500,
-                      fontSize: 'clamp(40px, 4.4vw, 62px)',
+                      fontSize: 'clamp(2.5rem, 4.4vw, 3.875rem)',
                       lineHeight: 1.02,
                       letterSpacing: '-0.01em',
                     }}
                   >
                     {chapter.title}
                   </h2>
-                  <p style={{ margin: 0, fontSize: 20, lineHeight: 1.5, color: 'var(--sc-ink)' }}>
+                  <p
+                    style={{
+                      margin: 0,
+                      fontSize: '1.25rem',
+                      lineHeight: 1.5,
+                      color: 'var(--sc-ink)',
+                    }}
+                  >
                     {chapter.standfirst}
                   </p>
                   <CameronChapterToggle chapterIndex={index} controlsId={`${id}-words`} />
@@ -154,7 +161,7 @@ export function CameronStoryPage({ tradeHref }: { tradeHref: string | null }) {
                       style={{
                         margin: 0,
                         fontStyle: 'italic',
-                        fontSize: 'clamp(32px, 4vw, 56px)',
+                        fontSize: 'clamp(2rem, 4vw, 3.5rem)',
                         lineHeight: 1.08,
                       }}
                     >
@@ -165,7 +172,7 @@ export function CameronStoryPage({ tradeHref }: { tradeHref: string | null }) {
                       style={{
                         margin: '0.6rem 0 0',
                         fontWeight: 500,
-                        fontSize: 13,
+                        fontSize: '0.8125rem',
                         color: 'var(--sc-grey)',
                       }}
                     >
@@ -191,7 +198,7 @@ export function CameronStoryPage({ tradeHref }: { tradeHref: string | null }) {
       >
         <h2
           className="sc-marker"
-          style={{ margin: 0, fontSize: 'clamp(40px, 5vw, 72px)', lineHeight: 1 }}
+          style={{ margin: 0, fontSize: 'clamp(2.5rem, 5vw, 4.5rem)', lineHeight: 1 }}
         >
           The whole road
         </h2>
@@ -210,7 +217,14 @@ export function CameronStoryPage({ tradeHref }: { tradeHref: string | null }) {
             Every trade →
           </Link>
         </p>
-        <p style={{ margin: '1.5rem 0 0', fontSize: 14, lineHeight: 1.6, color: 'var(--sc-grey)' }}>
+        <p
+          style={{
+            margin: '1.5rem 0 0',
+            fontSize: '0.875rem',
+            lineHeight: 1.6,
+            color: 'var(--sc-grey)',
+          }}
+        >
           {CAMERON_SOURCES}
         </p>
       </footer>

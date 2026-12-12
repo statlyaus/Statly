@@ -237,23 +237,23 @@ describe('trade page model helpers', () => {
 
 describe('trade page type scale', () => {
   const directory = join(__dirname, '../../src/components/aflTradeStory');
-  /** Text sizes outside the four (32, 24, 15, 13), as file: class. */
+  /** Text sizes outside the four (32, 24, 15 and 13px, set in rem), as file: class. */
   const offScale = readdirSync(directory)
     .filter((file) => file.endsWith('.tsx') && file !== 'ClubBadge.tsx')
     .flatMap((file) =>
       [
         ...readFileSync(join(directory, file), 'utf8').matchAll(
-          /\btext-(?:xs|sm|base|lg|[2-9]?xl|\[\d+px\])/gu
+          /\btext-(?:xs|sm|base|lg|[2-9]?xl|\[[\d.]+(?:px|rem)\])/gu
         ),
       ].map(([match]) => `${file}: ${match}`)
     );
 
   it('uses only the four approved sizes (badges and SVG labels exempt)', () => {
-    // The scarf sidebar's nets are 20px by owner decision, 2026-10-18.
-    expect(offScale).toEqual(['TradeScarf.tsx: text-[20px]']);
+    // The scarf sidebar's nets are 20px (1.25rem) by owner decision, 2026-10-18.
+    expect(offScale).toEqual(['TradeScarf.tsx: text-[1.25rem]']);
     const css = readFileSync(join(directory, 'tradeStory.css'), 'utf8');
-    expect([...css.matchAll(/font-size: (\d+)px/gu)].map(([, size]) => Number(size))).toEqual([
-      15, 32, 24, 15, 13,
-    ]);
+    expect(
+      [...css.matchAll(/font-size: ([\d.]+)rem/gu)].map(([, size]) => Number(size) * 16)
+    ).toEqual([15, 32, 24, 15, 13]);
   });
 });

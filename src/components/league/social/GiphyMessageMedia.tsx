@@ -168,7 +168,7 @@ export default function GiphyMessageMedia({ gif }: GiphyMessageMediaProps): Reac
           href="https://giphy.com/"
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-1 block text-right text-[11px] font-bold tracking-wide underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 text-muted-foreground hover:text-foreground focus-visible:ring-ring"
+          className="mt-1 block text-right text-[0.6875rem] font-bold tracking-wide underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 text-muted-foreground hover:text-foreground focus-visible:ring-ring"
         >
           Powered by GIPHY
         </a>

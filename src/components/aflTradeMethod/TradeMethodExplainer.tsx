@@ -63,7 +63,7 @@ function cite(text: string): ReactNode {
     const nums = [...part.matchAll(/\[(\d)\]/gu)].map((m) => m[1]);
     if (nums.length === 0 || part.replace(/\[\d\]/gu, '') !== '') return part;
     return (
-      <sup key={i} className="ml-0.5 font-display text-[11px] font-bold text-primary">
+      <sup key={i} className="ml-0.5 font-display text-[0.6875rem] font-bold text-primary">
         {nums.map((n, j) => (
           <Fragment key={n}>
             {j > 0 && ','}
@@ -90,7 +90,7 @@ function cite(text: string): ReactNode {
 function References() {
   return (
     <ol
-      className="grid shrink-0 grid-cols-1 gap-x-6 gap-y-1 text-[11px] leading-snug text-muted-foreground md:grid-cols-2"
+      className="grid shrink-0 grid-cols-1 gap-x-6 gap-y-1 text-[0.6875rem] leading-snug text-muted-foreground md:grid-cols-2"
       aria-label="References"
     >
       {REFERENCES.map((r) => (
@@ -118,7 +118,7 @@ function Progress({ step, onPick }: { step: number; onPick: (n: number) => void 
   return (
     <>
       <div className="grid shrink-0 gap-1.5 border-b-2 border-foreground bg-foreground px-4 py-2 text-background md:hidden">
-        <span className="font-display text-[13px] font-semibold">
+        <span className="font-display text-[0.8125rem] font-semibold">
           {STAGES.find((x) => x.stage === current?.stage)?.label}
         </span>
         <span className="flex gap-0.5">
@@ -152,7 +152,7 @@ function Progress({ step, onPick }: { step: number; onPick: (n: number) => void 
               aria-current={active ? 'step' : undefined}
               className={`grid cursor-pointer gap-1.5 border-r border-border px-3 py-2 text-left last:border-r-0 ${ground}`}
             >
-              <span className="truncate font-display text-[13px] font-semibold">{label}</span>
+              <span className="truncate font-display text-[0.8125rem] font-semibold">{label}</span>
               <span className="flex gap-1">
                 {idx.map((i) => (
                   <i
@@ -230,11 +230,11 @@ export function TradeMethodExplainer() {
         style={{ '--fit': fit.scale } as CSSProperties}
       >
         <div className="flex shrink-0 flex-wrap items-end justify-between gap-x-6 gap-y-3">
-          <h1 className="font-display text-[30px] font-extrabold leading-none tracking-[-0.03em] md:text-[36px]">
+          <h1 className="font-display text-[1.875rem] font-extrabold leading-none tracking-[-0.03em] md:text-[2.25rem]">
             How Statly values trades
           </h1>
           <div className="grid gap-2 max-sm:w-full" role="group" aria-label="Season to follow">
-            <span className="font-display text-[12px] font-semibold text-muted-foreground">
+            <span className="font-display text-[0.75rem] font-semibold text-muted-foreground">
               Follow Jordan Dawson&apos;s season
             </span>
             {/* One row on a phone: the chips share the width instead of wrapping one season alone
@@ -270,14 +270,14 @@ export function TradeMethodExplainer() {
             className="grid min-h-0 flex-1 animate-in content-start gap-6 overflow-y-auto p-5 fade-in slide-in-from-right-4 duration-300 motion-reduce:animate-none md:grid-cols-[4fr_6fr] md:gap-8 md:px-8 md:py-6"
           >
             <div className="grid content-start gap-3">
-              <span className="font-display text-[12px] font-extrabold tracking-[0.04em] text-primary">
+              <span className="font-display text-[0.75rem] font-extrabold tracking-[0.04em] text-primary">
                 {s.kicker}
               </span>
-              <h2 className="font-display text-[28px] font-bold leading-[1.05] tracking-[-0.02em] [text-wrap:balance] md:text-[32px]">
+              <h2 className="font-display text-[1.75rem] font-bold leading-[1.05] tracking-[-0.02em] [text-wrap:balance] md:text-[2rem]">
                 {title}
               </h2>
               {(typeof s.copy === 'function' ? s.copy(d) : s.copy).map((c) => (
-                <p key={c} className="max-w-[52ch] text-[15px] leading-relaxed">
+                <p key={c} className="max-w-[52ch] text-[0.9375rem] leading-relaxed">
                   {cite(c)}
                 </p>
               ))}
@@ -299,7 +299,7 @@ export function TradeMethodExplainer() {
               ← Back
             </button>
             <span
-              className="whitespace-nowrap text-[13px] text-muted-foreground sm:text-[14px]"
+              className="whitespace-nowrap text-[0.8125rem] text-muted-foreground sm:text-[0.875rem]"
               aria-live="polite"
             >
               Step {step + 1} of {STEPS.length}

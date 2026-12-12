@@ -99,7 +99,7 @@ export function LineupField(props: LineupFieldProps): React.JSX.Element {
               if (zoneSpots.length === 0) return null;
               return (
                 <div key={zone} className="flex items-end gap-1.5">
-                  <span className="pb-1 text-[11px] font-bold uppercase tracking-wide text-background">
+                  <span className="pb-1 text-[0.6875rem] font-bold uppercase tracking-wide text-background">
                     {ZONE_SHORT[zone]}
                   </span>
                   <ul className="flex gap-1">
@@ -145,7 +145,7 @@ export function LineupField(props: LineupFieldProps): React.JSX.Element {
                   <li
                     aria-hidden="true"
                     title={line.label}
-                    className="absolute -left-10 bottom-0 flex h-[1.125rem] w-8 items-center sm:-left-12 sm:w-9 justify-center bg-brand-bar text-[11px] font-bold tracking-wide text-brand-bar-foreground"
+                    className="absolute -left-10 bottom-0 flex h-[1.125rem] w-8 items-center sm:-left-12 sm:w-9 justify-center bg-brand-bar text-[0.6875rem] font-bold tracking-wide text-brand-bar-foreground"
                   >
                     {line.short}
                   </li>

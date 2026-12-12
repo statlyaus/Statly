@@ -162,7 +162,7 @@ export default function PickFeed({
       <div className="shrink-0 border-b border-border bg-muted px-4 py-4">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-normal text-muted-foreground">
+            <div className="flex items-center gap-2 text-[0.6875rem] font-semibold uppercase tracking-normal text-muted-foreground">
               <Clock3 className="size-3.5" />
               Draft Flow
             </div>
@@ -265,22 +265,22 @@ export default function PickFeed({
                             {pick.player.name}
                           </h4>
                         </div>
-                        <span className="bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                        <span className="bg-muted px-2 py-0.5 text-[0.6875rem] font-medium text-muted-foreground">
                           {pick.player.position}
                         </span>
                         {pick.auto && (
-                          <span className="border border-border bg-card px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                          <span className="border border-border bg-card px-2 py-0.5 text-[0.6875rem] font-medium text-muted-foreground">
                             Auto
                           </span>
                         )}
                         {isMyPick(pick) && (
-                          <span className="inline-flex items-center gap-1 rounded-cut bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground">
+                          <span className="inline-flex items-center gap-1 rounded-cut bg-primary px-2 py-0.5 text-[0.6875rem] font-medium text-primary-foreground">
                             <User className="size-3" aria-hidden="true" />
                             Mine
                           </span>
                         )}
                         {isWatchlistPick(pick) && !isMyPick(pick) && (
-                          <span className="inline-flex items-center gap-1 rounded-cut border border-primary bg-accent px-2 py-0.5 text-[11px] font-medium text-secondary-foreground">
+                          <span className="inline-flex items-center gap-1 rounded-cut border border-primary bg-accent px-2 py-0.5 text-[0.6875rem] font-medium text-secondary-foreground">
                             <Star className="size-3" aria-hidden="true" />
                             Watchlist
                           </span>
@@ -299,7 +299,7 @@ export default function PickFeed({
                     <div className="text-xs font-medium text-muted-foreground">
                       {formatTimeAgo(pick.madeAt)}
                     </div>
-                    <div className="mt-1 text-[11px] text-muted-foreground">
+                    <div className="mt-1 text-[0.6875rem] text-muted-foreground">
                       {formatLeagueTime(pick.madeAt, timeZone, 'time')}
                     </div>
                   </div>
