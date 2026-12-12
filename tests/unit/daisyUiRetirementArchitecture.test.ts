@@ -8,6 +8,9 @@ import { describe, expect, it } from 'vitest';
 const migratedFiles = [
   'src/components/draft/DraftTradesExplorer.tsx',
   'src/components/draft/DraftTradeDetail.tsx',
+  'src/components/draft/DraftTradeDetailParts.tsx',
+  'src/components/draft/DraftTradePartiesSection.tsx',
+  'src/components/draft/DraftTradeReceivesSection.tsx',
   'src/components/draft/DraftClubTradeHistory.tsx',
   'src/components/draft/DraftClubsDirectory.tsx',
   'src/components/draft/AflTradeValueSummaryCard.tsx',
