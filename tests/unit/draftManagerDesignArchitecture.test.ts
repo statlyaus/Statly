@@ -1,10 +1,18 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 describe('draft manager design architecture', () => {
-  const source = () =>
-    readFileSync(join(process.cwd(), 'src/components/league/DraftManager.tsx'), 'utf8');
+  // The panel shell plus every hook and section under src/components/league/draftManager.
+  const source = () => {
+    const folder = join(process.cwd(), 'src/components/league/draftManager');
+    return [
+      join(process.cwd(), 'src/components/league/DraftManager.tsx'),
+      ...readdirSync(folder).map((name) => join(folder, name)),
+    ]
+      .map((path) => readFileSync(path, 'utf8'))
+      .join('\n');
+  };
 
   it('uses semantic theme tokens for commissioner draft management styling', () => {
     const draftManagerSource = source();
@@ -15,7 +23,7 @@ describe('draft manager design architecture', () => {
     // Errors are an alert ground (style guide, "Alerts"), not a red wash.
     expect(draftManagerSource).toContain("alertStyles({ tone: 'error' })");
     expect(draftManagerSource).not.toContain('bg-destructive/10');
-        expect(draftManagerSource).toContain('border border-input bg-background');
+    expect(draftManagerSource).toContain('border border-input bg-background');
   });
 
   it('does not reintroduce legacy hard-coded draft manager colors', () => {
