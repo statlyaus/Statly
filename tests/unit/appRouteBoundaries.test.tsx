@@ -13,6 +13,7 @@ import AppRouteError from '@/app/(app)/error';
 import AppNotFound from '@/app/(app)/not-found';
 import AuthRouteError from '@/app/(auth)/error';
 import PublicRouteError from '@/app/(public)/error';
+import PublicNotFound from '@/app/(public)/not-found';
 import GlobalError from '@/app/global-error';
 import NotFound, { metadata as notFoundMetadata } from '@/app/not-found';
 
@@ -68,6 +69,18 @@ describe('in-app not-found page', () => {
       'href',
       '/dashboard'
     );
+  });
+});
+
+describe('public not-found page', () => {
+  it('leaves the header and footer to the public layout it renders inside', () => {
+    render(<PublicNotFound />);
+
+    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go home' })).toHaveAttribute('href', '/');
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+    expect(screen.queryByRole('main')).not.toBeInTheDocument();
+    expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument();
   });
 });
 
