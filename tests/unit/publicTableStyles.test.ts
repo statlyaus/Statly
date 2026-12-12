@@ -9,7 +9,7 @@ const publicTables = [
   'src/components/draft/AflDraftHistoryExplorer.tsx',
   'src/components/draft/DraftClubTradeHistory.tsx',
   'src/components/draft/DraftClubsDirectory.tsx',
-  'src/components/draft/DraftTradeDetail.tsx',
+  'src/components/draft/DraftTradePartiesSection.tsx',
   // The trades site's compact tables (ticket 14a, chart slice) use the compact recipe.
   'src/components/aflGeneralManagers/GeneralManagersTable.tsx',
   'src/components/aflTradeMethod/ExplainerVisuals.tsx',
