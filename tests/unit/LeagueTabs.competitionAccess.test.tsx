@@ -1,5 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import LeagueTabs from '@/components/league/LeagueTabs';
 import type { League, LeagueMember } from '@/types/leagues';
@@ -62,6 +62,12 @@ const ordinaryMember: LeagueMember = {
 };
 
 describe('LeagueTabs co-commissioner competition access', () => {
+  beforeAll(async () => {
+    // The settings tab is a next/dynamic panel. Load its module graph once up front, so the first
+    // test does not race a cold import against findBy's one-second wait on a slow CI runner.
+    await import('@/components/league/LeagueSettingsPanels');
+  }, 30_000);
+
   beforeEach(() => {
     mocks.authenticatedFetch.mockReset();
     mocks.push.mockReset();

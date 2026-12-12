@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import LeagueTabs from '@/components/league/LeagueTabs';
 import { REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
@@ -52,6 +52,12 @@ const members: LeagueMember[] = [
 ];
 
 describe('LeagueTabs roster links', () => {
+  beforeAll(async () => {
+    // The My team tab is a next/dynamic panel. Load its module graph once up front, so the test does
+    // not race a cold import against findBy's one-second wait on a slow CI runner.
+    await import('@/components/league/myteam/LeagueMyTeamPanel');
+  }, 30_000);
+
   it('opens the combined My Team tab for old ?tab=roster links', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, json: async () => ({}) }));
 
