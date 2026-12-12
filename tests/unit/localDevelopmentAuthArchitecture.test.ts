@@ -55,7 +55,7 @@ describe('local development auth architecture', () => {
 
   it('uses an app-owned auth identity and keeps action errors at the form boundary', () => {
     const authContext = read('src/AuthContext.tsx');
-    const authForm = read('src/components/AuthForm.tsx');
+    const authForm = read('src/components/auth/useAuthForm.ts');
 
     expect(authContext).toContain('export interface AuthUser');
     expect(authContext).toContain('user: AuthUser | null');

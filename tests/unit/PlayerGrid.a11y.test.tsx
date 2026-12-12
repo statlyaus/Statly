@@ -392,7 +392,12 @@ describe('PlayerGrid accessibility', () => {
   });
 
   it('keeps Select on screen at phone width by pinning the actions column', () => {
-    const source = ['src/components/draft/PlayerGrid.tsx', 'src/components/draft/PlayerGridRow.tsx']
+    const source = [
+      'src/components/draft/PlayerGrid.tsx',
+      'src/components/draft/PlayerGridTable.tsx',
+      'src/components/draft/playerGridLayout.ts',
+      'src/components/draft/PlayerGridRow.tsx',
+    ]
       .map((file) => readFileSync(join(process.cwd(), file), 'utf8'))
       .join('\n');
 
@@ -423,6 +428,8 @@ describe('PlayerGrid accessibility', () => {
   it('keeps the draft player table aligned to semantic tokens with square panels', () => {
     const source = [
       'src/components/draft/PlayerGrid.tsx',
+      'src/components/draft/PlayerGridTable.tsx',
+      'src/components/draft/playerGridLayout.ts',
       'src/components/draft/PlayerGridRow.tsx',
       'src/components/draft/PlayerGridControls.tsx',
     ]
