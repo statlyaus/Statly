@@ -46,7 +46,7 @@ describe('league draft route architecture', () => {
       'utf8'
     );
     const draftManagerSource = readFileSync(
-      join(process.cwd(), 'src/components/league/DraftManager.tsx'),
+      join(process.cwd(), 'src/components/league/draftManager/useDraftManager.ts'),
       'utf8'
     );
 

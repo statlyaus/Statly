@@ -8,6 +8,7 @@ const canonicalRuntimeFiles = [
   'src/app/api/leagues/[id]/draft/route.ts',
   'src/app/api/leagues/[id]/settings/route.ts',
   'src/components/league/DraftManager.tsx',
+  'src/components/league/draftManager/useDraftManager.ts',
 ];
 
 describe('persisted development league architecture', () => {
