@@ -120,9 +120,34 @@ describe('the deck of the biggest wins', () => {
 
   it('draws the net at the trade and at each season end, read as words', () => {
     expect(stk?.points).toEqual([
-      { mark: 'Trade', reading: 'At the trade', net: 35.4 },
-      { mark: "'20", reading: 'After 2020', net: 112.4 },
-      { mark: "'21", reading: 'After 2021', net: 149.3 },
+      { mark: 'Trade', reading: 'At the trade', net: 35.4, value: '+35.4', standing: 'ahead' },
+      { mark: "'20", reading: 'After 2020', net: 112.4, value: '+112.4', standing: 'ahead' },
+      { mark: "'21", reading: 'After 2021', net: 149.3, value: '+149.3', standing: 'ahead' },
+    ]);
+  });
+
+  it('marks a season the winner was behind apart from a level one, as the values read', () => {
+    const slow = story('gws-18', 2018, [
+      result(
+        'Greater Western Sydney',
+        60.2,
+        [['Tim Taranto', 120.4]],
+        [
+          [null, 0],
+          [2019, -12.34],
+          [2020, -0.04],
+          [2021, 60.2],
+        ]
+      ),
+      result('Sydney', -60.2, [['2018 pick 2', 60.2]], [[null, 0]]),
+    ]);
+    const [gws] = winsDeckCards(biggestWins([slow], 6));
+    expect(gws?.points.map(({ value, standing }) => [value, standing])).toEqual([
+      ['0.0', 'level'],
+      ['−12.3', 'behind'],
+      // Shown as 0.0, so drawn level too.
+      ['0.0', 'level'],
+      ['+60.2', 'ahead'],
     ]);
   });
 
