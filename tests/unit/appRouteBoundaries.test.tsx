@@ -7,7 +7,10 @@ const { captureError, captureException } = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/sentry-utils', () => ({ captureError, captureException }));
 const navigation = vi.hoisted(() => ({ pathname: '/' }));
-vi.mock('next/navigation', () => ({ usePathname: () => navigation.pathname }));
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => navigation.pathname,
+}));
 
 import AppRouteError from '@/app/(app)/error';
 import AppNotFound from '@/app/(app)/not-found';

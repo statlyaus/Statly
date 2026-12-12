@@ -51,6 +51,7 @@ vi.mock('@/server/aflTradeIntelligence/publication/publicTradeStoryReads', () =>
 const navigation = vi.hoisted(() => ({ pathname: '/draft/trades' }));
 
 vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
   usePathname: () => navigation.pathname,
 }));
 

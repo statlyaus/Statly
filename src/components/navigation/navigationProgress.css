@@ -1,0 +1,36 @@
+/* NavigationProgress.tsx: a sun bar sliding along the bottom edge of the public header while the next
+   page loads. It keeps moving so it never looks stalled (Apple HIG, "Progress indicators"). */
+.nav-progress {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.nav-progress::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  width: 40%;
+  background: var(--primary);
+  animation: nav-progress-slide 1.1s ease-in-out infinite;
+}
+
+@keyframes nav-progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+/* Without motion the bar holds still across the full width: still a sign, no movement. */
+@media (prefers-reduced-motion: reduce) {
+  .nav-progress::before {
+    width: 100%;
+    animation: none;
+  }
+}
