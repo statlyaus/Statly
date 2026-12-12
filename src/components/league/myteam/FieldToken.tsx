@@ -1,0 +1,133 @@
+import { Lock } from 'lucide-react';
+
+import { badgeStyles } from '@/components/ui/controlStyles';
+import { guernseyFor } from '@/lib/clubGuernseys';
+
+import { GuernseyIcon } from './FieldArt';
+import type { TokenView } from './lineupFieldTokens';
+
+type Surface = 'grass' | 'card';
+
+function surname(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return parts.length > 1 ? parts.slice(1).join(' ') : name;
+}
+
+/** A board row under the oval: utility, interchange or bench. */
+export function StripRow({
+  title,
+  note,
+  views,
+  dim,
+  empty,
+}: {
+  title: string;
+  note: string;
+  views: TokenView[];
+  dim: (view: TokenView) => boolean;
+  empty?: string;
+}) {
+  if (views.length === 0 && !empty) return null;
+  return (
+    <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-2 px-3 py-2">
+      <div>
+        <h4 className="text-xs font-semibold uppercase tracking-wide text-foreground">{title}</h4>
+        <p className="text-[0.6875rem] text-muted-foreground">{note}</p>
+      </div>
+      {views.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{empty}</p>
+      ) : (
+        <ul className="grid grid-cols-4 gap-1">
+          {views.map((view) => (
+            <li key={view.key}>
+              <Token view={view} surface="card" dimmed={dim(view)} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** One player or empty spot: a guernsey (or dashed circle), flags and a surname pill. */
+export function Token({
+  view,
+  surface,
+  dimmed,
+}: {
+  view: TokenView;
+  surface: Surface;
+  dimmed: boolean;
+}) {
+  const onGrass = surface === 'grass';
+  const pill = view.selected
+    ? 'bg-warning text-warning-foreground'
+    : view.target
+      ? 'bg-card text-foreground ring-2 ring-brand-bar'
+      : onGrass
+        ? view.player
+          ? 'bg-card text-foreground'
+          : 'bg-foreground text-background'
+        : 'text-foreground';
+  return (
+    <button
+      type="button"
+      aria-label={view.label}
+      aria-pressed={view.selected}
+      disabled={view.disabled}
+      onClick={view.onClick}
+      className={`group relative flex w-full flex-col items-center rounded-md pt-2.5 transition-opacity focus-visible:outline-none focus-visible:ring-2 disabled:cursor-default ${
+        onGrass ? 'focus-visible:ring-background' : 'focus-visible:ring-brand-bar'
+      } ${dimmed ? 'opacity-40' : ''}`}
+    >
+      {/* The Swap/Here badge and the empty spot's line letters repeat what the button's label already
+          says. They are drawn by CSS from a data attribute, not as text, so axe's label-in-name check
+          sees only "Empty" or the surname, both inside the name. */}
+      {view.target ? (
+        <span
+          aria-hidden="true"
+          data-glyph={view.target === 'swap' ? 'Swap' : 'Here'}
+          className={`absolute left-1/2 top-0 z-10 -translate-x-1/2 before:content-[attr(data-glyph)] ${badgeStyles({ tone: 'brand', size: 'xs' })}`}
+        />
+      ) : null}
+      <span className="relative flex h-9 items-center justify-center">
+        {view.player ? (
+          <GuernseyIcon
+            guernsey={guernseyFor(view.player.club)}
+            className={`h-9 w-8 drop-shadow transition-transform ${
+              view.selected ? 'scale-110' : 'group-hover:scale-105'
+            }`}
+          />
+        ) : (
+          <span
+            aria-hidden="true"
+            data-glyph={view.slot}
+            className={`flex size-8 items-center justify-center rounded-full border-2 border-dashed text-[11px] font-bold before:content-[attr(data-glyph)] ${
+              onGrass
+                ? view.target
+                  ? 'border-background bg-primary text-primary-foreground'
+                  : 'border-background bg-foreground text-background'
+                : view.target
+                  ? 'border-brand-bar text-foreground'
+                  : 'border-border text-muted-foreground'
+            }`}
+          />
+        )}
+        {view.flagged ? (
+          <span
+            aria-hidden="true"
+            className={`absolute -right-1.5 top-0 size-2.5 rounded-full ring-2 ${
+              onGrass ? 'ring-background' : 'ring-card'
+            } ${view.flagged === 'bad' ? 'bg-destructive' : 'bg-warning-text'}`}
+          />
+        ) : null}
+      </span>
+      <span
+        className={`mt-0.5 flex w-full min-w-0 items-center justify-center gap-0.5 rounded-sm px-1 text-[0.6875rem] font-semibold leading-[1.125rem] ${pill}`}
+      >
+        {view.locked ? <Lock aria-hidden="true" className="size-2.5 shrink-0" /> : null}
+        <span className="truncate">{view.player ? surname(view.player.name) : 'Empty'}</span>
+      </span>
+    </button>
+  );
+}
