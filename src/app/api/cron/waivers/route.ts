@@ -9,7 +9,8 @@ import { processDueLeagueWaivers } from '@/server/waivers/waiverSchedule';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-// Called hourly by netlify/functions/cron-waivers.mts; processes waivers only at 6 am Melbourne time.
+// Called hourly by netlify/functions/cron-waivers.mts. Settles claims due by the latest 6 am Melbourne
+// run; ticks after 6 am retry leagues an earlier tick failed or did not reach.
 export async function GET(request: NextRequest) {
   if (!isCronRequestAuthorized(request)) {
     return NextResponse.json(
@@ -28,6 +29,7 @@ async function runScheduledWaivers(): Promise<NextResponse> {
       logger.info('Scheduled waiver processing ran', {
         leagues: run.leagues.length,
         processed: run.leagues.reduce((sum, league) => sum + league.processed, 0),
+        deferredLeagueIds: run.deferredLeagueIds,
       });
     }
     // A failed league makes the run fail, so the scheduler records it instead of a silent success.
