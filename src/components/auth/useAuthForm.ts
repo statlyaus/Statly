@@ -42,7 +42,7 @@ export function useAuthForm({
     refreshIdToken,
   } = useAuth();
   const router = useRouter();
-  const { notification, showNotification } = useNotification();
+  const { notification, showNotification, hideNotification } = useNotification();
   const hasStartedRedirect = useRef(false);
   const errorRef = useRef<HTMLDivElement>(null);
 
@@ -298,6 +298,7 @@ export function useAuthForm({
     refreshIdToken,
     notification,
     showNotification,
+    hideNotification,
     errorRef,
     redirectAfterAuthentication,
     handleSubmit,

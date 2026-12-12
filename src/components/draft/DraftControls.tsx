@@ -22,7 +22,7 @@ const DraftControls = memo(function DraftControls({
 }: DraftControlsProps) {
   const [isLoading, setIsLoading] = useState(false);
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
-  const { notification, showNotification } = useNotification();
+  const { notification, showNotification, hideNotification } = useNotification();
   const abortControllerRef = useRef<AbortController | null>(null);
   const isPaused = draftStatus === 'PAUSED';
   const actionLabel = isPaused ? 'Resume draft' : 'Pause draft';
@@ -133,7 +133,7 @@ const DraftControls = memo(function DraftControls({
   return (
     <>
       {confirmDialog}
-      <NotificationToast notification={notification} />
+      <NotificationToast notification={notification} onDismiss={hideNotification} />
       {(draftStatus === 'LIVE' || isPaused) && (
         <section className="w-full px-4 pt-4 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-4 border border-border bg-card px-5 py-4 text-foreground sm:flex-row sm:items-center sm:justify-between">

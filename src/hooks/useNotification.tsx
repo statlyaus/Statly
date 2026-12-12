@@ -3,9 +3,9 @@
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
-import { floatingStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, floatingStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
-import { CheckCircle2, AlertTriangle, Info } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, Info, X } from 'lucide-react';
 
 export interface NotificationState {
   show: boolean;
@@ -22,13 +22,19 @@ export function useNotification() {
 
   const notificationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  /**
+   * Success and info notices leave after `duration`. An error stays until it is dismissed or
+   * replaced, so people can read it, select it and copy it (Apple HIG, Text views).
+   */
   const showNotification = (type: NotificationState['type'], message: string, duration = 5000) => {
     // Clear any existing timer to prevent memory leaks
     if (notificationTimerRef.current) {
       clearTimeout(notificationTimerRef.current);
+      notificationTimerRef.current = null;
     }
 
     setNotification({ show: true, type, message });
+    if (type === 'error') return;
 
     // Store the new timer ID in the ref
     notificationTimerRef.current = setTimeout(() => {
@@ -64,12 +70,15 @@ export function useNotification() {
 
 interface NotificationToastProps {
   notification: NotificationState;
+  /** Required because an error never leaves on its own. */
+  onDismiss: () => void;
   position?: 'top-right' | 'top-center' | 'top-left';
   className?: string;
 }
 
 export function NotificationToast({
   notification,
+  onDismiss,
   position = 'top-right',
   className = '',
 }: NotificationToastProps) {
@@ -95,9 +104,6 @@ export function NotificationToast({
               floatingStyles({ tone: 'ink' }),
               'max-w-sm px-4 py-3 [&_svg]:text-primary'
             )}
-            role={notification.type === 'error' ? 'alert' : 'status'}
-            aria-live={notification.type === 'error' ? 'assertive' : 'polite'}
-            aria-atomic="true"
           >
             <div className="flex items-center gap-2">
               {notification.type === 'success' && (
@@ -107,7 +113,26 @@ export function NotificationToast({
                 <AlertTriangle aria-hidden="true" className="w-5 h-5" />
               )}
               {notification.type === 'info' && <Info aria-hidden="true" className="w-5 h-5" />}
-              <span className="text-sm font-medium">{notification.message}</span>
+              {/* The live region holds only the words, so Dismiss is not read out with them. */}
+              <span
+                role={notification.type === 'error' ? 'alert' : 'status'}
+                aria-live={notification.type === 'error' ? 'assertive' : 'polite'}
+                aria-atomic="true"
+                className="text-sm font-medium"
+              >
+                {notification.message}
+              </span>
+              <button
+                type="button"
+                onClick={onDismiss}
+                aria-label="Dismiss"
+                className={buttonStyles({
+                  variant: 'ghost',
+                  className: '-my-2 -mr-2 ml-auto shrink-0',
+                })}
+              >
+                <X aria-hidden="true" className="size-5" />
+              </button>
             </div>
           </div>
         </motion.div>

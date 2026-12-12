@@ -26,6 +26,7 @@ const AuthForm = (props: AuthFormProps) => {
     user,
     loading,
     notification,
+    hideNotification,
     errorRef,
     handleSubmit,
     checkSessionAndRedirect,
@@ -69,12 +70,18 @@ const AuthForm = (props: AuthFormProps) => {
   }
 
   if (user && sessionCheck !== 'ended') {
-    return <SignedInCard form={form} user={user} />;
+    // The toast renders here too: a failed sign-out leaves the user signed in, on this card.
+    return (
+      <>
+        <NotificationToast notification={notification} onDismiss={hideNotification} />
+        <SignedInCard form={form} user={user} />
+      </>
+    );
   }
 
   return (
     <>
-      <NotificationToast notification={notification} />
+      <NotificationToast notification={notification} onDismiss={hideNotification} />
 
       <motion.div
         initial={{ opacity: 0, y: 20 }}
