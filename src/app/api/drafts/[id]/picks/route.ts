@@ -41,8 +41,6 @@ export async function GET(
       return commonErrors.unauthorized();
     }
 
-    await draftAuthorizedReadService.authorizeMember(id, authenticatedUserId);
-
     const url = new URL(request.url);
     const queryObj = Object.fromEntries(url.searchParams.entries());
     const QuerySchema = z.object({

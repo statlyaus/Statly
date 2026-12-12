@@ -148,15 +148,36 @@ export function SocketProvider({ uid, children }: Props): React.JSX.Element {
           }
         });
 
+        // Keep the socket open across quick tab switches (so background turn alerts and live state
+        // stay intact), closing only after the tab stays hidden for 5 minutes.
+        const HIDDEN_DISCONNECT_GRACE_MS = 5 * 60 * 1000;
+        let hiddenCloseTimer: ReturnType<typeof setTimeout> | null = null;
+        const clearHiddenCloseTimer = () => {
+          if (hiddenCloseTimer !== null) {
+            clearTimeout(hiddenCloseTimer);
+            hiddenCloseTimer = null;
+          }
+        };
+
         const handleVisibility = () => {
           if (document.visibilityState === 'hidden') {
-            s.close();
-          } else if (!s.connected) {
-            s.connect();
+            clearHiddenCloseTimer();
+            hiddenCloseTimer = setTimeout(() => {
+              hiddenCloseTimer = null;
+              if (document.visibilityState === 'hidden') {
+                s.close();
+              }
+            }, HIDDEN_DISCONNECT_GRACE_MS);
+          } else {
+            clearHiddenCloseTimer();
+            if (!s.connected) {
+              s.connect();
+            }
           }
         };
         document.addEventListener('visibilitychange', handleVisibility);
         removeVisibilityListener = () => {
+          clearHiddenCloseTimer();
           document.removeEventListener('visibilitychange', handleVisibility);
         };
       } catch (err) {

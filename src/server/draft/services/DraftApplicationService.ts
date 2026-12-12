@@ -10,6 +10,7 @@ import {
   buildAvailableDraftPlayer,
   calculateStatlyZScores,
   loadDraftPlayerStatsLookup,
+  type DraftPlayerStatsLookup,
 } from '../readModels/draftPlayerReadModel';
 import {
   assertActorTurn,
@@ -154,6 +155,7 @@ async function selectHighestStatlyZAvailablePlayer(
     excludedPlayerIds: string[];
     selectedCategories: readonly string[];
     categoryDirections?: DraftSettingsSnapshot['categoryDirections'];
+    statsLookup?: DraftPlayerStatsLookup;
   }
 ): Promise<DraftPlayerSnapshot | null> {
   const candidates = await draftRepository.listAvailableAutoPickCandidates(
@@ -164,7 +166,7 @@ async function selectHighestStatlyZAvailablePlayer(
     return null;
   }
 
-  const statsLookup = await loadDraftPlayerStatsLookup({}, tx);
+  const statsLookup = input.statsLookup ?? (await loadDraftPlayerStatsLookup({}, tx));
   const projectedCandidates = candidates.map((player) =>
     buildAvailableDraftPlayer(
       {
@@ -589,6 +591,9 @@ export class DraftApplicationService {
     requireExpired?: boolean;
   }): Promise<DraftCommandResult<PickCommandData>> {
     const { draftId } = input;
+    // Preload immutable season stats outside the Serializable transaction to avoid full-table
+    // PlayerSeasonStat scans while holding a Serializable snapshot.
+    const preloadedStatsLookup = await loadDraftPlayerStatsLookup({});
 
     const result = await transactPick(draftId, this.rosterProjectionService, async (tx) => {
       const draft = await draftRepository.getDraftAggregate(tx, draftId);
@@ -644,6 +649,7 @@ export class DraftApplicationService {
           excludedPlayerIds,
           selectedCategories: draft.settings.selectedCategories,
           categoryDirections: draft.settings.categoryDirections,
+          statsLookup: preloadedStatsLookup,
         });
       }
 

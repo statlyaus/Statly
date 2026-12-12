@@ -24,6 +24,7 @@ interface ScalableRedisConfig {
     username?: string;
     password?: string;
     db?: number;
+    tls?: Record<string, unknown>;
   };
   poolSize?: number;
   maxRetries?: number;
@@ -89,8 +90,8 @@ class ScalableRedisConnection {
     if (this.connectionType === 'cluster' && !process.env.REDIS_CLUSTER_NODES) {
       throw new Error('REDIS_CLUSTER_NODES is required for cluster mode');
     }
-    if (this.connectionType === 'standalone' && !process.env.REDIS_HOST) {
-      logger.warn('REDIS_HOST not set, defaulting to localhost');
+    if (this.connectionType === 'standalone' && !process.env.REDIS_HOST && !process.env.REDIS_URL) {
+      logger.warn('REDIS_HOST and REDIS_URL not set, defaulting to localhost');
     }
     // Do NOT create any clients here — creation is lazy via getters
   }
@@ -131,12 +132,45 @@ class ScalableRedisConnection {
         })()
       : undefined;
 
+    const parsedUrl = (() => {
+      const rawUrl = process.env.REDIS_URL?.trim();
+      if (!rawUrl) return null;
+      try {
+        const url = new URL(rawUrl);
+        if (url.protocol !== 'redis:' && url.protocol !== 'rediss:') {
+          logger.warn('Unsupported REDIS_URL protocol; ignoring REDIS_URL', {
+            protocol: url.protocol,
+          });
+          return null;
+        }
+        const pathnameDb = url.pathname.replace(/^\/+/, '');
+        const parsedDb = pathnameDb.length > 0 ? Number(pathnameDb) : undefined;
+        return {
+          host: url.hostname || undefined,
+          port: url.port ? Number(url.port) : undefined,
+          username: url.username ? decodeURIComponent(url.username) : undefined,
+          password: url.password ? decodeURIComponent(url.password) : undefined,
+          db:
+            parsedDb !== undefined && Number.isInteger(parsedDb) && parsedDb >= 0
+              ? parsedDb
+              : undefined,
+          tls: url.protocol === 'rediss:' ? {} : undefined,
+        };
+      } catch (error) {
+        logger.warn('Invalid REDIS_URL; falling back to REDIS_HOST/REDIS_PORT', {
+          error: error instanceof Error ? error.message : String(error),
+        });
+        return null;
+      }
+    })();
+
     const standalone = {
-      host: process.env.REDIS_HOST ?? 'localhost',
-      port: process.env.REDIS_PORT ? Number(process.env.REDIS_PORT) : 6379,
-      username: process.env.REDIS_USERNAME,
-      password: process.env.REDIS_PASSWORD,
-      db: process.env.REDIS_DB ? Number(process.env.REDIS_DB) : undefined,
+      host: process.env.REDIS_HOST ?? parsedUrl?.host ?? 'localhost',
+      port: process.env.REDIS_PORT ? Number(process.env.REDIS_PORT) : (parsedUrl?.port ?? 6379),
+      username: process.env.REDIS_USERNAME ?? parsedUrl?.username,
+      password: process.env.REDIS_PASSWORD ?? parsedUrl?.password,
+      db: process.env.REDIS_DB ? Number(process.env.REDIS_DB) : parsedUrl?.db,
+      ...(parsedUrl?.tls ? { tls: parsedUrl.tls } : {}),
     };
 
     // Parse health check interval from env, accepting ms or seconds for small values
@@ -262,6 +296,7 @@ class ScalableRedisConnection {
       username: standalone.username,
       password: standalone.password,
       db: standalone.db,
+      ...(standalone.tls ? { tls: standalone.tls } : {}),
       // BullMQ requires this to be null
       maxRetriesPerRequest: null,
       lazyConnect: true,
@@ -365,6 +400,7 @@ class ScalableRedisConnection {
     this.healthCheckInterval = setInterval(() => {
       void this.performHealthCheck();
     }, intervalMs);
+    this.healthCheckInterval.unref?.();
 
     logger.info('Redis health checks initialized', {
       intervalMs,

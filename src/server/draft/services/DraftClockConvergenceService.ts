@@ -111,8 +111,8 @@ export class DraftClockConvergenceService {
     repairTime = new Date()
   ): Promise<DraftClockConvergenceResult> {
     try {
-      const observed = await draftRepository.transaction((tx) =>
-        draftRepository.getLiveDraftPickExpirySchedule(tx, draftId)
+      const observed = await draftRepository.read((client) =>
+        draftRepository.getLiveDraftPickExpirySchedule(client, draftId)
       );
       if (!observed) {
         incCounter(METRICS.draftClockConvergence, 1, { outcome: 'not_live' });
@@ -160,8 +160,8 @@ export class DraftClockConvergenceService {
           ],
         })
       );
-      const converged = await draftRepository.transaction((tx) =>
-        draftRepository.getLiveDraftPickExpirySchedule(tx, draftId)
+      const converged = await draftRepository.read((client) =>
+        draftRepository.getLiveDraftPickExpirySchedule(client, draftId)
       );
 
       if (converged && !hasValidLiveDraftClockAnchors(converged)) {

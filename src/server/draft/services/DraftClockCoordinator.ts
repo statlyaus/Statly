@@ -82,8 +82,8 @@ export class DraftClockCoordinator {
       });
       const acceptedAt = new Date();
 
-      const current = await draftRepository.transaction((tx) =>
-        draftRepository.getLiveDraftPickExpirySchedule(tx, draftId)
+      const current = await draftRepository.read((client) =>
+        draftRepository.getLiveDraftPickExpirySchedule(client, draftId)
       );
       if (!current) {
         return { receipt: null, repaired };

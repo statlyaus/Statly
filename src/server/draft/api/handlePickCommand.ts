@@ -1,4 +1,4 @@
-import type { NextRequest } from 'next/server';
+import { after, type NextRequest } from 'next/server';
 
 import { z } from 'zod';
 
@@ -16,6 +16,32 @@ export function splitDraftCommandError(message: string): [kind: string, detail: 
   const separator = message.indexOf(':');
   if (separator < 0) return ['internal', message];
   return [message.slice(0, separator), message.slice(separator + 1)];
+}
+
+/**
+ * Schedules realtime outbox publishing via Next.js `after()` so HTTP pick responses return
+ * immediately without blocking, while serverless runtimes (Netlify) keep the container alive
+ * until the outbox publish completes instead of freezing mid-claim.
+ */
+export function scheduleDraftPublish(
+  draftId: string | undefined,
+  label: string,
+  result: Parameters<typeof draftRealtimePublisher.publishCommandResult>[0]
+): void {
+  const publish = () =>
+    draftRealtimePublisher.publishCommandResult(result).catch((publishError) => {
+      logger.warn(`Failed to publish draft ${label} side effects`, {
+        draftId,
+        error: publishError,
+      });
+    });
+
+  try {
+    after(publish);
+  } catch {
+    // Outside a Next.js request scope (e.g. direct unit tests), run unawaited.
+    void publish();
+  }
 }
 
 export async function handlePickCommand(
@@ -90,12 +116,7 @@ export async function handlePickCommand(
       return errorResponse('Failed to make pick', 500);
     }
 
-    void draftRealtimePublisher.publishCommandResult(result).catch((publishError) => {
-      logger.warn('Failed to publish draft pick side effects', {
-        draftId: requestContext.draftId,
-        error: publishError,
-      });
-    });
+    scheduleDraftPublish(requestContext.draftId, 'pick', result);
 
     return successResponse({
       pick: eventPick,

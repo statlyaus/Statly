@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 
 import { Worker, QueueEvents } from 'bullmq';
 
+import { DRAFT_JOB_OPTIONS } from '@/lib/constants/draft';
 import { logger } from '@/lib/logger';
 import { draftRepository } from '@/server/draft/repository/DraftRepository';
 import { draftApplicationService } from '@/server/draft/services/DraftApplicationService';
@@ -302,6 +303,7 @@ class EnhancedDraftWorker {
                 pickClock,
               },
               {
+                ...DRAFT_JOB_OPTIONS,
                 delay,
                 jobId,
               }
