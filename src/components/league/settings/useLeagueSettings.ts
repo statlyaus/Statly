@@ -22,6 +22,19 @@ interface UseLeagueSettingsOptions {
  * The commissioner's league settings form: loads them from the settings route, keeps Save off
  * until that load succeeds, and saves the whole form back.
  */
+const SAVE_FAILED_ON_SERVER = 'Something went wrong on our side. Try again in a moment.';
+const SAVE_FAILED_OFFLINE = 'Check your connection and try again.';
+
+/** The server answered and refused the save; its message is shown as given. */
+class SaveRejected extends Error {}
+
+function saveFailureText(error: unknown): string {
+  if (error instanceof SaveRejected) return error.message;
+  // fetch rejects with a TypeError when the request never reaches the server.
+  if (error instanceof TypeError) return SAVE_FAILED_OFFLINE;
+  return SAVE_FAILED_ON_SERVER;
+}
+
 export function useLeagueSettings({
   league,
   memberCount,
@@ -44,6 +57,8 @@ export function useLeagueSettings({
   const settingsLoadFailed = loadState.status === 'failed' && loadState.league === league;
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState<LeagueSettingsMessage | null>(null);
+  // The settings a "saved" message describes; once they change again the message no longer applies.
+  const [savedSettings, setSavedSettings] = useState<LeagueSettingsResponse | null>(null);
   const loadGenerationRef = useRef(0);
   const saveGenerationRef = useRef(0);
   const saveAbortControllerRef = useRef<AbortController | null>(null);
@@ -167,14 +182,20 @@ export function useLeagueSettings({
         },
         currentUserId
       );
-      const payload = await response.json();
+      const payload = await response.json().catch(() => null);
 
-      if (!response.ok || !payload.success) {
-        throw new Error(payload.error ?? `status ${response.status}`);
+      if (!response.ok || !payload?.success) {
+        throw new SaveRejected(
+          typeof payload?.error === 'string' && payload.error
+            ? payload.error
+            : SAVE_FAILED_ON_SERVER
+        );
       }
 
       if (controller.signal.aborted || generation !== saveGenerationRef.current) return;
-      setSettings(normalizeLeagueSettingsPayload(payload.data, league));
+      const saved = normalizeLeagueSettingsPayload(payload.data, league);
+      setSettings(saved);
+      setSavedSettings(saved);
       setMessage({ type: 'success', text: 'League settings saved.' });
     } catch (error) {
       if (
@@ -184,10 +205,7 @@ export function useLeagueSettings({
       ) {
         return;
       }
-      setMessage({
-        type: 'error',
-        text: error instanceof Error ? error.message : 'Failed to save league settings.',
-      });
+      setMessage({ type: 'error', text: saveFailureText(error) });
     } finally {
       if (generation === saveGenerationRef.current) {
         if (saveAbortControllerRef.current === controller) saveAbortControllerRef.current = null;
@@ -213,7 +231,7 @@ export function useLeagueSettings({
     isLoading,
     settingsLoadFailed,
     isSaving,
-    message,
+    message: message?.type === 'success' && settings !== savedSettings ? null : message,
     retryLoad: () => setLoadAttempt((attempt) => attempt + 1),
     updateLeagueSettings,
     updateDraftSettings,
