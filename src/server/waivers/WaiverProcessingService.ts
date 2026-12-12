@@ -783,12 +783,12 @@ export class PrismaWaiverClaimStore implements ClaimStore {
     });
   }
 
-  // Prisma owns waiver settings: a FAAB budget means FAAB, otherwise a rolling league uses priority
+  // Prisma owns waiver settings: a FAAB budget means FAAB, otherwise the league uses rolling priority
   // order. The minimum bid and waiver period keep their defaults.
   async loadWaiverSettings(leagueId: string): Promise<WaiverSettings> {
     const league = await this.db.league.findUnique({
       where: { id: leagueId },
-      select: { settings: { select: { waiverRule: true, faabBudget: true } } },
+      select: { settings: { select: { faabBudget: true } } },
     });
     const faabBudget = league?.settings.faabBudget ?? undefined;
     const pinnedMemberId = await loadPinnedPriorityMemberId(this.db, leagueId);
@@ -803,12 +803,7 @@ export class PrismaWaiverClaimStore implements ClaimStore {
 
     return {
       ...(pinnedUserId ? { pinnedUserId } : {}),
-      system:
-        faabBudget !== undefined
-          ? 'FAAB'
-          : league?.settings.waiverRule === 'ROLLING'
-            ? 'PRIORITY'
-            : undefined,
+      system: faabBudget !== undefined ? 'FAAB' : 'PRIORITY',
       faabBudget,
     };
   }

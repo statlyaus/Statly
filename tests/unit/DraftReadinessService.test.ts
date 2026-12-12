@@ -30,7 +30,7 @@ function buildSettings(startAt: Date) {
     allowAutoPick: true,
     draftType: DraftType.SNAKE,
     pickOrder: PickOrder.RANDOM,
-    waiverRule: WaiverRule.WEEKLY,
+    waiverRule: WaiverRule.ROLLING,
     startAt,
     timeZone: 'Australia/Melbourne',
     locked: false,

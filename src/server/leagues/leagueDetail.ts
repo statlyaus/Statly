@@ -97,7 +97,6 @@ async function loadLeagueDetail(leagueId: string): Promise<LeagueDetailResult> {
       });
 
       const categories = normalizeLeagueCategories(prismaLeague.categoriesJson);
-      const waiverRule = prismaLeague.settings?.waiverRule?.toLowerCase() as League['waiverRule'];
       const scoringMode = prismaLeague.settings?.scoringMode ?? 'H2H_EACH_CATEGORY';
       const fixtureGenerationMode = prismaLeague.settings?.fixtureGenerationMode ?? 'AUTOMATIC';
       const lineupSlots = normalizeLineupSlots(prismaLeague.settings?.lineupSlotsJson);
@@ -123,7 +122,7 @@ async function loadLeagueDetail(leagueId: string): Promise<LeagueDetailResult> {
           timeZone: prismaLeague.settings?.timeZone,
           draftType: prismaLeague.settings?.draftType?.toLowerCase() as League['draftType'],
           pickOrder: prismaLeague.settings?.pickOrder?.toLowerCase() as League['pickOrder'],
-          waiverRule,
+          waiverRule: 'rolling',
           scoringMode,
           fixtureGenerationMode,
           leagueFormat: normalizeLeagueFormat(prismaLeague.settings?.leagueFormat),
@@ -143,7 +142,6 @@ async function loadLeagueDetail(leagueId: string): Promise<LeagueDetailResult> {
           waiverWire: {
             waiverOrder: waiverPriorityRows.map((row) => row.memberId),
             waiverPeriodHours: 24,
-            waiverResetPolicy: waiverRule ?? 'weekly',
           },
         },
         members,

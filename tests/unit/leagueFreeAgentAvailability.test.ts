@@ -271,7 +271,7 @@ describe('league free-agent availability uses Prisma ownership as canonical', ()
     prismaMocks.league.findUnique.mockResolvedValue({
       id: 'league-1',
       activeSeasonId: 'season-1',
-      settings: { waiverRule: 'WEEKLY', faabBudget: null, rosterSize: 18, benchSize: 4 },
+      settings: { waiverRule: 'ROLLING', faabBudget: null, rosterSize: 18, benchSize: 4 },
     });
     prismaMocks.leagueRosterPlayer.count.mockResolvedValue(0);
     prismaMocks.leagueMember.findFirst.mockResolvedValue({

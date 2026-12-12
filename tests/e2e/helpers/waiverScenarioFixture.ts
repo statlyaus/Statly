@@ -87,7 +87,7 @@ export async function seedWaiverScenario(): Promise<void> {
           pickSeconds: 60,
           draftType: 'SNAKE',
           pickOrder: 'MANUAL',
-          waiverRule: 'WEEKLY',
+          waiverRule: 'ROLLING',
           faabBudget: WAIVER_SCENARIO.faabBudget,
           timeZone: 'Australia/Melbourne',
           locked: true,

@@ -57,7 +57,6 @@ import {
 } from '@/lib/leagueFormatOptions';
 
 type DraftTypeValue = 'SNAKE' | 'LINEAR';
-type WaiverRuleValue = 'WEEKLY' | 'ROLLING';
 
 async function authorizeLeagueSettingsRead(request: NextRequest, leagueId: string) {
   const userId = await getAuthenticatedUserId(request);
@@ -119,14 +118,6 @@ function normalizeDraftType(value: unknown, fallback: DraftTypeValue): DraftType
     .toUpperCase() === 'LINEAR'
     ? 'LINEAR'
     : 'SNAKE';
-}
-
-function normalizeWaiverRule(value: unknown, fallback: WaiverRuleValue): WaiverRuleValue {
-  return String(value ?? fallback)
-    .trim()
-    .toUpperCase() === 'ROLLING'
-    ? 'ROLLING'
-    : 'WEEKLY';
 }
 
 function normalizeTradeReview(value: unknown, fallback: TradeReview = 'none'): TradeReview {
@@ -413,7 +404,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           autoPickRules: normalizeDraftAutoPickRules(data.autoPickRules),
         },
         waiver: {
-          waiverRule: String(data.waiverRule ?? data.waiverWire?.waiverResetPolicy ?? 'weekly'),
+          waiverRule: 'rolling',
         },
         trade: {
           tradeLimit: Number(data.tradeSettings?.tradeLimit ?? 10),
@@ -718,13 +709,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
           { status: 409 }
         );
       }
-      const waiverRule = normalizeWaiverRule(
-        waiverInput.waiverRule ?? body.waiverRule,
-        prismaLeague.settings.waiverRule
-      );
+      // Every non-FAAB league uses rolling priority, so an incoming waiverRule (an old client may still
+      // send the retired weekly rule) is not read: the stored rule is always ROLLING.
       const waiverFormatError = getLeagueFormatWaiverError({
         leagueFormat,
-        waiverRule,
         faabBudget:
           faabBudget !== undefined
             ? (faabBudget as number | null)
@@ -798,7 +786,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
             pickSeconds: timePerPick ?? prismaLeague.settings.pickSeconds,
             draftType,
             pickOrder: pickOrder === 'manual' ? 'MANUAL' : 'RANDOM',
-            waiverRule,
+            waiverRule: 'ROLLING',
             ...(faabBudget !== undefined ? { faabBudget: faabBudget as number | null } : {}),
             timeZone,
             allowAutoPick: autoPickRules.enabled,
@@ -920,7 +908,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       draftType: draftInput.draftType ?? body.draftType ?? 'snake',
       timePerPick: draftInput.timePerPick ?? body.timePerPick ?? 120,
       pickOrder: normalizeDraftPickOrderMode(draftInput.pickOrder ?? body.pickOrder),
-      waiverRule: String(waiverInput.waiverRule ?? body.waiverRule ?? 'weekly').toLowerCase(),
+      waiverRule: 'rolling',
       positionLimits: normalizeDraftPositionLimits(
         rosterInput.positionLimits ?? body.positionLimits
       ),
@@ -979,7 +967,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
           autoPickRules: normalizeDraftAutoPickRules(data.autoPickRules),
         },
         waiver: {
-          waiverRule: String(data.waiverRule ?? data.waiverWire?.waiverResetPolicy ?? 'weekly'),
+          waiverRule: 'rolling',
         },
         trade: {
           tradeLimit: Number(data.tradeSettings?.tradeLimit ?? 10),

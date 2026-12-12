@@ -131,7 +131,7 @@ async function main() {
       pickSeconds: 60,
       draftType: 'SNAKE',
       pickOrder: 'MANUAL',
-      waiverRule: 'WEEKLY',
+      waiverRule: 'ROLLING',
       faabBudget: FAAB_BUDGET,
       timeZone: 'Australia/Melbourne',
       locked: true,

@@ -316,7 +316,10 @@ the league's settings) did not load. Bids are refused while the balance is loadi
 rather than standing in the league budget.
 
 Waiver settings live in Prisma's `LeagueSettings`. A league uses FAAB when `faabBudget` is set (each
-member's budget); otherwise a `ROLLING` league uses priority order. Commissioners set or clear the
+member's budget); otherwise it uses rolling priority order. `waiverRule` has one value, `ROLLING`: the
+old weekly rule never reset anything and was removed on 2026-12-12 (owner decision), with every league
+moved to `ROLLING`. The settings API ignores an incoming `waiverRule`, so an old client that still
+sends the weekly value is saved as rolling. Commissioners set or clear the
 budget through the league settings API (`waiver.faabBudget`: a whole number of at least 1, or
 `null`). The minimum bid is 1 and the waiver period is 24 hours. A claim falls due when its own waiver period ends, but claims on one player compete together: when any claim on a player is due, every pending claim on that player is settled at that run by priority or bid, so a claim made a few hours earlier cannot win only because it fell due a day sooner. The budget is locked once the active season has any waiver
 claim, because members' balances are derived from it when a claim first touches them. Firestore holds no waiver settings.

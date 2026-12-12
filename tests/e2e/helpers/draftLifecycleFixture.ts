@@ -244,7 +244,7 @@ async function createLeagueAndDraft(tx: TxClient, queuedBotPlayerId: string) {
       autoPickRulesJson: { strategy: 'statly-z' },
       draftType: DraftType.SNAKE,
       pickOrder: 'MANUAL',
-      waiverRule: 'WEEKLY',
+      waiverRule: 'ROLLING',
       startAt: fixtureCreatedAt,
       timeZone: 'Australia/Melbourne',
       locked: true,

@@ -23,34 +23,18 @@ describe('league format rules (epic #1275)', () => {
     expect(normalizeLeagueFormat(undefined)).toBe('STANDARD');
   });
 
-  it.each([
-    ['WEEKLY', null],
-    ['ROLLING', 100],
-    ['WEEKLY', 100],
-  ])('refuses %s waivers with FAAB %s in a Bloodsucker league (BR-03)', (waiverRule, faab) => {
+  it('refuses a FAAB budget in a Bloodsucker league (BR-03)', () => {
     expect(
-      getLeagueFormatWaiverError({ leagueFormat: 'BLOODSUCKER', waiverRule, faabBudget: faab })
+      getLeagueFormatWaiverError({ leagueFormat: 'BLOODSUCKER', faabBudget: 100 })
     ).toMatchObject({ code: 'BLOODSUCKER_REQUIRES_ROLLING' });
   });
 
-  it('accepts rolling waivers with no FAAB, and any waivers in a standard league', () => {
+  it('accepts no FAAB in a Bloodsucker league, and FAAB in any other format', () => {
     expect(
-      getLeagueFormatWaiverError({
-        leagueFormat: 'BLOODSUCKER',
-        waiverRule: 'rolling',
-        faabBudget: null,
-      })
+      getLeagueFormatWaiverError({ leagueFormat: 'BLOODSUCKER', faabBudget: null })
     ).toBeNull();
-    expect(
-      getLeagueFormatWaiverError({ leagueFormat: 'STANDARD', waiverRule: 'WEEKLY', faabBudget: 50 })
-    ).toBeNull();
-    expect(
-      getLeagueFormatWaiverError({
-        leagueFormat: 'NO_LOSERS',
-        waiverRule: 'WEEKLY',
-        faabBudget: 50,
-      })
-    ).toBeNull();
+    expect(getLeagueFormatWaiverError({ leagueFormat: 'STANDARD', faabBudget: 50 })).toBeNull();
+    expect(getLeagueFormatWaiverError({ leagueFormat: 'NO_LOSERS', faabBudget: 50 })).toBeNull();
   });
 
   it('treats a Bloodsucker who is no longer active as unset', () => {

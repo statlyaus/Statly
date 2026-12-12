@@ -24,7 +24,8 @@ import {
 import type { LeagueFormatSettingsValue } from './ScoringSettingsPanel';
 
 export type LeagueSettingsDraftType = 'snake' | 'linear';
-export type LeagueSettingsWaiverRule = 'weekly' | 'rolling';
+/** Non-FAAB waivers always run in rolling priority order. */
+export type LeagueSettingsWaiverRule = 'rolling';
 
 export interface LeagueSettingsResponse {
   league: {
@@ -106,13 +107,6 @@ function asDraftType(value: unknown, fallback: LeagueSettingsDraftType): LeagueS
 
 function asPickOrder(value: unknown, fallback: DraftPickOrderMode): DraftPickOrderMode {
   return String(value ?? fallback).toLowerCase() === 'manual' ? 'manual' : 'random';
-}
-
-function asWaiverRule(
-  value: unknown,
-  fallback: LeagueSettingsWaiverRule
-): LeagueSettingsWaiverRule {
-  return String(value ?? fallback).toLowerCase() === 'rolling' ? 'rolling' : 'weekly';
 }
 
 function normalizeLineupSlotSettings(value: unknown): LeagueLineupSlotSettings {
@@ -205,7 +199,7 @@ export function createFallbackLeagueSettings(league: League): LeagueSettingsResp
       autoPickRules: { ...DEFAULT_DRAFT_AUTO_PICK_RULES },
     },
     waiver: {
-      waiverRule: league.waiverRule ?? 'weekly',
+      waiverRule: 'rolling',
       faabBudget: null,
     },
   };
@@ -294,7 +288,7 @@ export function normalizeLeagueSettingsPayload(
       autoPickRules: normalizeAutoPickRules(draftSource.autoPickRules),
     },
     waiver: {
-      waiverRule: asWaiverRule(waiverSource.waiverRule, fallback.waiver.waiverRule),
+      waiverRule: 'rolling',
       faabBudget: typeof waiverSource.faabBudget === 'number' ? waiverSource.faabBudget : null,
     },
   };

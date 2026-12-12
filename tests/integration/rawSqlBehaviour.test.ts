@@ -86,7 +86,7 @@ async function seedFixture() {
       autoPickRulesJson: {},
       draftType: DraftType.SNAKE,
       pickOrder: PickOrder.MANUAL,
-      waiverRule: WaiverRule.WEEKLY,
+      waiverRule: WaiverRule.ROLLING,
       timeZone: 'Australia/Melbourne',
     },
   });
