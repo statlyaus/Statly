@@ -284,6 +284,10 @@ path so the outbox, expiry job, and reconnect snapshot converge together.
 - Mark private strategy responses `private, no-store`; Prisma is their only authority. Do not retain
   an in-memory or browser-local shadow store as a fallback.
 - Restrict production origins and transports through environment configuration.
+- A malformed client message is logged and refused, and never crashes the realtime server. Every
+  socket handler checks its payload and acknowledgement and catches its own errors
+  (`server/realtime/socketHandlerGuards.ts`); an unhandled rejection is reported to Sentry without a
+  shutdown, and an uncaught exception still shuts down, with a non-zero exit code.
 - Do not log tokens, full service-account values, or private payloads.
 
 ## Verification

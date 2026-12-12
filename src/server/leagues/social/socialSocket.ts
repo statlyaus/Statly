@@ -5,6 +5,11 @@ import { prisma } from '@/lib/prisma';
 import { getLeagueMembershipAccess } from '@/server/leagues/membership';
 import { privateTradeAudience } from '@/server/leagues/trades/tradeAudience';
 import { isLeagueSocialRoom, leagueSeasonSocialRoom } from '@/server/realtime/roomNames';
+import {
+  payloadObject,
+  safeAcknowledge,
+  safeSocketHandler,
+} from '@/server/realtime/socketHandlerGuards';
 import type { SocialRealtimeEnvelope } from '@/types/social';
 
 import { ensureActiveLeagueSeason } from './socialAccess';
@@ -47,13 +52,9 @@ export type SocialSocketAcknowledgement =
       };
     };
 
-type SocialSocketAcknowledge = (result: SocialSocketAcknowledgement) => void;
-
-function acknowledge(
-  callback: SocialSocketAcknowledge | undefined,
-  result: SocialSocketAcknowledgement
-): void {
-  callback?.(result);
+// The client decides whether the last argument is a function, so it is checked, never assumed.
+function acknowledge(callback: unknown, result: SocialSocketAcknowledgement): void {
+  safeAcknowledge<SocialSocketAcknowledgement>(callback)(result);
 }
 
 function parseRoomId(value: unknown): string | null {
@@ -65,14 +66,12 @@ function parseRoomId(value: unknown): string | null {
   return id;
 }
 
-function parseLeagueId(request: SocialRoomRequest | null | undefined): string | null {
+function parseLeagueId(request: SocialRoomRequest | null): string | null {
   return parseRoomId(request?.leagueId);
 }
 
 /** `undefined` when the client named no season, `null` when it named an invalid one. */
-function parseRequestedSeasonId(
-  request: SocialRoomRequest | null | undefined
-): string | null | undefined {
+function parseRequestedSeasonId(request: SocialRoomRequest | null): string | null | undefined {
   if (request?.seasonId === undefined || request.seasonId === null) return undefined;
   return parseRoomId(request.seasonId);
 }
@@ -134,7 +133,8 @@ function attachSocketHandlers(socket: SocketIOSocket): void {
 
   socket.on(
     'social:join',
-    async (request: SocialRoomRequest | null | undefined, callback?: SocialSocketAcknowledge) => {
+    safeSocketHandler(socket, 'social:join', async (data?: unknown, callback?: unknown) => {
+      const request: SocialRoomRequest | null = payloadObject(data);
       const retryAfterMs = consumeJoinAttempt(joinAttempts);
       if (retryAfterMs !== null) {
         acknowledge(callback, {
@@ -216,12 +216,13 @@ function attachSocketHandlers(socket: SocketIOSocket): void {
           },
         });
       }
-    }
+    })
   );
 
   socket.on(
     'social:leave',
-    async (request: SocialRoomRequest | null | undefined, callback?: SocialSocketAcknowledge) => {
+    safeSocketHandler(socket, 'social:leave', async (data?: unknown, callback?: unknown) => {
+      const request: SocialRoomRequest | null = payloadObject(data);
       if (!getAuthenticatedSocketUserId(socket)) {
         acknowledge(callback, unauthorizedAcknowledgement());
         return;
@@ -250,7 +251,7 @@ function attachSocketHandlers(socket: SocketIOSocket): void {
           },
         });
       }
-    }
+    })
   );
 }
 
