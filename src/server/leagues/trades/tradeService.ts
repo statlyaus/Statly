@@ -581,6 +581,19 @@ async function executeActionInTransaction(
         thread.currentOffer.reviewHours
       );
       if (transition.shouldFinalize) return finalizeTrade(tx, thread, access.memberId, now);
+      // A trade that could never complete does not go to a review that can only end invalidated.
+      const unplayable = await findUnplayableTradeReason(tx, access, thread);
+      if (unplayable) {
+        return resolveThread(
+          tx,
+          thread,
+          'INVALIDATED',
+          'INVALIDATED',
+          access.memberId,
+          now,
+          unplayable
+        );
+      }
 
       await claimThreadVersion(tx, thread.id, thread.version, 'OPEN', {
         status: transition.threadStatus,
@@ -617,6 +630,40 @@ async function executeActionInTransaction(
       return finalizeTrade(tx, thread, access.memberId, now);
     case 'veto':
       return castVeto(tx, access, thread, now);
+  }
+}
+
+const UNPLAYABLE_TRADE_CODES = new Set([
+  'ROSTER_CHANGED',
+  'ROSTER_LIMIT_EXCEEDED',
+  'TRADE_LIMIT_REACHED',
+  'BLOODSUCKER_CANNOT_TRADE',
+  'BITTEN_PLAYER_TRADE_BACK',
+]);
+
+// The checks a trade must pass to complete, run under the League row lock. Returns the code that
+// makes the trade unplayable as it stands, or null; any other failure is thrown.
+async function findUnplayableTradeReason(
+  tx: Transaction,
+  access: TradeAccess,
+  thread: LoadedTrade
+): Promise<string | null> {
+  const { firstPlayerIds, secondPlayerIds } = offeredExchange(thread);
+  try {
+    await enforceBloodsuckerTradeRules(tx, access, offeredExchange(thread));
+    await validateTradeLimits(tx, access, [thread.memberOneId, thread.memberTwoId], thread.id);
+    await validateRosterExchange(tx, access, {
+      firstMemberId: thread.memberOneId,
+      secondMemberId: thread.memberTwoId,
+      firstPlayerIds,
+      secondPlayerIds,
+    });
+    return null;
+  } catch (error) {
+    if (error instanceof TradeServiceError && UNPLAYABLE_TRADE_CODES.has(error.code)) {
+      return error.code;
+    }
+    throw error;
   }
 }
 
@@ -802,40 +849,12 @@ async function finalizeTrade(
 
   const access = await requireTradeAccessByMember(tx, thread.leagueId, actorMemberId, thread);
 
-  const { firstPlayerIds, secondPlayerIds } = offeredExchange(thread);
-  try {
-    // A trade the review cron completes (no actor) is invalidated rather than retried forever.
-    await enforceBloodsuckerTradeRules(tx, access, offeredExchange(thread));
-    await validateTradeLimits(tx, access, [thread.memberOneId, thread.memberTwoId], thread.id);
-    await validateRosterExchange(tx, access, {
-      firstMemberId: thread.memberOneId,
-      secondMemberId: thread.memberTwoId,
-      firstPlayerIds,
-      secondPlayerIds,
-    });
-  } catch (error) {
-    if (
-      error instanceof TradeServiceError &&
-      [
-        'ROSTER_CHANGED',
-        'ROSTER_LIMIT_EXCEEDED',
-        'TRADE_LIMIT_REACHED',
-        'BLOODSUCKER_CANNOT_TRADE',
-        'BITTEN_PLAYER_TRADE_BACK',
-      ].includes(error.code)
-    ) {
-      return resolveThread(
-        tx,
-        thread,
-        'INVALIDATED',
-        'INVALIDATED',
-        actorMemberId,
-        now,
-        error.code
-      );
-    }
-    throw error;
+  // A trade the review cron completes (no actor) is invalidated rather than retried forever.
+  const unplayable = await findUnplayableTradeReason(tx, access, thread);
+  if (unplayable) {
+    return resolveThread(tx, thread, 'INVALIDATED', 'INVALIDATED', actorMemberId, now, unplayable);
   }
+  const { firstPlayerIds, secondPlayerIds } = offeredExchange(thread);
 
   await claimThreadVersion(tx, thread.id, thread.version, thread.status, {
     status: 'COMPLETED',
