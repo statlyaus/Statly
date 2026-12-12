@@ -41,7 +41,8 @@ export function WholeNumberField(props: WholeNumberFieldProps) {
     setDraft(value === null ? '' : String(value));
   }
 
-  const error = wholeNumberError(draft, { min, max, optional });
+  // A switched-off box cannot be fixed, so it never holds the form.
+  const error = disabled ? null : wholeNumberError(draft, { min, max, optional });
   useEffect(() => onErrorChange?.(id, error), [onErrorChange, id, error]);
   useEffect(() => () => onErrorChange?.(id, null), [onErrorChange, id]);
 

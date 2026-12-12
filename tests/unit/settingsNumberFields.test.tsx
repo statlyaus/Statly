@@ -188,6 +188,35 @@ describe('league settings number boxes', () => {
   });
 });
 
+describe('a locked number box', () => {
+  it('does not hold Save for a stored value outside the form range', async () => {
+    authenticatedFetchMock.mockReset();
+    authenticatedFetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        ...settingsPayload,
+        data: {
+          ...settingsPayload.data,
+          scoring: {
+            ...settingsPayload.data.scoring,
+            lineupSlots: { ...settingsPayload.data.scoring.lineupSlots, FWD: 25 },
+            scoringSettingsLockedAt: '2026-08-01T00:00:00.000Z',
+          },
+          locks: { scoring: 'Scoring settings are locked.', draftStructure: null },
+        },
+      }),
+    });
+    await renderLeagueSettings();
+    const scoring = screen.getByRole('heading', { name: 'Scoring Settings' }).closest('section')!;
+    const forwards = within(scoring).getByLabelText('Forwards');
+
+    expect(forwards).toBeDisabled();
+    expect(forwards).toHaveValue(25);
+    expect(forwards).not.toHaveAttribute('aria-invalid');
+    expect(saveButton()).toBeEnabled();
+  });
+});
+
 const competitionRules: CompetitionRules = {
   seasonStartAflRound: 1,
   regularSeasonRounds: 14,
