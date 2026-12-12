@@ -1,5 +1,7 @@
 import Link from 'next/link';
 
+import { ShareButton } from '@/components/ui/ShareButton';
+
 import { CAMERON_CHAPTERS, CAMERON_SOURCES } from './cameronChapters';
 import {
   CAMERON_STANDFIRST,
@@ -61,6 +63,7 @@ export function CameronStoryPage({ tradeHref }: { tradeHref: string | null }) {
             >
               {CAMERON_STANDFIRST}
             </p>
+            <ShareButton size="sm" />
           </div>
           <div style={{ flex: '1.25 1 520px', minWidth: 0 }}>
             <CameronHeroCollage />
