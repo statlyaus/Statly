@@ -32,6 +32,10 @@ export interface WinsDeckCard {
   /** "2019 trade with Port Adelaide". */
   readonly heading: string;
   readonly rows: readonly WinsDeckRow[];
+  /** Compact summary of what the other club received in a two-club trade, e.g. "2019 pick 56". */
+  readonly otherDetail?: string;
+  /** True when the displayed 1-decimal row values do not sum exactly to the rounded headline net. */
+  readonly roundedSumDiffers?: boolean;
   readonly points: readonly WinsDeckPoint[];
   /** The colour the lines arrive in (the other side) and grow in (the winner). */
   readonly fromColour: string;
@@ -64,6 +68,17 @@ const names = (clubs: readonly string[]) =>
 
 const signed = (value: number) => (Math.abs(value) < 0.05 ? '0.0' : formatSigned(value));
 
+const roundTenths = (value: number) => Math.round(value * 10) / 10;
+
+const compactAsset = (label: string, winnerClub: string) =>
+  label.replace(` (${winnerClub})`, '').trim();
+
+const summariseOtherReceived = (received: readonly string[], winnerClub: string) => {
+  if (received.length === 0) return undefined;
+  const first = compactAsset(received[0]!, winnerClub);
+  return received.length === 1 ? first : `${first} + ${received.length - 1} more`;
+};
+
 export function winsDeckCards(wins: readonly TradeWin[]): WinsDeckCard[] {
   return wins.map(({ story, clubName, net, result }) => {
     const others = (story.results ?? []).filter((other) => other.clubName !== clubName);
@@ -75,13 +90,15 @@ export function winsDeckCards(wins: readonly TradeWin[]): WinsDeckCard[] {
     const cameTotal = came.reduce((sum, { value }) => sum + value, 0);
     const shown = came.length > ROWS ? came.slice(0, ROWS - 1) : came;
     const rest = came.slice(shown.length);
+    const restTotal = rest.reduce((sum, { value }) => sum + value, 0);
+    const otherValue = -(cameTotal - net);
     const rows: WinsDeckRow[] = [
       ...shown.map(({ label, value }) => ({ label, value: signed(value), other: false })),
       ...(rest.length > 0
         ? [
             {
               label: `${rest.length} more`,
-              value: signed(rest.reduce((sum, { value }) => sum + value, 0)),
+              value: signed(restTotal),
               other: false,
             },
           ]
@@ -90,10 +107,17 @@ export function winsDeckCards(wins: readonly TradeWin[]): WinsDeckCard[] {
       // exactly what that club got; with several, they may also have traded among themselves.
       {
         label: others.length === 1 ? `What ${otherNames[0]} got` : `What ${clubName} gave`,
-        value: signed(-(cameTotal - net)),
+        value: signed(otherValue),
         other: true,
       },
     ];
+    const displayedRowSum =
+      shown.reduce((sum, { value }) => sum + roundTenths(value), 0) +
+      (rest.length > 0 ? roundTenths(restTotal) : 0) +
+      roundTenths(otherValue);
+    const roundedSumDiffers = Math.abs(displayedRowSum - roundTenths(net)) >= 0.05;
+    const otherDetail =
+      others.length === 1 ? summariseOtherReceived(others[0]?.received ?? [], clubName) : undefined;
     const points = result.line.map(({ season, net: value }) => ({
       mark: season === null ? 'Trade' : `'${String(season).slice(2)}`,
       reading: season === null ? 'At the trade' : `After ${season}`,
@@ -107,6 +131,8 @@ export function winsDeckCards(wins: readonly TradeWin[]): WinsDeckCard[] {
       year: story.year,
       heading: `${story.year} trade with ${names(otherNames)}`,
       rows,
+      ...(otherDetail ? { otherDetail } : {}),
+      ...(roundedSumDiffers ? { roundedSumDiffers } : {}),
       points,
       fromColour: clubLineColour(otherNames[0] ?? clubName),
       toColour: clubLineColour(clubName),
