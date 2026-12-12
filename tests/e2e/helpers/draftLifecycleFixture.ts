@@ -355,9 +355,27 @@ export async function expireCurrentPick(draftId: string): Promise<number> {
   const prisma = new PrismaClient();
 
   try {
+    // Move the whole clock back, not just the deadline: a deadline before the pick's start is a
+    // broken clock, which the server repairs (new deadline, next scheduling version) the next time
+    // the room reads it, and the auto-pick below then fails with "Draft scheduling changed".
+    const current = await prisma.draft.findUniqueOrThrow({
+      where: { id: draftId },
+      select: {
+        clockDurationSeconds: true,
+        league: { select: { settings: { select: { pickSeconds: true } } } },
+      },
+    });
+    const clockDurationSeconds =
+      current.clockDurationSeconds ?? current.league.settings.pickSeconds;
+    const durationMs = clockDurationSeconds * 1000;
+    const pickDeadlineAt = new Date(Date.now() - 60_000);
     const draft = await prisma.draft.update({
       where: { id: draftId },
-      data: { pickDeadlineAt: new Date(Date.now() - 60_000) },
+      data: {
+        pickStartedAt: new Date(pickDeadlineAt.getTime() - durationMs),
+        pickDeadlineAt,
+        clockDurationSeconds,
+      },
       select: { schedulingVersion: true },
     });
     return draft.schedulingVersion;
