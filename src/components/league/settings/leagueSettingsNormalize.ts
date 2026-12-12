@@ -9,6 +9,7 @@ import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 import {
   DEFAULT_DRAFT_AUTO_PICK_RULES,
   DEFAULT_DRAFT_POSITION_LIMITS,
+  maxPositionLimit,
   POSITION_LIMIT_KEYS,
   type DraftAutoPickRules,
   type DraftPickOrderMode,
@@ -137,7 +138,7 @@ function normalizePositionLimits(value: unknown): DraftPositionLimits {
   const source = isRecord(value) ? value : {};
   return POSITION_LIMIT_KEYS.reduce<DraftPositionLimits>((limits, key) => {
     const parsed = asNumber(source[key], DEFAULT_DRAFT_POSITION_LIMITS[key]);
-    limits[key] = Math.max(0, Math.min(parsed, key === 'BENCH' ? 20 : 30));
+    limits[key] = Math.max(0, Math.min(parsed, maxPositionLimit(key)));
     return limits;
   }, {} as DraftPositionLimits);
 }

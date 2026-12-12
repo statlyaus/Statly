@@ -20,6 +20,11 @@ export type DraftPickOrderMode = 'random' | 'manual';
 
 export type DraftPositionLimits = Record<PositionLimitKey, number>;
 
+/** The most players a team can carry in one line (30), or on the bench (20). */
+export function maxPositionLimit(key: PositionLimitKey): number {
+  return key === 'BENCH' ? 20 : 30;
+}
+
 export type DraftAutoPickRules = {
   enabled: boolean;
 };
@@ -80,7 +85,7 @@ export function normalizeDraftPositionLimits(value: unknown): DraftPositionLimit
       typeof source[key] === 'number' ? source[key] : Number.parseInt(String(source[key]), 10);
     limits[key] =
       Number.isFinite(parsed) && parsed >= 0
-        ? Math.min(Math.floor(parsed), key === 'BENCH' ? 20 : 30)
+        ? Math.min(Math.floor(parsed), maxPositionLimit(key))
         : DEFAULT_DRAFT_POSITION_LIMITS[key];
     return limits;
   }, {} as DraftPositionLimits);

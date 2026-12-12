@@ -1,12 +1,13 @@
 'use client';
 
-import { POSITION_LIMIT_KEYS } from '@/lib/draftSettings';
+import { WholeNumberField } from '@/components/ui/WholeNumberField';
+import { maxPositionLimit, POSITION_LIMIT_KEYS } from '@/lib/draftSettings';
 import { POSITION_LIMIT_LABELS } from './leagueSettingsNormalize';
 import type { LeagueSettingsForm } from './useLeagueSettings';
 
 /** Position limits, locked once the draft structure is. */
 export function LeagueRosterSettingsSection({ form }: { form: LeagueSettingsForm }) {
-  const { settings, updatePositionLimit, draftStructureLock } = form;
+  const { settings, updatePositionLimit, draftStructureLock, reportFieldError } = form;
 
   return (
     <section className="rounded-lg border border-border bg-card p-5">
@@ -16,21 +17,18 @@ export function LeagueRosterSettingsSection({ form }: { form: LeagueSettingsForm
       )}
       <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {POSITION_LIMIT_KEYS.map((key) => (
-          <label key={key} className="flex flex-col gap-2 text-sm font-medium text-foreground">
-            {POSITION_LIMIT_LABELS[key]}
-            <input
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={key === 'BENCH' ? 20 : 30}
-              value={settings.roster.positionLimits[key]}
-              disabled={Boolean(draftStructureLock)}
-              onChange={(event) =>
-                updatePositionLimit(key, Number.parseInt(event.target.value, 10) || 0)
-              }
-              className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
-            />
-          </label>
+          <WholeNumberField
+            key={key}
+            id={`league-position-${key}`}
+            label={POSITION_LIMIT_LABELS[key]}
+            min={0}
+            max={maxPositionLimit(key)}
+            value={settings.roster.positionLimits[key]}
+            disabled={Boolean(draftStructureLock)}
+            onValueChange={(value) => updatePositionLimit(key, value)}
+            onErrorChange={reportFieldError}
+            inputClassName="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+          />
         ))}
       </div>
     </section>
