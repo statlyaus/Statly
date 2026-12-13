@@ -86,6 +86,7 @@ async function loadLeagueDetail(
         id: member.id,
         leagueId: member.leagueId,
         userId: member.userId,
+        managerName: member.user?.displayName?.trim() || undefined,
         teamName: member.teamName,
         teamLogoUrl: member.teamLogoUrl ?? undefined,
         teamLogoPositionX: member.teamLogoPositionX ?? undefined,

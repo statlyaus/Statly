@@ -79,12 +79,20 @@ export default function LeagueTabs({
     waiverMembersIndex,
   } = useLeagueOverviewFacts(league, members, currentMember);
   const draftReadiness = league.draftReadiness ?? null;
+  const isPreDraft = draftReadiness
+    ? draftReadiness.status !== 'completed' && !draftReadiness.lifecycle.isComplete
+    : league.status === 'preseason';
 
   return (
     <div className="space-y-6">
       <div className="space-y-5">
         <LeagueHeader league={league} members={members} currentUserId={currentUserId} />
-        <LeagueTabNav activeTab={activeTab} tabGroups={tabGroups} onTabChange={handleTabChange} />
+        <LeagueTabNav
+          activeTab={activeTab}
+          tabGroups={tabGroups}
+          onTabChange={handleTabChange}
+          preDraft={isPreDraft}
+        />
 
         {/* Tab Content */}
         <div>
