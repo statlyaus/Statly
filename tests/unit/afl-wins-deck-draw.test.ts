@@ -64,6 +64,10 @@ describe('the season marks', () => {
     expect(shownMarks(8).every(Boolean)).toBe(true);
   });
 
+  it('thins sooner when a phone draws the marks larger', () => {
+    expect(shownMarks(8, 60).filter(Boolean).length).toBeLessThan(8);
+  });
+
   it('thins the marks on a long timeline, keeping the trade and the latest season', () => {
     const shown = shownMarks(16);
     expect(shown[0]).toBe(true);

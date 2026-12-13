@@ -52,9 +52,9 @@ const MARK_ROOM = 34;
  * Which season marks to write: all of them while each has room, else every second (or third) one,
  * always keeping the trade and the latest season. The reading above the chart names any season.
  */
-export function shownMarks(n: number): boolean[] {
+export function shownMarks(n: number, room = MARK_ROOM): boolean[] {
   const spacing = n > 1 ? (X1 - X0) / (n - 1) : Infinity;
-  const every = Math.ceil(MARK_ROOM / spacing);
+  const every = Math.ceil(room / spacing);
   return Array.from(
     { length: n },
     (_, k) => k === n - 1 || (k % every === 0 && n - 1 - k >= every)
@@ -166,11 +166,13 @@ export function drawDeal(
   const activeIndex = hasSeason ? Math.max(0, Math.min(n - 1, Math.round(pointer.season!))) : -1;
   const isHovering = pointer.strength > 0.03;
   ctx.textAlign = 'center';
-  const shown = shownMarks(n);
+  // A phone draws the card narrower than its 404 units; the marks grow to stay 11 CSS pixels.
+  const shrink = Math.min(1, scale / (globalThis.devicePixelRatio || 1));
+  const shown = shownMarks(n, MARK_ROOM / shrink);
   points.forEach(({ mark }, k) => {
     const isActive = k === activeIndex;
     if (!shown[k]) return;
-    ctx.font = `${isActive ? '600' : '500'} 11px ${paint.font}`;
+    ctx.font = `${isActive ? '600' : '500'} ${11 / shrink}px ${paint.font}`;
     ctx.fillStyle = isActive ? paint.ink : paint.quiet;
     ctx.globalAlpha = isActive && !isHovering ? 0.78 : 1;
     ctx.fillText(mark, seasonX(k, n), CHART_HEIGHT - 6);

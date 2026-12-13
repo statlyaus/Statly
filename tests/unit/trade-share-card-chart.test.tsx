@@ -49,7 +49,9 @@ describe('share card gridlines', () => {
   });
 
   it('leaves out a gridline whose label both lines crowd out', () => {
+    // Both lines start and end on the only gridline, 0, so neither edge has room for its label.
     const { lines, labels } = gridValues(card([0, 40, 0], [0, -40, 0]));
-    expect(labels).toHaveLength(lines);
+    expect(lines).toBe(0);
+    expect(labels).toHaveLength(0);
   });
 });

@@ -105,7 +105,8 @@ export function winsDeckSummary({ clubName, year, points }: WinsDeckCard): strin
   if (!first || !last) return '';
   const shows = `The band shows ${clubName}’s net PAV from the ${year} trade: ${first.value} at the trade`;
   if (points.length === 1) return `${shows}.`;
-  const way = last.net > first.net ? 'rising to' : last.net < first.net ? 'falling to' : 'and';
+  const way =
+    last.value === first.value ? 'and' : last.net > first.net ? 'rising to' : 'falling to';
   const behind = points.filter(({ standing }) => standing === 'behind').length;
   const behindText =
     behind === 0
