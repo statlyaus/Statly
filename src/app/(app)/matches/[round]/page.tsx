@@ -9,6 +9,8 @@ import {
 } from '@/lib/matchMapper';
 import { getRoundMatchesResult } from '@/server/etl/etlRoundData';
 
+const MAX_AFL_ROUND = 28;
+
 export async function generateMetadata({
   params,
 }: {
@@ -56,7 +58,7 @@ export default async function RoundMatchesPage({
   const prevRound = Math.max(0, roundNumber - 1);
   const nextRound = roundNumber + 1;
 
-  // Preload the round's fixture (Firestore `matches`, written by the ETL) for a faster render. A
+  // Preload the round's fixture (PostgreSQL `AflMatch`, written by the ETL) for a faster render. A
   // failed read leaves it empty and RoundMatches reports the error from /api/matches.
   let initialMatches: RoundMatchDTO[] = [];
   const result = await getRoundMatchesResult(season, roundNumber);
@@ -88,12 +90,22 @@ export default async function RoundMatchesPage({
             <span aria-hidden="true">←</span> Previous round
           </Link>
         )}
-        <Link
-          href={`/matches/${nextRound}${seasonQuery}`}
-          className="px-3 py-1 rounded border text-sm hover:bg-muted"
-        >
-          Next round <span aria-hidden="true">→</span>
-        </Link>
+        {roundNumber >= MAX_AFL_ROUND ? (
+          <button
+            type="button"
+            disabled
+            className="cursor-not-allowed rounded border px-3 py-1 text-sm opacity-50"
+          >
+            Next round <span aria-hidden="true">→</span>
+          </button>
+        ) : (
+          <Link
+            href={`/matches/${nextRound}${seasonQuery}`}
+            className="px-3 py-1 rounded border text-sm hover:bg-muted"
+          >
+            Next round <span aria-hidden="true">→</span>
+          </Link>
+        )}
       </div>
 
       <RoundMatches round={roundNumber} season={season} initialMatches={initialMatches} />

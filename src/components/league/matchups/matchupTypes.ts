@@ -20,6 +20,8 @@ export interface LeagueMatchupsPanelProps {
 export interface MatchupModel {
   id?: string;
   round?: number;
+  phase?: 'REGULAR' | 'FINALS';
+  bracketKey?: string | null;
   status?: 'SCHEDULED' | 'LIVE' | 'FINAL';
   /** Totals come from live stats and can still change until the round is final. */
   provisional?: boolean;
@@ -104,6 +106,26 @@ export function formatDateTime(value: string | null | undefined, timeZone?: stri
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return null;
   return formatLeagueTime(date, timeZone);
+}
+
+export function formatFinalsBracketLabel(bracketKey: string | null | undefined): string | null {
+  if (!bracketKey) return null;
+  const labels: Record<string, string> = {
+    QF_1_V_4: 'Qualifying Final (1v4)',
+    QF_2_V_3: 'Qualifying Final (2v3)',
+    EF_3_V_6: 'Elimination Final (3v6)',
+    EF_4_V_5: 'Elimination Final (4v5)',
+    EF_5_V_8: 'Elimination Final (5v8)',
+    EF_6_V_7: 'Elimination Final (6v7)',
+    SF_1_V_4: 'Semi Final (1v4)',
+    SF_2_V_3: 'Semi Final (2v3)',
+    SF_1: 'Semi Final 1',
+    SF_2: 'Semi Final 2',
+    PF_1: 'Preliminary Final 1',
+    PF_2: 'Preliminary Final 2',
+    GF: 'Grand Final',
+  };
+  return labels[bracketKey] ?? bracketKey.replace(/_/g, ' ');
 }
 
 export function matchupStatusLabel(matchup: MatchupModel, timeZone?: string): string {

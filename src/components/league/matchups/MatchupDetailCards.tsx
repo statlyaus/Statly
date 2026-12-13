@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { formatCategoryValue } from '@/types/fantasyCategories';
 
 import {
+  formatFinalsBracketLabel,
   matchupResultLine,
   matchupStatusLabel,
   type MatchupCategoryRow,
@@ -37,9 +38,16 @@ export function MatchupHeadToHeadCard({
   matchup: MatchupModel;
   timeZone?: string;
 }) {
+  const finalsLabel =
+    matchup.phase === 'FINALS' ? (formatFinalsBracketLabel(matchup.bracketKey) ?? 'Finals') : null;
   return (
     <div className="border-b border-border pb-4">
-      <p className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
+      <p className="mb-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        {finalsLabel ? (
+          <span className="rounded bg-accent px-2 py-0.5 font-semibold text-foreground">
+            {finalsLabel}
+          </span>
+        ) : null}
         {matchup.status === 'LIVE' ? (
           <span aria-hidden="true" className="size-2 rounded-full bg-status-live" />
         ) : null}
