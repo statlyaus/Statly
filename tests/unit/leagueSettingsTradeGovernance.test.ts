@@ -93,83 +93,23 @@ describe('league settings trade governance', () => {
     expect(prismaMocks.league.findUnique).not.toHaveBeenCalled();
   });
 
-  it('preserves existing Firestore trade governance during an unrelated partial update', async () => {
-    const existingTradeSettings = {
-      tradeLimit: 7,
-      tradeReview: 'veto',
-      tradeDeadline: '2026-09-01T00:00:00.000Z',
-      offerExpiryHours: 96,
-      reviewHours: 48,
-      vetoThreshold: 4,
-    };
-    const leagueData = {
-      name: 'Legacy League',
-      code: 'LEGACY',
-      maxTeams: 12,
-      tradeSettings: existingTradeSettings,
-    };
-    const leagueRef = {
-      get: vi.fn().mockResolvedValue({
-        exists: true,
-        data: () => leagueData,
-      }),
-      update: firestoreMocks.update,
-    };
-    firestoreMocks.collection.mockReturnValue({ doc: vi.fn(() => leagueRef) });
+  it('returns 404 when a league has no Prisma settings row instead of falling back to Firestore', async () => {
+    const { GET, PUT } = await import('../../src/app/api/leagues/[id]/settings/route');
 
-    const { PUT } = await import('../../src/app/api/leagues/[id]/settings/route');
-    const response = await PUT(jsonRequest({ league: { name: 'Renamed Legacy League' } }), {
+    const getResponse = await GET(
+      new Request('https://statly.test/api/leagues/league-1/settings') as NextRequest,
+      { params: Promise.resolve({ id: 'league-1' }) }
+    );
+    expect(getResponse.status).toBe(404);
+    expect(await getResponse.json()).toEqual({ error: 'League not found' });
+
+    const putResponse = await PUT(jsonRequest({ league: { name: 'Renamed Legacy League' } }), {
       params: Promise.resolve({ id: 'league-1' }),
     });
-
-    expect(response.status).toBe(200);
-    expect(firestoreMocks.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        name: 'Renamed Legacy League',
-        tradeSettings: existingTradeSettings,
-      })
-    );
-  });
-
-  it('merges supplied Firestore trade fields without resetting the remaining governance', async () => {
-    const leagueData = {
-      name: 'Legacy League',
-      code: 'LEGACY',
-      maxTeams: 12,
-      tradeSettings: {
-        tradeLimit: 7,
-        tradeReview: 'admin',
-        offerExpiryHours: 96,
-        reviewHours: 48,
-        vetoThreshold: 4,
-      },
-    };
-    const leagueRef = {
-      get: vi.fn().mockResolvedValue({
-        exists: true,
-        data: () => leagueData,
-      }),
-      update: firestoreMocks.update,
-    };
-    firestoreMocks.collection.mockReturnValue({ doc: vi.fn(() => leagueRef) });
-
-    const { PUT } = await import('../../src/app/api/leagues/[id]/settings/route');
-    const response = await PUT(jsonRequest({ trade: { offerExpiryHours: 24 } }), {
-      params: Promise.resolve({ id: 'league-1' }),
-    });
-
-    expect(response.status).toBe(200);
-    expect(firestoreMocks.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        tradeSettings: {
-          tradeLimit: 7,
-          tradeReview: 'admin',
-          offerExpiryHours: 24,
-          reviewHours: 48,
-          vetoThreshold: 4,
-        },
-      })
-    );
+    expect(putResponse.status).toBe(404);
+    expect(await putResponse.json()).toEqual({ error: 'League not found' });
+    expect(firestoreMocks.collection).not.toHaveBeenCalled();
+    expect(firestoreMocks.update).not.toHaveBeenCalled();
   });
 
   it.each([

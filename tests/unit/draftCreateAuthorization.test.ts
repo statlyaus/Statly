@@ -79,7 +79,7 @@ describe('draft create authorization architecture', () => {
     } as never);
     vi.mocked(getLeagueMembership).mockResolvedValue({
       isMember: true,
-      source: 'legacy',
+      source: 'prisma',
       memberDocId: 'legacy-member',
       data: { role: 'commissioner' },
     });
@@ -199,7 +199,7 @@ describe('draft create authorization architecture', () => {
     vi.mocked(prisma.league.findUnique).mockResolvedValue(null);
     vi.mocked(getLeagueMembership).mockResolvedValue({
       isMember: true,
-      source: 'legacy',
+      source: 'prisma',
       memberDocId: 'member-1',
       data: { role: 'member' },
     });
