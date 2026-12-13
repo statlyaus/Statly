@@ -82,18 +82,19 @@ function PlayerCard({
   const value = knownPav(player.value);
   const { outcome } = player;
   const name = outcome.kind === 'player' ? outcome.playerName : player.acquired.label;
-  const away = player.group === 'got_away';
   const share = bidShareOf(player, shares);
   const holder = outcome.kind === 'player' || outcome.kind === 'bid_share' ? outcome : null;
   const bar = value === null ? null : pavBar(value, scale.low, scale.high);
   return (
-    <li className={`border border-border p-4 ${away ? 'bg-muted' : 'bg-card'}`}>
-      <h4 className="flex items-center gap-2 font-semibold">
+    <li className="py-4 sm:grid sm:grid-cols-[minmax(0,1fr)_14rem] sm:gap-x-8">
+      <h4 className="flex items-center gap-2 font-semibold sm:col-start-1 sm:row-start-1">
         <ClubBadge clubName={player.clubName} />
         {name}
       </h4>
-      <p className="mt-1.5 ts-body text-muted-foreground">{acquiredText(player, tradeYears)}</p>
-      <p className="mt-2 flex flex-wrap items-baseline gap-x-1.5">
+      <p className="mt-1.5 ts-body text-muted-foreground sm:col-start-1 sm:row-start-2">
+        {acquiredText(player, tradeYears)}
+      </p>
+      <p className="mt-2 flex flex-wrap items-baseline gap-x-1.5 sm:col-start-2 sm:row-start-1 sm:mt-0 sm:justify-end">
         <span className="ts-head font-semibold tabular-nums">{valueText(player.value) ?? '—'}</span>
         <span className="ts-small text-muted-foreground">
           {value === null ? (
@@ -119,7 +120,7 @@ function PlayerCard({
         </span>
       </p>
       {holder ? (
-        <p className="mt-2 flex items-center gap-1.5 ts-small text-muted-foreground">
+        <p className="mt-2 flex items-center gap-1.5 ts-small text-muted-foreground sm:col-start-1 sm:row-start-3">
           <span
             aria-hidden="true"
             className={`inline-block size-2 rounded-full ${player.stillAtClub ? 'bg-foreground' : 'border border-muted-foreground'}`}
@@ -131,7 +132,10 @@ function PlayerCard({
         </p>
       ) : null}
       {value === null ? null : (
-        <div aria-hidden="true" className="relative mt-2 h-1.5 bg-muted">
+        <div
+          aria-hidden="true"
+          className="relative mt-2 h-1.5 bg-muted sm:col-start-2 sm:row-start-2 sm:self-center"
+        >
           {bar ? (
             <span
               data-pav-bar
@@ -203,7 +207,9 @@ export function TradePlayerCards({
             {group.club ? <ClubBadge clubName={group.club.clubName} named /> : null}
             {group.title}
           </h3>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {/* A list, not a grid of cards (Apple, Collections: text scans better in a list), so the
+              values and their bars line up down one column and compare at a glance. */}
+          <ul className="divide-y divide-border border-y border-border">
             {group.players.map((player) => (
               <PlayerCard
                 key={`${player.group}:${player.clubId}:${player.assetId}`}
