@@ -20,7 +20,9 @@ export function TradeOffersSection({
   const {
     offersHeadingRef,
     isNavigating,
+    hasPreviousPage,
     navigateToView,
+    navigateToPreviousPage,
     mutationError,
     announcement,
     pendingTradeId,
@@ -95,15 +97,33 @@ export function TradeOffersSection({
           onCounter={startCounter}
         />
       </div>
-      {snapshot.nextCursor && (
-        <button
-          type="button"
-          disabled={isNavigating}
-          onClick={() => navigateToView(snapshot.activeView, snapshot.nextCursor ?? undefined)}
-          className={buttonStyles({ className: 'mt-3' })}
-        >
-          Next page
-        </button>
+      {(hasPreviousPage || snapshot.nextCursor) && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {hasPreviousPage && (
+            <button
+              type="button"
+              disabled={isNavigating}
+              onClick={() => navigateToPreviousPage(snapshot.activeView)}
+              className={buttonStyles({ variant: 'outline' })}
+            >
+              Previous page
+            </button>
+          )}
+          {snapshot.nextCursor && (
+            <button
+              type="button"
+              disabled={isNavigating}
+              onClick={() =>
+                navigateToView(snapshot.activeView, snapshot.nextCursor ?? undefined, {
+                  direction: 'next',
+                })
+              }
+              className={buttonStyles()}
+            >
+              Next page
+            </button>
+          )}
+        </div>
       )}
     </section>
   );

@@ -51,6 +51,7 @@ export function useTradeCentre({
   const [mutationError, setMutationError] = useState<string | null>(null);
   const { confirm, requestText, dialog: confirmDialog } = useConfirmDialog();
   const [announcement, setAnnouncement] = useState('');
+  const [cursorHistory, setCursorHistory] = useState<Array<string | undefined>>([]);
   const composerHeadingRef = useRef<HTMLHeadingElement>(null);
   const offersHeadingRef = useRef<HTMLHeadingElement>(null);
   const commandKeysRef = useRef(new Map<string, string>());
@@ -69,15 +70,34 @@ export function useTradeCentre({
     else offersHeadingRef.current?.focus();
   }, [composerFocusRequest, workspaceMode]);
 
-  function navigateToView(view: TradeView, cursor?: string): void {
+  const currentCursor = searchParams?.get('tradeCursor') ?? undefined;
+  const hasPreviousPage = Boolean(currentCursor) || cursorHistory.length > 0;
+
+  function navigateToView(
+    view: TradeView,
+    cursor?: string,
+    options?: { direction?: 'next' | 'previous' }
+  ): void {
     const next = new URLSearchParams(searchParams?.toString());
     next.set('tab', 'trades');
     next.set('tradeView', view);
     if (cursor) next.set('tradeCursor', cursor);
     else next.delete('tradeCursor');
+    if (options?.direction === 'next') {
+      setCursorHistory((history) => [...history, currentCursor]);
+    } else if (options?.direction === 'previous') {
+      setCursorHistory((history) => history.slice(0, -1));
+    } else {
+      setCursorHistory([]);
+    }
     setComposerError(null);
     setMutationError(null);
     startNavigation(() => router.replace(`${pathname}?${next.toString()}`, { scroll: false }));
+  }
+
+  function navigateToPreviousPage(view: TradeView): void {
+    const previousCursor = cursorHistory.at(-1);
+    navigateToView(view, previousCursor, { direction: 'previous' });
   }
 
   async function postCommand(
@@ -203,11 +223,17 @@ export function useTradeCentre({
                 description: 'This closes the trade offer and cannot be undone.',
                 confirmLabel: 'Withdraw trade',
               }
-            : {
-                title: 'Veto this trade?',
-                description: 'This closes the trade offer and cannot be undone.',
-                confirmLabel: 'Veto trade',
-              };
+            : trade.currentOffer.reviewMode === 'veto'
+              ? {
+                  title: 'Vote to veto this trade?',
+                  description: `Cast your veto vote (${trade.currentOffer.vetoCount + 1} of ${trade.currentOffer.vetoThreshold} needed to cancel the trade). This vote cannot be undone.`,
+                  confirmLabel: 'Cast veto vote',
+                }
+              : {
+                  title: 'Veto this trade?',
+                  description: 'This closes the trade offer and cannot be undone.',
+                  confirmLabel: 'Veto trade',
+                };
       const confirmed = await confirm({
         ...copy,
         tone: 'danger',
@@ -313,7 +339,9 @@ export function useTradeCentre({
     announcement,
     composerHeadingRef,
     offersHeadingRef,
+    hasPreviousPage,
     navigateToView,
+    navigateToPreviousPage,
     submitComposer,
     handleAction,
     startCounter,

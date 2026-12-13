@@ -211,9 +211,12 @@ describe('LeagueTabs overview snapshot', () => {
     expect(
       within(sectionSelect).queryByRole('option', { name: 'My Roster' })
     ).not.toBeInTheDocument();
-    for (const tabName of ['Overview', 'My Team', 'Matchups', 'Standings', 'Waivers', 'Trades']) {
+    for (const tabName of ['Overview', 'My Team', 'Matchups', 'Standings', 'Waivers']) {
       expect(within(leagueNavigation).getByRole('button', { name: tabName })).toBeInTheDocument();
     }
+    expect(
+      within(leagueNavigation).getByRole('button', { name: /^Trades\s+1\s+pending$/ })
+    ).toBeInTheDocument();
     expect(within(leagueNavigation).getByRole('button', { name: 'More' })).toBeInTheDocument();
     expect(within(leagueNavigation).getByRole('button', { name: 'Overview' })).toHaveAttribute(
       'aria-current',

@@ -2,7 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { League, LeagueMember } from '@/types/leagues';
 import { FANTASY_CATEGORIES } from '@/types/fantasyCategories';
-import type { LeagueTradeCentreSnapshot } from '@/server/leagues/trades/tradeContracts';
+import type {
+  LeagueTradeCentreSnapshot,
+  LeagueTradeDigest,
+} from '@/server/leagues/trades/tradeContracts';
 import { preloadLeagueTab } from './leagueTabPanels';
 import {
   SOCIAL_PAGE_VIEWS,
@@ -19,6 +22,7 @@ interface UseLeagueTabsOptions {
   members: LeagueMember[];
   currentUserId?: string;
   initialTradeCentre: LeagueTradeCentreSnapshot | null;
+  initialTradeDigest?: LeagueTradeDigest | null;
   initialTab?: string;
 }
 
@@ -31,6 +35,7 @@ export function useLeagueTabs({
   members,
   currentUserId,
   initialTradeCentre,
+  initialTradeDigest,
   initialTab,
 }: UseLeagueTabsOptions) {
   const router = useRouter();
@@ -86,14 +91,18 @@ export function useLeagueTabs({
   };
 
   const [tradeBadgeCount, setTradeBadgeCount] = useState<number>(() =>
-    initialTradeCentre ? initialTradeCentre.counts.inbox + initialTradeCentre.counts.review : 0
+    initialTradeCentre
+      ? initialTradeCentre.counts.inbox + initialTradeCentre.counts.review
+      : (initialTradeDigest?.actionRequired ?? 0)
   );
 
   useEffect(() => {
     setTradeBadgeCount(
-      initialTradeCentre ? initialTradeCentre.counts.inbox + initialTradeCentre.counts.review : 0
+      initialTradeCentre
+        ? initialTradeCentre.counts.inbox + initialTradeCentre.counts.review
+        : (initialTradeDigest?.actionRequired ?? 0)
     );
-  }, [initialTradeCentre]);
+  }, [initialTradeCentre, initialTradeDigest]);
 
   useEffect(() => {
     const handleTradesUpdated = (event: Event) => {

@@ -30,6 +30,8 @@ interface TradeComposerProps {
   initialPartnerMemberId?: string | null;
   initialPlayerId?: string | null;
   counterPartnerMemberId?: string | null;
+  counterSendingPlayerIds?: readonly string[];
+  counterReceivingPlayerIds?: readonly string[];
   isSubmitting: boolean;
   error?: string | null;
   onSubmit: (submission: TradeComposerSubmission) => Promise<boolean>;
@@ -48,6 +50,8 @@ export function TradeComposer({
   initialPartnerMemberId,
   initialPlayerId,
   counterPartnerMemberId,
+  counterSendingPlayerIds,
+  counterReceivingPlayerIds,
   isSubmitting,
   error,
   onSubmit,
@@ -86,6 +90,8 @@ export function TradeComposer({
     initialPartnerMemberId,
     initialPlayerId,
     counterPartnerMemberId,
+    counterSendingPlayerIds,
+    counterReceivingPlayerIds,
     onSubmit,
   });
   const visualViewport = useVisualViewport(sheetOpen || composerState.step === 'review');
