@@ -217,11 +217,11 @@ describe('RosterProjectionService', () => {
     });
     expect(tx.leagueRosterPlayer.update).toHaveBeenCalledWith({
       where: {
-        leagueId_memberId_playerId: {
+        leagueId_playerId: {
           leagueId: 'league-1',
-          memberId: 'member-1',
           playerId: 'player-2',
         },
+        memberId: 'member-1',
       },
       data: { benchPosition: 0 },
     });
