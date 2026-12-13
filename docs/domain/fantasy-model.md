@@ -134,9 +134,11 @@ the overall matchup result. Each category's aggregation rule lives on its defini
 Disposal efficiency is a ratio, not a sum or an average of player percentages (owner decision,
 2026-11-11): team DE% = total effective disposals / total disposals x 100 across the team's counted
 players. A player with no disposals adds 0 to both totals. A team with no disposals has no DE%: its
-value is stored as `null`, shown as "–", and the category is a draw, since neither side can be
-compared. The player totals therefore carry `disposals` (the ETL's `disposals`, or kicks plus
-handballs when both are reported) even though it is not a category.
+value is stored as `null`, shown as "–", and it loses the category to any opponent with a value
+regardless of direction (drawing only when neither team has disposals) — including in a No Losers
+league when a team's counted players are all zeroed. The player totals therefore carry `disposals`
+(the ETL's `disposals`, or kicks plus handballs when both are reported) even though it is not a
+category.
 
 A season DE% follows the same rule: season effective disposals / season disposals x 100, never a
 sum or mean of round percentages. Each round's stored category row for a ratio category

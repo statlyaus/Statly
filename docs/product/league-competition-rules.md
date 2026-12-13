@@ -32,8 +32,9 @@ tests, and this document together.
 
 Each matchup aggregates the selected categories for active lineup players. Counting categories are
 summed. Disposal efficiency is the team's ratio, total effective disposals / total disposals x 100,
-never a sum or average of player percentages; a team with no disposals has no DE% ("–") and that
-category is drawn. A season DE% (the standings tie-break and the team category profile) is season
+never a sum or average of player percentages; a team with no disposals has no DE% ("–") and loses
+that category to any opponent with a value regardless of direction (drawing only when neither team
+has disposals). A season DE% (the standings tie-break and the team category profile) is season
 effective disposals / season disposals, never a sum or mean of round percentages; a team with no
 season disposals has none and ranks below every team that has one. Points for adds up the counting
 categories only, without DE%. Time on ground % is display-only and cannot be selected as a scoring category

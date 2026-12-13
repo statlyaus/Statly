@@ -380,8 +380,10 @@ class EnhancedDraftWorker {
             );
           }
 
+          // The opening is committed with its outbox event, so a failed flush is redelivered by
+          // the socket server's outbox sweep; retrying the job cannot open the lobby again.
           try {
-            await draftRealtimePublisher.publishDraftState(result.draftId);
+            await draftRealtimePublisher.publishCommandResult(result);
           } catch (error) {
             logger.warn('Failed to publish opened draft lobby', {
               draftId,

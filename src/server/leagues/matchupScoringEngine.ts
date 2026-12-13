@@ -123,11 +123,16 @@ export function scoreHeadToHeadCategories(
     const homeValue = readCategoryValue(input.homeTotals, category);
     const awayValue = readCategoryValue(input.awayTotals, category);
     const direction = input.categoryDirections[category] ?? 'HIGH_WINS';
-    // A side with no value (a team with no disposals has no DE%) cannot win or lose the category.
+    // A side with no value (such as DE% for a team with no counted disposals) loses to a side
+    // with a value, regardless of direction; two sides with no value draw.
     const winner =
-      homeValue === null || awayValue === null
+      homeValue === null && awayValue === null
         ? 'draw'
-        : compareCategoryValues(homeValue, awayValue, direction);
+        : homeValue === null
+          ? 'away'
+          : awayValue === null
+            ? 'home'
+            : compareCategoryValues(homeValue, awayValue, direction);
 
     if (winner === 'home') homeCategoryWins += 1;
     if (winner === 'away') awayCategoryWins += 1;

@@ -13,13 +13,20 @@ import { formatSignInMethod } from '@/lib/authSignInMethod';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import PlayerSearch from '@/components/players/PlayerSearch';
 import { AlertContainer, useAlert } from '@/components/ui/Alert';
-import { buttonStyles, floatingStyles, menuItemStyles } from '@/components/ui/controlStyles';
+import {
+  buttonStyles,
+  floatingStyles,
+  focusInset,
+  menuItemStyles,
+} from '@/components/ui/controlStyles';
 import { logger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
 
+import { AccountAvatar } from './AccountAvatar';
 import LeagueSwitcher from './LeagueSwitcher';
 
 import { NavDropdown } from './NavDropdown';
+import { TabText } from './TabText';
 import {
   isDraftHubPath,
   isNavActive,
@@ -28,6 +35,11 @@ import {
   shouldShowLeagueSwitcher,
   toolsNavigationItem,
 } from './navigationConfig';
+
+// A full-width button in the phone and tablet menu does not tilt on hover: across a 900px-wide
+// button the tilt lifts a corner past the 8px gap onto the next button (Apple, Lockups).
+const wideButton =
+  'motion-safe:not-disabled:not-aria-disabled:hover:rotate-0 motion-safe:not-disabled:not-aria-disabled:hover:scale-100';
 
 export { publicNavigationItems };
 
@@ -127,14 +139,14 @@ export default function MainNavigation({
                     key={item.name}
                     href={item.href}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-none border-b-[3px] px-3 py-2 text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-none border-b-[3px] px-3 py-2 text-sm transition ${focusInset} ${
                       isActive
                         ? 'border-foreground font-bold text-foreground'
                         : 'border-transparent font-semibold text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     <span className="hidden sm:block">{item.icon}</span>
-                    <span>{item.name}</span>
+                    <TabText text={item.name} />
                   </Link>
                 );
               })}
@@ -147,7 +159,7 @@ export default function MainNavigation({
               <div className="block">
                 <PlayerSearch
                   placeholder="Search players"
-                  size="sm"
+                  size="md"
                   variant="default"
                   className="w-40 xl:w-48 2xl:w-56"
                 />
@@ -169,12 +181,11 @@ export default function MainNavigation({
                     'min-h-11 gap-3 px-2.5 hover:bg-brand-bar-hover'
                   )}
                 >
-                  <span
-                    aria-hidden="true"
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-foreground text-xs font-bold text-background"
-                  >
-                    {accountInitial}
-                  </span>
+                  <AccountAvatar
+                    photoURL={user.photoURL}
+                    initial={accountInitial}
+                    className="h-8 w-8 rounded-full bg-foreground text-xs font-bold text-background"
+                  />
                   <span className="hidden max-w-[160px] truncate 2xl:block">{accountLabel}</span>
                   <svg
                     aria-hidden="true"
@@ -378,9 +389,11 @@ export default function MainNavigation({
 
                     <div className="rounded-lg border border-border bg-muted p-4 lg:hidden">
                       <div className="flex items-center gap-3">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-bar text-sm font-semibold text-brand-bar-foreground">
-                          {accountInitial}
-                        </span>
+                        <AccountAvatar
+                          photoURL={user.photoURL}
+                          initial={accountInitial}
+                          className="h-10 w-10 rounded-full bg-brand-bar text-sm font-semibold text-brand-bar-foreground"
+                        />
                         <div className="min-w-0">
                           <p className="truncate text-sm font-semibold text-foreground">
                             {accountLabel}
@@ -397,35 +410,35 @@ export default function MainNavigation({
                         <Link
                           href="/dashboard"
                           onClick={() => setIsMobileOpen(false)}
-                          className={buttonStyles()}
+                          className={cn(buttonStyles(), wideButton)}
                         >
                           Dashboard
                         </Link>
                         <Link
                           href="/account"
                           onClick={() => setIsMobileOpen(false)}
-                          className={buttonStyles()}
+                          className={cn(buttonStyles(), wideButton)}
                         >
                           Account settings
                         </Link>
                         <Link
                           href="/privacy"
                           onClick={() => setIsMobileOpen(false)}
-                          className={buttonStyles()}
+                          className={cn(buttonStyles(), wideButton)}
                         >
                           Privacy
                         </Link>
                         <Link
                           href="/terms"
                           onClick={() => setIsMobileOpen(false)}
-                          className={buttonStyles()}
+                          className={cn(buttonStyles(), wideButton)}
                         >
                           Terms
                         </Link>
                         <Link
                           href="/data-deletion"
                           onClick={() => setIsMobileOpen(false)}
-                          className={buttonStyles()}
+                          className={cn(buttonStyles(), wideButton)}
                         >
                           Delete account
                         </Link>
@@ -436,7 +449,7 @@ export default function MainNavigation({
                             void handleLogout();
                           }}
                           disabled={isLoggingOut || loading}
-                          className={buttonStyles()}
+                          className={cn(buttonStyles(), wideButton)}
                         >
                           {isLoggingOut ? 'Signing out…' : 'Sign out'}
                         </button>
@@ -473,14 +486,18 @@ export default function MainNavigation({
                       <Link
                         href="/dashboard"
                         onClick={() => setIsMobileOpen(false)}
-                        className={cn(buttonStyles(), 'mb-2 flex w-full')}
+                        className={cn(buttonStyles(), wideButton, 'mb-2 flex w-full')}
                       >
                         Open Fantasy
                       </Link>
                       <Link
                         href="/login"
                         onClick={() => setIsMobileOpen(false)}
-                        className={cn(buttonStyles({ variant: 'primary' }), 'flex w-full')}
+                        className={cn(
+                          buttonStyles({ variant: 'primary' }),
+                          wideButton,
+                          'flex w-full'
+                        )}
                       >
                         Sign in
                       </Link>

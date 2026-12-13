@@ -2,6 +2,7 @@ import {
   DraftRealtimeJoinAckSchema,
   parseDraftRealtimeV2EventEnvelope,
   type DraftLifecycleEventPayloadV2,
+  type DraftLobbyEventPayloadV2,
   type DraftPickEventPayloadV2,
   type DraftRealtimeJoinAck,
   type DraftRealtimeSnapshotV2,
@@ -328,6 +329,27 @@ export function toDraftRealtimeV2ClientDelta(
         schedulingVersion: event.schedulingVersion,
         durationSeconds: event.durationSeconds,
         serverNow: event.serverNow,
+      },
+      ts: Date.parse(envelope.occurredAt),
+      revision: envelope.stateRevision,
+    };
+  }
+
+  if (envelope.event === 'draft:lobby-opened') {
+    const lobby = envelope.data.event as DraftLobbyEventPayloadV2;
+    return {
+      type: 'STATE_PATCH',
+      payload: {
+        draft: { status: lobby.status, pickDeadlineAt: null },
+        liveState: {
+          clock: {
+            status: lobby.status,
+            revision: lobby.schedulingVersion,
+            durationSeconds: lobby.durationSeconds,
+            serverNow: lobby.serverNow,
+          },
+          revision: lobby.schedulingVersion,
+        },
       },
       ts: Date.parse(envelope.occurredAt),
       revision: envelope.stateRevision,

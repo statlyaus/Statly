@@ -172,6 +172,13 @@ export function DraftProvider({
     dispatch({ type: 'SET_CONNECTION', status: s });
   }, []);
 
+  const handleMembershipRemoved = useCallback(() => {
+    dispatch({
+      type: 'SET_ERROR',
+      error: "You're no longer a member of this league, so this draft room has closed.",
+    });
+  }, []);
+
   const {
     invalidatePrivateStateHydration,
     hydratePrivateDraftState,
@@ -202,6 +209,7 @@ export function DraftProvider({
     onV2Commit: handleV2Commit,
     setStatus: handleStatusChange,
     onReconnect: handlePrivateStateReconnect,
+    onMembershipRemoved: handleMembershipRemoved,
   });
   rejoinRef.current = rejoin;
 

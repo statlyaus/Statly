@@ -150,6 +150,20 @@ export const DraftLifecycleEventPayloadV2Schema = z
 
 export type DraftLifecycleEventPayloadV2 = z.infer<typeof DraftLifecycleEventPayloadV2Schema>;
 
+/** The scheduled lobby opening: the draft is still SCHEDULED, now counting down to its start. */
+export const DraftLobbyEventPayloadV2Schema = z
+  .object({
+    status: z.literal('COUNTDOWN'),
+    schedulingVersion: z.number().int().nonnegative(),
+    durationSeconds: z.number().int().positive(),
+    serverNow: IsoTimestampSchema,
+    lobbyOpenAt: IsoTimestampSchema,
+    scheduledStartAt: IsoTimestampSchema,
+  })
+  .strict();
+
+export type DraftLobbyEventPayloadV2 = z.infer<typeof DraftLobbyEventPayloadV2Schema>;
+
 const DraftRealtimeV2EnvelopeBaseSchema = z.object({
   v: z.literal(2),
   kind: z.literal('event'),
@@ -172,6 +186,7 @@ function withEventData<TEvent extends z.ZodType>(eventSchema: TEvent) {
 
 const DraftPickEnvelopeDataSchema = withEventData(DraftPickEventPayloadV2Schema);
 const DraftLifecycleEnvelopeDataSchema = withEventData(DraftLifecycleEventPayloadV2Schema);
+const DraftLobbyEnvelopeDataSchema = withEventData(DraftLobbyEventPayloadV2Schema);
 
 export const DraftRealtimeV2EventEnvelopeSchema = z
   .discriminatedUnion('event', [
@@ -202,6 +217,10 @@ export const DraftRealtimeV2EventEnvelopeSchema = z
     DraftRealtimeV2EnvelopeBaseSchema.extend({
       event: z.literal('draft:clock-repaired'),
       data: DraftLifecycleEnvelopeDataSchema,
+    }).strict(),
+    DraftRealtimeV2EnvelopeBaseSchema.extend({
+      event: z.literal('draft:lobby-opened'),
+      data: DraftLobbyEnvelopeDataSchema,
     }).strict(),
   ])
   .superRefine((envelope, context) => {

@@ -147,6 +147,7 @@ describe('league member commands', () => {
         member: { id: memberIds[2], teamName: removed.teamName },
         left: false,
         leftAt: removed.leftAt,
+        draftId: FIXTURE.draftId,
       },
     });
     expect(removed).toMatchObject({ isActive: false, status: 'REMOVED', draftSlot: null });

@@ -178,3 +178,116 @@ describe('DraftRealtimeDispatcher canonical clock deltas', () => {
     expect(draftPubSub.start).toHaveBeenCalledTimes(2);
   });
 });
+
+function fakeSocket(userId: string, rooms: string[]) {
+  const socket = {
+    data: { userId, draftId: 'draft-1' } as Record<string, unknown>,
+    rooms: new Set(rooms),
+    leave: vi.fn(async (room: string) => {
+      socket.rooms.delete(room);
+    }),
+    emit: vi.fn(),
+  };
+  return socket;
+}
+
+function attachSocketDirectory(dispatcher: DraftRealtimeDispatcher, sockets: unknown[]) {
+  const fetchSockets = vi.fn(async () => sockets);
+  dispatcher.attachSocketServer({
+    local: { fetchSockets, to: vi.fn(() => ({ emit: vi.fn() })) },
+  } as any);
+  return { fetchSockets };
+}
+
+describe('DraftRealtimeDispatcher removed member eviction', () => {
+  const leagueOneRooms = [
+    'draft-1',
+    'draft:draft-1',
+    'social:league:league-1:season:season-1',
+    'social:league:league-1:season:season-0',
+  ];
+  const otherLeagueRooms = ['draft-2', 'draft:draft-2', 'social:league:league-2:season:season-9'];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    draftPubSub.start.mockResolvedValue(undefined);
+    draftPubSub.publish.mockResolvedValue(undefined);
+  });
+
+  it("evicts only the removed user's sockets, and only from that league's rooms", async () => {
+    const dispatcher = new DraftRealtimeDispatcher();
+    const removedTab = fakeSocket('removed-user', [
+      'socket-a',
+      ...leagueOneRooms,
+      ...otherLeagueRooms,
+    ]);
+    const removedOtherTab = fakeSocket('removed-user', [
+      'socket-b',
+      'social:league:league-1:season:season-1',
+    ]);
+    const stayingMember = fakeSocket('staying-user', ['socket-c', ...leagueOneRooms]);
+    attachSocketDirectory(dispatcher, [removedTab, removedOtherTab, stayingMember]);
+
+    await dispatcher.publishMemberRemoved({
+      draftId: 'draft-1',
+      leagueId: 'league-1',
+      userId: 'removed-user',
+    });
+
+    expect([...removedTab.rooms].sort()).toEqual(['socket-a', ...otherLeagueRooms].sort());
+    expect([...removedOtherTab.rooms]).toEqual(['socket-b']);
+    expect([...stayingMember.rooms]).toEqual(['socket-c', ...leagueOneRooms]);
+    expect(removedTab.data.draftId).toBeUndefined();
+    for (const socket of [removedTab, removedOtherTab]) {
+      expect(socket.emit).toHaveBeenCalledWith('league:membership-removed', {
+        leagueId: 'league-1',
+        draftId: 'draft-1',
+      });
+    }
+    expect(stayingMember.emit).not.toHaveBeenCalled();
+    expect(stayingMember.leave).not.toHaveBeenCalled();
+    expect(draftPubSub.publish).toHaveBeenCalledWith('draft-1', 'draft:member-removed', {
+      leagueId: 'league-1',
+      userId: 'removed-user',
+    });
+  });
+
+  it('evicts on another instance when the removal arrives over draft pub/sub', async () => {
+    const dispatcher = new DraftRealtimeDispatcher();
+    const removedTab = fakeSocket('removed-user', ['socket-a', ...leagueOneRooms]);
+    attachSocketDirectory(dispatcher, [removedTab]);
+    await dispatcher.startSubscription();
+    const onEvent = draftPubSub.start.mock.calls[0]?.[0];
+
+    onEvent({
+      v: 1,
+      event: 'draft:member-removed',
+      draftId: 'draft-1',
+      payload: { leagueId: 'league-1', userId: 'removed-user' },
+      instanceId: 'web-1',
+      ts: Date.now(),
+    });
+
+    await vi.waitFor(() => expect([...removedTab.rooms]).toEqual(['socket-a']));
+    expect(removedTab.emit).toHaveBeenCalledWith('league:membership-removed', {
+      leagueId: 'league-1',
+      draftId: 'draft-1',
+    });
+  });
+
+  it('ignores a removal envelope without a user and league', async () => {
+    const dispatcher = new DraftRealtimeDispatcher();
+    const socket = fakeSocket('removed-user', ['socket-a', ...leagueOneRooms]);
+    const { fetchSockets } = attachSocketDirectory(dispatcher, [socket]);
+
+    await dispatcher.publishMemberRemoved({
+      draftId: 'draft-1',
+      leagueId: '',
+      userId: 'removed-user',
+    });
+
+    expect(fetchSockets).not.toHaveBeenCalled();
+    expect(socket.leave).not.toHaveBeenCalled();
+    expect(draftPubSub.publish).not.toHaveBeenCalled();
+  });
+});
