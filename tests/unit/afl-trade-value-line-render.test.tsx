@@ -86,3 +86,18 @@ describe('value line chart markup', () => {
     expect(render(FIXTURES[name]!)).toMatchSnapshot();
   });
 });
+
+describe('value line chart scrub slider', () => {
+  it('points the slider at the takeaway and the description', () => {
+    const markup = renderToStaticMarkup(<TradeValueLine story={story(FIXTURES.pending!)} />);
+    const page = new DOMParser().parseFromString(markup, 'text/html');
+    const slider = page.querySelector('[role="slider"]')!;
+    const described = slider
+      .getAttribute('aria-describedby')!
+      .split(' ')
+      .map((id) => page.getElementById(id)?.textContent ?? '')
+      .join(' ');
+    expect(described).toContain('Geelong are ahead');
+    expect(described).toContain('Above the middle line, the club is ahead.');
+  });
+});

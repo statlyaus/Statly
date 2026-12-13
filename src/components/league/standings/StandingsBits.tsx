@@ -34,7 +34,13 @@ export function Movement({ value }: { value: number | null }): React.JSX.Element
 }
 
 export function FormChips({ form }: { form: StandingsTeam['form'] }): React.JSX.Element {
-  if (form.length === 0) return <span className="text-muted-foreground">–</span>;
+  if (form.length === 0)
+    return (
+      <span className="text-muted-foreground">
+        <span aria-hidden="true">–</span>
+        <span className="sr-only">No results yet</span>
+      </span>
+    );
   return (
     <span className="flex gap-1" aria-label={`Last ${form.length}: ${form.join(' ')}`} role="img">
       {form.map((result, index) => (
@@ -46,7 +52,13 @@ export function FormChips({ form }: { form: StandingsTeam['form'] }): React.JSX.
 
 /** Finals chance as a number over a cobalt bar; "In" or "Out" once it is certain. */
 export function FinalsChance({ finals }: { finals: StandingsTeam['finals'] }): React.JSX.Element {
-  if (!finals) return <span className="block text-right text-muted-foreground">–</span>;
+  if (!finals)
+    return (
+      <span className="block text-right text-muted-foreground">
+        <span aria-hidden="true">–</span>
+        <span className="sr-only">No finals chance yet</span>
+      </span>
+    );
   return (
     <span className="flex flex-col items-end gap-1">
       <span

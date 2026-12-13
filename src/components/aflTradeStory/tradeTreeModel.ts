@@ -32,6 +32,8 @@ interface TreeOnward {
   /** Column index of the draft (or season) the onward trades come just before. */
   readonly beforeColumn: number;
   readonly clubNames: readonly string[];
+  /** The year of each onward trade, in the order of `clubNames`. */
+  readonly years: readonly number[];
 }
 
 export interface TreeLane {
@@ -264,7 +266,11 @@ function lane(columns: readonly TreeColumn[], asset: AflTradeStoryLineageAsset):
     onward:
       onwardColumn === null
         ? null
-        : { beforeColumn: onwardColumn, clubNames: after.map(({ clubName }) => clubName) },
+        : {
+            beforeColumn: onwardColumn,
+            clubNames: after.map(({ clubName }) => clubName),
+            years: after.map(({ year }) => year),
+          },
     drafted,
     ...endOf(columns, asset.line),
     player: playerOf(asset, thisHop.clubId),

@@ -8,7 +8,7 @@ import { ClubBadge } from '@/components/aflTradeStory/ClubBadge';
 import { focusOutline } from '@/components/ui/controlStyles';
 
 import { CHART_HEIGHT, CHART_WIDTH } from './winsDeckDraw';
-import type { WinsDeckCard } from './winsDeckModel';
+import { winsDeckSummary, type WinsDeckCard } from './winsDeckModel';
 import { useWinsDeckAnimation } from './useWinsDeckAnimation';
 import { WinsDeckControls } from './WinsDeckControls';
 import { WinsDeckValues } from './WinsDeckValues';
@@ -129,13 +129,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
                   </span>
                   <span className="shrink-0 tabular-nums text-primary">{card.net}</span>
                 </span>
-                <span className="sr-only">
-                  Net PAV{' '}
-                  {card.points
-                    .map(({ reading, value }) => `${reading.toLowerCase()} ${value}`)
-                    .join(', ')}
-                  .
-                </span>
+                <span className="sr-only">{winsDeckSummary(card)}</span>
                 <dl className="m-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 text-sm">
                   {card.rows.map((row) => (
                     <div key={`${row.label}-${row.value}`} className="contents">

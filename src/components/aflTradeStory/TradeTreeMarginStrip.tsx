@@ -155,13 +155,15 @@ export function TradeTreeMarginStrip({
             strokeWidth="1.5"
           />
           <text
+            data-tick=""
             x={x(tick)}
             y={STRIP_Y + 30}
             textAnchor="middle"
             fontSize="15"
             fill="var(--muted-foreground)"
           >
-            {tick === 0 ? '0' : Math.abs(tick)}
+            {/* The two ends carry the unit; the knob only ever hides one of them. */}
+            {tick === 0 ? '0' : Math.abs(tick) === top ? `${top} PAV` : Math.abs(tick)}
           </text>
         </g>
       ))}

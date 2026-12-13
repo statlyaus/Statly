@@ -227,6 +227,11 @@ function Lines({ chart }: { chart: Extract<ShareCardChart, { kind: 'lines' }> })
 
   const ahead = ordered[1]!;
   const behind = ordered[0]!;
+  // A gridline is drawn only where its value can be labelled clear of both lines.
+  const gridLines = grid.flatMap((value) => {
+    const left = gridLabelLeft(y(value) - 18, ordered, x, y);
+    return left === null ? [] : [{ value, left }];
+  });
 
   return (
     <>
@@ -236,7 +241,7 @@ function Lines({ chart }: { chart: Extract<ShareCardChart, { kind: 'lines' }> })
         viewBox={`0 0 ${SHARE_CARD_SIZE.width} ${SHARE_CARD_SIZE.height}`}
         style={{ position: 'absolute', left: 0, top: 0 }}
       >
-        {grid.map((value) => (
+        {gridLines.map(({ value }) => (
           <line
             key={value}
             x1={PLOT.left}
@@ -297,14 +302,11 @@ function Lines({ chart }: { chart: Extract<ShareCardChart, { kind: 'lines' }> })
         ))}
       </svg>
 
-      {grid.map((value) => {
-        const left = gridLabelLeft(y(value) - 18, ordered, x, y);
-        return left === null ? null : (
-          <Text key={`g-${value}`} left={left} top={y(value) - 30} size={18}>
-            {String(value)}
-          </Text>
-        );
-      })}
+      {gridLines.map(({ value, left }) => (
+        <Text key={`g-${value}`} left={left} top={y(value) - 30} size={18}>
+          {formatSigned(value, 0).replace(/^\+/u, '')}
+        </Text>
+      ))}
 
       {ordered.map((club, index) => (
         <div
@@ -388,7 +390,7 @@ function Lines({ chart }: { chart: Extract<ShareCardChart, { kind: 'lines' }> })
 
 /**
  * Where a gridline's value label fits: just inside the chart's left or right edge, wherever no line
- * runs within reach of it; null (no label) when both are crowded.
+ * runs within reach of it; null when both are crowded, and the gridline is then left out.
  */
 function gridLabelLeft(
   centre: number,

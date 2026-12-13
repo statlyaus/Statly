@@ -333,32 +333,45 @@ export function Tally({
   );
 }
 
+/**
+ * The rating scale's ends: 0.75 to 1.25 about the competition's 1.00, widened in steps of 0.05 when a
+ * rating falls outside, so the dot is never pinned silently at an edge.
+ */
+export function scaleRange(value: number): { lo: number; hi: number } {
+  const half = Math.max(0.25, Math.ceil(Math.round(Math.abs(value - 1) * 2000) / 100) / 20);
+  return { lo: 1 - half, hi: 1 + half };
+}
+
 export function Scale({ value, fill }: { value: number; fill: string }) {
-  const lo = 0.75;
-  const hi = 1.25;
-  const pos = ((Math.min(hi, Math.max(lo, value)) - lo) / (hi - lo)) * 100;
-  const ticks: [string, string][] = [
-    ['0.75', '3%'],
-    ['1.00 = competition', '50%'],
-    ['1.25', '97%'],
-  ];
+  const { lo, hi } = scaleRange(value);
+  const pos = ((value - lo) / (hi - lo)) * 100;
   return (
     <div className="relative h-10" aria-hidden="true">
       <div className="absolute inset-x-0 top-[15px] h-1 bg-muted" />
       <div className="absolute bottom-3 left-1/2 top-1 w-0.5 bg-muted-foreground" />
+      {/* End ticks, so each end label sits under the end it names. */}
+      <div className="absolute left-0 top-3 h-2.5 w-px bg-muted-foreground" />
+      <div className="absolute right-0 top-3 h-2.5 w-px bg-muted-foreground" />
       <div
+        data-scale-dot=""
         className={`absolute top-2 h-[18px] w-[18px] -translate-x-1/2 rounded-full border-[2.5px] border-foreground ${fill}`}
-        style={{ left: `${pos}%` }}
+        style={{ left: `${Number(pos.toFixed(2))}%` }}
       />
-      {ticks.map(([t, l]) => (
-        <span
-          key={t}
-          className="absolute top-[26px] -translate-x-1/2 whitespace-nowrap text-[0.6875rem] text-muted-foreground"
-          style={{ left: l }}
-        >
-          {t}
-        </span>
-      ))}
+      <span
+        data-scale-end=""
+        className="absolute left-0 top-[26px] whitespace-nowrap text-[0.6875rem] text-muted-foreground"
+      >
+        {lo.toFixed(2)}
+      </span>
+      <span className="absolute left-1/2 top-[26px] -translate-x-1/2 whitespace-nowrap text-[0.6875rem] text-muted-foreground">
+        1.00 = competition
+      </span>
+      <span
+        data-scale-end=""
+        className="absolute right-0 top-[26px] whitespace-nowrap text-[0.6875rem] text-muted-foreground"
+      >
+        {hi.toFixed(2)}
+      </span>
     </div>
   );
 }
