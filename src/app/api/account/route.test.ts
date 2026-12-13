@@ -34,11 +34,14 @@ vi.mock('@/lib/devAuth', () => ({
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
+    user: {
+      update: mocks.tx.user.update,
+    },
     $transaction: async <T>(fn: (tx: typeof mocks.tx) => Promise<T>) => fn(mocks.tx),
   },
 }));
 
-import { DELETE } from './route';
+import { DELETE, PATCH } from './route';
 
 describe('DELETE /api/account', () => {
   beforeEach(() => {
@@ -129,5 +132,49 @@ describe('DELETE /api/account', () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true });
+  });
+});
+
+describe('PATCH /api/account', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('returns 401 when unauthenticated', async () => {
+    mocks.getAuthenticatedUserId.mockResolvedValue(null);
+    const response = await PATCH(
+      new NextRequest('http://localhost/api/account', {
+        method: 'PATCH',
+        body: JSON.stringify({ displayName: 'Robbo' }),
+      })
+    );
+    expect(response.status).toBe(401);
+  });
+
+  it('validates displayName length and updates PostgreSQL User.displayName', async () => {
+    mocks.getAuthenticatedUserId.mockResolvedValue('user-1');
+
+    const tooShort = await PATCH(
+      new NextRequest('http://localhost/api/account', {
+        method: 'PATCH',
+        body: JSON.stringify({ displayName: 'A' }),
+      })
+    );
+    expect(tooShort.status).toBe(400);
+
+    mocks.tx.user.update.mockResolvedValue({ displayName: 'Robbo Coach' });
+    const ok = await PATCH(
+      new NextRequest('http://localhost/api/account', {
+        method: 'PATCH',
+        body: JSON.stringify({ displayName: '  Robbo Coach  ' }),
+      })
+    );
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ ok: true, displayName: 'Robbo Coach' });
+    expect(mocks.tx.user.update).toHaveBeenCalledWith({
+      where: { id: 'user-1' },
+      data: { displayName: 'Robbo Coach' },
+      select: { displayName: true },
+    });
   });
 });

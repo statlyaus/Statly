@@ -27,7 +27,10 @@ export default async function AppRouteLayout({
   const userId = await getAuthenticatedUserIdFromServerContext();
   if (!userId) {
     const requestPath = (await headers()).get('x-statly-request-path');
-    const isPublicAppPage = requestPath === '/help';
+    const isPublicAppPage =
+      requestPath === '/help' ||
+      requestPath === '/leagues/join' ||
+      Boolean(requestPath?.startsWith('/leagues/join?'));
     if (!isPublicAppPage) {
       const safeRequestPath =
         requestPath?.startsWith('/') && !requestPath.startsWith('//') ? requestPath : '/';

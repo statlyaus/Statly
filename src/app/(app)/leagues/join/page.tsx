@@ -118,6 +118,7 @@ export default function JoinLeaguePage() {
   };
 
   if (!user) {
+    const activeInviteCode = code || searchCode;
     return (
       <div className="min-h-screen bg-muted px-4 py-10 text-foreground">
         <section className="mx-auto max-w-md border border-border bg-card p-6 text-center">
@@ -125,6 +126,12 @@ export default function JoinLeaguePage() {
             <UserPlus className="h-5 w-5" aria-hidden="true" />
           </div>
           <h1 className="mt-4 text-2xl font-semibold tracking-tight">Join league</h1>
+          {activeInviteCode ? (
+            <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-border bg-muted px-3 py-1 text-xs font-semibold text-foreground">
+              <span>Invite code</span>
+              <span className="font-mono tracking-[0.15em]">{activeInviteCode}</span>
+            </p>
+          ) : null}
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
             Sign in or create an account to accept an invite code and attach your team to a league.
           </p>
@@ -208,7 +215,10 @@ export default function JoinLeaguePage() {
                 id="code"
                 type="text"
                 value={code}
-                onChange={(e) => setCode(normalizeInviteCode(e.target.value))}
+                onChange={(e) => {
+                  setCode(normalizeInviteCode(e.target.value));
+                  if (error) setError('');
+                }}
                 placeholder="ABCD1234"
                 autoComplete="off"
                 autoCapitalize="characters"

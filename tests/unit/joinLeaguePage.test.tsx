@@ -1,5 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { proxy } from '@/proxy';
 
 const authMocks = vi.hoisted(() => ({
   useAuth: vi.fn(),
@@ -46,6 +48,17 @@ describe('JoinLeaguePage', () => {
     expect(nextUrl.pathname).toBe('/leagues/join');
     expect(nextUrl.searchParams.get('code')).toBe('AB12CD34');
     expect(nextUrl.searchParams.get('team')).toBe('Robbo Rockets');
+    expect(screen.getByText('AB12CD34')).toBeInTheDocument();
+  });
+
+  it('allows unauthenticated access to /leagues/join in proxy while keeping /leagues protected', () => {
+    const joinResponse = proxy(new NextRequest('https://statly.com.au/leagues/join?code=AB12CD34'));
+    expect(joinResponse.status).toBe(200);
+    expect(joinResponse.headers.get('location')).toBeNull();
+
+    const leaguesResponse = proxy(new NextRequest('https://statly.com.au/leagues'));
+    expect(leaguesResponse.status).toBe(307);
+    expect(leaguesResponse.headers.get('location')).toContain('/login?next=%2Fleagues');
   });
 
   it('takes the code out of a pasted invite link', () => {
