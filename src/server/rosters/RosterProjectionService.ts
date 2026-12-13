@@ -62,16 +62,21 @@ export class RosterProjectionService {
           acquiredBy: 'DRAFT',
         })),
     });
-    for (const pick of picks.filter((candidate) => existingPlayerIds.has(candidate.playerId))) {
-      await tx.leagueRosterPlayer.update({
-        where: { leagueId_playerId: { leagueId: input.leagueId, playerId: pick.playerId } },
-        data: {
-          memberId: pick.memberId,
-          draftId: pick.draftId,
-          pickId: pick.id,
-          acquiredBy: 'DRAFT',
-        },
-      });
+    const existingPicks = picks.filter((candidate) => existingPlayerIds.has(candidate.playerId));
+    if (existingPicks.length > 0) {
+      await Promise.all(
+        existingPicks.map((pick) =>
+          tx.leagueRosterPlayer.update({
+            where: { leagueId_playerId: { leagueId: input.leagueId, playerId: pick.playerId } },
+            data: {
+              memberId: pick.memberId,
+              draftId: pick.draftId,
+              pickId: pick.id,
+              acquiredBy: 'DRAFT',
+            },
+          })
+        )
+      );
     }
 
     const finalPickByMemberId = new Map<string, number>();
@@ -89,25 +94,29 @@ export class RosterProjectionService {
 
     const seasonId =
       waiverPriorityEntries.length > 0 ? await requireActiveSeasonId(tx, input.leagueId) : '';
-    for (const [index, entry] of waiverPriorityEntries.entries()) {
-      await tx.waiverPriority.upsert({
-        where: {
-          leagueId_seasonId_memberId: {
-            leagueId: input.leagueId,
-            seasonId,
-            memberId: entry.memberId,
-          },
-        },
-        update: {
-          priority: index + 1,
-        },
-        create: {
-          leagueId: input.leagueId,
-          seasonId,
-          memberId: entry.memberId,
-          priority: index + 1,
-        },
-      });
+    if (waiverPriorityEntries.length > 0) {
+      await Promise.all(
+        waiverPriorityEntries.map((entry, index) =>
+          tx.waiverPriority.upsert({
+            where: {
+              leagueId_seasonId_memberId: {
+                leagueId: input.leagueId,
+                seasonId,
+                memberId: entry.memberId,
+              },
+            },
+            update: {
+              priority: index + 1,
+            },
+            create: {
+              leagueId: input.leagueId,
+              seasonId,
+              memberId: entry.memberId,
+              priority: index + 1,
+            },
+          })
+        )
+      );
     }
 
     return { projected: picks.length };
@@ -118,7 +127,13 @@ export class RosterProjectionService {
     memberId: string;
     submittedPlayerIds: string[];
     benchOrder?: string[] | null;
-  }) {
+  }): Promise<{
+    id: string;
+    leagueId: string;
+    memberId: string;
+    benchOrder: string | null;
+    updatedAt: Date;
+  }> {
     return this.db.$transaction(async (tx) => {
       if (new Set(input.submittedPlayerIds).size !== input.submittedPlayerIds.length) {
         throw new RosterPreferenceError(
@@ -166,17 +181,21 @@ export class RosterProjectionService {
         data: { benchPosition: null },
       });
 
-      for (const [index, playerId] of benchOrder.entries()) {
-        await tx.leagueRosterPlayer.update({
-          where: {
-            leagueId_memberId_playerId: {
-              leagueId: input.leagueId,
-              memberId: input.memberId,
-              playerId,
-            },
-          },
-          data: { benchPosition: index },
-        });
+      if (benchOrder.length > 0) {
+        await Promise.all(
+          benchOrder.map((playerId, index) =>
+            tx.leagueRosterPlayer.update({
+              where: {
+                leagueId_playerId: {
+                  leagueId: input.leagueId,
+                  playerId,
+                },
+                memberId: input.memberId,
+              },
+              data: { benchPosition: index },
+            })
+          )
+        );
       }
 
       // Return a shape compatible with existing callers
