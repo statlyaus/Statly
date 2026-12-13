@@ -4,9 +4,14 @@ import { type ReactElement, useEffect, useId, useRef, useState } from 'react';
 
 import { useRouter } from 'next/navigation';
 
-import { Search } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 
-import { floatingStyles, menuItemStyles } from '@/components/ui/controlStyles';
+import {
+  fieldStyles,
+  floatingStyles,
+  focusOutline,
+  menuItemStyles,
+} from '@/components/ui/controlStyles';
 import { useDebounce } from '@/hooks/useDebounce';
 import { fetchApi } from '@/lib/api';
 import { ClubSquare } from '@/components/ui/ClubSquare';
@@ -52,15 +57,17 @@ export default function PlayerSearch({
   const abortControllerRef = useRef<AbortController | null>(null);
   const trimmedQuery = query.trim();
   const debouncedQuery = useDebounce(trimmedQuery, 300);
+  const showListbox =
+    isOpen && (trimmedQuery.length >= MIN_QUERY_LENGTH || players.length > 0 || isLoading);
   const activeOptionId =
-    selectedIndex >= 0 && selectedIndex < players.length && players[selectedIndex]
+    showListbox && selectedIndex >= 0 && selectedIndex < players.length && players[selectedIndex]
       ? `${listboxId}-option-${players[selectedIndex].id}`
       : undefined;
 
   const sizeClasses = {
-    sm: 'text-sm py-2 px-3',
-    md: 'text-base py-2.5 px-4',
-    lg: 'text-lg py-3 px-5',
+    sm: fieldStyles({ size: 'sm' }),
+    md: fieldStyles({ size: 'md' }),
+    lg: cn(fieldStyles({ size: 'md' }), 'h-12 text-base'),
   };
 
   useEffect(() => {
@@ -161,12 +168,26 @@ export default function PlayerSearch({
         }
         break;
       case 'Escape':
-        // A search field clears itself on Escape; here Escape only closes the list.
-        e.preventDefault();
-        setIsOpen(false);
-        setSelectedIndex(-1);
+        if (showListbox) {
+          e.preventDefault();
+          setIsOpen(false);
+          setSelectedIndex(-1);
+        } else if (query.length > 0) {
+          e.preventDefault();
+          handleClear();
+        }
         break;
     }
+  };
+
+  const handleClear = () => {
+    abortControllerRef.current?.abort();
+    setQuery('');
+    setPlayers([]);
+    setIsLoading(false);
+    setSelectedIndex(-1);
+    setIsOpen(false);
+    inputRef.current?.focus();
   };
 
   const handlePlayerSelect = (player: PlayerSearchResult) => {
@@ -237,7 +258,8 @@ export default function PlayerSearch({
     <div ref={rootRef} className={`relative ${className}`}>
       <div className="relative">
         <Search
-          className={`absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-field-placeholder`}
+          className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-field-placeholder"
+          aria-hidden="true"
         />
         <input
           ref={inputRef}
@@ -250,19 +272,33 @@ export default function PlayerSearch({
           placeholder={placeholder}
           role="combobox"
           aria-autocomplete="list"
-          aria-expanded={isOpen}
-          aria-controls={listboxId}
+          aria-expanded={showListbox}
+          aria-controls={showListbox ? listboxId : undefined}
           aria-activedescendant={activeOptionId}
           aria-label={ariaLabel}
-          className={`
-            w-full pl-10 pr-4 border rounded-cut focus:ring-2 focus:ring-ring focus:border-transparent
-            border-border bg-field text-field-foreground placeholder-field-placeholder
-            ${sizeClasses[size]} ${inputClassName}
-          `}
+          className={cn(
+            sizeClasses[size],
+            'pl-10 [&::-webkit-search-cancel-button]:hidden',
+            query.length > 0 ? 'pr-9' : 'pr-3',
+            inputClassName
+          )}
         />
+        {query.length > 0 ? (
+          <button
+            type="button"
+            onClick={handleClear}
+            aria-label="Clear search"
+            className={cn(
+              'absolute right-2 top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-cut text-field-placeholder transition-colors hover:text-field-foreground',
+              focusOutline
+            )}
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        ) : null}
       </div>
 
-      {isOpen && (trimmedQuery.length >= MIN_QUERY_LENGTH || players.length > 0 || isLoading) && (
+      {showListbox && (
         <div className={cn(floatingStyles(), 'absolute z-50 mt-1 w-full')}>
           {/* The padding keeps square rows off the cut corners and their focus outline inside the
               scroll area. */}

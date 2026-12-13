@@ -88,6 +88,12 @@ export default function WaiverFAABSystem({
     onSearchPlayers,
   });
 
+  const hasActiveFilters = searchTerm.trim().length > 0 || positionFilter !== 'ALL';
+  const handleClearFilters = () => {
+    setSearchTerm('');
+    setPositionFilter('ALL');
+  };
+
   return (
     <div className="space-y-5">
       <WaiverOverview />
@@ -123,7 +129,10 @@ export default function WaiverFAABSystem({
 
         {filteredPlayers.length === 0 ? (
           <div className="p-4">
-            <EmptyWaiverTable />
+            <EmptyWaiverTable
+              hasActiveFilters={hasActiveFilters}
+              onClearFilters={handleClearFilters}
+            />
           </div>
         ) : (
           <WaiverPlayerTable
