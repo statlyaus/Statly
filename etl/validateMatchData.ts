@@ -28,7 +28,7 @@ function getFirestoreDb(): Firestore {
       projectId: serviceAccount.project_id,
     });
 
-    console.log(`🔥 Firebase Admin initialized for project: ${serviceAccount.project_id}`);
+    console.log('🔥 Firebase Admin initialized');
   }
 
   firestoreDb = getFirestore();

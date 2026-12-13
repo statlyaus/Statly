@@ -63,7 +63,7 @@ const MELBOURNE_DAY = new Intl.DateTimeFormat('en-CA', {
 const MAXIMUM_WINDOW_DAYS = 31;
 
 function normalizeText(value: string): string {
-  return value.replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
+  return value.replace(/\s+/g, ' ').trim();
 }
 
 function isoDate(year: number, monthIndex: number, day: number): string | null {

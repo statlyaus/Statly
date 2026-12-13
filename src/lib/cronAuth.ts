@@ -8,7 +8,7 @@ import type { NextRequest } from 'next/server';
 // access logs.
 
 function presentedSecret(req: NextRequest): string | null {
-  const bearer = /^Bearer\s+(.+)$/i.exec(req.headers.get('authorization') ?? '');
+  const bearer = /^Bearer\s+(\S.*)$/i.exec(req.headers.get('authorization') ?? '');
   return bearer?.[1]?.trim() || null;
 }
 
