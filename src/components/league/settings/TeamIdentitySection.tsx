@@ -27,6 +27,9 @@ export function TeamIdentitySection({ form, league }: { form: TeamSettingsForm; 
     handleTeamSymbolUpload,
   } = form;
   const uploadHintId = useId();
+  const zoomId = useId();
+  const positionXId = useId();
+  const positionYId = useId();
 
   return (
     <section className="rounded-lg border border-border bg-card p-5" aria-labelledby={titleId}>
@@ -121,13 +124,20 @@ export function TeamIdentitySection({ form, league }: { form: TeamSettingsForm; 
           </div>
 
           <div className="grid gap-4">
-            <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
+            <div className="flex flex-col gap-2 text-sm font-medium text-foreground">
               <span>
-                Zoom · <span className="tabular-nums">{teamSymbolZoom.toFixed(2)}x</span>
+                <label htmlFor={zoomId}>Zoom</label>
+                <span aria-hidden="true">
+                  {' · '}
+                  <span className="tabular-nums">{teamSymbolZoom.toFixed(2)}x</span>
+                </span>
               </span>
               <div className="flex items-center gap-3">
-                <span className="w-10 text-xs text-muted-foreground">{MIN_TEAM_SYMBOL_ZOOM}x</span>
+                <span aria-hidden="true" className="w-10 text-xs text-muted-foreground">
+                  {MIN_TEAM_SYMBOL_ZOOM}x
+                </span>
                 <input
+                  id={zoomId}
                   type="range"
                   min={MIN_TEAM_SYMBOL_ZOOM}
                   max={MAX_TEAM_SYMBOL_ZOOM}
@@ -139,18 +149,25 @@ export function TeamIdentitySection({ form, league }: { form: TeamSettingsForm; 
                   }
                   className={`min-h-11 w-full accent-brand-bar ${focusOutline}`}
                 />
-                <span className="w-10 text-right text-xs text-muted-foreground">
+                <span aria-hidden="true" className="w-10 text-right text-xs text-muted-foreground">
                   {MAX_TEAM_SYMBOL_ZOOM}x
                 </span>
               </div>
-            </label>
-            <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
+            </div>
+            <div className="flex flex-col gap-2 text-sm font-medium text-foreground">
               <span>
-                Horizontal centre · <span className="tabular-nums">{teamSymbolPositionX}%</span>
+                <label htmlFor={positionXId}>Horizontal centre</label>
+                <span aria-hidden="true">
+                  {' · '}
+                  <span className="tabular-nums">{teamSymbolPositionX}%</span>
+                </span>
               </span>
               <div className="flex items-center gap-3">
-                <span className="w-10 text-xs text-muted-foreground">Left</span>
+                <span aria-hidden="true" className="w-10 text-xs text-muted-foreground">
+                  Left
+                </span>
                 <input
+                  id={positionXId}
                   type="range"
                   min="0"
                   max="100"
@@ -162,16 +179,25 @@ export function TeamIdentitySection({ form, league }: { form: TeamSettingsForm; 
                   }
                   className={`min-h-11 w-full accent-brand-bar ${focusOutline}`}
                 />
-                <span className="w-10 text-right text-xs text-muted-foreground">Right</span>
+                <span aria-hidden="true" className="w-10 text-right text-xs text-muted-foreground">
+                  Right
+                </span>
               </div>
-            </label>
-            <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
+            </div>
+            <div className="flex flex-col gap-2 text-sm font-medium text-foreground">
               <span>
-                Vertical centre · <span className="tabular-nums">{teamSymbolPositionY}%</span>
+                <label htmlFor={positionYId}>Vertical centre</label>
+                <span aria-hidden="true">
+                  {' · '}
+                  <span className="tabular-nums">{teamSymbolPositionY}%</span>
+                </span>
               </span>
               <div className="flex items-center gap-3">
-                <span className="w-10 text-xs text-muted-foreground">Top</span>
+                <span aria-hidden="true" className="w-10 text-xs text-muted-foreground">
+                  Top
+                </span>
                 <input
+                  id={positionYId}
                   type="range"
                   min="0"
                   max="100"
@@ -183,9 +209,11 @@ export function TeamIdentitySection({ form, league }: { form: TeamSettingsForm; 
                   }
                   className={`min-h-11 w-full accent-brand-bar ${focusOutline}`}
                 />
-                <span className="w-10 text-right text-xs text-muted-foreground">Bottom</span>
+                <span aria-hidden="true" className="w-10 text-right text-xs text-muted-foreground">
+                  Bottom
+                </span>
               </div>
-            </label>
+            </div>
           </div>
         </div>
       </div>

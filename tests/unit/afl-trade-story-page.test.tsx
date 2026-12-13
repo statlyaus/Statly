@@ -497,7 +497,7 @@ describe('private trade page: the lineage map', () => {
     renderPage(TRADE.cameron);
     const lineage = section('Lineage');
     const open = within(lineage).getAllByRole('button', {
-      name: 'Show the Geelong and Western Bulldogs, 2021 trade',
+      name: /Geelong and Western Bulldogs, 2021 trade$/u,
     })[0]!;
     fireEvent.click(open);
 

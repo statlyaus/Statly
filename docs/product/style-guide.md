@@ -274,6 +274,18 @@ One primitive per job, in `src/components/ui/`.
   every text field and text area reads at 16px (1rem), because iOS zooms the page into a smaller
   field and leaves it zoomed; one rule in `src/index.css` does this. Long text goes in a text area,
   never a one-line field, and stays selectable once posted so people can copy it.
+- **Labels:** Apple's [Labels](https://developer.apple.com/design/human-interface-guidelines/labels)
+  guidance (2026-12-13). Text people can't change shows as text, never as a read-only or switched-off
+  field: the league code, a link to copy and a counteroffer's team are words on the page, and a
+  fixture you can't edit reads "Fixture: Alpha FC v Beta FC". Quieter words use
+  `text-muted-foreground`, never a faded colour such as `text-foreground/80` or `opacity-80`, so
+  every grey is one of the token levels and keeps its contrast. Codes, links, names and error
+  messages stay selectable. A field's label is the one tied to it (`htmlFor` or a wrapping
+  `<label>`), sits above it in sentence case ("Email address"), and holds only the name: hints go in
+  `aria-describedby`, and a group of fields gets a `<fieldset>` and `<legend>`. A button's visible
+  words begin its accessible name, so voice control can say what it shows ("Confirm pick", named
+  "Confirm pick: Alex Alpha"). `tests/unit/labels.test.ts` checks the sentence case, read-only
+  fields, faded text and text that can't be selected.
 - **Menus, dialogs, sheets, toasts, tooltips:** hand-cut with the hard shadow, through
   `floatingStyles` (light: white with a 2.5px ink edge; ink: toasts and tooltips). Menu rows use
   `menuItemStyles`: the current row gets the sun highlighter swipe (`highlighter`), the pointer or

@@ -126,10 +126,9 @@ export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
               type="button"
               onClick={() => setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc')}
               className={buttonStyles()}
-              aria-label={`Sort ${sortDirection === 'desc' ? 'low to high' : 'high to low'}`}
             >
               <ArrowUpDown className="size-5" aria-hidden="true" />
-              {sortDirection === 'desc' ? 'High first' : 'Low first'}
+              {`Sort ${sortDirection === 'desc' ? 'low to high' : 'high to low'}`}
             </button>
             {(Object.keys(quickFilterLabels) as QuickFilter[]).map((filter) => (
               <button
@@ -142,7 +141,7 @@ export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
                 <span
                   className={
                     quickFilter === filter
-                      ? 'ml-2 text-warning-foreground/80'
+                      ? 'ml-2 text-warning-foreground'
                       : 'ml-2 text-muted-foreground'
                   }
                 >

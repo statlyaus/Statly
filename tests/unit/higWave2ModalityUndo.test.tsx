@@ -87,7 +87,7 @@ describe('Wave 2 modality, sheets, alerts, panels and undo regressions', () => {
     const onRemove = vi.fn().mockResolvedValue(undefined);
     render(<SocialRemoveButton label="post" onRemove={onRemove} />);
 
-    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await user.click(screen.getByRole('button', { name: 'Remove post' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).getByText('Remove post?')).toBeInTheDocument();
 
@@ -196,7 +196,7 @@ describe('Wave 2 modality, sheets, alerts, panels and undo regressions', () => {
       />
     );
 
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel claim for Nick Daicos' }));
     expect(onCancelClaim).not.toHaveBeenCalled();
 
     const dialog = await screen.findByRole('alertdialog');

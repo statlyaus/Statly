@@ -82,7 +82,7 @@ async function renderLeagueSettings() {
       currentUserId="owner"
     />
   );
-  const maxTeams = (await screen.findByLabelText('Max Teams')) as HTMLInputElement;
+  const maxTeams = (await screen.findByLabelText('Max teams')) as HTMLInputElement;
   await waitFor(() => expect(maxTeams).toBeEnabled());
   return maxTeams;
 }
@@ -323,7 +323,7 @@ describe('draft manager position limits', () => {
       await Promise.resolve();
     });
     fireEvent.click(screen.getByRole('button', { name: 'Prepare draft settings' }));
-    const def = screen.getByLabelText('DEF');
+    const def = screen.getByLabelText('Defenders');
     const create = screen.getByRole('button', { name: 'Create Draft' });
     expect(create).toBeEnabled();
 

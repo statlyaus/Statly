@@ -130,48 +130,62 @@ export function TradeComposer({
   }
 
   const reviewing = composerState.step === 'review' && partner !== null;
-  const lockedPartner = Boolean(counterPartnerMemberId) || isSubmitting;
+  // A counteroffer always goes back to the team that made the offer, so the partner is text, not a menu.
+  const fixedPartner = counterPartnerMemberId ? partner : null;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border pb-3">
         <div className="order-1">{heading}</div>
-        <div className="order-3 flex w-full min-w-0 items-center gap-2.5 sm:order-2 sm:w-auto">
-          <span aria-hidden="true" className="text-lg text-muted-foreground">
-            with
-          </span>
-          <div className="relative min-w-0 flex-1 sm:flex-none">
-            {partner ? (
-              <span className="pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2">
-                <TeamMark
-                  teamName={partner.teamName}
-                  logoUrl={partner.teamLogoUrl}
-                  logoFraming={partner.teamLogoFraming}
-                  size="sm"
-                />
-              </span>
-            ) : null}
-            <select
-              aria-label="Trade with"
-              value={composerState.partnerId}
-              disabled={lockedPartner}
-              onChange={(event) =>
-                dispatch({ type: 'selectPartner', partnerId: event.target.value })
-              }
-              className="h-11 w-full cursor-pointer sm:h-10 sm:w-auto appearance-none truncate rounded-cut border border-input bg-card pl-10 pr-9 text-base font-semibold text-foreground transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-80"
-            >
-              {partners.map((team) => (
-                <option key={team.memberId} value={team.memberId}>
-                  {team.teamName}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              aria-hidden="true"
-              className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+        {fixedPartner ? (
+          <p className="order-3 flex w-full min-w-0 items-center gap-2.5 text-base font-semibold text-foreground sm:order-2 sm:w-auto">
+            <span className="text-lg font-normal text-muted-foreground">with</span>{' '}
+            <TeamMark
+              teamName={fixedPartner.teamName}
+              logoUrl={fixedPartner.teamLogoUrl}
+              logoFraming={fixedPartner.teamLogoFraming}
+              size="sm"
             />
+            <span className="truncate">{fixedPartner.teamName}</span>
+          </p>
+        ) : (
+          <div className="order-3 flex w-full min-w-0 items-center gap-2.5 sm:order-2 sm:w-auto">
+            <span aria-hidden="true" className="text-lg text-muted-foreground">
+              with
+            </span>
+            <div className="relative min-w-0 flex-1 sm:flex-none">
+              {partner ? (
+                <span className="pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2">
+                  <TeamMark
+                    teamName={partner.teamName}
+                    logoUrl={partner.teamLogoUrl}
+                    logoFraming={partner.teamLogoFraming}
+                    size="sm"
+                  />
+                </span>
+              ) : null}
+              <select
+                aria-label="Trade with"
+                value={composerState.partnerId}
+                disabled={isSubmitting}
+                onChange={(event) =>
+                  dispatch({ type: 'selectPartner', partnerId: event.target.value })
+                }
+                className="h-11 w-full cursor-pointer sm:h-10 sm:w-auto appearance-none truncate rounded-cut border border-input bg-card pl-10 pr-9 text-base font-semibold text-foreground transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-80"
+              >
+                {partners.map((team) => (
+                  <option key={team.memberId} value={team.memberId}>
+                    {team.teamName}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                aria-hidden="true"
+                className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+            </div>
           </div>
-        </div>
+        )}
         <div className="order-2 ml-auto flex shrink-0 items-center gap-2 sm:order-3">
           {counterPartnerMemberId && onCancelCounter && (
             <button

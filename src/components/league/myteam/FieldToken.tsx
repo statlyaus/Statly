@@ -31,7 +31,7 @@ export function StripRow({
   return (
     <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-2 px-3 py-2">
       <div>
-        <h4 className="text-xs font-semibold uppercase tracking-wide text-foreground">{title}</h4>
+        <h4 className="text-xs font-semibold text-foreground">{title}</h4>
         <p className="text-[0.6875rem] text-muted-foreground">{note}</p>
       </div>
       {views.length === 0 ? (
@@ -76,9 +76,9 @@ export function Token({
       aria-pressed={view.selected}
       disabled={view.disabled}
       onClick={view.onClick}
-      className={`group relative flex w-full flex-col items-center rounded-md pt-2.5 transition-opacity focus-visible:outline-none focus-visible:ring-2 disabled:cursor-default ${
+      className={`group relative flex w-full flex-col items-center rounded-md pt-2.5 focus-visible:outline-none focus-visible:ring-2 disabled:cursor-default ${
         onGrass ? 'focus-visible:ring-background' : 'focus-visible:ring-brand-bar'
-      } ${dimmed ? 'opacity-40' : ''}`}
+      }`}
     >
       {/* The Swap/Here badge and the empty spot's line letters repeat what the button's label already
           says. They are drawn by CSS from a data attribute, not as text, so axe's label-in-name check
@@ -100,13 +100,13 @@ export function Token({
             guernsey={guernseyFor(view.player.club)}
             className={`h-9 w-8 drop-shadow motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-75 motion-safe:duration-200 motion-safe:transition-transform ${
               view.selected ? 'motion-safe:scale-110' : 'motion-safe:group-hover:scale-105'
-            }`}
+            } ${dimmed ? 'opacity-40' : ''}`}
           />
         ) : (
           <span
             aria-hidden="true"
             data-glyph={view.slot}
-            className={`flex size-8 items-center justify-center rounded-full border-2 border-dashed text-[0.6875rem] font-bold before:content-[attr(data-glyph)] ${
+            className={`flex size-8 items-center justify-center rounded-full border-2 border-dashed text-[0.6875rem] font-bold before:content-[attr(data-glyph)] ${dimmed ? 'opacity-40' : ''} ${
               onGrass
                 ? view.target
                   ? 'border-background bg-primary text-primary-foreground'

@@ -263,10 +263,10 @@ export function AflDraftHistoryExplorer({ response, query, filterNotice = null }
                   type="submit"
                   className={buttonStyles({ variant: 'primary', className: 'flex-1' })}
                 >
-                  Apply
+                  Apply filters
                 </button>
                 <Link href={`/draft/drafts/${query.year}`} className={buttonStyles()}>
-                  Clear
+                  Clear filters
                 </Link>
               </div>
             </form>

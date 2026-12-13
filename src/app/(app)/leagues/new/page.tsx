@@ -63,7 +63,7 @@ export default function NewLeaguePage() {
             className={buttonStyles({ size: 'sm' })}
           >
             <ChevronLeft className="size-4" aria-hidden="true" />
-            Dashboard leagues
+            Back to dashboard
           </button>
 
           <header className="mt-6">

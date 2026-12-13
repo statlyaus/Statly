@@ -42,9 +42,9 @@ export const SortButton = ({
           ? 'justify-center text-center'
           : 'justify-start text-left'
     }`}
-    aria-label={`Sort by ${label ?? field}`}
   >
     {children}
+    <span className="sr-only">, sort by {label ?? field}</span>
     {sortField === field && (
       <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ duration: 0.2 }}>
         {sortDirection === 'asc' ? (

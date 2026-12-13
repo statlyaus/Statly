@@ -78,21 +78,21 @@ export default async function RoundMatchesPage({
             disabled
             className="cursor-not-allowed rounded border px-3 py-1 text-sm opacity-50"
           >
-            ← Previous
+            <span aria-hidden="true">←</span> Previous round
           </button>
         ) : (
           <Link
             href={`/matches/${prevRound}${seasonQuery}`}
             className="rounded border px-3 py-1 text-sm hover:bg-muted"
           >
-            ← Previous
+            <span aria-hidden="true">←</span> Previous round
           </Link>
         )}
         <Link
           href={`/matches/${nextRound}${seasonQuery}`}
           className="px-3 py-1 rounded border text-sm hover:bg-muted"
         >
-          Next →
+          Next round <span aria-hidden="true">→</span>
         </Link>
       </div>
 

@@ -159,7 +159,7 @@ export default function JoinLeaguePage() {
             {joinedLeague.draftDate && (
               <button type="button" onClick={handleAddToCalendar} className={buttonStyles()}>
                 <CalendarPlus className="size-5" aria-hidden="true" />
-                Add draft
+                Add draft to calendar
               </button>
             )}
             <button
@@ -185,7 +185,7 @@ export default function JoinLeaguePage() {
             className={buttonStyles({ size: 'sm' })}
           >
             <ChevronLeft className="size-4" aria-hidden="true" />
-            Dashboard leagues
+            Back to dashboard
           </button>
 
           <header className="mt-6">
@@ -240,10 +240,11 @@ export default function JoinLeaguePage() {
                 maxLength={LEAGUE_CONSTRAINTS.teamName.maxLength}
                 autoComplete="off"
                 autoCorrect="off"
+                aria-describedby="teamName-hint"
                 className="mt-2 h-11 w-full rounded-2xl border border-border bg-field px-3 text-sm font-medium text-foreground outline-none transition placeholder:text-muted-foreground focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20"
                 disabled={loading}
               />
-              <p className="mt-2 text-sm text-muted-foreground">
+              <p id="teamName-hint" className="mt-2 text-sm text-muted-foreground">
                 Leave blank to use an automatically generated team name.
               </p>
             </div>

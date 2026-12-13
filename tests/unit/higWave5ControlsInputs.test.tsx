@@ -116,7 +116,7 @@ describe('Wave 5 controls and inputs', () => {
       expect(meter).toHaveAttribute('aria-valuemax', '100');
       expect(meter).toHaveAttribute('aria-valuetext');
 
-      const confirmInput = screen.getByLabelText('Confirm Password');
+      const confirmInput = screen.getByLabelText('Confirm password');
       expect(confirmInput).toHaveAttribute('aria-invalid', 'true');
       expect(confirmInput).toHaveAttribute('aria-describedby', 'confirmPassword-error');
       expect(screen.getByText('Passwords do not match')).toHaveAttribute(

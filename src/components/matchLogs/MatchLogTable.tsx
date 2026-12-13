@@ -81,10 +81,7 @@ const MatchLogTable = (props: MatchLogTableProps) => {
 
           {filteredAndSortedLogs.length === 0 && (
             <div className="py-8 text-center">
-              <Info
-                aria-hidden="true"
-                className="mx-auto mb-2 h-12 w-12 text-muted-foreground/40"
-              />
+              <Info aria-hidden="true" className="mx-auto mb-2 h-12 w-12 text-muted-foreground" />
               <p className="text-sm text-muted-foreground">No matches found with current filters</p>
               <button
                 type="button"

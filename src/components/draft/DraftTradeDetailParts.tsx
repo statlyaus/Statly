@@ -74,7 +74,7 @@ export function TradeModuleHeader({
   return (
     <div className={`flex gap-3 border-b border-border bg-muted/50 ${pad}`}>
       <div className="flex shrink-0 flex-col pt-0.5" aria-hidden="true">
-        <span className="flex h-9 w-9 items-center justify-center border-2 border-border bg-background text-sm font-bold tabular-nums text-foreground/80">
+        <span className="flex h-9 w-9 items-center justify-center border-2 border-border bg-background text-sm font-bold tabular-nums text-muted-foreground">
           {step}
         </span>
       </div>
@@ -85,7 +85,7 @@ export function TradeModuleHeader({
             {title}
           </h3>
         ) : (
-          <p className={`${titleClass} text-foreground/90`}>{title}</p>
+          <p className={titleClass}>{title}</p>
         )}
         <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{description}</p>
       </div>

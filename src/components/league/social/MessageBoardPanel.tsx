@@ -344,8 +344,9 @@ export default function MessageBoardPanel({
                         }`
                   }`}
                   aria-label={`Open discussion: ${post.title}`}
+                  aria-describedby={`post-${post.id}-tags post-${post.id}-meta`}
                 >
-                  <span className="flex flex-wrap items-center gap-2">
+                  <span id={`post-${post.id}-tags`} className="flex flex-wrap items-center gap-2">
                     {post.isAnnouncement ? (
                       <span className="inline-flex items-center gap-1 bg-brand-bar px-2.5 py-1 text-xs font-semibold text-brand-bar-foreground">
                         <Megaphone className="size-3.5" aria-hidden="true" />
@@ -379,7 +380,10 @@ export default function MessageBoardPanel({
                       compact
                     />
                   </span>
-                  <span className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <span
+                    id={`post-${post.id}-meta`}
+                    className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"
+                  >
                     <span className="inline-flex items-center gap-1">
                       <MessageSquare className="size-3.5" aria-hidden="true" />
                       {post.replyCount} {post.replyCount === 1 ? 'reply' : 'replies'}

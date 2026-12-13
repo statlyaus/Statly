@@ -319,7 +319,7 @@ function SortButton({
           : `Sort by ${completeLabel.toLowerCase()}`
       }
       onClick={onClick}
-      aria-label={actionLabel}
+      aria-label={accessibleLabel ? `${label}, ${actionLabel}` : actionLabel}
       className={`inline-flex h-10 w-full items-center gap-1 rounded-cut p-0 text-xs font-semibold text-muted-foreground hover:text-foreground ${focusOutline} ${
         kind === 'player' ? 'justify-start' : 'justify-end'
       }`}

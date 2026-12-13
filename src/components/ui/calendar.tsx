@@ -77,7 +77,7 @@ export function Calendar({
           classNames?.[DayFlag.today]
         ),
         [DayFlag.outside]: cn(
-          '[&>button]:text-muted-foreground [&>button]:opacity-60',
+          '[&>button]:text-muted-foreground',
           classNames?.[DayFlag.outside]
         ),
         [DayFlag.disabled]: cn(

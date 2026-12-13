@@ -130,11 +130,11 @@ export function AuthPasswordFields({ form }: { form: AuthFormState }) {
         )}
       </div>
 
-      {/* Confirm Password Field (for signup) */}
+      {/* Confirm password Field (for signup) */}
       {isSignup && (
         <div className="space-y-2">
           <label htmlFor="confirmPassword" className="block text-sm font-semibold text-foreground">
-            Confirm Password
+            Confirm password
           </label>
           <div className="relative group">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -167,7 +167,9 @@ export function AuthPasswordFields({ form }: { form: AuthFormState }) {
               type="button"
               onClick={() => setShowConfirmPassword(!showConfirmPassword)}
               className={`absolute inset-y-0 right-0 flex min-w-11 items-center justify-center rounded-cut text-muted-foreground transition-colors hover:text-foreground ${focusOutline}`}
-              aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+              aria-label={
+                showConfirmPassword ? 'Hide password confirmation' : 'Show password confirmation'
+              }
             >
               {showConfirmPassword ? (
                 <EyeOff aria-hidden="true" className="w-5 h-5" />

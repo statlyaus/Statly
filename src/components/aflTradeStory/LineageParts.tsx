@@ -38,9 +38,9 @@ export function TradeButton({
       onClick={onToggle}
       className={chipStyles({ picked: open })}
     >
-      <span aria-hidden="true">{label}</span>
+      <span>{label}</span>
       <span className="sr-only">
-        {open ? 'Hide' : 'Show'} the {name} trade
+        : {open ? 'hide' : 'show'} the {name} trade
       </span>
       <DisclosureChevron open={open} className="size-3.5" />
     </button>

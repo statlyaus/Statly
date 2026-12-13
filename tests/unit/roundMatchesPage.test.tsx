@@ -54,18 +54,21 @@ describe('RoundMatchesPage', () => {
   it('renders a non-interactive Previous control for the opening round', async () => {
     render(await page('0'));
 
-    const previous = screen.getByRole('button', { name: '← Previous' });
+    const previous = screen.getByRole('button', { name: 'Previous round' });
     expect(previous).toBeDisabled();
     expect(previous).not.toHaveAttribute('href');
-    expect(screen.getByRole('link', { name: 'Next →' })).toHaveAttribute('href', '/matches/1');
+    expect(screen.getByRole('link', { name: 'Next round' })).toHaveAttribute('href', '/matches/1');
     expect(screen.getByText('Round matches 0')).toBeVisible();
   });
 
   it('renders normal Previous and Next links after the opening round', async () => {
     render(await page('2'));
 
-    expect(screen.getByRole('link', { name: '← Previous' })).toHaveAttribute('href', '/matches/1');
-    expect(screen.getByRole('link', { name: 'Next →' })).toHaveAttribute('href', '/matches/3');
+    expect(screen.getByRole('link', { name: 'Previous round' })).toHaveAttribute(
+      'href',
+      '/matches/1'
+    );
+    expect(screen.getByRole('link', { name: 'Next round' })).toHaveAttribute('href', '/matches/3');
     expect(screen.getByText('Round matches 2')).toBeVisible();
   });
 
@@ -73,11 +76,11 @@ describe('RoundMatchesPage', () => {
     render(await page('2', '2025'));
 
     expect(mocks.getRoundMatchesResult).toHaveBeenCalledWith(2025, 2);
-    expect(screen.getByRole('link', { name: '← Previous' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Previous round' })).toHaveAttribute(
       'href',
       '/matches/1?season=2025'
     );
-    expect(screen.getByRole('link', { name: 'Next →' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Next round' })).toHaveAttribute(
       'href',
       '/matches/3?season=2025'
     );

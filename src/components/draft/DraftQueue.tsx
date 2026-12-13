@@ -255,6 +255,7 @@ export default function DraftQueue({
                     onClick={() => handleAddToQueue(player)}
                     disabled={controlsDisabled}
                     className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 shrink-0 px-3 text-xs')}
+                    aria-label={`Add ${player.name} to queue`}
                   >
                     Add
                   </button>

@@ -29,7 +29,7 @@ export function LeagueBasicsSection({
       </h3>
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-          League Name
+          League name
           <input
             type="text"
             autoComplete="off"
@@ -39,18 +39,16 @@ export function LeagueBasicsSection({
             className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar disabled:bg-muted"
           />
         </label>
-        <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-          League Code
-          <input
-            type="text"
-            value={settings.league.code}
-            readOnly
-            className="h-10 rounded-md border border-border bg-muted px-3 font-mono text-muted-foreground"
-          />
-        </label>
+        {/* Nobody can change the code, so it reads as text people can select and copy, not a field. */}
+        <div className="flex flex-col gap-2 text-sm font-medium text-foreground">
+          <span>League code</span>
+          <code className="select-all pt-2 font-sans text-base font-semibold text-foreground">
+            {settings.league.code}
+          </code>
+        </div>
         <WholeNumberField
           id="league-max-teams"
-          label="Max Teams"
+          label="Max teams"
           min={MIN_LEAGUE_TEAMS}
           max={MAX_LEAGUE_TEAMS}
           value={settings.league.maxTeams}

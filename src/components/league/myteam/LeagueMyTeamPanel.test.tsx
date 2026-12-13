@@ -361,13 +361,13 @@ describe('LeagueMyTeamPanel', () => {
       screen.getByText('Filling MID 1: choose a bench player who can play MID.')
     ).toBeInTheDocument();
     // Defenders are not offered for a MID spot.
-    expect(screen.queryByRole('button', { name: 'Put Half Back in MID 1' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Put Wing Man in MID 1' }));
+    expect(screen.queryByRole('button', { name: 'Add Half Back to MID 1' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add Wing Man to MID 1' }));
     expect(screen.getByRole('row', { name: 'MID 1: Wing Man' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Move Dee Fender from DEF 1' }));
     expect(screen.queryByRole('button', { name: 'Swap Dee Fender with Wing Man' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Move Dee Fender to DEF 2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move here: Dee Fender to DEF 2' }));
     expect(screen.getByRole('row', { name: 'DEF 2: Dee Fender' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Move Dee Fender from DEF 2' }));
@@ -465,7 +465,9 @@ describe('LeagueMyTeamPanel', () => {
     fireEvent.click(dee);
     expect(dee).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'MID 1: empty' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Move Dee Fender to DEF 2' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Move here: Dee Fender to DEF 2' })
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'DEF 2: empty, select to move here' }));
     expect(screen.getByRole('row', { name: 'DEF 2: Dee Fender' })).toBeInTheDocument();
 
