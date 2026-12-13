@@ -20,6 +20,7 @@ export interface WaiverClaimFormProps {
   onBidChange: (value: number) => void;
   onDropChange: (value: string) => void;
   onSubmitClaim?: (player: PlayerOption) => void;
+  onAddFreeAgent?: (player: PlayerOption) => void;
 }
 
 /** What is wrong with a typed bid, or null when it can be submitted. */
@@ -45,6 +46,7 @@ export function WaiverClaimForm({
   onBidChange,
   onDropChange,
   onSubmitClaim,
+  onAddFreeAgent,
 }: WaiverClaimFormProps): React.JSX.Element {
   // The box keeps what was typed, so it can be cleared to type a new bid; only a valid bid goes up.
   const [draft, setDraft] = React.useState(String(bidAmount));
@@ -102,6 +104,17 @@ export function WaiverClaimForm({
           </select>
         </div>
       </div>
+      {player.waiverOnly === false && onAddFreeAgent ? (
+        <button
+          type="button"
+          onClick={() => onAddFreeAgent(player)}
+          disabled={submitting}
+          aria-label={`Add ${player.name} as free agent`}
+          className={buttonStyles({ variant: 'primary', size: 'sm', className: 'w-full' })}
+        >
+          {submitting ? 'Adding…' : 'Add now (Free agent)'}
+        </button>
+      ) : null}
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"

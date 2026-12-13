@@ -86,6 +86,7 @@ export default function LeagueWaiversContainer(
         activityItems={waivers.namedActivity}
         actions={{
           onSubmitClaim: waivers.handleSubmitClaim,
+          onAddFreeAgent: waivers.handleAddFreeAgent,
           onCancelClaim: waivers.handleCancelClaim,
         }}
         timeZone={props.timeZone}

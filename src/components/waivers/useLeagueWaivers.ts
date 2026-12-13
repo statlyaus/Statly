@@ -599,6 +599,62 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
     [effectiveUserId, leagueId, loadWaiverSnapshot]
   );
 
+  const handleAddFreeAgent = useCallback(
+    async ({
+      playerId,
+      playerName,
+      dropPlayerId,
+      dropPlayerName,
+    }: {
+      playerId: string;
+      playerName: string;
+      dropPlayerId?: string;
+      dropPlayerName?: string;
+    }): Promise<WaiverClaimSubmitResult> => {
+      if (!effectiveUserId) {
+        return { ok: false, error: 'Sign in to add a free agent.' };
+      }
+      try {
+        const res = await authenticatedFetch(
+          `/api/leagues/${encodeURIComponent(leagueId)}/roster/add`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              playerId,
+              ...(dropPlayerId ? { dropPlayerId } : {}),
+            }),
+          },
+          effectiveUserId
+        );
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        if (!res.ok) {
+          const message = body.error || `Could not add ${playerName} (${res.status}).`;
+          setSubmitError(message);
+          return { ok: false, error: message };
+        }
+        setSubmitError(null);
+        await loadWaiverSnapshot({
+          includePlayers: true,
+          playersSearch: appliedPlayersSearch.current,
+        });
+        return {
+          ok: true,
+          claim: {
+            id: playerId,
+            playerName,
+            dropPlayerName,
+          },
+        };
+      } catch {
+        const message = `Could not add ${playerName}. Try again.`;
+        setSubmitError(message);
+        return { ok: false, error: message };
+      }
+    },
+    [effectiveUserId, leagueId, loadWaiverSnapshot]
+  );
+
   const handleLoadMorePlayers = useCallback(async () => {
     if (!hasMorePlayers || !playersCursor || loadingMorePlayers) return;
     try {
@@ -652,6 +708,7 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
     setPlayersSearch,
     handleRetryWaiverSnapshot,
     handleSubmitClaim,
+    handleAddFreeAgent,
     handleCancelClaim,
     handleLoadMorePlayers,
     handleLoadMoreActivity,
