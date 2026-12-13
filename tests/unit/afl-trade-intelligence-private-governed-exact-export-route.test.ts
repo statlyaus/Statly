@@ -19,6 +19,21 @@ describe('GET /api/dev/afl-trade-evaluation/[tradeId]/export', () => {
     vi.clearAllMocks();
   });
 
+  it('returns 404 in production before validating query parameters', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    try {
+      const response = await GET(
+        new NextRequest('http://localhost/api/dev/afl-trade-evaluation/bad/export'),
+        { params: Promise.resolve({ tradeId: '../bad' }) }
+      );
+
+      expect(response.status).toBe(404);
+      expect(loadExactJsonExportMock).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('rejects an invalid trade id before private reads', async () => {
     const response = await GET(
       new NextRequest(
@@ -112,9 +127,7 @@ describe('GET /api/dev/afl-trade-evaluation/[tradeId]/export', () => {
     expect(response.headers.get('Content-Disposition')).toContain(
       'trade-carlton-fremantle-gold-coast'
     );
-    expect(response.headers.get('X-Statly-Generation-Id')).toBe(
-      generationId
-    );
+    expect(response.headers.get('X-Statly-Generation-Id')).toBe(generationId);
     expect(response.headers.get('X-Statly-Projection-Manifest-Id')).toBe(
       `private-evaluation-projection-manifest:${'b'.repeat(64)}`
     );
