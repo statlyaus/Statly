@@ -110,19 +110,22 @@ export function buildNoLosersRoundContext({
   const statRowByPlayerId = new Map(
     statRows.map((row) => [row.playerId, { matchUid: row.matchId, teamAbbr: row.teamAbbr }])
   );
-  const matchUidsWithStats = new Set(statRows.flatMap((row) => (row.matchId ? [row.matchId] : [])));
+  const matchKeysWithStats = new Set(
+    statRows.flatMap((row) => (row.matchId ? [aflMatchJoinKey(row.matchId) ?? row.matchId] : []))
+  );
   const games = matches.flatMap((match): NoLosersRoundGame[] => {
     const matchUid = typeof match.match_uid === 'string' ? match.match_uid : null;
     if (!matchUid) return [];
     const club = (value: unknown) => (typeof value === 'string' ? getTeamName(value) : '?');
     const status = typeof match.status === 'string' ? match.status.toLowerCase() : '';
+    const matchKey = aflMatchJoinKey(matchUid) ?? matchUid;
     return [
       {
         matchUid,
         label: `${club(match.home_team)} v ${club(match.away_team)}`,
         // Footywire posts stats only for finished games, so a stat row also proves it finished.
         finished:
-          ['final', 'completed', 'complete'].includes(status) || matchUidsWithStats.has(matchUid),
+          ['final', 'completed', 'complete'].includes(status) || matchKeysWithStats.has(matchKey),
       },
     ];
   });

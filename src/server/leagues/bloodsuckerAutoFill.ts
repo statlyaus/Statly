@@ -85,12 +85,14 @@ export async function closeBloodsuckerWindow(
     let filledPlayerIds: string[] = [];
     if (emptySpots > 0) {
       const categories = parseLeagueCategories(league.categoriesJson);
-      const candidates = await tx.player.findMany({
-        where: { active: true, id: { notIn: rostered.map((row) => row.playerId) } },
+      const rosteredIds = new Set(rostered.map((row) => row.playerId));
+      const activePlayers = await tx.player.findMany({
+        where: { active: true },
         select: { id: true, name: true, position: true, club: true },
       });
+      const candidates = activePlayers.filter((player) => !rosteredIds.has(player.id));
       const scores = calculateStatlyZScores(
-        candidates.map((player) =>
+        activePlayers.map((player) =>
           buildAvailableDraftPlayer(
             {
               id: player.id,
@@ -104,10 +106,13 @@ export async function closeBloodsuckerWindow(
         categories,
         normalizeCategoryDirections(categories, league.settings.categoryDirectionsJson)
       );
-      filledPlayerIds = rankAutoFillCandidates(
-        candidates,
-        new Map([...scores].map(([playerId, score]) => [playerId, score.score]))
-      )
+      const zScores = new Map<string, number>();
+      for (const [playerId, score] of scores) {
+        if (score.breakdown.length > 0) {
+          zScores.set(playerId, score.score);
+        }
+      }
+      filledPlayerIds = rankAutoFillCandidates(candidates, zScores)
         .slice(0, emptySpots)
         .map((player) => player.id);
       await tx.leagueRosterPlayer.createMany({

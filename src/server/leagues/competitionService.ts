@@ -8,6 +8,7 @@ import { prisma } from '@/lib/prisma';
 import { normalizeFantasyCategoryKeys } from '@/types/fantasyCategories';
 
 import { activeSeasonIdOf } from './activeSeason';
+import { lockLeagueRow } from './leagueRowLock';
 import { generateCompetitionSchedule, generateManualCompetitionSchedule } from './fixtureGenerator';
 import {
   normalizeCompetitionRules,
@@ -239,9 +240,17 @@ export async function publishCompetition({
             where: { leagueId, seasonId },
           })
         ).count,
-        matchups: (await tx.leagueMatchup.deleteMany({ where: { leagueId } })).count,
-        competitionRounds: (await tx.leagueCompetitionRound.deleteMany({ where: { leagueId } }))
-          .count,
+        matchups: (
+          await tx.leagueMatchup.deleteMany({
+            where: {
+              leagueId,
+              OR: [{ competitionRound: { seasonId } }, { competitionRoundId: null }],
+            },
+          })
+        ).count,
+        competitionRounds: (
+          await tx.leagueCompetitionRound.deleteMany({ where: { leagueId, seasonId } })
+        ).count,
       };
 
       for (const generatedRound of schedule) {
@@ -353,6 +362,7 @@ export async function saveCompetitionFixture({
   }
 
   const result = await prisma.$transaction(async (tx) => {
+    await lockLeagueRow(tx, leagueId);
     const league = await tx.league.findUnique({
       where: { id: leagueId },
       select: {
@@ -525,6 +535,7 @@ export async function deleteCompetitionFixture({
   matchupId: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const result = await prisma.$transaction(async (tx) => {
+    await lockLeagueRow(tx, leagueId);
     const league = await tx.league.findUnique({
       where: { id: leagueId },
       select: {

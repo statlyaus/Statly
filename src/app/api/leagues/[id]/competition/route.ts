@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
+import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 import { getLeagueMembership } from '@/lib/leagueMembership';
 import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
@@ -71,13 +72,13 @@ async function authorizeCompetitionRequest(request: NextRequest, leagueId: strin
     where: { id: leagueId },
     include: {
       settings: true,
-      members: { where: { userId }, take: 1 },
+      members: { where: { userId } },
     },
   });
   if (!league?.settings)
     return { error: NextResponse.json({ error: 'League not found' }, { status: 404 }) };
 
-  const member = league.members[0];
+  const member = league.members.find(isActivePrismaMembership);
   const canManage = league.ownerId === userId || member?.isCoCommissioner === true;
 
   return { userId, league, member, canManage };
@@ -116,24 +117,48 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     prisma.leagueMember.findMany({
       where: {
         leagueId: id,
+        isActive: true,
         OR: [{ userId: authorization.league.ownerId }, { isCoCommissioner: true }],
       },
-      select: { id: true, teamName: true, isCoCommissioner: true, userId: true },
+      select: {
+        id: true,
+        teamName: true,
+        isCoCommissioner: true,
+        userId: true,
+        isActive: true,
+        status: true,
+      },
       orderBy: { joinedAt: 'asc' },
     }),
     // Only active teams: the same set publishCompetition schedules and saveCompetitionFixture accepts.
     prisma.leagueMember.findMany({
       where: { leagueId: id, isActive: true },
-      select: { id: true, teamName: true, draftSlot: true },
+      select: { id: true, teamName: true, draftSlot: true, isActive: true, status: true },
       orderBy: [{ draftSlot: 'asc' }, { joinedAt: 'asc' }],
     }),
   ]);
+
+  const activeCommissioners = commissioners
+    .filter(isActivePrismaMembership)
+    .map(({ id: memberId, teamName, isCoCommissioner, userId }) => ({
+      id: memberId,
+      teamName,
+      isCoCommissioner,
+      userId,
+    }));
+  const activeTeams = teams
+    .filter(isActivePrismaMembership)
+    .map(({ id: memberId, teamName, draftSlot }) => ({
+      id: memberId,
+      teamName,
+      draftSlot,
+    }));
 
   return NextResponse.json({
     success: true,
     data: {
       canManage: authorization.canManage,
-      teamCount: teams.length,
+      teamCount: activeTeams.length,
       rosterSize: authorization.league.settings.rosterSize,
       categories,
       lineupSlots: authorization.league.settings.lineupSlotsJson,
@@ -141,8 +166,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       fixtureVersion: authorization.league.settings.competitionRulesVersion,
       publishedAt: authorization.league.settings.competitionPublishedAt?.toISOString() ?? null,
       rules,
-      commissioners,
-      teams,
+      commissioners: activeCommissioners,
+      teams: activeTeams,
       rounds: rounds.map((round) => ({
         id: round.id,
         round: round.round,
@@ -188,10 +213,13 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   const categories = parseCategories(authorization.league.categoriesJson);
   const rules = normalizeCompetitionRules(body.rules, categories[0] ?? 'goals');
 
-  await prisma.leagueSettings.update({
-    where: { id: authorization.league.settings.id },
+  const updated = await prisma.leagueSettings.updateMany({
+    where: { id: authorization.league.settings.id, competitionStatus: 'SETUP' },
     data: { competitionRulesJson: rules },
   });
+  if (updated.count === 0) {
+    return publishedRulesLockedResponse();
+  }
 
   return NextResponse.json({ success: true, data: { rules } });
 }
