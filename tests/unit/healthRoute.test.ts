@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   firestoreGet: vi.fn(),
@@ -57,10 +57,19 @@ vi.mock('../../src/lib/requestTracing', tracing);
 
 const request = () => new Request('https://statly.test/api/health') as NextRequest;
 
+const HEALTHY_MEMORY: NodeJS.MemoryUsage = {
+  rss: 120 * 1024 * 1024,
+  heapTotal: 200 * 1024 * 1024,
+  heapUsed: 50 * 1024 * 1024,
+  external: 10 * 1024 * 1024,
+  arrayBuffers: 0,
+};
+
 describe('health route', () => {
   beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();
+    vi.spyOn(process, 'memoryUsage').mockReturnValue(HEALTHY_MEMORY);
     mocks.firestoreGet.mockResolvedValue({ exists: true });
     mocks.firebaseAdminDisabled = false;
     mocks.checkRelationalDatabase.mockResolvedValue({
@@ -71,6 +80,10 @@ describe('health route', () => {
     });
     mocks.metricsHealthCheck.mockResolvedValue({ status: 'healthy' });
     mocks.collectAllMetrics.mockResolvedValue({ requests: { total: 42 } });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('returns only per-service status to anonymous callers', async () => {
@@ -120,5 +133,26 @@ describe('health route', () => {
     expect(body.data.status).toBe('healthy');
     expect(body.data.services.firestoreProjection).toBe('healthy');
     expect(mocks.firestoreGet).not.toHaveBeenCalled();
+  });
+
+  it('reports degraded when heap utilization is elevated', async () => {
+    mocks.firebaseAdminDisabled = true;
+    mocks.checkRelationalDatabase.mockResolvedValue({
+      status: 'healthy',
+      responseTime: 2,
+      lastChecked: new Date().toISOString(),
+    });
+    vi.spyOn(process, 'memoryUsage').mockReturnValue({
+      ...HEALTHY_MEMORY,
+      heapUsed: 160 * 1024 * 1024,
+    });
+
+    const { GET } = await import('../../src/app/api/health/route');
+    const response = await GET(request());
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.data.status).toBe('degraded');
+    expect(body.data.services.memory).toBe('degraded');
   });
 });

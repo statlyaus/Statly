@@ -1,8 +1,10 @@
+import Link from 'next/link';
 import type { Metadata } from 'next';
 import ForgotPasswordForm from './ForgotPasswordForm';
 import Button from '@/components/ui/Button';
 import LegalLinks from '@/components/LegalLinks';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
+import { focusOutline } from '@/components/ui/controlStyles';
 import { toSafeRedirect, withSafeNext } from '@/lib/safeRedirect';
 
 export const revalidate = 0;
@@ -27,7 +29,9 @@ export default async function ForgotPasswordPage({
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center">
           <p className="mb-6 pr-[0.9em] text-[clamp(3.2rem,9vw,5rem)] leading-none">
-            <StatlyWordmark size="lockup" className="text-foreground" />
+            <Link href="/" aria-label="Statly home" className={`inline-block ${focusOutline}`}>
+              <StatlyWordmark size="lockup" className="text-foreground" />
+            </Link>
           </p>
           <h1 className="text-2xl font-semibold text-foreground">Reset password</h1>
         </div>
