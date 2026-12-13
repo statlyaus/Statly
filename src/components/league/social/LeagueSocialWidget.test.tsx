@@ -113,7 +113,7 @@ describe('LeagueSocialWidget', () => {
     );
 
     await user.click(launcher);
-    const panel = screen.getByLabelText('League chat panel');
+    const panel = screen.getByLabelText('League chat');
     const shellControl = screen.getByTestId('social-shell-control');
     expect(await screen.findByText('League chat')).toBeInTheDocument();
     expect(screen.getByText('Premier League')).toBeInTheDocument();

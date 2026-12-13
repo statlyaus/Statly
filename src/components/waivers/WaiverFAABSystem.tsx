@@ -72,6 +72,7 @@ export default function WaiverFAABSystem({
     bidBlockedReason,
     handleSelectPlayer,
     handleSubmitClaim,
+    handleCancelClaim,
   } = useWaiverClaimForm({
     userClaims,
     availablePlayers,
@@ -79,6 +80,7 @@ export default function WaiverFAABSystem({
     selectedCategories,
     minimumBid,
     onSubmitClaim,
+    onCancelClaim,
     currentBalance,
     totalBudget,
     balanceStatus,
@@ -157,7 +159,11 @@ export default function WaiverFAABSystem({
       </section>
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <MyClaimsPanel claims={userClaims} timeZone={timeZone} onCancelClaim={onCancelClaim} />
+        <MyClaimsPanel
+          claims={userClaims}
+          timeZone={timeZone}
+          onCancelClaim={onCancelClaim ? (claimId) => void handleCancelClaim(claimId) : undefined}
+        />
         <ActivityPanel activityItems={activityItems} timeZone={timeZone} />
       </div>
       {confirmDialog}

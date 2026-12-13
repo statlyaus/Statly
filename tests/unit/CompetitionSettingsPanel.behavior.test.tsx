@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -136,6 +136,8 @@ describe('CompetitionSettingsPanel fixture generation', () => {
     render(<Harness leagueId="league-1" />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Publish competition' }));
+    const publishDialog = await screen.findByRole('alertdialog');
+    fireEvent.click(within(publishDialog).getByRole('button', { name: 'Publish competition' }));
 
     expect(
       await screen.findByText('Competition published as fixture version 1.')
@@ -162,6 +164,8 @@ describe('CompetitionSettingsPanel fixture generation', () => {
     render(<Harness leagueId="league-1" />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Publish competition' }));
+    const publishDialog = await screen.findByRole('alertdialog');
+    fireEvent.click(within(publishDialog).getByRole('button', { name: 'Publish competition' }));
 
     expect(
       await screen.findByText('Need an even team count. Set the finals size.')

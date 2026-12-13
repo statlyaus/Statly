@@ -64,6 +64,15 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
   // The trap moves focus into the mobile pick feed and returns it to the trigger on close.
   const pickFeedDialogRef = useFocusTrap<HTMLDivElement>(isPickFeedOpen);
 
+  useEffect(() => {
+    if (!isPickFeedOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [isPickFeedOpen]);
+
   // Participants/picks/players are guaranteed arrays by DraftContext
   const participants = draft.participants as DraftParticipant[];
   const picks = draft.picks as DraftPick[];

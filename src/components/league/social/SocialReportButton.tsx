@@ -3,7 +3,9 @@
 import { Flag } from 'lucide-react';
 import { useState } from 'react';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import Modal from '@/components/ui/Modal';
+import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import type { SocialReportReason } from '@/types/social';
 
 export default function SocialReportButton({
@@ -46,7 +48,8 @@ export default function SocialReportButton({
     <span className="relative inline-flex">
       <button
         type="button"
-        onClick={() => setOpen((visible) => !visible)}
+        onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
         aria-expanded={open}
         className="inline-flex min-h-8 items-center gap-1 rounded-cut px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
@@ -54,57 +57,68 @@ export default function SocialReportButton({
         Report
       </button>
       {open ? (
-        <span className="absolute right-0 top-full z-20 mt-1 block w-72 rounded-cut-float border-[2.5px] border-foreground bg-card p-3 text-foreground shadow-hard">
-          <span className="block text-sm font-semibold">Report {label}</span>
-          <label className="mt-2 block text-xs font-medium">
-            Reason
-            <select
-              value={reason}
-              onChange={(event) => setReason(event.target.value as SocialReportReason)}
-              className="mt-1 block h-10 w-full rounded-cut border border-border bg-card px-2 text-sm text-foreground focus-visible:border-brand-bar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <option value="harassment">Harassment</option>
-              <option value="hate">Hateful content</option>
-              <option value="spam">Spam</option>
-              <option value="threats">Threats</option>
-              <option value="unsafe-link">Unsafe link</option>
-              <option value="other">Other</option>
-            </select>
-          </label>
-          {error ? (
-            <span role="alert" className="mt-2 block text-xs font-medium text-destructive-text">
-              {error}
-            </span>
-          ) : null}
-          <label className="mt-2 block text-xs font-medium">
-            Details (optional)
-            <textarea
-              value={details}
-              onChange={(event) => setDetails(event.target.value)}
-              maxLength={2000}
-              rows={3}
-              className="mt-1 block w-full resize-y rounded-cut border border-border bg-card px-2 py-1.5 text-sm text-foreground focus-visible:border-brand-bar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </label>
-          <span className="mt-3 flex gap-2">
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => void submit()}
-              className={buttonStyles({ variant: 'primary', size: 'sm' })}
-            >
-              {submitting ? 'Submitting…' : 'Submit report'}
-            </button>
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => setOpen(false)}
-              className={buttonStyles({ size: 'sm' })}
-            >
-              Cancel
-            </button>
-          </span>
-        </span>
+        <Modal
+          isOpen
+          onClose={() => {
+            if (!submitting) setOpen(false);
+          }}
+          title={`Report ${label}`}
+          size="sm"
+          persistent={submitting}
+          footer={
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void submit()}
+                className={buttonStyles({ variant: 'primary' })}
+              >
+                {submitting ? 'Submitting…' : 'Submit report'}
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setOpen(false)}
+                className={buttonStyles()}
+              >
+                Cancel
+              </button>
+            </div>
+          }
+        >
+          <div className="space-y-4 py-4">
+            <label className="block text-sm font-medium text-foreground">
+              Reason
+              <select
+                value={reason}
+                onChange={(event) => setReason(event.target.value as SocialReportReason)}
+                className={cn(fieldStyles(), 'mt-1.5')}
+              >
+                <option value="harassment">Harassment</option>
+                <option value="hate">Hateful content</option>
+                <option value="spam">Spam</option>
+                <option value="threats">Threats</option>
+                <option value="unsafe-link">Unsafe link</option>
+                <option value="other">Other</option>
+              </select>
+            </label>
+            {error ? (
+              <p role="alert" className="text-sm font-medium text-destructive-text">
+                {error}
+              </p>
+            ) : null}
+            <label className="block text-sm font-medium text-foreground">
+              Details (optional)
+              <textarea
+                value={details}
+                onChange={(event) => setDetails(event.target.value)}
+                maxLength={2000}
+                rows={3}
+                className={cn(fieldStyles({ size: 'area' }), 'mt-1.5 resize-y')}
+              />
+            </label>
+          </div>
+        </Modal>
       ) : null}
     </span>
   );
