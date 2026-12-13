@@ -30,7 +30,13 @@ import DraftQueue from './DraftQueue';
 import DraftStatusBanner from './DraftStatusBanner';
 import PlayerGrid from './PlayerGrid';
 import { sortDraftPlayers, type PlayerSortKey } from './sortDraftPlayers';
-import { Spinner } from '@/components/ui/Spinner';
+import {
+  DraftQueueFeedbackBanner,
+  DraftRoomErrorScreen,
+  DraftRoomLoadingScreen,
+  DraftRoomNotFoundScreen,
+  DraftStartFeedbackBanner,
+} from './DraftRoomBanners';
 
 import { PickStatusBanner } from './PickStatusBanner';
 import { useDraftBoardStaleness } from './useDraftBoardStaleness';
@@ -181,69 +187,22 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
     return () => setLeagueContext(null);
   }, [draft.draft?.leagueId, draft.draft?.name, setLeagueContext]);
 
-  // Loading
   if (draft.isLoading) {
-    return (
-      <div className="flex min-h-[calc(100vh-var(--draft-room-bar))] items-center justify-center bg-background">
-        <div className="text-center">
-          <Spinner size="lg" label="Loading the draft room" className="mb-6" />
-          <h2 className="mb-2 text-2xl font-semibold text-foreground">Loading Draft Room</h2>
-          <p className="text-muted-foreground">Preparing your draft experience...</p>
-        </div>
-      </div>
-    );
+    return <DraftRoomLoadingScreen />;
   }
 
-  // Error
   if (draft.error) {
     return (
-      <div className="flex min-h-[calc(100vh-var(--draft-room-bar))] items-center justify-center bg-background p-4">
-        <div className="w-full max-w-md text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center bg-destructive/10">
-            <svg
-              className="h-8 w-8 text-destructive-text"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.5 0L4.268 19c-.77.833.192 2.5 1.732 2.5z"
-              />
-            </svg>
-          </div>
-          <h2 className="mb-4 text-2xl font-bold text-foreground">Draft Error</h2>
-          <p className="mb-6 text-muted-foreground">{draft.error}</p>
-          <button
-            type="button"
-            onClick={() => draft.forceRefresh()}
-            className={buttonStyles({ variant: 'primary', className: 'mr-2' })}
-          >
-            Retry
-          </button>
-          <button type="button" onClick={() => window.location.reload()} className={buttonStyles()}>
-            Refresh Page
-          </button>
-        </div>
-      </div>
+      <DraftRoomErrorScreen
+        error={draft.error}
+        onRetry={() => draft.forceRefresh()}
+        onReload={() => window.location.reload()}
+      />
     );
   }
 
-  // No draft
   if (!draft.draft) {
-    return (
-      <div className="flex min-h-[calc(100vh-var(--draft-room-bar))] items-center justify-center bg-background">
-        <div className="text-center">
-          <h2 className="mb-4 text-2xl font-bold text-foreground">Draft Not Found</h2>
-          <p className="text-muted-foreground">
-            The draft you&apos;re looking for doesn&apos;t exist.
-          </p>
-        </div>
-      </div>
-    );
+    return <DraftRoomNotFoundScreen />;
   }
 
   const activeDraft = draft.draft;
@@ -347,35 +306,12 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
 
           {/* A realtime update can start the draft after a failed attempt; the failure is then stale. */}
           {draft.startFeedback && activeDraft.status !== 'LIVE' && !isCompletedDraft ? (
-            <div
-              role="alert"
-              aria-label="Draft start status"
-              className="flex flex-col gap-3 border border-destructive-text bg-destructive-soft px-4 py-3 text-sm text-foreground sm:flex-row sm:items-center sm:justify-between"
-            >
-              <p>
-                <span className="font-semibold">The draft did not start.</span>{' '}
-                {draft.startFeedback.message}
-              </p>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => void draft.startDraft()}
-                  disabled={draft.isSaving}
-                  aria-label="Try starting again"
-                  className={buttonStyles({ className: 'shrink-0' })}
-                >
-                  Try again
-                </button>
-                <button
-                  type="button"
-                  onClick={draft.dismissStartFeedback}
-                  aria-label="Dismiss draft start message"
-                  className={buttonStyles({ className: 'shrink-0' })}
-                >
-                  Dismiss
-                </button>
-              </div>
-            </div>
+            <DraftStartFeedbackBanner
+              message={draft.startFeedback.message}
+              isSaving={draft.isSaving}
+              onRetry={() => void draft.startDraft()}
+              onDismiss={draft.dismissStartFeedback}
+            />
           ) : null}
 
           {/* Draft Status Banner */}
@@ -541,60 +477,14 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
               />
             ) : null}
 
-            {!isCompletedDraft && queueMutationFeedback ? (
-              <div
-                className={`mt-4 flex flex-col gap-3 border px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between ${
-                  queueMutationFeedback.kind === 'error'
-                    ? 'border-destructive/40 bg-destructive/10 text-foreground'
-                    : 'border-border bg-card text-foreground'
-                }`}
-              >
-                <p
-                  role={
-                    queueMutationFeedback.kind === 'error' && !isQueueMutationPending
-                      ? 'alert'
-                      : 'status'
-                  }
-                  aria-live={
-                    queueMutationFeedback.kind === 'success' || isQueueMutationPending
-                      ? 'polite'
-                      : undefined
-                  }
-                  aria-atomic="true"
-                >
-                  {queueMutationFeedback.kind === 'error' && isQueueMutationPending
-                    ? 'Retrying queue update…'
-                    : queueMutationFeedback.message}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (isQueueMutationPending) return;
-                    if (queueMutationFeedback.kind === 'error') {
-                      void handleRetryQueueUpdate();
-                    } else {
-                      dismissQueueFeedback();
-                    }
-                  }}
-                  aria-disabled={isQueueMutationPending}
-                  className={buttonStyles({ className: 'shrink-0' })}
-                >
-                  {queueMutationFeedback.kind === 'error' ? 'Retry queue update' : 'Dismiss'}
-                </button>
-              </div>
-            ) : !isCompletedDraft && isQueueMutationPending ? (
-              <div
-                role="status"
-                aria-live="polite"
-                aria-atomic="true"
-                className="mt-4 border border-border bg-card px-4 py-3 text-sm font-medium text-foreground"
-              >
-                Saving queue…
-              </div>
-            ) : !isCompletedDraft && queueAnnouncement ? (
-              <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-                {queueAnnouncement}
-              </p>
+            {!isCompletedDraft ? (
+              <DraftQueueFeedbackBanner
+                feedback={queueMutationFeedback}
+                isPending={isQueueMutationPending}
+                announcement={queueAnnouncement}
+                onRetry={() => void handleRetryQueueUpdate()}
+                onDismiss={dismissQueueFeedback}
+              />
             ) : null}
           </div>
 
