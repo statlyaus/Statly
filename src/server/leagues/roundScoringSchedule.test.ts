@@ -19,6 +19,7 @@ vi.mock('@/server/leagues/matchupReadModel', () => ({
 
 const { scoreStartedLeagueRounds, STALLED_ROUND_GRACE_HOURS } =
   await import('./roundScoringSchedule');
+const { getCurrentRoundEtlDataCache } = await import('./roundEtlDataCache');
 
 const HOUR = 60 * 60 * 1000;
 const ROUND_START = new Date('2026-04-02T08:30:00Z');
@@ -253,5 +254,21 @@ describe('scoreStartedLeagueRounds stalled rounds', () => {
 
     expect(run.stalledRounds).toEqual([]);
     expect(loggerErrorMock).not.toHaveBeenCalled();
+  });
+
+  it('shares a single scoped roundDataCache across leagues in one scoring sweep', async () => {
+    findManyMock.mockResolvedValue([startedRound('league-a', 3), startedRound('league-b', 3)]);
+    const seenCaches: unknown[] = [];
+    const recalculate = vi.fn(async () => {
+      seenCaches.push(getCurrentRoundEtlDataCache());
+      return scored(3, 'FINAL', [{ matchId: 'm1', startsAt: ROUND_START, status: 'final' }]);
+    });
+
+    await scoreStartedLeagueRounds(new Date(ROUND_START.getTime() + HOUR), recalculate as never);
+
+    expect(recalculate).toHaveBeenCalledTimes(2);
+    expect(seenCaches[0]).toBeInstanceOf(Map);
+    expect(seenCaches[1]).toBe(seenCaches[0]);
+    expect(getCurrentRoundEtlDataCache()).toBeUndefined();
   });
 });

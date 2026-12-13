@@ -1,35 +1,39 @@
 'use client';
 
-import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useCallback, useRef } from 'react';
+import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import Badge from '@/components/ui/Badge';
-import { chipStyles } from '@/components/ui/controlStyles';
+import {
+  badgeStyles,
+  chipStyles,
+  focusOutline,
+  tableStyles,
+  textLinkStyles,
+} from '@/components/ui/controlStyles';
 import { useLiveData } from '@/hooks/useLiveData';
 import { formatInTimezone, getBrowserTimeZone } from '@/lib/timezone';
 import type { LegacyPlayerStat } from '@/lib/etlIntegration';
+import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
 
 // Types
-interface LivePlayer {
+interface RealTimeMatchCenterProps {
+  favoriteTeams?: string[];
+}
+
+/** One live player row: the nine league categories (null when the provider did not report one). */
+interface LivePlayerRow {
   id: string;
   name: string;
   team: string;
   position: string;
-  /** The nine league categories; null when the provider did not report the stat. */
   categories: LegacyPlayerStat['categories'];
   hitouts: number | null;
-  isPlaying: boolean;
-  injuryStatus?: 'injured' | 'substituted';
-}
-
-interface RealTimeMatchCenterProps {
-  favoriteTeams?: string[];
-  onPlayerSelect?: (player: LivePlayer) => void;
 }
 
 export default function RealTimeMatchCenter({
   favoriteTeams: _favoriteTeams = [],
-  onPlayerSelect,
 }: RealTimeMatchCenterProps) {
   const [activeTab, setActiveTab] = useState<'matches' | 'live-players'>('matches');
 
@@ -41,12 +45,6 @@ export default function RealTimeMatchCenter({
 
   // Determine and memoize the user's timezone for consistent date formatting
   const timeZone = useMemo(() => getBrowserTimeZone(), []);
-
-  // Stable ref to latest onPlayerSelect to avoid extra deps in callbacks
-  const onSelectRef = useRef(onPlayerSelect);
-  useEffect(() => {
-    onSelectRef.current = onPlayerSelect;
-  }, [onPlayerSelect]);
 
   // Tabs model and keyboard navigation
   const tabs = useMemo(
@@ -94,63 +92,6 @@ export default function RealTimeMatchCenter({
     [tabs, tabsLength, setActiveTab]
   );
 
-  // Card component with memoized click handler
-  const LivePlayerCard = ({ p }: { p: (typeof playerStats)[number] }) => {
-    const handleClick = useCallback(() => {
-      onSelectRef.current?.({
-        id: p.id,
-        name: p.name,
-        team: p.team,
-        position: p.position,
-        categories: p.categories,
-        hitouts: p.hitouts,
-        isPlaying: true,
-      });
-    }, [p]);
-
-    return (
-      <motion.div
-        key={p.id}
-        layout
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="bg-card rounded-lg border border-border p-4 hover:shadow-md transition-shadow cursor-pointer"
-        onClick={handleClick}
-      >
-        <div className="flex items-center justify-between mb-3">
-          <div>
-            <div className="font-semibold text-foreground">{p.name}</div>
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <span>{p.team}</span>
-              {p.position && (
-                <Badge variant="outline" size="sm">
-                  {p.position}
-                </Badge>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-5 gap-2 text-sm">
-          {REAL_DATA_NINE_CATEGORY_PRESET.map((key) => (
-            <div key={key} className="text-center">
-              <div className="font-medium text-foreground">{p.categories[key] ?? '-'}</div>
-              <div className="text-muted-foreground" title={FANTASY_CATEGORIES[key].label}>
-                {FANTASY_CATEGORIES[key].shortLabel}
-              </div>
-            </div>
-          ))}
-          <div className="text-center">
-            <div className="font-medium text-foreground">{p.hitouts ?? '-'}</div>
-            <div className="text-muted-foreground" title="Hit-outs">
-              HO
-            </div>
-          </div>
-        </div>
-      </motion.div>
-    );
-  };
-
   const matchesSection = (
     <motion.div
       key="matches"
@@ -164,7 +105,7 @@ export default function RealTimeMatchCenter({
     >
       {liveMatches.length > 0 ? (
         <div>
-          <h2 className="text-xl font-semibold text-foreground mb-4">Live Now</h2>
+          <h2 className="text-xl font-semibold text-foreground mb-4">Live now</h2>
           <div className="grid gap-4 md:grid-cols-2">
             {liveMatches.map((m) => (
               <motion.div
@@ -174,9 +115,7 @@ export default function RealTimeMatchCenter({
               >
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2">
-                    <Badge variant="success" className="animate-pulse">
-                      LIVE
-                    </Badge>
+                    <span className={badgeStyles({ tone: 'live' })}>Live</span>
                     <span className="text-sm text-muted-foreground">
                       {formatInTimezone(new Date(m.start_time_utc), timeZone)}
                     </span>
@@ -218,11 +157,7 @@ export default function RealTimeMatchCenter({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -20 }}
     >
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {playerStats.slice(0, 12).map((p) => (
-          <LivePlayerCard key={p.id} p={p} />
-        ))}
-      </div>
+      <LivePlayersTable players={playerStats.slice(0, 12)} />
     </motion.div>
   );
 
@@ -260,8 +195,10 @@ export default function RealTimeMatchCenter({
         </div>
       </div>
 
+      {/* 8px of padding and gap hold a chip's 7px focus ring inside the scroll strip and off its
+          neighbour (Apple, Lockups: room to grow). */}
       <div
-        className="flex max-w-full space-x-1 overflow-x-auto overscroll-x-contain rounded-lg bg-muted p-1 mb-6"
+        className="flex max-w-full gap-2 overflow-x-auto overscroll-x-contain rounded-lg bg-muted p-2 mb-6"
         role="tablist"
         aria-label="Live sections"
       >
@@ -298,6 +235,76 @@ export default function RealTimeMatchCenter({
         {activeTab === 'matches' && matchesSection}
         {activeTab === 'live-players' && topPerformersSection}
       </AnimatePresence>
+    </div>
+  );
+}
+
+/**
+ * Twelve players by ten stats read best as one table (Apple HIG, Lists and tables): one heading per
+ * stat instead of a label under every number, and the player name pinned on sideways scroll.
+ */
+function LivePlayersTable({ players }: { players: readonly LivePlayerRow[] }) {
+  return (
+    <div
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Scrollable table needs a keyboard-scroll target.
+      tabIndex={0}
+      role="region"
+      aria-label="Live player stats"
+      className={cn(tableStyles.frame, focusOutline)}
+    >
+      <table className={tableStyles.table}>
+        <caption className="sr-only">Live player stats in the nine league categories</caption>
+        <thead>
+          <tr className={tableStyles.headRow}>
+            <th scope="col" className={cn(tableStyles.th, 'sticky left-0 z-10 bg-muted')}>
+              Player
+            </th>
+            {REAL_DATA_NINE_CATEGORY_PRESET.map((key) => (
+              <th key={key} scope="col" className={cn(tableStyles.th, tableStyles.number, 'px-3')}>
+                <abbr title={FANTASY_CATEGORIES[key].label} className="no-underline">
+                  {FANTASY_CATEGORIES[key].shortLabel}
+                </abbr>
+              </th>
+            ))}
+            <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'px-3')}>
+              <abbr title="Hit-outs" className="no-underline">
+                HO
+              </abbr>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {players.map((p) => (
+            <tr key={p.id} className={tableStyles.row}>
+              <th
+                scope="row"
+                className={cn(
+                  tableStyles.td,
+                  'sticky left-0 z-[1] bg-card text-left font-normal shadow-[1px_0_0_0_var(--border)]'
+                )}
+              >
+                <Link href={`/players/${encodeURIComponent(p.id)}`} className={textLinkStyles}>
+                  {p.name}
+                </Link>
+                <span className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
+                  <span>{p.team}</span>
+                  {p.position ? (
+                    <Badge variant="outline" size="sm">
+                      {p.position}
+                    </Badge>
+                  ) : null}
+                </span>
+              </th>
+              {REAL_DATA_NINE_CATEGORY_PRESET.map((key) => (
+                <td key={key} className={cn(tableStyles.td, tableStyles.number, 'px-3')}>
+                  {p.categories[key] ?? '-'}
+                </td>
+              ))}
+              <td className={cn(tableStyles.td, tableStyles.number, 'px-3')}>{p.hitouts ?? '-'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

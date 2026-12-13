@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useId, useState } from 'react';
 import { ListPlus, Pencil, Trash2, X } from 'lucide-react';
 import type { DraftPlayer } from '@/types/draft';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -22,6 +22,8 @@ export default function DraftQueue({
   isLoading,
 }: DraftQueueProps) {
   const [isEditing, setIsEditing] = useState(false);
+  const queueTitleId = useId();
+  const addTitleId = useId();
   const { confirm: confirmInPage, dialog: confirmDialog } = useConfirmDialog();
   // The queue being saved stays on screen until the save settles, so a moved player stays where it
   // was put. A failed save falls back to the room's queue, which owns the error and the retry.
@@ -90,16 +92,14 @@ export default function DraftQueue({
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
+    <div className="flex min-h-0 flex-1 flex-col">
       {confirmDialog}
-      <section
-        className="rounded-md border border-border bg-background p-3"
-        aria-label="Draft queue"
-        aria-busy={controlsDisabled}
-      >
+      <section className="p-3" aria-labelledby={queueTitleId} aria-busy={controlsDisabled}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-foreground">Draft Queue</h2>
+            <h2 id={queueTitleId} className="text-sm font-semibold text-foreground">
+              Draft queue
+            </h2>
             <p className="mt-1 text-xs text-muted-foreground">
               {controlsDisabled
                 ? 'Saving queue…'
@@ -109,7 +109,7 @@ export default function DraftQueue({
             </p>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => setIsEditing(!isEditing)}
@@ -118,7 +118,11 @@ export default function DraftQueue({
               aria-label={isEditing ? 'Finish editing draft queue' : 'Edit draft queue'}
               title={isEditing ? 'Done' : 'Edit'}
             >
-              {isEditing ? <X className="size-5" /> : <Pencil className="size-5" />}
+              {isEditing ? (
+                <X aria-hidden="true" className="size-5" />
+              ) : (
+                <Pencil aria-hidden="true" className="size-5" />
+              )}
             </button>
             <button
               type="button"
@@ -128,13 +132,13 @@ export default function DraftQueue({
               aria-label="Clear draft queue"
               title="Clear"
             >
-              <Trash2 className="size-5" />
+              <Trash2 aria-hidden="true" className="size-5" />
             </button>
           </div>
         </div>
 
         {queueEntries.length === 0 ? (
-          <div className="mt-3 rounded-md border border-dashed border-border bg-muted/30 px-3 py-5 text-center">
+          <div className="mt-3 px-3 py-5 text-center">
             <ListPlus className="mx-auto h-6 w-6 text-muted-foreground" aria-hidden="true" />
             <p className="mt-2 text-sm font-medium text-foreground">Your queue is empty</p>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -159,7 +163,7 @@ export default function DraftQueue({
                   </span>
 
                   <div className="min-w-0 flex-1">
-                    <h3 className="truncate text-sm font-semibold text-foreground">
+                    <h3 className="break-words text-sm font-semibold text-foreground">
                       {player?.name ?? 'Queued player'}
                     </h3>
                     <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
@@ -181,7 +185,7 @@ export default function DraftQueue({
                 </div>
 
                 {isEditing && (
-                  <div className="mt-2 flex justify-end gap-1">
+                  <div className="mt-2 flex justify-end gap-2">
                     <MoveButtons
                       name={player?.name ?? 'queued player'}
                       index={index}
@@ -197,7 +201,7 @@ export default function DraftQueue({
                       className={cn(buttonStyles(), 'size-11 shrink-0 px-0')}
                       aria-label={`Remove ${player?.name ?? 'queued player'} from queue`}
                     >
-                      <X className="size-5" />
+                      <X aria-hidden="true" className="size-5" />
                     </button>
                   </div>
                 )}
@@ -208,19 +212,21 @@ export default function DraftQueue({
       </section>
 
       <section
-        className="flex min-h-0 flex-1 flex-col rounded-md border border-border bg-background p-3"
-        aria-label="Available players for queue"
+        className="flex min-h-0 flex-1 flex-col border-t border-border p-3"
+        aria-labelledby={addTitleId}
         aria-busy={controlsDisabled}
       >
         <div className="min-w-0">
-          <h2 className="text-sm font-semibold text-foreground">Add to Queue</h2>
+          <h2 id={addTitleId} className="text-sm font-semibold text-foreground">
+            Add to queue
+          </h2>
           <p className="mt-1 text-xs text-muted-foreground">
             {availableForQueue.length} available players
           </p>
         </div>
 
         {availableForQueue.length === 0 ? (
-          <p className="mt-3 rounded-md border border-dashed border-border bg-muted/30 px-3 py-4 text-center text-sm text-muted-foreground">
+          <p className="mt-3 px-3 py-4 text-center text-sm text-muted-foreground">
             No available players to add.
           </p>
         ) : (
@@ -232,7 +238,7 @@ export default function DraftQueue({
               >
                 <div className="flex items-center gap-2">
                   <div className="min-w-0 flex-1">
-                    <h3 className="truncate text-sm font-semibold text-foreground">
+                    <h3 className="break-words text-sm font-semibold text-foreground">
                       {player.name}
                     </h3>
                     <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
@@ -249,6 +255,7 @@ export default function DraftQueue({
                     onClick={() => handleAddToQueue(player)}
                     disabled={controlsDisabled}
                     className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 shrink-0 px-3 text-xs')}
+                    aria-label={`Add ${player.name} to queue`}
                   >
                     Add
                   </button>

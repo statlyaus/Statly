@@ -12,6 +12,7 @@ import type {
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 
 import type { TradeComposerSubmission } from './TradeComposer';
+import { clearTradeComposerDraft } from './tradeComposerState';
 import { useTradeCentreLiveRefresh } from './useTradeCentreLiveRefresh';
 import { getTradeAcceptanceSummary } from './tradeRulePresentation';
 import { createIdempotencyKey, describeTradeOutcome } from './tradeCentreCommands';
@@ -158,6 +159,7 @@ export function useTradeCentre({
       );
       if (saved) {
         commandKeysRef.current.delete(commandSignature);
+        clearTradeComposerDraft(leagueId);
         showOffers();
       }
       return saved;
@@ -184,6 +186,32 @@ export function useTradeCentre({
               confirmLabel: 'Approve trade',
             }
       );
+      if (!confirmed) return;
+    }
+
+    if (action === 'decline' || action === 'withdraw' || action === 'veto') {
+      const copy =
+        action === 'decline'
+          ? {
+              title: 'Decline this trade?',
+              description: 'This closes the trade offer and cannot be undone.',
+              confirmLabel: 'Decline trade',
+            }
+          : action === 'withdraw'
+            ? {
+                title: 'Withdraw this trade?',
+                description: 'This closes the trade offer and cannot be undone.',
+                confirmLabel: 'Withdraw trade',
+              }
+            : {
+                title: 'Veto this trade?',
+                description: 'This closes the trade offer and cannot be undone.',
+                confirmLabel: 'Veto trade',
+              };
+      const confirmed = await confirm({
+        ...copy,
+        tone: 'danger',
+      });
       if (!confirmed) return;
     }
 
@@ -253,6 +281,7 @@ export function useTradeCentre({
   }
 
   function showOffers(): void {
+    clearTradeComposerDraft(leagueId);
     setComposerError(null);
     setCounterTrade(null);
     setWorkspaceMode('offers');

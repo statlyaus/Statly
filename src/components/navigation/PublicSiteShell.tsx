@@ -20,8 +20,8 @@ const footerGroups = [
   {
     label: 'Legal',
     links: [
-      { href: '/privacy', label: 'Privacy Policy' },
-      { href: '/terms', label: 'Terms of Service' },
+      { href: '/privacy', label: 'Privacy policy' },
+      { href: '/terms', label: 'Terms of service' },
       { href: '/data-deletion', label: 'Data deletion' },
     ],
   },
@@ -52,7 +52,10 @@ export function PublicSiteShell({
       </a>
       <div className="flex min-h-dvh flex-col">
         {/* The cobalt bar with the Sherrin wordmark, the same as the app's (owner, 2026-11-21). */}
-        <header className="ground-cobalt sticky top-0 z-40">
+        <header
+          data-sticky-header="public"
+          className="ground-cobalt sticky top-0 z-40 print:hidden"
+        >
           <nav
             aria-label="Primary"
             className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-7 px-4 pt-2 sm:h-16 sm:flex-nowrap sm:px-6 sm:pt-0 lg:px-10"
@@ -72,7 +75,7 @@ export function PublicSiteShell({
         <main id="main-content" tabIndex={-1} className="w-full min-w-0 flex-1 outline-none">
           {children}
         </main>
-        <footer className="ground-cobalt pb-[env(safe-area-inset-bottom)]">
+        <footer className="ground-cobalt pb-[env(safe-area-inset-bottom)] print:hidden">
           <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 text-sm sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-12 sm:px-6 lg:px-10">
             <div className="flex flex-col gap-3">
               <p>
@@ -82,7 +85,7 @@ export function PublicSiteShell({
             </div>
             {footerGroups.map((group) => (
               <nav key={group.label} aria-label={group.label}>
-                <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                <h2 className="text-xs font-semibold text-muted-foreground">
                   {group.label}
                 </h2>
                 <ul className="mt-2 flex flex-col">

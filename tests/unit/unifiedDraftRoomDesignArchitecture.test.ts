@@ -22,7 +22,7 @@ describe('unified draft room design architecture', () => {
       /className="ground-white absolute right-0 top-0 h-full w-80 overflow-y-auto/
     );
     expect(roomSource).toContain('text-muted-foreground');
-    expect(roomSource).toContain('focus-visible:ring-ring');
+    expect(roomSource).toContain('focusOutline');
     expect(roomSource).not.toContain('bg-primary text-primary-foreground');
     expect(roomSource).not.toContain('bg-foreground/50');
     expect(roomSource).not.toContain('bg-card p-4 text-card-foreground');
@@ -47,7 +47,7 @@ describe('unified draft room design architecture', () => {
     expect(roomSource).toContain('<DraftWatchlist');
     expect(roomSource).toContain('<PickFeed');
     expect(roomSource).toContain('aria-label="Draft board"');
-    expect(roomSource).toContain('aria-label="Open Pick Feed"');
+    expect(roomSource).toContain('aria-label="Open pick feed"');
     expect(roomSource).not.toContain('import DraftAnalytics');
     expect(roomSource).not.toContain('<DraftAnalytics');
     expect(roomSource).not.toContain('aria-label="Draft analytics"');

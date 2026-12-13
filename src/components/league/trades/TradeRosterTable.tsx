@@ -2,12 +2,12 @@
 
 /* eslint-disable jsx-a11y/no-noninteractive-tabindex -- Wide data tables need a named keyboard-scroll target. */
 
-import Image from 'next/image';
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Search } from 'lucide-react';
 
-import { tableStyles } from '@/components/ui/controlStyles';
-import { getTeamAbbreviation, getTeamLogo, getTeamName } from '@/lib/teamLogos';
+import { ClubSquare } from '@/components/ui/ClubSquare';
+import { focusOutline, focusOutlineInset, tableStyles } from '@/components/ui/controlStyles';
+import { SearchClearButton } from '@/components/ui/SearchClearButton';
 import type { TradeTeamDto } from '@/server/leagues/trades/tradeContracts';
 import { FANTASY_CATEGORIES, formatStatValue } from '@/types/fantasyCategories';
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
@@ -38,6 +38,7 @@ export function TradeRosterTable({
   toolbarEnd,
 }: TradeRosterTableProps): React.JSX.Element {
   const id = useId();
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [position, setPosition] = useState<PositionFilter>('ALL');
   const [sortKey, setSortKey] = useState<SortKey>('player');
@@ -77,7 +78,11 @@ export function TradeRosterTable({
       return;
     }
     setSortKey(nextKey);
-    setSortDirection(nextKey === 'player' ? 'ascending' : 'descending');
+    // A new column starts best-first: names A to Z, and "lower is better" categories lowest first.
+    const column = playerStats.columns.find((candidate) => candidate.key === nextKey);
+    setSortDirection(
+      nextKey === 'player' || column?.direction === 'LOW_WINS' ? 'ascending' : 'descending'
+    );
   }
 
   return (
@@ -95,20 +100,29 @@ export function TradeRosterTable({
             className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
           />
           <input
+            ref={searchInputRef}
             id={`${id}-search`}
             type="search"
             enterKeyHint="search"
             value={query}
             disabled={disabled}
             onChange={(event) => setQuery(event.target.value)}
-            className="h-11 w-full rounded-cut border sm:h-9 border-input bg-card pl-9 pr-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-60"
+            className={`h-11 w-full rounded-cut border border-input bg-card pl-9 ${query ? 'pr-11' : 'pr-3'} text-sm text-foreground placeholder:text-muted-foreground disabled:opacity-60 [&::-webkit-search-cancel-button]:appearance-none ${focusOutline}`}
             placeholder="Search players"
           />
+          {query && !disabled ? (
+            <SearchClearButton
+              onClear={() => {
+                setQuery('');
+                searchInputRef.current?.focus();
+              }}
+            />
+          ) : null}
         </div>
         <div
           role="group"
           aria-label={`Filter ${team.teamName} by position`}
-          className="flex h-11 items-stretch rounded-cut sm:h-9 border border-input bg-card p-0.5"
+          className="grid grid-cols-5 rounded-cut border-2 border-foreground bg-card p-0.5"
         >
           {POSITION_FILTERS.map((option) => (
             <button
@@ -117,10 +131,10 @@ export function TradeRosterTable({
               aria-pressed={position === option}
               disabled={disabled}
               onClick={() => setPosition(option)}
-              className={`px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 ${
+              className={`inline-flex min-h-9 min-w-11 items-center justify-center rounded-cut px-2 text-xs font-bold transition-colors disabled:opacity-60 ${focusOutlineInset} ${
                 position === option
-                  ? 'bg-brand-bar text-brand-bar-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
+                  ? 'bg-warning text-warning-foreground'
+                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
               }`}
             >
               {option === 'ALL' ? 'All' : option}
@@ -140,7 +154,7 @@ export function TradeRosterTable({
       <div
         tabIndex={0}
         aria-label={`${team.teamName} roster table, horizontally scrollable`}
-        className="relative max-h-[min(36rem,65dvh)] overflow-auto focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring"
+        className={`relative max-h-[min(36rem,65dvh)] overflow-auto ${focusOutlineInset}`}
       >
         <table className={cn(tableStyles.table, 'min-w-max')}>
           <caption className="sr-only">
@@ -151,8 +165,8 @@ export function TradeRosterTable({
             <tr className={tableStyles.headRow}>
               <th
                 scope="col"
-                aria-sort={sortKey === 'player' ? sortDirection : 'none'}
-                className={cn(tableStyles.th, 'sticky left-0 z-30 min-w-56 bg-muted px-3 py-0')}
+                aria-sort={sortKey === 'player' ? sortDirection : undefined}
+                className={cn(tableStyles.th, 'sticky left-0 z-30 min-w-56 bg-muted px-0 py-0')}
               >
                 <SortButton
                   label="Player"
@@ -166,8 +180,8 @@ export function TradeRosterTable({
                 <th
                   key={column.key}
                   scope="col"
-                  aria-sort={sortKey === column.key ? sortDirection : 'none'}
-                  className={cn(tableStyles.th, tableStyles.number, 'w-14 min-w-14 px-2 py-0')}
+                  aria-sort={sortKey === column.key ? sortDirection : undefined}
+                  className={cn(tableStyles.th, tableStyles.number, 'w-14 min-w-14 px-0 py-0')}
                 >
                   <SortButton
                     label={column.shortLabel}
@@ -184,9 +198,6 @@ export function TradeRosterTable({
           <tbody>
             {visiblePlayers.map((player) => {
               const selected = selectedIds.includes(player.id);
-              const teamLogo = getTeamLogo(player.club);
-              const teamAbbreviation = getTeamAbbreviation(player.club);
-              const teamName = getTeamName(player.club);
 
               return (
                 <tr
@@ -224,31 +235,21 @@ export function TradeRosterTable({
                         checked={selected}
                         disabled={disabled}
                         onChange={() => onTogglePlayer(player.id)}
-                        className="size-5 shrink-0 border-muted-foreground accent-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-1"
+                        className={`size-5 shrink-0 border-muted-foreground accent-primary ${focusOutline}`}
                       />
                       <label
                         htmlFor={`${id}-player-${player.id}`}
-                        className={`flex min-w-0 flex-1 items-center gap-2.5 ${
+                        className={`flex min-w-0 flex-1 flex-col ${
                           disabled ? 'cursor-default' : 'cursor-pointer'
                         }`}
                       >
-                        <Image
-                          src={teamLogo}
-                          alt={`${teamName} logo`}
-                          width={24}
-                          height={24}
-                          unoptimized={teamLogo.endsWith('.svg')}
-                          className="size-6 shrink-0 object-contain"
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-semibold text-foreground">
-                            {player.name}
-                          </span>
-                          <span className="block truncate text-xs text-muted-foreground">
-                            <span className="font-semibold">{player.position}</span>
-                            <span aria-hidden="true"> · </span>
-                            <span>{teamAbbreviation}</span>
-                          </span>
+                        <span className="block truncate text-sm font-semibold text-foreground">
+                          {player.name}
+                        </span>
+                        <span className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+                          <span className="font-semibold">{player.position}</span>
+                          <span aria-hidden="true">·</span>
+                          <ClubSquare club={player.club} />
                         </span>
                       </label>
                     </div>
@@ -312,11 +313,15 @@ function SortButton({
   return (
     <button
       type="button"
-      title={`${completeLabel}. ${accessibleState}.`}
+      title={
+        active
+          ? `Reverse ${completeLabel.toLowerCase()} sort order`
+          : `Sort by ${completeLabel.toLowerCase()}`
+      }
       onClick={onClick}
-      aria-label={actionLabel}
-      className={`inline-flex h-10 w-full items-center gap-1 rounded-cut p-0 text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring ${
-        kind === 'player' ? 'justify-start' : 'justify-end'
+      aria-label={accessibleLabel ? `${label}, ${actionLabel}` : actionLabel}
+      className={`inline-flex h-10 w-full items-center gap-1 rounded-cut py-0 text-xs font-semibold text-muted-foreground hover:text-foreground ${focusOutlineInset} ${
+        kind === 'player' ? 'justify-start px-3' : 'justify-end px-2'
       }`}
     >
       <span aria-hidden="true">{label}</span>

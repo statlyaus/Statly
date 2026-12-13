@@ -137,7 +137,7 @@ describe('LeagueTabs overview snapshot', () => {
     expect(screen.getAllByText('Snapshot League').length).toBeGreaterThan(0);
     expect(screen.getByText('Private · 3 of 4 teams')).toBeInTheDocument();
     expect(screen.getByText('3 of 4 · 1 slot open')).toBeInTheDocument();
-    expect(screen.getByText('Draft not started')).toBeInTheDocument();
+    expect(screen.getAllByText('Draft not started').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Trade offers').length).toBeGreaterThan(0);
     expect(
       screen.getByText('Goals · Tackles · Inside 50s · Intercepts · Rebound 50s')
@@ -211,11 +211,10 @@ describe('LeagueTabs overview snapshot', () => {
     expect(
       within(sectionSelect).queryByRole('option', { name: 'My Roster' })
     ).not.toBeInTheDocument();
-    for (const groupName of ['Play', 'League', 'Social', 'Settings']) {
-      expect(
-        within(leagueNavigation).getByRole('group', { name: `${groupName} sections` })
-      ).toBeInTheDocument();
+    for (const tabName of ['Overview', 'My Team', 'Matchups', 'Standings', 'Waivers', 'Trades']) {
+      expect(within(leagueNavigation).getByRole('button', { name: tabName })).toBeInTheDocument();
     }
+    expect(within(leagueNavigation).getByRole('button', { name: 'More' })).toBeInTheDocument();
     expect(within(leagueNavigation).getByRole('button', { name: 'Overview' })).toHaveAttribute(
       'aria-current',
       'page'

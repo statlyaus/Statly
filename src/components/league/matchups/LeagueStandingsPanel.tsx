@@ -6,6 +6,7 @@ import { StandingsLadder } from '@/components/league/standings/StandingsLadder';
 import { StandingsRace } from '@/components/league/standings/StandingsRace';
 import { StandingsResults } from '@/components/league/standings/StandingsResults';
 import type { StandingsData } from '@/components/league/standings/standingsFormat';
+import { focusInset } from '@/components/ui/controlStyles';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 
 interface LeagueStandingsPanelProps {
@@ -101,16 +102,32 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
       </header>
 
       <div role="tablist" aria-label="Standings view" className="flex gap-1 border-b border-border">
-        {VIEWS.map((entry) => (
+        {VIEWS.map((entry, index) => (
           <button
             key={entry.id}
             type="button"
             role="tab"
             id={`standings-tab-${entry.id}`}
+            tabIndex={view === entry.id ? 0 : -1}
             aria-selected={view === entry.id}
             aria-controls="standings-view"
             onClick={() => setView(entry.id)}
-            className={`-mb-px min-h-11 border-b-2 px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar ${
+            onKeyDown={(event) => {
+              let nextIndex = -1;
+              if (event.key === 'ArrowRight') nextIndex = (index + 1) % VIEWS.length;
+              else if (event.key === 'ArrowLeft')
+                nextIndex = (index - 1 + VIEWS.length) % VIEWS.length;
+              else if (event.key === 'Home') nextIndex = 0;
+              else if (event.key === 'End') nextIndex = VIEWS.length - 1;
+              if (nextIndex === -1) return;
+              event.preventDefault();
+              const next = VIEWS[nextIndex];
+              if (!next) return;
+              setView(next.id);
+              document.getElementById(`standings-tab-${next.id}`)?.focus();
+            }}
+            // Bar tabs draw the ring inside, so it never covers the next tab (Apple, Lockups).
+            className={`-mb-px min-h-11 border-b-[3px] px-3 text-sm font-semibold ${focusInset} ${
               view === entry.id
                 ? 'border-brand-bar text-foreground'
                 : 'border-transparent text-muted-foreground hover:text-foreground'

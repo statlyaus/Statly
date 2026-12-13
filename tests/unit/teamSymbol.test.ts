@@ -7,6 +7,8 @@ import {
   normalizeTeamSymbolPosition,
   normalizeTeamSymbolUrl,
   normalizeTeamSymbolZoom,
+  teamSymbolFramingOf,
+  teamSymbolImageStyle,
 } from '@/lib/teamSymbol';
 
 const INVALID_TEAM_SYMBOL_MESSAGE =
@@ -89,5 +91,47 @@ describe('team symbol validation', () => {
     expect(normalizeTeamSymbolZoom(null)).toBe(DEFAULT_TEAM_SYMBOL_ZOOM);
     expect(normalizeTeamSymbolZoom('not-a-number')).toBe(DEFAULT_TEAM_SYMBOL_ZOOM);
     expect(normalizeTeamSymbolZoom(undefined, 1.75)).toBe(1.75);
+  });
+});
+
+describe('team symbol framing', () => {
+  const symbol = {
+    teamLogoUrl: 'https://cdn.example.com/team.png',
+    teamLogoPositionX: 50,
+    teamLogoPositionY: 50,
+    teamLogoZoom: 1,
+  };
+
+  it('carries no framing for a symbol at the centre and full size, or for no symbol', () => {
+    expect(teamSymbolFramingOf(symbol)).toBeUndefined();
+    expect(
+      teamSymbolFramingOf({
+        teamLogoUrl: symbol.teamLogoUrl,
+        teamLogoPositionX: null,
+        teamLogoPositionY: null,
+        teamLogoZoom: null,
+      })
+    ).toBeUndefined();
+    expect(teamSymbolFramingOf({ ...symbol, teamLogoUrl: null, teamLogoZoom: 2 })).toBeUndefined();
+  });
+
+  it('carries a saved framing, within the allowed range', () => {
+    expect(
+      teamSymbolFramingOf({
+        ...symbol,
+        teamLogoPositionX: 120,
+        teamLogoPositionY: 20,
+        teamLogoZoom: 2.03,
+      })
+    ).toEqual({ positionX: 100, positionY: 20, zoom: 2.05 });
+  });
+
+  it('frames the picture the way the settings preview does', () => {
+    expect(teamSymbolImageStyle({ positionX: 70, positionY: 30, zoom: 2 })).toEqual({
+      objectPosition: '70% 30%',
+      transform: 'scale(2)',
+      transformOrigin: '70% 30%',
+    });
+    expect(teamSymbolImageStyle(undefined)).toBeUndefined();
   });
 });

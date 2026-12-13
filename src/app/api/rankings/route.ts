@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
+import { logger } from '@/lib/logger';
 import { rateLimitConfigs, withRateLimit } from '@/lib/rateLimit';
 import { resolveCurrentStatsSeason } from '@/server/players/currentStatsSeason';
 import { getCategoryRankings } from '@/server/rankings/getCategoryRankings';
@@ -9,7 +10,13 @@ const CACHE_SECONDS = 300; // 5 minutes cache
 
 const checkRateLimit = withRateLimit(rateLimitConfigs.public);
 
-export async function GET(request: NextRequest) {
+function parseNonNegativeInt(raw: string | null, fallback = 0): number {
+  if (!raw) return fallback;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
+export async function GET(request: NextRequest): Promise<NextResponse> {
   const rateLimit = await checkRateLimit(request);
   if (!rateLimit.success) {
     return NextResponse.json(rateLimit.body, {
@@ -20,14 +27,15 @@ export async function GET(request: NextRequest) {
 
   try {
     const { searchParams } = new URL(request.url);
+    const parsedSeason = parseNonNegativeInt(searchParams.get('season'), 0);
 
     const response = await getCategoryRankings({
-      season: Number(searchParams.get('season')) || (await resolveCurrentStatsSeason()),
+      season: parsedSeason > 0 ? parsedSeason : await resolveCurrentStatsSeason(),
       period: searchParams.get('period') || 'season',
       position: searchParams.get('position'),
       sortBy: searchParams.get('sortBy') || 'overall',
       sortDirection: searchParams.get('sortDirection') || 'desc',
-      limit: parseInt(searchParams.get('limit') || '0'),
+      limit: parseNonNegativeInt(searchParams.get('limit'), 0),
       search: searchParams.get('search'),
     });
 
@@ -44,14 +52,15 @@ export async function GET(request: NextRequest) {
       }
     );
   } catch (error) {
-    console.error('[Rankings API] Error:', error);
+    logger.error('Failed to fetch rankings', error instanceof Error ? error : undefined, {
+      error: error instanceof Error ? error.message : String(error),
+    });
     return NextResponse.json(
       {
         success: false,
         error: 'Failed to fetch rankings',
-        details: error instanceof Error ? error.message : 'Unknown error',
       },
-      { status: 500 }
+      { status: 500, headers: { 'Cache-Control': 'no-store' } }
     );
   }
 }

@@ -27,6 +27,7 @@ const basePick = {
     userId: 'user-1',
     displayName: 'Statly Dev Tester',
     teamName: 'Statly Dev Tester',
+    teamLogoUrl: null,
     role: 'OWNER',
     slot: 1,
   },
@@ -113,6 +114,57 @@ describe('draft history read model helpers', () => {
     ]);
     expect(detail?.teamCount).toBe(2);
     expect(list.metrics.teamCount).toBe(2);
+    expect(detail).toHaveProperty('rounds');
+    expect(detail).toHaveProperty('timeline');
+    expect(detail).toHaveProperty('positionCounts');
+    expect(list.drafts[0]).not.toHaveProperty('rounds');
+    expect(list.drafts[0]).not.toHaveProperty('timeline');
+    expect(list.drafts[0]).not.toHaveProperty('positionCounts');
+  });
+
+  it('carries each team symbol, so the Rosters view shows it before initials', async () => {
+    const member = {
+      id: 'member-1',
+      userId: 'user-1',
+      teamName: 'Team One',
+      teamLogoUrl: 'https://example.test/one.png',
+      teamLogoPositionX: 30,
+      teamLogoPositionY: 50,
+      teamLogoZoom: 1,
+      role: 'MANAGER',
+      draftSlot: 1,
+      user: { id: 'user-1', displayName: 'One', email: null },
+    };
+    const record = {
+      id: 'draft-1',
+      leagueId: 'league-1',
+      status: 'COMPLETED',
+      totalPicks: 1,
+      createdAt: new Date('2026-06-01T00:00:00.000Z'),
+      startedAt: new Date('2026-06-01T00:00:00.000Z'),
+      completedAt: new Date('2026-06-01T01:00:00.000Z'),
+      league: {
+        name: 'AFL Legends',
+        categoriesJson: [],
+        settings: { rosterSize: 1, benchSize: 0 },
+        members: [member, { ...member, id: 'member-2', teamLogoUrl: null, draftSlot: 2 }],
+      },
+      orders: [
+        { memberId: 'member-1', slot: 1 },
+        { memberId: 'member-2', slot: 2 },
+      ],
+      picks: [],
+    };
+    const db = { draft: { findFirst: vi.fn().mockResolvedValue(record), findMany: vi.fn() } };
+
+    const detail = await getDraftHistoryDetail(db as never, 'user-1', 'draft-1');
+
+    expect(detail?.participants[0]).toMatchObject({
+      teamLogoUrl: 'https://example.test/one.png',
+      teamLogoFraming: { positionX: 30 },
+    });
+    expect(detail?.participants[1]?.teamLogoUrl).toBeNull();
+    expect(detail?.participants[1]).not.toHaveProperty('teamLogoFraming');
   });
 
   it('supports selected-league scoping at the Prisma read boundary', () => {

@@ -20,7 +20,7 @@ test('creates a league after scheduling the draft with keyboard controls', async
   await expect(page.getByRole('button', { name: 'Schedule later' })).toBeFocused();
 
   const tomorrowChoice = page.getByRole('button', {
-    name: 'Schedule the draft for tomorrow at 7:00 pm',
+    name: 'Tomorrow, 7:00 pm: schedule the draft',
   });
   await tomorrowChoice.focus();
   await page.keyboard.press('Enter');

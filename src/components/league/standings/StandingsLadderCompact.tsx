@@ -84,7 +84,12 @@ export function StandingsLadderCompact({
                     className={cn(tableStyles.td, 'min-w-0 p-0 py-1.5 text-left font-normal')}
                   >
                     <span className="flex min-w-0 items-center gap-2 sm:gap-2.5">
-                      <TeamMark teamName={team.teamName} logoUrl={team.teamLogoUrl} size="sm" />
+                      <TeamMark
+                        teamName={team.teamName}
+                        logoUrl={team.teamLogoUrl}
+                        logoFraming={team.teamLogoFraming}
+                        size="sm"
+                      />
                       <Link
                         href={`/leagues/${encodeURIComponent(leagueId)}/teams/${encodeURIComponent(team.memberId)}`}
                         className="min-w-0 truncate font-semibold text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"

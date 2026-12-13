@@ -1,10 +1,11 @@
 'use client';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
 import { useFieldErrors, WholeNumberField } from '@/components/ui/WholeNumberField';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { LeagueFixtureGenerationMode } from '@/types/leagues';
-import { MAX_AFL_SEASON_ROUND } from '@/server/leagues/competitionRules';
+import { MAX_AFL_SEASON_ROUND } from '@/lib/leagues/competitionRuleConstants';
 import {
   invalidExcludedRounds,
   type CompetitionRules,
@@ -43,7 +44,19 @@ export function CompetitionRulesForm({
       ? `${badRounds.map((entry) => `"${entry}"`).join(', ')} ${badRounds.length === 1 ? 'is not an AFL round' : 'are not AFL rounds'}. Use rounds 1 to ${MAX_AFL_SEASON_ROUND}, separated by commas.`
       : null;
   const { hasFieldErrors, reportFieldError } = useFieldErrors();
+  const { confirm, dialog } = useConfirmDialog();
   const holdSave = isSaving || Boolean(roundsError) || hasFieldErrors;
+
+  async function handlePublish(): Promise<void> {
+    const confirmed = await confirm({
+      title: 'Publish competition?',
+      description:
+        'Publishing generates the schedule and permanently locks competition and scoring rules. This cannot be undone.',
+      confirmLabel: 'Publish competition',
+    });
+    if (!confirmed) return;
+    await publish();
+  }
 
   return (
     <>
@@ -94,7 +107,7 @@ export function CompetitionRulesForm({
                 finalsTeams: Number(event.target.value) as CompetitionRules['finalsTeams'],
               })
             }
-            className="h-10 rounded-md border border-border bg-field px-3"
+            className={fieldStyles()}
           >
             <option value={0}>No finals</option>
             <option value={4}>Top 4</option>
@@ -112,10 +125,10 @@ export function CompetitionRulesForm({
                 lockPolicy: event.target.value as CompetitionRules['lockPolicy'],
               })
             }
-            className="h-10 rounded-md border border-border bg-field px-3"
+            className={fieldStyles()}
           >
             <option value="INDIVIDUAL_GAME_START">Each player at AFL game start</option>
-            <option value="THURSDAY_7PM_AEST">Thursday 7:00 pm in league timezone</option>
+            <option value="THURSDAY_7PM_AEST">Thursday 7:00 pm Sydney time</option>
           </select>
         </label>
         <WholeNumberField
@@ -137,7 +150,7 @@ export function CompetitionRulesForm({
                 standingsTieBreakCategory: event.target.value as FantasyCategoryKey,
               })
             }
-            className="h-10 rounded-md border border-border bg-field px-3"
+            className={fieldStyles()}
           >
             {snapshot.categories.map((category) => (
               <option key={category} value={category}>
@@ -181,7 +194,7 @@ export function CompetitionRulesForm({
         {canManage && !isPublished ? (
           <button
             type="button"
-            onClick={() => void publish()}
+            onClick={() => void handlePublish()}
             disabled={holdSave}
             className={buttonStyles({ variant: 'primary' })}
           >
@@ -189,6 +202,7 @@ export function CompetitionRulesForm({
           </button>
         ) : null}
       </div>
+      {dialog}
     </>
   );
 }

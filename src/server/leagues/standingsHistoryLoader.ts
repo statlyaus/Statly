@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { activeSeasonIdOf } from '@/server/leagues/activeSeason';
+import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 import { normalizeCategoryDirections } from '@/server/leagues/categoryDirections';
 import { normalizeCompetitionRules } from '@/server/leagues/competitionRules';
 import { parseLeagueCategories } from '@/server/leagues/defaultLineups';
@@ -8,6 +9,7 @@ import type { LeagueScoringMode } from '@/server/leagues/scoringTypes';
 import { buildLeagueStandings } from '@/server/leagues/standingsReadModel';
 
 import { buildStandingsHistory, type StandingsHistory } from './standingsHistory';
+import { TEAM_SYMBOL_FRAMING_SELECT } from '@/lib/teamSymbol';
 
 export interface LeagueStandingsHistory extends StandingsHistory {
   regularSeasonRounds: number;
@@ -38,11 +40,19 @@ export async function loadLeagueStandingsHistory(
   const fixtureVersion = league.settings.competitionRulesVersion;
   const seasonId = activeSeasonIdOf(league);
 
-  const [members, standings, finalizedScores, matchups] = await Promise.all([
+  const [rawMembers, standings, finalizedScores, matchups] = await Promise.all([
     prisma.leagueMember.findMany({
       // Removed managers keep their rows but no longer have a team on the ladder.
       where: { leagueId, isActive: true },
-      select: { id: true, teamName: true, teamLogoUrl: true, draftSlot: true },
+      select: {
+        id: true,
+        teamName: true,
+        teamLogoUrl: true,
+        ...TEAM_SYMBOL_FRAMING_SELECT,
+        draftSlot: true,
+        isActive: true,
+        status: true,
+      },
     }),
     prisma.leagueStanding.findMany({ where: { leagueId, seasonId } }),
     prisma.leagueMatchupScore.findMany({
@@ -71,6 +81,8 @@ export async function loadLeagueStandingsHistory(
       },
     }),
   ]);
+
+  const members = rawMembers.filter(isActivePrismaMembership);
 
   const ladder = buildLeagueStandings({
     members,

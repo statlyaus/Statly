@@ -130,14 +130,8 @@ export default function PlayerGrid({
     handleScrollTopChange,
     resetScroll,
   } = usePlayerGridWindow(filteredPlayers, visibleCategories.length);
-  const {
-    selectedPlayerId,
-    pendingSelectionId,
-    selectionInFlight,
-    pickControls,
-    handlePlayerArm,
-    disarm,
-  } = usePlayerPickSelection(players, canMakePick, onPlayerSelect);
+  const { selectedPlayerId, pendingSelectionId, selectionInFlight, pickControls, disarm } =
+    usePlayerPickSelection(players, canMakePick, onPlayerSelect);
   const { focusedRow, setFocusedRow, handleKeyDown } = usePlayerGridKeyboard({
     players: filteredPlayers,
     rowRefs,
@@ -145,7 +139,6 @@ export default function PlayerGrid({
     shouldWindowRows,
     viewportHeight,
     virtualizedRowHeight,
-    handlePlayerArm,
     disarm,
   });
 
@@ -196,34 +189,42 @@ export default function PlayerGrid({
       />
 
       <PlayerGridTable
-        filteredPlayers={filteredPlayers}
-        visiblePlayers={visiblePlayers}
-        visibleCategories={visibleCategories}
-        visibleRange={visibleRange}
-        tableMinWidth={tableMinWidth}
-        statColumnCount={statColumnCount}
-        shouldWindowRows={shouldWindowRows}
-        scrollContainerRef={scrollContainerRef}
-        registerRow={registerRow}
-        focusedRow={focusedRow}
-        selectedPlayerId={selectedPlayerId}
-        queuedIds={queuedIds}
-        watchedIds={watchedIds}
-        pendingWatchlistIds={pendingWatchlistIds}
-        isLoading={isLoading}
-        isQueueMutationPending={isQueueMutationPending}
-        selectionInFlight={selectionInFlight}
-        canMakePick={canMakePick}
-        pendingSelectionId={pendingSelectionId}
-        sortBy={sortBy}
-        onSortChange={onSortChange}
-        categoryDirections={categoryDirections}
-        setScrollTop={handleScrollTopChange}
-        onKeyDown={handleKeyDown}
-        onFocusChange={setFocusedRow}
-        pickControls={pickControls}
-        onAddToQueue={onAddToQueue}
-        onToggleWatchlist={onToggleWatchlist}
+        rows={{
+          filteredPlayers,
+          visiblePlayers,
+          visibleRange,
+          shouldWindowRows,
+          scrollContainerRef,
+          registerRow,
+          setScrollTop: handleScrollTopChange,
+        }}
+        columns={{
+          visibleCategories,
+          tableMinWidth,
+          statColumnCount,
+          sortBy,
+          onSortChange,
+          categoryDirections,
+        }}
+        selection={{
+          focusedRow,
+          selectedPlayerId,
+          queuedIds,
+          watchedIds,
+          pendingWatchlistIds,
+          isLoading,
+          isQueueMutationPending,
+          selectionInFlight,
+          canMakePick,
+          pendingSelectionId,
+        }}
+        interactions={{
+          onKeyDown: handleKeyDown,
+          onFocusChange: setFocusedRow,
+          pickControls,
+          onAddToQueue,
+          onToggleWatchlist,
+        }}
       />
     </div>
   );

@@ -4,6 +4,8 @@ import { useState } from 'react';
 
 import { chipStyles } from '@/components/ui/controlStyles';
 import type { createAflTradeCalculationNarrative } from '@/server/aflTradeIntelligence/valuation/tradeCalculationNarrative';
+import { disclosureSummary } from '@/components/ui/Disclosure';
+import { cn } from '@/lib/utils';
 
 type Narrative = ReturnType<typeof createAflTradeCalculationNarrative>['content'];
 type View = Narrative['views'][number]['view'];
@@ -155,7 +157,7 @@ function AssetRow({ asset, contribution }: { asset: Asset; contribution: Contrib
       </div>
       <p className="mt-2 text-sm leading-6 text-muted-foreground">{contribution.story}</p>
       <details className="mt-1 text-xs text-muted-foreground">
-        <summary className="min-h-10 cursor-pointer py-2 font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <summary className={cn(disclosureSummary, 'font-semibold text-foreground')}>
           {asset.label} calculation and lineage
         </summary>
         <div className="space-y-4 border-t border-border pt-3">

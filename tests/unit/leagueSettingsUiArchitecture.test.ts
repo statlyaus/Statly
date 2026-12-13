@@ -33,6 +33,7 @@ describe('league settings UI architecture', () => {
       'useTeamSettings.ts',
       'teamSettingsModel.ts',
       'TeamDetailsSection.tsx',
+      'TeamSymbolWell.tsx',
       'TeamIdentitySection.tsx',
     ]
       .map((name) =>
@@ -48,7 +49,7 @@ describe('league settings UI architecture', () => {
 
     expect(tabsSource).toContain('<LeagueSettingsPanel');
     expect(tabsSource).toContain("id: 'league-settings'");
-    expect(tabsSource).toContain("isAdmin ? 'League Settings' : 'Competition Rules'");
+    expect(tabsSource).toContain("isAdmin ? 'League settings' : 'Competition rules'");
     expect(tabsSource).toContain('memberCount={members.length}');
     expect(tabsSource).toContain('currentUserId={currentUserId}');
     expect(settingsSource).toContain(
@@ -86,7 +87,7 @@ describe('league settings UI architecture', () => {
 
     expect(utilsSource).toContain('REAL_DATA_NINE_CATEGORY_PRESET');
     expect(settingsSource).toContain('<ScoringSettingsPanel');
-    expect(scoringSettingsSource).toContain('Scoring Settings');
+    expect(scoringSettingsSource).toContain('Scoring settings');
     expect(scoringSettingsSource).toContain('H2H Each Category');
     expect(scoringSettingsSource).toContain('H2H Most Categories');
     expect(scoringSettingsSource).not.toContain('Fixture generation');
@@ -95,9 +96,9 @@ describe('league settings UI architecture', () => {
     expect(competitionSettingsSource).toContain('Manual commissioner setup');
     expect(scoringSettingsSource).toContain('lineupSlots');
     expect(scoringSettingsSource).toContain('categoryDirections');
-    expect(settingsSource).toContain('Draft Settings');
-    expect(settingsSource).toContain('Roster Settings');
-    expect(settingsSource).toContain('Auto-Pick And Waivers');
+    expect(settingsSource).toContain('Draft settings');
+    expect(settingsSource).toContain('Roster settings');
+    expect(settingsSource).toContain('Auto-pick and waivers');
     expect(settingsSource).not.toContain('league.tradeSettings.tradeLimit');
     expect(settingsSource).not.toContain('Save Changes');
   });
@@ -122,12 +123,12 @@ describe('league settings UI architecture', () => {
     const settingsSource = teamSettingsSource();
 
     expect(tabsSource).toContain('<TeamSettingsPanel');
-    expect(tabsSource).toContain("{ id: 'team-settings', name: 'Team Settings' }");
+    expect(tabsSource).toContain("{ id: 'team-settings', name: 'Team settings' }");
     expect(tabsSource).toContain("value === 'settings'");
     expect(tabsSource).toContain(
       "return canAccessCompetitionRules ? 'league-settings' : 'team-settings'"
     );
-    expect(settingsSource).toContain('Team Settings');
+    expect(settingsSource).toContain('Team settings');
     expect(settingsSource).toContain('Team details');
     expect(settingsSource).toContain('Team name');
     expect(settingsSource).toContain('Team identity');
@@ -141,7 +142,8 @@ describe('league settings UI architecture', () => {
     expect(settingsSource).toContain('Horizontal centre');
     expect(settingsSource).toContain('Vertical centre');
     expect(settingsSource).toContain('lg:grid-cols-[minmax(280px,360px)_minmax(0,1fr)]');
-    expect(settingsSource).toContain('aspect-square w-full max-w-sm');
+    expect(settingsSource).toContain('grid w-full max-w-sm');
+    expect(settingsSource).toContain('aspect-square w-full');
     expect(settingsSource).toContain('mix-blend-difference');
     expect(settingsSource).toContain('teamLogoPositionX');
     expect(settingsSource).toContain('teamLogoPositionY');

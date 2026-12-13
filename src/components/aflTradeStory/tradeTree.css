@@ -45,7 +45,7 @@
 }
 /* The key (owner, 2026-11-28): icon tiles with sun edges, each with its name under the icon (UI
    audit, 2026-12-03); the one in use turns ink with an ink marker under it, and its meaning shows
-   below, where at rest one line says what lane thickness shows. Named tiles differ in width and wrap
+   below, where at rest one line says what lane thickness shows. The tiles share one width and wrap
    on a phone, so each tile draws its own marker. */
 .ttk {
   margin: 1.25rem 0 0;
@@ -63,7 +63,9 @@
   /* Names share one baseline though the ring icon is taller than the bars. */
   justify-content: flex-end;
   gap: 5px;
-  min-width: 52px;
+  /* One width for every key, wide enough for the longest name (Apple, Lockups: same size in a
+     row). */
+  width: 8rem;
   min-height: 52px;
   margin-bottom: 10px;
   padding: 6px 10px;
@@ -291,5 +293,17 @@ section.tt svg text {
 @media (prefers-reduced-motion: reduce) {
   .tt-replay {
     display: none;
+  }
+}
+@media print {
+  .tt-replay {
+    display: none;
+  }
+  .tt-reveal-rect {
+    width: 100% !important;
+  }
+  .tt-chart-tree .tt-player {
+    opacity: 1 !important;
+    transform: none !important;
   }
 }

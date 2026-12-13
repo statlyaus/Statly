@@ -4,6 +4,7 @@ import { getRoundMatches } from '@/server/etl/etlRoundData';
 
 import { normalizeRoundMatchStatus, type RawRoundMatch } from './liveStatsAdapter';
 import { recalculateLeagueRoundMatchups } from './matchupReadModel';
+import { withRoundEtlDataCache } from './roundEtlDataCache';
 
 export interface ScheduledRoundScoringLeague {
   leagueId: string;
@@ -211,56 +212,58 @@ export async function scoreStartedLeagueRounds(
 
   const leagues: ScheduledRoundScoringLeague[] = [];
   const stalledRounds: StalledLeagueRound[] = [];
-  // One league at a time, so a failure in one league never stops the others.
-  for (const [leagueId, rounds] of roundsByLeagueId) {
-    const league: ScheduledRoundScoringLeague = { leagueId, rounds: [] };
-    leagues.push(league);
-    for (const { round, startsAt, season, recovering } of rounds) {
-      try {
-        const result = await recalculate({ leagueId, round, finalize: false });
-        if (!result) break; // The league was deleted after the rounds were read.
-        if ('blocked' in result) {
-          // See docs/runbooks/unscored-finalized-matchups.md.
-          league.error = result.blocked;
+  await withRoundEtlDataCache(async () => {
+    // One league at a time, so a failure in one league never stops the others.
+    for (const [leagueId, rounds] of roundsByLeagueId) {
+      const league: ScheduledRoundScoringLeague = { leagueId, rounds: [] };
+      leagues.push(league);
+      for (const { round, startsAt, season, recovering } of rounds) {
+        try {
+          const result = await recalculate({ leagueId, round, finalize: false });
+          if (!result) break; // The league was deleted after the rounds were read.
+          if ('blocked' in result) {
+            // See docs/runbooks/unscored-finalized-matchups.md.
+            league.error = result.blocked;
+            logger.error('Scheduled round scoring failed for a league', {
+              leagueId,
+              round,
+              error: result.blocked,
+              unscoredMatchupIds: result.unscoredMatchupIds,
+            });
+            // A FINAL round being recovered is behind the league's live rounds: they still score.
+            if (recovering) continue;
+            break;
+          }
+          league.rounds.push({ round, status: result.status, recalculated: result.recalculated });
+          if (result.status !== 'FINAL') {
+            const stalledSince = stalledRoundDeadline(startsAt, result.roundStatus.matches);
+            if (stalledSince && stalledSince <= now) {
+              const stalled: StalledLeagueRound = {
+                leagueId,
+                season,
+                round,
+                status: result.status,
+                stalledSince: stalledSince.toISOString(),
+                ...stalledRoundCause(result),
+              };
+              stalledRounds.push(stalled);
+              // League, round and reason in the message: each stalled round is its own Sentry issue.
+              logger.error(stalledRoundMessage(stalled), { ...stalled });
+            }
+          }
+        } catch (error) {
+          league.error = error instanceof Error ? error.message : String(error);
           logger.error('Scheduled round scoring failed for a league', {
             leagueId,
             round,
-            error: result.blocked,
-            unscoredMatchupIds: result.unscoredMatchupIds,
+            error: league.error,
           });
-          // A FINAL round being recovered is behind the league's live rounds: they still score.
           if (recovering) continue;
           break;
         }
-        league.rounds.push({ round, status: result.status, recalculated: result.recalculated });
-        if (result.status !== 'FINAL') {
-          const stalledSince = stalledRoundDeadline(startsAt, result.roundStatus.matches);
-          if (stalledSince && stalledSince <= now) {
-            const stalled: StalledLeagueRound = {
-              leagueId,
-              season,
-              round,
-              status: result.status,
-              stalledSince: stalledSince.toISOString(),
-              ...stalledRoundCause(result),
-            };
-            stalledRounds.push(stalled);
-            // League, round and reason in the message: each stalled round is its own Sentry issue.
-            logger.error(stalledRoundMessage(stalled), { ...stalled });
-          }
-        }
-      } catch (error) {
-        league.error = error instanceof Error ? error.message : String(error);
-        logger.error('Scheduled round scoring failed for a league', {
-          leagueId,
-          round,
-          error: league.error,
-        });
-        if (recovering) continue;
-        break;
       }
     }
-  }
+  });
 
   return {
     leagues,

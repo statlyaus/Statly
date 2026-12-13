@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
 import { DraftTradeDetail } from '@/components/draft/DraftTradeDetail';
@@ -10,6 +11,25 @@ import { readPublicValuationOrUnavailable } from '@/server/aflTradeIntelligence/
 import { AFL_TRADE_VALUATION_VIEWS } from '@/types/aflTradeIntelligence';
 
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ tradeId: string }>;
+}): Promise<Metadata> {
+  const { tradeId: encodedTradeId } = await params;
+  const tradeId = parseAflTradePublicRouteParam(encodedTradeId);
+  if (tradeId === null) {
+    return { title: 'AFL trade record | Statly' };
+  }
+  const detail = await getDraftTradeById(tradeId);
+  if (!detail) {
+    return { title: 'AFL trade record | Statly' };
+  }
+  return {
+    title: `${detail.trade.year} ${detail.trade.title} | Statly`,
+  };
+}
 
 export default async function DraftTradeDetailPage({
   params,

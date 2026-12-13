@@ -3,7 +3,7 @@ import { getTeamAbbreviation } from '@/lib/teamLogos';
 
 import { sideStrokes } from './valueLineChart';
 import type { TradeTree as TreeModel, TreeColumn, TreeLane, TreeMargin } from './tradeTreeModel';
-import { clip, textWidth } from './tradeTreeText';
+import { clip, nameLines, textWidth } from './tradeTreeText';
 
 /** Where the chart's parts sit, in SVG units (drawn 1:1 at full width, so 14 units is 14px). */
 export interface Layout {
@@ -75,12 +75,14 @@ export function laneLabel(lane: TreeLane, { LANE_X, BECAME_X }: Layout) {
 
 /** A club label's size, and the room for it between the left edge and the knot's branches. */
 export const LABEL_SIZE = 16;
-/** The club's name, or its abbreviation when the name would run into the branches (Geist 700 is
- * about 0.58em a letter). */
-export const clubLabel = (clubName: string, { TREE_X }: Layout) =>
-  clubName.length * LABEL_SIZE * 0.58 <= TREE_X - 16 - 21
-    ? clubName
-    : getTeamAbbreviation(clubName);
+/**
+ * The club's name in the lines it takes left of the branches: one, else two ("Western", "Bulldogs"),
+ * else its abbreviation where not even a word fits (the preview-size chart, 92 units to the knot).
+ */
+export function clubLabel(clubName: string, { TREE_X }: Layout): string[] {
+  const lines = nameLines(clubName, TREE_X - 16 - 21, true, LABEL_SIZE);
+  return lines.length === 1 && lines[0] !== clubName ? [getTeamAbbreviation(clubName)] : lines;
+}
 
 export const columnLabel = ({ kind, season }: TreeColumn) =>
   kind === 'draft' ? ['Draft', `${season}`] : ['', `${season}`];

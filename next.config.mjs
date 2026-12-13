@@ -14,6 +14,9 @@ const nextConfig = {
       {
         pathname: '/brand/**',
       },
+      {
+        pathname: '/Assets/**',
+      },
     ],
   },
 

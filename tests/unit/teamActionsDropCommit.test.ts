@@ -101,6 +101,26 @@ describe('team action drop commit', () => {
     expect(prismaMocks.$transaction).not.toHaveBeenCalled();
   });
 
+  it('re-checks the transaction window under the League lock and refuses a racing Bloodsucker window', async () => {
+    transactionWindow.getTransactionWindow
+      .mockResolvedValueOnce({ open: true })
+      .mockResolvedValueOnce({
+        open: false,
+        code: 'BLOODSUCKER_WINDOW_OPEN',
+        reason: 'The Bloodsucker has first pick of free agents.',
+        closesAt: '2026-03-02T02:00:00.000Z',
+      });
+
+    const response = await drop();
+
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({ code: 'BLOODSUCKER_WINDOW_OPEN' });
+    expect(transactionWindow.getTransactionWindow).toHaveBeenNthCalledWith(2, 'league-1', tx, {
+      memberId: 'member-1',
+    });
+    expect(tx.leagueRosterPlayer.deleteMany).not.toHaveBeenCalled();
+  });
+
   it('refuses with 409 BITE_PENDING while a Bloodsucker bite on the member is open, under the League lock', async () => {
     tx.leagueBite.findFirst.mockResolvedValue({ id: 'bite-1' });
 

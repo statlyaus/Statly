@@ -60,7 +60,6 @@ describe('league detail route architecture', () => {
     ).toBe(false);
 
     expect(loaderSource).toContain("import 'server-only'");
-    expect(loaderSource).toContain("from '@/lib/leagueMembership'");
     expect(loaderSource).toContain("from '@/server/leagues/membership'");
     expect(loaderSource).toContain('getLeagueMembershipAccess');
     expect(loaderSource).toContain('!access.isMember');
@@ -68,7 +67,7 @@ describe('league detail route architecture', () => {
     expect(loaderSource).toContain('prisma.league.findUnique');
     expect(loaderSource).toContain('prisma.waiverPriority.findMany');
     expect(loaderSource).toContain('waiverOrder: waiverPriorityRows.map((row) => row.memberId)');
-    expect(loaderSource).toContain("adminDb.collection('leagues').doc(leagueId)");
+    expect(loaderSource).not.toContain("adminDb.collection('leagues').doc(leagueId)");
     expect(loaderSource).toContain('REAL_DATA_NINE_CATEGORY_PRESET');
     expect(loaderSource).toContain('normalizeLeagueCategories(prismaLeague.categoriesJson)');
     expect(loaderSource).toContain('normalizeFantasyCategoryKeys');
@@ -89,7 +88,7 @@ describe('league detail route architecture', () => {
 
     expect(pageSource).not.toContain('status=${status}');
     expect(pageSource).not.toContain('League not found (${leagueId})');
-    expect(pageSource).toContain("We couldn't load this league. Try again in a moment.");
+    expect(pageSource).toContain('This league could not be loaded. Try again in a moment.');
   });
 
   it('keeps the tabbed league overview free of legacy placeholder sections', () => {

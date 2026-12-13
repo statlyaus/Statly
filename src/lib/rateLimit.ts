@@ -25,13 +25,24 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
+const MAX_FALLBACK_COUNTERS = 10_000;
+
 function countInMemory(key: string, expiresAt: number, now: number): number {
   const current = fallbackCounters.get(key);
   const count = current && current.expiresAt > now ? current.count + 1 : 1;
   fallbackCounters.set(key, { count, expiresAt });
-  if (fallbackCounters.size > 10_000) {
+  if (fallbackCounters.size > MAX_FALLBACK_COUNTERS) {
     for (const [counterKey, value] of fallbackCounters) {
       if (value.expiresAt <= now) fallbackCounters.delete(counterKey);
+    }
+    // Bound memory and O(N) scan cost even under a unique-key flood within a single window.
+    if (fallbackCounters.size > MAX_FALLBACK_COUNTERS) {
+      let toEvict = fallbackCounters.size - MAX_FALLBACK_COUNTERS;
+      for (const counterKey of fallbackCounters.keys()) {
+        if (toEvict <= 0) break;
+        fallbackCounters.delete(counterKey);
+        toEvict--;
+      }
     }
   }
   return count;

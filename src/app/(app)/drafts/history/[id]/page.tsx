@@ -8,7 +8,6 @@ import {
   ArrowLeft,
   CalendarClock,
   Clock3,
-  Search,
   TableProperties,
   Trophy,
   Users,
@@ -16,38 +15,24 @@ import {
 
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchApi } from '@/lib/api';
-import { cn } from '@/lib/utils';
+import { withSafeNext } from '@/lib/safeRedirect';
 import { buildPreferenceCookie, LAST_LEAGUE_ID_COOKIE } from '@/lib/uiPreferences';
-import type {
-  DraftHistoryDetail,
-  DraftHistoryParticipant,
-  DraftHistoryPick,
-} from '@/server/draft/readModels/draftHistoryReadModel';
-import { alertStyles, buttonStyles, chipStyles, tableStyles } from '@/components/ui/controlStyles';
+import type { DraftHistoryDetail } from '@/server/draft/readModels/draftHistoryReadModel';
+import { SearchField } from '@/components/ui/SearchField';
+import { alertStyles, buttonStyles, chipStyles, focusInset } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import { Spinner } from '@/components/ui/Spinner';
 
+import {
+  DraftHistoryMetric,
+  DraftHistoryPickFeature,
+  DraftHistoryRostersView,
+  DraftHistoryRoundsView,
+  DraftHistoryTimelineView,
+  formatDraftHistoryDate,
+} from './DraftHistoryDetailViews';
+
 type DetailTab = 'rounds' | 'rosters' | 'timeline';
-
-function formatDate(dateString: string | null) {
-  if (!dateString) return 'Not recorded';
-
-  return new Date(dateString).toLocaleDateString('en-AU', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
-function getInitials(value: string) {
-  return value
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join('');
-}
 
 function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : 'Failed to load draft history';
@@ -56,13 +41,17 @@ function getErrorMessage(error: unknown) {
 export default function DraftHistoryDetailPage() {
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [draft, setDraft] = useState<DraftHistoryDetail | null>(null);
   const [activeTab, setActiveTab] = useState<DetailTab>('rounds');
   const [query, setQuery] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const queryLeagueId = searchParams?.get('leagueId') ?? '';
+  const searchString = searchParams?.toString() ?? '';
+  const currentPathWithQuery = params?.id
+    ? `/drafts/history/${encodeURIComponent(params.id)}${searchString ? `?${searchString}` : ''}`
+    : '/drafts/history';
   const activeLeagueId = draft?.leagueId ?? queryLeagueId;
   const backToHistoryHref = activeLeagueId
     ? `/drafts/history?leagueId=${encodeURIComponent(activeLeagueId)}`
@@ -123,6 +112,21 @@ export default function DraftHistoryDetailPage() {
     );
   }, [draft?.timeline, query]);
 
+  if (authLoading && !user) {
+    return (
+      <div className="min-h-screen bg-background px-4 py-10 text-foreground">
+        <section
+          role="status"
+          aria-live="polite"
+          className="mx-auto max-w-md border border-border bg-card p-8 text-center"
+        >
+          <Spinner />
+          <p className="mt-4 text-sm font-semibold">Loading completed draft</p>
+        </section>
+      </div>
+    );
+  }
+
   if (!user) {
     return (
       <div className="min-h-screen bg-background px-4 py-10 text-foreground">
@@ -133,7 +137,7 @@ export default function DraftHistoryDetailPage() {
             Sign in to open archived draft boards.
           </p>
           <Link
-            href="/login"
+            href={withSafeNext('/login', currentPathWithQuery)}
             className={buttonStyles({ variant: 'primary', className: 'mt-5 w-full' })}
           >
             Sign in
@@ -164,7 +168,7 @@ export default function DraftHistoryDetailPage() {
                 <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted-foreground">
                   <span className="inline-flex items-center gap-1.5">
                     <CalendarClock className="h-4 w-4" aria-hidden="true" />
-                    Completed {formatDate(draft.completedAt)}
+                    Completed {formatDraftHistoryDate(draft.completedAt)}
                   </span>
                   <span>{draft.teamCount} teams</span>
                   <span>{draft.totalRounds} rounds</span>
@@ -173,17 +177,24 @@ export default function DraftHistoryDetailPage() {
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <Metric label="Picks" value={`${draft.picksMade}/${draft.totalPicks}`} />
-                <Metric label="Manual" value={draft.manualPickCount} />
-                <Metric label="Auto" value={draft.autoPickCount} />
-                <Metric label="Complete" value={`${draft.completionPct}%`} />
+                <DraftHistoryMetric
+                  label="Picks"
+                  value={`${draft.picksMade}/${draft.totalPicks}`}
+                />
+                <DraftHistoryMetric label="Manual" value={draft.manualPickCount} />
+                <DraftHistoryMetric label="Auto" value={draft.autoPickCount} />
+                <DraftHistoryMetric label="Complete" value={`${draft.completionPct}%`} />
               </div>
             </div>
           )}
         </section>
 
         {isLoading && (
-          <section className="border border-border bg-card p-8 text-center">
+          <section
+            role="status"
+            aria-live="polite"
+            className="border border-border bg-card p-8 text-center"
+          >
             <Spinner />
             <p className="mt-4 text-sm font-semibold">Loading completed draft</p>
           </section>
@@ -200,9 +211,10 @@ export default function DraftHistoryDetailPage() {
 
         {!isLoading && !error && draft && (
           <>
-            <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-              <PickFeature label="First pick" pick={draft.firstPick} />
-              <PickFeature label="Final pick" pick={draft.lastPick} />
+            {/* One row, two matching cards (Apple, Lockups: same size in a row). */}
+            <section className="grid gap-4 lg:grid-cols-2">
+              <DraftHistoryPickFeature label="First pick" pick={draft.firstPick} />
+              <DraftHistoryPickFeature label="Final pick" pick={draft.lastPick} />
             </section>
 
             <section className="border border-border bg-card p-4">
@@ -212,23 +224,45 @@ export default function DraftHistoryDetailPage() {
                   role="tablist"
                   aria-label="Draft history views"
                 >
-                  {[
-                    { id: 'rounds' as const, label: 'Rounds', icon: TableProperties },
-                    { id: 'rosters' as const, label: 'Rosters', icon: Users },
-                    { id: 'timeline' as const, label: 'Timeline', icon: Clock3 },
-                  ].map((tab) => {
+                  {(
+                    [
+                      { id: 'rounds', label: 'Rounds', icon: TableProperties },
+                      { id: 'rosters', label: 'Rosters', icon: Users },
+                      { id: 'timeline', label: 'Timeline', icon: Clock3 },
+                    ] as const
+                  ).map((tab, index, tabs) => {
                     const Icon = tab.icon;
+                    const isSelected = activeTab === tab.id;
                     return (
                       <button
                         key={tab.id}
+                        id={`draft-history-tab-${tab.id}`}
                         type="button"
                         role="tab"
                         aria-selected={activeTab === tab.id}
+                        aria-controls={`draft-history-panel-${tab.id}`}
+                        tabIndex={activeTab === tab.id ? 0 : -1}
                         onClick={() => setActiveTab(tab.id)}
-                        className={chipStyles({
-                          picked: activeTab === tab.id,
-                          className: 'justify-center',
-                        })}
+                        onKeyDown={(event) => {
+                          let nextIndex = -1;
+                          if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
+                          else if (event.key === 'ArrowLeft')
+                            nextIndex = (index - 1 + tabs.length) % tabs.length;
+                          else if (event.key === 'Home') nextIndex = 0;
+                          else if (event.key === 'End') nextIndex = tabs.length - 1;
+                          if (nextIndex === -1) return;
+                          event.preventDefault();
+                          const next = tabs[nextIndex];
+                          if (!next) return;
+                          setActiveTab(next.id);
+                          document.getElementById(`draft-history-tab-${next.id}`)?.focus();
+                        }}
+                        className={cn(
+                          chipStyles({ picked: isSelected }),
+                          // Packed 4px apart, so the ring sits inside the tab, not over the next one.
+                          focusInset,
+                          'justify-center'
+                        )}
                       >
                         <Icon className="h-4 w-4" aria-hidden="true" />
                         {tab.label}
@@ -239,250 +273,47 @@ export default function DraftHistoryDetailPage() {
                 <label htmlFor="draft-detail-search" className="sr-only">
                   Search picks
                 </label>
-                <div className="relative xl:w-[420px]">
-                  <Search
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="draft-detail-search"
-                    type="search"
-                    enterKeyHint="search"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    className="h-10 w-full rounded-md border border-input bg-background pl-10 pr-3 text-sm outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/20"
-                    placeholder="Search players, teams, positions, clubs, rounds"
-                  />
-                </div>
+                <SearchField
+                  id="draft-detail-search"
+                  size="sm"
+                  wrapperClassName="xl:w-[420px]"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Search players, teams, positions, clubs, rounds"
+                />
               </div>
             </section>
 
-            {activeTab === 'rounds' && <RoundsView draft={draft} query={query} />}
-            {activeTab === 'rosters' && <RostersView participants={draft.participants} />}
-            {activeTab === 'timeline' && <TimelineView picks={filteredTimeline} />}
+            <div
+              id={`draft-history-panel-${activeTab}`}
+              role="tabpanel"
+              aria-labelledby={`draft-history-tab-${activeTab}`}
+            >
+              {activeTab === 'rounds' && (
+                <DraftHistoryRoundsView
+                  draft={draft}
+                  query={query}
+                  onClearSearch={() => setQuery('')}
+                />
+              )}
+              {activeTab === 'rosters' && (
+                <DraftHistoryRostersView
+                  participants={draft.participants}
+                  query={query}
+                  onClearSearch={() => setQuery('')}
+                />
+              )}
+              {activeTab === 'timeline' && (
+                <DraftHistoryTimelineView
+                  picks={filteredTimeline}
+                  query={query}
+                  onClearSearch={() => setQuery('')}
+                />
+              )}
+            </div>
           </>
         )}
       </div>
     </div>
-  );
-}
-
-function Metric({ label, value }: { label: string; value: number | string }) {
-  return (
-    <div className="border border-border bg-background px-4 py-3">
-      <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-        {label}
-      </p>
-      <p className="mt-1 text-2xl font-semibold">{value}</p>
-    </div>
-  );
-}
-
-function PickFeature({ label, pick }: { label: string; pick: DraftHistoryPick | null }) {
-  if (!pick) {
-    return (
-      <section className="border border-border bg-card p-5">
-        <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-          {label}
-        </p>
-        <p className="mt-3 text-sm text-muted-foreground">No pick recorded</p>
-      </section>
-    );
-  }
-
-  return (
-    <section className="border border-border bg-card p-5">
-      <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-        {label}
-      </p>
-      <div className="mt-4 flex items-center gap-4">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-primary text-lg font-semibold text-primary-foreground">
-          {pick.overall}
-        </div>
-        <div className="min-w-0">
-          <h2 className="truncate text-lg font-semibold">{pick.player.name}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {pick.player.position} / {pick.player.club} / {pick.member.teamName}
-          </p>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function RoundsView({ draft, query }: { draft: DraftHistoryDetail; query: string }) {
-  const normalizedQuery = query.trim().toLowerCase();
-
-  return (
-    <section className="space-y-4">
-      {draft.rounds.map((round) => {
-        const picks = normalizedQuery
-          ? round.picks.filter((pick) =>
-              [
-                pick.player.name,
-                pick.player.position,
-                pick.player.club,
-                pick.member.teamName,
-                String(pick.overall),
-              ]
-                .join(' ')
-                .toLowerCase()
-                .includes(normalizedQuery)
-            )
-          : round.picks;
-
-        if (picks.length === 0) return null;
-
-        return (
-          <article key={round.round} className="border border-border bg-card">
-            <div className="border-b border-border px-5 py-4">
-              <h2 className="text-lg font-semibold">Round {round.round}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {picks.length} of {round.picks.length} selections shown
-              </p>
-            </div>
-            <div className="overflow-x-auto">
-              <table className={cn(tableStyles.table, 'min-w-[920px]')}>
-                <thead>
-                  <tr className={tableStyles.headRow}>
-                    <th className={cn(tableStyles.th, tableStyles.number, 'px-5')}>Pick</th>
-                    <th className={cn(tableStyles.th, 'px-5')}>Player</th>
-                    <th className={cn(tableStyles.th, 'px-5')}>Team</th>
-                    <th className={cn(tableStyles.th, tableStyles.number, 'px-5')}>Slot</th>
-                    <th className={cn(tableStyles.th, 'px-5')}>Mode</th>
-                    <th className={cn(tableStyles.th, 'px-5')}>Time</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {picks.map((pick) => (
-                    <PickRow key={pick.id} pick={pick} />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </article>
-        );
-      })}
-    </section>
-  );
-}
-
-function RostersView({ participants }: { participants: DraftHistoryParticipant[] }) {
-  return (
-    <section className="grid gap-4 xl:grid-cols-2">
-      {participants.map((participant) => (
-        <article key={participant.id} className="border border-border bg-card">
-          <div className="flex items-start justify-between gap-4 border-b border-border p-5">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-muted text-sm font-semibold text-muted-foreground">
-                {getInitials(participant.teamName)}
-              </div>
-              <div className="min-w-0">
-                <h2 className="truncate text-lg font-semibold">{participant.teamName}</h2>
-                <p className="truncate text-sm text-muted-foreground">
-                  {participant.displayName} / Slot {participant.slot ?? '-'}
-                </p>
-              </div>
-            </div>
-            <span className="rounded-md bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
-              {participant.pickCount} picks
-            </span>
-          </div>
-          <div className="overflow-x-auto">
-            <table className={cn(tableStyles.table, 'min-w-[640px]')}>
-              <thead>
-                <tr className={tableStyles.headRow}>
-                  <th className={cn(tableStyles.th, tableStyles.number, 'px-5')}>Pick</th>
-                  <th className={cn(tableStyles.th, 'px-5')}>Player</th>
-                  <th className={cn(tableStyles.th, 'px-5')}>Position</th>
-                  <th className={cn(tableStyles.th, 'px-5')}>Club</th>
-                </tr>
-              </thead>
-              <tbody>
-                {participant.picks.map((pick) => (
-                  <tr key={pick.id} className={tableStyles.row}>
-                    <td className={cn(tableStyles.td, tableStyles.number, 'px-5 font-semibold')}>
-                      #{pick.overall}
-                    </td>
-                    <td className={cn(tableStyles.td, 'px-5')}>{pick.player.name}</td>
-                    <td className={cn(tableStyles.td, 'px-5 text-muted-foreground')}>
-                      {pick.player.position}
-                    </td>
-                    <td className={cn(tableStyles.td, 'px-5 text-muted-foreground')}>
-                      {pick.player.club}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </article>
-      ))}
-    </section>
-  );
-}
-
-function TimelineView({ picks }: { picks: DraftHistoryPick[] }) {
-  return (
-    <section className="border border-border bg-card">
-      <div className="border-b border-border px-5 py-4">
-        <h2 className="text-lg font-semibold">Pick timeline</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Showing {picks.length} selections newest first
-        </p>
-      </div>
-      <div className="divide-y divide-border">
-        {picks.map((pick) => (
-          <div key={pick.id} className="grid gap-3 p-5 md:grid-cols-[96px_minmax(0,1fr)_220px]">
-            <div className="text-sm font-semibold">#{pick.overall}</div>
-            <div className="min-w-0">
-              <p className="truncate font-semibold">{pick.player.name}</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Round {pick.round} / {pick.player.position} / {pick.player.club}
-              </p>
-            </div>
-            <div className="text-sm text-muted-foreground md:text-right">
-              <p className="font-medium text-foreground">{pick.member.teamName}</p>
-              <p>{formatDate(pick.madeAt)}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function PickRow({ pick }: { pick: DraftHistoryPick }) {
-  return (
-    <tr className={tableStyles.row}>
-      <td className={cn(tableStyles.td, tableStyles.number, 'px-5 font-semibold')}>
-        #{pick.overall}
-      </td>
-      <td className={cn(tableStyles.td, 'px-5')}>
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-semibold text-muted-foreground">
-            {getInitials(pick.player.club)}
-          </div>
-          <div className="min-w-0">
-            <p className="truncate font-semibold">{pick.player.name}</p>
-            <p className="truncate text-xs text-muted-foreground">
-              {pick.player.position} / {pick.player.club}
-            </p>
-          </div>
-        </div>
-      </td>
-      <td className={cn(tableStyles.td, 'px-5')}>{pick.member.teamName}</td>
-      <td className={cn(tableStyles.td, tableStyles.number, 'px-5 text-muted-foreground')}>
-        {pick.slot}
-      </td>
-      <td className={cn(tableStyles.td, 'px-5')}>
-        <span className="rounded-md border border-border px-2 py-1 text-xs font-semibold text-muted-foreground">
-          {pick.auto ? 'Auto' : 'Manual'}
-        </span>
-      </td>
-      <td className={cn(tableStyles.td, 'px-5 text-muted-foreground')}>
-        {formatDate(pick.madeAt)}
-      </td>
-    </tr>
   );
 }

@@ -9,7 +9,7 @@ import DraftWatchlist from '@/components/draft/DraftWatchlist';
 import LivePickHeader from '@/components/draft/LivePickHeader';
 import PickFeed from '@/components/draft/PickFeed';
 import { useLeagueSocialWidget } from '@/components/league/social/LeagueSocialWidgetProvider';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import DraftErrorBoundary from '@/components/ui/ErrorBoundary';
 import { useDraft } from '@/contexts/DraftContext';
 import { useFocusTrap } from '@/hooks/useAccessibility';
@@ -30,7 +30,13 @@ import DraftQueue from './DraftQueue';
 import DraftStatusBanner from './DraftStatusBanner';
 import PlayerGrid from './PlayerGrid';
 import { sortDraftPlayers, type PlayerSortKey } from './sortDraftPlayers';
-import { Spinner } from '@/components/ui/Spinner';
+import {
+  DraftQueueFeedbackBanner,
+  DraftRoomErrorScreen,
+  DraftRoomLoadingScreen,
+  DraftRoomNotFoundScreen,
+  DraftStartFeedbackBanner,
+} from './DraftRoomBanners';
 
 import { PickStatusBanner } from './PickStatusBanner';
 import { useDraftBoardStaleness } from './useDraftBoardStaleness';
@@ -54,9 +60,19 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
   const [positionFilter, setPositionFilter] = useState<string>('ALL');
   const [sortBy, setSortBy] = useState<PlayerSortKey>('statlyZ');
   const [isPickFeedOpen, setIsPickFeedOpen] = useState(false);
+  const [isMobileRailOpen, setIsMobileRailOpen] = useState(false);
 
   // The trap moves focus into the mobile pick feed and returns it to the trigger on close.
   const pickFeedDialogRef = useFocusTrap<HTMLDivElement>(isPickFeedOpen);
+
+  useEffect(() => {
+    if (!isPickFeedOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [isPickFeedOpen]);
 
   // Participants/picks/players are guaranteed arrays by DraftContext
   const participants = draft.participants as DraftParticipant[];
@@ -181,69 +197,22 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
     return () => setLeagueContext(null);
   }, [draft.draft?.leagueId, draft.draft?.name, setLeagueContext]);
 
-  // Loading
   if (draft.isLoading) {
-    return (
-      <div className="flex min-h-[calc(100vh-var(--draft-room-bar))] items-center justify-center bg-background">
-        <div className="text-center">
-          <Spinner size="lg" label="Loading the draft room" className="mb-6" />
-          <h2 className="mb-2 text-2xl font-semibold text-foreground">Loading Draft Room</h2>
-          <p className="text-muted-foreground">Preparing your draft experience...</p>
-        </div>
-      </div>
-    );
+    return <DraftRoomLoadingScreen />;
   }
 
-  // Error
   if (draft.error) {
     return (
-      <div className="flex min-h-[calc(100vh-var(--draft-room-bar))] items-center justify-center bg-background p-4">
-        <div className="w-full max-w-md text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center bg-destructive/10">
-            <svg
-              className="h-8 w-8 text-destructive-text"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.5 0L4.268 19c-.77.833.192 2.5 1.732 2.5z"
-              />
-            </svg>
-          </div>
-          <h2 className="mb-4 text-2xl font-bold text-foreground">Draft Error</h2>
-          <p className="mb-6 text-muted-foreground">{draft.error}</p>
-          <button
-            type="button"
-            onClick={() => draft.forceRefresh()}
-            className={buttonStyles({ variant: 'primary', className: 'mr-2' })}
-          >
-            Retry
-          </button>
-          <button type="button" onClick={() => window.location.reload()} className={buttonStyles()}>
-            Refresh Page
-          </button>
-        </div>
-      </div>
+      <DraftRoomErrorScreen
+        error={draft.error}
+        onRetry={() => draft.forceRefresh()}
+        onReload={() => window.location.reload()}
+      />
     );
   }
 
-  // No draft
   if (!draft.draft) {
-    return (
-      <div className="flex min-h-[calc(100vh-var(--draft-room-bar))] items-center justify-center bg-background">
-        <div className="text-center">
-          <h2 className="mb-4 text-2xl font-bold text-foreground">Draft Not Found</h2>
-          <p className="text-muted-foreground">
-            The draft you&apos;re looking for doesn&apos;t exist.
-          </p>
-        </div>
-      </div>
-    );
+    return <DraftRoomNotFoundScreen />;
   }
 
   const activeDraft = draft.draft;
@@ -347,35 +316,12 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
 
           {/* A realtime update can start the draft after a failed attempt; the failure is then stale. */}
           {draft.startFeedback && activeDraft.status !== 'LIVE' && !isCompletedDraft ? (
-            <div
-              role="alert"
-              aria-label="Draft start status"
-              className="flex flex-col gap-3 border border-destructive-text bg-destructive-soft px-4 py-3 text-sm text-foreground sm:flex-row sm:items-center sm:justify-between"
-            >
-              <p>
-                <span className="font-semibold">The draft did not start.</span>{' '}
-                {draft.startFeedback.message}
-              </p>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => void draft.startDraft()}
-                  disabled={draft.isSaving}
-                  aria-label="Try starting again"
-                  className={buttonStyles({ className: 'shrink-0' })}
-                >
-                  Try again
-                </button>
-                <button
-                  type="button"
-                  onClick={draft.dismissStartFeedback}
-                  aria-label="Dismiss draft start message"
-                  className={buttonStyles({ className: 'shrink-0' })}
-                >
-                  Dismiss
-                </button>
-              </div>
-            </div>
+            <DraftStartFeedbackBanner
+              message={draft.startFeedback.message}
+              isSaving={draft.isSaving}
+              onRetry={() => void draft.startDraft()}
+              onDismiss={draft.dismissStartFeedback}
+            />
           ) : null}
 
           {/* Draft Status Banner */}
@@ -420,7 +366,11 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
         </div>
 
         {/* Main Content */}
-        <main className="mx-auto w-full max-w-[2100px] px-4 pb-6 sm:px-6 lg:px-8">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-[2100px] px-4 pb-6 sm:px-6 lg:px-8 outline-none"
+        >
           {isCompletedDraft ? (
             <section
               aria-label="Draft complete next steps"
@@ -448,7 +398,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                 <div className="grid gap-3 sm:grid-cols-3">
                   <Link
                     href={leagueHubHref}
-                    className="rounded-cut border border-foreground bg-card p-4 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className={`rounded-cut border border-foreground bg-card p-4 text-left transition-colors hover:bg-muted ${focusOutline}`}
                   >
                     <span className="block text-sm font-semibold text-foreground">
                       Go back to league hub
@@ -459,16 +409,16 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                   </Link>
                   <Link
                     href={historyHref}
-                    className="rounded-cut border border-brand-bar bg-brand-bar p-4 text-left text-brand-bar-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    className={`rounded-cut border border-brand-bar bg-brand-bar p-4 text-left text-brand-bar-foreground transition-colors hover:border-brand-bar-hover hover:bg-brand-bar-hover ${focusOutline}`}
                   >
                     <span className="block text-sm font-semibold">Review completed draft</span>
-                    <span className="mt-2 block text-xs leading-5 text-brand-bar-foreground/80">
+                    <span className="mt-2 block text-xs leading-5">
                       Open the final pick timeline, round tables, and every team result.
                     </span>
                   </Link>
                   <Link
                     href={rosterHref}
-                    className="rounded-cut border border-border bg-muted p-4 text-left transition-colors hover:bg-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className={`rounded-cut border border-border bg-muted p-4 text-left transition-colors hover:bg-border ${focusOutline}`}
                   >
                     <span className="block text-sm font-semibold text-foreground">
                       Review my roster
@@ -541,60 +491,14 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
               />
             ) : null}
 
-            {!isCompletedDraft && queueMutationFeedback ? (
-              <div
-                className={`mt-4 flex flex-col gap-3 border px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between ${
-                  queueMutationFeedback.kind === 'error'
-                    ? 'border-destructive/40 bg-destructive/10 text-foreground'
-                    : 'border-border bg-card text-foreground'
-                }`}
-              >
-                <p
-                  role={
-                    queueMutationFeedback.kind === 'error' && !isQueueMutationPending
-                      ? 'alert'
-                      : 'status'
-                  }
-                  aria-live={
-                    queueMutationFeedback.kind === 'success' || isQueueMutationPending
-                      ? 'polite'
-                      : undefined
-                  }
-                  aria-atomic="true"
-                >
-                  {queueMutationFeedback.kind === 'error' && isQueueMutationPending
-                    ? 'Retrying queue update…'
-                    : queueMutationFeedback.message}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (isQueueMutationPending) return;
-                    if (queueMutationFeedback.kind === 'error') {
-                      void handleRetryQueueUpdate();
-                    } else {
-                      dismissQueueFeedback();
-                    }
-                  }}
-                  aria-disabled={isQueueMutationPending}
-                  className={buttonStyles({ className: 'shrink-0' })}
-                >
-                  {queueMutationFeedback.kind === 'error' ? 'Retry queue update' : 'Dismiss'}
-                </button>
-              </div>
-            ) : !isCompletedDraft && isQueueMutationPending ? (
-              <div
-                role="status"
-                aria-live="polite"
-                aria-atomic="true"
-                className="mt-4 border border-border bg-card px-4 py-3 text-sm font-medium text-foreground"
-              >
-                Saving queue…
-              </div>
-            ) : !isCompletedDraft && queueAnnouncement ? (
-              <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-                {queueAnnouncement}
-              </p>
+            {!isCompletedDraft ? (
+              <DraftQueueFeedbackBanner
+                feedback={queueMutationFeedback}
+                isPending={isQueueMutationPending}
+                announcement={queueAnnouncement}
+                onRetry={() => void handleRetryQueueUpdate()}
+                onDismiss={dismissQueueFeedback}
+              />
             ) : null}
           </div>
 
@@ -608,16 +512,40 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
               aria-label="Draft board"
               className="mt-6 grid min-h-[calc(100vh-24rem)] items-stretch gap-4 lg:grid-cols-[minmax(17rem,19rem)_minmax(0,1fr)] xl:min-h-[calc(100vh-20rem)] xl:grid-cols-[minmax(18rem,20rem)_minmax(0,1fr)_minmax(20rem,22rem)] 2xl:grid-cols-[20rem_minmax(0,1fr)_22rem]"
             >
-              <DraftLeftRail
-                draftStatus={activeDraft.status}
-                storageKey={`draft-left-rail:${activeDraft.id}:${userMemberId || userId}`}
-                rosterSlots={rosterSlots}
-                queueCount={queuePlayerIds.length}
-                watchlistCount={watchlistItems.length}
-                queuePanel={queuePanel}
-                watchlistPanel={watchlistPanel}
-                className="ground-white h-full min-h-[30rem] border-border bg-card text-foreground lg:sticky lg:top-[calc(var(--draft-room-bar)+1rem)] lg:max-h-[calc(100vh-var(--draft-room-bar)-2rem)]"
-              />
+              <div className="lg:hidden">
+                <button
+                  type="button"
+                  onClick={() => setIsMobileRailOpen((open) => !open)}
+                  aria-expanded={isMobileRailOpen}
+                  aria-controls="mobile-draft-left-rail"
+                  className={cn(
+                    buttonStyles({ variant: 'outline', size: 'sm' }),
+                    'w-full justify-between'
+                  )}
+                >
+                  <span>
+                    {isMobileRailOpen ? 'Hide' : 'Show'} roster, queue ({queuePlayerIds.length})
+                    &amp; watchlist ({watchlistItems.length})
+                  </span>
+                  <span aria-hidden="true">{isMobileRailOpen ? '−' : '+'}</span>
+                </button>
+              </div>
+
+              <div
+                id="mobile-draft-left-rail"
+                className={isMobileRailOpen ? 'block min-h-0' : 'hidden min-h-0 lg:block'}
+              >
+                <DraftLeftRail
+                  draftStatus={activeDraft.status}
+                  storageKey={`draft-left-rail:${activeDraft.id}:${userMemberId || userId}`}
+                  rosterSlots={rosterSlots}
+                  queueCount={queuePlayerIds.length}
+                  watchlistCount={watchlistItems.length}
+                  queuePanel={queuePanel}
+                  watchlistPanel={watchlistPanel}
+                  className="ground-white h-full min-h-[30rem] border-border bg-card text-foreground lg:sticky lg:top-[calc(var(--draft-room-bar)+1rem)] lg:max-h-[calc(100vh-var(--draft-room-bar)-2rem)]"
+                />
+              </div>
 
               <div className="flex min-h-0 min-w-0 overflow-x-auto">
                 <PlayerGrid
@@ -657,7 +585,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                 />
               </div>
 
-              <aside className="hidden min-h-0 lg:block" aria-label="Desktop pick feed">
+              <aside className="hidden min-h-0 xl:block" aria-label="Desktop pick feed">
                 <div className="ground-white sticky top-[calc(var(--draft-room-bar)+1rem)] flex h-full min-h-[30rem] max-h-[calc(100vh-var(--draft-room-bar)-2rem)] flex-col overflow-hidden border border-border bg-card p-3 text-foreground">
                   {desktopPickFeed}
                 </div>
@@ -672,11 +600,18 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
           onClick={() => setIsPickFeedOpen(true)}
           className={cn(
             buttonStyles({ variant: 'primary' }),
-            'fixed bottom-6 left-6 z-40 size-14 rounded-cut-float px-0 shadow-hard lg:hidden'
+            'fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-[calc(1.5rem+env(safe-area-inset-left))] z-40 size-14 rounded-cut-float px-0 shadow-hard xl:hidden'
           )}
-          aria-label="Open Pick Feed"
+          aria-label="Open pick feed"
         >
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg
+            aria-hidden="true"
+            focusable="false"
+            className="w-6 h-6"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
             <path
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -689,7 +624,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
         {/* Mobile Pick Feed Modal */}
         {isPickFeedOpen && (
           <div
-            className="fixed inset-0 z-50 bg-overlay lg:hidden"
+            className="fixed inset-0 z-50 bg-overlay xl:hidden"
             role="presentation"
             onClick={(e) => {
               if (e.target === e.currentTarget) {
@@ -715,7 +650,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                   type="button"
                   onClick={() => setIsPickFeedOpen(false)}
                   className={cn(buttonStyles(), 'size-11 px-0')}
-                  aria-label="Close Pick Feed"
+                  aria-label="Close pick feed"
                 >
                   <svg
                     className="w-5 h-5"
@@ -734,7 +669,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                 </button>
               </div>
               <div id="pickFeedTitle" className="sr-only">
-                Pick Feed
+                Pick feed
               </div>
               <div>{mobilePickFeed}</div>
             </div>

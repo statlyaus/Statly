@@ -1,10 +1,17 @@
 'use client';
 
 import { Plus, Trash2 } from 'lucide-react';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import type { CompetitionSnapshot } from './competitionSettingsModel';
 import type { CompetitionSettingsState } from './useCompetitionSettings';
+
+/** "QUALIFYING_FINAL_1" reads as "Qualifying final 1". */
+function sentenceCase(key: string): string {
+  const words = key.replaceAll('_', ' ').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
 
 /** Per-round fixture list where the commissioner adds, edits and deletes matchups. */
 export function CompetitionFixtureEditor({
@@ -16,6 +23,24 @@ export function CompetitionFixtureEditor({
 }) {
   const { isSaving, fixtureDrafts, setFixtureDrafts, canManage, saveFixture, deleteFixture } =
     settings;
+  const { confirm, dialog } = useConfirmDialog();
+  const teamName = (memberId: string) =>
+    snapshot.teams.find((team) => team.id === memberId)?.teamName ?? 'To be decided';
+
+  async function handleDeleteFixture(
+    round: number,
+    matchupId: string,
+    fixtureLabel: string
+  ): Promise<void> {
+    const confirmed = await confirm({
+      title: `Delete ${fixtureLabel.toLowerCase()} from Round ${round}?`,
+      description: `This removes the ${fixtureLabel.toLowerCase()} from Round ${round} and cannot be undone.`,
+      confirmLabel: 'Delete fixture',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
+    await deleteFixture(round, matchupId);
+  }
 
   return (
     <div className="border-t border-border pt-4">
@@ -70,26 +95,38 @@ export function CompetitionFixtureEditor({
                   const draft = fixtureDrafts[key];
                   if (!draft) return null;
                   const label = matchup?.bracketKey
-                    ? matchup.bracketKey.replaceAll('_', ' ')
+                    ? sentenceCase(matchup.bracketKey)
                     : matchup
                       ? 'Fixture'
                       : 'New fixture';
 
+                  // Fixtures this person cannot change (not the commissioner, a finalised round, or a
+                  // finals slot filled from results) read as text, not as switched-off menus.
+                  const editable = canManage && !isRoundReadOnly && !matchup?.bracketKey;
+                  if (!editable) {
+                    return (
+                      <p key={key} className="text-sm text-foreground">
+                        <span className="font-medium">{label}: </span>
+                        {draft.byeMemberId
+                          ? `${teamName(draft.byeMemberId)} has the bye`
+                          : `${teamName(draft.homeMemberId)} v ${teamName(draft.awayMemberId)}`}
+                      </p>
+                    );
+                  }
+
                   return (
-                    <div
+                    <fieldset
                       key={key}
-                      className="grid gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end"
+                      className="grid min-w-0 gap-2 border-0 p-0 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end"
                     >
+                      <legend className="sr-only">
+                        Round {competitionRound.round}, {label.toLowerCase()}
+                      </legend>
                       <label className="flex flex-col gap-1 font-medium text-foreground">
-                        {label} home
+                        Home team
                         <select
                           value={draft.homeMemberId}
-                          disabled={
-                            !canManage ||
-                            isSaving ||
-                            isRoundReadOnly ||
-                            Boolean(matchup?.bracketKey)
-                          }
+                          disabled={isSaving}
                           onChange={(event) =>
                             setFixtureDrafts((current) => ({
                               ...current,
@@ -100,7 +137,7 @@ export function CompetitionFixtureEditor({
                               },
                             }))
                           }
-                          className="h-10 rounded-md border border-border bg-field px-3"
+                          className={fieldStyles()}
                         >
                           <option value="">Unassigned</option>
                           {snapshot.teams.map((team) => (
@@ -111,15 +148,10 @@ export function CompetitionFixtureEditor({
                         </select>
                       </label>
                       <label className="flex flex-col gap-1 font-medium text-foreground">
-                        Away
+                        Away team
                         <select
                           value={draft.awayMemberId}
-                          disabled={
-                            !canManage ||
-                            isSaving ||
-                            isRoundReadOnly ||
-                            Boolean(matchup?.bracketKey)
-                          }
+                          disabled={isSaving}
                           onChange={(event) =>
                             setFixtureDrafts((current) => ({
                               ...current,
@@ -130,7 +162,7 @@ export function CompetitionFixtureEditor({
                               },
                             }))
                           }
-                          className="h-10 rounded-md border border-border bg-field px-3"
+                          className={fieldStyles()}
                         >
                           <option value="">Unassigned</option>
                           {snapshot.teams.map((team) => (
@@ -144,12 +176,7 @@ export function CompetitionFixtureEditor({
                         Bye team
                         <select
                           value={draft.byeMemberId}
-                          disabled={
-                            !canManage ||
-                            isSaving ||
-                            isRoundReadOnly ||
-                            Boolean(matchup?.bracketKey)
-                          }
+                          disabled={isSaving}
                           onChange={(event) =>
                             setFixtureDrafts((current) => ({
                               ...current,
@@ -161,7 +188,7 @@ export function CompetitionFixtureEditor({
                               },
                             }))
                           }
-                          className="h-10 rounded-md border border-border bg-field px-3"
+                          className={fieldStyles()}
                         >
                           <option value="">Not a bye</option>
                           {snapshot.teams.map((team) => (
@@ -171,36 +198,35 @@ export function CompetitionFixtureEditor({
                           ))}
                         </select>
                       </label>
-                      {canManage && !matchup?.bracketKey ? (
-                        <div className="flex min-h-11 items-center gap-2">
+                      <div className="flex min-h-11 items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void saveFixture(competitionRound.round, key)}
+                          disabled={
+                            isSaving ||
+                            (!draft.byeMemberId && (!draft.homeMemberId || !draft.awayMemberId))
+                          }
+                          className={buttonStyles({ variant: 'primary' })}
+                        >
+                          {matchup ? null : <Plus aria-hidden="true" className="size-5" />}
+                          {matchup ? 'Save fixture' : 'Add fixture'}
+                        </button>
+                        {matchup ? (
                           <button
                             type="button"
-                            onClick={() => void saveFixture(competitionRound.round, key)}
-                            disabled={
-                              isSaving ||
-                              isRoundReadOnly ||
-                              (!draft.byeMemberId && (!draft.homeMemberId || !draft.awayMemberId))
+                            aria-label={`Delete ${label} from round ${competitionRound.round}`}
+                            title="Delete fixture"
+                            onClick={() =>
+                              void handleDeleteFixture(competitionRound.round, matchup.id, label)
                             }
-                            className={buttonStyles({ variant: 'primary' })}
+                            disabled={isSaving}
+                            className={cn(buttonStyles(), 'size-11 px-0')}
                           >
-                            {matchup ? null : <Plus aria-hidden="true" className="size-5" />}
-                            {matchup ? 'Save' : 'Add'}
+                            <Trash2 aria-hidden="true" className="size-5" />
                           </button>
-                          {matchup && !matchup.bracketKey ? (
-                            <button
-                              type="button"
-                              aria-label={`Delete ${label} from round ${competitionRound.round}`}
-                              title="Delete fixture"
-                              onClick={() => void deleteFixture(competitionRound.round, matchup.id)}
-                              disabled={isSaving || isRoundReadOnly}
-                              className={cn(buttonStyles(), 'size-11 px-0')}
-                            >
-                              <Trash2 aria-hidden="true" className="size-5" />
-                            </button>
-                          ) : null}
-                        </div>
-                      ) : null}
-                    </div>
+                        ) : null}
+                      </div>
+                    </fieldset>
                   );
                 })}
               </div>
@@ -208,6 +234,7 @@ export function CompetitionFixtureEditor({
           );
         })}
       </div>
+      {dialog}
     </div>
   );
 }

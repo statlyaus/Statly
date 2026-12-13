@@ -1,15 +1,19 @@
 #!/usr/bin/env node
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { FieldValue, getFirestore, type DocumentReference } from 'firebase-admin/firestore';
-import { createHash } from 'crypto';
 import * as readline from 'readline';
 
 import { findFixtureMatch, shouldStoreMatchStats, type FixtureMatch } from './fixtureIngest';
 import { normalizePlayerRow, toProcessedStats, type PlayerRow } from './normalizePlayerRow';
+import {
+  completePlayerStatRows,
+  computeCanonicalRowChecksum,
+  resolveFootywireClub,
+} from './statsIngest';
 
-// Initialize Firebase Admin using same pattern as main project
-if (getApps().length === 0) {
-  try {
+// Initialize Firebase Admin lazily so importing helpers never requires credentials.
+function getDb() {
+  if (getApps().length === 0) {
     const serviceAccountBase64 = process.env.FIREBASE_SERVICE_ACCOUNT_JSON_BASE64;
 
     if (!serviceAccountBase64) {
@@ -29,60 +33,9 @@ if (getApps().length === 0) {
     });
 
     console.log(`🔥 Firebase Admin initialized for project: ${serviceAccount.project_id}`);
-  } catch (error) {
-    console.error('Failed to initialize Firebase Admin:', error);
-    process.exit(1);
   }
-}
 
-const db = getFirestore();
-
-// Team abbreviation mapping
-const TEAM_ABBR: Record<string, string> = {
-  Adelaide: 'ADE',
-  'Adelaide Crows': 'ADE',
-  'Brisbane Lions': 'BRL',
-  Brisbane: 'BRL',
-  Carlton: 'CAR',
-  'Carlton Blues': 'CAR',
-  Collingwood: 'COL',
-  'Collingwood Magpies': 'COL',
-  Essendon: 'ESS',
-  'Essendon Bombers': 'ESS',
-  Fremantle: 'FRE',
-  'Fremantle Dockers': 'FRE',
-  Geelong: 'GEE',
-  'Geelong Cats': 'GEE',
-  'Gold Coast': 'GCS',
-  'Gold Coast Suns': 'GCS',
-  GWS: 'GWS',
-  'GWS Giants': 'GWS',
-  'Greater Western Sydney': 'GWS',
-  Hawthorn: 'HAW',
-  'Hawthorn Hawks': 'HAW',
-  Melbourne: 'MEL',
-  'Melbourne Demons': 'MEL',
-  'North Melbourne': 'NTH',
-  'North Melbourne Kangaroos': 'NTH',
-  'Port Adelaide': 'PTA',
-  'Port Adelaide Power': 'PTA',
-  Richmond: 'RIC',
-  'Richmond Tigers': 'RIC',
-  'St Kilda': 'STK',
-  'St Kilda Saints': 'STK',
-  Sydney: 'SYD',
-  'Sydney Swans': 'SYD',
-  'West Coast': 'WCE',
-  'West Coast Eagles': 'WCE',
-  'Western Bulldogs': 'WBD',
-  Footscray: 'WBD',
-};
-
-function getTeamAbbr(team: string): string {
-  if (!team || typeof team !== 'string') {
-    return 'UNK';
-  }
-  return TEAM_ABBR[team] || team.substring(0, 3).toUpperCase();
+  return getFirestore();
 }
 
 function slugify(name: string): string {
@@ -91,10 +44,6 @@ function slugify(name: string): string {
     .replace(/[^a-z0-9\s-]/g, '')
     .trim()
     .replace(/[\s-]+/g, '_');
-}
-
-function computeChecksum(data: any): string {
-  return createHash('md5').update(JSON.stringify(data)).digest('hex');
 }
 
 const FIRESTORE_BATCH_LIMIT = 400;
@@ -108,6 +57,7 @@ function readRoundFixture(season: number, round: number): Promise<StoredFixtureM
   const key = `${season}:${round}`;
   let fixture = fixtureByRound.get(key);
   if (!fixture) {
+    const db = getDb();
     fixture = db
       .collection('matches')
       .where('season', '==', season)
@@ -147,10 +97,10 @@ interface PreparedPlayerDoc {
 }
 
 async function preparePlayerDocument(row: PlayerRow): Promise<PreparedPlayerDoc | null> {
-  const teamAbbr = getTeamAbbr(row.team);
-  const oppAbbr = row.opposition ? getTeamAbbr(row.opposition) : 'UNK';
+  const team = resolveFootywireClub(row.team);
+  const opp = resolveFootywireClub(row.opposition);
 
-  const match = await resolveFixtureMatch(row, teamAbbr, oppAbbr);
+  const match = await resolveFixtureMatch(row, team.abbr, opp.abbr);
   const matchUid = match.match_uid;
   const playerUid = `ply_${slugify(row.player_name)}`;
   const docId = `${matchUid}_${playerUid}`;
@@ -161,27 +111,27 @@ async function preparePlayerDocument(row: PlayerRow): Promise<PreparedPlayerDoc 
     return null;
   }
 
-  // Compute checksum of raw data
-  const rawChecksum = computeChecksum(row);
+  // Deterministic checksum over sorted keys of the normalized row.
+  const rawChecksum = computeCanonicalRowChecksum(row);
 
   // Missing stats stay null; a row missing a category stat throws before anything is written.
   const stats = toProcessedStats(row);
 
   return {
     docId,
-    docRef: db.collection('player_match_stats').doc(docId),
+    docRef: getDb().collection('player_match_stats').doc(docId),
     rawChecksum,
     playerName: row.player_name,
-    team: row.team,
+    team: team.name,
     documentData: {
       match_uid: matchUid,
       player_uid: playerUid,
       season: row.season,
       round: row.round,
-      team: row.team,
-      team_abbr: teamAbbr,
-      opposition: row.opposition || 'Unknown',
-      opposition_abbr: oppAbbr,
+      team: team.name,
+      team_abbr: team.abbr,
+      opposition: opp.name,
+      opposition_abbr: opp.abbr,
       player_name: row.player_name,
       stats,
       raw_row: row, // Store original data
@@ -209,6 +159,7 @@ async function processPlayerRow(row: PlayerRow): Promise<void> {
 async function flushPreparedBatch(items: PreparedPlayerDoc[]): Promise<void> {
   if (items.length === 0) return;
 
+  const db = getDb();
   const existingDocs = await db.getAll(...items.map((item) => item.docRef));
   const changed: PreparedPlayerDoc[] = [];
 
@@ -242,60 +193,48 @@ async function main(): Promise<void> {
 
   const rl = readline.createInterface({
     input: process.stdin,
-    output: process.stdout,
     terminal: false,
   });
 
-  let processedCount = 0;
-  let errorCount = 0;
-  const pendingByDocId = new Map<string, PreparedPlayerDoc>();
-
+  // Fail closed: parse, verify the trailing `end_of_stats` sentinel, normalize and prepare every
+  // document before committing the first Firestore batch. Any error aborts with nothing written.
+  const parsedLines: unknown[] = [];
   for await (const line of rl) {
     if (!line.trim()) continue;
+    parsedLines.push(JSON.parse(line));
+  }
 
-    try {
-      const row = normalizePlayerRow(JSON.parse(line));
-      const prepared = await preparePlayerDocument(row);
-      if (prepared) {
-        pendingByDocId.set(prepared.docId, prepared);
-        if (pendingByDocId.size >= FIRESTORE_BATCH_LIMIT) {
-          await flushPreparedBatch(Array.from(pendingByDocId.values()));
-          pendingByDocId.clear();
-        }
-      }
-      processedCount++;
-    } catch (error) {
-      console.error(`Error processing line: ${line}`, error);
-      errorCount++;
+  const rows = completePlayerStatRows(parsedLines);
+  const stagedByDocId = new Map<string, PreparedPlayerDoc>();
+  for (const row of rows) {
+    const prepared = await preparePlayerDocument(row);
+    if (prepared) {
+      stagedByDocId.set(prepared.docId, prepared);
     }
   }
 
-  if (pendingByDocId.size > 0) {
-    await flushPreparedBatch(Array.from(pendingByDocId.values()));
-    pendingByDocId.clear();
+  const staged = Array.from(stagedByDocId.values());
+  for (let start = 0; start < staged.length; start += FIRESTORE_BATCH_LIMIT) {
+    await flushPreparedBatch(staged.slice(start, start + FIRESTORE_BATCH_LIMIT));
   }
 
-  console.log(`\nETL Complete: ${processedCount} processed, ${errorCount} errors`);
-
-  if (errorCount > 0) {
-    process.exitCode = 1;
-  }
+  console.log(`\nETL Complete: ${rows.length} rows staged, ${staged.length} eligible for write`);
 }
 
-// Handle graceful shutdown
+// Interrupted runs must exit non-zero so supervisors never mistake an abort for a completed ingest.
 process.on('SIGINT', () => {
-  console.log('\nReceived SIGINT, shutting down gracefully...');
-  process.exit(0);
+  console.error('\nReceived SIGINT, aborting ETL processor...');
+  process.exit(130);
 });
 
 process.on('SIGTERM', () => {
-  console.log('\nReceived SIGTERM, shutting down gracefully...');
-  process.exit(0);
+  console.error('\nReceived SIGTERM, aborting ETL processor...');
+  process.exit(143);
 });
 
 if (require.main === module) {
   main().catch((error) => {
-    console.error('Fatal ETL processor error:', error);
+    console.error('Fatal ETL processor error (nothing written during validation):', error);
     process.exitCode = 1;
   });
 }

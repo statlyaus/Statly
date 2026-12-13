@@ -58,12 +58,23 @@ async function pingWithRetry(
   }
 }
 
+function attachAdapterErrorHandler(client: RedisAdapterClient, role: 'publish' | 'subscribe') {
+  client.on('error', (error: Error) => {
+    logger.error(`Socket.IO Redis adapter ${role} client error`, {
+      role,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  });
+}
+
 export async function installSocketRedisAdapter(
   io: SocketIOServer,
   redis: RedisAdapterClient
 ): Promise<SocketRedisAdapterLifecycle> {
   const publishClient = redis.duplicate();
   const subscribeClient = redis.duplicate();
+  attachAdapterErrorHandler(publishClient, 'publish');
+  attachAdapterErrorHandler(subscribeClient, 'subscribe');
 
   try {
     await pingWithRetry(publishClient, subscribeClient);

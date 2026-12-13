@@ -71,7 +71,7 @@ describe('AuthForm initial validation state', () => {
       <AuthForm initialMode="login" nextUrl="/dashboard" autoRedirectIfAuthenticated />
     );
 
-    await user.type(screen.getByLabelText('Email Address'), 'test@example.com');
+    await user.type(screen.getByLabelText('Email address'), 'test@example.com');
     await user.type(screen.getByLabelText('Password'), 'password123');
     await user.click(screen.getByRole('button', { name: 'Sign In' }));
 
@@ -85,7 +85,7 @@ describe('AuthForm initial validation state', () => {
     await waitFor(() => {
       expect(mocks.replace).toHaveBeenCalledTimes(1);
     });
-    expect(screen.queryByText('Welcome back!')).not.toBeInTheDocument();
+    expect(screen.queryByText('Welcome back')).not.toBeInTheDocument();
   });
 
   it('keeps the user on the login form when the server auth handoff fails', async () => {
@@ -98,7 +98,7 @@ describe('AuthForm initial validation state', () => {
 
     render(<AuthForm initialMode="login" nextUrl="/dashboard" showModeSwitch={false} />);
 
-    await user.type(screen.getByLabelText('Email Address'), 'test@example.com');
+    await user.type(screen.getByLabelText('Email address'), 'test@example.com');
     await user.type(screen.getByLabelText('Password'), 'password123');
     await user.click(screen.getByRole('button', { name: 'Sign In' }));
 
@@ -119,6 +119,6 @@ describe('AuthForm initial validation state', () => {
     await waitFor(() => {
       expect(mocks.replace).toHaveBeenCalledWith('/dashboard');
     });
-    expect(screen.queryByText('Welcome back!')).not.toBeInTheDocument();
+    expect(screen.queryByText('Welcome back')).not.toBeInTheDocument();
   });
 });

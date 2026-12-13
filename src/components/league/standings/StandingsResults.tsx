@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 
-import { getTeamInitials } from '@/components/league/leagueTabPanelUtils';
 import { ResultChip, TeamMark } from '@/components/scores/MatchupScore';
 import { tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
@@ -49,7 +48,13 @@ export function StandingsResults({
       >
         {readout}
       </p>
-      <div className="relative overflow-x-auto">
+      <div
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Scrollable table needs a keyboard-scroll target.
+        tabIndex={0}
+        role="region"
+        aria-label="Results by round table"
+        className="relative overflow-x-auto focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-[3px]"
+      >
         <table className={cn(tableStyles.table, 'table-fixed')} style={{ minWidth }}>
           <caption className="sr-only">Results by round for every team, in ladder order</caption>
           <thead>
@@ -100,7 +105,12 @@ export function StandingsResults({
                       <span className="w-5 text-right text-sm font-bold tabular-nums text-foreground">
                         {team.rank}
                       </span>
-                      <TeamMark teamName={team.teamName} logoUrl={team.teamLogoUrl} size="sm" />
+                      <TeamMark
+                        teamName={team.teamName}
+                        logoUrl={team.teamLogoUrl}
+                        logoFraming={team.teamLogoFraming}
+                        size="sm"
+                      />
                       <span className="truncate font-semibold text-foreground">
                         {team.teamName}
                       </span>
@@ -117,7 +127,7 @@ export function StandingsResults({
                           <ResultCell
                             result={result}
                             label={`Round ${round.round}: ${team.teamName} ${describeResult(result, opponent?.teamName ?? null)}`}
-                            opponentInitials={opponent ? getTeamInitials(opponent.teamName) : null}
+                            opponent={opponent ?? null}
                             href={
                               involvesYou &&
                               result.status !== 'BYE' &&
@@ -151,14 +161,14 @@ export function StandingsResults({
 function ResultCell({
   result,
   label,
-  opponentInitials,
+  opponent,
   href,
   onShow,
   onHide,
 }: {
   result: TeamRoundResult;
   label: string;
-  opponentInitials: string | null;
+  opponent: StandingsData['teams'][number] | null;
   href: string | null;
   onShow: (text: string) => void;
   onHide: () => void;
@@ -182,7 +192,21 @@ function ResultCell({
       </span>
     ) : (
       <span className="text-xs text-muted-foreground">
-        {opponentInitials ? `v ${opponentInitials}` : 'TBC'}
+        {opponent ? (
+          // The opponent's own symbol when it has one, initials only when not (Apple, Lockups:
+          // monograms).
+          <span className="inline-flex items-center gap-1">
+            v
+            <TeamMark
+              teamName={opponent.teamName}
+              logoUrl={opponent.teamLogoUrl}
+              logoFraming={opponent.teamLogoFraming}
+              size="sm"
+            />
+          </span>
+        ) : (
+          'TBC'
+        )}
       </span>
     );
   const common = {

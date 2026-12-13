@@ -4,7 +4,7 @@ import { LeagueMatchupsPanel } from '@/components/league/matchups/LeagueMatchups
 import { LeagueToolPage } from '@/components/league/tools/LeagueToolPage';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Live Scoring | Statly' };
+export const metadata: Metadata = { title: 'Live scoring' };
 
 export default async function LiveScoringPage({
   searchParams,

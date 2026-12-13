@@ -10,7 +10,7 @@ import type {
   CommissionerLeague,
   CommissionerLeagueMember,
 } from '@/server/leagues/commissionerReadModel';
-import { alertStyles, buttonStyles, tableStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles, fieldStyles, tableStyles } from '@/components/ui/controlStyles';
 import { ShareButton } from '@/components/ui/ShareButton';
 import { INVITE_ACCESS_SUMMARY } from '@/lib/leagues/inviteAccess';
 import { cn } from '@/lib/utils';
@@ -103,7 +103,7 @@ export default function CommissionerWorkspace({
               <select
                 value={league.id}
                 onChange={(event) => router.push(`/commissioner?league=${event.target.value}`)}
-                className="mt-1 block h-11 w-full rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-56"
+                className={cn(fieldStyles(), 'mt-1 block sm:w-56')}
               >
                 {leagues.map((option) => (
                   <option key={option.id} value={option.id}>
@@ -118,6 +118,8 @@ export default function CommissionerWorkspace({
             text={`Join ${league.name} on Statly with invite code ${league.inviteCode}.`}
             url={`/leagues/join?code=${encodeURIComponent(league.inviteCode)}`}
             label="Share invite"
+            // Stacked on a phone, every action is full width (Apple, Lockups: same size in a group).
+            className="max-sm:items-stretch"
           />
           <Link
             href={`/leagues/${league.id}?tab=league-settings`}
@@ -194,12 +196,12 @@ export default function CommissionerWorkspace({
                   </td>
                   <td className={tableStyles.td}>
                     {member.isOwner ? null : (
-                      <div className="flex flex-col items-end gap-2 sm:flex-row sm:justify-end">
+                      <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:justify-end">
                         <button
                           type="button"
                           disabled={pendingUserId !== null}
                           onClick={() => void transferOwnership(member)}
-                          aria-label={`Make ${member.teamName} owner`}
+                          aria-label={`Make owner: ${member.teamName}`}
                           className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 px-3 text-xs')}
                         >
                           Make owner

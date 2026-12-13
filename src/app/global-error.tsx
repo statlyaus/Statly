@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { RefreshCw, AlertTriangle } from 'lucide-react';
 
+import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import { failureReason } from '@/components/ui/RouteErrorState';
 import { buttonStyles } from '@/components/ui/controlStyles';
 // global-error replaces the root layout, so it must load the global styles and tokens itself.
@@ -21,12 +22,15 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <html lang="en" data-theme="light">
+    <html lang="en-AU" data-theme="light">
       <body className="font-sans">
         <main className="flex min-h-screen items-center justify-center bg-background p-4 text-foreground">
           <div className="max-w-md text-center">
-            <div className="mx-auto mb-4 h-12 w-12 text-destructive-text">
-              <AlertTriangle aria-hidden="true" />
+            <p className="mb-6">
+              <StatlyWordmark className="text-foreground" />
+            </p>
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center text-destructive-text">
+              <AlertTriangle aria-hidden="true" className="size-12" />
             </div>
             {/* Reports go out only where a Sentry DSN is set, so the page promises none. */}
             <div role="alert">

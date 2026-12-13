@@ -33,7 +33,10 @@ export default function WaiverFAABSystem({
   const {
     currentBalance,
     pendingBids = 0,
+    pendingClaimsCount,
     totalBudget,
+    waiverSystem,
+    waiverPriority,
     balanceStatus = 'loaded',
     userTeamName,
     minimumBid = 1,
@@ -68,10 +71,12 @@ export default function WaiverFAABSystem({
     submitting,
     submitError,
     confirmation,
+    isFaab,
     balanceLabel,
     bidBlockedReason,
     handleSelectPlayer,
     handleSubmitClaim,
+    handleCancelClaim,
   } = useWaiverClaimForm({
     userClaims,
     availablePlayers,
@@ -79,22 +84,38 @@ export default function WaiverFAABSystem({
     selectedCategories,
     minimumBid,
     onSubmitClaim,
+    onCancelClaim,
     currentBalance,
     totalBudget,
+    waiverSystem,
+    waiverPriority,
     balanceStatus,
     initialPlayerId,
     onSearchPlayers,
   });
 
+  const activePendingClaimsCount =
+    pendingClaimsCount ?? userClaims.filter((claim) => claim.status === 'pending').length;
+
+  const hasActiveFilters = searchTerm.trim().length > 0 || positionFilter !== 'ALL';
+  const handleClearFilters = () => {
+    setSearchTerm('');
+    setPositionFilter('ALL');
+  };
+
   return (
     <div className="space-y-5">
-      <WaiverOverview />
+      <WaiverOverview isFaab={isFaab} />
 
       <section className="border border-border bg-card text-card-foreground">
         <WaiverWireHeader
           userTeamName={userTeamName}
+          isFaab={isFaab}
+          balanceStatus={balanceStatus}
           balanceLabel={balanceLabel}
           pendingBids={pendingBids}
+          pendingClaimsCount={activePendingClaimsCount}
+          waiverPriority={waiverPriority}
           poolSize={availablePlayers.length}
         />
 
@@ -121,13 +142,17 @@ export default function WaiverFAABSystem({
 
         {filteredPlayers.length === 0 ? (
           <div className="p-4">
-            <EmptyWaiverTable />
+            <EmptyWaiverTable
+              hasActiveFilters={hasActiveFilters}
+              onClearFilters={handleClearFilters}
+            />
           </div>
         ) : (
           <WaiverPlayerTable
             players={filteredPlayers}
             visibleCategories={visibleCategories}
             selectedPlayerId={selectedPlayer?.id ?? null}
+            isFaab={isFaab}
             bidAmount={bidAmount}
             dropPlayerId={dropPlayerId}
             minimumBid={minimumBid}
@@ -157,7 +182,11 @@ export default function WaiverFAABSystem({
       </section>
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <MyClaimsPanel claims={userClaims} timeZone={timeZone} onCancelClaim={onCancelClaim} />
+        <MyClaimsPanel
+          claims={userClaims}
+          timeZone={timeZone}
+          onCancelClaim={onCancelClaim ? (claimId) => void handleCancelClaim(claimId) : undefined}
+        />
         <ActivityPanel activityItems={activityItems} timeZone={timeZone} />
       </div>
       {confirmDialog}

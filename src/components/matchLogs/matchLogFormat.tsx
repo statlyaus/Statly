@@ -7,6 +7,16 @@ export const getValueColor = (value: number | undefined, averageValue: number | 
   return 'text-warning-text';
 };
 
+export const getValueIndicator = (
+  value: number | undefined,
+  averageValue: number | null
+): { symbol: '▲' | '▼'; label: string } | null => {
+  if (typeof value !== 'number' || averageValue === null) return null;
+  if (value >= averageValue + 0.35) return { symbol: '▲', label: 'Above average' };
+  if (value < averageValue - 0.35) return { symbol: '▼', label: 'Below average' };
+  return null;
+};
+
 export const formatVenue = (venue: string | undefined): string => {
   const value = venue?.trim();
   return value ? value : 'Venue unavailable';

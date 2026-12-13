@@ -1,25 +1,30 @@
 'use client';
 
+import { useId } from 'react';
+import { fieldStyles } from '@/components/ui/controlStyles';
 import { TIME_PER_PICK_OPTIONS } from '@/lib/draftSettings';
 import type { DraftManagerState } from './useDraftManager';
 
 /** Draft type, pick timer, pick order and reminder settings. */
 export function DraftPositionLimitsSection({ manager }: { manager: DraftManagerState }) {
+  const titleId = useId();
   const { draftSettings, setDraftSettings } = manager;
 
   return (
-    <section className="border border-border bg-background p-5">
+    <section className="border border-border bg-background p-5" aria-labelledby={titleId}>
       <div className="mb-4">
-        <h4 className="text-base font-semibold text-foreground">Format and Clock</h4>
+        <h4 id={titleId} className="text-base font-semibold text-foreground">
+          Format and clock
+        </h4>
         <p className="mt-1 text-sm text-muted-foreground">
           Choose the draft style and how long each team has on the clock.
         </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        {/* Draft Type */}
+        {/* Draft type */}
         <div>
           <label htmlFor="draftType" className="mb-1 block text-sm font-medium text-foreground">
-            Draft Type
+            Draft type
           </label>
           <select
             id="draftType"
@@ -30,17 +35,17 @@ export function DraftPositionLimitsSection({ manager }: { manager: DraftManagerS
                 draftType: e.target.value as 'snake' | 'linear',
               }))
             }
-            className="h-11 w-full rounded-cut border border-input bg-background px-3 text-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring"
+            className={fieldStyles()}
           >
-            <option value="snake">Snake Draft</option>
-            <option value="linear">Linear Draft</option>
+            <option value="snake">Snake draft</option>
+            <option value="linear">Linear draft</option>
           </select>
         </div>
 
-        {/* Time Per Pick */}
+        {/* Time per pick */}
         <div>
           <label htmlFor="timePerPick" className="mb-1 block text-sm font-medium text-foreground">
-            Time Per Pick
+            Time per pick
           </label>
           <select
             id="timePerPick"
@@ -51,7 +56,7 @@ export function DraftPositionLimitsSection({ manager }: { manager: DraftManagerS
                 timePerPick: parseInt(e.target.value),
               }))
             }
-            className="h-11 w-full rounded-cut border border-input bg-background px-3 text-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring"
+            className={fieldStyles()}
           >
             {TIME_PER_PICK_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>

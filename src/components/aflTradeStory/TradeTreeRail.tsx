@@ -206,6 +206,17 @@ export function TradeTreeRail({
         >
           {margin.lower} ahead
         </text>
+        {/* The scale's unit, over its column of values. */}
+        <text
+          data-unit=""
+          x={X + 22}
+          y={railTopY + 22}
+          fontSize="14"
+          fontWeight="700"
+          fill="var(--muted-foreground)"
+        >
+          PAV
+        </text>
         {scale.map((tick, at) => (
           <g
             key={tick}

@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 import { AflTradeValueDetailPanel } from '@/components/draft/AflTradeValueDetailPanel';
 import { DraftTeamLogo } from '@/components/draft/DraftHubState';
-import { deriveAflTradeStatlyGrades } from '@/server/aflTradeIntelligence/valuation/statlyGradePolicy';
+import { deriveAflTradeStatlyGrades } from '@/lib/aflTradeIntelligence/statlyGradePolicy';
 import { badgeStyles, buttonStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
@@ -122,7 +122,7 @@ export function DraftTradeDetail({
                           withCircle
                           decorative
                         />
-                        <span className="text-sm font-medium text-foreground/90">{name}</span>
+                        <span className="text-sm font-medium text-foreground">{name}</span>
                       </div>
                     ))}
                   </div>

@@ -35,7 +35,7 @@ export function MatchLogDetailModal({
     >
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-6 pt-4">
         <div className="bg-muted p-3">
-          <div className="text-xs font-medium text-muted-foreground">Statly Value</div>
+          <div className="text-xs font-medium text-muted-foreground">Statly value</div>
           <div className="text-2xl font-semibold tabular-nums text-foreground">
             {typeof selectedMatch.totalValue === 'number'
               ? selectedMatch.totalValue.toFixed(2)
@@ -76,23 +76,23 @@ export function MatchLogDetailModal({
 
       {(selectedMatch.venue || selectedMatch.matchDate) && (
         <div className="bg-muted p-4 mb-4">
-          <h4 className="font-semibold mb-2">Match Details</h4>
+          <h4 className="font-semibold mb-2">Match details</h4>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
             {selectedMatch.venue && (
               <div className="flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-muted-foreground" />
+                <Calendar aria-hidden="true" className="w-4 h-4 text-muted-foreground" />
                 <span>Venue: {selectedMatch.venue}</span>
               </div>
             )}
             {!selectedMatch.venue && (
               <div className="flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-muted-foreground" />
+                <Calendar aria-hidden="true" className="w-4 h-4 text-muted-foreground" />
                 <span>Venue unavailable</span>
               </div>
             )}
             {selectedMatch.matchDate && (
               <div className="flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-muted-foreground" />
+                <Calendar aria-hidden="true" className="w-4 h-4 text-muted-foreground" />
                 <span>Date: {selectedMatch.matchDate}</span>
               </div>
             )}

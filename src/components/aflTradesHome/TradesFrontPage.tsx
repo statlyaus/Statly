@@ -45,7 +45,7 @@ const rowFocusOutline =
   'focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-dashed focus-visible:outline-ring';
 // The hero's edges (`.mh-edge` in marketHero.css), so every section lines up with its words.
 const container = 'mh-edge';
-const sectionTitle = 'font-display text-5xl font-extrabold leading-none sm:text-6xl';
+const sectionTitle = 'font-display text-5xl font-extrabold leading-[1.08] sm:text-6xl';
 export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
   const { stories } = list;
   const ladderYears = tradeLadderByYear(stories);
@@ -135,7 +135,9 @@ export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
             </div>
             <p className="mt-4 max-w-[60ch] text-pretty text-lg leading-relaxed text-muted-foreground">
               These trades left one club furthest ahead. Each band pinches at the trade, then widens
-              or narrows with that club&apos;s net PAV at each season&apos;s end.{' '}
+              or narrows with that club&apos;s net PAV at each season&apos;s end. Its lines come in
+              from the left in another club&apos;s colour and turn to the winner&apos;s. All cards
+              share one scale. A ring below the line marks a season the club was behind.{' '}
               <span className="max-md:hidden">Inspect a season to read it.</span>
             </p>
             {/* The deal deck (owner, 2026-12-02, canvas "E. Trade motion"): it magnifies like the
@@ -179,7 +181,7 @@ export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
                     ) : (
                       <span className="col-start-2 row-start-1 flex flex-wrap items-center gap-x-2 sm:w-full sm:flex-col sm:items-start sm:gap-1 sm:px-1.5 sm:pb-2">
                         {biggest === null ? (
-                          <span className="font-hand text-xl leading-none text-primary">
+                          <span className="font-hand text-2xl leading-none text-primary">
                             projected
                           </span>
                         ) : null}

@@ -1,7 +1,6 @@
-import { ChevronDown, ChevronUp } from 'lucide-react';
-
 import { TeamMark } from '@/components/scores/MatchupScore';
-import { tableStyles } from '@/components/ui/controlStyles';
+import { DisclosureChevron } from '@/components/ui/Disclosure';
+import { focusInset, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 import {
@@ -60,9 +59,17 @@ export function StandingsLadderRow({
           aria-expanded={isOpen}
           aria-controls={`standings-detail-${team.memberId}`}
           onClick={onToggle}
-          className="flex w-full min-w-0 items-center gap-2.5 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+          className={cn(
+            'flex min-h-11 w-full min-w-0 items-center gap-1.5 rounded-sm text-left sm:gap-2.5',
+            focusInset
+          )}
         >
-          <TeamMark teamName={team.teamName} logoUrl={team.teamLogoUrl} size="sm" />
+          <TeamMark
+            teamName={team.teamName}
+            logoUrl={team.teamLogoUrl}
+            logoFraming={team.teamLogoFraming}
+            size="sm"
+          />
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5">
               <span className="truncate font-semibold text-foreground">{team.teamName}</span>
@@ -73,17 +80,7 @@ export function StandingsLadderRow({
               ) : null}
             </span>
           </span>
-          {isOpen ? (
-            <ChevronUp
-              aria-hidden="true"
-              className="hidden size-4 shrink-0 text-muted-foreground sm:block"
-            />
-          ) : (
-            <ChevronDown
-              aria-hidden="true"
-              className="hidden size-4 shrink-0 text-muted-foreground sm:block"
-            />
-          )}
+          <DisclosureChevron open={isOpen} className="text-muted-foreground" />
         </button>
       </td>
       <td
@@ -125,7 +122,12 @@ export function StandingsLadderRow({
         {team.upcoming ? (
           <span className="flex min-w-0 items-center gap-2">
             {opponent ? (
-              <TeamMark teamName={opponent.teamName} logoUrl={opponent.teamLogoUrl} size="sm" />
+              <TeamMark
+                teamName={opponent.teamName}
+                logoUrl={opponent.teamLogoUrl}
+                logoFraming={opponent.teamLogoFraming}
+                size="sm"
+              />
             ) : null}
             <span className="min-w-0">
               <span className="block truncate text-foreground">

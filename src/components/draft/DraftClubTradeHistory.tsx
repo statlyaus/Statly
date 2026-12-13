@@ -5,20 +5,20 @@ import Link from 'next/link';
 
 import { DraftTeamLogo } from '@/components/draft/DraftHubState';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { SearchField } from '@/components/ui/SearchField';
 import { draftHubHeroShellClass, draftHubSkyPillClass } from '@/components/draft/draftHubChrome';
 import type { DraftClubTradeRefRow } from '@/lib/draftTrades/contracts';
 import { filterClubTradeRefs } from '@/lib/draftTrades/clubTradeRefSearch';
 import {
   deriveAflTradeStatlyGrades,
   type AflTradeStatlyClubGrade,
-} from '@/server/aflTradeIntelligence/valuation/statlyGradePolicy';
+} from '@/lib/aflTradeIntelligence/statlyGradePolicy';
 import { AFL_TRADE_METHODOLOGY_HREF } from '@/types/aflTradeIntelligence';
 import type { AflTradeValueSummary } from '@/types/aflTradeIntelligence';
 import {
   badgeStyles,
   buttonStyles,
   fieldLabelStyles,
-  fieldStyles,
   tableStyles,
   textLinkStyles,
 } from '@/components/ui/controlStyles';
@@ -114,7 +114,7 @@ export function DraftClubTradeHistory({
             </div>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground md:text-base">
               Every recorded draft trade involving {clubName}. Search by title, year, pick text, or
-              trade id—then open a row for the full breakdown on the trade page.
+              trade id, then open a row for the full breakdown on the trade page.
             </p>
             <nav
               className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground"
@@ -178,11 +178,9 @@ export function DraftClubTradeHistory({
         <div className="mt-4 grid gap-3 border border-border bg-card p-4">
           <label className={cn(fieldLabelStyles, 'w-full max-w-2xl')} htmlFor={searchId}>
             <span className="text-sm font-medium">Search</span>
-            <input
+            <SearchField
               id={searchId}
-              type="search"
-              enterKeyHint="search"
-              className={cn(fieldStyles({ size: 'sm' }), 'w-full')}
+              size="sm"
               placeholder="Title, year, pick text, trade id…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -285,7 +283,7 @@ export function DraftClubTradeHistory({
             <p className="text-xs font-semibold text-muted-foreground">Trade index</p>
             <h3 className="text-xl font-semibold text-foreground">Scan this club</h3>
             <p className="text-sm text-muted-foreground">
-              Newest season first. Click a trade title for the full page.
+              Newest season first. Select a trade title for the full page.
             </p>
           </div>
           <div className="border border-border bg-background px-3 py-1 text-sm text-muted-foreground">

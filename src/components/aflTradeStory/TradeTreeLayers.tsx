@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 
 import type { TreeLane } from './tradeTreeModel';
-import { clip, textWidth, valueText } from './tradeTreeText';
+import { clip, nameLines, textWidth, valueText } from './tradeTreeText';
 import {
   fitNote,
   HALO,
@@ -154,7 +154,25 @@ export function LaneMarks({
   );
 }
 
-/** The player the lane became, his club, and its PAV. */
+/** The gap between two lines of the Player column. */
+const LINE = 16;
+
+/**
+ * The lines under the player: his club, then "stint ended" when his stint there is over, on the
+ * club's line where it fits. A club too long for the column takes a second line unless "stint ended"
+ * needs it, then it is cut short: never more than two lines, so a lane stays clear of the next.
+ */
+function clubLines(club: string, ended: boolean, room: number): string[] {
+  if (!club) return [];
+  if (ended && textWidth(`${club}, stint ended`) <= room) return [`${club}, stint ended`];
+  if (ended) return [clip(club, room), 'stint ended'];
+  return nameLines(club, room);
+}
+
+/**
+ * The player the lane became, his club, and its PAV. A name too long for the column takes a second
+ * line above rather than being cut short.
+ */
 export function PlayerCell({ lane, y, layout }: { lane: TreeLane; y: number; layout: Layout }) {
   const { BECAME_X, W } = layout;
   const away = lane.player?.away ?? false;
@@ -163,24 +181,31 @@ export function PlayerCell({ lane, y, layout }: { lane: TreeLane; y: number; lay
   // The room left of the PAV, which sits level with the name and the club.
   const room = W - valueText(lane).length * valueSize * 0.6 - 12 - BECAME_X;
   const club = lane.player?.clubName ?? '';
-  const ended = lane.endReason === 'closed';
-  const oneLine = ended && textWidth(`${club}, stint ended`) <= room;
-  // A name with no club under it sits level with the lane; "not in yet" shares the name's line.
-  const nameY = club ? y - 1 : y + 5;
+  const names = nameLines(name, room, true);
+  const under = clubLines(club, lane.endReason === 'closed', room);
+  // A name with no club under it sits level with the lane; a second line of name goes above it.
+  // "not in yet" shares the name's first line.
+  const nameY = (club ? y - 1 : y + 5) - LINE * (names.length - 1);
   const valueY = lane.value === null ? nameY : y + 10;
   return (
     <>
-      <text x={BECAME_X} y={nameY} fontSize="14" fontWeight="700" fill={away ? MUTED : INK}>
-        {clip(name, room, true)}
-      </text>
-      <text x={BECAME_X} y={y + 15} fontSize="14" fill={MUTED}>
-        {clip(oneLine ? `${club}, stint ended` : club, room)}
-      </text>
-      {ended && !oneLine ? (
-        <text x={BECAME_X} y={y + 31} fontSize="14" fill={MUTED}>
-          stint ended
+      {names.map((line, at) => (
+        <text
+          key={`name-${at}`}
+          x={BECAME_X}
+          y={nameY + LINE * at}
+          fontSize="14"
+          fontWeight="700"
+          fill={away ? MUTED : INK}
+        >
+          {line}
         </text>
-      ) : null}
+      ))}
+      {under.map((line, at) => (
+        <text key={`club-${at}`} x={BECAME_X} y={y + 15 + LINE * at} fontSize="14" fill={MUTED}>
+          {line}
+        </text>
+      ))}
       <text
         x={W}
         y={valueY}

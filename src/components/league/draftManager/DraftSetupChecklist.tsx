@@ -15,16 +15,19 @@ export function DraftSetupChecklist({ manager }: { manager: DraftManagerState })
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">
           {readinessItems.map((item) => (
-            <div key={item.label} className="border border-border bg-background p-4">
+            <div key={item.label} className="border-t border-border pt-3">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-sm font-medium text-foreground">{item.label}</p>
                   <p className="mt-1 text-sm text-muted-foreground">{item.detail}</p>
                 </div>
                 {item.complete ? (
-                  <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />
+                  <CheckCircle2 aria-hidden="true" className="h-5 w-5 shrink-0 text-primary" />
                 ) : (
-                  <AlertTriangle className="h-5 w-5 shrink-0 text-destructive-text" />
+                  <AlertTriangle
+                    aria-hidden="true"
+                    className="h-5 w-5 shrink-0 text-destructive-text"
+                  />
                 )}
               </div>
               {!item.complete && (
@@ -36,9 +39,9 @@ export function DraftSetupChecklist({ manager }: { manager: DraftManagerState })
           ))}
         </div>
 
-        <div className="border border-border bg-background p-4">
+        <div className="border-t border-border pt-4">
           <div className="flex items-center gap-2">
-            <Settings className="h-5 w-5 text-primary" />
+            <Settings aria-hidden="true" className="h-5 w-5 text-primary" />
             <h3 className="font-semibold text-foreground">Draft setup preview</h3>
           </div>
           <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
@@ -62,7 +65,7 @@ export function DraftSetupChecklist({ manager }: { manager: DraftManagerState })
         </div>
       </div>
 
-      <aside className="border border-border bg-muted/30 p-4">
+      <aside className="border-t border-border pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
         <p className="text-sm font-semibold text-foreground">Next step</p>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
           Review the schedule and commissioner settings, then create the draft room for league
@@ -76,13 +79,13 @@ export function DraftSetupChecklist({ manager }: { manager: DraftManagerState })
             onClick={() => setShowDraftSettings(true)}
             className={buttonStyles({ variant: 'primary', className: 'mt-4 w-full' })}
           >
-            <Calendar className="size-5" />
+            <Calendar aria-hidden="true" className="size-5" />
             <span>Prepare draft settings</span>
           </button>
         )}
 
         {!canCreateDraft && (
-          <div className="mt-4 border border-border bg-background p-3 text-center">
+          <div className="mt-4">
             <span className="text-sm text-muted-foreground">
               {!isCommissioner
                 ? 'Only a league commissioner can create a draft'

@@ -108,7 +108,7 @@ describe('PlayerGrid accessibility', () => {
     ).toEqual([
       'Player',
       'Statly Z',
-      'League Stats',
+      'League stats',
       'Actions',
       'G',
       'T',
@@ -123,25 +123,28 @@ describe('PlayerGrid accessibility', () => {
 
     const playerRow = within(table).getByRole('row', { name: /marcus bontempelli/i });
     expect(within(playerRow).getByText('3.42')).toBeInTheDocument();
-    const statlyZSort = screen.getByRole('button', { name: 'Sort by Statly Z' });
+    const statlyZSort = screen.getByRole('button', { name: 'Statly Z, sort by Statly Z' });
     const statlyZInfo = screen.getByRole('button', { name: 'About Statly Z' });
     expect(statlyZSort).not.toHaveAttribute('title');
 
-    act(() => statlyZInfo.focus());
-    const statlyZTooltip = await screen.findByRole('tooltip');
-    expect(statlyZTooltip).toHaveTextContent(
+    fireEvent.click(statlyZInfo);
+    const statlyZDialog = await screen.findByRole('dialog', { name: 'About Statly Z' });
+    expect(statlyZDialog).toHaveTextContent(
       "Statly Z combines a player's results across your league's scoring categories. Higher is better."
     );
-    expect(statlyZInfo).toHaveAttribute('aria-describedby', statlyZTooltip.id);
+    expect(within(statlyZDialog).getByRole('link', { name: 'How Statly Z works' })).toHaveAttribute(
+      'href',
+      '/help#draft'
+    );
     expect(statlyZSort).not.toHaveAttribute('aria-describedby');
 
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'About Statly Z' })).not.toBeInTheDocument();
     expect(statlyZInfo).toHaveFocus();
 
     fireEvent.click(statlyZSort);
     expect(defaultProps.filters.onSortChange).toHaveBeenCalledWith('statlyZ');
-    fireEvent.click(screen.getByRole('button', { name: 'Sort by Goals' }));
+    fireEvent.click(screen.getByRole('button', { name: 'G, sort by goals' }));
     expect(defaultProps.filters.onSortChange).toHaveBeenCalledWith('category:goals');
     expect(within(playerRow).getByRole('cell', { name: 'Goals: 1.1' })).toBeInTheDocument();
     expect(within(playerRow).getByRole('cell', { name: 'Inside 50s: 4.2' })).toBeInTheDocument();
@@ -152,15 +155,15 @@ describe('PlayerGrid accessibility', () => {
     expect(screen.queryByText('Fantasy avg')).not.toBeInTheDocument();
     expect(screen.queryByText('Fantasy average')).not.toBeInTheDocument();
     expect(screen.queryByText(/\+\d+ more/)).not.toBeInTheDocument();
-    const logo = playerRow.querySelector('img');
-    expect(logo).toHaveAttribute('src', '/logos/Western Bulldogs.svg');
-    expect(logo).toHaveAttribute('alt', '');
+    const clubSquare = playerRow.querySelector('[data-club-square]');
+    expect(clubSquare).toBeInTheDocument();
+    expect(within(playerRow).getByText('WBD')).toBeInTheDocument();
 
-    fireEvent.keyDown(playerRow, { key: 'Enter' });
+    fireEvent.click(within(playerRow).getByRole('button', { name: 'Select Marcus Bontempelli' }));
     expect(onPlayerSelect).not.toHaveBeenCalled();
     expect(playerRow).toHaveAttribute('data-selected', 'true');
 
-    fireEvent.click(screen.getByRole('button', { name: /add marcus bontempelli to queue/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Queue Marcus Bontempelli' }));
     expect(onAddToQueue).toHaveBeenCalledWith(players[0]);
 
     // Enter on the focused Confirm button must reach the button, not re-arm the row.
@@ -257,11 +260,9 @@ describe('PlayerGrid accessibility', () => {
       />
     );
 
-    expect(screen.getByRole('button', { name: /add marcus bontempelli to queue/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Queue Marcus Bontempelli' })).toBeDisabled();
     expect(screen.getByRole('button', { name: /select marcus bontempelli/i })).not.toBeDisabled();
-    expect(
-      screen.getByRole('button', { name: /add marcus bontempelli to watchlist/i })
-    ).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Watch Marcus Bontempelli' })).not.toBeDisabled();
   });
 
   it('keeps unrelated watchlist buttons available while one player is pending', () => {
@@ -276,12 +277,8 @@ describe('PlayerGrid accessibility', () => {
       />
     );
 
-    expect(
-      screen.getByRole('button', { name: 'Add Marcus Bontempelli to watchlist' })
-    ).toBeDisabled();
-    expect(
-      screen.getByRole('button', { name: 'Add Adam Treloar to watchlist' })
-    ).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Watch Marcus Bontempelli' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Watch Adam Treloar' })).not.toBeDisabled();
   });
 
   it('windows large draft player pools while preserving their semantic row count', () => {
@@ -405,10 +402,7 @@ describe('PlayerGrid accessibility', () => {
       'aria-sort',
       'ascending'
     );
-    expect(screen.getByRole('columnheader', { name: 'Goals' })).toHaveAttribute(
-      'aria-sort',
-      'none'
-    );
+    expect(screen.getByRole('columnheader', { name: 'Goals' })).not.toHaveAttribute('aria-sort');
   });
 
   it('keeps Select on screen at phone width by pinning the actions column', () => {
@@ -436,13 +430,35 @@ describe('PlayerGrid accessibility', () => {
     const row = screen
       .getAllByRole('row')
       .find((r) => within(r).queryByText('Marcus Bontempelli'))!;
-    expect(
-      within(row).getByRole('button', { name: /add marcus bontempelli to watchlist/i })
-    ).toBeInTheDocument();
-    expect(
-      within(row).getByRole('button', { name: /add marcus bontempelli to queue/i })
-    ).toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'Watch Marcus Bontempelli' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+    expect(within(row).getByRole('button', { name: 'Queue Marcus Bontempelli' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
     expect(within(row).getByText('Watch')).toHaveClass('sr-only', 'sm:not-sr-only');
+  });
+
+  it('keeps rows out of the tab order and moves between rows from their buttons', () => {
+    const twoPlayers = [buildPlayer(1), buildPlayer(2)];
+    render(<PlayerGrid {...defaultProps} players={twoPlayers} totalPlayers={2} />);
+
+    const playerRows = screen
+      .getAllByRole('row')
+      .filter((r) => r.getAttribute('data-player-row') === 'true');
+    expect(playerRows.length).toBeGreaterThanOrEqual(2);
+    // The row is not a control around its buttons (Apple, Lockups: one target).
+    for (const row of playerRows) expect(row).not.toHaveAttribute('tabindex');
+
+    const firstQueue = playerRows[0].querySelector<HTMLButtonElement>('[data-row-slot="queue"]')!;
+    act(() => {
+      firstQueue.focus();
+    });
+    fireEvent.keyDown(firstQueue, { key: 'ArrowDown' });
+
+    expect(document.activeElement).toBe(playerRows[1].querySelector('[data-row-slot="queue"]'));
   });
 
   it('keeps the draft player table aligned to semantic tokens with square panels', () => {
@@ -459,7 +475,7 @@ describe('PlayerGrid accessibility', () => {
     expect(source).toContain('border border-border bg-card text-card-foreground');
     expect(source).toContain('bg-card');
     expect(source).toContain('text-muted-foreground');
-    expect(source).toContain('focus-visible:ring-ring');
+    expect(source).toContain('focusOutline');
     expect(source).toContain('const PLAYER_COLUMN_WIDTH = 340');
     expect(source).toContain('const Z_SCORE_COLUMN_WIDTH = 144');
     expect(source).toContain('const STAT_COLUMN_WIDTH = 88');

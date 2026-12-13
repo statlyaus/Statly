@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ClubResultStrip } from '@/components/league/noLosers/ClubResultStrip';
 import { NoLosersResultBadge } from '@/components/league/noLosers/NoLosersResultBadge';
 import { CategoryPreviewScore } from '@/components/scores/CategoryPreviewScore';
-import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, fieldStyles, tableStyles } from '@/components/ui/controlStyles';
 import {
   BloodsuckerMatchupWarning,
   shouldWarnOfBloodsucker,
@@ -133,7 +133,7 @@ export function LeagueMatchupsPanel({
               <select
                 value={data.round}
                 onChange={(event) => setSelectedRound(Number(event.target.value))}
-                className="rounded-md border border-border bg-card px-3 py-2 text-sm font-medium text-foreground"
+                className={cn(fieldStyles(), 'w-auto font-medium')}
               >
                 {data.availableRounds.map((round) => (
                   <option key={round} value={round}>
@@ -260,10 +260,19 @@ function TeamBoxScoreTable({ matchup, side }: { matchup: MatchupModel; side: 'ho
           </caption>
           <thead>
             <tr className={tableStyles.headRow}>
-              <th scope="col" className={cn(tableStyles.th, 'w-16 py-2')}>
+              <th
+                scope="col"
+                className={cn(tableStyles.th, 'sticky left-0 z-10 w-[4.75rem] bg-muted py-2')}
+              >
                 Slot
               </th>
-              <th scope="col" className={cn(tableStyles.th, 'px-2 py-2')}>
+              <th
+                scope="col"
+                className={cn(
+                  tableStyles.th,
+                  'sticky left-[4.75rem] z-10 bg-muted px-2 py-2 shadow-[1px_0_0_0_var(--border)]'
+                )}
+              >
                 Player
               </th>
               {categoryHeaders.map((row) => (
@@ -286,10 +295,16 @@ function TeamBoxScoreTable({ matchup, side }: { matchup: MatchupModel; side: 'ho
                   key={`${player.slot}-${player.slotIndex}-${player.playerId}`}
                   className={tableStyles.row}
                 >
-                  <td className={cn(tableStyles.td, 'py-2')}>
+                  <td className={cn(tableStyles.td, 'sticky left-0 z-10 bg-card py-2')}>
                     <BoxScoreSlot slot={player.slot} />
                   </td>
-                  <th scope="row" className={cn(tableStyles.td, 'px-2 py-2 text-left font-normal')}>
+                  <th
+                    scope="row"
+                    className={cn(
+                      tableStyles.td,
+                      'sticky left-[4.75rem] z-10 bg-card px-2 py-2 text-left font-normal shadow-[1px_0_0_0_var(--border)]'
+                    )}
+                  >
                     <span className="font-semibold text-foreground">{player.name}</span>
                     <span className="ml-2 text-xs text-muted-foreground">{player.position}</span>
                     {player.noLosers ? (
@@ -325,7 +340,10 @@ function TeamBoxScoreTable({ matchup, side }: { matchup: MatchupModel; side: 'ho
                 <th
                   scope="row"
                   colSpan={2}
-                  className={cn(tableStyles.td, 'py-2 text-left text-xs font-semibold')}
+                  className={cn(
+                    tableStyles.td,
+                    'sticky left-0 z-10 bg-muted py-2 text-left text-xs font-semibold'
+                  )}
                 >
                   Team total
                 </th>

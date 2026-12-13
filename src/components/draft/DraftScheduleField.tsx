@@ -53,12 +53,12 @@ function buildSchedulePresets(now: Date, timeZone: string): SchedulePreset[] {
   return [
     {
       label: 'Tomorrow · 7:00 pm',
-      ariaLabel: 'Schedule the draft for tomorrow at 7:00 pm',
+      ariaLabel: 'Tomorrow, 7:00 pm: schedule the draft',
       value: { date: offsetDatePart(current.date, 1), time: '19:00', timeZone },
     },
     {
       label: 'Next Saturday · 2:00 pm',
-      ariaLabel: 'Schedule the draft for next Saturday at 2:00 pm',
+      ariaLabel: 'Next Saturday, 2:00 pm: schedule the draft',
       value: { date: getNextSaturdayDatePart(current.date), time: '14:00', timeZone },
     },
   ];
@@ -82,8 +82,8 @@ function ScheduleCalendarPane({
   onSelectDate,
 }: ScheduleCalendarPaneProps) {
   return (
-    <div className="min-w-0 rounded-xl border border-brand-bar/30 bg-accent/65 p-2 sm:p-3">
-      <div className="mb-3 flex items-start gap-3 rounded-lg bg-card px-3 py-3">
+    <div className="min-w-0">
+      <div className="mb-3 flex items-start gap-3">
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-bar text-xs font-bold text-brand-bar-foreground">
           1
         </span>
@@ -107,7 +107,7 @@ function ScheduleCalendarPane({
         disabled={minimumDate ? { before: minimumDate } : undefined}
         timeZone={timeZone}
         footer={summary ? `Selected ${summary}` : 'Choose a draft date.'}
-        className="ground-white rounded-lg bg-card p-2 [--accent-foreground:var(--brand-bar)]"
+        className="ground-white [--accent-foreground:var(--brand-bar)]"
       />
     </div>
   );
@@ -150,7 +150,7 @@ function ScheduleDetailsPane({
   const hasResolvedSchedule = Boolean(summary && !errorMessage);
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-muted p-4">
+    <div className="flex min-w-0 flex-col gap-4">
       <div className="flex items-start gap-3">
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-bar text-xs font-bold text-brand-bar-foreground">
           2
@@ -397,7 +397,7 @@ export function DraftScheduleField({
 
       {!isExpanded ? (
         <div className="p-4 sm:p-5">
-          <div className="flex flex-col gap-4 rounded-xl border border-dashed border-border bg-muted p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-sm font-semibold text-foreground">Draft not scheduled</p>
               <p className="mt-1 text-sm text-muted-foreground">

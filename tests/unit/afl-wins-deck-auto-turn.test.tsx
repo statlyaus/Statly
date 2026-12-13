@@ -20,6 +20,7 @@ const card = (tradeId: string, clubName: string): WinsDeckCard => ({
   heading: `2019 trade ${tradeId}`,
   rows: [{ label: 'Player', value: '10.0', other: false }],
   points: [{ mark: 'Trade', reading: 'At the trade', net: 0, value: '0.0', standing: 'level' }],
+  scaleTop: 10,
   fromColour: '#000000',
   toColour: '#ffffff',
 });

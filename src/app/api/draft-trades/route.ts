@@ -1,7 +1,7 @@
-import type { NextRequest } from 'next/server';
+import type { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
-import { commonErrors, successResponse } from '@/lib/apiResponse';
+import { commonErrors, PUBLIC_CACHE_HEADERS, successResponse } from '@/lib/apiResponse';
 import { listDraftTradeYears, listDraftTradesByYear } from '@/lib/draftTrades/read';
 import { logger } from '@/lib/logger';
 import { limitPublicTradeRequest } from '@/server/aflTradeIntelligence/runtime/publicTradeRateLimit';
@@ -16,7 +16,7 @@ const querySchema = z.object({
   q: z.string().trim().min(1).max(120).optional(),
 });
 
-export async function GET(request: NextRequest) {
+export async function GET(request: NextRequest): Promise<NextResponse> {
   const limited = await limitPublicTradeRequest(request);
   if (limited) return limited;
   try {
@@ -50,7 +50,8 @@ export async function GET(request: NextRequest) {
         trades,
       },
       200,
-      { total: trades.length }
+      { total: trades.length },
+      PUBLIC_CACHE_HEADERS
     );
   } catch (error) {
     logger.error('Failed to list draft trades by year', error);

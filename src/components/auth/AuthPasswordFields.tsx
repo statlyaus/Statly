@@ -1,6 +1,7 @@
 'use client';
 
 import { AlertTriangle, Eye, EyeOff, Lock } from 'lucide-react';
+import { focusOutline } from '@/components/ui/controlStyles';
 import { getPasswordStrength, getPasswordStrengthLabel } from './authFormValidation';
 import type { AuthFormState } from './useAuthForm';
 
@@ -21,6 +22,10 @@ export function AuthPasswordFields({ form }: { form: AuthFormState }) {
     validation,
   } = form;
 
+  const passwordStrength = getPasswordStrength(password);
+  const passwordStrengthLabel = getPasswordStrengthLabel(passwordStrength).label;
+  const showConfirmMismatch = Boolean(confirmPassword && password !== confirmPassword);
+
   return (
     <>
       {/* Password Field */}
@@ -31,6 +36,7 @@ export function AuthPasswordFields({ form }: { form: AuthFormState }) {
         <div className="relative group">
           <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
             <Lock
+              aria-hidden="true"
               className={`w-5 h-5 transition-colors ${
                 showPasswordError
                   ? 'text-destructive-text'
@@ -58,10 +64,14 @@ export function AuthPasswordFields({ form }: { form: AuthFormState }) {
           <button
             type="button"
             onClick={() => setShowPassword(!showPassword)}
-            className="absolute inset-y-0 right-0 pr-3 flex items-center text-muted-foreground hover:text-foreground transition-colors"
+            className={`absolute inset-y-0 right-0 flex min-w-11 items-center justify-center rounded-cut text-muted-foreground transition-colors hover:text-foreground ${focusOutline}`}
             aria-label={showPassword ? 'Hide password' : 'Show password'}
           >
-            {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+            {showPassword ? (
+              <EyeOff aria-hidden="true" className="w-5 h-5" />
+            ) : (
+              <Eye aria-hidden="true" className="w-5 h-5" />
+            )}
           </button>
         </div>
 
@@ -72,30 +82,38 @@ export function AuthPasswordFields({ form }: { form: AuthFormState }) {
               <span className="text-xs font-medium text-muted-foreground">Password strength</span>
               <span
                 className={`text-xs font-semibold ${
-                  getPasswordStrength(password) < 25
+                  passwordStrength < 25
                     ? 'text-destructive-text'
-                    : getPasswordStrength(password) < 50
+                    : passwordStrength < 50
                       ? 'text-foreground'
-                      : getPasswordStrength(password) < 75
+                      : passwordStrength < 75
                         ? 'text-brand-bar'
                         : 'text-success'
                 }`}
               >
-                {getPasswordStrengthLabel(getPasswordStrength(password)).label}
+                {passwordStrengthLabel}
               </span>
             </div>
-            <div className="w-full bg-muted h-2 overflow-hidden">
+            <div
+              role="meter"
+              aria-label="Password strength"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={passwordStrength}
+              aria-valuetext={passwordStrengthLabel}
+              className="w-full bg-muted h-2 overflow-hidden"
+            >
               <div
-                className={`h-full transition-all duration-500 ${
-                  getPasswordStrength(password) < 25
+                className={`h-full transition-all duration-500 motion-reduce:transition-none ${
+                  passwordStrength < 25
                     ? 'bg-destructive'
-                    : getPasswordStrength(password) < 50
+                    : passwordStrength < 50
                       ? 'bg-warning-text'
-                      : getPasswordStrength(password) < 75
+                      : passwordStrength < 75
                         ? 'bg-brand-bar'
                         : 'bg-success'
                 }`}
-                style={{ width: `${getPasswordStrength(password)}%` }}
+                style={{ width: `${passwordStrength}%` }}
               />
             </div>
           </div>
@@ -106,23 +124,24 @@ export function AuthPasswordFields({ form }: { form: AuthFormState }) {
             id="password-error"
             className="text-sm text-destructive-text flex items-center gap-1 mt-2"
           >
-            <AlertTriangle className="w-4 h-4" />
+            <AlertTriangle aria-hidden="true" className="w-4 h-4" />
             {validation.password.message}
           </p>
         )}
       </div>
 
-      {/* Confirm Password Field (for signup) */}
+      {/* Confirm password Field (for signup) */}
       {isSignup && (
         <div className="space-y-2">
           <label htmlFor="confirmPassword" className="block text-sm font-semibold text-foreground">
-            Confirm Password
+            Confirm password
           </label>
           <div className="relative group">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
               <Lock
+                aria-hidden="true"
                 className={`w-5 h-5 transition-colors ${
-                  confirmPassword && password !== confirmPassword
+                  showConfirmMismatch
                     ? 'text-destructive-text'
                     : 'text-muted-foreground group-focus-within:text-foreground'
                 }`}
@@ -133,27 +152,38 @@ export function AuthPasswordFields({ form }: { form: AuthFormState }) {
               type={showConfirmPassword ? 'text' : 'password'}
               autoComplete="new-password"
               placeholder="Confirm your password"
-              className={`block w-full pl-10 pr-10 py-3 border rounded-md placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-all duration-200 ${
-                confirmPassword && password !== confirmPassword
+              className={`block w-full pl-10 pr-12 py-3 border rounded-md placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-all duration-200 ${
+                showConfirmMismatch
                   ? 'border-destructive bg-field text-field-foreground'
                   : 'border-input bg-background text-foreground'
               }`}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               required
+              aria-invalid={showConfirmMismatch || undefined}
+              aria-describedby={showConfirmMismatch ? 'confirmPassword-error' : undefined}
             />
             <button
               type="button"
               onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-              className="absolute inset-y-0 right-0 pr-3 flex items-center text-muted-foreground hover:text-foreground transition-colors"
-              aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+              className={`absolute inset-y-0 right-0 flex min-w-11 items-center justify-center rounded-cut text-muted-foreground transition-colors hover:text-foreground ${focusOutline}`}
+              aria-label={
+                showConfirmPassword ? 'Hide password confirmation' : 'Show password confirmation'
+              }
             >
-              {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+              {showConfirmPassword ? (
+                <EyeOff aria-hidden="true" className="w-5 h-5" />
+              ) : (
+                <Eye aria-hidden="true" className="w-5 h-5" />
+              )}
             </button>
           </div>
-          {confirmPassword && password !== confirmPassword && (
-            <p className="text-sm text-destructive-text flex items-center gap-1">
-              <AlertTriangle className="w-4 h-4" />
+          {showConfirmMismatch && (
+            <p
+              id="confirmPassword-error"
+              className="text-sm text-destructive-text flex items-center gap-1"
+            >
+              <AlertTriangle aria-hidden="true" className="w-4 h-4" />
               Passwords do not match
             </p>
           )}

@@ -1,17 +1,19 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
+import { Menu, MenuButton, MenuItem, MenuItems, MenuSeparator } from '@headlessui/react';
 import { AnimatePresence, motion } from 'framer-motion';
 
 import { useAuth } from '@/contexts/AuthContext';
+import { formatSignInMethod } from '@/lib/authSignInMethod';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
-import PlayerSearch from '@/components/PlayerSearch';
+import PlayerSearch from '@/components/players/PlayerSearch';
 import { AlertContainer, useAlert } from '@/components/ui/Alert';
-import { buttonStyles, menuItemStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, floatingStyles, menuItemStyles } from '@/components/ui/controlStyles';
 import { logger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
 
@@ -36,13 +38,11 @@ export default function MainNavigation({
   readonly showBasketball?: boolean;
 } = {}): ReactNode {
   const pathname = usePathname();
-  const { user, logout, loading } = useAuth();
+  const { user, initialUserId, logout, loading } = useAuth();
+  const isAuthenticated = Boolean(user || (loading && initialUserId));
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const accountMenuRef = useRef<HTMLDivElement | null>(null);
-  const accountButtonRef = useRef<HTMLButtonElement | null>(null);
   const { alerts, removeAlert, error: showError } = useAlert();
 
   useEffect(() => {
@@ -59,37 +59,7 @@ export default function MainNavigation({
   }, []);
 
   useEffect(() => {
-    const onClick = (event: MouseEvent) => {
-      if (!isAccountMenuOpen) return;
-      const target = event.target as Node | null;
-      if (
-        accountMenuRef.current &&
-        !accountMenuRef.current.contains(target) &&
-        accountButtonRef.current &&
-        !accountButtonRef.current.contains(target)
-      ) {
-        setIsAccountMenuOpen(false);
-      }
-    };
-
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsAccountMenuOpen(false);
-        accountButtonRef.current?.focus();
-      }
-    };
-
-    document.addEventListener('mousedown', onClick);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onClick);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [isAccountMenuOpen]);
-
-  useEffect(() => {
     setIsMobileOpen(false);
-    setIsAccountMenuOpen(false);
   }, [pathname]);
 
   const handleLogout = async () => {
@@ -106,20 +76,23 @@ export default function MainNavigation({
           : typeof error === 'string'
             ? error
             : 'An unexpected error occurred';
-      showError('Sign out failed', message, { autoHideDuration: 7000 });
+      showError('Sign out failed', message);
     } finally {
       setIsLoggingOut(false);
     }
   };
 
-  const brandHref = user ? '/dashboard' : '/';
+  const brandHref = isAuthenticated ? '/dashboard' : '/';
   const accountLabel = user?.displayName || user?.email || 'Account';
+  const accountEmail =
+    user?.displayName && user?.email && user.displayName !== user.email ? user.email : null;
+  const signInMethod = formatSignInMethod(user?.providerIds);
   const accountInitial = accountLabel.charAt(0).toUpperCase() || 'S';
   const showLeagueSwitcher = Boolean(user) && shouldShowLeagueSwitcher(pathname);
   const signedInNavigationItems = showBasketball
     ? primaryNavigationItems
     : primaryNavigationItems.filter((item) => item.href !== '/basketball');
-  const desktopNavigationItems = user ? signedInNavigationItems : publicNavigationItems;
+  const desktopNavigationItems = isAuthenticated ? signedInNavigationItems : publicNavigationItems;
   if (isDraftHubPath(pathname)) {
     return null;
   }
@@ -129,25 +102,23 @@ export default function MainNavigation({
       <AlertContainer alerts={alerts} onRemove={removeAlert} />
 
       <header
-        className={`ground-cobalt sticky top-0 z-50 border-b border-transparent ${
+        data-sticky-header="app"
+        className={`ground-cobalt sticky top-0 z-50 border-b border-transparent print:hidden ${
           scrolled ? 'shadow-md' : ''
         }`}
         role="banner"
       >
-        <div
-          className={`mx-auto grid h-16 w-full max-w-[var(--app-shell-max-width)] grid-cols-[minmax(0,max-content)_minmax(0,1fr)_minmax(0,max-content)] items-center gap-3 px-4 sm:px-6 lg:px-8 ${
-            user
-              ? 'lg:grid-cols-[minmax(0,max-content)_minmax(0,1fr)_minmax(0,max-content)_max-content] 2xl:grid-cols-[minmax(0,max-content)_minmax(0,1fr)_minmax(0,max-content)]'
-              : ''
-          }`}
-        >
+        <div className="mx-auto grid h-16 w-full max-w-[var(--app-shell-max-width)] grid-cols-[minmax(0,max-content)_minmax(0,1fr)_minmax(0,max-content)] items-center gap-3 px-4 sm:px-6 lg:px-8">
           <div className="min-w-0">
             <Link href={brandHref} aria-label="Statly" className="flex min-w-0 items-center">
               <StatlyWordmark className="mr-4" />
             </Link>
           </div>
 
-          <nav aria-label="Main" className="hidden min-w-0 items-center justify-center lg:flex">
+          <nav
+            aria-label="Main"
+            className="hidden min-w-0 items-center justify-center gap-1 lg:flex"
+          >
             <div className="inline-flex min-w-0 max-w-full items-center gap-1 overflow-x-auto [scrollbar-width:none]">
               {desktopNavigationItems.map((item) => {
                 const isActive = isNavActive(pathname, item.href);
@@ -167,47 +138,46 @@ export default function MainNavigation({
                   </Link>
                 );
               })}
-              {user ? <NavDropdown item={toolsNavigationItem} pathname={pathname} /> : null}
             </div>
+            {user ? <NavDropdown item={toolsNavigationItem} pathname={pathname} /> : null}
           </nav>
 
           <div className="hidden min-w-0 items-center justify-self-end gap-2 lg:flex">
             {user ? (
-              <div className="hidden 2xl:block">
+              <div className="block">
                 <PlayerSearch
                   placeholder="Search players"
                   size="sm"
                   variant="default"
-                  className="w-56"
-                  inputClassName="focus:ring-offset-2 focus:ring-offset-background"
+                  className="w-40 xl:w-48 2xl:w-56"
                 />
               </div>
             ) : null}
 
             {showLeagueSwitcher ? (
-              <div className="hidden 2xl:block">
+              <div className="block">
                 <LeagueSwitcher />
               </div>
             ) : null}
 
             {user ? (
-              <div className="relative" ref={accountMenuRef}>
-                <button
-                  type="button"
-                  ref={accountButtonRef}
-                  onClick={() => setIsAccountMenuOpen((open) => !open)}
+              <Menu as="div" className="relative">
+                <MenuButton
+                  aria-label={`Account menu (${accountLabel})`}
                   className={cn(
                     buttonStyles({ size: 'sm' }),
                     'min-h-11 gap-3 px-2.5 hover:bg-brand-bar-hover'
                   )}
-                  aria-expanded={isAccountMenuOpen}
-                  aria-controls="account-menu"
                 >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-foreground text-xs font-bold text-background">
+                  <span
+                    aria-hidden="true"
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-foreground text-xs font-bold text-background"
+                  >
                     {accountInitial}
                   </span>
                   <span className="hidden max-w-[160px] truncate 2xl:block">{accountLabel}</span>
                   <svg
+                    aria-hidden="true"
                     className="h-4 w-4 text-muted-foreground"
                     fill="none"
                     stroke="currentColor"
@@ -220,37 +190,60 @@ export default function MainNavigation({
                       d="M19 9l-7 7-7-7"
                     />
                   </svg>
-                </button>
+                </MenuButton>
 
-                {isAccountMenuOpen ? (
-                  <div
-                    id="account-menu"
-                    className="ground-white absolute right-0 mt-2 w-56 overflow-hidden rounded-md border border-border bg-card shadow-md"
-                  >
-                    <div className="border-b border-border bg-muted px-4 py-3 text-sm">
-                      <p className="font-semibold text-foreground">Signed in</p>
-                      <p className="truncate text-muted-foreground">{accountLabel}</p>
-                    </div>
-                    <div className="p-2">
-                      <Link
-                        href="/dashboard"
-                        className={menuItemStyles()}
-                        onClick={() => setIsAccountMenuOpen(false)}
-                      >
+                <MenuItems
+                  portal
+                  anchor="bottom end"
+                  className={cn(
+                    floatingStyles(),
+                    'z-[120] w-56 origin-top-right overflow-hidden [--anchor-gap:0.5rem] focus:outline-none'
+                  )}
+                >
+                  <div className="border-b border-border bg-muted px-4 py-3 text-sm">
+                    <p className="font-semibold text-foreground">{signInMethod ?? 'Signed in'}</p>
+                    <p className="truncate text-muted-foreground">{accountLabel}</p>
+                    {accountEmail ? (
+                      <p className="truncate text-xs text-muted-foreground">{accountEmail}</p>
+                    ) : null}
+                  </div>
+                  <div className="p-2">
+                    <MenuItem>
+                      <Link href="/dashboard" className={menuItemStyles()}>
                         Dashboard
                       </Link>
-                      <Link
-                        href="/help"
-                        className={menuItemStyles()}
-                        onClick={() => setIsAccountMenuOpen(false)}
-                      >
+                    </MenuItem>
+                    <MenuItem>
+                      <Link href="/account" className={menuItemStyles()}>
+                        Account settings
+                      </Link>
+                    </MenuItem>
+                    <MenuItem>
+                      <Link href="/help" className={menuItemStyles()}>
                         Help
                       </Link>
+                    </MenuItem>
+                    <MenuItem>
+                      <Link href="/privacy" className={menuItemStyles()}>
+                        Privacy
+                      </Link>
+                    </MenuItem>
+                    <MenuItem>
+                      <Link href="/terms" className={menuItemStyles()}>
+                        Terms
+                      </Link>
+                    </MenuItem>
+                    <MenuItem>
+                      <Link href="/data-deletion" className={menuItemStyles()}>
+                        Delete account
+                      </Link>
+                    </MenuItem>
+                    <MenuSeparator className="my-1 border-t border-border" />
+                    <MenuItem disabled={isLoggingOut || loading}>
                       <button
                         type="button"
                         className={menuItemStyles()}
                         onClick={() => {
-                          setIsAccountMenuOpen(false);
                           void handleLogout();
                         }}
                         disabled={isLoggingOut || loading}
@@ -258,10 +251,10 @@ export default function MainNavigation({
                       >
                         {isLoggingOut ? 'Signing out…' : 'Sign out'}
                       </button>
-                    </div>
+                    </MenuItem>
                   </div>
-                ) : null}
-              </div>
+                </MenuItems>
+              </Menu>
             ) : (
               <Link href="/login" className={buttonStyles({ variant: 'primary' })}>
                 Sign in
@@ -272,12 +265,9 @@ export default function MainNavigation({
           <button
             type="button"
             onClick={() => setIsMobileOpen((open) => !open)}
-            // Player search and the league switcher join the bar only at 2xl, so signed-in
-            // managers keep this toggle (and its quick actions) until then.
             className={cn(
               buttonStyles(),
-              'ml-auto size-11 px-0 hover:bg-brand-bar-hover',
-              user ? '2xl:hidden' : 'lg:hidden'
+              'ml-auto size-11 px-0 hover:bg-brand-bar-hover lg:hidden'
             )}
             aria-expanded={isMobileOpen}
             aria-controls="mobile-main-navigation"
@@ -311,9 +301,7 @@ export default function MainNavigation({
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
-              className={`ground-white border-t border-border bg-card ${
-                user ? '2xl:hidden' : 'lg:hidden'
-              }`}
+              className="ground-white border-t border-border bg-card lg:hidden"
             >
               <div className="space-y-4 px-4 py-4">
                 {user ? (
@@ -348,7 +336,7 @@ export default function MainNavigation({
                               <span className="mt-0.5">{item.icon}</span>
                               <span className="min-w-0">
                                 <span className="block text-sm font-medium">{item.name}</span>
-                                <span className="mt-1 block text-xs leading-5 opacity-80">
+                                <span className="mt-1 block text-xs leading-5 text-muted-foreground">
                                   {item.description}
                                 </span>
                               </span>
@@ -378,7 +366,7 @@ export default function MainNavigation({
                               <span className="mt-0.5">{item.icon}</span>
                               <span className="min-w-0">
                                 <span className="block text-sm font-medium">{item.name}</span>
-                                <span className="mt-1 block text-xs leading-5 opacity-80">
+                                <span className="mt-1 block text-xs leading-5 text-muted-foreground">
                                   {item.description}
                                 </span>
                               </span>
@@ -397,7 +385,12 @@ export default function MainNavigation({
                           <p className="truncate text-sm font-semibold text-foreground">
                             {accountLabel}
                           </p>
-                          <p className="text-xs text-muted-foreground">Signed in</p>
+                          {accountEmail ? (
+                            <p className="truncate text-xs text-muted-foreground">{accountEmail}</p>
+                          ) : null}
+                          <p className="text-xs text-muted-foreground">
+                            {signInMethod ?? 'Signed in'}
+                          </p>
                         </div>
                       </div>
                       <div className="mt-4 grid gap-2">
@@ -407,6 +400,34 @@ export default function MainNavigation({
                           className={buttonStyles()}
                         >
                           Dashboard
+                        </Link>
+                        <Link
+                          href="/account"
+                          onClick={() => setIsMobileOpen(false)}
+                          className={buttonStyles()}
+                        >
+                          Account settings
+                        </Link>
+                        <Link
+                          href="/privacy"
+                          onClick={() => setIsMobileOpen(false)}
+                          className={buttonStyles()}
+                        >
+                          Privacy
+                        </Link>
+                        <Link
+                          href="/terms"
+                          onClick={() => setIsMobileOpen(false)}
+                          className={buttonStyles()}
+                        >
+                          Terms
+                        </Link>
+                        <Link
+                          href="/data-deletion"
+                          onClick={() => setIsMobileOpen(false)}
+                          className={buttonStyles()}
+                        >
+                          Delete account
                         </Link>
                         <button
                           type="button"
@@ -441,7 +462,7 @@ export default function MainNavigation({
                           <span className="mt-0.5">{item.icon}</span>
                           <span className="min-w-0">
                             <span className="block text-sm font-medium">{item.name}</span>
-                            <span className="mt-1 block text-xs leading-5 opacity-80">
+                            <span className="mt-1 block text-xs leading-5 text-muted-foreground">
                               {item.description}
                             </span>
                           </span>

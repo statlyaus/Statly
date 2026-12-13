@@ -3,6 +3,8 @@
 import { useState, useCallback, memo, useRef, useEffect } from 'react';
 
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { buttonStyles } from '@/components/ui/controlStyles';
+import { Spinner } from '@/components/ui/Spinner';
 import { fetchApi } from '@/lib/api';
 import type { DraftStatus } from '@/types/draft';
 
@@ -55,7 +57,7 @@ const DraftControls = memo(function DraftControls({
   const abortControllerRef = useRef<AbortController | null>(null);
   const isPaused = draftStatus === 'PAUSED';
   const actionLabel = isPaused ? 'Resume draft' : 'Pause draft';
-  const actionVerb = isPaused ? 'Resuming...' : 'Pausing...';
+  const actionVerb = isPaused ? 'Resuming…' : 'Pausing…';
   const statusLabel = isPaused ? 'Draft paused' : 'Owner controls';
   const statusDescription = isPaused
     ? 'The clock is stopped. Resume when you want picks and auto-picks to continue.'
@@ -64,12 +66,10 @@ const DraftControls = memo(function DraftControls({
     ? {
         icon: 'border-warning bg-warning text-warning-foreground',
         status: 'border-warning bg-warning text-warning-foreground',
-        button: 'bg-success text-brand-bar-foreground hover:opacity-90',
       }
     : {
         icon: 'border-brand-bar bg-accent text-foreground',
         status: 'border-brand-bar bg-accent text-foreground',
-        button: 'bg-brand-bar text-brand-bar-foreground hover:opacity-90',
       };
 
   // Cleanup AbortController on unmount
@@ -81,10 +81,9 @@ const DraftControls = memo(function DraftControls({
 
   const handlePauseDraft = useCallback(async () => {
     const confirmed = await confirm({
-      title: 'Pause Draft',
-      description:
-        'Are you sure you want to pause the draft? This will stop all picks until resumed.',
-      confirmLabel: 'Confirm',
+      title: 'Pause this draft?',
+      description: 'All picks stop until a commissioner resumes the draft.',
+      confirmLabel: 'Pause draft',
       tone: 'danger',
     });
     if (!confirmed) return;
@@ -124,10 +123,9 @@ const DraftControls = memo(function DraftControls({
 
   const handleResumeDraft = useCallback(async () => {
     const confirmed = await confirm({
-      title: 'Resume Draft',
-      description:
-        'Are you sure you want to resume the draft? Picks will continue from where they left off.',
-      confirmLabel: 'Confirm',
+      title: 'Resume this draft?',
+      description: 'Picks continue from where they left off.',
+      confirmLabel: 'Resume draft',
       tone: 'default',
     });
     if (!confirmed) return;
@@ -177,7 +175,14 @@ const DraftControls = memo(function DraftControls({
               <div
                 className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center border ${controlTone.icon}`}
               >
-                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg
+                  aria-hidden="true"
+                  focusable="false"
+                  className="h-5 w-5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
                   <path
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -209,10 +214,17 @@ const DraftControls = memo(function DraftControls({
                 type="button"
                 onClick={isPaused ? handleResumeDraft : handlePauseDraft}
                 disabled={isLoading}
-                className={`inline-flex min-h-11 items-center justify-center rounded-cut px-4 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${controlTone.button}`}
+                className={buttonStyles({ variant: 'primary' })}
                 aria-label={actionLabel}
               >
-                {isLoading ? actionVerb : actionLabel}
+                {isLoading ? (
+                  <>
+                    <Spinner size="sm" inherit />
+                    {actionVerb}
+                  </>
+                ) : (
+                  actionLabel
+                )}
               </button>
               {/* The result sits under the button that caused it. A failure stays until the next
                   try; the polite status region is always mounted so its text is announced. */}

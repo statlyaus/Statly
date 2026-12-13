@@ -1,9 +1,10 @@
 'use client';
 
 import { Settings } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import type {
   SocialChannel,
   SocialDiscussionContext,
@@ -66,6 +67,7 @@ export default function LeagueSocialShell({
   const activeView = view;
   const [selectedPostId, setSelectedPostId] = useState<string | null>(initialPostId ?? null);
   const [showPreferences, setShowPreferences] = useState(false);
+  const preferencesId = useId();
   const [acceptingStandards, setAcceptingStandards] = useState(false);
   const [standardsError, setStandardsError] = useState<string | null>(null);
   const [documentVisible, setDocumentVisible] = useState(
@@ -76,6 +78,8 @@ export default function LeagueSocialShell({
     board: false,
     activity: false,
   });
+  // The panel needs the member's saved preferences, so it opens only once they have loaded.
+  const preferencesOpen = showPreferences && controller.summary !== null;
   const selectedPost = controller.posts.find((post) => post.id === selectedPostId) ?? null;
   const selectedThread = selectedPostId ? controller.threads[selectedPostId] : undefined;
 
@@ -115,8 +119,12 @@ export default function LeagueSocialShell({
     <button
       type="button"
       onClick={() => setShowPreferences((preferencesVisible) => !preferencesVisible)}
-      aria-expanded={showPreferences}
-      className="inline-flex size-10 shrink-0 items-center justify-center rounded-cut text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      aria-expanded={preferencesOpen}
+      aria-controls={preferencesOpen ? preferencesId : undefined}
+      className={cn(
+        'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-cut text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:bg-accent',
+        focusOutline
+      )}
     >
       <Settings className="size-4" aria-hidden="true" />
       <span className="sr-only">Social notification preferences</span>
@@ -134,7 +142,7 @@ export default function LeagueSocialShell({
         {showHeader ? (
           <div className="flex items-start justify-between gap-3 px-1 pb-3">
             <div>
-              <h1 className="font-display text-3xl font-bold leading-none text-foreground">
+              <h1 className="font-display text-3xl font-bold leading-[1.08] text-foreground">
                 {title}
               </h1>
               <p className="mt-1 text-sm text-muted-foreground">{VIEW_DESCRIPTIONS[activeView]}</p>
@@ -142,8 +150,8 @@ export default function LeagueSocialShell({
             {settingsButton}
           </div>
         ) : null}
-        {showPreferences && controller.summary ? (
-          <div className={compact ? 'px-3 pt-3' : undefined}>
+        {preferencesOpen && controller.summary ? (
+          <div id={preferencesId} className={compact ? 'px-3 pt-3' : undefined}>
             <SocialPreferencesPanel
               preferences={controller.summary.preferences}
               onSave={async (preferences) => {
@@ -263,35 +271,38 @@ export default function LeagueSocialShell({
           <PostThread
             post={selectedPost}
             replies={selectedThread?.items ?? []}
-            loading={selectedThread?.loading ?? true}
-            hasMore={Boolean(selectedThread?.nextCursor)}
-            mutedUntil={controller.summary?.mutedUntil}
-            canManage={controller.summary?.canManage ?? false}
-            canPublish={controller.summary?.canPublish ?? false}
-            error={selectedThread?.error}
-            submitError={controller.submitError}
-            onDismissSubmitError={controller.clearSubmitError}
+            status={{
+              loading: selectedThread?.loading ?? true,
+              hasMore: Boolean(selectedThread?.nextCursor),
+              error: selectedThread?.error,
+              submitError: controller.submitError,
+            }}
+            permissions={{
+              mutedUntil: controller.summary?.mutedUntil,
+              canManage: controller.summary?.canManage ?? false,
+              canPublish: controller.summary?.canPublish ?? false,
+            }}
+            actions={{
+              onDismissSubmitError: controller.clearSubmitError,
+              onBack: () => {
+                handleLatestVisibleChange('board', false);
+                setSelectedPostId(null);
+              },
+              onRetry: () => controller.loadReplies(selectedPost.id),
+              onLoadMore: () => controller.loadReplies(selectedPost.id, true),
+              onReply: (body, idempotencyKey) =>
+                controller.createReply(selectedPost.id, body, idempotencyKey),
+              onUpdatePost: async (input) => {
+                await controller.updatePost(selectedPost.id, input);
+              },
+              onRemovePost: (reason) => controller.moderateContent('post', selectedPost.id, reason),
+              onRemoveReply: (replyId, reason) =>
+                controller.moderateContent('reply', replyId, reason),
+              onReport: (contentType, contentId, reason, details) =>
+                controller.reportContent(contentType, contentId, reason, details),
+            }}
             visible={visible && activeView === 'board'}
             compact={compact}
-            onBack={() => {
-              handleLatestVisibleChange('board', false);
-              setSelectedPostId(null);
-            }}
-            onRetry={() => controller.loadReplies(selectedPost.id)}
-            onLoadMore={() => controller.loadReplies(selectedPost.id, true)}
-            onReply={(body, idempotencyKey) =>
-              controller.createReply(selectedPost.id, body, idempotencyKey)
-            }
-            onUpdatePost={async (input) => {
-              await controller.updatePost(selectedPost.id, input);
-            }}
-            onRemovePost={(reason) => controller.moderateContent('post', selectedPost.id, reason)}
-            onRemoveReply={(replyId, reason) =>
-              controller.moderateContent('reply', replyId, reason)
-            }
-            onReport={(contentType, contentId, reason, details) =>
-              controller.reportContent(contentType, contentId, reason, details)
-            }
           />
         ) : (
           <MessageBoardPanel

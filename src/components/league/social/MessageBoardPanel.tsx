@@ -3,7 +3,9 @@
 import { Lock, Megaphone, MessageSquare, Pin } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, fieldStyles, focusInset } from '@/components/ui/controlStyles';
+import { formatLeagueTime } from '@/lib/leagueTime';
+import { cn } from '@/lib/utils';
 import type { CreateSocialPostInput, SocialBoardCategory, SocialPost } from '@/types/social';
 
 import SocialAuthor from './SocialAuthor';
@@ -59,9 +61,15 @@ export default function MessageBoardPanel({
   const [showForm, setShowForm] = useState(false);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
-  const [selectedCategoryId, setSelectedCategoryId] = useState(categories[0]?.id ?? '');
+  const defaultCategoryId =
+    categories.find((category) => category.key === 'general')?.id ?? categories[0]?.id ?? '';
+  const [selectedCategoryId, setSelectedCategoryId] = useState(defaultCategoryId);
   const [isAnnouncement, setIsAnnouncement] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const newPostRef = useRef<HTMLButtonElement>(null);
+  const titleInputRef = useRef<HTMLInputElement>(null);
+  // Where focus goes once the form has opened or closed.
+  const focusAfterToggleRef = useRef<'title' | 'new-post' | null>(null);
   const muted = Boolean(mutedUntil && new Date(mutedUntil).getTime() > Date.now());
   const sortedPosts = [...posts].sort((left, right) => {
     if (left.isPinned !== right.isPinned) return left.isPinned ? -1 : 1;
@@ -78,10 +86,31 @@ export default function MessageBoardPanel({
     Boolean(selectedCategoryId);
 
   useEffect(() => {
-    if (!selectedCategoryId && categories[0]) {
-      setSelectedCategoryId(categories[0].id);
+    if (!selectedCategoryId && defaultCategoryId) {
+      setSelectedCategoryId(defaultCategoryId);
     }
-  }, [categories, selectedCategoryId]);
+  }, [defaultCategoryId, selectedCategoryId]);
+
+  useEffect(() => {
+    const target = focusAfterToggleRef.current;
+    focusAfterToggleRef.current = null;
+    if (target === 'title') titleInputRef.current?.focus();
+    if (target === 'new-post') newPostRef.current?.focus();
+  }, [showForm]);
+
+  function openForm(): void {
+    if (showForm) {
+      titleInputRef.current?.focus();
+      return;
+    }
+    focusAfterToggleRef.current = 'title';
+    setShowForm(true);
+  }
+
+  function closeForm(): void {
+    focusAfterToggleRef.current = 'new-post';
+    setShowForm(false);
+  }
 
   useLayoutEffect(() => {
     const element = scrollRef.current;
@@ -105,7 +134,7 @@ export default function MessageBoardPanel({
       setTitle('');
       setBody('');
       setIsAnnouncement(false);
-      setShowForm(false);
+      closeForm();
     } catch {
       // The controller supplies submitError while preserving the member's draft.
     }
@@ -134,11 +163,10 @@ export default function MessageBoardPanel({
           ) : null}
         </div>
         <button
+          ref={newPostRef}
           type="button"
-          onClick={() => setShowForm((visible) => !visible)}
+          onClick={openForm}
           disabled={!canPublish || muted}
-          aria-expanded={showForm}
-          aria-controls="create-social-post"
           className={buttonStyles({ variant: 'primary', size: compact ? 'sm' : 'md' })}
         >
           New post
@@ -152,7 +180,7 @@ export default function MessageBoardPanel({
         >
           Posting is unavailable until{' '}
           <time dateTime={mutedUntil ?? undefined}>
-            {mutedUntil ? new Date(mutedUntil).toLocaleString() : 'the mute ends'}
+            {mutedUntil ? formatLeagueTime(mutedUntil, undefined) : 'the mute ends'}
           </time>
           .
         </p>
@@ -170,6 +198,7 @@ export default function MessageBoardPanel({
                 Post title
               </label>
               <input
+                ref={titleInputRef}
                 id={titleId}
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
@@ -189,9 +218,9 @@ export default function MessageBoardPanel({
                 value={selectedCategoryId}
                 onChange={(event) => setSelectedCategoryId(event.target.value)}
                 required
-                className="mt-1 block h-11 w-full rounded-cut border border-border bg-card px-3 text-sm text-foreground outline-none focus-visible:border-brand-bar focus-visible:ring-2 focus-visible:ring-ring"
+                className={cn(fieldStyles(), 'mt-1 block')}
               >
-                <option value="">Choose category</option>
+                {categories.length === 0 ? <option value="">Choose category</option> : null}
                 {categories.map((category) => (
                   <option key={category.id} value={category.id}>
                     {category.name}
@@ -215,11 +244,11 @@ export default function MessageBoardPanel({
               placeholder="Add the details league members will need…"
             />
             <p className="mt-1 text-xs text-muted-foreground">
-              {body.length.toLocaleString()} / 10,000
+              {body.length.toLocaleString('en-AU')} / 10,000
             </p>
           </div>
           {canManage ? (
-            <label className="inline-flex min-h-10 items-center gap-2 text-sm font-medium text-foreground">
+            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-foreground">
               <input
                 type="checkbox"
                 checked={isAnnouncement}
@@ -237,7 +266,7 @@ export default function MessageBoardPanel({
             >
               {creating ? 'Publishing…' : 'Publish post'}
             </button>
-            <button type="button" onClick={() => setShowForm(false)} className={buttonStyles()}>
+            <button type="button" onClick={closeForm} className={buttonStyles()}>
               Cancel
             </button>
             {submitError ? (
@@ -301,7 +330,7 @@ export default function MessageBoardPanel({
                 <button
                   type="button"
                   onClick={() => onSelectPost(post)}
-                  className={`block w-full border-l-4 text-left transition-colors hover:bg-secondary active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  className={`block w-full border-l-4 text-left transition-colors hover:bg-secondary active:bg-accent ${focusInset} ${
                     compact
                       ? `px-2 py-3 ${
                           post.isAnnouncement
@@ -315,8 +344,9 @@ export default function MessageBoardPanel({
                         }`
                   }`}
                   aria-label={`Open discussion: ${post.title}`}
+                  aria-describedby={`post-${post.id}-tags post-${post.id}-meta`}
                 >
-                  <span className="flex flex-wrap items-center gap-2">
+                  <span id={`post-${post.id}-tags`} className="flex flex-wrap items-center gap-2">
                     {post.isAnnouncement ? (
                       <span className="inline-flex items-center gap-1 bg-brand-bar px-2.5 py-1 text-xs font-semibold text-brand-bar-foreground">
                         <Megaphone className="size-3.5" aria-hidden="true" />
@@ -350,7 +380,10 @@ export default function MessageBoardPanel({
                       compact
                     />
                   </span>
-                  <span className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <span
+                    id={`post-${post.id}-meta`}
+                    className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"
+                  >
                     <span className="inline-flex items-center gap-1">
                       <MessageSquare className="size-3.5" aria-hidden="true" />
                       {post.replyCount} {post.replyCount === 1 ? 'reply' : 'replies'}
@@ -358,7 +391,7 @@ export default function MessageBoardPanel({
                     <span>
                       Latest activity{' '}
                       <time dateTime={post.latestActivityAt}>
-                        {new Date(post.latestActivityAt).toLocaleString()}
+                        {formatLeagueTime(post.latestActivityAt, undefined)}
                       </time>
                     </span>
                   </span>

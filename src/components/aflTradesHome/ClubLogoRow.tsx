@@ -15,7 +15,10 @@ import { clubSquareBackground } from '@/lib/clubGuernseys';
  *
  * A small "Pick your club" label and the badges under it, spread across the page's column so the
  * first badge starts on the page's left edge and the last ends on its right (owner, 2026-12-05:
- * everything on one edge): one row of 18 on a desktop, two of 9 on a tablet, three of 6 on a phone. Where a pointer can hover, a
+ * everything on one edge): one row of 18 on a wide screen (1280px and up), two of 9 on a laptop or
+ * tablet, three of 6 on a phone. Apple's Collections guidance wants room around each item so its hover
+ * and focus marks never cover a neighbour: the focus ring reaches 7px out and the halo 6px, so badges
+ * keep at least 8px apart from the tablet up, and 18 in a row waits until there is room for that. Where a pointer can hover, a
  * badge's abbreviation shows only on hover or focus, in ink under the badge and never on its colour;
  * on a touch screen, with no hover, the abbreviations always show. On hover or focus a badge lifts
  * onto a hard ink shadow inside a sun halo (a see-through ring with no blur, as shadows stay hard);
@@ -37,7 +40,7 @@ export function ClubLogoRow({ clubs }: { clubs: readonly { clubId: string; name:
         >
           Pick your club
         </h2>
-        <ul className="m-0 mt-5 grid list-none grid-cols-[repeat(6,auto)] justify-between gap-y-2 p-0 sm:grid-cols-[repeat(9,auto)] lg:grid-cols-[repeat(18,auto)]">
+        <ul className="m-0 mt-5 grid list-none grid-cols-[repeat(6,auto)] justify-between gap-y-2 p-0 sm:grid-cols-[repeat(9,auto)] sm:gap-x-2 xl:grid-cols-[repeat(18,auto)]">
           {clubs.map(({ clubId, name }) => (
             <li key={clubId}>
               <Link
@@ -46,12 +49,12 @@ export function ClubLogoRow({ clubs }: { clubs: readonly { clubId: string; name:
               >
                 <span
                   aria-hidden="true"
-                  className="size-11 rounded-full border-2 border-foreground shadow-[0_0_0_var(--foreground),0_0_0_0_transparent] transition-[translate,box-shadow] duration-200 ease-out group-hover:-translate-y-1 group-hover:shadow-[0_4px_0_var(--foreground),0_0_0_6px_color-mix(in_srgb,var(--brand-sun)_55%,transparent)] group-focus-visible:-translate-y-1 group-focus-visible:shadow-[0_4px_0_var(--foreground),0_0_0_6px_color-mix(in_srgb,var(--brand-sun)_55%,transparent)] motion-reduce:transition-none sm:size-12"
+                  className="size-11 rounded-full border-2 border-foreground shadow-[0_0_0_var(--foreground),0_0_0_0_transparent] transition-[translate,box-shadow] duration-200 ease-out motion-safe:group-hover:-translate-y-1 group-hover:shadow-[0_4px_0_var(--foreground),0_0_0_6px_color-mix(in_srgb,var(--brand-sun)_55%,transparent)] motion-safe:group-focus-visible:-translate-y-1 group-focus-visible:shadow-[0_4px_0_var(--foreground),0_0_0_6px_color-mix(in_srgb,var(--brand-sun)_55%,transparent)] motion-reduce:transition-none sm:size-12"
                   style={{ background: clubSquareBackground(name) }}
                 />
                 <span
                   aria-hidden="true"
-                  className="font-display text-xs font-extrabold tracking-wide text-muted-foreground transition-[color,opacity] duration-200 group-hover:text-foreground group-hover:opacity-100 group-focus-visible:text-foreground group-focus-visible:opacity-100 [@media(hover:hover)]:opacity-0"
+                  className="font-display text-xs font-extrabold tracking-wide text-muted-foreground transition-colors duration-200 group-hover:text-foreground group-focus-visible:text-foreground"
                 >
                   {clubStyle(name).abbreviation}
                 </span>

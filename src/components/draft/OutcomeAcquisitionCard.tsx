@@ -5,6 +5,8 @@ import type {
 
 import { OutcomeMetricCheck } from './OutcomeMetricCheck';
 import { formatDate } from './outcomesExplorerModel';
+import { disclosureSummary } from '@/components/ui/Disclosure';
+import { cn } from '@/lib/utils';
 
 /** One checked acquisition: the player, each metric check and any awards. */
 export function OutcomeAcquisitionCard({
@@ -42,13 +44,15 @@ export function OutcomeAcquisitionCard({
           className="mt-5 border-t border-border pt-5"
         >
           <h4 className="text-base font-semibold text-foreground">Awards and achievements</h4>
-          <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+          {/* One column with rules, not a grid of cards: text scans better in a list (Apple,
+              Collections). */}
+          <ul className="mt-3 divide-y divide-border border-y border-border">
             {item.achievements.map((achievement, index) => (
               <li
                 key={
                   achievement.achievementId ?? `${achievement.label}-${achievement.season}-${index}`
                 }
-                className="rounded-lg border border-border bg-background p-4 text-sm"
+                className="py-4 text-sm"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
@@ -70,7 +74,7 @@ export function OutcomeAcquisitionCard({
                   </time>
                 </p>
                 <details className="mt-2 border-t border-border pt-2 text-xs text-muted-foreground">
-                  <summary className="min-h-11 cursor-pointer py-3 font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <summary className={cn(disclosureSummary, 'font-semibold text-foreground')}>
                     Achievement evidence ({achievement.sources.length})
                   </summary>
                   <ul className="space-y-2 pb-1">

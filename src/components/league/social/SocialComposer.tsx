@@ -1,28 +1,14 @@
 'use client';
 
 import { RotateCcw, SendHorizontal, X } from 'lucide-react';
-import {
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type KeyboardEvent,
-  type ReactNode,
-} from 'react';
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 
-import {
-  clearSocialComposerDraft,
-  createSocialComposerAttemptKey,
-  getSocialComposerDraftKey,
-  readSocialComposerDraft,
-  writeSocialComposerDraft,
-  type SocialComposerDraftScope,
-} from './socialComposerDraft';
-import { useMentionPicker } from './useMentionPicker';
 import { Spinner } from '@/components/ui/Spinner';
 import type { SocialMention } from '@/types/social';
+
+import type { SocialComposerDraftScope } from './socialComposerDraft';
+import { useMentionPicker } from './useMentionPicker';
+import { useSocialComposer } from './useSocialComposer';
 
 interface SocialComposerProps {
   label: string;
@@ -42,10 +28,6 @@ interface SocialComposerProps {
   /** League chat: who `@` can mention. Picked names are sent as `<@memberId>` tokens. */
   mentionMembers?: readonly SocialMention[];
 }
-
-type SubmissionState = 'idle' | 'submitting' | 'failed';
-
-const COMPOSER_MAX_HEIGHT_PX = 96;
 
 export default function SocialComposer({
   label,
@@ -68,30 +50,51 @@ export default function SocialComposer({
   const helpId = `${inputId}-help`;
   const errorId = `${inputId}-error`;
   const statusId = `${inputId}-status`;
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-  const submittingRef = useRef(false);
-  const skipNextPersistRef = useRef(false);
-  const [value, setValue] = useState(initialValue);
-  const [attemptKey, setAttemptKey] = useState<string | undefined>();
-  const [submissionState, setSubmissionState] = useState<SubmissionState>('idle');
-  const [localError, setLocalError] = useState<string | null>(null);
-  const [externalErrorDismissed, setExternalErrorDismissed] = useState(false);
-  const [announcement, setAnnouncement] = useState('');
-  const [online, setOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
-  const [finePointer, setFinePointer] = useState(true);
+  const mentionCodecRef = useRef({
+    encode: (text: string) => text,
+    reset: () => {},
+  });
+
+  const {
+    inputRef,
+    value,
+    announcement,
+    online,
+    finePointer,
+    isSubmitting,
+    visibleError,
+    hasFailure,
+    canSubmit,
+    handleSubmit,
+    handleKeyDown,
+    handleValueChange,
+    dismissError,
+  } = useSocialComposer({
+    maxLength,
+    onSubmit: async (submittedValue, idempotencyKey) => {
+      await onSubmit(mentionCodecRef.current.encode(submittedValue), idempotencyKey);
+      mentionCodecRef.current.reset();
+    },
+    onDismissError,
+    submitOnEnter,
+    disabled,
+    pending,
+    error,
+    initialValue,
+    compact,
+    draftScope,
+  });
+
   const mention = useMentionPicker({
     members: mentionMembers,
     value,
     onValueChange: handleValueChange,
     inputRef,
   });
-  const draftKey = draftScope ? getSocialComposerDraftKey(draftScope) : null;
-  const trimmedValue = value.trim();
-  const isSubmitting = submissionState === 'submitting' || pending;
-  const visibleError = localError ?? (!externalErrorDismissed ? error : null);
-  const hasFailure = submissionState === 'failed' || Boolean(visibleError);
-  const canSubmit =
-    !disabled && online && !isSubmitting && trimmedValue.length > 0 && value.length <= maxLength;
+
+  useLayoutEffect(() => {
+    mentionCodecRef.current = { encode: mention.encode, reset: mention.reset };
+  });
   const showCounter = value.length >= Math.min(800, maxLength);
   const counterTone =
     value.length >= maxLength
@@ -111,148 +114,6 @@ export default function SocialComposer({
     : hasFailure
       ? 'border-destructive bg-card text-destructive-text hover:bg-destructive-soft active:bg-destructive-soft'
       : 'border-brand-bar bg-brand-bar text-brand-bar-foreground hover:border-brand-bar-hover hover:bg-brand-bar-hover active:border-brand-bar-hover active:bg-brand-bar-hover disabled:border-border disabled:bg-muted disabled:text-muted-foreground';
-
-  useEffect(() => {
-    if (!draftKey || typeof window === 'undefined') return;
-    const restored = readSocialComposerDraft(window.localStorage, draftKey);
-    skipNextPersistRef.current = true;
-    setValue(restored?.value ?? initialValue);
-    setAttemptKey(restored?.attemptKey);
-    setSubmissionState(restored?.attemptKey ? 'failed' : 'idle');
-    setLocalError(
-      restored?.attemptKey
-        ? 'Message delivery was not confirmed. Retry to reconcile this message.'
-        : null
-    );
-    setExternalErrorDismissed(false);
-  }, [draftKey, initialValue]);
-
-  useEffect(() => {
-    if (!draftKey || typeof window === 'undefined') return;
-    if (skipNextPersistRef.current) {
-      skipNextPersistRef.current = false;
-      return;
-    }
-    writeSocialComposerDraft(window.localStorage, draftKey, { value, attemptKey });
-  }, [attemptKey, draftKey, value]);
-
-  useEffect(() => {
-    const markOnline = () => {
-      setOnline(true);
-      setAnnouncement('Connection restored. Your draft is ready to send.');
-    };
-    const markOffline = () => {
-      setOnline(false);
-      setAnnouncement('You are offline. Your message draft has been preserved.');
-    };
-    window.addEventListener('online', markOnline);
-    window.addEventListener('offline', markOffline);
-    return () => {
-      window.removeEventListener('online', markOnline);
-      window.removeEventListener('offline', markOffline);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return;
-    const pointerQuery = window.matchMedia('(pointer: fine)');
-    const updatePointer = () => setFinePointer(pointerQuery.matches);
-    updatePointer();
-    pointerQuery.addEventListener?.('change', updatePointer);
-    return () => pointerQuery.removeEventListener?.('change', updatePointer);
-  }, []);
-
-  useEffect(() => {
-    if (error) setExternalErrorDismissed(false);
-  }, [error]);
-
-  useLayoutEffect(() => {
-    if (!compact || !inputRef.current) return;
-    const input = inputRef.current;
-    input.style.height = '0px';
-    input.style.height = `${Math.min(input.scrollHeight, COMPOSER_MAX_HEIGHT_PX)}px`;
-  }, [compact, value]);
-
-  function persistAttempt(nextAttemptKey: string): void {
-    if (!draftKey || typeof window === 'undefined') return;
-    writeSocialComposerDraft(window.localStorage, draftKey, {
-      value,
-      attemptKey: nextAttemptKey,
-    });
-  }
-
-  async function submit(): Promise<void> {
-    if (!canSubmit || submittingRef.current) return;
-    const nextAttemptKey = attemptKey ?? createSocialComposerAttemptKey('chat');
-    submittingRef.current = true;
-    setAttemptKey(nextAttemptKey);
-    setSubmissionState('submitting');
-    setLocalError(null);
-    setExternalErrorDismissed(false);
-    setAnnouncement('Sending message.');
-    persistAttempt(nextAttemptKey);
-
-    try {
-      await onSubmit(mention.encode(trimmedValue), nextAttemptKey);
-      mention.reset();
-      setValue('');
-      setAttemptKey(undefined);
-      setSubmissionState('idle');
-      setAnnouncement('Message sent.');
-      if (draftKey && typeof window !== 'undefined') {
-        clearSocialComposerDraft(window.localStorage, draftKey);
-      }
-      window.requestAnimationFrame(() => inputRef.current?.focus());
-    } catch (submissionError) {
-      const message =
-        submissionError instanceof Error ? submissionError.message : 'Message could not be sent.';
-      setSubmissionState('failed');
-      setLocalError(message);
-      setAnnouncement(`${message} Your message was preserved.`);
-      persistAttempt(nextAttemptKey);
-    } finally {
-      submittingRef.current = false;
-    }
-  }
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    void submit();
-  }
-
-  function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
-    if (mention.handleKeyDown(event)) return;
-    if (
-      !submitOnEnter ||
-      !finePointer ||
-      event.key !== 'Enter' ||
-      event.shiftKey ||
-      event.nativeEvent.isComposing
-    ) {
-      return;
-    }
-
-    event.preventDefault();
-    void submit();
-  }
-
-  function handleValueChange(nextValue: string): void {
-    setValue(nextValue.slice(0, maxLength));
-    if (attemptKey || hasFailure) {
-      setAttemptKey(undefined);
-      setSubmissionState('idle');
-      setLocalError(null);
-      setExternalErrorDismissed(false);
-      onDismissError?.();
-    }
-  }
-
-  function dismissError(): void {
-    setLocalError(null);
-    setExternalErrorDismissed(true);
-    onDismissError?.();
-    inputRef.current?.focus();
-  }
 
   return (
     <form className="relative space-y-2" onSubmit={handleSubmit}>
@@ -283,7 +144,10 @@ export default function SocialComposer({
             handleValueChange(event.target.value);
             mention.trackCaret(event.target);
           }}
-          onKeyDown={handleKeyDown}
+          onKeyDown={(event) => {
+            if (mention.handleKeyDown(event)) return;
+            handleKeyDown(event);
+          }}
           placeholder={placeholder}
           maxLength={maxLength}
           rows={compact ? 1 : submitOnEnter ? 3 : 6}
@@ -327,7 +191,8 @@ export default function SocialComposer({
         {submitOnEnter && finePointer
           ? 'Enter to send. Shift plus Enter inserts a new line. '
           : 'Use the send button to submit. '}
-        {value.length.toLocaleString()} of {maxLength.toLocaleString()} characters used.
+        {value.length.toLocaleString('en-AU')} of {maxLength.toLocaleString('en-AU')} characters
+        used.
       </p>
       <p id={statusId} aria-live="polite" className="sr-only">
         {announcement}
@@ -338,7 +203,7 @@ export default function SocialComposer({
           aria-hidden="true"
           className={`pointer-events-none absolute -top-5 right-1 text-xs tabular-nums ${counterTone}`}
         >
-          {value.length.toLocaleString()} / {maxLength.toLocaleString()}
+          {value.length.toLocaleString('en-AU')} / {maxLength.toLocaleString('en-AU')}
           {value.length >= maxLength ? ' · Limit reached' : ''}
         </p>
       ) : null}

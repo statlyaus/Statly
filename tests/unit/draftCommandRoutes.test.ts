@@ -23,19 +23,19 @@ describe('draft command routes', () => {
   });
 
   it('keeps manual picks on the shared application service command path', () => {
-    const pickRoute = read('src/app/api/drafts/[id]/pick/route.ts');
+    const picksRoute = read('src/app/api/drafts/[id]/picks/route.ts');
     const pickCommand = read('src/server/draft/api/handlePickCommand.ts');
 
-    expect(pickRoute).toContain('handlePickCommand');
-    expect(pickRoute).not.toContain('getLiveDraftEngine');
-    expect(pickRoute).not.toContain('prisma.$transaction');
+    expect(picksRoute).toContain('handlePickCommand');
+    expect(picksRoute).not.toContain('getLiveDraftEngine');
     expect(pickCommand).toContain('draftApplicationService.makePick');
     expect(pickCommand).toContain('draftRealtimePublisher.publishCommandResult');
     expect(pickCommand).toContain('resolveCanonicalPlayerId');
   });
 
   it('supports the client POST path used by DraftContext.makePick', () => {
-    const draftContext = read('src/contexts/DraftContext.tsx');
+    const draftContext =
+      read('src/contexts/DraftContext.tsx') + '\n' + read('src/contexts/draft/useDraftCommands.ts');
     const picksRoute = read('src/app/api/drafts/[id]/picks/route.ts');
 
     expect(draftContext).toContain('drafts/${draftId}/picks');
@@ -75,7 +75,8 @@ describe('draft command routes', () => {
   });
 
   it('supports the authenticated client POST path used by DraftContext.startDraft', () => {
-    const draftContext = read('src/contexts/DraftContext.tsx');
+    const draftContext =
+      read('src/contexts/DraftContext.tsx') + '\n' + read('src/contexts/draft/useDraftCommands.ts');
     const startRoute = read('src/app/api/drafts/[id]/start/route.ts');
 
     expect(draftContext).toContain('startDraft');

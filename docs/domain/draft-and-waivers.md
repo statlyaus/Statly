@@ -321,10 +321,12 @@ priority row, so two identical submits at once store one claim. Processing must 
 safe to retry; failures do not partially assign the same player to multiple teams.
 The submit route returns the claim it stored (id, canonical player, drop player, bid). The Waivers tab
 waits for it: it confirms only that stored claim, and on a refusal keeps the bid and shows the server's
-reason. FAAB Remaining shows a loading state until the first waiver snapshot answers, "Not used" in a
-league with no budget, and "Unavailable" when a FAAB league's balance (or, after a failed first load,
-the league's settings) did not load. Bids are refused while the balance is loading or unavailable,
-rather than standing in the league budget.
+reason. In a FAAB league, FAAB remaining shows a loading state until the first waiver snapshot answers,
+and "Unavailable" when the balance (or, after a failed first load, the league's settings) did not load;
+bids are refused while the balance is loading or unavailable, rather than standing in the league budget.
+In a rolling-priority league (no budget), the waiver wire hides the FAAB bid field and shows the
+member's current waiver priority (`WaiverPriority.priority`, or "Not set" before priority is seeded) and
+pending claim count.
 
 Waiver settings live in Prisma's `LeagueSettings`. A league uses FAAB when `faabBudget` is set (each
 member's budget); otherwise it uses rolling priority order. `waiverRule` has one value, `ROLLING`: the

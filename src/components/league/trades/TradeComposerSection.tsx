@@ -9,11 +9,13 @@ import type { TradeCentreState } from './useTradeCentre';
 export function TradeComposerSection({
   centre,
   snapshot,
+  leagueId,
   requestedPlayerId,
   ownerMemberId,
 }: {
   centre: TradeCentreState;
   snapshot: LeagueTradeCentreSnapshot;
+  leagueId: string;
   requestedPlayerId?: string | null;
   ownerMemberId?: string | null;
 }) {
@@ -36,6 +38,7 @@ export function TradeComposerSection({
     <section aria-labelledby="trade-composer-heading" className="space-y-4">
       <TradeComposer
         key={counterTrade?.id ?? 'proposal'}
+        leagueId={leagueId}
         teams={snapshot.teams}
         rules={snapshot.rules}
         playerStats={snapshot.playerStats}

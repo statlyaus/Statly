@@ -1,9 +1,11 @@
 'use client';
 
-import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useId } from 'react';
 
 import { TeamMark } from '@/components/scores/MatchupScore';
+import { DisclosureChevron } from '@/components/ui/Disclosure';
+import { focusOutline } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import type {
   LeagueTradeDto,
   TradeActionName,
@@ -81,36 +83,38 @@ export function TradeOfferCard({
 
   return (
     <article className="bg-card text-foreground">
-      <header
-        className={`grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-3 px-3 py-3 transition-colors sm:px-4 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center ${
-          isExpanded ? '' : 'hover:bg-muted'
-        }`}
-      >
+      {/* Only the chevron opens the offer, so the header does not light up as if all of it did. */}
+      <header className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-3 px-3 py-3 sm:px-4 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center">
         <button
           type="button"
           aria-expanded={isExpanded}
           aria-controls={detailsId}
-          aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${displayTitle}`}
+          aria-label={`Offer details: ${displayTitle}`}
           onClick={onExpandedChange}
-          className="inline-flex size-11 items-center justify-center self-start rounded-cut text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:self-auto"
-        >
-          {isExpanded ? (
-            <ChevronDown aria-hidden="true" className="size-5" />
-          ) : (
-            <ChevronRight aria-hidden="true" className="size-5" />
+          className={cn(
+            'inline-flex size-11 items-center justify-center self-start rounded-cut text-muted-foreground transition-colors hover:bg-accent hover:text-foreground lg:self-auto',
+            focusOutline
           )}
+        >
+          <DisclosureChevron open={isExpanded} className="size-5" />
         </button>
 
         <div className="flex min-w-0 items-start gap-3">
-          <TeamMark teamName={opponentParty.teamName} logoUrl={null} />
+          <TeamMark
+            teamName={opponentParty.teamName}
+            logoUrl={opponentParty.teamLogoUrl}
+            logoFraming={
+              teams.find((team) => team.memberId === opponentParty.memberId)?.teamLogoFraming
+            }
+          />
           <div className="min-w-0">
-            <p className="truncate text-xs font-semibold text-muted-foreground">
+            <p className="break-words text-xs font-semibold text-muted-foreground">
               {`${opponentParty.teamName} · Offer ${offer.sequence}`}
             </p>
-            <h3 className="truncate font-display text-lg font-bold leading-tight text-foreground">
+            <h3 className="break-words font-display text-lg font-bold leading-tight text-foreground">
               {displayTitle}
             </h3>
-            <p className="truncate text-xs text-muted-foreground">
+            <p className="break-words text-xs text-muted-foreground">
               {sendingHeading}{' '}
               <span className="font-semibold text-foreground">
                 {formatPackageSummary(sendingPlayers)}

@@ -96,9 +96,31 @@ describe('league trade outbox publisher', () => {
         occurredAt: createdAt.toISOString(),
       }
     );
-    expect(mocks.outboxUpdate).toHaveBeenCalledWith(
+    expect(mocks.outboxUpdate).not.toHaveBeenCalled();
+    expect(mocks.outboxUpdateMany).toHaveBeenCalledTimes(2);
+    expect(mocks.outboxUpdateMany).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        where: { sequence: 7 },
+        where: expect.objectContaining({ sequence: { in: [7] }, status: 'PROCESSING' }),
+        data: expect.objectContaining({ status: 'PUBLISHED', lockedBy: null, lastError: null }),
+      })
+    );
+  });
+
+  it('batches multiple published rows into one updateMany', async () => {
+    mocks.outboxFindMany
+      .mockResolvedValueOnce([{ sequence: 7 }, { sequence: 8 }])
+      .mockResolvedValueOnce([
+        outboxRow({ sequence: 7 }),
+        outboxRow({ sequence: 8, id: 'trade-outbox-8' }),
+      ]);
+
+    await expect(flushTradeOutboxBatch({} as never)).resolves.toBe(2);
+
+    expect(mocks.outboxUpdate).not.toHaveBeenCalled();
+    expect(mocks.outboxUpdateMany).toHaveBeenCalledTimes(2);
+    expect(mocks.outboxUpdateMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ sequence: { in: [7, 8] }, status: 'PROCESSING' }),
         data: expect.objectContaining({ status: 'PUBLISHED', lockedBy: null, lastError: null }),
       })
     );

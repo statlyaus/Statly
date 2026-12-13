@@ -1,5 +1,6 @@
 'use client';
 
+import { useId } from 'react';
 import { WholeNumberField } from '@/components/ui/WholeNumberField';
 import { maxPositionLimit, POSITION_LIMIT_KEYS } from '@/lib/draftSettings';
 import { POSITION_LIMIT_LABELS } from './leagueSettingsNormalize';
@@ -7,11 +8,14 @@ import type { LeagueSettingsForm } from './useLeagueSettings';
 
 /** Position limits, locked once the draft structure is. */
 export function LeagueRosterSettingsSection({ form }: { form: LeagueSettingsForm }) {
+  const titleId = useId();
   const { settings, updatePositionLimit, draftStructureLock, reportFieldError } = form;
 
   return (
-    <section className="rounded-lg border border-border bg-card p-5">
-      <h3 className="text-base font-semibold text-foreground">Roster Settings</h3>
+    <section className="rounded-lg border border-border bg-card p-5" aria-labelledby={titleId}>
+      <h3 id={titleId} className="text-base font-semibold text-foreground">
+        Roster settings
+      </h3>
       {draftStructureLock && (
         <p className="mt-1 text-sm text-muted-foreground">{draftStructureLock}</p>
       )}

@@ -11,10 +11,13 @@ import {
   signOut,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  getMultiFactorResolver,
+  TotpMultiFactorGenerator,
+  type MultiFactorError,
+  type MultiFactorResolver,
 } from 'firebase/auth';
 import { auth, authEmulatorReady } from '@/lib/firebase/clientAuth';
 import { ensureAuthServiceWorkerReady } from '@/lib/authServiceWorker';
-import { Spinner } from '@/components/ui/Spinner';
 import {
   clearDevelopmentAuthUser,
   createDevelopmentAuthUser,
@@ -31,14 +34,23 @@ export interface AuthUser {
   displayName: string | null;
   photoURL: string | null;
   emailVerified: boolean;
+  providerData?: ReadonlyArray<{
+    providerId: string;
+    email?: string | null;
+    displayName?: string | null;
+  }>;
+  providerIds?: string[];
   metadata: {
     creationTime?: string;
     lastSignInTime?: string;
   };
 }
 
+export { formatSignInMethod } from '@/lib/authSignInMethod';
+
 interface AuthContextType {
   user: AuthUser | null;
+  initialUserId?: string | null;
   loading: boolean;
   login: (email: string, pass: string) => Promise<void>;
   signup: (email: string, pass: string) => Promise<void>;
@@ -49,6 +61,14 @@ interface AuthContextType {
   // Forces a fresh Firebase ID token, so a revoked or disabled account fails now, not when the
   // cached token expires up to an hour later. Rejects with the Firebase error.
   refreshIdToken: () => Promise<void>;
+  /** Extracts a Firebase multi-factor resolver when sign-in raises auth/multi-factor-auth-required. */
+  getMfaResolver?: (error: unknown) => MultiFactorResolver | null;
+  /** Completes a pending TOTP second-factor sign-in challenge. */
+  completeTotpSignIn?: (
+    resolver: MultiFactorResolver,
+    factorUid: string,
+    verificationCode: string
+  ) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -62,6 +82,7 @@ function toDevelopmentAuthUser(): AuthUser {
     displayName: developmentUser.displayName,
     emailVerified: true,
     photoURL: null,
+    providerIds: ['password'],
     metadata: {},
   };
 }
@@ -89,7 +110,13 @@ async function prepareSignedInNavigation(): Promise<void> {
   }
 }
 
-export function AuthProvider({ children }: { children: ReactNode }): ReactElement {
+export function AuthProvider({
+  children,
+  initialUserId = null,
+}: {
+  children: ReactNode;
+  initialUserId?: string | null;
+}): ReactElement {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -124,7 +151,31 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
             if (!cancelled && version === authStateVersion) {
               // A fresh sign-in ends any "sign in again" prompt left from the lapsed one.
               clearSignInExpired();
-              setUser(firebaseUser);
+              const providerData = Array.isArray(firebaseUser.providerData)
+                ? firebaseUser.providerData
+                    .filter((provider): provider is NonNullable<typeof provider> =>
+                      Boolean(provider?.providerId)
+                    )
+                    .map((provider) => ({
+                      providerId: provider.providerId,
+                      email: provider.email,
+                      displayName: provider.displayName,
+                    }))
+                : [];
+              const providerIds = providerData.map((provider) => provider.providerId);
+              setUser({
+                uid: firebaseUser.uid,
+                email: firebaseUser.email,
+                displayName: firebaseUser.displayName,
+                photoURL: firebaseUser.photoURL,
+                emailVerified: firebaseUser.emailVerified,
+                providerData,
+                providerIds,
+                metadata: {
+                  creationTime: firebaseUser.metadata?.creationTime,
+                  lastSignInTime: firebaseUser.metadata?.lastSignInTime,
+                },
+              });
             }
           })
           .catch((error) => {
@@ -215,9 +266,31 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
     await auth.currentUser.getIdToken(true);
   }, []);
 
+  const getMfaResolver = useCallback((error: unknown): MultiFactorResolver | null => {
+    const code = (error as { code?: unknown } | null)?.code;
+    if (code !== 'auth/multi-factor-auth-required' || !auth) {
+      return null;
+    }
+    try {
+      return getMultiFactorResolver(auth, error as MultiFactorError);
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const completeTotpSignIn = useCallback(
+    async (resolver: MultiFactorResolver, factorUid: string, verificationCode: string) => {
+      const assertion = TotpMultiFactorGenerator.assertionForSignIn(factorUid, verificationCode);
+      await resolver.resolveSignIn(assertion);
+      await prepareSignedInNavigation();
+    },
+    []
+  );
+
   const value = useMemo<AuthContextType>(
     () => ({
       user,
+      initialUserId,
       loading,
       login,
       signup,
@@ -226,9 +299,12 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
       loginWithApple,
       logout,
       refreshIdToken,
+      getMfaResolver,
+      completeTotpSignIn,
     }),
     [
       user,
+      initialUserId,
       loading,
       login,
       signup,
@@ -237,20 +313,12 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
       loginWithApple,
       logout,
       refreshIdToken,
+      getMfaResolver,
+      completeTotpSignIn,
     ]
   );
 
-  return (
-    <AuthContext.Provider value={value}>
-      {loading ? (
-        <div className="flex h-screen w-full items-center justify-center">
-          <Spinner label="Restoring your session" />
-        </div>
-      ) : (
-        children
-      )}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthContextType {

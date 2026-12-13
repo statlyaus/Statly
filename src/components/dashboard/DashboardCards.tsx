@@ -12,7 +12,8 @@ import {
   resultStyle,
   TeamMark,
 } from '@/components/scores/MatchupScore';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { DisclosureChevron } from '@/components/ui/Disclosure';
+import { buttonStyles, focusInset, focusOutline } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import type {
   CategoryResult,
@@ -29,8 +30,9 @@ import {
   type NeedsYouItem,
 } from './dashboardModel';
 
-export const focusRing =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
+// The rows, shortcuts and footers here fill their card edge to edge inside `overflow-hidden`, so a
+// ring outside them was cut off and spilled onto the next shortcut: it sits inside instead.
+export const focusRing = focusInset;
 
 const formToResult: Record<FormResult, CategoryResult> = { W: 'won', L: 'lost', D: 'drawn' };
 
@@ -97,7 +99,11 @@ export function Scorecard({
       <div className="mt-3">
         {matchup.opponent ? (
           <MatchupScoreLine
-            you={{ teamName: league.teamName, logoUrl: league.logoUrl }}
+            you={{
+              teamName: league.teamName,
+              logoUrl: league.logoUrl,
+              logoFraming: league.logoFraming,
+            }}
             opponent={matchup.opponent}
             yourWins={matchup.yourCategoryWins}
             opponentWins={matchup.opponentCategoryWins}
@@ -168,19 +174,29 @@ export function TeamCard({ league, now }: { league: ManagerHomeLeague; now: Date
         { label: 'Teams', href: `${base}?tab=teams` },
       ];
 
+  // Cards side by side stretch to one height, with the shortcuts pinned to the bottom, so the two
+  // shortcut bars in a row line up (Apple, Lockups: one size in a row).
   return (
     <article
-      className="overflow-hidden border border-border bg-card"
+      className="flex h-full flex-col overflow-hidden border border-border bg-card"
       aria-labelledby={`team-${league.leagueId}`}
     >
       <header className="flex items-center gap-3 px-4 py-3 sm:px-5">
-        <TeamMark teamName={league.teamName} logoUrl={league.logoUrl} />
+        <TeamMark
+          teamName={league.teamName}
+          logoUrl={league.logoUrl}
+          logoFraming={league.logoFraming}
+        />
         <div className="min-w-0 flex-1">
           <h3
             id={`team-${league.leagueId}`}
-            className="truncate font-display text-xl font-bold leading-tight text-foreground"
+            className="font-display text-xl font-bold leading-tight text-foreground"
           >
-            <Link href={base} className={`rounded-sm hover:underline ${focusRing}`}>
+            {/* The link truncates, not the heading, so the heading cannot cut off its focus ring. */}
+            <Link
+              href={base}
+              className={`inline-block max-w-full truncate align-top hover:underline ${focusOutline}`}
+            >
               {league.teamName}
             </Link>
           </h3>
@@ -218,7 +234,7 @@ export function TeamCard({ league, now }: { league: ManagerHomeLeague; now: Date
 
       <nav
         aria-label={`${league.teamName} shortcuts`}
-        className="grid auto-cols-fr grid-flow-col border-t border-border bg-muted"
+        className="mt-auto grid auto-cols-fr grid-flow-col border-t border-border bg-muted"
       >
         {links.map((link) => (
           <Link
@@ -311,9 +327,10 @@ export function NeedsYouRail({ items }: { items: NeedsYouItem[] }) {
           aria-expanded={expanded}
           aria-controls="needs-you-list"
           onClick={() => setExpanded((value) => !value)}
-          className={`flex min-h-11 w-full items-center justify-center border-t border-border text-sm font-semibold text-foreground hover:bg-muted ${focusRing}`}
+          className={`flex min-h-11 w-full items-center justify-center gap-1.5 border-t border-border text-sm font-semibold text-foreground hover:bg-muted ${focusRing}`}
         >
-          {expanded ? 'Show fewer' : `Show ${hidden} more`}
+          <DisclosureChevron open={expanded} />
+          {expanded ? 'Show fewer tasks' : `Show ${hidden} more tasks`}
         </button>
       ) : null}
     </RailSection>

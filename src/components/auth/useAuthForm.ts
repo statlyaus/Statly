@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import type { MultiFactorResolver } from 'firebase/auth';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import { useNotification } from '@/hooks/useNotification';
@@ -21,6 +22,12 @@ import {
 
 import { validateEmail, validatePassword } from './authFormValidation';
 
+export interface PendingMfaChallenge {
+  resolver: MultiFactorResolver;
+  factorUid: string;
+  displayName: string | null;
+}
+
 /** Sign-in and sign-up state: validation, submit, social sign-in, session check and sign-out. */
 export function useAuthForm({
   initialMode = 'login',
@@ -40,9 +47,11 @@ export function useAuthForm({
     loading,
     loginWithApple,
     refreshIdToken,
+    getMfaResolver,
+    completeTotpSignIn,
   } = useAuth();
   const router = useRouter();
-  const { notification, showNotification } = useNotification();
+  const { notification, showNotification, hideNotification } = useNotification();
   const hasStartedRedirect = useRef(false);
   const errorRef = useRef<HTMLDivElement>(null);
 
@@ -60,6 +69,9 @@ export function useAuthForm({
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [isAppleLoading, setIsAppleLoading] = useState(false);
   const [isGithubLoading, setIsGithubLoading] = useState(false);
+  const [mfaChallenge, setMfaChallenge] = useState<PendingMfaChallenge | null>(null);
+  const [mfaCode, setMfaCode] = useState('');
+  const [isVerifyingMfa, setIsVerifyingMfa] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sessionCheck, setSessionCheck] = useState<'checking' | 'failed' | 'ended'>('checking');
   const [hasSubmitted, setHasSubmitted] = useState(false);
@@ -94,6 +106,56 @@ export function useAuthForm({
     onSuccess?.();
   };
 
+  const tryStartMfaChallenge = (err: unknown): boolean => {
+    const code = (err as { code?: unknown } | null)?.code;
+    if (code !== 'auth/multi-factor-auth-required') {
+      return false;
+    }
+    const resolver = getMfaResolver?.(err) ?? null;
+    if (!resolver || resolver.hints.length === 0) {
+      return false;
+    }
+    const totpHint = resolver.hints.find((hint) => hint.factorId === 'totp') ?? resolver.hints[0];
+    setMfaChallenge({
+      resolver,
+      factorUid: totpHint.uid,
+      displayName: totpHint.displayName ?? null,
+    });
+    setMfaCode('');
+    setError(null);
+    return true;
+  };
+
+  const handleMfaSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mfaChallenge || !completeTotpSignIn) return;
+    const digits = mfaCode.replace(/\D/g, '');
+    if (digits.length !== 6) {
+      setError('Enter the 6-digit code from your authenticator app.');
+      return;
+    }
+
+    setError(null);
+    setIsVerifyingMfa(true);
+    try {
+      await completeTotpSignIn(mfaChallenge.resolver, mfaChallenge.factorUid, digits);
+      setMfaChallenge(null);
+      setMfaCode('');
+      showNotification('success', 'Signed in.');
+      redirectAfterAuthentication();
+    } catch (err: unknown) {
+      setError(authErrorMessage(err, false));
+    } finally {
+      setIsVerifyingMfa(false);
+    }
+  };
+
+  const handleCancelMfa = () => {
+    setMfaChallenge(null);
+    setMfaCode('');
+    setError(null);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -105,7 +167,7 @@ export function useAuthForm({
     const passwordValidation = validatePassword(password, isSignup);
 
     if (!emailValidation.isValid || !passwordValidation.isValid) {
-      setError('Please fix the validation errors above');
+      setError('Fix the validation errors above.');
       setIsSubmitting(false);
       return;
     }
@@ -119,14 +181,16 @@ export function useAuthForm({
     try {
       if (isSignup) {
         await signup(email, password);
-        showNotification('success', 'Account created successfully! Welcome to Statly!');
+        showNotification('success', 'Account created.');
       } else {
         await login(email, password);
-        showNotification('success', 'Welcome back! You are now signed in.');
+        showNotification('success', 'Signed in.');
       }
       redirectAfterAuthentication();
     } catch (err: unknown) {
-      setError(authErrorMessage(err, isSignup));
+      if (!tryStartMfaChallenge(err)) {
+        setError(authErrorMessage(err, isSignup));
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -137,10 +201,12 @@ export function useAuthForm({
     setIsGoogleLoading(true);
     try {
       await loginWithGoogle();
-      showNotification('success', 'Successfully signed in with Google!');
+      showNotification('success', 'Signed in with Google.');
       redirectAfterAuthentication();
     } catch (err: unknown) {
-      setError(authErrorMessage(err, isSignup));
+      if (!tryStartMfaChallenge(err)) {
+        setError(authErrorMessage(err, isSignup));
+      }
     } finally {
       setIsGoogleLoading(false);
     }
@@ -151,10 +217,12 @@ export function useAuthForm({
     setIsGithubLoading(true);
     try {
       await loginWithFacebook();
-      showNotification('success', 'Successfully signed in with Facebook!');
+      showNotification('success', 'Signed in with Facebook.');
       redirectAfterAuthentication();
     } catch (err: unknown) {
-      setError(authErrorMessage(err, isSignup));
+      if (!tryStartMfaChallenge(err)) {
+        setError(authErrorMessage(err, isSignup));
+      }
     } finally {
       setIsGithubLoading(false);
     }
@@ -165,10 +233,12 @@ export function useAuthForm({
     setIsAppleLoading(true);
     try {
       await loginWithApple();
-      showNotification('success', 'Successfully signed in with Apple!');
+      showNotification('success', 'Signed in with Apple.');
       redirectAfterAuthentication();
     } catch (err: unknown) {
-      setError(authErrorMessage(err, isSignup));
+      if (!tryStartMfaChallenge(err)) {
+        setError(authErrorMessage(err, isSignup));
+      }
     } finally {
       setIsAppleLoading(false);
     }
@@ -240,7 +310,7 @@ export function useAuthForm({
     setSignOutFailed(false);
     try {
       await logout();
-      showNotification('success', 'Successfully signed out');
+      showNotification('success', 'Signed out.');
     } catch {
       // Shown beside the Sign Out button: the toast only renders once the user is signed out.
       setSignOutFailed(true);
@@ -300,6 +370,7 @@ export function useAuthForm({
     refreshIdToken,
     notification,
     showNotification,
+    hideNotification,
     errorRef,
     redirectAfterAuthentication,
     handleSubmit,
@@ -310,6 +381,12 @@ export function useAuthForm({
     handleModeSwitch,
     handleLogout,
     signOutFailed,
+    mfaChallenge,
+    mfaCode,
+    setMfaCode,
+    isVerifyingMfa,
+    handleMfaSubmit,
+    handleCancelMfa,
   };
 }
 

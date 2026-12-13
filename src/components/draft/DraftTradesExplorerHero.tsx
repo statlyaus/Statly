@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { DraftTeamLogo } from '@/components/draft/DraftHubState';
 import {
   draftHubClubLogoStripOrder,
+  draftHubHeaderKickerClass,
   draftHubHeroShellClass,
   draftHubSectionPillClass,
   draftHubSkyPillClass,
@@ -32,7 +33,7 @@ export function DraftTradesExplorerHero({ explorer }: { explorer: DraftTradesExp
     <div className={draftHubHeroShellClass}>
       <div className="mb-5 flex flex-col gap-5 border-b border-border pb-5 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-3xl">
-          <p className="text-xs font-semibold text-primary/80">Trade explorer</p>
+          <p className={draftHubHeaderKickerClass}>Trade explorer</p>
           <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground md:text-3xl">
             Research the AFL trade market with list and detail in sync
           </h2>
@@ -52,7 +53,7 @@ export function DraftTradesExplorerHero({ explorer }: { explorer: DraftTradesExp
           >
             <span>Keyboard:</span>
             <kbd className={kbdStyles}>j</kbd>
-            <span className="text-muted-foreground/70" aria-hidden="true">
+            <span aria-hidden="true">
               /
             </span>
             <kbd className={kbdStyles}>k</kbd>
@@ -62,13 +63,13 @@ export function DraftTradesExplorerHero({ explorer }: { explorer: DraftTradesExp
         <div className="flex flex-wrap items-center gap-2 lg:justify-end">
           <a
             href={`/api/draft-trades/export?${exportParams.toString()}`}
-            className={buttonStyles({ variant: 'primary', size: 'sm' })}
+            className={buttonStyles({ variant: 'primary' })}
           >
             Export CSV
           </a>
           <Link
             href="/draft/clubs"
-            className={cn(buttonStyles({ variant: 'outline', size: 'sm' }), 'bg-background/85')}
+            className={cn(buttonStyles({ variant: 'outline', size: 'sm' }), 'bg-background')}
           >
             Club directory
           </Link>
@@ -77,7 +78,7 @@ export function DraftTradesExplorerHero({ explorer }: { explorer: DraftTradesExp
       </div>
 
       <div
-        className="bg-background/60 p-3 ring-1 ring-border md:p-3.5"
+        className="bg-background p-3 ring-1 ring-border md:p-3.5"
         aria-label="AFL club marks referenced in historical exchange data"
       >
         <p className="sr-only">
@@ -99,7 +100,7 @@ export function DraftTradesExplorerHero({ explorer }: { explorer: DraftTradesExp
       </div>
 
       <div className="grid gap-3 md:grid-cols-4">
-        <div className="border border-border bg-card/85 p-4">
+        <div className="border border-border bg-card p-4">
           <p className="text-xs font-semibold text-muted-foreground">Trades in view</p>
           <p className="mt-2 text-3xl font-semibold tracking-tight text-foreground">
             {filteredTrades.length}
@@ -108,7 +109,7 @@ export function DraftTradesExplorerHero({ explorer }: { explorer: DraftTradesExp
             Current result set after filters and search.
           </p>
         </div>
-        <div className="border border-border bg-card/85 p-4">
+        <div className="border border-border bg-card p-4">
           <p className="text-xs font-semibold text-muted-foreground">Clubs represented</p>
           <p className="mt-2 text-3xl font-semibold tracking-tight text-foreground">
             {filteredClubCount}
@@ -117,7 +118,7 @@ export function DraftTradesExplorerHero({ explorer }: { explorer: DraftTradesExp
             Distinct clubs appearing across the visible trades.
           </p>
         </div>
-        <div className="border border-border bg-card/85 p-4">
+        <div className="border border-border bg-card p-4">
           <p className="text-xs font-semibold text-muted-foreground">Club sides</p>
           <p className="mt-2 text-3xl font-semibold tracking-tight text-foreground">
             {filteredSummary.parties}
@@ -126,7 +127,7 @@ export function DraftTradesExplorerHero({ explorer }: { explorer: DraftTradesExp
             Total participating sides across the visible deals.
           </p>
         </div>
-        <div className="border border-border bg-card/85 p-4">
+        <div className="border border-border bg-card p-4">
           <p className="text-xs font-semibold text-muted-foreground">Assets moved</p>
           <p className="mt-2 text-3xl font-semibold tracking-tight text-foreground">
             {filteredSummary.assets}

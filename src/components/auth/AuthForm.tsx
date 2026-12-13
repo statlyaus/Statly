@@ -1,10 +1,16 @@
 'use client';
 
+import { useId } from 'react';
 import { motion } from 'framer-motion';
 import { NotificationToast } from '@/hooks/useNotification';
-import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
+import {
+  alertStyles,
+  buttonStyles,
+  fieldLabelStyles,
+  fieldStyles,
+} from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
-import { LogIn, AlertTriangle, UserPlus } from 'lucide-react';
+import { LogIn, AlertTriangle, ShieldCheck, UserPlus } from 'lucide-react';
 import { Spinner } from '@/components/ui/Spinner';
 import type { AuthFormProps } from '@/components/auth/authFormHelpers';
 import { AuthEmailField } from './AuthEmailField';
@@ -14,6 +20,7 @@ import { SignedInCard } from './SignedInCard';
 import { useAuthForm } from './useAuthForm';
 
 const AuthForm = (props: AuthFormProps) => {
+  const mfaInputId = useId();
   const form = useAuthForm(props);
   const {
     className,
@@ -24,29 +31,24 @@ const AuthForm = (props: AuthFormProps) => {
     error,
     sessionCheck,
     user,
-    loading,
     notification,
+    hideNotification,
     errorRef,
     handleSubmit,
     checkSessionAndRedirect,
     handleModeSwitch,
+    mfaChallenge,
+    mfaCode,
+    setMfaCode,
+    isVerifyingMfa,
+    handleMfaSubmit,
+    handleCancelMfa,
   } = form;
-
-  if (loading) {
-    return (
-      <div className={`flex items-center justify-center p-8 ${className}`}>
-        <div className="text-center">
-          <div className="loading loading-spinner loading-lg text-primary mb-4"></div>
-          <p className="text-base-content/70">Loading authentication...</p>
-        </div>
-      </div>
-    );
-  }
 
   if (user && autoRedirectIfAuthenticated && sessionCheck === 'checking') {
     return (
       <div className={`flex items-center justify-center p-8 ${className}`}>
-        <p className="text-muted-foreground">Checking your session...</p>
+        <Spinner label="Checking your session" />
       </div>
     );
   }
@@ -72,9 +74,98 @@ const AuthForm = (props: AuthFormProps) => {
     return <SignedInCard form={form} user={user} />;
   }
 
+  if (mfaChallenge) {
+    const cleanDigits = mfaCode.replace(/\D/g, '');
+    return (
+      <>
+        <NotificationToast notification={notification} onDismiss={hideNotification} />
+
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className={className}
+        >
+          <form onSubmit={handleMfaSubmit} className="space-y-6" noValidate>
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-foreground">
+                <ShieldCheck aria-hidden="true" className="h-5 w-5" />
+                <h2 className="font-display text-xl font-black">Two-factor verification</h2>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Enter the 6-digit code from your authenticator app
+                {mfaChallenge.displayName ? ` (${mfaChallenge.displayName})` : ''} to finish signing
+                in.
+              </p>
+            </div>
+
+            <label htmlFor={mfaInputId} className={fieldLabelStyles}>
+              <span>Authenticator code</span>
+              <input
+                id={mfaInputId}
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                autoCorrect="off"
+                spellCheck={false}
+                maxLength={6}
+                placeholder="000000"
+                value={mfaCode}
+                onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                className={cn(fieldStyles(), 'tracking-[0.2em] tabular-nums')}
+                required
+              />
+            </label>
+
+            {error && (
+              <motion.div
+                ref={errorRef}
+                tabIndex={-1}
+                role="alert"
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className={`flex items-center gap-3 p-4 ${alertStyles({ tone: 'error' })}`}
+              >
+                <AlertTriangle
+                  aria-hidden="true"
+                  className="h-5 w-5 flex-shrink-0 text-destructive-text"
+                />
+                <span className="text-sm font-medium">{error}</span>
+              </motion.div>
+            )}
+
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="submit"
+                disabled={isVerifyingMfa || cleanDigits.length !== 6}
+                className={cn(buttonStyles({ variant: 'primary', size: 'lg' }), 'flex-1')}
+              >
+                {isVerifyingMfa ? (
+                  <>
+                    <Spinner size="sm" inherit />
+                    <span>Verifying code...</span>
+                  </>
+                ) : (
+                  <span>Verify code</span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={handleCancelMfa}
+                disabled={isVerifyingMfa}
+                className={buttonStyles({ variant: 'outline', size: 'lg' })}
+              >
+                Back to sign in
+              </button>
+            </div>
+          </form>
+        </motion.div>
+      </>
+    );
+  }
+
   return (
     <>
-      <NotificationToast notification={notification} />
+      <NotificationToast notification={notification} onDismiss={hideNotification} />
 
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -83,6 +174,20 @@ const AuthForm = (props: AuthFormProps) => {
       >
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-6" noValidate>
+          <AuthSocialButtons form={form} />
+
+          {/* Divider */}
+          <div className="relative my-6">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-border"></div>
+            </div>
+            <div className="relative flex justify-center text-sm">
+              <span className="bg-background px-4 font-medium text-muted-foreground">
+                Or continue with email
+              </span>
+            </div>
+          </div>
+
           {/* Email Field */}
           <AuthEmailField form={form} />
 
@@ -97,7 +202,10 @@ const AuthForm = (props: AuthFormProps) => {
               animate={{ opacity: 1, scale: 1 }}
               className={`flex items-center gap-3 p-4 ${alertStyles({ tone: 'error' })}`}
             >
-              <AlertTriangle className="w-5 h-5 text-destructive-text flex-shrink-0" />
+              <AlertTriangle
+                aria-hidden="true"
+                className="w-5 h-5 text-destructive-text flex-shrink-0"
+              />
               <span className="text-sm font-medium">{error}</span>
             </motion.div>
           )}
@@ -115,25 +223,15 @@ const AuthForm = (props: AuthFormProps) => {
               </>
             ) : (
               <>
-                {isSignup ? <UserPlus className="w-5 h-5" /> : <LogIn className="w-5 h-5" />}
+                {isSignup ? (
+                  <UserPlus aria-hidden="true" className="w-5 h-5" />
+                ) : (
+                  <LogIn aria-hidden="true" className="w-5 h-5" />
+                )}
                 <span>{isSignup ? 'Create Account' : 'Sign In'}</span>
               </>
             )}
           </button>
-
-          {/* Divider */}
-          <div className="relative my-6">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-border"></div>
-            </div>
-            <div className="relative flex justify-center text-sm">
-              <span className="px-4 bg-background text-muted-foreground font-medium">
-                Or continue with
-              </span>
-            </div>
-          </div>
-
-          <AuthSocialButtons form={form} />
 
           {/* Mode Switch */}
           {showModeSwitch && (

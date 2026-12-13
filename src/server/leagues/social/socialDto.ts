@@ -11,6 +11,8 @@ import type {
   SocialReply,
 } from '@/types/social';
 
+import { TEAM_SYMBOL_FRAMING_SELECT, teamSymbolFramingOf } from '@/lib/teamSymbol';
+
 import { isActivePrismaMembership } from '../activeMembership';
 
 import { socialDiscussionContextSchema } from './socialValidation';
@@ -20,6 +22,7 @@ export const socialAuthorMemberSelect = {
   userId: true,
   teamName: true,
   teamLogoUrl: true,
+  ...TEAM_SYMBOL_FRAMING_SELECT,
   isActive: true,
   user: {
     select: {
@@ -62,6 +65,7 @@ export function toSocialAuthor(
   userId?: string | null
 ): SocialAuthor | null {
   if (!member && !userId) return null;
+  const avatarFraming = member ? teamSymbolFramingOf(member) : undefined;
 
   return {
     userId: member?.userId ?? userId ?? '',
@@ -70,6 +74,7 @@ export function toSocialAuthor(
     displayName: (member?.isActive && member.user.displayName) || 'Former member',
     teamName: member?.teamName || 'Former team',
     ...(member?.teamLogoUrl ? { avatarUrl: member.teamLogoUrl } : {}),
+    ...(avatarFraming ? { avatarFraming } : {}),
   };
 }
 

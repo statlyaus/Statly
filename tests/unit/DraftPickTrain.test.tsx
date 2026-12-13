@@ -77,7 +77,7 @@ describe('DraftPickTrain', () => {
     const pickList = screen.getByRole('list', { name: 'Draft picks' });
     expect(pickList).toHaveClass('overflow-x-auto');
     expect(pickList).toHaveClass('auto-cols-[minmax(13.5rem,1fr)]');
-    expect(pickList).toHaveClass('xl:grid-cols-[repeat(auto-fit,minmax(13.5rem,1fr))]');
+    expect(pickList.className).not.toMatch(/xl:grid-(?:flow-row|cols)/);
 
     const pickItems = screen.getAllByRole('listitem');
     for (const pickItem of pickItems) {

@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 
+import { teamLogoFramingFields, type TeamSymbolFraming } from '@/lib/teamSymbol';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 
 type DraftHistoryDb = Pick<PrismaClient, 'draft'>;
@@ -16,6 +17,9 @@ export interface DraftHistoryMember {
   userId: string;
   displayName: string;
   teamName: string;
+  /** The team symbol the manager uploaded; the Rosters view shows initials only without one. */
+  teamLogoUrl: string | null;
+  teamLogoFraming?: TeamSymbolFraming;
   role: string;
   slot: number | null;
 }
@@ -146,6 +150,8 @@ function mapPick(
       userId: pick.member.userId,
       displayName: buildMemberDisplayName(pick.member),
       teamName: pick.member.teamName,
+      teamLogoUrl: pick.member.teamLogoUrl ?? null,
+      ...teamLogoFramingFields(pick.member),
       role: pick.member.role,
       slot: slotByMemberId.get(pick.memberId) ?? pick.slot ?? null,
     },
@@ -210,6 +216,8 @@ function buildParticipants(
         userId: member.userId,
         displayName: buildMemberDisplayName(member),
         teamName: member.teamName,
+        teamLogoUrl: member.teamLogoUrl ?? null,
+        ...teamLogoFramingFields(member),
         role: member.role,
         slot: slotByMemberId.get(member.id) ?? member.draftSlot ?? null,
         pickCount: memberPicks.length,
@@ -263,6 +271,18 @@ function mapDraftHistoryRecord(record: DraftRecord): DraftHistoryDetail {
   };
 }
 
+function mapDraftHistorySummary(
+  record: Parameters<typeof mapDraftHistoryRecord>[0]
+): DraftHistorySummary {
+  const {
+    rounds: _rounds,
+    timeline: _timeline,
+    positionCounts: _positionCounts,
+    ...summary
+  } = mapDraftHistoryRecord(record);
+  return summary;
+}
+
 export async function getDraftHistoryList(
   db: DraftHistoryDb,
   userId: string,
@@ -271,7 +291,7 @@ export async function getDraftHistoryList(
   const limit = Math.min(Math.max(options.limit ?? DEFAULT_HISTORY_LIMIT, 1), MAX_HISTORY_LIMIT);
   const records = await fetchDraftHistoryRecords(db, userId, limit + 1, options.leagueId);
   const visibleRecords = records.slice(0, limit);
-  const drafts = visibleRecords.map(mapDraftHistoryRecord);
+  const drafts = visibleRecords.map(mapDraftHistorySummary);
 
   return {
     drafts,

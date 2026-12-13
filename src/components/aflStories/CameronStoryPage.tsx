@@ -63,7 +63,7 @@ export function CameronStoryPage({ tradeHref }: { tradeHref: string | null }) {
             >
               {CAMERON_STANDFIRST}
             </p>
-            <ShareButton size="sm" />
+            <ShareButton />
           </div>
           <div style={{ flex: '1.25 1 520px', minWidth: 0 }}>
             <CameronHeroCollage />
@@ -148,10 +148,10 @@ export function CameronStoryPage({ tradeHref }: { tradeHref: string | null }) {
                   >
                     {chapter.standfirst}
                   </p>
-                  <CameronChapterToggle chapterIndex={index} controlsId={`${id}-words`} />
                 </div>
                 <div style={{ flex: '2 1 560px', minWidth: 0 }}>{chapter.collage}</div>
               </div>
+              <CameronChapterToggle chapterIndex={index} controlsId={`${id}-words`} />
               <CameronChapterWords chapterIndex={index} id={`${id}-words`}>
                 <div className="sc-cols">
                   {chapter.body.map((paragraph) => (

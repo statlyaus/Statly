@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 import { draftHubSubtlePanelClass } from '@/components/draft/draftHubChrome';
-import { chipStyles } from '@/components/ui/controlStyles';
+import { chipStyles, focusInset } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 export function DraftHubNav() {
@@ -47,7 +47,7 @@ export function DraftHubNav() {
   return (
     <nav className="mt-5" aria-label="AFL Draft and Trade Outcomes sections">
       <div
-        className={`${draftHubSubtlePanelClass} grid grid-cols-2 gap-1 p-1 sm:grid-cols-3 lg:grid-cols-5`}
+        className={`${draftHubSubtlePanelClass} flex items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none] lg:grid lg:grid-cols-5`}
       >
         {sections.map((section) => (
           <Link
@@ -55,7 +55,10 @@ export function DraftHubNav() {
             href={section.href}
             className={cn(
               chipStyles({ picked: section.active }),
-              'flex min-w-0 justify-center px-3 text-center'
+              // Inside the scroll strip a ring 7px out is cut off and covers the next tab, so it is
+              // drawn inside the tab instead (Apple, Lockups: room to grow).
+              focusInset,
+              'flex shrink-0 whitespace-nowrap justify-center px-3 text-center lg:min-w-0'
             )}
             aria-current={section.active ? 'page' : undefined}
           >

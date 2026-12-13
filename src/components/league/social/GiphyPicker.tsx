@@ -11,8 +11,10 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, focusInset } from '@/components/ui/controlStyles';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useDebounce } from '@/hooks/useDebounce';
+import { usePrefersReducedMotion } from '@/lib/motionPreference';
 import { cn } from '@/lib/utils';
 import type { SocialGif } from '@/types/social';
 
@@ -28,8 +30,13 @@ interface GiphyPickerProps {
 
 const PICKER_RESULT_LIMIT = 20;
 
-function getGifPreview(gif: GiphyGif): { url: string; width: number; height: number } | null {
-  const image = gif.images.fixed_width ?? gif.images.downsized_medium ?? gif.images.original;
+function getGifPreview(
+  gif: GiphyGif,
+  preferStill: boolean
+): { url: string; width: number; height: number } | null {
+  const still = gif.images.fixed_width_still ?? gif.images.original_still;
+  const animated = gif.images.fixed_width ?? gif.images.downsized_medium ?? gif.images.original;
+  const image = preferStill ? (still ?? animated) : (animated ?? still);
   if (!image?.url) return null;
 
   return {
@@ -46,6 +53,7 @@ export default function GiphyPicker({
   compact = false,
 }: GiphyPickerProps): React.JSX.Element | null {
   const client = useMemo(() => getGiphyClient(apiKey), [apiKey]);
+  const reducedMotion = usePrefersReducedMotion();
   const searchId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -54,6 +62,7 @@ export default function GiphyPicker({
   const [open, setOpen] = useState(false);
   const [searchDraft, setSearchDraft] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  const debouncedSearchDraft = useDebounce(searchDraft, 300);
   const [initialGifs, setInitialGifs] = useState<GiphyGif[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -93,6 +102,18 @@ export default function GiphyPicker({
             type: 'gifs',
           });
   }, [client, searchTerm]);
+
+  useEffect(() => {
+    if (!open) return;
+    const nextTerm = debouncedSearchDraft.trim().slice(0, 50);
+    setSearchTerm((current) => {
+      if (current === nextTerm) return current;
+      requestVersionRef.current += 1;
+      setLoadingMore(false);
+      setError(null);
+      return nextTerm;
+    });
+  }, [debouncedSearchDraft, open]);
 
   useEffect(() => {
     if (!open || !fetchGifs) return;
@@ -170,7 +191,7 @@ export default function GiphyPicker({
         selectionAttemptRef.current = null;
         handleOpenChange(false);
       } catch {
-        setError('Unable to send that GIF. Please try again.');
+        setError('GIF not sent. Try again.');
       } finally {
         setSelectionPending(false);
       }
@@ -187,7 +208,22 @@ export default function GiphyPicker({
     setSearchTerm(searchDraft.trim().slice(0, 50));
   }
 
+  function handleClearSearch(): void {
+    requestVersionRef.current += 1;
+    setLoadingMore(false);
+    setSearchDraft('');
+    setSearchTerm('');
+    setError(null);
+    searchRef.current?.focus();
+  }
+
   function handleSearchKeyDown(event: ReactKeyboardEvent<HTMLInputElement>): void {
+    if (event.key === 'Escape' && (searchDraft.length > 0 || searchTerm.length > 0)) {
+      event.preventDefault();
+      event.stopPropagation();
+      handleClearSearch();
+      return;
+    }
     if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
     event.preventDefault();
     event.stopPropagation();
@@ -213,9 +249,10 @@ export default function GiphyPicker({
         </PopoverTrigger>
         <PopoverContent
           align="start"
+          side="top"
           aria-label="Choose a GIF"
           aria-busy={selectionPending}
-          className="bottom-full top-auto mb-2 mt-0 w-[min(24rem,calc(100vw-2rem))] bg-card p-3 text-foreground"
+          className="w-[min(24rem,calc(100vw-2rem))] min-w-0 bg-card p-3 text-foreground"
         >
           <div className="flex items-center gap-2" role="search">
             <label htmlFor={searchId} className="sr-only">
@@ -231,7 +268,7 @@ export default function GiphyPicker({
               onKeyDown={handleSearchKeyDown}
               maxLength={50}
               placeholder="Search GIPHY"
-              className="min-h-10 min-w-0 flex-1 rounded-cut border border-border bg-card px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-brand-bar focus-visible:ring-2 focus-visible:ring-ring"
+              className="min-h-11 min-w-0 flex-1 rounded-cut border border-border bg-card px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-brand-bar focus-visible:ring-2 focus-visible:ring-ring"
             />
             <button
               type="button"
@@ -241,18 +278,11 @@ export default function GiphyPicker({
             >
               <Search className="size-5" aria-hidden="true" />
             </button>
-            {searchTerm ? (
+            {searchDraft || searchTerm ? (
               <button
                 type="button"
                 aria-label="Clear GIF search"
-                onClick={() => {
-                  requestVersionRef.current += 1;
-                  setLoadingMore(false);
-                  setSearchDraft('');
-                  setSearchTerm('');
-                  setError(null);
-                  searchRef.current?.focus();
-                }}
+                onClick={handleClearSearch}
                 className={cn(buttonStyles(), 'size-11 shrink-0 px-0')}
               >
                 <X className="size-5" aria-hidden="true" />
@@ -272,9 +302,12 @@ export default function GiphyPicker({
             ) : initialGifs.length === 0 ? (
               <p className="py-16 text-center text-sm text-muted-foreground">No GIFs found</p>
             ) : (
-              <div className="grid grid-cols-2 gap-1.5 p-1.5 sm:grid-cols-3">
+              // The tiles sit 6px apart inside a scroller, so a focus ring 7px out would be cut off
+              // and cover the next GIF: it is drawn inside the tile instead (Apple, Collections). The
+              // 8px edge leaves the Load more button's ring whole.
+              <div className="grid grid-cols-2 gap-1.5 p-2 sm:grid-cols-3">
                 {initialGifs.map((gif) => {
-                  const preview = getGifPreview(gif);
+                  const preview = getGifPreview(gif, reducedMotion);
                   if (!preview) return null;
 
                   const label = gif.title?.trim() || 'GIF';
@@ -285,7 +318,7 @@ export default function GiphyPicker({
                       disabled={selectionPending}
                       aria-label={`Choose ${label}`}
                       onClick={() => void selectGif(gif)}
-                      className="group relative min-h-24 overflow-hidden rounded-cut bg-card text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60"
+                      className={`group relative min-h-24 overflow-hidden rounded-cut bg-card text-foreground ${focusInset} disabled:cursor-wait disabled:opacity-60`}
                     >
                       <img
                         src={preview.url}
@@ -294,7 +327,7 @@ export default function GiphyPicker({
                         height={preview.height}
                         loading="lazy"
                         decoding="async"
-                        className="h-full min-h-24 w-full object-cover transition-transform group-hover:scale-[1.02]"
+                        className="h-full min-h-24 w-full object-cover motion-safe:transition-transform motion-safe:group-hover:scale-[1.02]"
                       />
                     </button>
                   );
@@ -326,6 +359,7 @@ export default function GiphyPicker({
             className="mt-3 block text-right text-xs font-bold tracking-wide text-foreground underline-offset-4 hover:text-brand-bar hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Powered by GIPHY
+            <span className="sr-only"> (opens in a new tab)</span>
           </a>
         </PopoverContent>
       </Popover>

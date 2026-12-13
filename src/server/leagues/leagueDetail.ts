@@ -1,7 +1,5 @@
 import 'server-only';
 
-import { adminDb } from '@/lib/firebaseAdmin';
-import { listActiveLeagueMembers } from '@/lib/leagueMembership';
 import { logger } from '@/lib/logger';
 import { inActiveSeason } from '@/server/leagues/activeSeason';
 import { prisma } from '@/lib/prisma';
@@ -12,7 +10,11 @@ import {
   REAL_DATA_NINE_CATEGORY_PRESET,
   type FantasyCategoryKey,
 } from '@/types/fantasyCategories';
-import type { League, LeagueMember } from '@/types/leagues';
+import type { League, LeagueMember, LeagueMemberNotificationSettings } from '@/types/leagues';
+import {
+  DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES,
+  type SocialNotificationPreferences,
+} from '@/types/social';
 
 import { normalizeCategoryDirections } from './categoryDirections';
 import { normalizeLeagueFormat } from './leagueFormat';
@@ -45,10 +47,13 @@ export async function loadAuthorizedLeagueDetail(
     return { ok: false, status: 403, error: 'Forbidden' };
   }
 
-  return loadLeagueDetail(leagueId);
+  return loadLeagueDetail(leagueId, userId);
 }
 
-async function loadLeagueDetail(leagueId: string): Promise<LeagueDetailResult> {
+async function loadLeagueDetail(
+  leagueId: string,
+  viewerUserId: string
+): Promise<LeagueDetailResult> {
   try {
     const prismaLeague = await prisma.league.findUnique({
       where: { id: leagueId },
@@ -86,6 +91,13 @@ async function loadLeagueDetail(leagueId: string): Promise<LeagueDetailResult> {
         teamLogoPositionX: member.teamLogoPositionX ?? undefined,
         teamLogoPositionY: member.teamLogoPositionY ?? undefined,
         teamLogoZoom: member.teamLogoZoom ?? undefined,
+        ...(member.userId === viewerUserId
+          ? {
+              notificationSettings: parseStoredMemberNotificationSettings(
+                member.notificationSettingsJson
+              ),
+            }
+          : {}),
         joinedAt: member.joinedAt.toISOString(),
         isActive: true,
         role: member.userId === prismaLeague.ownerId ? 'owner' : 'member',
@@ -148,25 +160,8 @@ async function loadLeagueDetail(leagueId: string): Promise<LeagueDetailResult> {
       };
     }
 
-    const leagueDoc = await adminDb.collection('leagues').doc(leagueId).get();
-
-    if (!leagueDoc.exists) {
-      logger.warn('League not found', { leagueId });
-      return { ok: false, status: 404, error: 'League not found' };
-    }
-
-    const league: League = {
-      id: leagueDoc.id,
-      ...leagueDoc.data(),
-    } as League;
-    const members = (await listActiveLeagueMembers(leagueId)).map(toApiLeagueMember);
-
-    logger.info('League retrieved from Firebase', {
-      leagueId,
-      memberCount: members.length,
-    });
-
-    return { ok: true, league, members };
+    logger.warn('League not found', { leagueId });
+    return { ok: false, status: 404, error: 'League not found' };
   } catch (error) {
     logger.error('Failed to load league detail', {
       leagueId,
@@ -186,23 +181,6 @@ function toTradeReview(value: string | null | undefined): League['tradeSettings'
   return 'none';
 }
 
-function toApiLeagueMember(member: Awaited<ReturnType<typeof listActiveLeagueMembers>>[number]) {
-  return {
-    id: member.id,
-    leagueId: member.leagueId,
-    userId: member.userId,
-    role: member.role as LeagueMember['role'],
-    teamName: member.teamName,
-    teamLogoUrl: member.teamLogoUrl,
-    teamLogoPositionX: member.teamLogoPositionX,
-    teamLogoPositionY: member.teamLogoPositionY,
-    teamLogoZoom: member.teamLogoZoom,
-    joinedAt: toIsoDate(member.joinedAt),
-    ...(member.leftAt ? { leftAt: toIsoDate(member.leftAt) } : {}),
-    isActive: member.isActive,
-  } satisfies LeagueMember;
-}
-
 function toLeagueStatus(status: unknown): League['status'] {
   if (typeof status !== 'string') return 'preseason';
 
@@ -217,15 +195,55 @@ function normalizeLeagueCategories(value: unknown): FantasyCategoryKey[] {
   return normalizeFantasyCategoryKeys(value, REAL_DATA_NINE_CATEGORY_PRESET);
 }
 
-function toIsoDate(value: unknown): string {
-  if (value instanceof Date) return value.toISOString();
-  if (
-    value &&
-    typeof value === 'object' &&
-    'toDate' in value &&
-    typeof (value as { toDate?: unknown }).toDate === 'function'
-  ) {
-    return (value as { toDate: () => Date }).toDate().toISOString();
-  }
-  return typeof value === 'string' ? value : '';
+function parseStoredMemberNotificationSettings(
+  value: unknown
+): LeagueMemberNotificationSettings | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+
+  const settings = value as Record<string, unknown>;
+  const rawSocial =
+    settings.social && typeof settings.social === 'object' && !Array.isArray(settings.social)
+      ? (settings.social as Record<string, unknown>)
+      : null;
+
+  const social: SocialNotificationPreferences | undefined = rawSocial
+    ? {
+        chatInApp:
+          typeof rawSocial.chatInApp === 'boolean'
+            ? rawSocial.chatInApp
+            : DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES.chatInApp,
+        boardPosts:
+          typeof rawSocial.boardPosts === 'boolean'
+            ? rawSocial.boardPosts
+            : DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES.boardPosts,
+        ownPostReplies:
+          typeof rawSocial.ownPostReplies === 'boolean'
+            ? rawSocial.ownPostReplies
+            : DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES.ownPostReplies,
+        announcements:
+          typeof rawSocial.announcements === 'boolean'
+            ? rawSocial.announcements
+            : DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES.announcements,
+        tradeDiscussions:
+          typeof rawSocial.tradeDiscussions === 'boolean'
+            ? rawSocial.tradeDiscussions
+            : DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES.tradeDiscussions,
+        mentions:
+          typeof rawSocial.mentions === 'boolean'
+            ? rawSocial.mentions
+            : DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES.mentions,
+        systemActivityInApp:
+          typeof rawSocial.systemActivityInApp === 'boolean'
+            ? rawSocial.systemActivityInApp
+            : DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES.systemActivityInApp,
+      }
+    : undefined;
+
+  return {
+    tradePush: typeof settings.tradePush === 'boolean' ? settings.tradePush : true,
+    waiverPush: typeof settings.waiverPush === 'boolean' ? settings.waiverPush : true,
+    draftReminder: typeof settings.draftReminder === 'boolean' ? settings.draftReminder : true,
+    scoringAlerts: typeof settings.scoringAlerts === 'boolean' ? settings.scoringAlerts : true,
+    ...(social ? { social } : {}),
+  };
 }

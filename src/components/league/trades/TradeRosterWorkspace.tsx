@@ -3,6 +3,7 @@
 import { ArrowRight } from 'lucide-react';
 import { useId } from 'react';
 
+import { buttonStyles } from '@/components/ui/controlStyles';
 import type { TradeTeamDto } from '@/server/leagues/trades/tradeContracts';
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
 
@@ -51,7 +52,11 @@ export function TradeRosterWorkspace({
       <button
         type="button"
         onClick={() => onActiveRosterChange(onSending ? 'receiving' : 'sending')}
-        className="inline-flex h-9 items-center gap-1.5 rounded-cut px-2 text-sm font-semibold text-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+        className={buttonStyles({
+          variant: 'ghost',
+          size: 'sm',
+          className: 'min-h-11 text-primary no-underline hover:bg-accent',
+        })}
       >
         {onSending ? `Next: pick from ${partnerTeam.teamName}` : 'Next: pick who you give'}
         <ArrowRight aria-hidden="true" className="size-4" />

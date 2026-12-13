@@ -47,13 +47,16 @@ export function ShareButton({
   className,
 }: ShareButtonProps) {
   const [outcome, setOutcome] = useState<Outcome>({ kind: 'idle' });
-  const manualRef = useRef<HTMLInputElement>(null);
+  const sharingRef = useRef(false);
+  const manualRef = useRef<HTMLParagraphElement>(null);
   const manualId = useId();
 
   useEffect(() => {
     if (outcome.kind !== 'manual') return;
-    manualRef.current?.focus();
-    manualRef.current?.select();
+    const link = manualRef.current;
+    if (!link) return;
+    link.focus();
+    window.getSelection()?.selectAllChildren(link);
   }, [outcome]);
 
   useEffect(() => {
@@ -63,6 +66,7 @@ export function ShareButton({
   }, [outcome]);
 
   async function share() {
+    if (sharingRef.current) return;
     // Read at the click, so a page that changes its address or title as it is used shares what is
     // on screen.
     const absolute = new URL(url ?? window.location.href, window.location.origin).toString();
@@ -73,13 +77,21 @@ export function ShareButton({
       ...(body ? { text: body } : {}),
     };
     if (typeof navigator.share === 'function') {
+      sharingRef.current = true;
       try {
         await navigator.share(data);
         return;
       } catch (error) {
-        // Closing the sheet is a choice, not a failure.
-        if (error instanceof DOMException && error.name === 'AbortError') return;
+        // Closing the sheet or tapping Share while it is already open is not a failure.
+        if (
+          error instanceof DOMException &&
+          (error.name === 'AbortError' || error.name === 'InvalidStateError')
+        ) {
+          return;
+        }
         // Anything else (a denied permission): copy the link instead.
+      } finally {
+        sharingRef.current = false;
       }
     }
     const copied = await copyText(absolute);
@@ -87,7 +99,7 @@ export function ShareButton({
   }
 
   return (
-    <div className={cn('flex flex-col items-start gap-1', className)}>
+    <div className={cn('flex flex-col items-start gap-1 print:hidden', className)}>
       <button
         type="button"
         onClick={() => void share()}
@@ -102,18 +114,18 @@ export function ShareButton({
       </p>
       {outcome.kind === 'manual' ? (
         <div className="w-full min-w-64">
-          <label htmlFor={manualId} className="text-sm text-destructive-text">
+          <p id={manualId} className="text-sm text-destructive-text">
             {MANUAL_COPY}
-          </label>
-          <input
-            id={manualId}
+          </p>
+          {/* The link is text to copy, not a field to edit (Apple's Labels guidance). */}
+          <p
             ref={manualRef}
-            type="text"
-            readOnly
-            value={outcome.url}
-            onFocus={(event) => event.currentTarget.select()}
-            className="mt-1 min-h-11 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
-          />
+            tabIndex={-1}
+            aria-describedby={manualId}
+            className="mt-1 select-all break-all rounded-md bg-muted px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+          >
+            {outcome.url}
+          </p>
         </div>
       ) : null}
     </div>

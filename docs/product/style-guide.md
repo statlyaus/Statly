@@ -229,8 +229,8 @@ A trade has two sides, not a good side and a bad side: trade charts never use gr
   rest moves screen by screen). Draw it as an outline (`focusOutline` in `controlStyles.ts`), never
   as a box-shadow ring: forced colours (Windows high contrast) remove box-shadows, so a shadow ring
   leaves no focus at all. Whole-row links and the public tabs, which fill their bar, draw it 3px
-  inside their edge instead. Sticky headers set `scroll-padding-top` so focus is never hidden
-  behind them.
+  inside their edge instead, through `focusInset`, and so do picture tiles packed in a grid or
+  scroll strip. Sticky headers set `scroll-padding-top` so focus is never hidden behind them.
 - **Targets:** at least 24px; 44px for every phone control, including the app nav.
 
 ### Icons
@@ -274,13 +274,37 @@ One primitive per job, in `src/components/ui/`.
   every text field and text area reads at 16px (1rem), because iOS zooms the page into a smaller
   field and leaves it zoomed; one rule in `src/index.css` does this. Long text goes in a text area,
   never a one-line field, and stays selectable once posted so people can copy it.
+- **Labels:** Apple's [Labels](https://developer.apple.com/design/human-interface-guidelines/labels)
+  guidance (2026-12-13). Text people can't change shows as text, never as a read-only or switched-off
+  field: the league code, a link to copy and a counteroffer's team are words on the page, and a
+  fixture you can't edit reads "Fixture: Alpha FC v Beta FC". Quieter words use
+  `text-muted-foreground`, never a faded colour such as `text-foreground/80` or `opacity-80`, so
+  every grey is one of the token levels and keeps its contrast. Codes, links, names and error
+  messages stay selectable. A field's label is the one tied to it (`htmlFor` or a wrapping
+  `<label>`), sits above it in sentence case ("Email address"), and holds only the name: hints go in
+  `aria-describedby`, and a group of fields gets a `<fieldset>` and `<legend>`. A button's visible
+  words begin its accessible name, so voice control can say what it shows ("Confirm pick", named
+  "Confirm pick: Alex Alpha"). `tests/unit/labels.test.ts` checks the sentence case, read-only
+  fields, faded text and text that can't be selected.
 - **Menus, dialogs, sheets, toasts, tooltips:** hand-cut with the hard shadow, through
   `floatingStyles` (light: white with a 2.5px ink edge; ink: toasts and tooltips). Menu rows use
   `menuItemStyles`: the current row gets the sun highlighter swipe (`highlighter`), the pointer or
   keyboard position a quiet fill and an inset dashed outline. Dialog buttons are `buttonStyles`,
   primary first; a destructive confirm opens on Cancel (done 2026-11-20 in the `ui/` primitives,
   the toast and the core-token menus; area menus move with their palettes). Destructive choices
-  never live in a toast or a menu without a dialog.
+  never live in a toast or a menu without a dialog. Every toast has a Dismiss button. An error toast
+  stays until it is dismissed or replaced, so people can read it and copy it (Apple's Text views
+  guidance, 2026-12-13); success and info toasts leave after five seconds.
+- **Disclosure:** show and hide follows Apple's
+  [Disclosure controls](https://developer.apple.com/design/human-interface-guidelines/disclosure-controls)
+  guidance (2026-12-13). Detail people rarely need starts hidden; the facts the page is for stay
+  outside it. The default is a native `<details>` whose `<summary>` takes `disclosureSummary` from
+  `src/components/ui/Disclosure.tsx`: a 44px target, the dashed focus outline, and the browser's own
+  triangle, which points right while hidden and down while shown. A button that opens a row, list or
+  section in place sets `aria-expanded` and `aria-controls` and shows `DisclosureChevron`, the same
+  triangle. A button whose arrow points down, then up when open, is only for extra options of one
+  control: it sits beside that control, and a view has one at most (the match log Filters). The label
+  names what opens, never a bare "More". `tests/unit/disclosureControls.test.ts` checks this.
 - **Alerts:** a ground, not a stripe: tint for info, sun for a deadline, white with a red outline for
   an error, stone for an outage; success is white with a hairline and says so in words. Text stays
   ink. `alertStyles` in `controlStyles.ts` sets the ground; `ui/Alert.tsx` uses it, and a queued
@@ -289,7 +313,31 @@ One primitive per job, in `src/components/ui/`.
   white tabs (owner, 2026-11-21: the public site wears the same bar as the app). The current place is a 3px underline plus heavier type. Tabs scroll sideways
   on phones with a fade at the edge.
 - **Cards:** one card, one thing, square and flat. Edges say whose: a 4px top edge for a side, the 6px
-  sun left edge for yours.
+  sun left edge for yours. Following Apple's Boxes guidance (2026-12-13), a card never holds another
+  card or tile: groups inside it are set apart by spacing, alignment and hairline rules. A card stays
+  small next to the page around it, so a whole form or page is never one card. A card with a title is
+  a `<section aria-labelledby>` that points at that title, and the title is a short sentence-case
+  phrase with no full stop. Alerts and dialogs are not cards.
+- **Collections:** a grid or row of repeated items follows Apple's
+  [Collections](https://developer.apple.com/design/human-interface-guidelines/collections) guidance
+  (owner, 2026-12-13). Grids are for pictures, like club badges, GIFs and guernseys. Text goes in a
+  list with hairline rules, one item to a row, so the values line up down one column. A long list
+  can flow into columns if it reads down each column, not across. Items keep enough room that a
+  hover lift or the 7px focus ring never covers a neighbour or gets cut off by a scroll strip. Where
+  they sit tight, the ring goes inside (`focusInset`). A collection keeps its shape while people use
+  it: the draft pick train is one sideways row at every width, so it never wraps as picks pass. A
+  player moved into a lineup spot is drawn in, so people can see where he went, and nothing moves
+  with reduced motion. `tests/unit/collections.test.ts` checks these.
+- **Lockups:** a tile that puts a picture, a title and a caption together follows Apple's
+  [Lockups](https://developer.apple.com/design/human-interface-guidelines/lockups) guidance
+  (2026-12-13), read for the web, since Apple wrote the page for Apple TV. The whole tile is one link
+  or button: the caption, the year and the sketch beside the picture click the same as the picture,
+  and a tile only lights up on hover when all of it opens something. Tiles, buttons and fields in one
+  row or one stacked group are the same size. Anything that grows or takes a focus ring has room:
+  tabs and chips in a scroll strip or a clipped panel draw the ring inside (`focusInset`), controls
+  sit at least 8px apart, and the bold current tab keeps its width, so the row never shifts. A team
+  shows its own symbol wherever it has one; initials are only for a team without one.
+  `tests/unit/lockups.test.ts` checks these.
 - **Tables (phase 5: `tableStyles` in `controlStyles.ts`; the public draft hub tables since
   2026-11-24, the fantasy tables since 2026-11-29, and the trades site's compact tables on
   `compactTable`/`compactTh`/`compactTd` since 2026-11-29):** 44px rows, 32px compact on desktop; numbers
@@ -298,6 +346,11 @@ One primitive per job, in `src/components/ui/`.
   sticky header past one screen and a sticky identity column on sideways scroll; a visible overflow
   cue; hairline rules, never stripes; abbreviated headers in `<abbr title="…">`; default sort by the
   most important value; leaders tinted, not bold; your row on sun.
+  Following Apple's Lists and tables guidance (2026-12-13): a sortable header is a button, the
+  sorted column alone carries `aria-sort` and an arrow, and a second press reverses it; names in a
+  row wrap instead of being cut, and an ID that must be cut keeps both ends; text people read in
+  turn is a list or table, not a grid of cards; a row that opens another page ends with
+  `RowChevron` (`src/components/ui/RowChevron.tsx`). `tests/unit/listsAndTables.test.ts` guards it.
 - **Numbers, empty states, loading, dialogs (target, phase 5):** `StatValue`, `EmptyState` (done
   2026-11-29: `src/components/ui/EmptyState.tsx`, one sentence, one way forward, the rolling Sherrin;
   "Coming soon" with a dashed cobalt edge for a feature not built yet; a one-line empty inside a list

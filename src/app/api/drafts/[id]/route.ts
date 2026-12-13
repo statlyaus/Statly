@@ -138,7 +138,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       managerUserIds.join(','),
       draftTimes.league?.settings?.allowAutoPick ?? '',
     ].join('|');
-    const etag = `W/"${createHash('sha1').update(etagBase).digest('hex')}"`;
+    const etag = `W/"${createHash('sha256').update(etagBase).digest('hex')}"`;
 
     // Conditional: If-None-Match (supports comma-separated ETags and wildcard "*")
     const ifNoneMatch = request.headers.get('if-none-match');

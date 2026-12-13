@@ -98,19 +98,27 @@ function createFirestoreWriter(): WebVitalsWriter {
 
 function createTimescaleWriter(): WebVitalsWriter {
   let pool: PgPoolLike | undefined; // lazy
-  const init = async () => {
-    if (!pool) {
-      const pgModuleName = 'pg';
-      const mod = (await import(pgModuleName)) as unknown as {
-        Pool: new (opts?: unknown) => PgPoolLike;
-      };
-      const { Pool } = mod;
-      pool = new Pool({
-        connectionString: process.env.TIMESCALE_URL || process.env.DATABASE_URL,
-        max: Number(process.env.TIMESCALE_POOL_MAX || 10),
+  let poolPromise: Promise<PgPoolLike> | undefined;
+  const init = async (): Promise<PgPoolLike> => {
+    if (pool) return pool;
+    if (!poolPromise) {
+      poolPromise = (async () => {
+        const pgModuleName = 'pg';
+        const mod = (await import(pgModuleName)) as unknown as {
+          Pool: new (opts?: unknown) => PgPoolLike;
+        };
+        const { Pool } = mod;
+        pool = new Pool({
+          connectionString: process.env.TIMESCALE_URL || process.env.DATABASE_URL,
+          max: Number(process.env.TIMESCALE_POOL_MAX || 10),
+        });
+        return pool;
+      })().catch((err) => {
+        poolPromise = undefined;
+        throw err;
       });
     }
-    return pool;
+    return poolPromise;
   };
 
   const singleSql =
@@ -235,6 +243,7 @@ export function createWebVitalsBatcher(writer: WebVitalsWriter): WebVitalsBatche
       const maxRetries = Number(process.env.METRICS_BATCH_RETRIES ?? 3);
       const baseDelay = Number(process.env.METRICS_BATCH_RETRY_BASE_MS ?? 150);
       let success = false;
+      let lastError: unknown = err;
 
       for (let attempt = 1; attempt <= maxRetries; attempt++) {
         const backoff = Math.min(5000, baseDelay * 2 ** (attempt - 1));
@@ -246,6 +255,7 @@ export function createWebVitalsBatcher(writer: WebVitalsWriter): WebVitalsBatche
           success = true;
           break;
         } catch (err2) {
+          lastError = err2;
           logger.warn('Batch write retry failed', {
             attempt,
             error: err2 instanceof Error ? err2.message : String(err2),
@@ -258,6 +268,7 @@ export function createWebVitalsBatcher(writer: WebVitalsWriter): WebVitalsBatche
           attempts: maxRetries,
           size: toWrite.length,
         });
+        throw lastError instanceof Error ? lastError : new Error(String(lastError));
       }
     }
   }
@@ -266,7 +277,7 @@ export function createWebVitalsBatcher(writer: WebVitalsWriter): WebVitalsBatche
     if (timer) return;
     timer = setTimeout(() => {
       timer = null;
-      void doFlush();
+      void doFlush().catch(() => undefined);
     }, intervalMs);
   }
 

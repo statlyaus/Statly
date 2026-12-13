@@ -42,12 +42,6 @@ export const PUBLIC_API_ROUTES: readonly PublicRouteEntry[] = [
   { route: '/matches', reason: 'Public AFL match read model.' },
   { route: '/rankings', reason: 'Public ranking reads.' },
 
-  // Live-stat ingestion projections, read-only from the application's perspective.
-  {
-    route: '/live-player-stats',
-    reason: 'Reads live AFL player stats from the ingestion projection.',
-  },
-
   // Telemetry.
   {
     route: '/analytics/performance',
@@ -66,20 +60,6 @@ export const PUBLIC_API_ROUTES: readonly PublicRouteEntry[] = [
   { route: '/draft-trades/[tradeId]/valuation', reason: 'Public research surface detail.' },
   { route: '/draft-trades/[tradeId]/export', reason: 'CSV export of a public research record.' },
   { route: '/draft-trades/club/[clubSlug]', reason: 'Public club draft and trade history.' },
-
-  // Draft room.
-  {
-    route: '/drafts/[id]/pick',
-    reason:
-      'Authorizes inside handlePickCommand: getAuthenticatedUserId, then a league and draft membership check.',
-  },
-
-  // Realtime transport.
-  {
-    route: '/socketio',
-    reason:
-      'Returns a constant 404 telling Socket.IO polling clients to use the dedicated socket server, and reads nothing. It also sets Access-Control-Allow-Origin: * unnecessarily.',
-  },
 
   // Private evaluation export.
   {

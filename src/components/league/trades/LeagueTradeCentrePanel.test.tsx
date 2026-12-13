@@ -293,14 +293,20 @@ describe('LeagueTradeCentrePanel', () => {
       counts: { ...snapshot.counts, inbox: 2 },
     });
 
+    const toggles = () => screen.getAllByRole('button', { name: 'Offer details: Alpha ↔ Beta' });
     expect(screen.getAllByRole('heading', { name: 'Verdict' })).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Collapse Alpha ↔ Beta' })).toBeInTheDocument();
+    expect(toggles().map((toggle) => toggle.getAttribute('aria-expanded'))).toEqual([
+      'true',
+      'false',
+    ]);
 
-    await user.click(screen.getByRole('button', { name: 'Expand Alpha ↔ Beta' }));
+    await user.click(toggles()[1]);
 
     expect(screen.getAllByRole('heading', { name: 'Verdict' })).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Collapse Alpha ↔ Beta' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Expand Alpha ↔ Beta' })).toBeInTheDocument();
+    expect(toggles().map((toggle) => toggle.getAttribute('aria-expanded'))).toEqual([
+      'false',
+      'true',
+    ]);
   });
 
   it('keeps the unavailable state title and warning surface in the approved hierarchy', () => {
@@ -599,8 +605,8 @@ describe('LeagueTradeCentrePanel', () => {
 
     await user.click(screen.getByRole('button', { name: 'Counter' }));
     expect(screen.getByRole('heading', { name: 'Counteroffer' })).toBeInTheDocument();
-    expect(partnerSelect()).toBeDisabled();
-    expect(selectedPartner()).toBe('member-2');
+    expect(screen.queryByRole('combobox', { name: 'Trade with' })).not.toBeInTheDocument();
+    expect(screen.getByText('with').closest('p')).toHaveTextContent(/^with\s.*Beta FC$/u);
     expect(screen.getByRole('button', { name: 'Cancel counter' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Review trade' })).toBeDisabled();
 
@@ -625,7 +631,7 @@ describe('LeagueTradeCentrePanel', () => {
     const rendered = renderOffersPanel(snapshotWithThirdTeam);
 
     await user.click(screen.getByRole('button', { name: 'Counter' }));
-    expect(selectedPartner()).toBe('member-2');
+    expect(screen.getByText('with').closest('p')).toHaveTextContent(/^with\s.*Beta FC$/u);
 
     rendered.rerender(
       createPanel({
@@ -661,7 +667,7 @@ describe('LeagueTradeCentrePanel', () => {
       })
     );
 
-    expect(selectedPartner()).toBe('member-2');
+    expect(screen.getByText('with').closest('p')).toHaveTextContent(/^with\s.*Beta FC$/u);
     expect(screen.getByRole('checkbox', { name: /Alex Alpha/ })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: /Bailey Beta/ })).toBeChecked();
     expect(screen.queryByRole('heading', { name: 'Gamma FC sends' })).not.toBeInTheDocument();
@@ -692,7 +698,7 @@ describe('LeagueTradeCentrePanel', () => {
     await user.click(screen.getByRole('button', { name: 'Counter' }));
 
     expect(screen.getByRole('heading', { name: 'Counteroffer' })).toBeInTheDocument();
-    expect(partnerSelect()).toBeDisabled();
+    expect(screen.queryByRole('combobox', { name: 'Trade with' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Offers' })).not.toBeInTheDocument();
   });
@@ -766,6 +772,7 @@ describe('LeagueTradeCentrePanel', () => {
     renderOffersPanel();
 
     await user.click(screen.getByRole('button', { name: 'Decline' }));
+    await user.click(screen.getByRole('button', { name: 'Decline trade' }));
 
     expect(
       await screen.findByText('This offer had expired, so it was closed.')

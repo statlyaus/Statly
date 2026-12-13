@@ -1,9 +1,13 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
+
+export const metadata: Metadata = { title: 'Drafts' };
 import { redirect } from 'next/navigation';
 import type { DraftStatus } from '@prisma/client';
 import { History, Trophy } from 'lucide-react';
 
 import { buttonStyles } from '@/components/ui/controlStyles';
+import { RowChevron } from '@/components/ui/RowChevron';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import {
   listMemberLeagueDrafts,
@@ -89,6 +93,7 @@ export default async function DraftsPage() {
                     <span className="rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-semibold text-foreground">
                       {STATUS_LABELS[draft.status]}
                     </span>
+                    <RowChevron />
                   </span>
                 </Link>
               </li>

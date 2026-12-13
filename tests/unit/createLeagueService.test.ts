@@ -186,18 +186,16 @@ describe('canonical league creation', () => {
     expect(client.$transaction).not.toHaveBeenCalled();
   });
 
-  it('persists public visibility and a normalized description in canonical and projected state', async () => {
+  it('persists public visibility and a normalized description in canonical state', async () => {
     const { client, tx } = buildPrisma();
-    const { firestore, batch, refs } = buildFirestore();
 
-    await createLeague(
+    const result = await createLeague(
       {
         userId: 'owner-user',
         input: buildInput({ type: 'public', description: '  Public AFL competition  ' }),
       },
       {
         prisma: client as never,
-        firestore: firestore as never,
         now: () => NOW,
         generateInviteCode: () => 'PUBLIC01',
       }
@@ -209,11 +207,10 @@ describe('canonical league creation', () => {
         description: 'Public AFL competition',
       }),
     });
-    expect(batch.set).toHaveBeenCalledWith(
-      refs.league,
-      expect.objectContaining({ type: 'public', description: 'Public AFL competition' }),
-      { merge: true }
-    );
+    expect(result.league).toMatchObject({
+      type: 'public',
+      description: 'Public AFL competition',
+    });
   });
 
   it('returns a conflict after exhausting generated invite codes', async () => {
@@ -258,57 +255,19 @@ describe('canonical league creation', () => {
     } satisfies Partial<LeagueCreationError>);
   });
 
-  it('projects the canonical result into all compatibility documents', async () => {
+  it('creates a league canonically via Prisma without Firestore projection', async () => {
     const { client } = buildPrisma();
-    const { firestore, batch, refs } = buildFirestore();
 
     const result = await createLeague(
       { userId: 'owner-user', input: buildInput() },
       {
         prisma: client as never,
-        firestore: firestore as never,
         now: () => NOW,
         generateInviteCode: () => 'CODE1234',
       }
     );
 
     expect(result.league.id).toBe('league-1');
-    expect(batch.set).toHaveBeenCalledTimes(3);
-    expect(batch.set).toHaveBeenCalledWith(
-      refs.league,
-      expect.objectContaining({ name: 'Statly Premier League', ownerId: 'owner-user' }),
-      { merge: true }
-    );
-    expect(batch.set).toHaveBeenCalledWith(
-      refs.topMember,
-      expect.objectContaining({ role: 'owner', status: 'ACTIVE' }),
-      { merge: true }
-    );
-    expect(batch.set).toHaveBeenCalledWith(
-      refs.embeddedMember,
-      expect.objectContaining({ role: 'owner', status: 'ACTIVE' }),
-      { merge: true }
-    );
-    expect(batch.commit).toHaveBeenCalledOnce();
-  });
-
-  it('preserves the canonical aggregate when the compatibility projection remains unavailable', async () => {
-    const { client } = buildPrisma();
-    const { firestore, batch } = buildFirestore();
-    batch.commit.mockRejectedValue(new Error('Firestore unavailable'));
-
-    const result = await createLeague(
-      { userId: 'owner-user', input: buildInput() },
-      {
-        prisma: client as never,
-        firestore: firestore as never,
-        now: () => NOW,
-        generateInviteCode: () => 'CODE1234',
-      }
-    );
-
-    expect(result.league.id).toBe('league-1');
-    expect(batch.commit).toHaveBeenCalledTimes(3);
     expect(client.$transaction).toHaveBeenCalledOnce();
   });
 });
@@ -355,27 +314,4 @@ function buildPrisma() {
   };
 
   return { client, tx };
-}
-
-function buildFirestore() {
-  const refs = {
-    league: {
-      path: 'leagues/league-1',
-      collection: vi.fn(() => ({ doc: vi.fn(() => refs.embeddedMember) })),
-    },
-    topMember: { path: 'leagueMembers/member-1' },
-    embeddedMember: { path: 'leagues/league-1/members/owner-user' },
-  };
-  const batch = {
-    set: vi.fn(),
-    commit: vi.fn().mockResolvedValue(undefined),
-  };
-  const firestore = {
-    batch: vi.fn(() => batch),
-    collection: vi.fn((name: string) => ({
-      doc: vi.fn(() => (name === 'leagues' ? refs.league : refs.topMember)),
-    })),
-  };
-
-  return { firestore, batch, refs };
 }

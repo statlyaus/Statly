@@ -1,3 +1,4 @@
+import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 import type {
   CategoryDirection,
   League,
@@ -17,6 +18,7 @@ import {
   type PositionLimitKey,
 } from '@/lib/draftSettings';
 import { parseLeagueFormat } from '@/lib/leagueFormatOptions';
+import { isValidTimeZone } from '@/lib/timezone';
 import {
   isRecord,
   LEAGUE_CATEGORY_PRESET,
@@ -287,13 +289,21 @@ export function normalizeLeagueSettingsPayload(
   };
 }
 
-export function toDateTimeLocalValue(value: string): string {
+export function toDateTimeLocalValue(value: string, timeZone?: string): string {
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return '';
+  if (timeZone && isValidTimeZone(timeZone)) {
+    return formatInTimeZone(parsed, timeZone, "yyyy-MM-dd'T'HH:mm");
+  }
   return parsed.toISOString().slice(0, 16);
 }
 
-export function fromDateTimeLocalValue(value: string): string {
+export function fromDateTimeLocalValue(value: string, timeZone?: string): string {
+  if (!value) return '';
+  if (timeZone && isValidTimeZone(timeZone)) {
+    const parsed = fromZonedTime(value, timeZone);
+    return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString();
+  }
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString();
 }

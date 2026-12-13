@@ -1,6 +1,7 @@
 import Link from 'next/link';
 
 import { ResultChip } from '@/components/scores/MatchupScore';
+import { RowChevron } from '@/components/ui/RowChevron';
 
 import {
   describeResult,
@@ -38,7 +39,9 @@ export function StandingsTeamDetail({
           View {team.teamName} roster
         </Link>
       </div>
-      <ol className="mt-2 grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+      {/* Rounds run down each column, not across, so the season reads in order (Apple,
+          Collections: text belongs in a list). */}
+      <ol className="mt-2 gap-x-1.5 sm:columns-2 lg:columns-3">
         {team.results.map((result) => {
           const opponent = result.opponentId ? teamsById.get(result.opponentId) : null;
           const text = describeResult(result, opponent?.teamName ?? null);
@@ -54,13 +57,13 @@ export function StandingsTeamDetail({
               ) : (
                 <span className="size-5 shrink-0" />
               )}
-              <span className="min-w-0 truncate text-sm text-foreground first-letter:uppercase">
+              <span className="min-w-0 break-words py-1 text-sm text-foreground first-letter:uppercase">
                 {text}
               </span>
             </>
           );
           return (
-            <li key={`${result.round}-${result.phase}`}>
+            <li key={`${result.round}-${result.phase}`} className="mb-1.5 break-inside-avoid">
               {involvesYou && result.status !== 'BYE' && result.status !== 'SCHEDULED' ? (
                 <Link
                   href={matchCentreHref(leagueId, result.round)}
@@ -68,6 +71,7 @@ export function StandingsTeamDetail({
                 >
                   {body}
                   <span className="sr-only">, open in Match Centre</span>
+                  <RowChevron className="ml-auto" />
                 </Link>
               ) : (
                 <span className="flex min-h-9 items-center gap-2 rounded-md border border-border bg-card px-2">

@@ -23,6 +23,10 @@ export const AUTH_ERROR_MESSAGES: Record<string, string | null> = {
   'auth/operation-not-allowed': 'This sign-in method is not available. Try another one.',
   'auth/account-exists-with-different-credential':
     'An account already exists for this email with a different sign-in method. Use that method instead.',
+  'auth/invalid-verification-code':
+    'That code did not match. Check your authenticator app and try again.',
+  'auth/code-expired': 'That code expired. Enter the current code from your authenticator app.',
+  'auth/multi-factor-auth-required': 'Enter the 6-digit code from your authenticator app.',
   'auth/popup-closed-by-user': null,
   'auth/cancelled-popup-request': null,
 };
@@ -37,8 +41,8 @@ export const TRANSPORT_START_FAILED_MESSAGE =
 // Firebase errors carry a code; never show their raw message. Our own errors (no code) are already plain.
 export const authErrorMessage = (err: unknown, isSignup: boolean): string | null => {
   const fallback = isSignup
-    ? 'Could not create your account. Please try again.'
-    : 'Sign-in failed. Please try again.';
+    ? 'Could not create your account. Try again.'
+    : 'Sign-in failed. Try again.';
   if ((err as { name?: unknown } | null)?.name === 'AuthServiceWorkerError') {
     const code = (err as { code?: unknown }).code;
     return code === 'unsupported' || code === 'insecure-context'
@@ -58,7 +62,7 @@ export const authErrorMessage = (err: unknown, isSignup: boolean): string | null
 // signed out.
 export const SESSION_ENDED_MESSAGE = 'Your session ended. Sign in again.';
 export const SESSION_CHECK_FAILED_MESSAGE =
-  "We couldn't check your session. Check your connection and try again.";
+  'Session could not be checked. Check your connection and try again.';
 export interface FormValidation {
   email: {
     isValid: boolean;

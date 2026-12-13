@@ -1,8 +1,21 @@
+import { useId } from 'react';
 import type { LeagueMember } from '@/types/leagues';
-import { buttonStyles } from '@/components/ui/controlStyles';
-import { getTeamInitials, getTeamLogoImageStyle } from '../leagueTabPanelUtils';
-import { toSafeImagePreviewSrc, type TeamNotificationToggleKey } from './teamSettingsModel';
+import { buttonStyles, fieldStyles, focusOutline } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
+import type { TeamNotificationToggleKey } from './teamSettingsModel';
+import { TeamSymbolWell } from './TeamSymbolWell';
 import type { TeamSettingsForm } from './useTeamSettings';
+
+const NOTIFICATION_TOGGLES: ReadonlyArray<{
+  key: TeamNotificationToggleKey;
+  label: string;
+  channel: string;
+}> = [
+  { key: 'tradePush', label: 'Trade offers', channel: 'In-app alert' },
+  { key: 'waiverPush', label: 'Waiver updates', channel: 'In-app alert' },
+  { key: 'draftReminder', label: 'Draft reminders', channel: 'In-app alert' },
+  { key: 'scoringAlerts', label: 'Scoring alerts', channel: 'In-app alert' },
+];
 
 /** Team name and notification toggles, with the team symbol preview beside them. */
 export function TeamDetailsSection({
@@ -12,6 +25,8 @@ export function TeamDetailsSection({
   form: TeamSettingsForm;
   currentMember: LeagueMember;
 }) {
+  const titleId = useId();
+  const notificationsHintId = useId();
   const {
     teamName,
     setTeamName,
@@ -19,17 +34,15 @@ export function TeamDetailsSection({
     updateNotificationSetting,
     isSavingTeamSettings,
     saveTeamSettings,
-    teamSymbolUrl,
-    teamSymbolPositionX,
-    teamSymbolPositionY,
-    teamSymbolZoom,
   } = form;
 
   return (
-    <section className="rounded-lg border border-border bg-card p-5">
+    <section className="border border-border bg-card p-5" aria-labelledby={titleId}>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)] lg:items-start">
         <div>
-          <h3 className="text-base font-semibold text-foreground">Team details</h3>
+          <h3 id={titleId} className="text-base font-semibold text-foreground">
+            Team details
+          </h3>
           <div className="mt-4 grid gap-4">
             <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
               Team name
@@ -39,32 +52,44 @@ export function TeamDetailsSection({
                 autoCorrect="off"
                 value={teamName}
                 onChange={(event) => setTeamName(event.target.value)}
-                className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+                className={fieldStyles()}
               />
             </label>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {(
-                [
-                  ['tradePush', 'Trade offers'],
-                  ['waiverPush', 'Waiver updates'],
-                  ['draftReminder', 'Draft reminders'],
-                  ['scoringAlerts', 'Scoring alerts'],
-                ] satisfies Array<[TeamNotificationToggleKey, string]>
-              ).map(([key, label]) => (
-                <label
-                  key={key}
-                  className="flex min-h-10 items-center gap-3 rounded-md border border-border bg-muted px-3 text-sm font-medium text-foreground"
-                >
-                  <input
-                    type="checkbox"
-                    checked={notificationSettings[key]}
-                    onChange={(event) => updateNotificationSetting(key, event.target.checked)}
-                    className="size-4 rounded border-border text-brand-bar focus:ring-brand-bar"
-                  />
-                  {label}
-                </label>
-              ))}
-            </div>
+            <fieldset aria-describedby={notificationsHintId} className="grid gap-3">
+              <legend className="text-sm font-medium text-foreground">League notifications</legend>
+              <p id={notificationsHintId} className="text-xs text-muted-foreground">
+                Saved to your league membership for in-app alerts. Email delivery is not available
+                yet.
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {NOTIFICATION_TOGGLES.map(({ key, label, channel }) => {
+                  const channelId = `${notificationsHintId}-${key}`;
+                  return (
+                    <div
+                      key={key}
+                      className="flex min-h-11 items-center justify-between gap-3 border border-border bg-muted px-3 py-2"
+                    >
+                      <label className="flex min-h-7 flex-1 cursor-pointer items-center gap-3 text-sm font-medium text-foreground">
+                        <input
+                          type="checkbox"
+                          checked={notificationSettings[key]}
+                          aria-describedby={channelId}
+                          onChange={(event) => updateNotificationSetting(key, event.target.checked)}
+                          className={cn(
+                            'size-4 shrink-0 border-input accent-primary',
+                            focusOutline
+                          )}
+                        />
+                        <span>{label}</span>
+                      </label>
+                      <span id={channelId} className="shrink-0 text-xs text-muted-foreground">
+                        {channel}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </fieldset>
             <div>
               <button
                 type="button"
@@ -78,33 +103,7 @@ export function TeamDetailsSection({
           </div>
         </div>
 
-        <div className="relative flex aspect-square w-full max-w-sm items-center justify-center overflow-hidden rounded-2xl border border-border bg-muted shadow-sm">
-          {toSafeImagePreviewSrc(teamSymbolUrl) ? (
-            <img
-              src={toSafeImagePreviewSrc(teamSymbolUrl) ?? undefined}
-              alt={`${currentMember.teamName} symbol preview`}
-              referrerPolicy="no-referrer"
-              style={getTeamLogoImageStyle({
-                teamLogoPositionX: teamSymbolPositionX,
-                teamLogoPositionY: teamSymbolPositionY,
-                teamLogoZoom: teamSymbolZoom,
-              })}
-              className="h-full w-full object-cover will-change-transform"
-            />
-          ) : (
-            <span className="text-5xl font-semibold text-foreground">
-              {getTeamInitials(currentMember.teamName)}
-            </span>
-          )}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,transparent_calc(50%-0.5px),color-mix(in_srgb,var(--background)_72%,transparent)_calc(50%-0.5px),color-mix(in_srgb,var(--background)_72%,transparent)_calc(50%+0.5px),transparent_calc(50%+0.5px)),linear-gradient(to_bottom,transparent_calc(50%-0.5px),color-mix(in_srgb,var(--background)_72%,transparent)_calc(50%-0.5px),color-mix(in_srgb,var(--background)_72%,transparent)_calc(50%+0.5px),transparent_calc(50%+0.5px))] mix-blend-difference"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-4 rounded-xl border border-background/45 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_18%,transparent)]"
-          />
-        </div>
+        <TeamSymbolWell form={form} teamName={currentMember.teamName} />
       </div>
     </section>
   );

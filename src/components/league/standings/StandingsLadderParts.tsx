@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronUp } from 'lucide-react';
 
-import { resultFill, tableStyles } from '@/components/ui/controlStyles';
+import { focusInset, resultFill, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 import { formatPct, formatRecord, type StandingsTeam } from './standingsFormat';
@@ -23,7 +23,7 @@ export function SortHeader({
 }) {
   const active = sort.key === sortKey;
   const highFirst = SORTS[sortKey].highFirst !== sort.flipped;
-  const state = active ? (highFirst ? 'descending' : 'ascending') : 'none';
+  const state = active ? (highFirst ? 'descending' : 'ascending') : undefined;
   return (
     <th
       scope="col"
@@ -38,7 +38,7 @@ export function SortHeader({
       <button
         type="button"
         onClick={() => onSort(sortKey)}
-        className={`inline-flex min-h-8 w-full items-center gap-1 rounded-sm px-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar ${
+        className={`inline-flex min-h-8 w-full items-center gap-1 rounded-sm px-2 hover:text-foreground ${focusInset} ${
           align === 'right' ? 'justify-end' : 'justify-start'
         } ${active ? 'text-foreground' : ''}`}
       >

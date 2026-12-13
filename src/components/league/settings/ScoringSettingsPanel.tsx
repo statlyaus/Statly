@@ -1,4 +1,6 @@
+import { useId } from 'react';
 import { WholeNumberField } from '@/components/ui/WholeNumberField';
+import { MAX_LINEUP_SLOTS } from '@/lib/leagues/lineupConstants';
 import {
   selectableLeagueFormatOptions,
   NO_LOSERS_EXPLANATION,
@@ -48,9 +50,6 @@ interface ScoringSettingsPanelProps {
 const SELECT_CLASS =
   'h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar';
 
-// The settings form's cap on one lineup slot type.
-const MAX_LINEUP_SLOTS = 20;
-
 const SLOT_LABELS: Record<keyof LeagueLineupSlotSettings, string> = {
   FWD: 'Forwards',
   DEF: 'Defenders',
@@ -69,16 +68,21 @@ export function ScoringSettingsPanel({
   formatLockReason,
   onFormatChange,
 }: ScoringSettingsPanelProps) {
+  const titleId = useId();
+  const bloodsuckerId = useId();
+  const bloodsuckerHintId = `${bloodsuckerId}-hint`;
   const isLocked = Boolean(lockReason ?? value.scoringSettingsLockedAt);
   // No Losers changes scoring, so publication also locks moving into or out of it.
   const isFormatLocked =
     Boolean(formatLockReason) || (isLocked && format.leagueFormat === 'NO_LOSERS');
 
   return (
-    <section className="rounded-lg border border-border bg-card p-5">
+    <section className="rounded-lg border border-border bg-card p-5" aria-labelledby={titleId}>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h3 className="text-base font-semibold text-foreground">Scoring Settings</h3>
+          <h3 id={titleId} className="text-base font-semibold text-foreground">
+            Scoring settings
+          </h3>
           <p className="mt-1 text-sm text-muted-foreground">
             Configure H2H mode, active lineup slots, and category directions before fixtures lock.
           </p>
@@ -96,20 +100,27 @@ export function ScoringSettingsPanel({
       </div>
 
       <div className="mt-4 grid max-w-3xl gap-4 sm:grid-cols-2">
-        <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-          Scoring mode
-          <select
-            value={value.scoringMode}
-            disabled={disabled || isLocked}
-            onChange={(event) =>
-              onChange({ ...value, scoringMode: event.target.value as LeagueScoringMode })
-            }
-            className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
-          >
-            <option value="H2H_EACH_CATEGORY">H2H Each Category</option>
-            <option value="H2H_MOST_CATEGORIES">H2H Most Categories</option>
-          </select>
-        </label>
+        <div className="flex flex-col gap-2">
+          <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
+            Scoring mode
+            <select
+              value={value.scoringMode}
+              disabled={disabled || isLocked}
+              onChange={(event) =>
+                onChange({ ...value, scoringMode: event.target.value as LeagueScoringMode })
+              }
+              className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+            >
+              <option value="H2H_EACH_CATEGORY">H2H Each Category</option>
+              <option value="H2H_MOST_CATEGORIES">H2H Most Categories</option>
+            </select>
+          </label>
+          <p className="text-xs font-normal leading-5 text-muted-foreground">
+            {value.scoringMode === 'H2H_MOST_CATEGORIES'
+              ? 'Head-to-head: winning more categories than your opponent earns one round win.'
+              : 'Head-to-head: every category win, loss or draw counts on your ladder record.'}
+          </p>
+        </div>
         <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
           League format
           <select
@@ -142,9 +153,11 @@ export function ScoringSettingsPanel({
           </p>
         )}
         {format.leagueFormat === 'BLOODSUCKER' && (
-          <label className="flex flex-col gap-2 text-sm font-medium text-foreground sm:col-span-2">
-            Bloodsucker
+          <div className="flex flex-col gap-2 text-sm font-medium text-foreground sm:col-span-2">
+            <label htmlFor={bloodsuckerId}>Bloodsucker</label>
             <select
+              id={bloodsuckerId}
+              aria-describedby={bloodsuckerHintId}
               value={format.bloodsuckerMemberId ?? ''}
               disabled={disabled || isFormatLocked}
               onChange={(event) =>
@@ -159,32 +172,43 @@ export function ScoringSettingsPanel({
                 </option>
               ))}
             </select>
-            <span className="text-xs font-normal text-muted-foreground">
-              {formatLockReason ??
-                'Skips the draft and takes a player from each team it beats. Needs at least 8 teams (12 recommended), rolling waivers and no FAAB.'}
+            <span id={bloodsuckerHintId} className="text-xs font-normal text-muted-foreground">
+              {formatLockReason ?? (
+                <>
+                  Skips the draft and takes a player from each team it beats. Needs at least 8 teams
+                  (12 recommended), rolling waivers and no{' '}
+                  <abbr title="Free Agent Acquisition Budget" className="no-underline">
+                    FAAB
+                  </abbr>
+                  .
+                </>
+              )}
             </span>
-          </label>
+          </div>
         )}
       </div>
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        {(Object.keys(SLOT_LABELS) as Array<keyof LeagueLineupSlotSettings>).map((slot) => (
-          <WholeNumberField
-            key={slot}
-            id={`lineup-slot-${slot}`}
-            label={SLOT_LABELS[slot]}
-            min={1}
-            max={MAX_LINEUP_SLOTS}
-            disabled={disabled || isLocked}
-            value={value.lineupSlots[slot]}
-            onValueChange={(count) =>
-              onChange({ ...value, lineupSlots: { ...value.lineupSlots, [slot]: count } })
-            }
-            onErrorChange={onFieldError}
-            inputClassName="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
-          />
-        ))}
-      </div>
+      <fieldset className="mt-5">
+        <legend className="text-sm font-semibold text-foreground">Lineup slots</legend>
+        <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {(Object.keys(SLOT_LABELS) as Array<keyof LeagueLineupSlotSettings>).map((slot) => (
+            <WholeNumberField
+              key={slot}
+              id={`lineup-slot-${slot}`}
+              label={SLOT_LABELS[slot]}
+              min={1}
+              max={MAX_LINEUP_SLOTS}
+              disabled={disabled || isLocked}
+              value={value.lineupSlots[slot]}
+              onValueChange={(count) =>
+                onChange({ ...value, lineupSlots: { ...value.lineupSlots, [slot]: count } })
+              }
+              onErrorChange={onFieldError}
+              inputClassName="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+            />
+          ))}
+        </div>
+      </fieldset>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {value.categories.map((category) => (

@@ -1,7 +1,8 @@
 'use client';
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown } from 'lucide-react';
+
+import { DisclosureChevron } from '@/components/ui/Disclosure';
 
 interface AccordionContextValue {
   readonly open: readonly boolean[];
@@ -95,7 +96,7 @@ export function CameronStoryAccordion({
 export function CameronToggleAllButton() {
   const { allOpen, toggleAll } = useAccordion();
   return (
-    <button type="button" className="sc-more sc-label" onClick={toggleAll}>
+    <button type="button" className="sc-more sc-label print:hidden" onClick={toggleAll}>
       {allOpen ? 'Close all chapters' : 'Open all chapters'}
     </button>
   );
@@ -113,21 +114,13 @@ export function CameronChapterToggle({
   return (
     <button
       type="button"
-      className="sc-more sc-label"
+      className="sc-more sc-label print:hidden"
       aria-expanded={isOpen}
       aria-controls={controlsId}
       onClick={() => toggle(chapterIndex)}
     >
       {isOpen ? 'Close chapter' : 'Read the chapter'}
-      <ChevronDown
-        aria-hidden="true"
-        size={16}
-        strokeWidth={2.4}
-        style={{
-          transform: `rotate(${isOpen ? 180 : 0}deg)`,
-          transition: 'transform 200ms',
-        }}
-      />
+      <DisclosureChevron open={isOpen} strokeWidth={2.4} />
     </button>
   );
 }
@@ -146,6 +139,7 @@ export function CameronChapterWords({
     <div
       id={id}
       hidden={!open[chapterIndex]}
+      className="print:block"
       style={{ borderTop: '2px solid var(--sc-ink)', paddingTop: '2rem' }}
     >
       {children}

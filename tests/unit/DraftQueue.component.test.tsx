@@ -83,7 +83,7 @@ describe('DraftQueue component', () => {
     expect(queueItems[1]).toHaveTextContent('2');
     expect(queueItems[1]).toHaveTextContent('Known Player');
 
-    const availableSection = screen.getByRole('region', { name: 'Available players for queue' });
+    const availableSection = screen.getByRole('region', { name: 'Add to queue' });
     expect(within(availableSection).queryByText('Known Player')).not.toBeInTheDocument();
     expect(within(availableSection).getByText('Available Player')).toBeInTheDocument();
   });
@@ -102,14 +102,14 @@ describe('DraftQueue component', () => {
       />
     );
 
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(screen.getByRole('button', { name: 'Add Available Player to queue' }));
 
     expect(onQueueUpdate).toHaveBeenCalledWith([knownPlayer.id, availablePlayer.id]);
     expect(screen.getByRole('region', { name: 'Draft queue' })).toHaveAttribute(
       'aria-busy',
       'true'
     );
-    expect(screen.getByRole('region', { name: 'Available players for queue' })).toHaveAttribute(
+    expect(screen.getByRole('region', { name: 'Add to queue' })).toHaveAttribute(
       'aria-busy',
       'true'
     );
@@ -118,7 +118,9 @@ describe('DraftQueue component', () => {
     expect(screen.getByRole('button', { name: 'Clear draft queue' })).toBeDisabled();
     // The player being added shows in the queue while the save is in flight.
     expect(queuedNames()).toEqual(['Known Player', 'Available Player']);
-    expect(screen.queryByRole('button', { name: 'Add' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Add Available Player to queue' })
+    ).not.toBeInTheDocument();
 
     deferred.resolve();
 
@@ -128,7 +130,7 @@ describe('DraftQueue component', () => {
         'false'
       )
     );
-    expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Add Available Player to queue' })).toBeEnabled();
   });
 
   it('recovers its controls when the room-level queue callback rejects', async () => {
@@ -144,7 +146,7 @@ describe('DraftQueue component', () => {
       />
     );
 
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(screen.getByRole('button', { name: 'Add Available Player to queue' }));
 
     expect(onQueueUpdate).toHaveBeenCalledWith([knownPlayer.id, availablePlayer.id]);
     await waitFor(() =>
@@ -153,7 +155,7 @@ describe('DraftQueue component', () => {
         'false'
       )
     );
-    expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Add Available Player to queue' })).toBeEnabled();
     expect(screen.getByText('1 queued')).toBeInTheDocument();
   });
 
@@ -212,10 +214,9 @@ describe('DraftQueue component', () => {
       screen.getByRole('button', { name: 'Finish editing draft queue' }),
       screen.getByRole('button', { name: 'Clear draft queue' }),
       screen.getByRole('button', { name: 'Remove Known Player from queue' }),
-      within(screen.getByRole('region', { name: 'Available players for queue' })).getByRole(
-        'button',
-        { name: 'Add' }
-      ),
+      within(screen.getByRole('region', { name: 'Add to queue' })).getByRole('button', {
+        name: 'Add Available Player to queue',
+      }),
     ];
     for (const control of controls) {
       expect(control.className).toMatch(/(^|\s)(min-h-11|size-11)(\s|$)/);
@@ -292,9 +293,7 @@ describe('DraftQueue component', () => {
     await pressOnHandle(handle, ' ');
     await pressOnHandle(handle, ' ');
 
-    await waitFor(() =>
-      expect(dragAnnouncement()).toBe('Known Player stays at position 1.')
-    );
+    await waitFor(() => expect(dragAnnouncement()).toBe('Known Player stays at position 1.'));
     expect(onQueueUpdate).not.toHaveBeenCalled();
   });
 
@@ -311,7 +310,7 @@ describe('DraftQueue component', () => {
       />
     );
 
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(screen.getByRole('button', { name: 'Add Available Player to queue' }));
     expect(onQueueUpdate).toHaveBeenCalledTimes(1);
 
     const handle = screen.getByRole('button', { name: 'Reorder Known Player' });

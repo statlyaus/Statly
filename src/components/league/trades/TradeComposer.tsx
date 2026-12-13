@@ -1,11 +1,12 @@
 'use client';
 
 import { ChevronDown } from 'lucide-react';
-import { useEffect, useId, useReducer, useRef, useState } from 'react';
+import { useId } from 'react';
 import type React from 'react';
 
 import { TeamMark } from '@/components/scores/MatchupScore';
 import { buttonStyles } from '@/components/ui/controlStyles';
+import { useVisualViewport } from '@/hooks/useVisualViewport';
 import type { TradeRulesDto, TradeTeamDto } from '@/server/leagues/trades/tradeContracts';
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
 
@@ -13,22 +14,16 @@ import { TradeReviewStep } from './TradeReviewStep';
 import { getTradeRulesForOffer } from './tradeRulePresentation';
 import { TradeRosterWorkspace } from './TradeRosterWorkspace';
 import { TradeBuildPanel } from './TradeBuildPanel';
+import { squadPositionImpact } from './tradeVerdict';
 import {
-  createTradeComposerState,
-  getSelectedPlayers,
-  isTradeSelectionComplete,
-  tradeComposerReducer,
-} from './tradeComposerState';
-import { buildTradeVerdict, squadPositionImpact } from './tradeVerdict';
+  useTradeComposerController,
+  type TradeComposerSubmission,
+} from './useTradeComposerController';
 
-export interface TradeComposerSubmission {
-  recipientMemberId: string;
-  sendingPlayerIds: string[];
-  receivingPlayerIds: string[];
-  message?: string;
-}
+export type { TradeComposerSubmission };
 
 interface TradeComposerProps {
+  leagueId?: string;
   teams: TradeTeamDto[];
   rules: TradeRulesDto;
   playerStats: LeaguePlayerStatDatasetDto;
@@ -46,6 +41,7 @@ interface TradeComposerProps {
 }
 
 export function TradeComposer({
+  leagueId,
   teams,
   rules,
   playerStats,
@@ -60,185 +56,39 @@ export function TradeComposer({
   headerAction,
 }: TradeComposerProps): React.JSX.Element {
   const errorId = useId();
-  const viewerTeam = teams.find((team) => team.isViewer) ?? null;
-  const partners = teams.filter((team) => !team.isViewer);
-  const isCounter = Boolean(counterPartnerMemberId);
-  const requestedPlayerOwner = initialPlayerId
-    ? teams.find((team) => team.players.some((player) => player.id === initialPlayerId))
-    : null;
-  const counterPartner = counterPartnerMemberId
-    ? partners.find((team) => team.memberId === counterPartnerMemberId)
-    : null;
-  const requestedPlayerPartner =
-    requestedPlayerOwner && !requestedPlayerOwner.isViewer ? requestedPlayerOwner : null;
-  const hintedPartner = initialPartnerMemberId
-    ? partners.find((team) => team.memberId === initialPartnerMemberId)
-    : null;
-  const preferredPartnerId =
-    (isCounter
-      ? counterPartner?.memberId
-      : (requestedPlayerPartner?.memberId ?? hintedPartner?.memberId ?? partners[0]?.memberId)) ??
-    '';
-  const initialSendingPlayerId =
-    !isCounter && initialPlayerId && requestedPlayerOwner?.isViewer ? initialPlayerId : null;
-  const initialReceivingPlayerId =
-    !isCounter && initialPlayerId && requestedPlayerPartner?.memberId === preferredPartnerId
-      ? initialPlayerId
-      : null;
-  const deepLinkInitialization = {
-    partnerId: preferredPartnerId,
-    sendingPlayerIds: initialSendingPlayerId ? [initialSendingPlayerId] : [],
-    receivingPlayerIds: initialReceivingPlayerId ? [initialReceivingPlayerId] : [],
-  };
-  const [state, dispatch] = useReducer(
-    tradeComposerReducer,
-    deepLinkInitialization,
-    createTradeComposerState
-  );
-  const [validationError, setValidationError] = useState<string | null>(null);
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const reviewHeadingRef = useRef<HTMLHeadingElement>(null);
-  const reviewButtonRef = useRef<HTMLButtonElement>(null);
-  const pendingFocusRef = useRef<'review-heading' | 'review-button' | null>(null);
-  const lastInitializationRef = useRef({
-    counterPartnerMemberId,
-    playerId: initialPlayerId,
-    ownerMemberId: initialPartnerMemberId,
-  });
-  const initializationChanged = isCounter
-    ? counterPartnerMemberId !== lastInitializationRef.current.counterPartnerMemberId
-    : Boolean(lastInitializationRef.current.counterPartnerMemberId) ||
-      initialPlayerId !== lastInitializationRef.current.playerId ||
-      initialPartnerMemberId !== lastInitializationRef.current.ownerMemberId;
-  const statePartnerIsValid = partners.some((team) => team.memberId === state.partnerId);
-  const needsPartnerReconciliation =
-    !isCounter &&
-    !initializationChanged &&
-    Boolean(preferredPartnerId) &&
-    state.partnerId !== preferredPartnerId &&
-    !statePartnerIsValid;
-  const composerState = initializationChanged
-    ? createTradeComposerState(deepLinkInitialization)
-    : needsPartnerReconciliation
-      ? tradeComposerReducer(state, { type: 'selectPartner', partnerId: preferredPartnerId })
-      : state;
-  const partner = partners.find((team) => team.memberId === composerState.partnerId) ?? null;
-  const viewerPlayerIds = new Set(viewerTeam?.players.map((player) => player.id) ?? []);
-  const partnerPlayerIds = new Set(partner?.players.map((player) => player.id) ?? []);
-  const validSendingPlayerIds = composerState.sendingPlayerIds.filter((playerId) =>
-    viewerPlayerIds.has(playerId)
-  );
-  const validReceivingPlayerIds = composerState.receivingPlayerIds.filter((playerId) =>
-    partnerPlayerIds.has(playerId)
-  );
-  const selectionComplete = isTradeSelectionComplete({
-    ...composerState,
-    sendingPlayerIds: validSendingPlayerIds,
-    receivingPlayerIds: validReceivingPlayerIds,
-  });
-  const sendingPlayers = getSelectedPlayers(viewerTeam?.players ?? [], validSendingPlayerIds);
-  const receivingPlayers = getSelectedPlayers(partner?.players ?? [], validReceivingPlayerIds);
-  const verdict = buildTradeVerdict(validSendingPlayerIds, validReceivingPlayerIds, playerStats);
-
-  useEffect(() => {
-    if (initializationChanged) {
-      lastInitializationRef.current = {
-        counterPartnerMemberId,
-        playerId: initialPlayerId,
-        ownerMemberId: initialPartnerMemberId,
-      };
-      dispatch({
-        type: 'initializeDeepLink',
-        partnerId: preferredPartnerId,
-        sendingPlayerIds: initialSendingPlayerId ? [initialSendingPlayerId] : [],
-        receivingPlayerIds: initialReceivingPlayerId ? [initialReceivingPlayerId] : [],
-      });
-      return;
-    }
-
-    if (needsPartnerReconciliation) {
-      dispatch({ type: 'selectPartner', partnerId: preferredPartnerId });
-    }
-  }, [
-    counterPartnerMemberId,
+  const {
+    viewerTeam,
+    partners,
+    isCounter,
+    counterPartner,
+    partner,
+    composerState,
+    dispatch,
+    validSendingPlayerIds,
+    validReceivingPlayerIds,
+    selectionComplete,
+    sendingPlayers,
+    receivingPlayers,
+    verdict,
+    validationError,
+    setValidationError,
+    sheetOpen,
+    setSheetOpen,
+    reviewHeadingRef,
+    reviewButtonRef,
+    showReview,
+    returnToEdit,
+    submitReview,
+  } = useTradeComposerController({
+    leagueId,
+    teams,
+    playerStats,
     initialPartnerMemberId,
     initialPlayerId,
-    initialReceivingPlayerId,
-    initialSendingPlayerId,
-    initializationChanged,
-    needsPartnerReconciliation,
-    preferredPartnerId,
-  ]);
-
-  useEffect(() => {
-    if (
-      initializationChanged ||
-      needsPartnerReconciliation ||
-      (arePlayerIdsEqual(state.sendingPlayerIds, validSendingPlayerIds) &&
-        arePlayerIdsEqual(state.receivingPlayerIds, validReceivingPlayerIds))
-    ) {
-      return;
-    }
-    dispatch({
-      type: 'syncSelections',
-      sendingPlayerIds: validSendingPlayerIds,
-      receivingPlayerIds: validReceivingPlayerIds,
-    });
-  }, [
-    state.receivingPlayerIds,
-    state.sendingPlayerIds,
-    validReceivingPlayerIds,
-    validSendingPlayerIds,
-  ]);
-
-  useEffect(() => {
-    if (pendingFocusRef.current === 'review-heading' && composerState.step === 'review') {
-      reviewHeadingRef.current?.focus();
-      pendingFocusRef.current = null;
-      return;
-    }
-    if (pendingFocusRef.current === 'review-button' && composerState.step === 'edit') {
-      reviewButtonRef.current?.focus();
-      pendingFocusRef.current = null;
-    }
-  }, [composerState.step]);
-
-  function showReview(): void {
-    setValidationError(null);
-    if (!composerState.partnerId) {
-      setValidationError('Pick a team to trade with.');
-      return;
-    }
-    if (!selectionComplete) {
-      setValidationError('Pick at least one player from each side.');
-      return;
-    }
-    pendingFocusRef.current = 'review-heading';
-    dispatch({ type: 'review' });
-  }
-
-  function returnToEdit(): void {
-    pendingFocusRef.current = 'review-button';
-    dispatch({ type: 'edit' });
-  }
-
-  async function submitReview(): Promise<void> {
-    setValidationError(null);
-    if (!composerState.partnerId || !selectionComplete) {
-      setValidationError('A player in this trade has changed. Edit it and check again.');
-      return;
-    }
-
-    const saved = await onSubmit({
-      recipientMemberId: composerState.partnerId,
-      sendingPlayerIds: validSendingPlayerIds,
-      receivingPlayerIds: validReceivingPlayerIds,
-      message: composerState.message.trim() || undefined,
-    });
-    if (saved) {
-      dispatch({ type: 'reset' });
-    }
-  }
+    counterPartnerMemberId,
+    onSubmit,
+  });
+  const visualViewport = useVisualViewport(sheetOpen || composerState.step === 'review');
 
   if (!viewerTeam) {
     return (
@@ -280,45 +130,64 @@ export function TradeComposer({
   }
 
   const reviewing = composerState.step === 'review' && partner !== null;
-  const lockedPartner = Boolean(counterPartnerMemberId) || isSubmitting;
+  // A counteroffer always goes back to the team that made the offer, so the partner is text, not a menu.
+  const fixedPartner = counterPartnerMemberId ? partner : null;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border pb-3">
         <div className="order-1">{heading}</div>
-        <div className="order-3 flex w-full min-w-0 items-center gap-2.5 sm:order-2 sm:w-auto">
-          <span aria-hidden="true" className="text-lg text-muted-foreground">
-            with
-          </span>
-          <div className="relative min-w-0 flex-1 sm:flex-none">
-            {partner ? (
-              <span className="pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2">
-                <TeamMark teamName={partner.teamName} logoUrl={partner.teamLogoUrl} size="sm" />
-              </span>
-            ) : null}
-            <select
-              aria-label="Trade with"
-              value={composerState.partnerId}
-              disabled={lockedPartner}
-              onChange={(event) =>
-                dispatch({ type: 'selectPartner', partnerId: event.target.value })
-              }
-              className="h-11 w-full cursor-pointer sm:h-10 sm:w-auto appearance-none truncate rounded-cut border border-input bg-card pl-10 pr-9 text-base font-semibold text-foreground transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-80"
-            >
-              {partners.map((team) => (
-                <option key={team.memberId} value={team.memberId}>
-                  {team.teamName}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              aria-hidden="true"
-              className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+        {fixedPartner ? (
+          <p className="order-3 flex w-full min-w-0 items-center gap-2.5 text-base font-semibold text-foreground sm:order-2 sm:w-auto">
+            <span className="text-lg font-normal text-muted-foreground">with</span>{' '}
+            <TeamMark
+              teamName={fixedPartner.teamName}
+              logoUrl={fixedPartner.teamLogoUrl}
+              logoFraming={fixedPartner.teamLogoFraming}
+              size="sm"
             />
+            <span className="truncate">{fixedPartner.teamName}</span>
+          </p>
+        ) : (
+          <div className="order-3 flex w-full min-w-0 items-center gap-2.5 sm:order-2 sm:w-auto">
+            <span aria-hidden="true" className="text-lg text-muted-foreground">
+              with
+            </span>
+            <div className="relative min-w-0 flex-1 sm:flex-none">
+              {partner ? (
+                <span className="pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2">
+                  <TeamMark
+                    teamName={partner.teamName}
+                    logoUrl={partner.teamLogoUrl}
+                    logoFraming={partner.teamLogoFraming}
+                    size="sm"
+                  />
+                </span>
+              ) : null}
+              <select
+                aria-label="Trade with"
+                value={composerState.partnerId}
+                disabled={isSubmitting}
+                onChange={(event) =>
+                  dispatch({ type: 'selectPartner', partnerId: event.target.value })
+                }
+                className="h-11 w-full cursor-pointer sm:w-auto appearance-none truncate rounded-cut border border-input bg-card pl-10 pr-9 text-base font-semibold text-foreground transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-80"
+              >
+                {partners.map((team) => (
+                  <option key={team.memberId} value={team.memberId}>
+                    {team.teamName}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                aria-hidden="true"
+                className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+            </div>
           </div>
-        </div>
+        )}
         <div className="order-2 ml-auto flex shrink-0 items-center gap-2 sm:order-3">
-          {counterPartnerMemberId && onCancelCounter && !reviewing && (
+          {counterPartnerMemberId && onCancelCounter && (
             <button
               type="button"
               disabled={isSubmitting}
@@ -371,12 +240,22 @@ export function TradeComposer({
         {/* The trade panel: a sticky side column on wide screens, a bottom sheet on phones. */}
         <aside
           aria-label={reviewing ? 'Confirm trade' : 'Your trade'}
-          className={`fixed inset-x-0 bottom-0 z-30 flex flex-col overflow-hidden border-t-[2.5px] border-foreground bg-card lg:sticky lg:top-20 lg:z-auto lg:max-h-[calc(100dvh-11rem)] lg:border lg:border-border ${
-            reviewing ? 'max-h-[85dvh] overflow-y-auto' : 'max-h-[75dvh]'
+          style={
+            visualViewport.height !== null
+              ? ({
+                  '--vv-bottom': `${visualViewport.bottomInset}px`,
+                  '--vv-max-h': `${Math.round(visualViewport.height * (reviewing ? 0.85 : 0.75))}px`,
+                } as React.CSSProperties)
+              : undefined
+          }
+          className={`fixed inset-x-0 bottom-0 max-lg:bottom-[var(--vv-bottom,0px)] z-30 flex flex-col overflow-hidden border-t-[2.5px] border-foreground bg-card lg:sticky lg:top-20 lg:z-auto lg:max-h-[calc(100dvh-11rem)] lg:border lg:border-border ${
+            reviewing
+              ? 'max-h-[var(--vv-max-h,85dvh)] overflow-y-auto'
+              : 'max-h-[var(--vv-max-h,75dvh)]'
           }`}
         >
           {reviewing && partner ? (
-            <div className="min-h-0 overflow-y-auto pb-20 lg:pb-0">
+            <div className="min-h-0 flex-1 overflow-y-auto pb-20 lg:pb-0">
               <TradeReviewStep
                 viewerTeam={viewerTeam}
                 partnerTeam={partner}
@@ -398,7 +277,6 @@ export function TradeComposer({
                 onMessageChange={(message) => dispatch({ type: 'setMessage', message })}
                 onBack={returnToEdit}
                 onSubmit={() => void submitReview()}
-                onCancelCounter={counterPartnerMemberId ? onCancelCounter : undefined}
               />
             </div>
           ) : (
@@ -431,8 +309,4 @@ export function TradeComposer({
       </div>
     </div>
   );
-}
-
-function arePlayerIdsEqual(left: readonly string[], right: readonly string[]): boolean {
-  return left.length === right.length && left.every((playerId, index) => playerId === right[index]);
 }

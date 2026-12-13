@@ -7,6 +7,7 @@ import type {
 } from '@/server/aflTradeIntelligence/outcomes/draftHistoryReadService';
 
 import { EmptyState } from '@/components/ui/EmptyState';
+import { SearchField } from '@/components/ui/SearchField';
 import { buttonStyles, chipStyles, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
@@ -213,16 +214,18 @@ export function AflDraftHistoryExplorer({ response, query, filterNotice = null }
               className="grid gap-4 border border-border bg-background p-4 sm:grid-cols-2 lg:grid-cols-5"
               aria-label="Filter AFL draft history"
             >
-              <label className="text-sm font-medium text-foreground lg:col-span-2">
+              <label
+                htmlFor="afl-draft-history-search"
+                className="text-sm font-medium text-foreground lg:col-span-2"
+              >
                 Player, club, or pick
-                <input
+                <SearchField
+                  id="afl-draft-history-search"
                   name="q"
-                  type="search"
-                  enterKeyHint="search"
                   maxLength={160}
                   defaultValue={query.q}
+                  wrapperClassName="mt-2"
                   placeholder="Search Harry Kyle or pick 14"
-                  className="mt-2 min-h-11 w-full rounded-cut border border-input bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 />
               </label>
               <label className="text-sm font-medium text-foreground">
@@ -260,10 +263,10 @@ export function AflDraftHistoryExplorer({ response, query, filterNotice = null }
                   type="submit"
                   className={buttonStyles({ variant: 'primary', className: 'flex-1' })}
                 >
-                  Apply
+                  Apply filters
                 </button>
                 <Link href={`/draft/drafts/${query.year}`} className={buttonStyles()}>
-                  Clear
+                  Clear filters
                 </Link>
               </div>
             </form>

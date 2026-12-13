@@ -136,8 +136,14 @@ describe('WaiverFAABSystem claim submission', () => {
     expect(onSubmitClaim).not.toHaveBeenCalled();
   });
 
-  it('says FAAB is not used in a league with no budget and still allows claims', async () => {
+  it('shows waiver priority, hides the FAAB bid field, and submits rolling-priority claims without a bid', async () => {
     const user = userEvent.setup();
+    const onSubmitClaim = vi.fn(
+      async (_claim: Record<string, unknown>): Promise<WaiverClaimSubmitResult> => ({
+        ok: true,
+        claim: { id: 'claim-9', playerName: 'Darcy Cameron' },
+      })
+    );
 
     render(
       <WaiverFAABSystem
@@ -145,18 +151,76 @@ describe('WaiverFAABSystem claim submission', () => {
           availablePlayers: [player],
           selectedCategories: ['goals', 'tackles', 'inside50s'],
         }}
-        actions={{ onSubmitClaim: vi.fn() }}
+        budget={{ waiverSystem: 'PRIORITY', waiverPriority: 3 }}
+        actions={{ onSubmitClaim }}
       />
     );
 
-    expect(screen.getByText('Not used')).toBeInTheDocument();
+    expect(screen.getByText('Waiver priority')).toBeInTheDocument();
+    expect(screen.getByText('#3')).toBeInTheDocument();
+    expect(screen.getByText('Pending claims')).toBeInTheDocument();
     expect(screen.queryByText('Unavailable')).toBeNull();
 
     const table = screen.getByRole('table', { name: 'Available waiver players' });
     await user.click(within(table).getByRole('button', { name: 'Claim Darcy Cameron' }));
-    expect(
-      within(table).getByRole('button', { name: 'Submit claim for Darcy Cameron' })
-    ).toBeEnabled();
+    expect(within(table).queryByLabelText('FAAB bid')).toBeNull();
+    await user.click(within(table).getByRole('button', { name: 'Submit claim for Darcy Cameron' }));
+
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog).toHaveTextContent('Claim Darcy Cameron?');
+    expect(dialog).toHaveTextContent('Uses your #3 waiver priority.');
+    await user.click(within(dialog).getByRole('button', { name: 'Submit claim' }));
+
+    expect(onSubmitClaim).toHaveBeenCalledWith(
+      expect.objectContaining({ playerId: 'player-1', playerName: 'Darcy Cameron' })
+    );
+    expect(onSubmitClaim.mock.calls[0]?.[0]).not.toHaveProperty('bidAmount');
+    expect(await screen.findByRole('status')).toHaveTextContent('Claim stored: Darcy Cameron.');
+  });
+
+  it('shows bid amounts in My claims and renders all loaded activity items without truncating at 8', () => {
+    const activityItems = Array.from({ length: 12 }, (_, index) => ({
+      id: `activity-${index + 1}`,
+      leagueId: 'league-1',
+      type: 'waiver-successful' as const,
+      timestamp: new Date('2026-10-03T09:30:00.000Z'),
+      teamName: `Team ${index + 1}`,
+      playerName: `Player ${index + 1}`,
+    }));
+
+    render(
+      <WaiverFAABSystem
+        playerPool={{
+          availablePlayers: [player],
+          selectedCategories: ['goals', 'tackles', 'inside50s'],
+        }}
+        budget={{ currentBalance: 75, totalBudget: 100 }}
+        userClaims={[
+          {
+            id: 'claim-1',
+            playerId: 'player-1',
+            playerName: 'Darcy Cameron',
+            playerPosition: 'RUC',
+            playerTeam: 'COL',
+            action: 'add',
+            bidAmount: 14,
+            priority: 1,
+            status: 'pending',
+            submittedAt: new Date('2026-10-03T09:30:00.000Z'),
+            userId: 'user-1',
+            userName: 'You',
+          },
+        ]}
+        activityItems={activityItems}
+      />
+    );
+
+    const claimsSection = screen.getByRole('region', { name: 'My claims' });
+    expect(within(claimsSection).getByText(/\$14 bid/)).toBeInTheDocument();
+
+    const activitySection = screen.getByRole('region', { name: 'League activity' });
+    expect(within(activitySection).getAllByRole('listitem')).toHaveLength(12);
+    expect(within(activitySection).getByText('Team 12 claimed Player 12')).toBeInTheDocument();
   });
 
   it('shows the loading state, not Unavailable, while the first balance load is in flight', async () => {

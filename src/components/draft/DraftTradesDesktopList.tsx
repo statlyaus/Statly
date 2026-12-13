@@ -20,8 +20,6 @@ export function DraftTradesDesktopList({ explorer }: { explorer: DraftTradesExpl
   const {
     atTradeValueResponse,
     currentValueResponse,
-    activeTradeId,
-    setActiveTradeId,
     expandedTradeId,
     atTradeValueByTradeId,
     currentValueByTradeId,
@@ -73,7 +71,6 @@ export function DraftTradesDesktopList({ explorer }: { explorer: DraftTradesExpl
         <div className="space-y-3">
           {filteredTrades.map((trade) => {
             const isExpanded = expandedTradeId === trade.tradeId;
-            const isActive = activeTradeId === trade.tradeId;
             const atTradeValue = atTradeValueByTradeId.get(trade.tradeId);
             const currentValue = currentValueByTradeId.get(trade.tradeId);
             const receives =
@@ -89,13 +86,12 @@ export function DraftTradesDesktopList({ explorer }: { explorer: DraftTradesExpl
                 id={`desktop-trade-row-${trade.tradeId}`}
                 className={`border bg-card p-4 transition duration-200 ${
                   isExpanded
-                    ? 'border-primary/60 ring-2 ring-primary/20'
-                    : isActive
-                      ? 'border-border bg-muted/70'
-                      : 'border-border hover:border-primary/30 hover:bg-muted/60'
+                    ? 'border-foreground border-l-[6px] border-l-warning'
+                    : // No hover here: only Open detail opens a trade, so the card must not light
+                      // up as if it all did (Apple, Lockups: one unit).
+                      'border-border'
                 }`}
                 onMouseEnter={() => {
-                  setActiveTradeId(trade.tradeId);
                   prefetchTradeDetail(trade.tradeId);
                 }}
               >
@@ -129,6 +125,8 @@ export function DraftTradesDesktopList({ explorer }: { explorer: DraftTradesExpl
                         variant: isExpanded ? 'primary' : 'outline',
                         size: 'sm',
                       })}
+                      aria-pressed={isExpanded}
+                      aria-controls={isExpanded ? `trade-panel-${trade.tradeId}` : undefined}
                       aria-label={`${isExpanded ? 'Close details for' : 'Open details for'} ${trade.title}`}
                       onClick={() =>
                         isExpanded ? toggleExpanded(trade.tradeId) : openTrade(trade.tradeId)
@@ -174,23 +172,27 @@ export function DraftTradesDesktopList({ explorer }: { explorer: DraftTradesExpl
                   })}
                 </div>
 
-                <div className="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start">
-                  <div className="border border-border bg-muted/70 p-3">
+                <div className="mt-4 grid gap-4 border-t border-border pt-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start">
+                  <div>
                     <p className="text-xs font-semibold text-muted-foreground">Receive snapshot</p>
                     <div className="mt-2 space-y-1.5">
                       {renderReceiveSummary(receives, `desktop-receives-${trade.tradeId}`)}
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-2 text-center">
-                    <div className="border border-border bg-background px-3 py-2">
-                      <p className="text-xs text-muted-foreground">Parties</p>
-                      <p className="text-lg font-semibold text-foreground">{trade.partyCount}</p>
+                  <dl className="grid grid-cols-2 gap-4 border-t border-border pt-3 md:border-l md:border-t-0 md:pl-4 md:pt-0">
+                    <div>
+                      <dt className="text-xs text-muted-foreground">Parties</dt>
+                      <dd className="text-lg font-semibold tabular-nums text-foreground">
+                        {trade.partyCount}
+                      </dd>
                     </div>
-                    <div className="border border-border bg-background px-3 py-2">
-                      <p className="text-xs text-muted-foreground">Assets</p>
-                      <p className="text-lg font-semibold text-foreground">{trade.assetCount}</p>
+                    <div>
+                      <dt className="text-xs text-muted-foreground">Assets</dt>
+                      <dd className="text-lg font-semibold tabular-nums text-foreground">
+                        {trade.assetCount}
+                      </dd>
                     </div>
-                  </div>
+                  </dl>
                 </div>
               </article>
             );

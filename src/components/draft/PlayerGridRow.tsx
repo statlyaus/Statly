@@ -1,13 +1,12 @@
 'use client';
 
 import React from 'react';
-import Image from 'next/image';
 import { CheckCircle2, ListPlus, Star, X } from 'lucide-react';
 
+import { ClubSquare } from '@/components/ui/ClubSquare';
 import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
 import { getStatlyZPresentation } from '@/lib/statlyZPresentation';
 import { cn } from '@/lib/utils';
-import { getTeamAbbreviation, getTeamLogo } from '@/lib/teamLogos';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { DraftPlayer } from '@/types/draft';
 
@@ -49,16 +48,12 @@ export interface PickControls {
 
 interface PlayerIdentityCellProps {
   player: DraftPlayer;
-  teamLogo: string;
-  teamAbbreviation: string;
   isQueued: boolean;
   isWatched: boolean;
 }
 
 function PlayerIdentityCell({
   player,
-  teamLogo,
-  teamAbbreviation,
   isQueued,
   isWatched,
 }: PlayerIdentityCellProps): React.JSX.Element {
@@ -73,28 +68,15 @@ function PlayerIdentityCell({
       )}
     >
       <div className="flex min-w-0 items-center gap-3">
-        <span className="hidden h-11 w-11 flex-shrink-0 items-center justify-center border border-border bg-muted p-1.5 sm:flex">
-          <Image
-            src={teamLogo}
-            alt=""
-            aria-hidden="true"
-            width={32}
-            height={32}
-            unoptimized={teamLogo.endsWith('.svg')}
-            className="h-8 max-w-8 object-contain"
-            style={{ width: 'auto' }}
-          />
-        </span>
         <div className="min-w-0">
-          <div className="truncate text-base font-semibold text-foreground">{player.name}</div>
+          <div className="break-words text-base font-semibold leading-snug text-foreground">
+            {player.name}
+          </div>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             <span className="border border-border bg-field px-2 py-0.5 font-semibold text-foreground">
               {player.position}
             </span>
-            <span className="border border-border bg-field px-2 py-0.5 font-medium text-foreground">
-              {teamAbbreviation}
-            </span>
-            <span>{player.club}</span>
+            <ClubSquare club={player.club} />
             {player.adp && <span className="bg-muted px-2 py-0.5">ADP {player.adp}</span>}
             {isQueued && (
               <span className="border border-primary/30 bg-primary/15 px-2 py-0.5 font-medium text-primary">
@@ -235,6 +217,7 @@ function PlayerRowActions({
               pickControls.onCancel();
             }}
             className={ROW_ACTION_OUTLINE_CLASS}
+            data-row-slot="watch"
             aria-label={`Cancel pick: ${player.name}`}
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -249,14 +232,16 @@ function PlayerRowActions({
             }}
             disabled={watchlistDisabled}
             className={ROW_ACTION_OUTLINE_CLASS}
-            aria-label={`${isWatched ? 'Remove' : 'Add'} ${player.name} ${isWatched ? 'from' : 'to'} watchlist`}
+            data-row-slot="watch"
+            aria-pressed={isWatched}
+            aria-label={`Watch ${player.name}`}
           >
             <Star
               className="h-4 w-4"
               aria-hidden="true"
               fill={isWatched ? 'currentColor' : 'none'}
             />
-            <span className="sr-only sm:not-sr-only">{isWatched ? 'Watched' : 'Watch'}</span>
+            <span className="sr-only sm:not-sr-only">Watch</span>
           </button>
         )}
         <button
@@ -267,10 +252,12 @@ function PlayerRowActions({
           }}
           disabled={queueDisabled}
           className={ROW_ACTION_OUTLINE_CLASS}
-          aria-label={isQueued ? `${player.name} already in queue` : `Add ${player.name} to queue`}
+          data-row-slot="queue"
+          aria-pressed={isQueued}
+          aria-label={`Queue ${player.name}`}
         >
           <ListPlus className="h-4 w-4" aria-hidden="true" />
-          <span className="sr-only sm:not-sr-only">{isQueued ? 'Queued' : 'Queue'}</span>
+          <span className="sr-only sm:not-sr-only">Queue</span>
         </button>
         <button
           type="button"
@@ -284,6 +271,7 @@ function PlayerRowActions({
           }}
           disabled={selectDisabled}
           className={getSelectActionClass(isArmed)}
+          data-row-slot="select"
           aria-label={isArmed ? `Confirm pick: ${player.name}` : `Select ${player.name}`}
         >
           <CheckCircle2 className="hidden h-4 w-4 sm:block" aria-hidden="true" />
@@ -291,7 +279,7 @@ function PlayerRowActions({
             {isLoading || pendingSelectionId === player.id
               ? 'Selecting'
               : isArmed
-                ? 'Confirm'
+                ? 'Confirm pick'
                 : 'Select'}
           </span>
         </button>
@@ -343,37 +331,34 @@ export function PlayerTableRow({
   onToggleWatchlist,
   registerRow,
 }: PlayerTableRowProps): React.JSX.Element {
-  const teamLogo = getTeamLogo(player.club);
-  const teamAbbreviation = getTeamAbbreviation(player.club);
   const rowClassName = cn(
     tableStyles.linkRow,
-    'group cursor-pointer bg-card [content-visibility:auto] hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-    isFocused && 'bg-muted ring-2 ring-inset ring-ring',
+    'group cursor-pointer bg-card [content-visibility:auto] hover:bg-muted',
+    isFocused && 'bg-muted',
     isSelected && 'bg-primary/15'
   );
 
+  // The row is not a control of its own (Apple, Lockups: one unit): its Watch, Queue and Select
+  // buttons are the keyboard and screen reader targets. A click anywhere else on the row is a mouse
+  // shortcut for Select, and the arrow keys move between rows from whichever button has focus.
   return (
     <tr
       key={player.id}
       ref={(element) => registerRow(index, element)}
       className={rowClassName}
-      tabIndex={0}
       onKeyDown={(event) => onKeyDown(event, index)}
       onFocus={() => onFocusChange(index)}
-      onBlur={() => onFocusChange(null)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          onFocusChange(null);
+        }
+      }}
       onClick={() => pickControls.onArm(player)}
-      aria-label={`${player.name}, ${player.position}, ${player.club}. Press Enter to choose, then confirm the pick.`}
       aria-rowindex={index + (visibleCategories.length > 0 ? 3 : 2)}
       data-selected={isSelected ? 'true' : undefined}
       data-player-row="true"
     >
-      <PlayerIdentityCell
-        player={player}
-        teamLogo={teamLogo}
-        teamAbbreviation={teamAbbreviation}
-        isQueued={isQueued}
-        isWatched={isWatched}
-      />
+      <PlayerIdentityCell player={player} isQueued={isQueued} isWatched={isWatched} />
       <PlayerStatlyZCell player={player} />
       <PlayerStatCells player={player} visibleCategories={visibleCategories} />
       <PlayerRowActions

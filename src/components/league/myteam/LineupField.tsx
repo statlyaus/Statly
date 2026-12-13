@@ -1,6 +1,8 @@
 'use client';
 
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { DisclosureChevron } from '@/components/ui/Disclosure';
+import { focusOutline } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 
 import type { LineupAssignment, LineupFieldSpot } from '../matchups/lineupBuilderTypes';
 import { FieldOval } from './FieldArt';
@@ -72,14 +74,13 @@ export function LineupField(props: LineupFieldProps): React.JSX.Element {
           aria-expanded={!collapsed}
           aria-controls="my-team-field-oval"
           onClick={props.onToggleCollapsed}
-          className="inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar lg:hidden"
-        >
-          {collapsed ? 'Expand field' : 'Collapse field'}
-          {collapsed ? (
-            <ChevronDown aria-hidden="true" className="size-4" />
-          ) : (
-            <ChevronUp aria-hidden="true" className="size-4" />
+          className={cn(
+            'inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-semibold text-foreground hover:bg-muted lg:hidden',
+            focusOutline
           )}
+        >
+          <DisclosureChevron open={!collapsed} />
+          {collapsed ? 'Expand field' : 'Collapse field'}
         </button>
         <p className="hidden text-xs text-muted-foreground lg:block">Attacking end at the top</p>
       </header>
@@ -183,7 +184,7 @@ export function LineupField(props: LineupFieldProps): React.JSX.Element {
         />
         <p className="px-3 py-2 text-xs text-muted-foreground">
           {editable
-            ? 'Tap a player, then a highlighted spot here or in the table.'
+            ? 'Select a player, then a highlighted spot here or in the table.'
             : 'This lineup is locked for the round.'}
         </p>
       </div>

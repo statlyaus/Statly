@@ -144,6 +144,62 @@ async function mergeRosterOwnership(
   }
 }
 
+async function mergeSeasonStats(
+  tx: Prisma.TransactionClient,
+  aliasId: string,
+  canonicalPlayerId: string
+) {
+  const rows = await tx.playerSeasonStat.findMany({
+    where: { playerId: aliasId },
+    select: { id: true, season: true },
+  });
+  for (const row of rows) {
+    const existing = await tx.playerSeasonStat.findUnique({
+      where: { playerId_season: { playerId: canonicalPlayerId, season: row.season } },
+      select: { id: true },
+    });
+    if (existing) {
+      await tx.playerSeasonStat.delete({ where: { id: row.id } });
+    } else {
+      await tx.playerSeasonStat.update({
+        where: { id: row.id },
+        data: { playerId: canonicalPlayerId },
+      });
+    }
+  }
+}
+
+async function mergeMatchupPlayerScores(
+  tx: Prisma.TransactionClient,
+  aliasId: string,
+  canonicalPlayerId: string
+) {
+  const rows = await tx.leagueMatchupPlayerScore.findMany({
+    where: { playerId: aliasId },
+    select: { id: true, matchupId: true, memberId: true },
+  });
+  for (const row of rows) {
+    const existing = await tx.leagueMatchupPlayerScore.findUnique({
+      where: {
+        matchupId_memberId_playerId: {
+          matchupId: row.matchupId,
+          memberId: row.memberId,
+          playerId: canonicalPlayerId,
+        },
+      },
+      select: { id: true },
+    });
+    if (existing) {
+      await tx.leagueMatchupPlayerScore.delete({ where: { id: row.id } });
+    } else {
+      await tx.leagueMatchupPlayerScore.update({
+        where: { id: row.id },
+        data: { playerId: canonicalPlayerId },
+      });
+    }
+  }
+}
+
 async function assertNoRelationalReferences(tx: Prisma.TransactionClient, aliasId: string) {
   const counts = await Promise.all([
     tx.pick.count({ where: { playerId: aliasId } }),
@@ -156,6 +212,12 @@ async function assertNoRelationalReferences(tx: Prisma.TransactionClient, aliasI
       where: { OR: [{ outgoingPlayerId: aliasId }, { replacementPlayerId: aliasId }] },
     }),
     tx.leagueTradePlayer.count({ where: { playerId: aliasId } }),
+    tx.playerSeasonStat.count({ where: { playerId: aliasId } }),
+    tx.injuryListEntry.count({ where: { playerId: aliasId } }),
+    tx.leagueMatchupPlayerScore.count({ where: { playerId: aliasId } }),
+    tx.leagueBite.count({
+      where: { OR: [{ takenPlayerId: aliasId }, { returnedPlayerId: aliasId }] },
+    }),
   ]);
   if (counts.some((count) => count > 0)) {
     throw new Error(`Relational references remain for player alias ${aliasId}`);
@@ -183,6 +245,20 @@ async function applyMapping(
   await tx.playerExternalIdentity.updateMany({
     where: { playerId: aliasId },
     data: { playerId: canonicalPlayerId },
+  });
+  await mergeSeasonStats(tx, aliasId, canonicalPlayerId);
+  await tx.injuryListEntry.updateMany({
+    where: { playerId: aliasId },
+    data: { playerId: canonicalPlayerId },
+  });
+  await mergeMatchupPlayerScores(tx, aliasId, canonicalPlayerId);
+  await tx.leagueBite.updateMany({
+    where: { takenPlayerId: aliasId },
+    data: { takenPlayerId: canonicalPlayerId },
+  });
+  await tx.leagueBite.updateMany({
+    where: { returnedPlayerId: aliasId },
+    data: { returnedPlayerId: canonicalPlayerId },
   });
 }
 

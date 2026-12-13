@@ -10,7 +10,7 @@ describe('/help', () => {
     render(<HelpPage />);
 
     for (const key of REAL_DATA_NINE_CATEGORY_PRESET) {
-      expect(screen.getByText(FANTASY_CATEGORIES[key].label)).toBeInTheDocument();
+      expect(screen.getAllByText(FANTASY_CATEGORIES[key].label).length).toBeGreaterThan(0);
     }
   });
 

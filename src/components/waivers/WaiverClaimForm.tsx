@@ -2,12 +2,13 @@
 
 import React from 'react';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import type { PlayerOption } from './waiverHelpers';
 
 export interface WaiverClaimFormProps {
   player: PlayerOption;
+  isFaab?: boolean;
   bidAmount: number;
   dropPlayerId: string;
   minimumBid: number;
@@ -32,6 +33,7 @@ function bidError(draft: string, minimumBid: number): string | null {
 /** The selected row's bid, drop player, Submit and Cancel controls. */
 export function WaiverClaimForm({
   player,
+  isFaab = true,
   bidAmount,
   dropPlayerId,
   minimumBid,
@@ -46,33 +48,38 @@ export function WaiverClaimForm({
 }: WaiverClaimFormProps): React.JSX.Element {
   // The box keeps what was typed, so it can be cleared to type a new bid; only a valid bid goes up.
   const [draft, setDraft] = React.useState(String(bidAmount));
-  const error = bidError(draft, minimumBid);
+  const error = isFaab ? bidError(draft, minimumBid) : null;
   const bidId = `waiver-bid-${player.id}`;
   const describedBy = error ? `${bidId}-error` : bidBlockedReason ? `${bidId}-blocked` : undefined;
 
   return (
     <div className="space-y-3">
-      <div className="grid gap-2 sm:grid-cols-2">
-        <div>
-          <label htmlFor={bidId} className="text-xs font-medium text-muted-foreground">
-            FAAB bid
-          </label>
-          <input
-            id={bidId}
-            type="number"
-            inputMode="numeric"
-            min={minimumBid}
-            value={draft}
-            onChange={(event) => {
-              setDraft(event.target.value);
-              if (!bidError(event.target.value, minimumBid))
-                onBidChange(Number(event.target.value));
-            }}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={describedBy}
-            className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
-          />
-        </div>
+      <div className={cn('grid gap-2', isFaab && 'sm:grid-cols-2')}>
+        {isFaab ? (
+          <div>
+            <label htmlFor={bidId} className="text-xs font-medium text-muted-foreground">
+              <abbr title="Free Agent Acquisition Budget" className="no-underline">
+                FAAB
+              </abbr>{' '}
+              bid
+            </label>
+            <input
+              id={bidId}
+              type="number"
+              inputMode="numeric"
+              min={minimumBid}
+              value={draft}
+              onChange={(event) => {
+                setDraft(event.target.value);
+                if (!bidError(event.target.value, minimumBid))
+                  onBidChange(Number(event.target.value));
+              }}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={describedBy}
+              className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+            />
+          </div>
+        ) : null}
         <div>
           <label
             htmlFor={`waiver-drop-${player.id}`}
@@ -84,7 +91,7 @@ export function WaiverClaimForm({
             id={`waiver-drop-${player.id}`}
             value={dropPlayerId}
             onChange={(event) => onDropChange(event.target.value)}
-            className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+            className={cn(fieldStyles(), 'mt-1')}
           >
             <option value="">None</option>
             {rosterDropOptions.map((option) => (
@@ -103,7 +110,7 @@ export function WaiverClaimForm({
           aria-label={`Submit claim for ${player.name}`}
           className={cn(buttonStyles({ variant: 'primary', size: 'sm' }), 'min-h-11 px-3 text-xs')}
         >
-          {submitting ? 'Submitting...' : 'Submit'}
+          {submitting ? 'Submitting claim…' : 'Submit claim'}
         </button>
         <button
           type="button"

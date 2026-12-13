@@ -1,5 +1,6 @@
 'use client';
 
+import { useId } from 'react';
 import type { Player } from '@/types/players';
 import type { MatchLog } from '@/types/matchLogs';
 import { alertStyles, badgeStyles } from '@/components/ui/controlStyles';
@@ -23,6 +24,7 @@ export function PlayerDecisionDashboard({
   player: Player;
   matchLogs: MatchLog[];
 }): React.JSX.Element {
+  const titleId = useId();
   const statlyValues = matchLogs
     .map(readMatchStatlyValue)
     .filter((value): value is number => value !== null);
@@ -53,10 +55,12 @@ export function PlayerDecisionDashboard({
   ];
 
   return (
-    <section className="border border-border bg-card p-4">
+    <section className="border border-border bg-card p-4" aria-labelledby={titleId}>
       <div className="flex flex-col items-start gap-3 sm:flex-row sm:justify-between sm:gap-6">
         <div>
-          <h2 className="text-lg font-semibold text-foreground">Decision Hub</h2>
+          <h2 id={titleId} className="text-lg font-semibold text-foreground">
+            Decision hub
+          </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Category averages are per game, over the player&apos;s match logs.
           </p>
@@ -68,9 +72,11 @@ export function PlayerDecisionDashboard({
         </span>
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[220px_minmax(0,1fr)_220px]">
-        <div className="rounded-md border border-border bg-background p-3">
-          <h3 className="text-sm font-semibold text-foreground">Form Snapshot</h3>
+      <div className="mt-4 grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)_220px]">
+        <div role="group" aria-labelledby={`${titleId}-form`}>
+          <h3 id={`${titleId}-form`} className="text-sm font-semibold text-foreground">
+            Form snapshot
+          </h3>
           <div className="mt-3 grid grid-cols-2 gap-3">
             <Metric
               label="Latest value"
@@ -105,34 +111,38 @@ export function PlayerDecisionDashboard({
           </div>
         </div>
 
-        <div className="rounded-md border border-border bg-background p-3">
-          <h3 className="text-sm font-semibold text-foreground">Category Profile</h3>
-          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <div role="group" aria-labelledby={`${titleId}-profile`}>
+          <h3 id={`${titleId}-profile`} className="text-sm font-semibold text-foreground">
+            Category profile
+          </h3>
+          {/* Label and value pairs read as a list (Apple, Lists and tables), down each column. */}
+          <ul className="mt-3 gap-x-6 sm:columns-2">
             {categoryRows.map((category) => (
-              <div
+              <li
                 key={category.key}
-                className={`rounded-md border p-3 ${
-                  topCategories.includes(category.key)
-                    ? 'border-primary/40 bg-primary/10'
-                    : 'border-border bg-card'
-                }`}
+                className="flex break-inside-avoid items-center justify-between gap-4 border-b border-border py-2"
               >
-                <div className="text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                <span className="text-sm text-muted-foreground">
                   {category.label}
-                </div>
-                <div className="mt-2 text-xl font-semibold text-foreground">
+                  {topCategories.includes(category.key) ? (
+                    <span className="ml-2 text-xs font-semibold text-foreground">Top</span>
+                  ) : null}
+                </span>
+                <span className="text-sm font-semibold tabular-nums text-foreground">
                   {formatNumber(
                     category.value,
                     category.value !== null && category.value < 10 ? 1 : 0
                   )}
-                </div>
-              </div>
+                </span>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
 
-        <div className="rounded-md border border-border bg-background p-3">
-          <h3 className="text-sm font-semibold text-foreground">Role And Risk</h3>
+        <div role="group" aria-labelledby={`${titleId}-risk`}>
+          <h3 id={`${titleId}-risk`} className="text-sm font-semibold text-foreground">
+            Role and risk
+          </h3>
           <div className="mt-3 space-y-2">
             {roleSignals.map((signal) => (
               <div
@@ -165,7 +175,7 @@ export function Metric({
   detail: string;
 }): React.JSX.Element {
   return (
-    <div className="rounded-md border border-border bg-card p-3">
+    <div>
       <div className="text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
         {label}
       </div>

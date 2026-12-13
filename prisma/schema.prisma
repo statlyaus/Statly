@@ -528,7 +528,8 @@ model PreDraftQueue {
   @@unique([draftId, memberId, playerId])
   @@index([draftId, memberId, rank])
   @@index([draftId, playerId])
-  @@index([rank])
+  @@index([memberId])
+  @@index([playerId])
 }
 
 model LobbyActivity {
@@ -819,9 +820,10 @@ model LeagueRosterPlayer {
   player Player       @relation(fields: [playerId], references: [id], onDelete: Cascade)
 
   @@unique([leagueId, playerId])
-  @@unique([leagueId, memberId, playerId])
   @@index([leagueId, memberId])
   @@index([leagueId, acquiredBy])
+  @@index([playerId])
+  @@index([memberId])
 }
 
 model LeagueMatchup {
@@ -863,6 +865,7 @@ model LeagueMatchup {
   @@index([homeMemberId])
   @@index([awayMemberId])
   @@index([byeMemberId])
+  @@index([winnerMemberId])
 }
 
 model LeagueLineup {
@@ -1134,6 +1137,7 @@ model SocialMessage {
   @@index([leagueId, seasonId, createdAt, id])
   @@index([conversationId, createdAt, id])
   @@index([replyToMessageId])
+  @@index([authorMemberId])
   @@index([authorUserId, createdAt])
   @@index([relatedEntityType, relatedEntityId])
 }
@@ -1187,6 +1191,7 @@ model SocialPost {
 
   @@index([leagueId, seasonId, isPinned, latestActivityAt])
   @@index([categoryId, latestActivityAt])
+  @@index([authorMemberId])
   @@index([authorUserId, createdAt])
 }
 
@@ -1211,6 +1216,7 @@ model SocialReply {
 
   @@index([postId, createdAt, id])
   @@index([leagueId, seasonId, createdAt])
+  @@index([authorMemberId])
   @@index([authorUserId, createdAt])
 }
 
@@ -1485,6 +1491,7 @@ model LeagueNotification {
   @@unique([recipientMemberId, replyId])
   @@unique([recipientMemberId, messageId])
   @@index([recipientMemberId, seasonId, readAt, createdAt])
+  @@index([leagueId, seasonId])
   @@index([postId])
   @@index([replyId])
   @@index([messageId])
@@ -1701,6 +1708,7 @@ model LeagueTradeOutboxEvent {
   @@index([status, lockedBy])
   @@index([leagueId, seasonId, createdAt])
   @@index([threadId, sequence])
+  @@index([offerId])
   @@index([lockedAt, createdAt])
 }
 

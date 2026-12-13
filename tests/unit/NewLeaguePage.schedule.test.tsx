@@ -83,9 +83,7 @@ describe('NewLeaguePage draft schedule', () => {
       target: { value: 'Accessible AFL League' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Add draft schedule' }));
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Schedule the draft for tomorrow at 7:00 pm' })
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Tomorrow, 7:00 pm: schedule the draft' }));
 
     const startTime = screen.getByLabelText('Start time');
     fireEvent.change(startTime, { target: { value: '' } });
@@ -109,9 +107,7 @@ describe('NewLeaguePage draft schedule', () => {
       target: { value: 'Accessible AFL League' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Add draft schedule' }));
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Schedule the draft for tomorrow at 7:00 pm' })
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Tomorrow, 7:00 pm: schedule the draft' }));
     const sidebarDraftValue = screen
       .getByText('Draft', { selector: 'p' })
       .parentElement?.querySelector('p.mt-1');
@@ -160,9 +156,7 @@ describe('NewLeaguePage draft schedule', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create league' }));
 
-    expect(
-      await screen.findByText('Failed to create league. Please try again.')
-    ).toBeInTheDocument();
+    expect(await screen.findByText('League not created. Try again.')).toBeInTheDocument();
   });
 
   it('offers no Bloodsucker format while it is held back (flag off)', () => {

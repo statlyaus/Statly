@@ -11,7 +11,7 @@ import {
   draftHubSlatePillSmClass,
 } from '@/components/draft/draftHubChrome';
 import type { DraftClubListItem } from '@/lib/draftTrades/contracts';
-import { buttonStyles, tableStyles, textLinkStyles } from '@/components/ui/controlStyles';
+import { chipStyles, focusInset, tableStyles, textLinkStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 type ViewMode = 'cards' | 'table';
@@ -41,7 +41,7 @@ function sortClubs(list: DraftClubListItem[], sort: TableSort): DraftClubListIte
 
 function sortSummaryLine(sort: TableSort): string {
   if (sort.key === 'club') {
-    return 'Sorted A–Z by club name.';
+    return sort.dir === 'asc' ? 'Sorted A–Z by club name.' : 'Sorted Z–A by club name.';
   }
   if (sort.key === 'trades') {
     return sort.dir === 'desc'
@@ -65,8 +65,8 @@ function clubLinkLabel(club: DraftClubListItem): string {
   return `${club.clubName}, ${club.tradeCount} trades, ${years}. View trade history.`;
 }
 
-const sortThBtnClass =
-  'inline-flex min-h-10 w-full items-center justify-end gap-1 rounded-cut px-4 py-2 text-xs font-semibold text-muted-foreground transition hover:bg-muted/80 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:min-h-0';
+// The sort buttons fill their header cells in the table's scroll frame, so the ring sits inside.
+const sortThBtnClass = `inline-flex min-h-10 w-full items-center justify-end gap-1 rounded-cut px-4 py-2 text-xs font-semibold text-muted-foreground transition hover:bg-muted/80 hover:text-foreground sm:min-h-0 ${focusInset}`;
 
 export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
   const [view, setView] = useState<ViewMode>('table');
@@ -75,6 +75,14 @@ export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
   const tablePanelId = useId();
 
   const sortedClubs = useMemo(() => sortClubs(clubs, tableSort), [clubs, tableSort]);
+
+  function toggleClubSort() {
+    setTableSort((s) =>
+      s.key === 'club'
+        ? { key: 'club', dir: s.dir === 'asc' ? 'desc' : 'asc' }
+        : { key: 'club', dir: 'asc' }
+    );
+  }
 
   function toggleTradesSort() {
     setTableSort((s) =>
@@ -105,36 +113,34 @@ export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
               Club trade directory
             </h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground md:text-base">
-              Browse every AFL club and open its full draft trade history—same data model as the
-              season explorer.
+              Browse every AFL club and open its full draft trade history, using the same data model
+              as the season explorer.
             </p>
             <p className="mt-2 text-xs text-muted-foreground">{sortSummaryLine(tableSort)}</p>
           </div>
           <div
-            className="flex shrink-0 flex-wrap gap-2 sm:justify-end"
+            className="grid shrink-0 grid-cols-2 gap-2"
             role="group"
             aria-label="Choose directory layout"
           >
             <button
               type="button"
-              className={buttonStyles({
-                variant: view === 'cards' ? 'primary' : 'outline',
-                size: 'sm',
+              className={chipStyles({
+                picked: view === 'cards',
+                className: 'justify-center',
               })}
               aria-pressed={view === 'cards'}
-              aria-controls={cardsPanelId}
               onClick={() => setView('cards')}
             >
               Cards
             </button>
             <button
               type="button"
-              className={buttonStyles({
-                variant: view === 'table' ? 'primary' : 'outline',
-                size: 'sm',
+              className={chipStyles({
+                picked: view === 'table',
+                className: 'justify-center',
               })}
               aria-pressed={view === 'table'}
-              aria-controls={tablePanelId}
               onClick={() => setView('table')}
             >
               Table
@@ -146,18 +152,20 @@ export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
       {view === 'cards' ? (
         <div id={cardsPanelId} className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {sortedClubs.map((club) => (
+            // The whole card is one link: the name's link stretches over it, so the pills and the
+            // tiles open the club too, and the card draws the ring.
             <article
               key={club.clubSlug}
-              className="border border-border bg-card p-4 transition hover:border-border hover:bg-muted"
+              className="relative border border-border bg-card p-4 transition hover:bg-muted has-[a:focus-visible]:outline-[3px] has-[a:focus-visible]:outline-dashed has-[a:focus-visible]:outline-ring has-[a:focus-visible]:outline-offset-[-3px]"
             >
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <Link
                   href={`/draft/clubs/${club.clubSlug}`}
-                  className="group flex min-w-0 items-center gap-2 text-base font-semibold text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                  className="group flex min-w-0 items-center gap-2 text-base font-semibold text-foreground after:absolute after:inset-0 focus-visible:outline-none"
                   aria-label={clubLinkLabel(club)}
                 >
                   <DraftTeamLogo team={club.clubName} size={20} withCircle />
-                  <span className="truncate group-hover:text-primary">{club.clubName}</span>
+                  <span className="break-words group-hover:text-primary">{club.clubName}</span>
                 </Link>
                 <div className="flex flex-wrap gap-2 sm:justify-end">
                   <span className={`${draftHubSkyPillClass} tabular-nums`}>
@@ -204,7 +212,7 @@ export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
           <table className={cn(tableStyles.table, 'table-fixed')}>
             <caption className="sr-only">
               AFL clubs with draft trade counts and year coverage. {sortSummaryLine(tableSort)} Use
-              Trades and Assets column headers to change sort.
+              the column headers to change sort.
             </caption>
             <colgroup>
               <col className="min-w-48" />
@@ -214,8 +222,35 @@ export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
             </colgroup>
             <thead>
               <tr className={tableStyles.headRow}>
-                <th scope="col" className={tableStyles.th}>
-                  Club
+                {/* Club stays pinned on sideways scroll so each row keeps its name on a phone. */}
+                <th
+                  scope="col"
+                  className={cn(tableStyles.th, 'sticky left-0 z-20 bg-muted p-0')}
+                  aria-sort={
+                    tableSort.key === 'club'
+                      ? tableSort.dir === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : undefined
+                  }
+                >
+                  <button
+                    type="button"
+                    className={cn(sortThBtnClass, 'justify-start')}
+                    onClick={toggleClubSort}
+                    aria-label={
+                      tableSort.key === 'club'
+                        ? `Club column, sorted ${tableSort.dir === 'asc' ? 'A to Z' : 'Z to A'}. Select to reverse.`
+                        : 'Sort by club name, A to Z'
+                    }
+                  >
+                    Club
+                    {tableSort.key === 'club' ? (
+                      <span className="text-muted-foreground" aria-hidden="true">
+                        {tableSort.dir === 'asc' ? '↑' : '↓'}
+                      </span>
+                    ) : null}
+                  </button>
                 </th>
                 <th
                   scope="col"
@@ -234,13 +269,13 @@ export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
                     onClick={toggleTradesSort}
                     aria-label={
                       tableSort.key === 'trades'
-                        ? `Trades column, sorted ${tableSort.dir === 'desc' ? 'high to low' : 'low to high'}. Click to reverse.`
+                        ? `Trades column, sorted ${tableSort.dir === 'desc' ? 'high to low' : 'low to high'}. Select to reverse.`
                         : 'Sort by trades, highest first'
                     }
                   >
                     Trades
                     {tableSort.key === 'trades' ? (
-                      <span className="text-foreground/80" aria-hidden="true">
+                      <span className="text-foreground" aria-hidden="true">
                         {tableSort.dir === 'desc' ? '↓' : '↑'}
                       </span>
                     ) : null}
@@ -263,13 +298,13 @@ export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
                     onClick={toggleAssetsSort}
                     aria-label={
                       tableSort.key === 'assets'
-                        ? `Assets column, sorted ${tableSort.dir === 'desc' ? 'high to low' : 'low to high'}. Click to reverse.`
+                        ? `Assets column, sorted ${tableSort.dir === 'desc' ? 'high to low' : 'low to high'}. Select to reverse.`
                         : 'Sort by assets, highest first'
                     }
                   >
                     Assets
                     {tableSort.key === 'assets' ? (
-                      <span className="text-foreground/80" aria-hidden="true">
+                      <span className="text-foreground" aria-hidden="true">
                         {tableSort.dir === 'desc' ? '↓' : '↑'}
                       </span>
                     ) : null}
@@ -282,8 +317,13 @@ export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
             </thead>
             <tbody>
               {sortedClubs.map((club) => (
-                <tr key={club.clubSlug} className={tableStyles.linkRow}>
-                  <td className={cn(tableStyles.td, 'min-w-0')}>
+                <tr key={club.clubSlug} className={cn(tableStyles.linkRow, 'group')}>
+                  <td
+                    className={cn(
+                      tableStyles.td,
+                      'sticky left-0 z-[1] min-w-0 bg-card shadow-[1px_0_0_0_var(--border)] transition-colors group-hover:bg-[color-mix(in_srgb,var(--muted)_50%,var(--card))]'
+                    )}
+                  >
                     <div className="flex items-center gap-2">
                       <DraftTeamLogo team={club.clubName} size={16} withCircle />
                       <Link

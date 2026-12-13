@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import { TradeTree } from '@/components/aflTradeStory/TradeTree';
 import { formatPav } from '@/components/aflTradeStory/tradePageModel';
-import { tradeTree } from '@/components/aflTradeStory/tradeTreeModel';
+import { tradeTree, type TreeLane } from '@/components/aflTradeStory/tradeTreeModel';
+import { laneNote } from '@/components/aflTradeStory/TradeTreePhone';
 import { aflTradeStorySamples } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
 
 /**
@@ -74,5 +75,36 @@ describe('trade tree on a phone', () => {
     expect(
       screen.getByRole('list', { name: 'Every pick and player, and what it became' })
     ).toBeInTheDocument();
+  });
+});
+
+describe('the note under a phone lane', () => {
+  /** An away player whose name and club are too long for one line over the lane. */
+  const away = (name: string, clubName: string, onward: string[] | null) =>
+    ({
+      label: '2021 pick 1',
+      via: null,
+      onward: onward ? { beforeColumn: 0, clubNames: onward, years: onward.map(() => 2021) } : null,
+      drafted: { column: 0, selection: 1 },
+      endReason: 'closed',
+      player: { name, clubName, away: true },
+    }) as unknown as TreeLane;
+
+  it('names the club when it will not fit after the name', () => {
+    expect(laneNote(away('Alexander Ugle-Hagan', 'Western Bulldogs', null))).toBe(
+      'at Western Bulldogs · 2021 pick 1 · drafted at 1 · stint ended'
+    );
+  });
+
+  it('leaves the club out when the path already says it was traded there', () => {
+    expect(laneNote(away('Alexander Ugle-Hagan', 'Western Bulldogs', ['Western Bulldogs']))).toBe(
+      '2021 pick 1 · traded to Western Bulldogs in 2021 · drafted at 1 · stint ended'
+    );
+  });
+
+  it('does not take Port Adelaide in the path for Adelaide', () => {
+    expect(laneNote(away('Alexander Wanganeen-Milera', 'Adelaide', ['Port Adelaide']))).toMatch(
+      /^at Adelaide · /u
+    );
   });
 });

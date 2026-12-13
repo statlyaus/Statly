@@ -176,6 +176,28 @@ describe('getCategoryRankings', () => {
     expect(asc.players.map((p) => p.playerName)).toEqual(['Small', 'Big', 'Missing']);
   });
 
+  it('derives player names from any 4-digit season document ID when player_name is missing', async () => {
+    mocks.docs = [
+      {
+        id: 'nick_daicos_2026_R1',
+        data: () => ({
+          team: 'Collingwood',
+          position: 'MID',
+          stats: { goals: 2, tackles: 6 },
+        }),
+      },
+    ];
+
+    const result = await getCategoryRankings({ season: 2026 });
+
+    expect(result.players).toHaveLength(1);
+    expect(result.players[0]).toMatchObject({
+      playerName: 'Nick Daicos',
+      team: 'Collingwood',
+      position: 'MID',
+    });
+  });
+
   it('returns an empty ranking when Firebase Admin is disabled', async () => {
     mocks.firebaseAdminIsDisabled.mockReturnValue(true);
 
@@ -194,7 +216,7 @@ describe('rankings page', () => {
 
     render(await RankingsPage());
 
-    expect(screen.getByRole('heading', { name: 'Player Rankings' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Player rankings' })).toBeInTheDocument();
     expect(screen.getByText('High Scorer')).toBeInTheDocument();
   });
 });

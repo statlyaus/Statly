@@ -1,5 +1,7 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
+
 import { DraftTradeDetail } from './DraftTradeDetail';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
@@ -20,11 +22,32 @@ export function DraftTradesDetailRail({ explorer }: { explorer: DraftTradesExplo
     loadingTradeId,
     railBodyRef,
   } = explorer;
+  const asideRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const aside = asideRef.current;
+    if (!aside || !selectedTrade) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      const returnId = selectedTrade.tradeId;
+      toggleExpanded(returnId);
+      window.requestAnimationFrame(() => {
+        document
+          .querySelector<HTMLButtonElement>(
+            `#desktop-trade-row-${returnId} button[data-no-row-toggle]`
+          )
+          ?.focus();
+      });
+    };
+    aside.addEventListener('keydown', onKeyDown);
+    return () => aside.removeEventListener('keydown', onKeyDown);
+  }, [selectedTrade, toggleExpanded]);
 
   return (
     <aside
+      ref={asideRef}
       className="min-w-0 lg:sticky lg:top-4 lg:z-10 lg:flex lg:max-h-[calc(100dvh-2rem)] lg:flex-col lg:overflow-hidden lg:self-start"
-      aria-label="Trade detail panel"
+      aria-label="Trade detail"
     >
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden border border-border bg-card">
         {!selectedTrade ? (
@@ -39,36 +62,40 @@ export function DraftTradesDetailRail({ explorer }: { explorer: DraftTradesExplo
                 detail view loaded and compare nearby deals without resetting your place.
               </p>
             </div>
-            <div className="space-y-4 pt-6">
-              <div className="border border-dashed border-border bg-muted p-4 text-sm text-muted-foreground">
+            <div className="space-y-4 pt-5">
+              <p className="text-sm text-muted-foreground">
                 After you open a trade, use Prev / Next in the rail header to step through the
                 filtered list without returning to the index.
-              </div>
-              <div className="grid grid-cols-1 gap-3">
-                <div className="border border-border bg-muted p-3">
-                  <p className="text-xs font-semibold text-foreground">Filter fast</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
+              </p>
+              <dl className="divide-y divide-border border-t border-border">
+                <div className="py-3">
+                  <dt className="text-xs font-semibold text-foreground">Filter fast</dt>
+                  <dd className="mt-1 text-xs text-muted-foreground">
                     Use season, club, type, and search together.
-                  </p>
+                  </dd>
                 </div>
-                <div className="border border-border bg-muted p-3">
-                  <p className="text-xs font-semibold text-foreground">Scroll inside the rail</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
+                <div className="py-3">
+                  <dt className="text-xs font-semibold text-foreground">Scroll inside the rail</dt>
+                  <dd className="mt-1 text-xs text-muted-foreground">
                     Long trades scroll inside this panel so the list stays in view.
-                  </p>
+                  </dd>
                 </div>
-                <div className="border border-border bg-muted p-3">
-                  <p className="text-xs font-semibold text-foreground">Deep dive</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
+                <div className="py-3">
+                  <dt className="text-xs font-semibold text-foreground">Deep dive</dt>
+                  <dd className="mt-1 text-xs text-muted-foreground">
                     Open the full page or export CSV from the loaded detail.
-                  </p>
+                  </dd>
                 </div>
-              </div>
+              </dl>
             </div>
           </div>
         ) : (
           <>
-            <div className="shrink-0 border-b border-border px-4 pb-3 pt-4 md:px-5 md:pt-5">
+            <div
+              id="trade-detail-heading"
+              tabIndex={-1}
+              className="shrink-0 border-b border-border px-4 pb-3 pt-4 outline-none md:px-5 md:pt-5"
+            >
               <div className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
