@@ -133,7 +133,7 @@ export function PopoverContent({
       {...props}
       className={cn(
         floatingStyles(),
-        'absolute top-full z-50 mt-2 min-w-[18rem] p-2 outline-none',
+        'absolute top-full z-50 mt-2 min-w-[min(18rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] p-2 outline-none',
         align === 'end' ? 'right-0' : 'left-0',
         className
       )}

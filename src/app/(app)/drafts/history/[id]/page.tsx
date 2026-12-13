@@ -15,6 +15,7 @@ import {
 
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchApi } from '@/lib/api';
+import { withSafeNext } from '@/lib/safeRedirect';
 import { cn } from '@/lib/utils';
 import { buildPreferenceCookie, LAST_LEAGUE_ID_COOKIE } from '@/lib/uiPreferences';
 import type {
@@ -57,13 +58,17 @@ function getErrorMessage(error: unknown) {
 export default function DraftHistoryDetailPage() {
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [draft, setDraft] = useState<DraftHistoryDetail | null>(null);
   const [activeTab, setActiveTab] = useState<DetailTab>('rounds');
   const [query, setQuery] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const queryLeagueId = searchParams?.get('leagueId') ?? '';
+  const searchString = searchParams?.toString() ?? '';
+  const currentPathWithQuery = params?.id
+    ? `/drafts/history/${encodeURIComponent(params.id)}${searchString ? `?${searchString}` : ''}`
+    : '/drafts/history';
   const activeLeagueId = draft?.leagueId ?? queryLeagueId;
   const backToHistoryHref = activeLeagueId
     ? `/drafts/history?leagueId=${encodeURIComponent(activeLeagueId)}`
@@ -124,6 +129,21 @@ export default function DraftHistoryDetailPage() {
     );
   }, [draft?.timeline, query]);
 
+  if (authLoading && !user) {
+    return (
+      <div className="min-h-screen bg-background px-4 py-10 text-foreground">
+        <section
+          role="status"
+          aria-live="polite"
+          className="mx-auto max-w-md border border-border bg-card p-8 text-center"
+        >
+          <Spinner />
+          <p className="mt-4 text-sm font-semibold">Loading completed draft</p>
+        </section>
+      </div>
+    );
+  }
+
   if (!user) {
     return (
       <div className="min-h-screen bg-background px-4 py-10 text-foreground">
@@ -134,7 +154,7 @@ export default function DraftHistoryDetailPage() {
             Sign in to open archived draft boards.
           </p>
           <Link
-            href="/login"
+            href={withSafeNext('/login', currentPathWithQuery)}
             className={buttonStyles({ variant: 'primary', className: 'mt-5 w-full' })}
           >
             Sign in
@@ -184,7 +204,11 @@ export default function DraftHistoryDetailPage() {
         </section>
 
         {isLoading && (
-          <section className="border border-border bg-card p-8 text-center">
+          <section
+            role="status"
+            aria-live="polite"
+            className="border border-border bg-card p-8 text-center"
+          >
             <Spinner />
             <p className="mt-4 text-sm font-semibold">Loading completed draft</p>
           </section>
@@ -213,19 +237,38 @@ export default function DraftHistoryDetailPage() {
                   role="tablist"
                   aria-label="Draft history views"
                 >
-                  {[
-                    { id: 'rounds' as const, label: 'Rounds', icon: TableProperties },
-                    { id: 'rosters' as const, label: 'Rosters', icon: Users },
-                    { id: 'timeline' as const, label: 'Timeline', icon: Clock3 },
-                  ].map((tab) => {
+                  {(
+                    [
+                      { id: 'rounds', label: 'Rounds', icon: TableProperties },
+                      { id: 'rosters', label: 'Rosters', icon: Users },
+                      { id: 'timeline', label: 'Timeline', icon: Clock3 },
+                    ] as const
+                  ).map((tab, index, tabs) => {
                     const Icon = tab.icon;
                     return (
                       <button
                         key={tab.id}
+                        id={`draft-history-tab-${tab.id}`}
                         type="button"
                         role="tab"
                         aria-selected={activeTab === tab.id}
+                        aria-controls={`draft-history-panel-${tab.id}`}
+                        tabIndex={activeTab === tab.id ? 0 : -1}
                         onClick={() => setActiveTab(tab.id)}
+                        onKeyDown={(event) => {
+                          let nextIndex = -1;
+                          if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
+                          else if (event.key === 'ArrowLeft')
+                            nextIndex = (index - 1 + tabs.length) % tabs.length;
+                          else if (event.key === 'Home') nextIndex = 0;
+                          else if (event.key === 'End') nextIndex = tabs.length - 1;
+                          if (nextIndex === -1) return;
+                          event.preventDefault();
+                          const next = tabs[nextIndex];
+                          if (!next) return;
+                          setActiveTab(next.id);
+                          document.getElementById(`draft-history-tab-${next.id}`)?.focus();
+                        }}
                         className={chipStyles({
                           picked: activeTab === tab.id,
                           className: 'justify-center',
@@ -251,23 +294,29 @@ export default function DraftHistoryDetailPage() {
               </div>
             </section>
 
-            {activeTab === 'rounds' && (
-              <RoundsView draft={draft} query={query} onClearSearch={() => setQuery('')} />
-            )}
-            {activeTab === 'rosters' && (
-              <RostersView
-                participants={draft.participants}
-                query={query}
-                onClearSearch={() => setQuery('')}
-              />
-            )}
-            {activeTab === 'timeline' && (
-              <TimelineView
-                picks={filteredTimeline}
-                query={query}
-                onClearSearch={() => setQuery('')}
-              />
-            )}
+            <div
+              id={`draft-history-panel-${activeTab}`}
+              role="tabpanel"
+              aria-labelledby={`draft-history-tab-${activeTab}`}
+            >
+              {activeTab === 'rounds' && (
+                <RoundsView draft={draft} query={query} onClearSearch={() => setQuery('')} />
+              )}
+              {activeTab === 'rosters' && (
+                <RostersView
+                  participants={draft.participants}
+                  query={query}
+                  onClearSearch={() => setQuery('')}
+                />
+              )}
+              {activeTab === 'timeline' && (
+                <TimelineView
+                  picks={filteredTimeline}
+                  query={query}
+                  onClearSearch={() => setQuery('')}
+                />
+              )}
+            </div>
           </>
         )}
       </div>

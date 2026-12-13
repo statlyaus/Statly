@@ -158,10 +158,32 @@ export function BitePicker({
   const [nowMs, setNowMs] = useState(() => Date.now());
   const endpoint = `/api/leagues/${encodeURIComponent(leagueId)}/bites/${encodeURIComponent(picker.biteId)}`;
 
+  const reload = async () => {
+    const response = await authenticatedFetch(endpoint, { cache: 'no-store' }, userId);
+    if (response.ok) setPicker((await response.json()) as BitePickerView);
+  };
+
   useEffect(() => {
-    const tick = window.setInterval(() => setNowMs(Date.now()), 30_000);
-    return () => window.clearInterval(tick);
-  }, []);
+    const tick = window.setInterval(() => {
+      if (document.visibilityState === 'visible') setNowMs(Date.now());
+    }, 30_000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        setNowMs(Date.now());
+        void authenticatedFetch(endpoint, { cache: 'no-store' }, userId)
+          .then((response) => (response.ok ? (response.json() as Promise<BitePickerView>) : null))
+          .then((next) => {
+            if (next) setPicker(next);
+          })
+          .catch(() => undefined);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.clearInterval(tick);
+    };
+  }, [endpoint, userId]);
 
   const open = isBiteOpen(picker.status);
   const blocked = open ? picker.blocked : null;
@@ -171,11 +193,6 @@ export function BitePicker({
     'a player';
   const deadline = new Date(picker.deadlineAt);
   const remaining = deadline.getTime() - (nowMs + clockOffsetMs);
-
-  const reload = async () => {
-    const response = await authenticatedFetch(endpoint, { cache: 'no-store' }, userId);
-    if (response.ok) setPicker((await response.json()) as BitePickerView);
-  };
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -299,7 +316,7 @@ export function BitePicker({
             />
           </div>
 
-          <div className="sticky bottom-0 -mx-4 border-t border-border bg-muted px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0">
+          <div className="sticky bottom-0 -mx-4 border-t border-border bg-muted pl-4 pr-20 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-3">
             <button
               type="submit"
               disabled={disabled}

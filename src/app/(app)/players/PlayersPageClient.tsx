@@ -1,8 +1,8 @@
 'use client';
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Search } from 'lucide-react';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
@@ -34,6 +34,20 @@ const CATEGORY_COLUMNS = REAL_DATA_NINE_CATEGORY_PRESET.map((key) => ({
   label: FANTASY_CATEGORIES[key].label,
   shortLabel: FANTASY_CATEGORIES[key].shortLabel ?? FANTASY_CATEGORIES[key].label,
 }));
+
+const VALID_SORT_KEYS = new Set<string>(['name', 'games', ...REAL_DATA_NINE_CATEGORY_PRESET]);
+
+function parseSortKey(value: string | null): SortKey {
+  if (value && VALID_SORT_KEYS.has(value)) {
+    return value as SortKey;
+  }
+  return 'name';
+}
+
+function parseSortDir(value: string | null, sortKey: SortKey): SortDir {
+  if (value === 'asc' || value === 'desc') return value;
+  return sortKey === 'name' ? 'asc' : 'desc';
+}
 
 function gamesPlayed(player: Player): number {
   const games = (player as Player & { games?: unknown }).games;
@@ -72,11 +86,54 @@ function formatAverage(value: number | null): string {
 
 export default function PlayersPageClient({ players, seasons, season }: PlayersPageClientProps) {
   const router = useRouter();
-  const [query, setQuery] = useState('');
-  const [teamFilter, setTeamFilter] = useState('ALL');
-  const [sortKey, setSortKey] = useState<SortKey>('name');
-  const [sortDir, setSortDir] = useState<SortDir>('asc');
+  const searchParams = useSearchParams();
+  const initialQuery = searchParams?.get('q') ?? '';
+  const initialTeamFilter = searchParams?.get('club') || 'ALL';
+  const initialSortKey = parseSortKey(searchParams?.get('sort') ?? null);
+  const initialSortDir = parseSortDir(searchParams?.get('dir') ?? null, initialSortKey);
+
+  const [query, setQuery] = useState(initialQuery);
+  const [teamFilter, setTeamFilter] = useState(initialTeamFilter);
+  const [sortKey, setSortKey] = useState<SortKey>(initialSortKey);
+  const [sortDir, setSortDir] = useState<SortDir>(initialSortDir);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+
+  const buildPlayersUrl = useCallback(
+    (next: {
+      q?: string;
+      club?: string;
+      sort?: SortKey;
+      dir?: SortDir;
+      seasonValue?: string | number | null;
+    }) => {
+      const params = new URLSearchParams();
+      const effectiveSeason =
+        next.seasonValue !== undefined ? next.seasonValue : searchParams?.get('season');
+      if (effectiveSeason !== null && effectiveSeason !== undefined && String(effectiveSeason)) {
+        params.set('season', String(effectiveSeason));
+      }
+      const nextQ = (next.q ?? query).trim();
+      const nextClub = next.club ?? teamFilter;
+      const nextSort = next.sort ?? sortKey;
+      const nextDir = next.dir ?? sortDir;
+      if (nextQ) params.set('q', nextQ);
+      if (nextClub && nextClub !== 'ALL') params.set('club', nextClub);
+      if (nextSort !== 'name' || nextDir !== 'asc') {
+        params.set('sort', nextSort);
+        params.set('dir', nextDir);
+      }
+      const qs = params.toString();
+      return qs ? `/players?${qs}` : '/players';
+    },
+    [query, searchParams, sortDir, sortKey, teamFilter]
+  );
+
+  const syncUrl = useCallback(
+    (next: { q?: string; club?: string; sort?: SortKey; dir?: SortDir }) => {
+      router.replace?.(buildPlayersUrl(next), { scroll: false });
+    },
+    [buildPlayersUrl, router]
+  );
 
   const teams = useMemo(
     () =>
@@ -117,14 +174,12 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
   const nextPageCount = Math.min(PAGE_SIZE, visiblePlayers.length - shownPlayers.length);
 
   const sortBy = (key: SortKey) => {
-    if (key === sortKey) {
-      setSortDir(sortDir === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSortKey(key);
-      // Names read A–Z; games and categories read best first.
-      setSortDir(key === 'name' ? 'asc' : 'desc');
-    }
+    const nextDir: SortDir =
+      key === sortKey ? (sortDir === 'asc' ? 'desc' : 'asc') : key === 'name' ? 'asc' : 'desc';
+    setSortKey(key);
+    setSortDir(nextDir);
     setVisibleCount(PAGE_SIZE);
+    syncUrl({ sort: key, dir: nextDir });
   };
 
   const ariaSort = (key: SortKey) =>
@@ -165,8 +220,10 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
             enterKeyHint="search"
             value={query}
             onChange={(event) => {
-              setQuery(event.target.value);
+              const nextQuery = event.target.value;
+              setQuery(nextQuery);
               setVisibleCount(PAGE_SIZE);
+              syncUrl({ q: nextQuery });
             }}
             placeholder="Search player or club"
             className="h-11 w-full rounded-md border border-input bg-background pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -177,8 +234,10 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
           <select
             value={teamFilter}
             onChange={(event) => {
-              setTeamFilter(event.target.value);
+              const nextClub = event.target.value;
+              setTeamFilter(nextClub);
               setVisibleCount(PAGE_SIZE);
+              syncUrl({ club: nextClub });
             }}
             className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
@@ -195,7 +254,9 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
             <span className="sr-only">Stats season</span>
             <select
               value={season ?? seasons[0]}
-              onChange={(event) => router.push(`/players?season=${event.target.value}`)}
+              onChange={(event) =>
+                router.push(buildPlayersUrl({ seasonValue: event.target.value }))
+              }
               className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {seasons.map((option) => (

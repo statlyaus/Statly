@@ -43,7 +43,12 @@ export default async function RegisterPage({
             <div className="border border-border bg-background p-5 sm:p-6">
               <Suspense
                 fallback={
-                  <div className="animate-pulse space-y-6">
+                  <div
+                    role="status"
+                    aria-busy="true"
+                    className="animate-pulse motion-reduce:animate-none space-y-6"
+                  >
+                    <span className="sr-only">Loading sign-up form</span>
                     <div className="h-12 bg-muted"></div>
                     <div className="h-12 bg-muted"></div>
                     <div className="h-12 bg-muted"></div>

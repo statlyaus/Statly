@@ -96,7 +96,8 @@ describe('AuthProvider authenticated navigation readiness', () => {
     await waitFor(() => expect(authListener).toBeTypeOf('function'));
     act(() => authListener?.(firebaseUser));
 
-    expect(screen.getByText('Restoring your session')).toBeInTheDocument();
+    expect(latestAuth?.loading).toBe(true);
+    expect(screen.getByText('signed-out')).toBeInTheDocument();
     expect(screen.queryByText('firebase-user-1')).not.toBeInTheDocument();
     await waitFor(() => expect(mocks.ensureAuthServiceWorkerReady).toHaveBeenCalledTimes(1));
 

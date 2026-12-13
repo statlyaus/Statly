@@ -12,6 +12,7 @@ import type {
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 
 import type { TradeComposerSubmission } from './TradeComposer';
+import { clearTradeComposerDraft } from './tradeComposerState';
 import { useTradeCentreLiveRefresh } from './useTradeCentreLiveRefresh';
 import { getTradeAcceptanceSummary } from './tradeRulePresentation';
 import { createIdempotencyKey, describeTradeOutcome } from './tradeCentreCommands';
@@ -158,6 +159,7 @@ export function useTradeCentre({
       );
       if (saved) {
         commandKeysRef.current.delete(commandSignature);
+        clearTradeComposerDraft(leagueId);
         showOffers();
       }
       return saved;
@@ -279,6 +281,7 @@ export function useTradeCentre({
   }
 
   function showOffers(): void {
+    clearTradeComposerDraft(leagueId);
     setComposerError(null);
     setCounterTrade(null);
     setWorkspaceMode('offers');

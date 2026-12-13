@@ -240,7 +240,7 @@ export default function LivePickHeader({
 
           <div className={`mt-4 h-2 overflow-hidden ${timerTone.rail}`}>
             <div
-              className={`h-full transition-all duration-1000 ${timerTone.bar}`}
+              className={`h-full transition-all duration-1000 motion-reduce:transition-none ${timerTone.bar}`}
               style={{ width: `${timerPercent}%` }}
               role="progressbar"
               aria-valuenow={timeLeft}

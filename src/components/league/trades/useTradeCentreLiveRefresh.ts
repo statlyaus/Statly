@@ -75,7 +75,7 @@ export function useTradeCentreLiveRefresh({
 
     let inFlight = false;
     const path = `/api/leagues/${encodeURIComponent(leagueId)}/trades/revision`;
-    const intervalId = window.setInterval(() => {
+    const checkRevision = () => {
       // An expired sign-in raises the app-wide prompt; polling resumes once it is restored.
       if (inFlight || document.visibilityState !== 'visible' || isSignInExpired()) return;
       inFlight = true;
@@ -94,8 +94,16 @@ export function useTradeCentreLiveRefresh({
           inFlight = false;
         }
       })();
-    }, TRADE_CATCH_UP_INTERVAL_MS);
-    return () => window.clearInterval(intervalId);
+    };
+    const intervalId = window.setInterval(checkRevision, TRADE_CATCH_UP_INTERVAL_MS);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') checkRevision();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.clearInterval(intervalId);
+    };
   }, [live, leagueId, currentUserId]);
 
   return { live };

@@ -165,18 +165,12 @@ export async function getCategoryRankings({
     const data = doc.data() as FirebaseFirestore.DocumentData;
     let playerName = data.player_name;
 
-    // If player_name is missing or empty, try to extract from different locations
+    // If player_name is missing or empty, try extracting it from a `<name>_<YYYY>_...` document ID
     if (!playerName || playerName.trim() === '') {
-      // Try extracting from the end of the document if it's stored there
-      if (data.player_name) {
-        playerName = data.player_name;
-      } else {
-        // Try to extract from document ID if it follows the pattern
-        const docId = doc.id;
-        if (docId.includes('_2025_')) {
-          const parts = docId.split('_2025_')[0];
-          playerName = parts.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase());
-        }
+      const seasonMatch = /_\d{4}_/.exec(doc.id);
+      if (seasonMatch && seasonMatch.index > 0) {
+        const parts = doc.id.slice(0, seasonMatch.index);
+        playerName = parts.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase());
       }
     }
 

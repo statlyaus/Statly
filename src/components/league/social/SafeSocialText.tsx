@@ -58,6 +58,7 @@ export default function SafeSocialText({
             className="font-medium text-primary underline decoration-primary underline-offset-2 transition-colors hover:text-brand-bar-hover active:text-brand-bar-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {part}
+            <span className="sr-only"> (opens in a new tab)</span>
           </a>
         );
       })}

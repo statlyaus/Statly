@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -9,6 +10,13 @@ import PerformanceMonitor from '@/components/PerformanceMonitor';
 import { PageErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { canUseBasketball } from '@/server/basketball/basketballAccess';
+
+export const metadata: Metadata = {
+  title: {
+    default: 'Statly',
+    template: '%s | Statly',
+  },
+};
 
 export default async function AppRouteLayout({ children }: { readonly children: ReactNode }) {
   const userId = await getAuthenticatedUserIdFromServerContext();
@@ -22,7 +30,7 @@ export default async function AppRouteLayout({ children }: { readonly children: 
   return (
     <PageErrorBoundary name="AppRouteLayout">
       <PerformanceMonitor />
-      <AuthProvider>
+      <AuthProvider initialUserId={userId}>
         <LeagueSocialAppProvider>
           <AppLayout showBasketball={canUseBasketball(userId)}>{children}</AppLayout>
         </LeagueSocialAppProvider>

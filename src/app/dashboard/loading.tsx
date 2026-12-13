@@ -1,3 +1,3 @@
-import { PageLoading } from '@/components/ui/PageLoading';
+import DashboardLoading from '@/components/dashboard/DashboardLoading';
 
-export default PageLoading;
+export default DashboardLoading;

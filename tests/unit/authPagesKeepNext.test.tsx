@@ -7,11 +7,16 @@ vi.mock('next/image', () => ({
   default: ({ alt }: { alt: string }) => <span role="img" aria-label={alt} />,
 }));
 
+vi.mock('@/app/(auth)/forgot-password/ForgotPasswordForm', () => ({
+  default: () => <div>forgot password form</div>,
+}));
+
+import ForgotPasswordPage from '@/app/(auth)/forgot-password/page';
 import LoginPage from '@/app/(auth)/login/page';
 import RegisterPage from '@/app/(auth)/register/page';
 
 async function renderPage(
-  page: typeof LoginPage | typeof RegisterPage,
+  page: typeof LoginPage | typeof RegisterPage | typeof ForgotPasswordPage,
   params: Record<string, string>
 ) {
   render((await page({ searchParams: Promise.resolve(params) })) as ReactElement);
@@ -51,5 +56,21 @@ describe('sign-in and sign-up cross-links', () => {
     await renderPage(RegisterPage, {});
 
     expect(screen.getByRole('button', { name: /Sign in/ })).toHaveAttribute('href', '/login');
+  });
+
+  it('carries the destination through forgot-password and back to sign-in', async () => {
+    await renderPage(LoginPage, { next: inviteNext });
+    expect(screen.getByRole('button', { name: /Forgot password/ })).toHaveAttribute(
+      'href',
+      `/forgot-password?next=${encodeURIComponent(inviteNext)}`
+    );
+  });
+
+  it('preserves next on the forgot-password back to sign-in link', async () => {
+    await renderPage(ForgotPasswordPage, { next: inviteNext });
+    expect(screen.getByRole('button', { name: /Back to sign in/ })).toHaveAttribute(
+      'href',
+      `/login?next=${encodeURIComponent(inviteNext)}`
+    );
   });
 });

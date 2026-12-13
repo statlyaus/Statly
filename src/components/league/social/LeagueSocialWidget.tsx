@@ -259,7 +259,14 @@ export default function LeagueSocialWidget({
     const intervalId = window.setInterval(() => {
       if (document.visibilityState === 'visible') void refreshUnread();
     }, UNREAD_POLL_INTERVAL_MS);
-    return () => window.clearInterval(intervalId);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void refreshUnread();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.clearInterval(intervalId);
+    };
   }, [badgeLive, leagueId, refreshUnread]);
 
   useEffect(() => {
@@ -364,7 +371,7 @@ export default function LeagueSocialWidget({
           title="League chat"
           className={cn(
             buttonStyles({ variant: 'primary' }),
-            'fixed bottom-6 right-6 z-40 size-14 rounded-cut-float px-0 shadow-hard'
+            'fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-[calc(1.5rem+env(safe-area-inset-right))] z-40 size-14 rounded-cut-float px-0 shadow-hard'
           )}
         >
           <MessageCircle className="size-7" aria-hidden="true" />
