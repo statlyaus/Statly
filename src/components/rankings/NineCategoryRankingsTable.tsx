@@ -90,14 +90,17 @@ function NineCategoryRankingsTable({ players }: Props): React.JSX.Element {
               <th scope="col" className={cn(tableStyles.th, 'sticky top-0 bg-muted px-3')}>
                 Rank
               </th>
-              <th scope="col" className={cn(tableStyles.th, 'sticky top-0 bg-muted')}>
+              {/* Player stays pinned on sideways scroll; Rank scrolls under it. */}
+              <th scope="col" className={cn(tableStyles.th, 'sticky left-0 top-0 z-10 bg-muted')}>
                 Player
               </th>
               <th scope="col" className={cn(tableStyles.th, 'sticky top-0 bg-muted px-3')}>
                 Team
               </th>
               <th scope="col" className={cn(tableStyles.th, 'sticky top-0 bg-muted px-3')}>
-                Pos
+                <abbr title="Position" className="no-underline">
+                  Pos
+                </abbr>
               </th>
               <th
                 scope="col"
@@ -117,12 +120,9 @@ function NineCategoryRankingsTable({ players }: Props): React.JSX.Element {
                   scope="col"
                   className={cn(tableStyles.th, tableStyles.number, 'sticky top-0 bg-muted px-2')}
                 >
-                  <div>
-                    <abbr title={label} className="no-underline">
-                      {shortLabel}
-                    </abbr>
-                  </div>
-                  <div className="text-xs opacity-75">avg/z</div>
+                  <abbr title={label} className="no-underline">
+                    {shortLabel}
+                  </abbr>
                 </th>
               ))}
             </tr>
@@ -136,7 +136,12 @@ function NineCategoryRankingsTable({ players }: Props): React.JSX.Element {
                     {player.rank}
                   </span>
                 </td>
-                <td className={cn(tableStyles.td, 'whitespace-nowrap')}>
+                <td
+                  className={cn(
+                    tableStyles.td,
+                    'sticky left-0 z-[1] whitespace-nowrap bg-card shadow-[1px_0_0_0_var(--border)]'
+                  )}
+                >
                   <div className="text-sm font-medium text-foreground">{player.playerName}</div>
                 </td>
                 <td className={cn(tableStyles.td, 'whitespace-nowrap px-3')}>

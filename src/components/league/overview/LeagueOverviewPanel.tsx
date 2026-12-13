@@ -213,7 +213,7 @@ export function LeagueOverviewPanel({
                       logoUrl={member.teamLogoUrl ?? null}
                       member={member}
                     />
-                    <span className="min-w-0 truncate text-sm font-semibold text-foreground">
+                    <span className="min-w-0 break-words text-sm font-semibold text-foreground">
                       {member.teamName || 'Unnamed team'}
                     </span>
                     {member.userId === currentUserId && (
@@ -343,7 +343,9 @@ function LadderTable({
       <thead>
         <tr className={tableStyles.headRow}>
           <th scope="col" className={cn(tableStyles.th, 'py-2')}>
-            Pos
+            <abbr title="Ladder position" className="no-underline">
+              Pos
+            </abbr>
           </th>
           <th scope="col" className={cn(tableStyles.th, 'px-0 py-2')}>
             Team

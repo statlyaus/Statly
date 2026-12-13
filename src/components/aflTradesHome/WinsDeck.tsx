@@ -125,7 +125,9 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
                 <span className="flex items-baseline justify-between gap-2 font-display text-xl font-semibold leading-none lg:text-2xl xl:gap-3 xl:text-3xl">
                   <span className="flex min-w-0 items-center gap-2">
                     <ClubBadge clubName={card.clubName} named />
-                    <b className="truncate font-semibold">{card.clubName}</b>
+                    <b className="truncate font-semibold" title={card.clubName}>
+                      {card.clubName}
+                    </b>
                   </span>
                   <span className="shrink-0 tabular-nums text-primary">{card.net}</span>
                 </span>

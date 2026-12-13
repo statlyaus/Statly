@@ -1,6 +1,7 @@
 import Link from 'next/link';
 
 import { ResultChip } from '@/components/scores/MatchupScore';
+import { RowChevron } from '@/components/ui/RowChevron';
 
 import {
   describeResult,
@@ -56,7 +57,7 @@ export function StandingsTeamDetail({
               ) : (
                 <span className="size-5 shrink-0" />
               )}
-              <span className="min-w-0 truncate text-sm text-foreground first-letter:uppercase">
+              <span className="min-w-0 break-words py-1 text-sm text-foreground first-letter:uppercase">
                 {text}
               </span>
             </>
@@ -70,6 +71,7 @@ export function StandingsTeamDetail({
                 >
                   {body}
                   <span className="sr-only">, open in Match Centre</span>
+                  <RowChevron className="ml-auto" />
                 </Link>
               ) : (
                 <span className="flex min-h-9 items-center gap-2 rounded-md border border-border bg-card px-2">
