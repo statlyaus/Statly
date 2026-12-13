@@ -11,6 +11,7 @@ import type {
 } from '@/types/aflTradeIntelligence';
 import { badgeStyles, buttonStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
+import { disclosureSummary } from '@/components/ui/Disclosure';
 
 type AflTradeValueDetailPanelProps = {
   analysis: AflTradeValueDetailResponse;
@@ -116,7 +117,7 @@ function PackageValueBreakdown({
         {formatValue(packageValue.givenUp.median)} given up
       </p>
       <details className="group mt-2 border-t border-border pt-2">
-        <summary className="cursor-pointer font-semibold text-foreground marker:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <summary className={cn(disclosureSummary, 'font-semibold text-foreground')}>
           How this is calculated
         </summary>
         <dl className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 text-xs">
@@ -318,26 +319,43 @@ export function AflTradeValueDetailPanel({ analysis }: AflTradeValueDetailPanelP
           </span>
         </div>
         <div className="mt-4 grid gap-3 lg:grid-cols-2">
-          {analysis.assets.map((asset) => (
-            <article
-              key={asset.assetId}
-              className="rounded-xl border border-border bg-background p-4"
-            >
-              <p className="text-xs font-semibold text-muted-foreground">
-                {asset.assetKind.replaceAll('_', ' ')} · received by{' '}
-                {clubNames.get(asset.receivedByAflClubId) ?? asset.receivedByAflClubId}
-              </p>
-              <h4 className="mt-1 font-semibold text-foreground">{asset.label}</h4>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                {asset.lineage.summary}
-              </p>
-              <div className="mt-3 space-y-2">
-                {asset.values.map((value) => (
-                  <AssetValue key={value.view} value={value} />
-                ))}
-              </div>
-            </article>
-          ))}
+          {analysis.assets.map((asset) => {
+            // The outcome today stays in view; the other stages are detail behind a disclosure.
+            const today = asset.values.find((value) => value.view === 'current');
+            const stages = asset.values.filter((value) => value !== today);
+            return (
+              <article
+                key={asset.assetId}
+                className="rounded-xl border border-border bg-background p-4"
+              >
+                <p className="text-xs font-semibold text-muted-foreground">
+                  {asset.assetKind.replaceAll('_', ' ')} · received by{' '}
+                  {clubNames.get(asset.receivedByAflClubId) ?? asset.receivedByAflClubId}
+                </p>
+                <h4 className="mt-1 font-semibold text-foreground">{asset.label}</h4>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  {asset.lineage.summary}
+                </p>
+                <div className="mt-3 space-y-2">
+                  {today ? <AssetValue value={today} /> : null}
+                  {stages.length > 0 ? (
+                    <details>
+                      <summary
+                        className={cn(disclosureSummary, 'text-sm font-semibold text-foreground')}
+                      >
+                        {asset.label} value at each stage
+                      </summary>
+                      <div className="mt-1 space-y-2">
+                        {stages.map((value) => (
+                          <AssetValue key={value.view} value={value} />
+                        ))}
+                      </div>
+                    </details>
+                  ) : null}
+                </div>
+              </article>
+            );
+          })}
         </div>
       </section>
 

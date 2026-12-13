@@ -8,6 +8,7 @@ import type {
 } from '@/types/aflTradeIntelligence';
 import { badgeStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
+import { disclosureSummary } from '@/components/ui/Disclosure';
 
 type AflTradeValueSummaryCardProps = {
   valuation: AflTradeValueSummary;
@@ -146,7 +147,7 @@ export function AflTradeValueSummaryCard({
                   <p>{formatProbability(club.finishesAheadProbability)} chance to finish ahead</p>
 
                   <details className="group mt-2 border-t border-border pt-2">
-                    <summary className="cursor-pointer font-semibold text-foreground marker:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <summary className={cn(disclosureSummary, 'font-semibold text-foreground')}>
                       How this is calculated
                     </summary>
                     <dl className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1">

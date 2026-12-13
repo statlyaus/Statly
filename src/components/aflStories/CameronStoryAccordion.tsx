@@ -1,7 +1,8 @@
 'use client';
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown } from 'lucide-react';
+
+import { DisclosureChevron } from '@/components/ui/Disclosure';
 
 interface AccordionContextValue {
   readonly open: readonly boolean[];
@@ -119,15 +120,7 @@ export function CameronChapterToggle({
       onClick={() => toggle(chapterIndex)}
     >
       {isOpen ? 'Close chapter' : 'Read the chapter'}
-      <ChevronDown
-        aria-hidden="true"
-        size={16}
-        strokeWidth={2.4}
-        style={{
-          transform: `rotate(${isOpen ? 180 : 0}deg)`,
-          transition: 'transform 200ms',
-        }}
-      />
+      <DisclosureChevron open={isOpen} strokeWidth={2.4} />
     </button>
   );
 }

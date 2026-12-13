@@ -1,13 +1,20 @@
 'use client';
 
-import { RefreshCw, ArrowUpDown, Filter, Search } from 'lucide-react';
+import { useId } from 'react';
+import { RefreshCw, ArrowUpDown, ChevronDown, Filter, Search } from 'lucide-react';
 import { badgeStyles, buttonStyles, chipStyles, fieldStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
+import { MatchLogFilters } from './MatchLogFilters';
 import type { QuickFilter, SortField } from './matchLogTableTypes';
 import type { MatchLogTableState } from './useMatchLogTableState';
 
-/** Title, summary figures, refresh and the sort and quick-filter bar. */
+/**
+ * Title, summary figures, refresh, the filter panel and the sort and quick-filter bar. "Filters"
+ * is the view's one disclosure button (style guide "Disclosure"): its chevron points down while
+ * the panel is hidden and up while it is shown, and the panel opens directly under the header row.
+ */
 export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
+  const filtersPanelId = useId();
   const {
     playerName,
     onRefresh,
@@ -51,10 +58,19 @@ export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
           <button
             type="button"
             onClick={() => setShowFilters(!showFilters)}
+            aria-expanded={showFilters}
+            aria-controls={showFilters ? filtersPanelId : undefined}
             className={chipStyles({ picked: showFilters })}
           >
             <Filter aria-hidden="true" className="size-4" />
             Filters
+            <ChevronDown
+              aria-hidden="true"
+              className={cn(
+                'size-4 shrink-0 motion-safe:transition-transform',
+                showFilters && 'rotate-180'
+              )}
+            />
           </button>
           {onRefresh && (
             <button type="button" onClick={onRefresh} className={buttonStyles({ size: 'sm' })}>
@@ -64,6 +80,8 @@ export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
           )}
         </div>
       </div>
+
+      <MatchLogFilters table={table} id={filtersPanelId} />
 
       <div className="mb-4 border-t border-border pt-4">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">

@@ -283,6 +283,16 @@ One primitive per job, in `src/components/ui/`.
   never live in a toast or a menu without a dialog. Every toast has a Dismiss button. An error toast
   stays until it is dismissed or replaced, so people can read it and copy it (Apple's Text views
   guidance, 2026-12-13); success and info toasts leave after five seconds.
+- **Disclosure:** show and hide follows Apple's
+  [Disclosure controls](https://developer.apple.com/design/human-interface-guidelines/disclosure-controls)
+  guidance (2026-12-13). Detail people rarely need starts hidden; the facts the page is for stay
+  outside it. The default is a native `<details>` whose `<summary>` takes `disclosureSummary` from
+  `src/components/ui/Disclosure.tsx`: a 44px target, the dashed focus outline, and the browser's own
+  triangle, which points right while hidden and down while shown. A button that opens a row, list or
+  section in place sets `aria-expanded` and `aria-controls` and shows `DisclosureChevron`, the same
+  triangle. A button whose arrow points down, then up when open, is only for extra options of one
+  control: it sits beside that control, and a view has one at most (the match log Filters). The label
+  names what opens, never a bare "More". `tests/unit/disclosureControls.test.ts` checks this.
 - **Alerts:** a ground, not a stripe: tint for info, sun for a deadline, white with a red outline for
   an error, stone for an outage; success is white with a hairline and says so in words. Text stays
   ink. `alertStyles` in `controlStyles.ts` sets the ground; `ui/Alert.tsx` uses it, and a queued
