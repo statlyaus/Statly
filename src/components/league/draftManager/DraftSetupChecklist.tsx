@@ -4,10 +4,35 @@ import { Calendar, CheckCircle2, Settings, AlertTriangle } from 'lucide-react';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import type { DraftManagerState } from './useDraftManager';
 
+function formatPickClock(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return '2 minutes per pick';
+  if (seconds % 60 === 0) {
+    const minutes = seconds / 60;
+    return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'} per pick`;
+  }
+  return `${seconds} seconds per pick`;
+}
+
 /** Readiness checklist and the button that opens draft settings. */
 export function DraftSetupChecklist({ manager }: { manager: DraftManagerState }) {
-  const { setShowDraftSettings, isCommissioner, hasEnoughMembers, canCreateDraft, readinessItems } =
-    manager;
+  const {
+    setShowDraftSettings,
+    isCommissioner,
+    hasEnoughMembers,
+    canCreateDraft,
+    readinessItems,
+    draftSettings,
+  } = manager;
+
+  const formatLabel = draftSettings.draftType === 'linear' ? 'Linear draft' : 'Snake draft';
+  const pickClockLabel = formatPickClock(draftSettings.timePerPick);
+  const autoPickLabel = draftSettings.autoPickRules.enabled
+    ? 'Queue first, then best available'
+    : 'Disabled';
+  const draftOrderLabel =
+    draftSettings.pickOrder === 'manual'
+      ? 'Manual commissioner order'
+      : 'Randomised unless changed';
 
   return (
     <div className="grid gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -46,20 +71,20 @@ export function DraftSetupChecklist({ manager }: { manager: DraftManagerState })
           </div>
           <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
             <div>
-              <p className="text-muted-foreground">Default format</p>
-              <p className="font-medium text-foreground">Snake draft</p>
+              <p className="text-muted-foreground">Draft format</p>
+              <p className="font-medium text-foreground">{formatLabel}</p>
             </div>
             <div>
               <p className="text-muted-foreground">Pick clock</p>
-              <p className="font-medium text-foreground">2 minutes per pick</p>
+              <p className="font-medium text-foreground">{pickClockLabel}</p>
             </div>
             <div>
               <p className="text-muted-foreground">Auto-pick</p>
-              <p className="font-medium text-foreground">Queue first, then best available</p>
+              <p className="font-medium text-foreground">{autoPickLabel}</p>
             </div>
             <div>
               <p className="text-muted-foreground">Draft order</p>
-              <p className="font-medium text-foreground">Randomised unless changed</p>
+              <p className="font-medium text-foreground">{draftOrderLabel}</p>
             </div>
           </div>
         </div>

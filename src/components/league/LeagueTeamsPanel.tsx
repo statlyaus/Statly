@@ -217,9 +217,8 @@ export function LeagueTeamsPanel({
                             member.teamName || 'Unnamed team'
                           )}
                         </p>
-                        {/* Both ends of an ID tell people apart, so it is cut in the middle. */}
-                        <p className="mt-0.5 text-xs text-muted-foreground" title={member.userId}>
-                          {middleEllipsis(member.userId)}
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {member.managerName || 'Coach'}
                         </p>
                       </div>
                     </div>
@@ -275,8 +274,4 @@ export function LeagueTeamsPanel({
       {confirmDialog}
     </section>
   );
-}
-
-function middleEllipsis(value: string): string {
-  return value.length > 14 ? `${value.slice(0, 4)}…${value.slice(-6)}` : value;
 }

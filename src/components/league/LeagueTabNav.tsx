@@ -24,6 +24,7 @@ interface LeagueTabNavProps {
   activeTab: TabType;
   tabGroups: TabGroup[];
   onTabChange: (tabId: TabType) => void;
+  preDraft?: boolean;
 }
 
 function TabBadge({ count, label = 'unread' }: { count: number; label?: string }) {
@@ -39,8 +40,8 @@ function TabBadge({ count, label = 'unread' }: { count: number; label?: string }
 }
 
 /** League section menu: a select on small screens, primary tabs plus a More menu from md up. */
-export function LeagueTabNav({ activeTab, tabGroups, onTabChange }: LeagueTabNavProps) {
-  const { primaryTabs, overflowGroups } = partitionLeagueTabs(tabGroups);
+export function LeagueTabNav({ activeTab, tabGroups, onTabChange, preDraft }: LeagueTabNavProps) {
+  const { primaryTabs, overflowGroups } = partitionLeagueTabs(tabGroups, { preDraft });
   const activeOverflowTab: Tab | undefined = overflowGroups
     .flatMap((group) => group.tabs)
     .find((tab) => tab.id === activeTab);

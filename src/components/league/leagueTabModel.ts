@@ -62,14 +62,24 @@ export const PRIMARY_LEAGUE_TAB_IDS = [
   'trades',
 ] as const satisfies readonly TabType[];
 
-const PRIMARY_LEAGUE_TAB_SET = new Set<TabType>(PRIMARY_LEAGUE_TAB_IDS);
+export const PRE_DRAFT_PRIMARY_LEAGUE_TAB_IDS = [
+  'overview',
+  'draft',
+  'teams',
+  'lineup',
+  'waivers',
+  'trades',
+] as const satisfies readonly TabType[];
 
 export interface PartitionedLeagueTabs {
   primaryTabs: Tab[];
   overflowGroups: TabGroup[];
 }
 
-export function partitionLeagueTabs(tabGroups: readonly TabGroup[]): PartitionedLeagueTabs {
+export function partitionLeagueTabs(
+  tabGroups: readonly TabGroup[],
+  options: { preDraft?: boolean } = {}
+): PartitionedLeagueTabs {
   const tabsById = new Map<TabType, Tab>();
   for (const group of tabGroups) {
     for (const tab of group.tabs) {
@@ -77,14 +87,19 @@ export function partitionLeagueTabs(tabGroups: readonly TabGroup[]): Partitioned
     }
   }
 
-  const primaryTabs = PRIMARY_LEAGUE_TAB_IDS.map((tabId) => tabsById.get(tabId)).filter(
-    (tab): tab is Tab => Boolean(tab)
-  );
+  const primaryIds: readonly TabType[] = options.preDraft
+    ? PRE_DRAFT_PRIMARY_LEAGUE_TAB_IDS
+    : PRIMARY_LEAGUE_TAB_IDS;
+  const primarySet = new Set<TabType>(primaryIds);
+
+  const primaryTabs = primaryIds
+    .map((tabId) => tabsById.get(tabId))
+    .filter((tab): tab is Tab => Boolean(tab));
 
   const overflowGroups = tabGroups
     .map((group) => ({
       ...group,
-      tabs: group.tabs.filter((tab) => !PRIMARY_LEAGUE_TAB_SET.has(tab.id)),
+      tabs: group.tabs.filter((tab) => !primarySet.has(tab.id)),
     }))
     .filter((group) => group.tabs.length > 0);
 

@@ -78,6 +78,7 @@ export interface LeagueMember {
   id: string;
   leagueId: string;
   userId: string;
+  managerName?: string;
   role: MemberRole;
   teamName: string;
   teamLogoUrl?: string;
