@@ -52,7 +52,7 @@ export function PublicSiteShell({
       </a>
       <div className="flex min-h-dvh flex-col">
         {/* The cobalt bar with the Sherrin wordmark, the same as the app's (owner, 2026-11-21). */}
-        <header className="ground-cobalt sticky top-0 z-40">
+        <header data-sticky-header="public" className="ground-cobalt sticky top-0 z-40">
           <nav
             aria-label="Primary"
             className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-7 px-4 pt-2 sm:h-16 sm:flex-nowrap sm:px-6 sm:pt-0 lg:px-10"

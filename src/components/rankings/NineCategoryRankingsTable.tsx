@@ -60,7 +60,13 @@ function NineCategoryRankingsTable({ players }: Props): React.JSX.Element {
 
   return (
     <div className={cn(tableStyles.frame, 'relative overflow-hidden')}>
-      <div className="overflow-auto max-h-[80vh]">
+      <div
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Scrollable table needs a keyboard-scroll target.
+        tabIndex={0}
+        role="region"
+        aria-label="Nine category player rankings"
+        className="overflow-x-auto focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-[3px] lg:max-h-[80vh] lg:overflow-auto"
+      >
         <table className={cn(tableStyles.table, 'min-w-full')}>
           <caption className="sr-only">Nine category player rankings table</caption>
           <thead className="bg-muted sticky top-0 z-50 border-b-[1.5px] border-foreground">

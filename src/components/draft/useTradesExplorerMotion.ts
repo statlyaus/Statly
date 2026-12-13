@@ -59,7 +59,7 @@ export function useTradesExplorerMotion({
         const next = filteredTrades[nextIndex];
         if (next) {
           setActiveTradeId(next.tradeId);
-          const prefersDesktop = window.matchMedia('(min-width: 768px)').matches;
+          const prefersDesktop = window.matchMedia('(min-width: 1024px)').matches;
           const el = prefersDesktop
             ? (document.getElementById(`desktop-trade-row-${next.tradeId}`) ??
               document.getElementById(`mobile-trade-row-${next.tradeId}`))
@@ -96,6 +96,9 @@ export function useTradesExplorerMotion({
           );
         }
         panel?.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'nearest' });
+        if (window.matchMedia('(min-width: 1024px)').matches) {
+          document.getElementById('trade-detail-heading')?.focus({ preventScroll: true });
+        }
       }, 80);
     });
 

@@ -7,6 +7,7 @@ import { preloadLeagueTab } from './leagueTabPanels';
 import {
   SOCIAL_PAGE_VIEWS,
   getLeagueTabFromSearch,
+  getSocialTabHref,
   groupLeagueTabs,
   type Tab,
   type TabType,
@@ -76,7 +77,7 @@ export function useLeagueTabs({
     // Chat, Posts and Activity live on the league social page, one view each.
     const socialView = SOCIAL_PAGE_VIEWS[tabId as keyof typeof SOCIAL_PAGE_VIEWS];
     if (socialView !== undefined) {
-      router.push(`/leagues/${league.id}/social${socialView ? `?view=${socialView}` : ''}`);
+      router.push(getSocialTabHref(league.id, tabId as keyof typeof SOCIAL_PAGE_VIEWS));
       return;
     }
     setActiveTab(tabId);
@@ -97,12 +98,31 @@ export function useLeagueTabs({
         initialTradeCentre && initialTradeCentre.counts.inbox + initialTradeCentre.counts.review > 0
           ? initialTradeCentre.counts.inbox + initialTradeCentre.counts.review
           : undefined,
+      badgeLabel: 'pending',
     },
     { id: 'waivers', name: 'Waivers' },
     { id: 'draft', name: 'Draft' },
-    { id: 'social', name: 'Chat', badge: socialUnread.chat || undefined },
-    { id: 'posts', name: 'Posts', badge: socialUnread.board || undefined },
-    { id: 'activity', name: 'Activity', badge: socialUnread.activity || undefined },
+    {
+      id: 'social',
+      name: 'Chat',
+      badge: socialUnread.chat || undefined,
+      badgeLabel: 'unread',
+      href: getSocialTabHref(league.id, 'social'),
+    },
+    {
+      id: 'posts',
+      name: 'Posts',
+      badge: socialUnread.board || undefined,
+      badgeLabel: 'unread',
+      href: getSocialTabHref(league.id, 'posts'),
+    },
+    {
+      id: 'activity',
+      name: 'Activity',
+      badge: socialUnread.activity || undefined,
+      badgeLabel: 'unread',
+      href: getSocialTabHref(league.id, 'activity'),
+    },
     { id: 'team-settings', name: 'Team settings' },
   ];
   const tabs: Tab[] = canAccessCompetitionRules

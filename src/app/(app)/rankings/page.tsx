@@ -1,5 +1,8 @@
+import type { Metadata } from 'next';
 import { unstable_cache } from 'next/cache';
 import { ArrowDown, Flame, Minus, Star, TrendingDown, TrendingUp } from 'lucide-react';
+
+export const metadata: Metadata = { title: 'Rankings' };
 
 import NineCategoryRankingsTable from '@/components/rankings/NineCategoryRankingsTable';
 import { resolveCurrentStatsSeason } from '@/server/players/currentStatsSeason';

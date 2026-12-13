@@ -307,8 +307,12 @@ function SeasonView({ d }: { d: DawsonSeason }) {
           </p>
         </div>
         <div className="flex h-8 border-2 border-foreground" aria-hidden="true">
-          {POOLS.map((k) => (
-            <span key={k} className={POOL_FILL[k]} style={{ flexGrow: Math.max(0, parts[k]) }} />
+          {POOLS.filter((k) => parts[k] > 0).map((k) => (
+            <span
+              key={k}
+              className={`${POOL_FILL[k]} border-r-2 border-card last:border-r-0`}
+              style={{ flexGrow: parts[k] }}
+            />
           ))}
         </div>
         <Tally

@@ -432,11 +432,11 @@ export function TradeComposer({
         <aside
           aria-label={reviewing ? 'Confirm trade' : 'Your trade'}
           className={`fixed inset-x-0 bottom-0 z-30 flex flex-col overflow-hidden border-t-[2.5px] border-foreground bg-card lg:sticky lg:top-20 lg:z-auto lg:max-h-[calc(100dvh-11rem)] lg:border lg:border-border ${
-            reviewing ? 'max-h-[85dvh] overflow-y-auto' : 'max-h-[75dvh]'
+            reviewing ? 'max-h-[85dvh]' : 'max-h-[75dvh]'
           }`}
         >
           {reviewing && partner ? (
-            <div className="min-h-0 overflow-y-auto pb-20 lg:pb-0">
+            <div className="min-h-0 flex-1 overflow-y-auto pb-20 lg:pb-0">
               <TradeReviewStep
                 viewerTeam={viewerTeam}
                 partnerTeam={partner}

@@ -60,7 +60,13 @@ export function WaiverPlayerTable({
 
   return (
     <div className="relative min-h-0">
-      <div className="max-h-[680px] overflow-auto">
+      <div
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Scrollable table needs a keyboard-scroll target.
+        tabIndex={0}
+        role="region"
+        aria-label="Available waiver players"
+        className="overflow-x-auto focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-[3px] lg:max-h-[680px] lg:overflow-auto"
+      >
         <table
           className={cn(tableStyles.table, 'table-fixed')}
           style={{ minWidth: tableMinWidth }}

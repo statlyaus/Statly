@@ -176,6 +176,7 @@ export default function GiphyMessageMedia({ gif }: GiphyMessageMediaProps): Reac
                 className="mt-2 block text-right text-xs font-bold tracking-wide text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Powered by GIPHY
+                <span className="sr-only"> (opens in a new tab)</span>
               </a>
             </div>
           </dialog>
@@ -188,6 +189,7 @@ export default function GiphyMessageMedia({ gif }: GiphyMessageMediaProps): Reac
           className={buttonStyles({ className: 'ground-white' })}
         >
           View GIF on GIPHY
+          <span className="sr-only"> (opens in a new tab)</span>
         </a>
       ) : (
         <div
@@ -205,6 +207,7 @@ export default function GiphyMessageMedia({ gif }: GiphyMessageMediaProps): Reac
           className="mt-1 block text-right text-[0.6875rem] font-bold tracking-wide underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 text-muted-foreground hover:text-foreground focus-visible:ring-ring"
         >
           Powered by GIPHY
+          <span className="sr-only"> (opens in a new tab)</span>
         </a>
       ) : null}
     </div>

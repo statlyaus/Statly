@@ -57,7 +57,9 @@ for (const viewport of [
         ).toBeVisible();
       }
 
-      const navigationItems = leagueNavigation.getByRole('button');
+      const navigationItems = leagueNavigation
+        .getByRole('button')
+        .or(leagueNavigation.getByRole('link'));
       await overview.focus();
       const itemCount = await navigationItems.count();
       for (let index = 1; index < itemCount; index += 1) {
