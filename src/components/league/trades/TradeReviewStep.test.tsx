@@ -96,7 +96,9 @@ describe('TradeReviewStep', () => {
     expect(
       screen.getByRole('heading', { level: 5, name: 'Category comparison' })
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Send offer to AFL Legends' })).toHaveClass('min-h-11');
+    expect(screen.getByRole('button', { name: 'Send offer to AFL Legends' })).toHaveClass(
+      'min-h-11'
+    );
     expect(screen.queryByText(/injur|available to play/i)).not.toBeInTheDocument();
   });
 
@@ -223,18 +225,16 @@ describe('TradeReviewStep', () => {
     expect(onMessageChange).toHaveBeenCalledWith('A fair swap');
   });
 
-  it('wires edit, submit, and optional counteroffer actions without transport concerns', async () => {
+  it('wires edit and submit actions in counteroffer mode without adding a third footer button', async () => {
     const user = userEvent.setup();
     const onBack = vi.fn();
     const onSubmit = vi.fn();
-    const onCancelCounter = vi.fn();
     render(
       <TradeReviewStep
         {...createProps({
           mode: 'counteroffer',
           onBack,
           onSubmit,
-          onCancelCounter,
         })}
       />
     );
@@ -242,15 +242,14 @@ describe('TradeReviewStep', () => {
     const back = screen.getByRole('button', { name: 'Edit' });
     expect(screen.getByRole('heading', { name: 'Send to AFL Legends?' })).toBeInTheDocument();
     const submit = screen.getByRole('button', { name: 'Send counter to AFL Legends' });
-    const cancel = screen.getByRole('button', { name: 'Cancel counter' });
+    expect(screen.queryByRole('button', { name: 'Cancel counter' })).not.toBeInTheDocument();
+    expect(within(back.parentElement!).getAllByRole('button')).toHaveLength(2);
     expect(back).toHaveClass('min-h-11');
     expect(submit).toHaveClass('min-h-11');
     await user.click(back);
     await user.click(submit);
-    await user.click(cancel);
     expect(onBack).toHaveBeenCalledOnce();
     expect(onSubmit).toHaveBeenCalledOnce();
-    expect(onCancelCounter).toHaveBeenCalledOnce();
   });
 
   it('keeps submission errors neutral without obscuring the checkpoint actions', () => {
@@ -276,14 +275,12 @@ describe('TradeReviewStep', () => {
         {...createProps({
           mode: 'counteroffer',
           isSubmitting: true,
-          onCancelCounter: vi.fn(),
         })}
       />
     );
 
     expect(screen.getByRole('textbox', { name: 'Note (optional)' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Cancel counter' })).toBeDisabled();
     const sending = screen.getByRole('button', {
       name: 'Sending counter to AFL Legends…',
     });
