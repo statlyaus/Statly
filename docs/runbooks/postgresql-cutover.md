@@ -16,49 +16,56 @@ of this checklist.
 
 ## Decided targets
 
-- Fantasy database: Google Cloud SQL for PostgreSQL 16, its own instance in the existing Google Cloud
-  project.
-- Website and API routes: Netlify.
-- Draft room (Socket.IO), BullMQ workers, and the stats import: Google Cloud Run.
-- Redis: a managed instance reachable from Netlify and Cloud Run.
+- Infrastructure as Code: `infrastructure/fantasy-production/` (OpenTofu 1.12.5, Australian region
+  `australia-southeast2` Melbourne or `australia-southeast1` Sydney).
+- Fantasy database: Google Cloud SQL for PostgreSQL 16 (`statly-fantasy-pg16`) in `statly-4cbed`,
+  with automated daily backups, 7-day PITR, TLS required (`ENCRYPTED_ONLY`), `deletion_protection`,
+  and dedicated non-superuser `statly_app` and `statly_migrate` accounts.
+- Fantasy website, API routes, Socket.IO draft room, BullMQ draft worker, and AFL stats ETL: Google
+  Cloud Run (`statly-fantasy-web`, `statly-fantasy-socket`, `statly-fantasy-draft-worker`, and
+  bounded match-day Cloud Run Job `statly-etl`), each connected to Cloud SQL through the native
+  Cloud SQL Auth Proxy with hard `max_instances` caps and `PRISMA_CONNECTION_LIMIT=5`.
+- Scheduled crons: Google Cloud Scheduler invoking `/api/cron/*` with short-lived Google OIDC ID
+  tokens (`statly-fantasy-scheduler`), keeping `CRON_SECRET` as an operator fallback. All schedules
+  deploy paused (`enable_schedules = false`) until smoke checks pass.
+- Redis: managed Redis Cloud in Sydney (Free 30 MB or Essentials 250 MB, TLS, `noeviction`) via
+  Secret Manager `statly-fantasy-redis-url`, with an OpenTofu toggle (`use_gcp_memorystore = true`)
+  for VPC-private Memorystore when scaling up.
+- Transactional email: Resend (`statly.com.au`, SPF/DKIM/DMARC verified) via `RESEND_API_KEY`.
+- Public AFL Trades site: stays isolated on Netlify Free (`STATLY_TRADES_ONLY=true`) so fantasy
+  traffic and crons never compete with Netlify credits.
 
-The code reads plain connection strings (`DATABASE_URL`, `DIRECT_DATABASE_URL`), so a provider
-change later is a configuration change, not a code change.
+The code reads plain connection strings (`DATABASE_URL`, `DIRECT_DATABASE_URL`, `REDIS_URL`), so a
+provider change later is a configuration change, not a code change.
 
-## 1. Provision the database
+## 1. Provision the database and infrastructure
 
-- [ ] Cloud SQL instance created for PostgreSQL 16 in the production region.
-- [ ] Automated backups on, with point-in-time recovery enabled.
-- [ ] TLS required for every connection.
-- [ ] A dedicated application user and database; no application process uses the `postgres` user.
-- [ ] Connection budget written down: web/API, Socket.IO, every worker, cron, and the stats import
-      together stay under the instance's connection limit, with pooling where a runtime opens many
-      short connections.
+- [ ] Claim Google AI Ultra 5x credits and relink billing on `statly-4cbed` with the free GCP
+      Billing Budget Alert (`billing_account_id` in OpenTofu, alerts at 25% / 62.5% / 95% of $40).
+- [ ] Review and apply `infrastructure/fantasy-production/` (`tofu plan` then `tofu apply` with
+      `enable_schedules = false`).
+- [ ] Confirm Cloud SQL PostgreSQL 16 has automated backups, 7-day PITR, `ENCRYPTED_ONLY` TLS, and
+      dedicated `statly_app` / `statly_migrate` users (no application process uses `postgres`).
+- [ ] Connection budget verified against `database_max_connections = 50`: web (max 2 × 5 = 10),
+      Socket.IO (max 2 × 5 = 10), draft worker (1 × 5 = 5), ETL (1 × 3 = 3), migrations/admin (5),
+      leaving 17 connections of headroom.
 - [ ] One backup restored into a scratch instance, and the application smoke checks below passed
       against it. Delete the scratch instance afterwards.
 
-## 2. Choose how Netlify reaches the database
+## 2. Database connectivity
 
-Netlify functions are short-lived and have no fixed egress address. Choose one and record why:
-
-- **Cloud SQL connector** (or Auth Proxy) with IAM authentication, preferred when the function runtime
-  supports it; or
-- **public IP with TLS required** and a strong password, accepting that Netlify's egress cannot be
-  allow-listed.
-
-Cloud Run services use the Cloud SQL connector.
+Every Cloud Run workload (`web`, `socket`, `draft-worker`, `etl`) connects to Cloud SQL through the
+native Cloud SQL Auth Proxy volume mount (`/cloudsql`) using `roles/cloudsql.client`, with
+`PRISMA_CONNECTION_LIMIT=5` applied automatically by `src/lib/prisma.ts`.
 
 ## 3. Store secrets
 
-- [ ] `DATABASE_URL` (pooled application connection) and `DIRECT_DATABASE_URL` (direct connection,
-      used only by migrations) set in Netlify's environment for production.
-- [ ] The same values, plus `REDIS_URL` and the server-only Firebase credentials, in Google Secret
-      Manager and mounted into each Cloud Run service.
-- [ ] `CRON_SECRET` set in Netlify. The scheduled functions in `netlify/functions/` (daily jobs,
-      trades every 5 minutes, the Bloodsucker sweep every 5 minutes, waivers hourly with a 6 am
-      Melbourne run, round scoring hourly, injuries every 6 hours from 1 January to 7 October) call
-      `/api/cron/*` with it,
-      and those routes refuse every call without it.
+- [ ] Populate the 8 Secret Manager secret versions declared in
+      `infrastructure/fantasy-production/secrets.tf` out of band (never in Git or OpenTofu state):
+      `statly-fantasy-database-url`, `statly-fantasy-direct-database-url` (migrations only, never
+      bound to runtime workloads), `statly-fantasy-redis-url`, `statly-fantasy-firebase-admin-sa`,
+      `statly-fantasy-cron-secret`, `statly-fantasy-admin-secret`, `statly-fantasy-sentry-dsn`, and
+      `statly-fantasy-resend-api-key`.
 - [ ] Nothing printed in build logs, committed, or placed in a `NEXT_PUBLIC_` variable.
 
 ## 4. Create the schema

@@ -9,8 +9,11 @@ echo "================================"
 
 # Configuration
 PROJECT_ID=${GOOGLE_CLOUD_PROJECT:-"statly-4cbed"}
-REGION=${DEPLOY_REGION:-"us-central1"}
+REGION=${DEPLOY_REGION:-"australia-southeast2"}
 JOB_NAME="statly-etl"
+ETL_MEMORY=${ETL_MEMORY:-"1Gi"}
+ETL_TASK_TIMEOUT=${ETL_TASK_TIMEOUT:-"21600s"}
+CLOUDSQL_INSTANCE_CONNECTION_NAME=${CLOUDSQL_INSTANCE_CONNECTION_NAME:-""}
 
 # Check requirements
 echo "📋 Checking requirements..."
@@ -26,8 +29,8 @@ if ! command -v docker &> /dev/null; then
 fi
 
 # Credentials come from Secret Manager, never from this shell or the job's plain environment.
-FIREBASE_SECRET=${ETL_FIREBASE_SECRET:-"statly-etl-firebase-service-account"}
-DATABASE_URL_SECRET=${ETL_DATABASE_URL_SECRET:-"statly-etl-database-url"}
+FIREBASE_SECRET=${ETL_FIREBASE_SECRET:-"statly-fantasy-firebase-admin-sa"}
+DATABASE_URL_SECRET=${ETL_DATABASE_URL_SECRET:-"statly-fantasy-database-url"}
 
 for secret in "$FIREBASE_SECRET" "$DATABASE_URL_SECRET"; do
     if ! gcloud secrets describe "$secret" --project "$PROJECT_ID" &> /dev/null; then
@@ -51,21 +54,27 @@ Rscript -e 'packages <- c("fitzRoy", "jsonlite", "janitor", "dplyr", "stringr");
 echo "✅ R data fetcher dependencies available"
 
 # Deploy as a Cloud Run Job: the live guard is a long-running loop with no HTTP listener, so it
-# cannot be a Cloud Run service. One task runs the loop for just under a day; Cloud Scheduler starts
-# the next execution each day. Nothing is public: the job has no URL.
+# cannot be a Cloud Run service. Each execution runs for a bounded AFL match window (default 6h);
+# Cloud Scheduler triggers it on match days. Nothing is public: the job has no URL.
 echo ""
 echo "☁️  Deploying the Cloud Run Job..."
 
-gcloud run jobs deploy $JOB_NAME \
+CLOUDSQL_ARGS=()
+if [ -n "$CLOUDSQL_INSTANCE_CONNECTION_NAME" ]; then
+    CLOUDSQL_ARGS=(--set-cloudsql-instances="$CLOUDSQL_INSTANCE_CONNECTION_NAME")
+fi
+
+gcloud run jobs deploy "$JOB_NAME" \
     --source . \
-    --region $REGION \
-    --project $PROJECT_ID \
+    --region "$REGION" \
+    --project "$PROJECT_ID" \
     --set-secrets="FIREBASE_SERVICE_ACCOUNT_JSON_BASE64=$FIREBASE_SECRET:latest,DATABASE_URL=$DATABASE_URL_SECRET:latest" \
-    --memory 512Mi \
+    --memory "$ETL_MEMORY" \
     --cpu 1 \
     --tasks 1 \
     --max-retries 1 \
-    --task-timeout 86100s
+    --task-timeout "$ETL_TASK_TIMEOUT" \
+    "${CLOUDSQL_ARGS[@]}"
 
 echo ""
 echo "✅ Job deployed. It does not run until it is scheduled or executed."

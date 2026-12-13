@@ -36,6 +36,7 @@ const AUTHORIZATION_PATTERNS: readonly RegExp[] = [
   /ADMIN_SECRET/,
   /CRON_SECRET/,
   /isCronRequestAuthorized/,
+  /isCronOrSchedulerAuthorized/,
   /INTERNAL_TASK_SECRET/,
   /METRICS_API_KEY/,
   /METRICS_BEARER_TOKEN/,
