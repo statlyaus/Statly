@@ -44,13 +44,7 @@ const [V1, V2, B1, O1, F1, F2] = PLAYERS as [string, string, string, string, str
 const HOUR = 60 * 60 * 1000;
 const NOW = new Date();
 
-const firestoreDoc = {
-  get: async () => ({ exists: false, data: () => undefined }),
-  set: async () => undefined,
-  update: async () => undefined,
-};
-const firestore = { doc: () => firestoreDoc, collection: () => ({ doc: () => firestoreDoc }) };
-const waiverStore = new PrismaWaiverClaimStore(prisma, firestore as never);
+const waiverStore = new PrismaWaiverClaimStore(prisma);
 const waivers = new WaiverProcessingService(prisma, waiverStore);
 
 const removeFixture = () =>

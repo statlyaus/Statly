@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 
-import { adminDb } from '@/lib/firebaseAdmin';
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
@@ -179,8 +178,6 @@ type WaiverSettlementTransaction = Pick<
   PrismaTransactionClient,
   'league' | 'leagueMember' | 'teamAction' | 'waiverPriority'
 >;
-
-type FirestoreLike = Pick<typeof adminDb, 'collection' | 'doc'>;
 
 type CanonicalRosterPlan =
   | {
@@ -757,15 +754,9 @@ type PrismaWaiverStoreTransaction = Omit<PrismaWaiverStoreDb, '$transaction'>;
  * Canonical waiver claim store.
  *
  * Prisma `TeamAction` rows and the `WaiverPriority` model own waiver claims and priority state.
- * Firestore is written only as a compatibility projection of claims (`writeSubmittedClaimProjection`,
- * `updateClaimProjection`) and is never read back as the authority for a decision. The
- * former Firestore-authoritative store was removed so no read path can fall back to it.
  */
 export class PrismaWaiverClaimStore implements ClaimStore {
-  constructor(
-    private readonly db: PrismaWaiverStoreDb = prisma,
-    private readonly firestore: FirestoreLike = adminDb
-  ) {}
+  constructor(private readonly db: PrismaWaiverStoreDb = prisma) {}
 
   // Taken only when no run holds the lease or its holder has gone stale; returns this run's token.
   async acquireProcessingLease(leagueId: string): Promise<Date | null> {
@@ -1050,20 +1041,7 @@ export class PrismaWaiverClaimStore implements ClaimStore {
       ...(typeof input.bidAmount === 'number' ? { bidAmount: input.bidAmount } : {}),
     };
 
-    try {
-      await Promise.all([
-        this.writeSubmittedClaimProjection(claim),
-        this.recordActivity({ leagueId: input.leagueId, claim, type: 'waiver-submitted' }),
-      ]);
-    } catch (error) {
-      // The claim and its reserved bid are already committed in Prisma; the Firestore copy is only a
-      // compatibility projection, so a failed write must not cancel the claim.
-      logger.warn('Failed to write Firestore waiver compatibility projection after submit', {
-        leagueId: input.leagueId,
-        claimId: action.id,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
+    await this.recordActivity({ leagueId: input.leagueId, claim, type: 'waiver-submitted' });
 
     return { id: action.id, processingAt };
   }
@@ -1097,18 +1075,14 @@ export class PrismaWaiverClaimStore implements ClaimStore {
     await this.advancePriorityRows(tx, claim.leagueId, claim.userId);
   }
 
-  async publishSettlement(input: {
+  async publishSettlement(_input: {
     leagueId: string;
     claim: WaiverClaim;
     status: 'SUCCESSFUL' | 'FAILED';
     processedAt: Date;
     reason?: string;
   }): Promise<void> {
-    await this.updateClaimProjection(input.leagueId, input.claim.id, {
-      status: input.status,
-      processedAt: input.processedAt,
-      ...(input.reason ? { reason: input.reason } : {}),
-    });
+    // Settlement is persisted canonically in Prisma; no external claim projection is maintained.
   }
 
   async cancelPendingClaim(input: CancelWaiverClaimInput): Promise<void> {
@@ -1130,13 +1104,6 @@ export class PrismaWaiverClaimStore implements ClaimStore {
       if (typeof input.claim.bidAmount === 'number' && input.claim.bidAmount > 0) {
         await this.releasePendingBid(tx, input.claim);
       }
-    });
-
-    await this.updateClaimProjection(input.leagueId, input.claimId, {
-      status: 'CANCELLED',
-      processedAt: cancelledAt,
-      cancelledBy: input.cancelledBy,
-      cancelledAt,
     });
   }
 
@@ -1483,40 +1450,5 @@ export class PrismaWaiverClaimStore implements ClaimStore {
       orderBy: { priority: 'asc' },
       select: { memberId: true, priority: true, remainingFAAB: true, pendingBidTotal: true },
     });
-  }
-
-  private async writeSubmittedClaimProjection(claim: WaiverClaim): Promise<void> {
-    await this.firestore
-      .collection(`leagues/${claim.leagueId}/waivers`)
-      .doc(claim.id)
-      .set({
-        leagueId: claim.leagueId,
-        userId: claim.userId,
-        teamId: claim.teamId,
-        playerId: claim.playerId,
-        priority: claim.priority,
-        status: 'PENDING',
-        canonicalActionId: claim.id,
-        createdAt: claim.createdAt,
-        ...(claim.processingAt ? { processingAt: claim.processingAt } : {}),
-        ...(claim.dropPlayerId ? { dropPlayerId: claim.dropPlayerId } : {}),
-        ...(typeof claim.bidAmount === 'number' ? { bidAmount: claim.bidAmount } : {}),
-      });
-  }
-
-  private async updateClaimProjection(
-    leagueId: string,
-    claimId: string,
-    data: Record<string, unknown>
-  ): Promise<void> {
-    try {
-      await this.firestore.doc(`leagues/${leagueId}/waivers/${claimId}`).update(data);
-    } catch (error) {
-      logger.warn('Failed to update Firestore waiver compatibility projection', {
-        leagueId,
-        claimId,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
   }
 }
