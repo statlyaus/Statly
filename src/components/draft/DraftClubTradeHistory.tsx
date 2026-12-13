@@ -5,6 +5,7 @@ import Link from 'next/link';
 
 import { DraftTeamLogo } from '@/components/draft/DraftHubState';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { SearchField } from '@/components/ui/SearchField';
 import { draftHubHeroShellClass, draftHubSkyPillClass } from '@/components/draft/draftHubChrome';
 import type { DraftClubTradeRefRow } from '@/lib/draftTrades/contracts';
 import { filterClubTradeRefs } from '@/lib/draftTrades/clubTradeRefSearch';
@@ -18,7 +19,6 @@ import {
   badgeStyles,
   buttonStyles,
   fieldLabelStyles,
-  fieldStyles,
   tableStyles,
   textLinkStyles,
 } from '@/components/ui/controlStyles';
@@ -178,11 +178,9 @@ export function DraftClubTradeHistory({
         <div className="mt-4 grid gap-3 border border-border bg-card p-4">
           <label className={cn(fieldLabelStyles, 'w-full max-w-2xl')} htmlFor={searchId}>
             <span className="text-sm font-medium">Search</span>
-            <input
+            <SearchField
               id={searchId}
-              type="search"
-              enterKeyHint="search"
-              className={cn(fieldStyles({ size: 'sm' }), 'w-full')}
+              size="sm"
               placeholder="Title, year, pick text, trade id…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}

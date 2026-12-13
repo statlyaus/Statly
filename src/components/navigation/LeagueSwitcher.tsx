@@ -155,27 +155,49 @@ export default function LeagueSwitcher() {
     }
   };
 
+  const handleSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Escape' && query.length > 0) {
+      event.preventDefault();
+      event.stopPropagation();
+      setQuery('');
+      return;
+    }
+    if (event.key === 'Enter' && !event.nativeEvent.isComposing && filteredLeagues.length > 0) {
+      const topLeague = filteredLeagues[0];
+      if (topLeague) {
+        event.preventDefault();
+        onChange(topLeague.id);
+        setIsOpen(false);
+        setQuery('');
+      }
+    }
+  };
+
   return (
     <div className="relative inline-flex items-center gap-2">
-      <label htmlFor="league-switcher-search" className="sr-only">
-        Select league
-      </label>
       <Popover open={isOpen} onOpenChange={handleOpenChange}>
         <PopoverTrigger className="ground-stone flex items-center gap-2 rounded-full border border-border bg-muted px-3 py-2 text-sm font-semibold text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar-foreground">
-          <span className="max-w-[240px] truncate">{buttonLabel}</span>
+          <span className="max-w-[140px] truncate xl:max-w-[180px] 2xl:max-w-[240px]">
+            {buttonLabel}
+          </span>
           <ChevronDown
             aria-hidden="true"
             className={`h-4 w-4 text-muted-foreground transition-transform ${isOpen ? 'rotate-180' : ''}`}
+            aria-hidden="true"
           />
         </PopoverTrigger>
         <PopoverContent aria-label="Select league" className="min-w-[20rem] p-0">
           <Command>
             <div className="p-2">
+              <label htmlFor="league-switcher-search" className="sr-only">
+                Search leagues
+              </label>
               <CommandInput
                 id="league-switcher-search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search leagues..."
+                onKeyDown={handleSearchKeyDown}
+                placeholder="Search leagues"
               />
             </div>
             <CommandList>

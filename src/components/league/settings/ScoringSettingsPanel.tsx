@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { WholeNumberField } from '@/components/ui/WholeNumberField';
+import { MAX_LINEUP_SLOTS } from '@/server/leagues/lineupSettings';
 import {
   selectableLeagueFormatOptions,
   NO_LOSERS_EXPLANATION,
@@ -48,9 +49,6 @@ interface ScoringSettingsPanelProps {
 
 const SELECT_CLASS =
   'h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar';
-
-// The settings form's cap on one lineup slot type.
-const MAX_LINEUP_SLOTS = 20;
 
 const SLOT_LABELS: Record<keyof LeagueLineupSlotSettings, string> = {
   FWD: 'Forwards',
