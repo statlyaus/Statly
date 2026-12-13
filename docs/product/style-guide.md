@@ -280,7 +280,9 @@ One primitive per job, in `src/components/ui/`.
   keyboard position a quiet fill and an inset dashed outline. Dialog buttons are `buttonStyles`,
   primary first; a destructive confirm opens on Cancel (done 2026-11-20 in the `ui/` primitives,
   the toast and the core-token menus; area menus move with their palettes). Destructive choices
-  never live in a toast or a menu without a dialog.
+  never live in a toast or a menu without a dialog. Every toast has a Dismiss button. An error toast
+  stays until it is dismissed or replaced, so people can read it and copy it (Apple's Text views
+  guidance, 2026-12-13); success and info toasts leave after five seconds.
 - **Alerts:** a ground, not a stripe: tint for info, sun for a deadline, white with a red outline for
   an error, stone for an outage; success is white with a hairline and says so in words. Text stays
   ink. `alertStyles` in `controlStyles.ts` sets the ground; `ui/Alert.tsx` uses it, and a queued
