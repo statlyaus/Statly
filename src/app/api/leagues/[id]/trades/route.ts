@@ -10,6 +10,7 @@ import {
 } from '@/server/leagues/trades/tradeContracts';
 import { loadAuthorizedLeagueTradeCentre } from '@/server/leagues/trades/tradeReadModel';
 import { createLeagueTrade } from '@/server/leagues/trades/tradeService';
+import { notifyTradeProposalEmail } from '@/server/notifications/fantasyEmailEvents';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -47,6 +48,19 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const { id: leagueId } = await params;
     const input = await request.json().catch(() => undefined);
     const result = await createLeagueTrade(leagueId, userId, input);
+
+    const recipientMemberId =
+      input && typeof input === 'object' && 'recipientMemberId' in input
+        ? (input as { recipientMemberId?: unknown }).recipientMemberId
+        : undefined;
+    if (result.threadId && typeof recipientMemberId === 'string') {
+      void notifyTradeProposalEmail({
+        leagueId,
+        tradeId: result.threadId,
+        proposerUserId: userId,
+        recipientMemberId,
+      });
+    }
 
     return NextResponse.json(result, { status: 201, headers: privateHeaders });
   } catch (error) {
