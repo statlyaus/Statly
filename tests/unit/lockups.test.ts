@@ -37,9 +37,44 @@ describe('lockups: room to grow', () => {
     );
   });
 
-  it('the public tabs hold their bold width, so the current tab never shifts the row', () => {
-    expect(read('src/components/navigation/PublicNavigation.tsx')).toContain(
+  it('nav tabs hold their bold width, so the current tab never shifts the row', () => {
+    expect(read('src/components/navigation/TabText.tsx')).toContain(
       'after:content-[attr(data-text)]'
+    );
+    for (const path of [
+      'src/components/navigation/PublicNavigation.tsx',
+      'src/components/navigation/NavDropdown.tsx',
+    ]) {
+      expect(read(path)).toContain('<TabText');
+    }
+  });
+
+  it('the match centre tab strip leaves 8px around and between its chips', () => {
+    const source = read('src/components/advanced/RealTimeMatchCenter.tsx');
+    expect(source).toContain(
+      'flex max-w-full gap-2 overflow-x-auto overscroll-x-contain rounded-lg bg-muted p-2'
+    );
+    expect(source).not.toContain('space-x-1');
+  });
+
+  it('the draft order move buttons and grip sit 8px apart', () => {
+    const source = read('src/components/league/draftManager/DraftOrderSection.tsx');
+    const controls = source.slice(
+      source.indexOf('<MoveButtons') - 80,
+      source.indexOf('<MoveButtons')
+    );
+    expect(controls).toContain('gap-2');
+  });
+
+  it('ladder sort headers draw their ring inside the header cell', () => {
+    const source = read('src/components/league/standings/StandingsLadderParts.tsx');
+    expect(source).toContain('${focusInset}');
+    expect(source).not.toContain('focus-visible:ring-2');
+  });
+
+  it('League > Teams gives Actions a fixed width, so Removing never runs into Joined', () => {
+    expect(read('src/components/league/LeagueTeamsPanel.tsx')).toContain(
+      '<col className="w-40" />'
     );
   });
 
@@ -58,6 +93,12 @@ describe('lockups: one unit', () => {
     expect(link).toContain('sc-line-words');
   });
 
+  it('a trade offer header does not light up on hover, since only its chevron opens it', () => {
+    expect(read('src/components/league/trades/TradeOfferCard.tsx')).not.toContain(
+      "'hover:bg-muted'"
+    );
+  });
+
   it('a draft trade card only lights up on hover when the whole card opens something', () => {
     expect(read('src/components/draft/DraftTradesDesktopList.tsx')).not.toContain(
       'hover:bg-muted/60'
@@ -73,6 +114,24 @@ describe('lockups: same size in a row', () => {
     expect(row).not.toContain('size="sm"');
   });
 
+  it('team cards side by side stretch to one height, so their shortcut bars line up', () => {
+    expect(read('src/components/dashboard/ModularDashboard.tsx')).not.toContain(
+      'grid items-start gap-5 xl:grid-cols-2'
+    );
+    const source = read('src/components/dashboard/DashboardCards.tsx');
+    expect(source).toContain('flex h-full flex-col overflow-hidden');
+    expect(source).toContain('mt-auto grid auto-cols-fr');
+  });
+
+  it('the trade roster Next button and the league switcher are 44px at every width', () => {
+    expect(read('src/components/league/trades/TradeRosterWorkspace.tsx')).not.toContain(
+      'max-sm:min-h-11'
+    );
+    expect(read('src/components/navigation/LeagueSwitcher.tsx')).toMatch(
+      /<PopoverTrigger className="[^"]*min-h-11/
+    );
+  });
+
   it.each([
     ['src/components/ui/RouteErrorState.tsx', 'flex flex-col items-stretch gap-2'],
     ['src/components/commissioner/CommissionerWorkspace.tsx', 'flex flex-col items-stretch gap-2'],
@@ -83,6 +142,25 @@ describe('lockups: same size in a row', () => {
 });
 
 describe('lockups: monograms', () => {
+  it('League > Teams shows each team symbol, falling back to initials only without one', () => {
+    const source = read('src/components/league/LeagueTeamsPanel.tsx');
+    expect(source).not.toContain('getTeamInitials');
+    expect(source).toContain('logoUrl={member.teamLogoUrl ?? null}');
+  });
+
+  it('draft history shows team symbols and the app club square, never made-up initials', () => {
+    const source = read('src/app/(app)/drafts/history/[id]/DraftHistoryDetailViews.tsx');
+    expect(source).not.toContain('getInitials');
+    expect(source).toContain('logoUrl={participant.teamLogoUrl}');
+    expect(source).toContain('<ClubSquare club={pick.player.club} />');
+  });
+
+  it('a trade offer shows the other team symbol, not initials', () => {
+    const source = read('src/components/league/trades/TradeOfferCard.tsx');
+    expect(source).not.toContain('logoUrl={null}');
+    expect(source).toContain('logoUrl={opponentParty.teamLogoUrl}');
+  });
+
   it('a scheduled result shows the opponent symbol, falling back to initials only without one', () => {
     const source = read('src/components/league/standings/StandingsResults.tsx');
     expect(source).not.toContain('getTeamInitials');

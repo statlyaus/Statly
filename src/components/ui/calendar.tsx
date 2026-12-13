@@ -5,6 +5,7 @@ import { DayPicker, DayFlag, SelectionState, UI, type ChevronProps } from 'react
 import { enAU } from 'react-day-picker/locale';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 
+import { focusInset } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 function CalendarChevron({ className, disabled, orientation = 'right' }: ChevronProps) {
@@ -68,7 +69,8 @@ export function Calendar({
         [UI.Week]: cn('border-0', classNames?.[UI.Week]),
         [UI.Day]: cn('h-11 p-0 text-center align-middle', classNames?.[UI.Day]),
         [UI.DayButton]: cn(
-          'mx-auto inline-flex h-10 w-10 items-center justify-center rounded-cut border border-transparent text-sm font-medium text-foreground transition-colors hover:border-accent-foreground/30 hover:bg-accent hover:text-accent-foreground focus-visible:relative focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:h-11 sm:w-11',
+          // Days fill their rows, so the ring sits inside the day, never over the days around it.
+          `mx-auto inline-flex h-10 w-10 items-center justify-center rounded-cut border border-transparent text-sm font-medium text-foreground transition-colors hover:border-accent-foreground/30 hover:bg-accent hover:text-accent-foreground sm:h-11 sm:w-11 ${focusInset}`,
           classNames?.[UI.DayButton]
         ),
         [UI.Footer]: cn('sr-only', classNames?.[UI.Footer]),
@@ -76,10 +78,7 @@ export function Calendar({
           '[&>button]:border-accent-foreground/45 [&>button]:bg-accent [&>button]:font-semibold [&>button]:text-accent-foreground',
           classNames?.[DayFlag.today]
         ),
-        [DayFlag.outside]: cn(
-          '[&>button]:text-muted-foreground',
-          classNames?.[DayFlag.outside]
-        ),
+        [DayFlag.outside]: cn('[&>button]:text-muted-foreground', classNames?.[DayFlag.outside]),
         [DayFlag.disabled]: cn(
           '[&>button]:cursor-not-allowed [&>button]:text-muted-foreground [&>button]:opacity-40 [&>button]:hover:border-transparent [&>button]:hover:bg-transparent [&>button]:hover:text-muted-foreground',
           classNames?.[DayFlag.disabled]

@@ -107,7 +107,7 @@ export function TradeRosterTable({
             value={query}
             disabled={disabled}
             onChange={(event) => setQuery(event.target.value)}
-            className={`h-11 w-full rounded-cut border border-input bg-card pl-9 ${query ? 'pr-11' : 'pr-3'} text-sm text-foreground placeholder:text-muted-foreground disabled:opacity-60 sm:h-9 [&::-webkit-search-cancel-button]:appearance-none ${focusOutline}`}
+            className={`h-11 w-full rounded-cut border border-input bg-card pl-9 ${query ? 'pr-11' : 'pr-3'} text-sm text-foreground placeholder:text-muted-foreground disabled:opacity-60 [&::-webkit-search-cancel-button]:appearance-none ${focusOutline}`}
             placeholder="Search players"
           />
           {query && !disabled ? (
@@ -131,7 +131,7 @@ export function TradeRosterTable({
               aria-pressed={position === option}
               disabled={disabled}
               onClick={() => setPosition(option)}
-              className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-cut px-2 text-xs font-bold transition-colors disabled:opacity-60 ${focusOutline} ${
+              className={`inline-flex min-h-9 min-w-11 items-center justify-center rounded-cut px-2 text-xs font-bold transition-colors disabled:opacity-60 ${focusOutlineInset} ${
                 position === option
                   ? 'bg-warning text-warning-foreground'
                   : 'text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -166,7 +166,7 @@ export function TradeRosterTable({
               <th
                 scope="col"
                 aria-sort={sortKey === 'player' ? sortDirection : undefined}
-                className={cn(tableStyles.th, 'sticky left-0 z-30 min-w-56 bg-muted px-3 py-0')}
+                className={cn(tableStyles.th, 'sticky left-0 z-30 min-w-56 bg-muted px-0 py-0')}
               >
                 <SortButton
                   label="Player"
@@ -181,7 +181,7 @@ export function TradeRosterTable({
                   key={column.key}
                   scope="col"
                   aria-sort={sortKey === column.key ? sortDirection : undefined}
-                  className={cn(tableStyles.th, tableStyles.number, 'w-14 min-w-14 px-2 py-0')}
+                  className={cn(tableStyles.th, tableStyles.number, 'w-14 min-w-14 px-0 py-0')}
                 >
                   <SortButton
                     label={column.shortLabel}
@@ -320,8 +320,8 @@ function SortButton({
       }
       onClick={onClick}
       aria-label={accessibleLabel ? `${label}, ${actionLabel}` : actionLabel}
-      className={`inline-flex h-10 w-full items-center gap-1 rounded-cut p-0 text-xs font-semibold text-muted-foreground hover:text-foreground ${focusOutline} ${
-        kind === 'player' ? 'justify-start' : 'justify-end'
+      className={`inline-flex h-10 w-full items-center gap-1 rounded-cut py-0 text-xs font-semibold text-muted-foreground hover:text-foreground ${focusOutlineInset} ${
+        kind === 'player' ? 'justify-start px-3' : 'justify-end px-2'
       }`}
     >
       <span aria-hidden="true">{label}</span>

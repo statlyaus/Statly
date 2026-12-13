@@ -109,7 +109,7 @@ export default function DraftQueue({
             </p>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => setIsEditing(!isEditing)}
@@ -185,7 +185,7 @@ export default function DraftQueue({
                 </div>
 
                 {isEditing && (
-                  <div className="mt-2 flex justify-end gap-1">
+                  <div className="mt-2 flex justify-end gap-2">
                     <MoveButtons
                       name={player?.name ?? 'queued player'}
                       index={index}

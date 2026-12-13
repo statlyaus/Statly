@@ -3,7 +3,7 @@
 import { Lock, Megaphone, MessageSquare, Pin } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 
-import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, fieldStyles, focusInset } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { cn } from '@/lib/utils';
 import type { CreateSocialPostInput, SocialBoardCategory, SocialPost } from '@/types/social';
@@ -330,7 +330,7 @@ export default function MessageBoardPanel({
                 <button
                   type="button"
                   onClick={() => onSelectPost(post)}
-                  className={`block w-full border-l-4 text-left transition-colors hover:bg-secondary active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  className={`block w-full border-l-4 text-left transition-colors hover:bg-secondary active:bg-accent ${focusInset} ${
                     compact
                       ? `px-2 py-3 ${
                           post.isAnnouncement

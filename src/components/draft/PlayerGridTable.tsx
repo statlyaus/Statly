@@ -190,11 +190,12 @@ export function PlayerGridTable({
                       'border-l border-border/70 px-3'
                     )}
                   >
-                    <div className="flex items-center justify-end gap-0.5">
+                    {/* 8px apart, so one control's focus ring never covers the other. */}
+                    <div className="flex items-center justify-end gap-x-2">
                       <button
                         type="button"
                         onClick={() => onSortChange('statlyZ')}
-                        className={`inline-flex items-center justify-center rounded-cut px-2 py-1 text-xs font-semibold uppercase text-foreground transition-colors hover:bg-background ${focusOutline}`}
+                        className={`inline-flex items-center justify-center rounded-cut px-1 py-1 text-xs font-semibold uppercase text-foreground transition-colors hover:bg-background ${focusOutline}`}
                         aria-label="Statly Z, sort by Statly Z"
                       >
                         Statly Z{sortBy === 'statlyZ' ? <span aria-hidden="true">▼</span> : null}
@@ -284,7 +285,6 @@ export function PlayerGridTable({
                       player={player}
                       index={index}
                       isFocused={focusedRow === index}
-                      isTabStop={index === (focusedRow ?? visibleRange.start)}
                       isSelected={selectedPlayerId === player.id}
                       isQueued={queuedIds.has(player.id)}
                       isWatched={watchedIds.has(player.id)}

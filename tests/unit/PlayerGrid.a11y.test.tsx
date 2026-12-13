@@ -159,7 +159,7 @@ describe('PlayerGrid accessibility', () => {
     expect(clubSquare).toBeInTheDocument();
     expect(within(playerRow).getByText('WBD')).toBeInTheDocument();
 
-    fireEvent.keyDown(playerRow, { key: 'Enter' });
+    fireEvent.click(within(playerRow).getByRole('button', { name: 'Select Marcus Bontempelli' }));
     expect(onPlayerSelect).not.toHaveBeenCalled();
     expect(playerRow).toHaveAttribute('data-selected', 'true');
 
@@ -441,7 +441,7 @@ describe('PlayerGrid accessibility', () => {
     expect(within(row).getByText('Watch')).toHaveClass('sr-only', 'sm:not-sr-only');
   });
 
-  it('uses roving tabIndex and moves DOM focus to the next row on ArrowDown', () => {
+  it('keeps rows out of the tab order and moves between rows from their buttons', () => {
     const twoPlayers = [buildPlayer(1), buildPlayer(2)];
     render(<PlayerGrid {...defaultProps} players={twoPlayers} totalPlayers={2} />);
 
@@ -449,17 +449,16 @@ describe('PlayerGrid accessibility', () => {
       .getAllByRole('row')
       .filter((r) => r.getAttribute('data-player-row') === 'true');
     expect(playerRows.length).toBeGreaterThanOrEqual(2);
-    expect(playerRows[0]).toHaveAttribute('tabindex', '0');
-    expect(playerRows[1]).toHaveAttribute('tabindex', '-1');
+    // The row is not a control around its buttons (Apple, Lockups: one target).
+    for (const row of playerRows) expect(row).not.toHaveAttribute('tabindex');
 
+    const firstQueue = playerRows[0].querySelector<HTMLButtonElement>('[data-row-slot="queue"]')!;
     act(() => {
-      playerRows[0].focus();
+      firstQueue.focus();
     });
-    fireEvent.keyDown(playerRows[0], { key: 'ArrowDown' });
+    fireEvent.keyDown(firstQueue, { key: 'ArrowDown' });
 
-    expect(document.activeElement).toBe(playerRows[1]);
-    expect(playerRows[1]).toHaveAttribute('tabindex', '0');
-    expect(playerRows[0]).toHaveAttribute('tabindex', '-1');
+    expect(document.activeElement).toBe(playerRows[1].querySelector('[data-row-slot="queue"]'));
   });
 
   it('keeps the draft player table aligned to semantic tokens with square panels', () => {
@@ -477,7 +476,6 @@ describe('PlayerGrid accessibility', () => {
     expect(source).toContain('bg-card');
     expect(source).toContain('text-muted-foreground');
     expect(source).toContain('focusOutline');
-    expect(source).toContain('focusOutlineInset');
     expect(source).toContain('const PLAYER_COLUMN_WIDTH = 340');
     expect(source).toContain('const Z_SCORE_COLUMN_WIDTH = 144');
     expect(source).toContain('const STAT_COLUMN_WIDTH = 88');

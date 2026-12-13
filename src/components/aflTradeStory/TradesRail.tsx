@@ -23,9 +23,10 @@ const railSummarySize = 'min-h-6 px-2 py-1';
 const label = 'font-display ts-small font-bold tracking-[0.1em] text-muted-foreground uppercase';
 /** Group headings in the filter rail: Apple's Labels and the style guide keep these out of capitals. */
 const groupHeading = 'font-display ts-small font-bold text-muted-foreground';
-// `rail-item` and `rail-label` carry the hover underline and the pending mark (tradeStory.css).
+// `rail-item` and `rail-label` carry the hover underline and the pending mark (tradeStory.css). The
+// rows stack with no gap, so the focus ring sits inside each one (`ts-inset-focus`).
 const item =
-  'rail-item flex min-h-6 items-center justify-between gap-2 px-2 font-display ts-small font-medium transition-colors duration-100 hover:bg-card active:bg-border aria-[current=true]:font-extrabold';
+  'rail-item ts-inset-focus flex min-h-6 items-center justify-between gap-2 px-2 font-display ts-small font-medium transition-colors duration-100 hover:bg-card active:bg-border aria-[current=true]:font-extrabold';
 // The current place is heavier type and a 3px cobalt underline (style guide, "Navigation"); sun is
 // kept for the previewed trade, the one "yours and now" on the screen.
 const marked = 'underline decoration-primary decoration-[3px] underline-offset-4';

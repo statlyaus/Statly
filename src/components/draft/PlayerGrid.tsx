@@ -130,14 +130,8 @@ export default function PlayerGrid({
     handleScrollTopChange,
     resetScroll,
   } = usePlayerGridWindow(filteredPlayers, visibleCategories.length);
-  const {
-    selectedPlayerId,
-    pendingSelectionId,
-    selectionInFlight,
-    pickControls,
-    handlePlayerArm,
-    disarm,
-  } = usePlayerPickSelection(players, canMakePick, onPlayerSelect);
+  const { selectedPlayerId, pendingSelectionId, selectionInFlight, pickControls, disarm } =
+    usePlayerPickSelection(players, canMakePick, onPlayerSelect);
   const { focusedRow, setFocusedRow, handleKeyDown } = usePlayerGridKeyboard({
     players: filteredPlayers,
     rowRefs,
@@ -145,7 +139,6 @@ export default function PlayerGrid({
     shouldWindowRows,
     viewportHeight,
     virtualizedRowHeight,
-    handlePlayerArm,
     disarm,
   });
 

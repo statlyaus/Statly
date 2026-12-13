@@ -55,7 +55,7 @@ export function TradeRosterWorkspace({
         className={buttonStyles({
           variant: 'ghost',
           size: 'sm',
-          className: 'max-sm:min-h-11 text-primary no-underline hover:bg-accent',
+          className: 'min-h-11 text-primary no-underline hover:bg-accent',
         })}
       >
         {onSending ? `Next: pick from ${partnerTeam.teamName}` : 'Next: pick who you give'}
