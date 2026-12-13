@@ -1,11 +1,13 @@
 'use client';
 
 import { RotateCcw, SendHorizontal, X } from 'lucide-react';
-import { useId, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import { Spinner } from '@/components/ui/Spinner';
+import type { SocialMention } from '@/types/social';
 
 import type { SocialComposerDraftScope } from './socialComposerDraft';
+import { useMentionPicker } from './useMentionPicker';
 import { useSocialComposer } from './useSocialComposer';
 
 interface SocialComposerProps {
@@ -23,6 +25,8 @@ interface SocialComposerProps {
   compact?: boolean;
   leadingAction?: ReactNode;
   draftScope?: SocialComposerDraftScope;
+  /** League chat: who `@` can mention. Picked names are sent as `<@memberId>` tokens. */
+  mentionMembers?: readonly SocialMention[];
 }
 
 export default function SocialComposer({
@@ -40,11 +44,16 @@ export default function SocialComposer({
   compact = false,
   leadingAction,
   draftScope,
+  mentionMembers,
 }: SocialComposerProps): React.JSX.Element {
   const inputId = useId();
   const helpId = `${inputId}-help`;
   const errorId = `${inputId}-error`;
   const statusId = `${inputId}-status`;
+  const mentionCodecRef = useRef({
+    encode: (text: string) => text,
+    reset: () => {},
+  });
 
   const {
     inputRef,
@@ -62,7 +71,10 @@ export default function SocialComposer({
     dismissError,
   } = useSocialComposer({
     maxLength,
-    onSubmit,
+    onSubmit: async (submittedValue, idempotencyKey) => {
+      await onSubmit(mentionCodecRef.current.encode(submittedValue), idempotencyKey);
+      mentionCodecRef.current.reset();
+    },
     onDismissError,
     submitOnEnter,
     disabled,
@@ -73,6 +85,16 @@ export default function SocialComposer({
     draftScope,
   });
 
+  const mention = useMentionPicker({
+    members: mentionMembers,
+    value,
+    onValueChange: handleValueChange,
+    inputRef,
+  });
+
+  useLayoutEffect(() => {
+    mentionCodecRef.current = { encode: mention.encode, reset: mention.reset };
+  });
   const showCounter = value.length >= Math.min(800, maxLength);
   const counterTone =
     value.length >= maxLength
@@ -98,6 +120,7 @@ export default function SocialComposer({
       <label htmlFor={inputId} className="sr-only">
         {label}
       </label>
+      {mention.listbox}
       <div
         className={
           compact
@@ -116,8 +139,15 @@ export default function SocialComposer({
           ref={inputRef}
           id={inputId}
           value={value}
-          onChange={(event) => handleValueChange(event.target.value)}
-          onKeyDown={handleKeyDown}
+          {...mention.inputProps}
+          onChange={(event) => {
+            handleValueChange(event.target.value);
+            mention.trackCaret(event.target);
+          }}
+          onKeyDown={(event) => {
+            if (mention.handleKeyDown(event)) return;
+            handleKeyDown(event);
+          }}
           placeholder={placeholder}
           maxLength={maxLength}
           rows={compact ? 1 : submitOnEnter ? 3 : 6}

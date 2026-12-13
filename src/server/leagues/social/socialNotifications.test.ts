@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   findMany: vi.fn(),
   count: vi.fn(),
   updateMany: vi.fn(),
+  memberFindMany: vi.fn(),
 }));
 
 vi.mock('server-only', () => ({}));
@@ -15,6 +16,7 @@ vi.mock('@/lib/prisma', () => ({
       count: mocks.count,
       updateMany: mocks.updateMany,
     },
+    leagueMember: { findMany: mocks.memberFindMany },
   },
 }));
 vi.mock('./socialAccess', () => ({ requireLeagueSocialAccess: mocks.requireLeagueSocialAccess }));
@@ -23,6 +25,7 @@ import {
   listLeagueNotifications,
   markLeagueNotificationsRead,
   notifyMembersOfPost,
+  notifyMentionedMembers,
   notifyPostAuthorOfReply,
   postNotificationKind,
 } from './socialNotifications';
@@ -188,6 +191,99 @@ describe('league notifications', () => {
       postAuthorMemberId: 'member-2',
     });
     expect(tx.leagueNotification.createMany).not.toHaveBeenCalled();
+  });
+
+  it('tells each mentioned active member with the switch on, never the author', async () => {
+    const tx = {
+      leagueMember: {
+        findMany: vi.fn().mockResolvedValue([
+          { id: 'member-2', isActive: true, status: 'ACTIVE', notificationSettingsJson: null },
+          {
+            id: 'member-3',
+            isActive: true,
+            status: 'ACTIVE',
+            notificationSettingsJson: settings({ mentions: false }),
+          },
+          { id: 'member-4', isActive: true, status: 'REMOVED', notificationSettingsJson: null },
+        ]),
+      },
+      leagueNotification: { createMany: vi.fn() },
+    };
+
+    await notifyMentionedMembers(tx as never, access, {
+      id: 'message-1',
+      mentionedMemberIds: ['member-1', 'member-2', 'member-3', 'member-4'],
+    });
+
+    expect(tx.leagueMember.findMany).toHaveBeenCalledWith({
+      where: {
+        leagueId: 'league-1',
+        id: { in: ['member-2', 'member-3', 'member-4'] },
+        isActive: true,
+      },
+      select: { id: true, isActive: true, status: true, notificationSettingsJson: true },
+    });
+    expect(tx.leagueNotification.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          leagueId: 'league-1',
+          seasonId: 'season-1',
+          recipientMemberId: 'member-2',
+          kind: 'MENTION',
+          messageId: 'message-1',
+        },
+      ],
+      skipDuplicates: true,
+    });
+
+    // Mentioning only yourself reads nothing and writes nothing.
+    tx.leagueMember.findMany.mockClear();
+    tx.leagueNotification.createMany.mockClear();
+    await notifyMentionedMembers(tx as never, access, {
+      id: 'message-2',
+      mentionedMemberIds: ['member-1'],
+    });
+    expect(tx.leagueMember.findMany).not.toHaveBeenCalled();
+    expect(tx.leagueNotification.createMany).not.toHaveBeenCalled();
+  });
+
+  it('lists a mention as the start of the message, with team names, linking to league chat', async () => {
+    mocks.findMany.mockResolvedValue([
+      {
+        id: 'n-4',
+        kind: 'MENTION',
+        readAt: null,
+        createdAt: new Date('2026-12-13T03:00:00Z'),
+        post: null,
+        reply: null,
+        message: {
+          content: `<@member-1> and <@member-9>, ${'trade talk '.repeat(10)}`,
+          authorMember: { teamName: 'Hawks' },
+        },
+      },
+    ]);
+    mocks.memberFindMany.mockResolvedValue([
+      { id: 'member-1', teamName: 'Cats', isActive: true, status: 'ACTIVE' },
+    ]);
+    mocks.count.mockResolvedValue(1);
+
+    const { items } = await listLeagueNotifications('league-1', 'user-1');
+
+    expect(mocks.memberFindMany).toHaveBeenCalledWith({
+      where: { leagueId: 'league-1', id: { in: ['member-1', 'member-9'] }, isActive: true },
+      select: { id: true, teamName: true, isActive: true, status: true },
+    });
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      id: 'n-4',
+      kind: 'MENTION',
+      actorTeamName: 'Hawks',
+      href: '/leagues/league-1/social?view=chat',
+      read: false,
+    });
+    expect(items[0].title.startsWith('@Cats and @former member, trade talk')).toBe(true);
+    expect(items[0].title.length).toBeLessThanOrEqual(80);
+    expect(items[0].title.endsWith('…')).toBe(true);
   });
 
   it("lists the member's notices in this league and season with a link to the post", async () => {

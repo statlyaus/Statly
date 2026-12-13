@@ -1,12 +1,18 @@
+import { FORMER_MEMBER_MENTION, MENTION_TOKEN_PATTERN } from '@/lib/socialMentions';
+import type { SocialMention } from '@/types/social';
+
 const URL_PATTERN = /(https?:\/\/[^\s<]+)/gi;
-/** An @name at the start of the text or after whitespace, as `containsSocialMention` reads it. */
-const MENTION_PATTERN = /((?<=^|\s)@[a-z0-9][a-z0-9._-]*)/gi;
+/** A stored `<@memberId>` token, captured whole so `split` keeps it. */
+const MENTION_SPLIT_PATTERN = new RegExp(`(${MENTION_TOKEN_PATTERN.source})`, 'g');
 
 interface SafeSocialTextProps {
   value: string;
   className?: string;
-  /** Shows each @name as a pill (league chat). */
-  highlightMentions?: boolean;
+  /**
+   * League chat: each `<@memberId>` token shows as a pill with the member's current team name, or
+   * "@former member". Left out, the text shows as typed.
+   */
+  mentions?: readonly SocialMention[];
 }
 
 function safeExternalUrl(value: string): string | null {
@@ -21,31 +27,36 @@ function safeExternalUrl(value: string): string | null {
 export default function SafeSocialText({
   value,
   className = '',
-  highlightMentions = false,
+  mentions,
 }: SafeSocialTextProps): React.JSX.Element {
   const parts = value.split(URL_PATTERN);
+  const teamNames = new Map(mentions?.map((mention) => [mention.memberId, mention.teamName]));
 
   return (
     <p className={`whitespace-pre-wrap break-words text-sm leading-6 text-foreground ${className}`}>
       {parts.map((part, index) => {
         const href = safeExternalUrl(part);
         if (!href) {
-          if (!highlightMentions) return <span key={`${index}:${part}`}>{part}</span>;
+          if (!mentions) return <span key={`${index}:${part}`}>{part}</span>;
+          // split() with the capturing token and its inner id group gives
+          // [text, token, memberId, text, token, memberId, ...].
+          const pieces = part.split(MENTION_SPLIT_PATTERN);
           return (
             <span key={`${index}:${part}`}>
-              {part.split(MENTION_PATTERN).map((piece, pieceIndex) =>
-                pieceIndex % 2 === 1 ? (
+              {pieces.map((piece, pieceIndex) => {
+                if (pieceIndex % 3 === 0) return piece;
+                if (pieceIndex % 3 === 2) return null;
+                const teamName = teamNames.get(pieces[pieceIndex + 1]);
+                return (
                   <span
                     key={pieceIndex}
                     data-mention
                     className="rounded-cut bg-brand-bar px-1 font-semibold text-brand-bar-foreground"
                   >
-                    {piece}
+                    {teamName ? `@${teamName}` : FORMER_MEMBER_MENTION}
                   </span>
-                ) : (
-                  piece
-                )
-              )}
+                );
+              })}
             </span>
           );
         }

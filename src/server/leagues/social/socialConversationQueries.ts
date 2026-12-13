@@ -18,6 +18,7 @@ import {
   requireMessageConversationAccess,
 } from './socialConversations';
 import {
+  loadMentionNames,
   socialAuthorMemberSelect,
   socialMessageInclude,
   toConversationCoach,
@@ -153,7 +154,13 @@ export async function listSocialConversations(
   const league: SocialConversationSummary = {
     kind: 'league',
     id: leagueConversation?.id ?? null,
-    lastMessage: leagueLastMessage ? toSocialMessage(leagueLastMessage, userId) : null,
+    lastMessage: leagueLastMessage
+      ? toSocialMessage(
+          leagueLastMessage,
+          userId,
+          await loadMentionNames(prisma, scope.leagueId, [leagueLastMessage.content])
+        )
+      : null,
     unread: leagueUnread,
     latestSequence: leagueLatest._max.sequence ?? 0,
     latestActivityAt: leagueLatest._max.createdAt?.toISOString() ?? null,
