@@ -261,35 +261,38 @@ export default function LeagueSocialShell({
           <PostThread
             post={selectedPost}
             replies={selectedThread?.items ?? []}
-            loading={selectedThread?.loading ?? true}
-            hasMore={Boolean(selectedThread?.nextCursor)}
-            mutedUntil={controller.summary?.mutedUntil}
-            canManage={controller.summary?.canManage ?? false}
-            canPublish={controller.summary?.canPublish ?? false}
-            error={selectedThread?.error}
-            submitError={controller.submitError}
-            onDismissSubmitError={controller.clearSubmitError}
+            status={{
+              loading: selectedThread?.loading ?? true,
+              hasMore: Boolean(selectedThread?.nextCursor),
+              error: selectedThread?.error,
+              submitError: controller.submitError,
+            }}
+            permissions={{
+              mutedUntil: controller.summary?.mutedUntil,
+              canManage: controller.summary?.canManage ?? false,
+              canPublish: controller.summary?.canPublish ?? false,
+            }}
+            actions={{
+              onDismissSubmitError: controller.clearSubmitError,
+              onBack: () => {
+                handleLatestVisibleChange('board', false);
+                setSelectedPostId(null);
+              },
+              onRetry: () => controller.loadReplies(selectedPost.id),
+              onLoadMore: () => controller.loadReplies(selectedPost.id, true),
+              onReply: (body, idempotencyKey) =>
+                controller.createReply(selectedPost.id, body, idempotencyKey),
+              onUpdatePost: async (input) => {
+                await controller.updatePost(selectedPost.id, input);
+              },
+              onRemovePost: (reason) => controller.moderateContent('post', selectedPost.id, reason),
+              onRemoveReply: (replyId, reason) =>
+                controller.moderateContent('reply', replyId, reason),
+              onReport: (contentType, contentId, reason, details) =>
+                controller.reportContent(contentType, contentId, reason, details),
+            }}
             visible={visible && activeView === 'board'}
             compact={compact}
-            onBack={() => {
-              handleLatestVisibleChange('board', false);
-              setSelectedPostId(null);
-            }}
-            onRetry={() => controller.loadReplies(selectedPost.id)}
-            onLoadMore={() => controller.loadReplies(selectedPost.id, true)}
-            onReply={(body, idempotencyKey) =>
-              controller.createReply(selectedPost.id, body, idempotencyKey)
-            }
-            onUpdatePost={async (input) => {
-              await controller.updatePost(selectedPost.id, input);
-            }}
-            onRemovePost={(reason) => controller.moderateContent('post', selectedPost.id, reason)}
-            onRemoveReply={(replyId, reason) =>
-              controller.moderateContent('reply', replyId, reason)
-            }
-            onReport={(contentType, contentId, reason, details) =>
-              controller.reportContent(contentType, contentId, reason, details)
-            }
           />
         ) : (
           <MessageBoardPanel
