@@ -6,6 +6,7 @@ import webManifest from '../../public/manifest.json';
 
 import '@/index.css';
 
+import { PageTransitionOverlay } from '@/components/navigation/PageTransitionOverlay';
 import { PageErrorBoundary } from '@/components/ui/ErrorBoundary';
 
 import { SITE_ORIGIN } from './siteMetadata';
@@ -63,6 +64,7 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
       className={`${geist.variable} ${saira.variable} ${caveat.variable}`}
     >
       <body className="font-sans" suppressHydrationWarning>
+        <PageTransitionOverlay />
         <PageErrorBoundary name="RootLayout">{children}</PageErrorBoundary>
       </body>
     </html>

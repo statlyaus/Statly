@@ -1,0 +1,121 @@
+/* PageTransitionOverlay.tsx: a full-viewport cobalt SVG wave wipe with Statly's hand-drawn Sherrin
+   centred on cobalt (docs/product/style-guide.md, "Graphic language" and "Grounds"). All colours
+   resolve through `.ground-cobalt` tokens so zero raw literals are introduced. */
+
+.page-transition-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  background: transparent;
+}
+
+.page-transition-wave {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.page-transition-wave-path {
+  fill: var(--background);
+}
+
+.page-transition-centre {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  opacity: 0;
+  transition: opacity 140ms ease-out;
+}
+
+.page-transition-centre[data-visible='true'] {
+  opacity: 1;
+}
+
+.page-transition-emblem {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 10rem;
+  height: 7rem;
+}
+
+.page-transition-rays {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  stroke: var(--primary);
+  stroke-width: 3;
+  stroke-linecap: round;
+  fill: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: page-transition-rays-pulse 1.05s ease-in-out infinite;
+}
+
+.page-transition-ball {
+  width: 7rem;
+  height: auto;
+  color: var(--foreground);
+  transform-origin: center;
+  animation: page-transition-ball-tumble 1.05s cubic-bezier(0.35, 0.1, 0.25, 1) infinite;
+}
+
+.page-transition-label {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+@keyframes page-transition-ball-tumble {
+  0% {
+    transform: translateY(0) rotate(-14deg) scale(1);
+  }
+  30% {
+    transform: translateY(-10px) rotate(12deg) scale(1.04);
+  }
+  55% {
+    transform: translateY(1px) rotate(-8deg) scale(0.97, 1.03);
+  }
+  80% {
+    transform: translateY(-4px) rotate(6deg) scale(1.01);
+  }
+  100% {
+    transform: translateY(0) rotate(-14deg) scale(1);
+  }
+}
+
+@keyframes page-transition-rays-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.95);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+/* Under reduced motion, show a flat cobalt layer with a still Sherrin and no wave morph. */
+@media (prefers-reduced-motion: reduce) {
+  .page-transition-centre {
+    transition: none;
+  }
+
+  .page-transition-ball,
+  .page-transition-rays {
+    animation: none;
+  }
+
+  .page-transition-rays {
+    opacity: 0.85;
+  }
+}
