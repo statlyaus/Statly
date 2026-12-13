@@ -402,10 +402,7 @@ describe('PlayerGrid accessibility', () => {
       'aria-sort',
       'ascending'
     );
-    expect(screen.getByRole('columnheader', { name: 'Goals' })).toHaveAttribute(
-      'aria-sort',
-      'none'
-    );
+    expect(screen.getByRole('columnheader', { name: 'Goals' })).not.toHaveAttribute('aria-sort');
   });
 
   it('keeps Select on screen at phone width by pinning the actions column', () => {

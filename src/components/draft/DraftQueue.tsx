@@ -163,7 +163,7 @@ export default function DraftQueue({
                   </span>
 
                   <div className="min-w-0 flex-1">
-                    <h3 className="truncate text-sm font-semibold text-foreground">
+                    <h3 className="break-words text-sm font-semibold text-foreground">
                       {player?.name ?? 'Queued player'}
                     </h3>
                     <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
@@ -238,7 +238,7 @@ export default function DraftQueue({
               >
                 <div className="flex items-center gap-2">
                   <div className="min-w-0 flex-1">
-                    <h3 className="truncate text-sm font-semibold text-foreground">
+                    <h3 className="break-words text-sm font-semibold text-foreground">
                       {player.name}
                     </h3>
                     <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">

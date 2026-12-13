@@ -22,6 +22,7 @@ const card = (tradeId: string, clubName: string, points: WinsDeckPoint[]): WinsD
   heading: `2019 trade with Sydney`,
   rows: [],
   points,
+  scaleTop: 60.2,
   fromColour: '#000000',
   toColour: '#000000',
 });
@@ -130,5 +131,15 @@ describe('the deck of the biggest wins', () => {
     expect(rows).toEqual(['At the trade0.0', 'After 2020−12.3', 'After 2021+60.2']);
     // Every card carries its own copy for the stacked phone layout.
     expect(within(screen.getByRole('list')).getAllByRole('table')).toHaveLength(cards.length);
+  });
+
+  it('tells a screen reader what each band shows before its values', () => {
+    render(<WinsDeck cards={cards} />);
+    expect(
+      screen.getByText(
+        'The band shows Geelong’s net PAV from the 2019 trade: 0.0 at the trade, rising to +60.2 after 2021. ' +
+          'Geelong were behind at the end of one season. At the trade 0.0, after 2020 −12.3, after 2021 +60.2.'
+      )
+    ).toHaveClass('sr-only');
   });
 });

@@ -78,7 +78,11 @@ export function TradeRosterTable({
       return;
     }
     setSortKey(nextKey);
-    setSortDirection(nextKey === 'player' ? 'ascending' : 'descending');
+    // A new column starts best-first: names A to Z, and "lower is better" categories lowest first.
+    const column = playerStats.columns.find((candidate) => candidate.key === nextKey);
+    setSortDirection(
+      nextKey === 'player' || column?.direction === 'LOW_WINS' ? 'ascending' : 'descending'
+    );
   }
 
   return (
@@ -161,7 +165,7 @@ export function TradeRosterTable({
             <tr className={tableStyles.headRow}>
               <th
                 scope="col"
-                aria-sort={sortKey === 'player' ? sortDirection : 'none'}
+                aria-sort={sortKey === 'player' ? sortDirection : undefined}
                 className={cn(tableStyles.th, 'sticky left-0 z-30 min-w-56 bg-muted px-3 py-0')}
               >
                 <SortButton
@@ -176,7 +180,7 @@ export function TradeRosterTable({
                 <th
                   key={column.key}
                   scope="col"
-                  aria-sort={sortKey === column.key ? sortDirection : 'none'}
+                  aria-sort={sortKey === column.key ? sortDirection : undefined}
                   className={cn(tableStyles.th, tableStyles.number, 'w-14 min-w-14 px-2 py-0')}
                 >
                   <SortButton

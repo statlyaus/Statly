@@ -66,7 +66,7 @@ function AssetRow({
           </>
         ) : null}
         {' · '}
-        {/* The right-hand column has no heading on screen, so each number is labelled for readers. */}
+        {/* The right-hand column's heading is hidden from readers, so each number is labelled. */}
         <span className="sr-only">PAV </span>
         {'at the trade '}
         <AssetValue asset={asset} view="atTrade" />
@@ -155,7 +155,20 @@ export function TradeDetails({
                 <ClubBadge clubName={side.clubName} named />
                 {side.clubName} gave{other ? ` ${other.clubName}` : ''}
               </h3>
-              <ul className="mt-2">
+              {/* Column headings for sighted readers; each number also carries its own sr-only label. */}
+              <p
+                aria-hidden="true"
+                className="mt-2 flex justify-between gap-3 ts-small text-muted-foreground"
+              >
+                <span>Asset and what it became</span>
+                <span>
+                  <abbr title="Player Approximate Value" className="no-underline">
+                    PAV
+                  </abbr>{' '}
+                  now
+                </span>
+              </p>
+              <ul className="mt-1">
                 {side.gave.map((asset) => (
                   <AssetRow
                     key={asset.transferId}

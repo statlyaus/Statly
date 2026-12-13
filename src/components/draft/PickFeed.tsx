@@ -241,9 +241,9 @@ export default function PickFeed({
             </p>
           </div>
         ) : (
-          <div className="flex flex-col gap-3 p-3">
+          <ol aria-label="Picks, newest first" className="flex flex-col gap-3 p-3">
             {filteredPicks.map((pick) => (
-              <div
+              <li
                 key={pick.id}
                 data-pick-state={
                   isMyPick(pick) ? 'mine' : isWatchlistPick(pick) ? 'watchlist' : 'standard'
@@ -253,12 +253,13 @@ export default function PickFeed({
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-start gap-3">
                     <div className="flex size-10 flex-shrink-0 items-center justify-center bg-primary text-sm font-semibold text-primary-foreground">
+                      <span className="sr-only">Pick </span>
                       {pick.overall}
                     </div>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <div className="flex min-w-0 items-center gap-2">
-                          <h4 className="truncate text-sm font-semibold text-foreground">
+                          <h4 className="break-words text-sm font-semibold text-foreground">
                             {pick.player.name}
                           </h4>
                           <span className="shrink-0 text-xs text-muted-foreground">
@@ -291,6 +292,7 @@ export default function PickFeed({
                           {getTeamName(pick.slot)}
                         </span>
                         <span>Round {pick.round}</span>
+                        <span>Slot {pick.slot}</span>
                         <span>{pick.player.club}</span>
                       </div>
                     </div>
@@ -304,16 +306,9 @@ export default function PickFeed({
                     </div>
                   </div>
                 </div>
-                <div className="mt-3 bg-muted px-3 py-2 text-xs text-muted-foreground">
-                  <span>
-                    Slot {pick.slot}
-                    <span className="mx-1.5 text-muted-foreground">/</span>
-                    Pick {pick.overall}
-                  </span>
-                </div>
-              </div>
+              </li>
             ))}
-          </div>
+          </ol>
         )}
       </div>
 

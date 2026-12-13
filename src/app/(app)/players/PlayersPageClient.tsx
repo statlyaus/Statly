@@ -114,7 +114,7 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
   };
 
   const ariaSort = (key: PlayersSortKey) =>
-    key === sortKey ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none';
+    key === sortKey ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined;
 
   const sortButton = (key: PlayersSortKey, label: string, content: ReactNode) => (
     <button

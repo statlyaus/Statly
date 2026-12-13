@@ -41,7 +41,7 @@ function sortClubs(list: DraftClubListItem[], sort: TableSort): DraftClubListIte
 
 function sortSummaryLine(sort: TableSort): string {
   if (sort.key === 'club') {
-    return 'Sorted A–Z by club name.';
+    return sort.dir === 'asc' ? 'Sorted A–Z by club name.' : 'Sorted Z–A by club name.';
   }
   if (sort.key === 'trades') {
     return sort.dir === 'desc'
@@ -75,6 +75,14 @@ export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
   const tablePanelId = useId();
 
   const sortedClubs = useMemo(() => sortClubs(clubs, tableSort), [clubs, tableSort]);
+
+  function toggleClubSort() {
+    setTableSort((s) =>
+      s.key === 'club'
+        ? { key: 'club', dir: s.dir === 'asc' ? 'desc' : 'asc' }
+        : { key: 'club', dir: 'asc' }
+    );
+  }
 
   function toggleTradesSort() {
     setTableSort((s) =>
@@ -155,7 +163,7 @@ export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
                   aria-label={clubLinkLabel(club)}
                 >
                   <DraftTeamLogo team={club.clubName} size={20} withCircle />
-                  <span className="truncate group-hover:text-primary">{club.clubName}</span>
+                  <span className="break-words group-hover:text-primary">{club.clubName}</span>
                 </Link>
                 <div className="flex flex-wrap gap-2 sm:justify-end">
                   <span className={`${draftHubSkyPillClass} tabular-nums`}>
@@ -202,7 +210,7 @@ export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
           <table className={cn(tableStyles.table, 'table-fixed')}>
             <caption className="sr-only">
               AFL clubs with draft trade counts and year coverage. {sortSummaryLine(tableSort)} Use
-              Trades and Assets column headers to change sort.
+              the column headers to change sort.
             </caption>
             <colgroup>
               <col className="min-w-48" />
@@ -212,8 +220,35 @@ export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
             </colgroup>
             <thead>
               <tr className={tableStyles.headRow}>
-                <th scope="col" className={tableStyles.th}>
-                  Club
+                {/* Club stays pinned on sideways scroll so each row keeps its name on a phone. */}
+                <th
+                  scope="col"
+                  className={cn(tableStyles.th, 'sticky left-0 z-20 bg-muted p-0')}
+                  aria-sort={
+                    tableSort.key === 'club'
+                      ? tableSort.dir === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : undefined
+                  }
+                >
+                  <button
+                    type="button"
+                    className={cn(sortThBtnClass, 'justify-start')}
+                    onClick={toggleClubSort}
+                    aria-label={
+                      tableSort.key === 'club'
+                        ? `Club column, sorted ${tableSort.dir === 'asc' ? 'A to Z' : 'Z to A'}. Select to reverse.`
+                        : 'Sort by club name, A to Z'
+                    }
+                  >
+                    Club
+                    {tableSort.key === 'club' ? (
+                      <span className="text-muted-foreground" aria-hidden="true">
+                        {tableSort.dir === 'asc' ? '↑' : '↓'}
+                      </span>
+                    ) : null}
+                  </button>
                 </th>
                 <th
                   scope="col"
@@ -280,8 +315,13 @@ export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
             </thead>
             <tbody>
               {sortedClubs.map((club) => (
-                <tr key={club.clubSlug} className={tableStyles.linkRow}>
-                  <td className={cn(tableStyles.td, 'min-w-0')}>
+                <tr key={club.clubSlug} className={cn(tableStyles.linkRow, 'group')}>
+                  <td
+                    className={cn(
+                      tableStyles.td,
+                      'sticky left-0 z-[1] min-w-0 bg-card shadow-[1px_0_0_0_var(--border)] transition-colors group-hover:bg-[color-mix(in_srgb,var(--muted)_50%,var(--card))]'
+                    )}
+                  >
                     <div className="flex items-center gap-2">
                       <DraftTeamLogo team={club.clubName} size={16} withCircle />
                       <Link

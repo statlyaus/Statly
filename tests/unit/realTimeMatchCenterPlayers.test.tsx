@@ -39,15 +39,26 @@ vi.mock('@/hooks/useLiveData', () => ({
 import RealTimeMatchCenter from '@/components/advanced/RealTimeMatchCenter';
 
 describe('Match Centre players tab', () => {
-  it('shows the nine categories, "-" for an unreported stat, and no points score', async () => {
+  it('lists the nine categories in a table, "-" for an unreported stat, and no points score', async () => {
     render(<RealTimeMatchCenter />);
     fireEvent.click(screen.getByRole('tab', { name: /Players/ }));
 
-    const card = (await screen.findByText('Nick Daicos')).closest('button') as HTMLElement;
-    expect(within(card).getByText('I50').previousSibling?.textContent).toBe('4');
-    expect(within(card).getByText('T').previousSibling?.textContent).toBe('-');
-    expect(within(card).getByText('CP').previousSibling?.textContent).toBe('12');
-    expect(within(card).getByText('HO').previousSibling?.textContent).toBe('-');
+    const table = await screen.findByRole('table', { name: /Live player stats/ });
+    const headers = within(table)
+      .getAllByRole('columnheader')
+      .map((cell) => cell.textContent);
+    const row = within(table).getByRole('row', { name: /Nick Daicos/ });
+    const cells = within(row).getAllByRole('cell');
+    const valueFor = (label: string) => cells[headers.indexOf(label) - 1]?.textContent;
+
+    expect(within(row).getByRole('link', { name: 'Nick Daicos' })).toHaveAttribute(
+      'href',
+      '/players/ply_nick_daicos'
+    );
+    expect(valueFor('I50')).toBe('4');
+    expect(valueFor('T')).toBe('-');
+    expect(valueFor('CP')).toBe('12');
+    expect(valueFor('HO')).toBe('-');
     expect(screen.queryByText('Fantasy Pts')).toBeNull();
     expect(screen.queryByText('Top Performers')).toBeNull();
   });

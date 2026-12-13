@@ -69,7 +69,9 @@ function PlayerIdentityCell({
     >
       <div className="flex min-w-0 items-center gap-3">
         <div className="min-w-0">
-          <div className="truncate text-base font-semibold text-foreground">{player.name}</div>
+          <div className="break-words text-base font-semibold leading-snug text-foreground">
+            {player.name}
+          </div>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             <span className="border border-border bg-field px-2 py-0.5 font-semibold text-foreground">
               {player.position}

@@ -50,11 +50,21 @@ export function wrap(text: string, room: number, size: number): string[] {
   return line ? [...lines, line] : lines;
 }
 
-/** What happened to a lane, in words, for the list and the chart's labels. */
+/**
+ * Where a lane was traded on to, and when: "Carlton in 2021, then Sydney in 2023", or the year once
+ * when every onward trade was in the same year ("Carlton, then Sydney in 2021").
+ */
+function onwardText({ clubNames, years }: NonNullable<TreeLane['onward']>): string {
+  if (years.every((year) => year === years[0]))
+    return `${clubNames.join(', then ')} in ${years[0]}`;
+  return clubNames.map((clubName, at) => `${clubName} in ${years[at]}`).join(', then ');
+}
+
+/** What happened to a lane, in words, for the list and the phone tree's notes. */
 export function pathText(lane: TreeLane): string {
   const steps: string[] = [];
   if (lane.via) steps.push(`came ${lane.via}`);
-  if (lane.onward) steps.push(`traded to ${lane.onward.clubNames.join(', then ')}`);
+  if (lane.onward) steps.push(`traded to ${onwardText(lane.onward)}`);
   if (lane.drafted?.selection) steps.push(`drafted at ${lane.drafted.selection}`);
   if (lane.endReason === 'not_used') steps.push('not used');
   if (lane.endReason === 'closed') steps.push('stint ended');
