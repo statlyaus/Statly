@@ -3,6 +3,7 @@ import 'server-only';
 import { ensureDefaultLineups } from '@/server/leagues/defaultLineups';
 import { resolveCurrentCompetitionRound } from '@/server/leagues/currentCompetitionRound';
 import { getRoundMatchesResult, getRoundPlayerStatsResult } from '@/server/etl/etlRoundData';
+import { readWithRoundEtlDataCache } from './roundEtlDataCache';
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { resolveFootywirePlayerIds } from '@/server/players/footywireIdentity';
@@ -77,6 +78,7 @@ import type {
   CategoryScoreResult,
   LeagueLineupSlot,
   LeagueScoringMode,
+  MatchupScoreResult,
   RatioParts,
 } from './scoringTypes';
 import {
@@ -754,7 +756,7 @@ function applyNoLosersToCard({
 
 export function toMatchupStatusFromRoundStatus(
   status: Pick<NormalizedRoundMatchStatus, 'anyLive' | 'allFinal'>
-) {
+): 'SCHEDULED' | 'LIVE' | 'FINAL' {
   if (status.allFinal) return 'FINAL' as const;
   if (status.anyLive) return 'LIVE' as const;
   return 'SCHEDULED' as const;
@@ -772,7 +774,7 @@ export function resolveRecalculatedMatchupStatus({
   finalize: boolean;
   unresolvedMatchups: number;
   roundStatus: Pick<NormalizedRoundMatchStatus, 'anyLive' | 'allFinal'>;
-}) {
+}): 'SCHEDULED' | 'LIVE' | 'FINAL' {
   if (unresolvedMatchups === 0 && (finalize || roundStatus.allFinal)) return 'FINAL' as const;
   return toMatchupStatusFromRoundStatus({ anyLive: roundStatus.anyLive, allFinal: false });
 }
@@ -804,7 +806,10 @@ export function resolveRoundPlayerAvailability({
   expectedPlayers: readonly { playerId: string; club: string | null }[];
   /** Stat row player ids known to be Statly players; proves a club's team sheet is mapped. */
   statlyPlayerIds?: ReadonlySet<string>;
-}) {
+}): {
+  totalsByPlayerId: Map<string, CategoryTotals>;
+  nonPlayingReasonByPlayerId: Map<string, 'DID_NOT_PLAY' | 'CLUB_BYE'>;
+} {
   const totalsByPlayerId = new Map<string, CategoryTotals>();
   const nonPlayingReasonByPlayerId = new Map<string, 'DID_NOT_PLAY' | 'CLUB_BYE'>();
 
@@ -875,17 +880,34 @@ async function linkEtlStatsToPlayers(
   }));
 }
 
+export interface LivePlayerTotalsForRound {
+  available: boolean;
+  missingPlayerIds: string[];
+  totalsByPlayerId: Map<string, CategoryTotals>;
+  nonPlayingReasonByPlayerId: Map<string, 'DID_NOT_PLAY' | 'CLUB_BYE'>;
+  roundStatus: NormalizedRoundMatchStatus;
+  statRows: NormalizedLiveStatRow[];
+  rawMatches: RawRoundMatch[];
+}
+
 export async function loadLivePlayerTotalsForRound(
   season: number,
   round: number,
   expectedPlayers: readonly { playerId: string; club: string | null }[] = [],
   /** The league's scoring categories: a row lacking a stat one is computed from counts as missing. */
   categories: readonly FantasyCategoryKey[] = []
-) {
-  const [statsResult, matchesResult] = await Promise.all([
-    getRoundPlayerStatsResult(season, round),
-    getRoundMatchesResult(season, round),
-  ]);
+): Promise<LivePlayerTotalsForRound> {
+  const { statsResult, matchesResult } = await readWithRoundEtlDataCache(
+    season,
+    round,
+    async () => {
+      const [stats, matches] = await Promise.all([
+        getRoundPlayerStatsResult(season, round),
+        getRoundMatchesResult(season, round),
+      ]);
+      return { statsResult: stats, matchesResult: matches };
+    }
+  );
   const rawMatches = (matchesResult.ok ? matchesResult.matches : []) as unknown as RawRoundMatch[];
   const normalizedStats = await linkEtlStatsToPlayers(
     normalizeLiveStatRows(
@@ -1281,6 +1303,34 @@ async function loadNoLosersScreenData({
 /** Bounds the scoring write (a league's matchups and members), not the stats fetch before it. */
 const ROUND_SCORING_TRANSACTION_TIMEOUT_MS = 30_000;
 
+export type RecalculateLeagueRoundBlockedReason =
+  | 'UNSCORED_MATCHUP_IN_FINAL_ROUND'
+  | 'AFL_MATCHES_NOT_FINAL'
+  | 'AFL_RESULTS_MISSING'
+  | 'FINAL_ROUND_RESULTS_UNJOINED';
+
+export type RecalculateLeagueRoundMatchupsResult =
+  | {
+      round: number;
+      status: 'SCHEDULED' | 'LIVE' | 'FINAL';
+      recalculated: number;
+      scores: Array<{ matchupId: string; result: MatchupScoreResult }>;
+      missingPlayerIds?: string[];
+      unresolvedMatchupIds?: string[];
+      waitingOnResults?: string[];
+      roundStatus: NormalizedRoundMatchStatus;
+    }
+  | {
+      round: number;
+      status: 'SCHEDULED' | 'LIVE' | 'FINAL';
+      recalculated: 0;
+      scores: [];
+      blocked: RecalculateLeagueRoundBlockedReason;
+      unscoredMatchupIds?: string[];
+      waitingOnResults?: string[];
+      roundStatus: NormalizedRoundMatchStatus;
+    };
+
 export async function recalculateLeagueRoundMatchups({
   leagueId,
   round,
@@ -1295,7 +1345,7 @@ export async function recalculateLeagueRoundMatchups({
   actorMemberId?: string;
   /** The corrected AFL results that caused this re-score (No Losers, #1295). Recorded on FINAL rescores. */
   resultCorrections?: readonly ResultCorrection[];
-}) {
+}): Promise<RecalculateLeagueRoundMatchupsResult | null> {
   const settings = await loadLeagueCompetitionSettings(leagueId);
   if (!settings) return null;
 

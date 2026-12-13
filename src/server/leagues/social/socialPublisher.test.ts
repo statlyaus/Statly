@@ -95,5 +95,61 @@ describe('league social outbox publisher', () => {
         occurredAt: createdAt.toISOString(),
       }
     );
+    expect(mocks.outboxUpdate).not.toHaveBeenCalled();
+    expect(mocks.outboxUpdateMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ sequence: { in: [12] }, status: 'PROCESSING' }),
+        data: expect.objectContaining({ status: 'PUBLISHED', lockedBy: null, lastError: null }),
+      })
+    );
+  });
+
+  it('batches published rows into one updateMany while marking failed rows individually', async () => {
+    const createdAt = new Date('2026-07-19T10:00:00.000Z');
+    const makeRow = (sequence: number) => ({
+      sequence,
+      id: `outbox-${sequence}`,
+      leagueId: 'league-1',
+      seasonId: 'season-1',
+      channel: 'CHAT',
+      actorUserId: 'user-1',
+      eventType: 'social:message',
+      aggregateType: 'message',
+      aggregateId: `msg-${sequence}`,
+      payloadJson: { id: `msg-${sequence}`, content: 'hi' },
+      status: 'PROCESSING',
+      attempts: 1,
+      availableAt: createdAt,
+      lockedAt: createdAt,
+      lockedBy: 'claim',
+      publishedAt: null,
+      lastError: null,
+      createdAt,
+    });
+    mocks.outboxFindMany
+      .mockResolvedValueOnce([{ sequence: 1 }, { sequence: 2 }, { sequence: 3 }])
+      .mockResolvedValueOnce([makeRow(1), makeRow(2), makeRow(3)]);
+    mocks.publishRealtime
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('socket timeout'))
+      .mockResolvedValueOnce(undefined);
+
+    await expect(flushSocialOutboxBatch({} as never)).resolves.toBe(2);
+
+    // 1 updateMany for claiming + 1 batched updateMany for both published rows.
+    expect(mocks.outboxUpdateMany).toHaveBeenCalledTimes(2);
+    expect(mocks.outboxUpdateMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ sequence: { in: [1, 3] }, status: 'PROCESSING' }),
+        data: expect.objectContaining({ status: 'PUBLISHED', lockedBy: null, lastError: null }),
+      })
+    );
+    expect(mocks.outboxUpdate).toHaveBeenCalledTimes(1);
+    expect(mocks.outboxUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { sequence: 2 },
+        data: expect.objectContaining({ status: 'FAILED', lastError: 'socket timeout' }),
+      })
+    );
   });
 });
