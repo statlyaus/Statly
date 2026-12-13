@@ -8,6 +8,15 @@ import {
 } from '@/services/realtime/draftRealtimeV2Client';
 import type { ConnectionStatus, DraftDelta, DraftSnapshot } from './draftTypes';
 
+/** The server's word that this user's league membership ended, sent once the removal committed. */
+export type DraftMembershipRemoved = { leagueId: string; draftId: string };
+
+function readMembershipRemoved(value: unknown): DraftMembershipRemoved | null {
+  if (!value || typeof value !== 'object') return null;
+  const { leagueId, draftId } = value as { leagueId?: unknown; draftId?: unknown };
+  return typeof leagueId === 'string' && typeof draftId === 'string' ? { leagueId, draftId } : null;
+}
+
 /* ----------------------- Socket join + backfill (hook) ---------------------- */
 /**
  * Minimal, resilient socket wiring (join, backfill, deltas). `rejoin` asks for a fresh baseline on
@@ -21,8 +30,20 @@ export function useDraftSocket(opts: {
   onV2Commit: (commit: DraftRealtimeV2ClientCommit) => void;
   setStatus: (s: ConnectionStatus) => void;
   onReconnect: () => void;
+  /** Called once when the user is removed from this draft's league; the hook stops rejoining. */
+  onMembershipRemoved?: (event: DraftMembershipRemoved) => void;
 }): { rejoin: () => void } {
-  const { socket, draftId, onSnapshot, onDelta, onV2Commit, setStatus, onReconnect } = opts;
+  const {
+    socket,
+    draftId,
+    onSnapshot,
+    onDelta,
+    onV2Commit,
+    setStatus,
+    onReconnect,
+    onMembershipRemoved,
+  } = opts;
+  const onMembershipRemovedRef = useRef(onMembershipRemoved);
   const joinedDraftIdRef = useRef<string | null>(null);
   const onReconnectRef = useRef(onReconnect);
   const onV2CommitRef = useRef(onV2Commit);
@@ -37,9 +58,15 @@ export function useDraftSocket(opts: {
   }, [onV2Commit]);
 
   useEffect(() => {
+    onMembershipRemovedRef.current = onMembershipRemoved;
+  }, [onMembershipRemoved]);
+
+  useEffect(() => {
     if (!socket) return;
 
     let disposed = false;
+    // The server already took the socket out of the room; joining again would only be refused.
+    let removed = false;
     let v1Owned = false;
     let refreshPrivateStateAfterBaseline = false;
     let joinTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -55,7 +82,7 @@ export function useDraftSocket(opts: {
       if (retryTimeout || disposed) return;
       retryTimeout = setTimeout(() => {
         retryTimeout = null;
-        if (!disposed && socket.connected) requestV2Join();
+        if (!disposed && !removed && socket.connected) requestV2Join();
       }, 500);
     };
     const v2Client = new DraftRealtimeV2Client({
@@ -78,6 +105,7 @@ export function useDraftSocket(opts: {
     };
 
     requestV2Join = () => {
+      if (removed) return;
       clearJoinTimeout();
       if (retryTimeout) {
         clearTimeout(retryTimeout);
@@ -161,14 +189,42 @@ export function useDraftSocket(opts: {
       if (!v1Owned) return;
       for (const delta of deltas) onDelta(delta);
     };
+    const leaveRoom = () => {
+      try {
+        if (v2Client.getPhase() !== 'idle') {
+          socket.emit('draft:leave:v2', {
+            draftId,
+            generation: v2Client.getGeneration(),
+          });
+        } else {
+          socket.emit('draft:leave', { draftId });
+        }
+      } catch {
+        /* noop */
+      }
+    };
+    const handleMembershipRemoved = (value: unknown) => {
+      const event = readMembershipRemoved(value);
+      if (!event || event.draftId !== draftId || removed) return;
+      removed = true;
+      clearJoinTimeout();
+      if (retryTimeout) {
+        clearTimeout(retryTimeout);
+        retryTimeout = null;
+      }
+      // Clears this socket's server-side draft subscription and room-store seat.
+      leaveRoom();
+      setStatus('disconnected');
+      onMembershipRemovedRef.current?.(event);
+    };
     const handleVisibilityChange = () => {
-      if (document.visibilityState !== 'visible') return;
+      if (removed || document.visibilityState !== 'visible') return;
       setStatus('reconnecting');
       if (socket.connected) requestV2Join();
     };
 
     rejoinRef.current = () => {
-      if (!disposed && socket.connected) requestV2Join();
+      if (!disposed && !removed && socket.connected) requestV2Join();
     };
 
     socket.on('connect', onConnect);
@@ -180,6 +236,7 @@ export function useDraftSocket(opts: {
     socket.on('draft:snapshot', handleSnapshot);
     socket.on('draft:delta', handleDelta);
     socket.on('draft:backfill', handleBackfill);
+    socket.on('league:membership-removed', handleMembershipRemoved);
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     if (socket.connected) requestV2Join();
@@ -197,20 +254,10 @@ export function useDraftSocket(opts: {
       socket.off('draft:snapshot', handleSnapshot);
       socket.off('draft:delta', handleDelta);
       socket.off('draft:backfill', handleBackfill);
+      socket.off('league:membership-removed', handleMembershipRemoved);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
 
-      try {
-        if (v2Client.getPhase() !== 'idle') {
-          socket.emit('draft:leave:v2', {
-            draftId,
-            generation: v2Client.getGeneration(),
-          });
-        } else {
-          socket.emit('draft:leave', { draftId });
-        }
-      } catch {
-        /* noop */
-      }
+      if (!removed) leaveRoom();
     };
   }, [socket, draftId, onSnapshot, onDelta, setStatus]);
 

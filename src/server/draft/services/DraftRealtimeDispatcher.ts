@@ -1,5 +1,5 @@
 import { logger } from '@/lib/logger';
-import { draftRoom, legacyDraftRoom } from '@/server/realtime/roomNames';
+import { draftRoom, isLeagueSocialRoom, legacyDraftRoom } from '@/server/realtime/roomNames';
 import {
   draftPubSub,
   type DraftRealtimeEnvelope,
@@ -34,6 +34,25 @@ type DraftAdminMessagePayload = {
   type: 'joined' | 'left';
   userId: string;
 };
+
+/** A committed league membership removal: whose sockets leave which league's rooms. */
+export type DraftMemberRemoval = {
+  draftId: string;
+  leagueId: string;
+  userId: string;
+};
+
+/** Sent to each of the removed user's sockets, so an open room can say why it closed. */
+export const LEAGUE_MEMBERSHIP_REMOVED_EVENT = 'league:membership-removed';
+
+function readMemberRemoval(draftId: string, payload: unknown): DraftMemberRemoval | null {
+  if (!payload || typeof payload !== 'object') return null;
+  const { leagueId, userId } = payload as { leagueId?: unknown; userId?: unknown };
+  if (typeof leagueId !== 'string' || !leagueId || leagueId.includes(':')) return null;
+  if (typeof userId !== 'string' || !userId.trim()) return null;
+  if (!draftId || draftId.includes(':')) return null;
+  return { draftId, leagueId, userId: userId.trim() };
+}
 
 export class DraftRealtimeDispatcher {
   private io: SocketIOServer | null = null;
@@ -89,6 +108,65 @@ export class DraftRealtimeDispatcher {
     const eventPayload = payload ?? {};
     this.dispatchToLocal(draftId, event, eventPayload);
     await draftPubSub.publish(draftId, event, eventPayload);
+  }
+
+  /**
+   * After a membership removal commits, every socket of that user leaves the league's draft rooms
+   * and social rooms, on this instance and (over draft pub/sub) on every other one, and is told why.
+   * Delivery is all this stops: every read, join and command still checks membership on its own.
+   */
+  async publishMemberRemoved(removal: DraftMemberRemoval): Promise<void> {
+    const valid = readMemberRemoval(removal.draftId, removal);
+    if (!valid) {
+      logger.warn('Skipping a member removal eviction without a draft, league and user', {
+        draftId: removal.draftId,
+        leagueId: removal.leagueId,
+      });
+      return;
+    }
+    try {
+      await this.evictRemovedMember(valid);
+    } finally {
+      // Other instances must still evict when this one's local eviction fails.
+      await draftPubSub.publish(valid.draftId, 'draft:member-removed', {
+        leagueId: valid.leagueId,
+        userId: valid.userId,
+      });
+    }
+  }
+
+  private async evictRemovedMember(removal: DraftMemberRemoval): Promise<void> {
+    if (!this.io) return;
+    const { draftId, leagueId, userId } = removal;
+    const draftRooms = new Set([draftRoom(draftId), legacyDraftRoom(draftId)]);
+    // Removals are rare (a league that is still forming), so scanning this instance's sockets is
+    // cheaper than keeping a per-user room that no other path needs.
+    const sockets = await this.io.local.fetchSockets();
+    const results = await Promise.allSettled(
+      sockets
+        .filter((socket) => socket.data.userId === userId)
+        .map(async (socket) => {
+          const rooms = [...socket.rooms].filter(
+            (room) => draftRooms.has(room) || isLeagueSocialRoom(room, leagueId)
+          );
+          await Promise.all(rooms.map((room) => socket.leave(room)));
+          if (socket.data.draftId === draftId) {
+            delete socket.data.draftId;
+            delete socket.data.joinedAt;
+            delete socket.data.draftRealtimeProtocol;
+          }
+          socket.emit(LEAGUE_MEMBERSHIP_REMOVED_EVENT, { leagueId, draftId });
+        })
+    );
+    for (const result of results) {
+      if (result.status === 'rejected') {
+        logger.warn('Failed to evict a removed member socket from league rooms', {
+          draftId,
+          leagueId,
+          error: result.reason instanceof Error ? result.reason.message : String(result.reason),
+        });
+      }
+    }
   }
 
   private dispatchEnvelope(msg: DraftRealtimeEnvelope): void {
@@ -215,6 +293,21 @@ export class DraftRealtimeDispatcher {
       case 'draft:admin-message': {
         const adminPayload = payload as DraftAdminMessagePayload;
         this.emitToDraftRooms(draftId, 'draft:admin-message', adminPayload);
+        return;
+      }
+      case 'draft:member-removed': {
+        const removal = readMemberRemoval(draftId, payload);
+        if (!removal) {
+          logger.warn('Ignored a member removal envelope without a league and user', { draftId });
+          return;
+        }
+        void this.evictRemovedMember(removal).catch((error) => {
+          logger.warn('Failed to evict a removed member from league rooms', {
+            draftId,
+            leagueId: removal.leagueId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        });
         return;
       }
       default: {

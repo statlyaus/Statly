@@ -9,6 +9,7 @@ const { draftRepository } = vi.hoisted(() => ({
     updateDraftLobbyState: vi.fn(),
     transitionDraftClock: vi.fn(),
     createDraftEvents: vi.fn(),
+    findDraftScheduleById: vi.fn(),
   },
 }));
 
@@ -316,5 +317,97 @@ describe('DraftApplicationService lifecycle clock outbox', () => {
         actorUserId: 'bloodsucker-commish',
       })
     ).rejects.toThrow('forbidden:Not a member of this league');
+  });
+
+  describe('openScheduledLobby', () => {
+    const scheduledStartAt = new Date('2026-06-07T00:30:00.000Z');
+
+    function scheduledDraft(overrides: Record<string, unknown> = {}) {
+      return {
+        id: 'draft-1',
+        leagueId: 'league-1',
+        status: DraftStatus.SCHEDULED,
+        lobbyStatus: 'CLOSED',
+        lobbyOpenAt: null,
+        currentPick: 1,
+        schedulingVersion: 4,
+        clockDurationSeconds: null,
+        league: { settings: { startAt: scheduledStartAt, pickSeconds: 90 } },
+        ...overrides,
+      };
+    }
+
+    it('writes one sequenced outbox event in the transaction that opens the lobby', async () => {
+      draftRepository.findDraftScheduleById.mockResolvedValue(scheduledDraft());
+      const service = new DraftApplicationService();
+
+      const result = await service.openScheduledLobby({ draftId: 'draft-1', leagueId: 'league-1' });
+
+      expect(draftRepository.updateDraftLobbyState).toHaveBeenCalledWith(tx, {
+        draftId: 'draft-1',
+        fromStatus: DraftStatus.SCHEDULED,
+        expectedLobbyStatus: 'CLOSED',
+        toLobbyStatus: 'COUNTDOWN',
+        lobbyOpenAt: new Date('2026-06-07T00:00:30.000Z'),
+      });
+      expect(draftRepository.createDraftEvents).toHaveBeenCalledTimes(1);
+      expect(draftRepository.createDraftEvents).toHaveBeenCalledWith(tx, [
+        {
+          draftId: 'draft-1',
+          leagueId: 'league-1',
+          event: 'draft:lobby-opened',
+          payload: {
+            status: 'COUNTDOWN',
+            schedulingVersion: 4,
+            durationSeconds: 90,
+            serverNow: '2026-06-07T00:00:30.000Z',
+            lobbyOpenAt: '2026-06-07T00:00:30.000Z',
+            scheduledStartAt: '2026-06-07T00:30:00.000Z',
+          },
+          publishState: true,
+          clockRevision: 4,
+        },
+      ]);
+      // Opening the lobby does not move the clock, so the state revision stays where it was.
+      expect(draftRepository.transitionDraftClock).not.toHaveBeenCalled();
+      expect(result).toMatchObject({
+        draftId: 'draft-1',
+        events: ['draft:lobby-opened'],
+        publishState: true,
+        outboxEventIds: ['event-1'],
+        data: { lobbyStatus: 'COUNTDOWN', scheduledStartAt: '2026-06-07T00:30:00.000Z' },
+      });
+    });
+
+    it('writes no second event when the lobby is already open', async () => {
+      draftRepository.findDraftScheduleById.mockResolvedValue(
+        scheduledDraft({
+          lobbyStatus: 'COUNTDOWN',
+          lobbyOpenAt: new Date('2026-06-07T00:00:00.000Z'),
+        })
+      );
+      const service = new DraftApplicationService();
+
+      const result = await service.openScheduledLobby({ draftId: 'draft-1', leagueId: 'league-1' });
+
+      expect(draftRepository.updateDraftLobbyState).not.toHaveBeenCalled();
+      expect(draftRepository.createDraftEvents).not.toHaveBeenCalled();
+      expect(result).toMatchObject({
+        publishState: false,
+        outboxEventIds: [],
+        data: { noOp: true, lobbyStatus: 'COUNTDOWN' },
+      });
+    });
+
+    it('writes no event when another opener changed the lobby first', async () => {
+      draftRepository.findDraftScheduleById.mockResolvedValue(scheduledDraft());
+      draftRepository.updateDraftLobbyState.mockResolvedValue({ count: 0 });
+      const service = new DraftApplicationService();
+
+      await expect(
+        service.openScheduledLobby({ draftId: 'draft-1', leagueId: 'league-1' })
+      ).rejects.toThrow('conflict:Draft lobby state changed');
+      expect(draftRepository.createDraftEvents).not.toHaveBeenCalled();
+    });
   });
 });

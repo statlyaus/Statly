@@ -29,6 +29,11 @@ const memberCommandMocks = vi.hoisted(() => ({
 const activityMocks = vi.hoisted(() => ({ announceMemberChange: vi.fn() }));
 vi.mock('@/server/leagues/memberActivity', () => activityMocks);
 
+const realtimeMocks = vi.hoisted(() => ({ publishMemberRemoved: vi.fn() }));
+vi.mock('@/server/draft/services/DraftRealtimeDispatcher', () => ({
+  draftRealtimeDispatcher: realtimeMocks,
+}));
+
 const prismaMocks = vi.hoisted(() => ({
   leagueFindUnique: vi.fn(),
 }));
@@ -136,6 +141,7 @@ describe('league membership route Firestore architecture', () => {
       code: 'league-not-found',
       message: 'League not found.',
     });
+    realtimeMocks.publishMemberRemoved.mockResolvedValue(undefined);
   });
 
   it('keeps join and member mutation business logic off the top-level leagueMembers mirror', () => {
@@ -291,6 +297,7 @@ describe('league membership route Firestore architecture', () => {
         member: { id: 'member-target', teamName: 'Target Team' },
         left: false,
         leftAt: new Date('2026-12-13T01:00:00.000Z'),
+        draftId: 'draft-1',
       },
     });
 
@@ -325,6 +332,105 @@ describe('league membership route Firestore architecture', () => {
     });
   });
 
+  it("evicts the removed user's sockets from the league's rooms once the removal has committed", async () => {
+    authMocks.getAuthenticatedUserId.mockResolvedValue('owner-user');
+    const order: string[] = [];
+    memberCommandMocks.removeLeagueMember.mockImplementation(async () => {
+      order.push('command');
+      return {
+        ok: true,
+        data: {
+          removedUserId: 'target-user',
+          memberCount: 2,
+          member: { id: 'member-target', teamName: 'Target Team' },
+          left: false,
+          leftAt: new Date('2026-12-13T01:00:00.000Z'),
+          draftId: 'draft-1',
+        },
+      };
+    });
+    realtimeMocks.publishMemberRemoved.mockImplementation(async () => {
+      order.push('evict');
+    });
+
+    const { POST: mutateLeagueMember } =
+      await import('../../src/app/api/leagues/[id]/members/route');
+    const response = await mutateLeagueMember(
+      jsonRequest('/api/leagues/league-1/members', {
+        action: 'removeMember',
+        targetUserId: 'target-user',
+      }),
+      { params: Promise.resolve({ id: 'league-1' }) }
+    );
+
+    expect(response.status).toBe(200);
+    expect(realtimeMocks.publishMemberRemoved).toHaveBeenCalledWith({
+      leagueId: 'league-1',
+      draftId: 'draft-1',
+      userId: 'target-user',
+    });
+    expect(order).toEqual(['command', 'evict']);
+  });
+
+  it('still answers success when evicting the removed sockets fails', async () => {
+    authMocks.getAuthenticatedUserId.mockResolvedValue('owner-user');
+    memberCommandMocks.removeLeagueMember.mockResolvedValue({
+      ok: true,
+      data: {
+        removedUserId: 'target-user',
+        memberCount: 2,
+        member: { id: 'member-target', teamName: 'Target Team' },
+        left: false,
+        leftAt: new Date('2026-12-13T01:00:00.000Z'),
+        draftId: 'draft-1',
+      },
+    });
+    realtimeMocks.publishMemberRemoved.mockRejectedValue(new Error('redis down'));
+
+    const { POST: mutateLeagueMember } =
+      await import('../../src/app/api/leagues/[id]/members/route');
+    const response = await mutateLeagueMember(
+      jsonRequest('/api/leagues/league-1/members', {
+        action: 'removeMember',
+        targetUserId: 'target-user',
+      }),
+      { params: Promise.resolve({ id: 'league-1' }) }
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ success: true, data: { removedUserId: 'target-user' } });
+    expect(activityMocks.announceMemberChange).toHaveBeenCalled();
+  });
+
+  it('skips the draft room eviction for a league with no draft', async () => {
+    authMocks.getAuthenticatedUserId.mockResolvedValue('owner-user');
+    memberCommandMocks.removeLeagueMember.mockResolvedValue({
+      ok: true,
+      data: {
+        removedUserId: 'target-user',
+        memberCount: 2,
+        member: { id: 'member-target', teamName: 'Target Team' },
+        left: false,
+        leftAt: new Date('2026-12-13T01:00:00.000Z'),
+        draftId: null,
+      },
+    });
+
+    const { POST: mutateLeagueMember } =
+      await import('../../src/app/api/leagues/[id]/members/route');
+    const response = await mutateLeagueMember(
+      jsonRequest('/api/leagues/league-1/members', {
+        action: 'removeMember',
+        targetUserId: 'target-user',
+      }),
+      { params: Promise.resolve({ id: 'league-1' }) }
+    );
+
+    expect(response.status).toBe(200);
+    expect(realtimeMocks.publishMemberRemoved).not.toHaveBeenCalled();
+  });
+
   it('refuses removal after the draft starts without touching Firestore', async () => {
     authMocks.getAuthenticatedUserId.mockResolvedValue('owner-user');
     memberCommandMocks.removeLeagueMember.mockResolvedValue({
@@ -353,6 +459,7 @@ describe('league membership route Firestore architecture', () => {
       error: 'Managers can only be removed before the draft starts.',
     });
     expect(firestoreMocks.batch).not.toHaveBeenCalled();
+    expect(realtimeMocks.publishMemberRemoved).not.toHaveBeenCalled();
   });
 
   it('transfers ownership through the Prisma command without touching Firestore', async () => {

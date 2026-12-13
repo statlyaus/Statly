@@ -30,6 +30,7 @@ import type {
   DraftCommandEventType,
   DraftCommandResult,
   DraftLifecycleEventPayload,
+  DraftLobbyEventPayload,
   DraftOutboxPayload,
   DraftPickEventPayload,
   DraftPickSnapshot,
@@ -561,14 +562,37 @@ export class DraftApplicationService {
         throw new Error('conflict:Draft lobby state changed');
       }
 
+      // The opening is a sequenced outbox event in the same transaction, so a failed publish is
+      // redelivered by the outbox sweep and v2 rooms see it in sequence. The clock does not move,
+      // so the event carries the current scheduling version as its state revision.
+      const lobbyPayload: DraftLobbyEventPayload = {
+        status: 'COUNTDOWN',
+        schedulingVersion: draft.schedulingVersion,
+        durationSeconds: draft.clockDurationSeconds ?? draft.league.settings.pickSeconds,
+        serverNow: lobbyOpenAt.toISOString(),
+        lobbyOpenAt: lobbyOpenAt.toISOString(),
+        scheduledStartAt: scheduledStartAt.toISOString(),
+      };
+      const events = buildCommandEvents('draft:lobby-opened');
+      const outboxEvents = await draftRepository.createDraftEvents(tx, [
+        {
+          draftId: draft.id,
+          leagueId: draft.leagueId,
+          event: 'draft:lobby-opened',
+          payload: lobbyPayload,
+          publishState: true,
+          clockRevision: draft.schedulingVersion,
+        },
+      ]);
+
       return {
         draftId: draft.id,
         leagueId: draft.leagueId,
         isComplete: false,
         currentPick: draft.currentPick,
-        events: buildCommandEvents(),
-        publishState: false,
-        outboxEventIds: [],
+        events,
+        publishState: true,
+        outboxEventIds: outboxEvents.map((event) => event.id),
         data: {
           status: DraftStatus.SCHEDULED,
           lobbyStatus: 'COUNTDOWN',

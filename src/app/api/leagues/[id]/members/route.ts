@@ -1,6 +1,8 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { commonErrors } from '@/lib/apiResponse';
+import { logger } from '@/lib/logger';
+import { draftRealtimeDispatcher } from '@/server/draft/services/DraftRealtimeDispatcher';
 import { announceMemberChange } from '@/server/leagues/memberActivity';
 import { withRequestTracing } from '@/lib/requestTracing';
 import { prisma } from '@/lib/prisma';
@@ -144,6 +146,11 @@ async function handleRemoveMember(
   const result = await removeLeagueMember(input);
   if (!result.ok) return memberCommandFailure(result);
 
+  await evictRemovedMemberSockets({
+    leagueId: input.leagueId,
+    draftId: result.data.draftId,
+    userId: result.data.removedUserId,
+  });
   await announceMemberChange({
     leagueId: input.leagueId,
     memberId: result.data.member.id,
@@ -158,6 +165,29 @@ async function handleRemoveMember(
     message: 'Member removed successfully',
     data: { removedUserId: result.data.removedUserId, memberCount: result.data.memberCount },
   });
+}
+
+/**
+ * Runs after the removal has committed. The removed manager's open sockets leave the league's draft
+ * and social rooms, so the live feed stops with the membership. Best-effort: a failure is logged and
+ * never fails the removal, because every read, join and command still checks membership itself.
+ */
+async function evictRemovedMemberSockets(input: {
+  leagueId: string;
+  draftId: string | null;
+  userId: string;
+}): Promise<void> {
+  // Without a draft there is no draft room; the social broadcast drops non-members from its room.
+  if (!input.draftId) return;
+  try {
+    await draftRealtimeDispatcher.publishMemberRemoved({ ...input, draftId: input.draftId });
+  } catch (error) {
+    logger.warn('Failed to evict a removed member from live league rooms', {
+      leagueId: input.leagueId,
+      draftId: input.draftId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
 }
 
 async function handleTransferOwnership(

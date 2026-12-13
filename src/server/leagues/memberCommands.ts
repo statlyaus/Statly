@@ -132,6 +132,8 @@ export interface RemovedMember {
   /** True when the manager left; false when the owner removed them. */
   left: boolean;
   leftAt: Date;
+  /** The league's draft, whose live room the removed member's sockets must leave; null if none. */
+  draftId: string | null;
 }
 
 export async function removeLeagueMember(
@@ -207,6 +209,7 @@ export async function removeLeagueMember(
         member: { id: target.id, teamName: target.teamName },
         left: isSelf,
         leftAt,
+        draftId: draft?.id ?? null,
       },
     };
   });
