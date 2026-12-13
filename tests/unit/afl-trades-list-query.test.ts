@@ -245,25 +245,47 @@ describe('trade list query', () => {
     expect(combineLadders([byYear[1]!.rows])).toEqual(byYear[1]!.rows);
   });
 
-  it('leaves a projected trade out of the ladder and the biggest wins, but lists it', () => {
-    const projected = trade(
+  it('leaves a projected trade out of the ladder and the biggest wins, but sums projected net by club', () => {
+    const projectedOne = trade(
       't5',
       2026,
       [
         ['Sydney', 500],
-        ['Geelong', -500],
+        ['Carlton', -500],
       ],
       false,
       true
     );
-    const withProjection = [projected, ...stories];
+    const projectedTwo = trade(
+      't6',
+      2026,
+      [
+        ['Geelong', 300],
+        ['GWS', -300],
+      ],
+      false,
+      true
+    );
+    const projectedThree = trade(
+      't7',
+      2026,
+      [
+        ['Geelong', 250],
+        ['Carlton', -250],
+      ],
+      false,
+      true
+    );
+    const withProjection = [projectedOne, projectedTwo, projectedThree, ...stories];
     expect(tradeLadder(withProjection)).toEqual(tradeLadder(stories));
     expect(biggestWins(withProjection, 6)).toEqual(biggestWins(stories, 6));
     expect(tradeYearSummaries(withProjection)[0]).toMatchObject({
       year: 2026,
-      trades: 1,
+      trades: 3,
+      winnerTrades: 2,
       biggest: null,
-      projectedBiggest: { clubName: 'Sydney', net: 500 },
+      projectedBiggest: { name: 'Geelong', slug: 'geelong', net: 550 },
+      runnerUp: { name: 'Sydney', slug: 'sydney', net: 500 },
     });
     // A settled year has no projection to fall back on.
     expect(tradeYearSummaries(withProjection)[1]!.projectedBiggest).toBeNull();
@@ -272,16 +294,32 @@ describe('trade list query', () => {
     ).toBe('t5');
   });
 
-  it('summarises each year with its trade count and biggest settled win', () => {
+  it('summarises each year with the club that has the biggest net win, its trade count and runner-up', () => {
+    const multiTradeSeason = [
+      trade('m1', 2025, [
+        ['Geelong', 55],
+        ['Sydney', -55],
+      ]),
+      trade('m2', 2025, [
+        ['Geelong', 45],
+        ['GWS', -45],
+      ]),
+      ...stories,
+    ];
     expect(
-      tradeYearSummaries(stories).map(({ year, trades, biggest }) => [
-        year,
-        trades,
-        biggest?.clubName,
-      ])
+      tradeYearSummaries(multiTradeSeason).map(
+        ({ year, trades, winnerTrades, biggest, runnerUp }) => [
+          year,
+          trades,
+          winnerTrades,
+          biggest?.name,
+          biggest?.net,
+          runnerUp?.name,
+        ]
+      )
     ).toEqual([
-      [2025, 2, 'Western Bulldogs'],
-      [2024, 2, 'Geelong'],
+      [2025, 4, 3, 'Geelong', 110, 'Western Bulldogs'],
+      [2024, 2, 1, 'GWS', 200, 'Geelong'],
     ]);
   });
 });

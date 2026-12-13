@@ -1,8 +1,6 @@
-import type { CSSProperties } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 
-import { ClubBadge } from '@/components/aflTradeStory/ClubBadge';
 import { formatSigned, tradeStoryHref } from '@/components/aflTradeStory/tradePageModel';
 import {
   biggestWins,
@@ -19,11 +17,11 @@ import {
   STORY_COLLAGE_CLASS,
 } from '@/components/aflStories/CameronMasthead';
 import { focusOutline } from '@/components/ui/controlStyles';
-import { guernseyBackground } from '@/lib/clubGuernseys';
 import { ClubLogoRow } from './ClubLogoRow';
 import { FeaturedTradesStrip } from './FeaturedTradesStrip';
 import { selectFeaturedTrades } from './featuredTrades';
 import { GeneralManagerBoard } from './GeneralManagerBoard';
+import { SeasonTrophyRoom } from './SeasonTrophyRoom';
 import { TradeLadder } from './TradeLadder';
 import { RecordBanner } from './RecordBanner';
 import { TradeMarketHero } from './TradeMarketHero';
@@ -38,25 +36,18 @@ import type { AflTradeStorySampleList } from '@/server/aflTradeIntelligence/deve
  * that story. Under it sits every club's badge, each a link to that club's trades (owner,
  * 2026-12-04); then the story's years, with the record deal's trade slip under them (owner,
  * 2026-12-04), which leads to the trade itself; then the trade ladder with years to pick, the
- * biggest wins as a deck of deal cards and a chart of each season's biggest win. Real numbers only,
- * original sketches and badges, and no player imagery or club logos.
+ * biggest wins as a deck of deal cards and a 3D trophy room of each season's biggest club net win.
+ * Real numbers only, original sketches and badges, and no player imagery or club logos.
  */
 
-// Whole-row links draw the dashed outline just inside their edge, as the trade ladder's rows do.
-const rowFocusOutline =
-  'focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-dashed focus-visible:outline-ring';
 // The hero's edges (`.mh-edge` in marketHero.css), so every section lines up with its words.
 const container = 'mh-edge';
 const sectionTitle = 'font-display text-5xl font-extrabold leading-[1.08] sm:text-6xl';
 export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
   const { stories } = list;
   const ladderYears = tradeLadderByYear(stories);
-  // Oldest first, so the season chart reads left to right.
+  // Oldest first, so the trophy room reads left to right.
   const seasons = tradeYearSummaries(stories).reverse();
-  const tallestSeason = Math.max(
-    1,
-    ...seasons.map(({ biggest, projectedBiggest }) => (biggest ?? projectedBiggest)?.net ?? 0)
-  );
   const nextWins = biggestWins(stories, 6);
   const generalManagers = generalManagerLadder(stories);
   // The trade the lead story is about: the one that sent Jeremy Cameron to Geelong.
@@ -157,76 +148,9 @@ export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
           <h2 id="by-season" className={`border-b-4 border-foreground pb-3 ${sectionTitle}`}>
             Season by season
           </h2>
-          {/* One chart of each year's biggest win, oldest first (owner, 2026-11-27): columns from
-              sm up, bars on phones. Each bar wears the winning club's guernsey (owner,
-              2026-12-10), so the chart is an illustration. A year with no season played since
-              draws its biggest projected win in full colour with a dashed cobalt edge (owner,
-              2026-12-10: a faded jumper lost the club), and the word "projected". */}
-          <ol data-illustration className="mt-6 grid gap-4 sm:mt-10 sm:grid-cols-8 sm:gap-0">
-            {seasons.map(({ year, trades, biggest, projectedBiggest }) => {
-              const win = biggest ?? projectedBiggest;
-              const share = win === null ? 0 : Math.max(win.net, 0) / tallestSeason;
-              return (
-                <li key={year}>
-                  <Link
-                    href={tradesListHref({ year, club: null, sort: 'newest' })}
-                    style={{ '--share': share } as CSSProperties}
-                    className={`grid h-full grid-cols-[5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 transition hover:bg-muted sm:flex sm:flex-col sm:justify-end sm:gap-0 ${rowFocusOutline}`}
-                  >
-                    <span className="col-start-1 row-span-2 row-start-1 sm:order-last sm:w-full sm:border-t-4 sm:border-foreground sm:px-1.5 sm:pt-2.5">
-                      <span className="block font-display text-3xl font-extrabold leading-none tabular-nums">
-                        {year}
-                      </span>
-                      <span className="mt-1 block text-xs text-muted-foreground">
-                        {trades} trades
-                      </span>
-                    </span>
-                    {win === null ? (
-                      <span className="col-start-2 row-start-1 text-sm text-muted-foreground sm:px-1.5 sm:pb-2">
-                        No result yet
-                      </span>
-                    ) : (
-                      <span className="col-start-2 row-start-1 flex flex-wrap items-center gap-x-2 sm:w-full sm:flex-col sm:items-start sm:gap-1 sm:px-1.5 sm:pb-2">
-                        {biggest === null ? (
-                          <span className="font-hand text-2xl leading-none text-primary">
-                            projected
-                          </span>
-                        ) : null}
-                        <ClubBadge clubName={win.clubName} />
-                        <b className="font-display text-xl font-extrabold leading-none tabular-nums text-foreground">
-                          {formatSigned(win.net)}
-                        </b>
-                      </span>
-                    )}
-                    <span
-                      aria-hidden="true"
-                      style={win === null ? undefined : barBackground(win.clubName)}
-                      className={`col-start-2 row-start-2 block h-6 [background:var(--bar-across)] sm:[background:var(--bar-up)] w-[calc(var(--share)*100%)] border-2 sm:mx-1.5 sm:h-[calc(var(--share)*14rem)] sm:w-auto sm:self-stretch sm:border-b-0 ${
-                        biggest === null ? 'border-dashed border-primary' : 'border-foreground'
-                      }`}
-                    />
-                  </Link>
-                </li>
-              );
-            })}
-          </ol>
-          <p className="mt-4 text-sm text-muted-foreground">
-            Each bar is that year&rsquo;s biggest single win. A dashed bar is a projection: no
-            season has been played since those trades.
-          </p>
+          <SeasonTrophyRoom seasons={seasons} />
         </section>
       </div>
     </>
   );
-}
-
-/**
- * A season's bar in the winning club's guernsey, lying down on phones and standing from sm up. Set as
- * two custom properties the bar's classes pick from.
- */
-function barBackground(clubName: string): CSSProperties {
-  return {
-    '--bar-across': guernseyBackground(clubName, 'across'),
-    '--bar-up': guernseyBackground(clubName, 'up'),
-  } as CSSProperties;
 }

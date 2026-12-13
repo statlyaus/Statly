@@ -402,12 +402,13 @@ lets club colour through there and lets its decorative (`aria-hidden`) drawing b
 fails an element whose own text sits on its own club-colour fill; text in a child of a filled
 shape is not caught yet, so check that by eye. Every other rule applies inside it.
 
-**Exception (owner, 2026-12-10):** the home page's Season by season chart is an illustration: each
-year's bar wears the winning club's guernsey (`guernseyBackground` in `src/lib/clubGuernseys.ts`),
-standing from sm up and lying down on phones, with a 2px ink edge so white jumpers hold their shape.
-A projected year's bar wears the guernsey in full colour with a dashed cobalt edge instead and the
-word "projected"; a faded jumper lost the club. The
-chart carries `data-illustration`; labels sit beside the bars and never on a jumper.
+**Exception (owner, 2026-12-13, replacing 2026-12-10):** the home page's Season by season Trophy
+Room (`src/components/aflTradesHome/SeasonTrophyRoom.tsx`) is an illustration: a Three.js curved
+rotunda on `.ground-ink` with backlit limestone alcoves (or cobalt glass for projected years) for
+each season's biggest club net win, engraved monochrome club guernsey shields, a reflective marble
+floor and a sculpted Statly ball trophy inside a central glass vitrine. The WebGL stage carries
+`data-illustration`; the plaque bar and interactive season links below use semantic `.ground-ink`
+tokens and link directly to `/afl/trades?year=<year>&club=<slug>`.
 
 **Exception (owner, 2026-12-13):** the home page's Trades worth a look strip
 (`src/components/aflTradesHome/FeaturedTradesStrip.tsx`) is an illustration: four compact circular

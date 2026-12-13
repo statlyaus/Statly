@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { clubSlug } from '@/components/aflTradeStory/tradesListQuery';
+import { clubSlug, tradeYearSummaries } from '@/components/aflTradeStory/tradesListQuery';
 import { createAflTradeStoryBundleSource } from '@/server/aflTradeIntelligence/development/tradeStoryBundle';
 
 import { sampleTradeStoryBundle } from '../fixtures/aflTradeStorySampleBundle';
@@ -421,18 +421,23 @@ describe('public trade pages', () => {
     const opens = within(wins as HTMLElement).getAllByRole('link', { name: /Open the trade/u });
     expect(opens.length).toBeGreaterThan(0);
     for (const open of opens) expect(open.getAttribute('href')).toMatch(/^\/afl\/trades\//u);
-    // The season chart has one bar per trade year, oldest first.
+    // The season trophy room has one link per trade year, oldest first, filtering to club + year.
     const seasons = screen.getByRole('heading', { name: 'Season by season' }).closest('section')!;
-    const years = [...new Set(list.stories.map(({ year }) => year))].sort((a, b) => a - b);
+    const expectedSeasons = tradeYearSummaries(list.stories).reverse();
     expect([...seasons.querySelectorAll('ol > li > a')].map((a) => a.getAttribute('href'))).toEqual(
-      years.map((year) => `/afl/trades?year=${year}`)
+      expectedSeasons.map(({ year, biggest, projectedBiggest }) => {
+        const win = biggest ?? projectedBiggest;
+        return win ? `/afl/trades?year=${year}&club=${win.slug}` : `/afl/trades?year=${year}`;
+      })
     );
-    const latest = Math.max(...list.stories.map(({ year }) => year));
-    expect(
-      screen
-        .getAllByRole('link')
-        .some((a) => a.getAttribute('href') === `/afl/trades?year=${latest}`)
-    ).toBe(true);
+    const latestSeason = expectedSeasons.at(-1)!;
+    const latestWin = latestSeason.biggest ?? latestSeason.projectedBiggest;
+    const latestHref = latestWin
+      ? `/afl/trades?year=${latestSeason.year}&club=${latestWin.slug}`
+      : `/afl/trades?year=${latestSeason.year}`;
+    expect(screen.getAllByRole('link').some((a) => a.getAttribute('href') === latestHref)).toBe(
+      true
+    );
     expect(screen.getByRole('link', { name: /Read the trade/u })).toHaveAttribute(
       'href',
       expect.stringMatching(/^\/afl\/trades\//u)

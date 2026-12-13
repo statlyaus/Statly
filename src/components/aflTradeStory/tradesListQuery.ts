@@ -210,13 +210,12 @@ export interface TradeLadderRow extends TradesListClub {
 }
 
 /**
- * The trade ladder: every club's combined result across the list's trades, best first. A club's
- * results add up because each trade values an asset once, at the club that received it. A projected
- * trade joins once a season has been played since it.
+ * Each club's combined result across the given trades, best first. Results add up because each
+ * trade values an asset once, at the club that received it.
  */
-export function tradeLadder(stories: readonly AflTradeStorySampleSummary[]): TradeLadderRow[] {
+function clubNetTotals(stories: readonly AflTradeStorySampleSummary[]): TradeLadderRow[] {
   const rows = new Map<string, TradeLadderRow>();
-  for (const story of stories.filter((candidate) => !projected(candidate)))
+  for (const story of stories)
     for (const result of story.results ?? []) {
       const row = rows.get(result.clubId) ?? {
         clubId: result.clubId,
@@ -237,6 +236,15 @@ export function tradeLadder(stories: readonly AflTradeStorySampleSummary[]): Tra
       });
     }
   return byResult([...rows.values()]);
+}
+
+/**
+ * The trade ladder: every club's combined result across the list's trades, best first. A club's
+ * results add up because each trade values an asset once, at the club that received it. A projected
+ * trade joins once a season has been played since it.
+ */
+export function tradeLadder(stories: readonly AflTradeStorySampleSummary[]): TradeLadderRow[] {
+  return clubNetTotals(stories.filter((candidate) => !projected(candidate)));
 }
 
 const byResult = (rows: TradeLadderRow[]) =>
@@ -270,47 +278,43 @@ export function combineLadders(ladders: readonly (readonly TradeLadderRow[])[]):
   return byResult([...rows.values()]);
 }
 
-interface TradeYearSummary {
+export interface TradeYearSummary {
   readonly year: number;
   readonly trades: number;
-  /** The year's biggest settled-so-far win, when it has one. */
-  readonly biggest: TradeWin | null;
+  /** Number of trades the winning club took part in that year (0 when no club has a result). */
+  readonly winnerTrades: number;
+  /** The club with the year's biggest settled-so-far net win, when it has one. */
+  readonly biggest: TradeLadderRow | null;
   /**
-   * A year with no settled win yet (no season played since): its biggest projected win, so the home
-   * page can draw it as a projection. Null whenever `biggest` is set.
+   * A year with no settled result yet (no season played since): the club with the biggest projected
+   * net win across the year's trades, so the home page can draw it as a projection. Null whenever
+   * `biggest` is set.
    */
-  readonly projectedBiggest: TradeWin | null;
+  readonly projectedBiggest: TradeLadderRow | null;
+  /** The club second on net PAV for that year (settled, or projected when `biggest` is null). */
+  readonly runnerUp: TradeLadderRow | null;
 }
 
-/** The biggest projected win among some trades: one per trade, its best club. */
-const biggestProjectedWin = (stories: readonly AflTradeStorySampleSummary[]): TradeWin | null =>
-  stories
-    .filter(projected)
-    .map((story) => {
-      const best = (story.results ?? []).reduce((top, result) =>
-        result.net > top.net ? result : top
-      );
-      return {
-        story,
-        clubName: best.clubName,
-        net: best.net,
-        received: best.received,
-        result: best,
-      };
-    })
-    .reduce<TradeWin | null>((top, win) => (top === null || win.net > top.net ? win : top), null);
-
-/** Each trade year, newest first: how many trades, and its biggest win (or projected win). */
+/** Each trade year, newest first: its trades and the club with the biggest net win (or projected net win). */
 export const tradeYearSummaries = (
   stories: readonly AflTradeStorySampleSummary[]
 ): TradeYearSummary[] =>
   tradesListYears(stories).map((year) => {
     const inYear = stories.filter((story) => story.year === year);
-    const biggest = biggestWins(inYear, 1)[0] ?? null;
+    const settled = tradeLadder(inYear);
+    const projectedRows = settled.length === 0 ? clubNetTotals(inYear.filter(projected)) : [];
+    const biggest = settled[0] ?? null;
+    const projectedBiggest = biggest === null ? (projectedRows[0] ?? null) : null;
+    const winner = biggest ?? projectedBiggest;
+    const runnerUp = biggest !== null ? (settled[1] ?? null) : (projectedRows[1] ?? null);
+    const winnerTrades =
+      winner === null ? 0 : inYear.filter((story) => story.clubIds.includes(winner.clubId)).length;
     return {
       year,
       trades: inYear.length,
+      winnerTrades,
       biggest,
-      projectedBiggest: biggest === null ? biggestProjectedWin(inYear) : null,
+      projectedBiggest,
+      runnerUp,
     };
   });
