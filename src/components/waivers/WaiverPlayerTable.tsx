@@ -3,7 +3,7 @@
 import React from 'react';
 
 import { ClubSquare } from '@/components/ui/ClubSquare';
-import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, noTilt, tableStyles } from '@/components/ui/controlStyles';
 import { StatlyZInfoPopover } from '@/components/ui/StatlyZInfoPopover';
 import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
@@ -253,7 +253,11 @@ export function WaiverPlayerTable({
                       <button
                         type="button"
                         onClick={() => onSelectPlayer(player.id)}
-                        className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 w-full px-3 text-xs')}
+                        className={cn(
+                          buttonStyles({ size: 'sm' }),
+                          noTilt,
+                          'min-h-11 w-full px-3 text-xs'
+                        )}
                         aria-label={`Claim ${player.name}`}
                       >
                         Claim

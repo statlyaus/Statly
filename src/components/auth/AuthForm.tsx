@@ -8,6 +8,7 @@ import {
   buttonStyles,
   fieldLabelStyles,
   fieldStyles,
+  noTilt,
 } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import { LogIn, AlertTriangle, ShieldCheck, UserPlus } from 'lucide-react';
@@ -214,7 +215,7 @@ const AuthForm = (props: AuthFormProps) => {
           <button
             type="submit"
             disabled={isSubmitting}
-            className={cn(buttonStyles({ variant: 'primary', size: 'lg' }), 'w-full')}
+            className={cn(buttonStyles({ variant: 'primary', size: 'lg' }), noTilt, 'w-full')}
           >
             {isSubmitting ? (
               <>
