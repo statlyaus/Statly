@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
 import { commonErrors } from '@/lib/apiResponse';
 import { withRequestTracing } from '@/lib/requestTracing';
-import { adminDb } from '@/lib/firebaseAdmin';
+import { adminDb, firebaseAdminIsDisabled } from '@/lib/firebaseAdmin';
 import { redisClient } from '@/lib/redis';
 import { metricsCollector } from '@/lib/metrics';
 import { checkRelationalDatabase } from '@/server/health/relationalDatabaseHealth';
@@ -62,6 +62,13 @@ function redisFailureStatus(error: string, responseTime: number): ServiceStatus 
 // Firestore is an ingestion and compatibility projection, never the authority, so its failure
 // degrades the service rather than making it unhealthy.
 async function checkFirestoreProjection(): Promise<ServiceStatus> {
+  if (firebaseAdminIsDisabled()) {
+    return {
+      status: 'healthy',
+      lastChecked: new Date().toISOString(),
+    };
+  }
+
   const start = Date.now();
   try {
     await adminDb.collection('_health').doc('ping').get();

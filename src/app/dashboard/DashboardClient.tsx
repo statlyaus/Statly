@@ -4,10 +4,19 @@ import { useAuth } from '@/contexts/AuthContext';
 import DashboardLoading from '@/components/dashboard/DashboardLoading';
 import UserDashboard from '@/components/dashboard/UserDashboard';
 import AppLayout from '@/components/navigation/AppLayout';
+import type { ManagerHome } from '@/server/dashboard/managerHome';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
-export default function DashboardClient({ showBasketball }: { readonly showBasketball: boolean }) {
+export default function DashboardClient({
+  showBasketball,
+  initialUserId = null,
+  initialHome = null,
+}: {
+  readonly showBasketball: boolean;
+  readonly initialUserId?: string | null;
+  readonly initialHome?: ManagerHome | null;
+}) {
   const { user, loading } = useAuth();
   const router = useRouter();
 
@@ -17,13 +26,20 @@ export default function DashboardClient({ showBasketball }: { readonly showBaske
     }
   }, [loading, router, user]);
 
-  if (loading || !user) {
+  if (!user) {
+    if (loading && initialUserId && initialHome) {
+      return (
+        <AppLayout showBasketball={showBasketball}>
+          <UserDashboard userId={initialUserId} initialHome={initialHome} />
+        </AppLayout>
+      );
+    }
     return <DashboardLoading />;
   }
 
   return (
     <AppLayout showBasketball={showBasketball}>
-      <UserDashboard user={user} />
+      <UserDashboard user={user} initialHome={initialHome} />
     </AppLayout>
   );
 }

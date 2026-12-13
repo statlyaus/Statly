@@ -6,10 +6,13 @@ const SIZES = { sm: 'size-4', md: 'size-8', lg: 'size-16' } as const;
 
 interface SpinnerProps {
   /**
-   * What is loading, in words ("Loading the league"), announced to screen readers. Leave it out only
-   * when visible text beside the spinner already says what is happening ("Saving…").
+   * What is loading, in words ("Loading the league"), shown beside the spinner and announced to
+   * screen readers. Leave it out only when visible text beside the spinner already says what is
+   * happening ("Saving…").
    */
   label?: string;
+  /** Hide the label visually while keeping it for screen readers (when nearby text names it). */
+  hideLabel?: boolean;
   size?: keyof typeof SIZES;
   /** Take the surrounding text colour (inside a filled button) instead of cobalt. */
   inherit?: boolean;
@@ -22,6 +25,7 @@ interface SpinnerProps {
  */
 export function Spinner({
   label,
+  hideLabel = false,
   size = 'md',
   inherit = false,
   className,
@@ -38,7 +42,9 @@ export function Spinner({
   return (
     <span role="status" className={cn('inline-flex items-center gap-2', className)}>
       {ring}
-      <span className="sr-only">{label}</span>
+      <span className={hideLabel ? 'sr-only' : cn('text-sm', !inherit && 'text-muted-foreground')}>
+        {label}
+      </span>
     </span>
   );
 }

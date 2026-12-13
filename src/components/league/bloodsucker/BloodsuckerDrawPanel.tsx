@@ -65,7 +65,16 @@ export function BloodsuckerDrawPanel({
   useEffect(() => {
     let active = true;
     let timer: number | undefined;
+    let stopped = false;
+    const schedule = (delay: number) => {
+      window.clearTimeout(timer);
+      if (!active || stopped) return;
+      timer = window.setTimeout(() => void read(), delay);
+    };
     const read = async () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+        return;
+      }
       let delay = DRAW_POLL_MS;
       try {
         const response = await authenticatedFetch(endpoint, { cache: 'no-store' }, userId);
@@ -74,17 +83,28 @@ export function BloodsuckerDrawPanel({
           if (active) accept(next);
           // Other formats never draw: stop. Once a Bloodsucker is set, only a settings switch can
           // change it, so a slower poll is enough.
-          if (next.leagueFormat !== 'BLOODSUCKER') return;
+          if (next.leagueFormat !== 'BLOODSUCKER') {
+            stopped = true;
+            return;
+          }
           if (next.bloodsucker) delay = SETTLED_POLL_MS;
         }
       } catch {
         // The next poll retries; the last committed state stays on screen.
       }
-      if (active) timer = window.setTimeout(() => void read(), delay);
+      schedule(delay);
     };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && !stopped) {
+        window.clearTimeout(timer);
+        void read();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
     void read();
     return () => {
       active = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       window.clearTimeout(timer);
     };
   }, [accept, endpoint, userId]);

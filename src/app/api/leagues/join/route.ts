@@ -1,16 +1,10 @@
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import { adminDb } from '@/lib/firebaseAdmin';
 import { commonErrors } from '@/lib/apiResponse';
 import { announceMemberChange } from '@/server/leagues/memberActivity';
 import type { JoinLeagueRequest } from '@/types/leagues';
-import { queueLeagueMembershipSet } from '@/lib/leagueMembership';
-import {
-  findPrismaLeagueIdByInviteCode,
-  joinLeague,
-  type JoinLeagueData,
-} from '@/server/leagues/memberCommands';
+import { findPrismaLeagueIdByInviteCode, joinLeague } from '@/server/leagues/memberCommands';
 
 export const runtime = 'nodejs';
 
@@ -19,9 +13,8 @@ function normalizeInviteCode(code: string): string {
 }
 
 /**
- * Prisma owns membership, so a Prisma league is joined through the Prisma command and Firestore is
- * written afterwards as a compatibility projection. Returns `null` when the league has no Prisma row,
- * which the caller reports as not found.
+ * Prisma owns membership, so a Prisma league is joined through the Prisma command. Returns `null`
+ * when the league has no Prisma row, which the caller reports as not found.
  */
 async function joinPrismaLeague(
   leagueId: string,
@@ -37,7 +30,6 @@ async function joinPrismaLeague(
     );
   }
 
-  await projectJoinToFirestoreBestEffort(result.data);
   await announceMemberChange({
     leagueId: result.data.league.id,
     memberId: result.data.member.id,
@@ -61,25 +53,6 @@ async function joinPrismaLeague(
     },
     { status: 201 }
   );
-}
-
-/** A failed projection is logged for repair; the committed Prisma join still succeeded. */
-async function projectJoinToFirestoreBestEffort(data: JoinLeagueData) {
-  try {
-    const batch = adminDb.batch();
-    queueLeagueMembershipSet(batch, data.member, { topLevelMemberId: data.member.id });
-    batch.update(adminDb.collection('leagues').doc(data.league.id), {
-      memberCount: data.memberCount,
-      updatedAt: new Date().toISOString(),
-    });
-    await batch.commit();
-  } catch (projectionError) {
-    console.warn('Failed to project league join to Firestore', {
-      leagueId: data.league.id,
-      userId: data.member.userId,
-      error: projectionError instanceof Error ? projectionError.message : String(projectionError),
-    });
-  }
 }
 
 // POST /api/leagues/join - Join league by code
