@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { Trophy } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
@@ -106,12 +107,48 @@ export function LeagueOverviewPanel({
     snapshot?.standings.some((row) => row.wins + row.losses + row.draws > 0) ?? false;
   const membersById = new Map(activeMembers.map((member) => [member.id, member]));
   const openTeamSlots = Math.max(league.maxTeams - activeMembers.length, 0);
+  const grandFinal =
+    standings?.finalsMatchups?.find((matchup) => matchup.bracketKey?.toUpperCase() === 'GF') ??
+    null;
+  const premierTeamName =
+    grandFinal && grandFinal.status === 'FINAL' && grandFinal.winnerMemberId
+      ? grandFinal.winnerMemberId === grandFinal.homeMemberId
+        ? grandFinal.homeTeamName
+        : grandFinal.awayTeamName
+      : null;
 
   return (
     <div>
       <h2 id="league-overview-heading" className="sr-only">
         League overview
       </h2>
+      {premierTeamName && grandFinal ? (
+        <div
+          role="status"
+          className="mb-5 flex flex-wrap items-center justify-between gap-4 border-2 border-brand-bar bg-card px-4 py-4 text-foreground"
+        >
+          <div className="flex items-center gap-3">
+            <Trophy className="size-7 shrink-0 text-primary" aria-hidden="true" />
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Season complete · League Premier
+              </p>
+              <p className="font-display text-2xl font-bold text-foreground">{premierTeamName}</p>
+              <p className="text-sm text-muted-foreground">
+                Grand Final: {grandFinal.homeTeamName ?? 'Home'} {grandFinal.homeCategoryWins}–
+                {grandFinal.awayCategoryWins} {grandFinal.awayTeamName ?? 'Away'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('standings')}
+            className={buttonStyles({ variant: 'primary', size: 'sm' })}
+          >
+            View Finals bracket
+          </button>
+        </div>
+      ) : null}
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-5">
           {isCommissioner &&

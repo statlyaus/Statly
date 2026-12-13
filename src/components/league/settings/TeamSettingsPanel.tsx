@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { buttonStyles } from '@/components/ui/controlStyles';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type { League, LeagueMember } from '@/types/leagues';
 import {
@@ -30,6 +32,10 @@ export function TeamSettingsPanel({
     ...(currentMember?.notificationSettings?.social ?? {}),
   }));
   const [socialPrefsLoadedKey, setSocialPrefsLoadedKey] = useState(0);
+  const [leavingLeague, setLeavingLeague] = useState(false);
+  const [leaveError, setLeaveError] = useState<string | null>(null);
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
+  const isOwner = Boolean(currentUserId && league.ownerId === currentUserId);
 
   useEffect(() => {
     setSocialPreferences({
@@ -61,6 +67,45 @@ export function TeamSettingsPanel({
     },
     [currentUserId, league.id]
   );
+
+  const handleLeaveLeague = useCallback(async () => {
+    if (!currentUserId || isOwner) return;
+    const confirmed = await confirm({
+      title: `Leave ${league.name}?`,
+      description:
+        'You will be removed from this league and lose access to its chat, draft, and roster. Leaving is only allowed before the draft or season starts.',
+      confirmLabel: 'Leave league',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
+
+    setLeavingLeague(true);
+    setLeaveError(null);
+    try {
+      const response = await authenticatedFetch(
+        `/api/leagues/${encodeURIComponent(league.id)}/members`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'removeMember',
+            targetUserId: currentUserId,
+          }),
+        },
+        currentUserId
+      );
+      const body = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (!response.ok) {
+        setLeaveError(body?.error || 'Could not leave this league right now.');
+        return;
+      }
+      window.location.assign('/dashboard');
+    } catch {
+      setLeaveError('Could not leave this league right now. Please try again.');
+    } finally {
+      setLeavingLeague(false);
+    }
+  }, [confirm, currentUserId, isOwner, league.id, league.name]);
 
   if (!currentMember) {
     return (
@@ -103,6 +148,35 @@ export function TeamSettingsPanel({
           onSave={handleSaveSocialPreferences}
         />
       </div>
+
+      {currentUserId && !isOwner ? (
+        <section
+          aria-labelledby="leave-league-heading"
+          className="rounded-lg border border-destructive-text/30 bg-card p-5"
+        >
+          <h3 id="leave-league-heading" className="text-base font-semibold text-foreground">
+            Leave league
+          </h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Leave this league before the draft starts or fixtures are published.
+          </p>
+          {leaveError ? (
+            <p role="alert" className="mt-3 text-sm font-medium text-destructive-text">
+              {leaveError}
+            </p>
+          ) : null}
+          <button
+            type="button"
+            disabled={leavingLeague}
+            onClick={() => void handleLeaveLeague()}
+            className={buttonStyles({ variant: 'danger', size: 'sm', className: 'mt-4' })}
+          >
+            {leavingLeague ? 'Leaving…' : 'Leave league'}
+          </button>
+        </section>
+      ) : null}
+
+      {confirmDialog}
     </div>
   );
 }
