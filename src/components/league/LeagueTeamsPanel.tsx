@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { League, LeagueMember } from '@/types/leagues';
+import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
@@ -32,14 +33,23 @@ export function LeagueTeamsPanel({
   onMembersChange,
 }: LeagueTeamsPanelProps) {
   const router = useRouter();
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const [teamActionMessage, setTeamActionMessage] = useState<TeamActionMessage | null>(null);
-  const [pendingRemoveUserId, setPendingRemoveUserId] = useState<string | null>(null);
   const [removingUserId, setRemovingUserId] = useState<string | null>(null);
 
   const canRemoveTeams = Boolean(currentUserId) && currentUserId === league.ownerId;
 
   const handleRemoveMember = async (member: LeagueMember) => {
     if (!canRemoveTeams || member.userId === league.ownerId) return;
+    const teamLabel = member.teamName || 'this team';
+    const confirmed = await confirm({
+      title: `Remove ${teamLabel}?`,
+      description:
+        'This removes the manager from the league and frees their spot. This cannot be undone.',
+      confirmLabel: 'Remove manager',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
 
     try {
       setRemovingUserId(member.userId);
@@ -71,7 +81,6 @@ export function LeagueTeamsPanel({
       if (!onMembersChange) {
         router.refresh?.();
       }
-      setPendingRemoveUserId(null);
       setTeamActionMessage({ type: 'success', text: `${member.teamName} removed.` });
     } catch (error) {
       setTeamActionMessage({
@@ -207,39 +216,15 @@ export function LeagueTeamsPanel({
                   <td className={tableStyles.td}>
                     <div className="flex justify-end">
                       {canRemoveMember ? (
-                        pendingRemoveUserId === member.userId ? (
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => void handleRemoveMember(member)}
-                              disabled={removingUserId === member.userId}
-                              aria-label={`Confirm remove ${member.teamName}`}
-                              className={buttonStyles({
-                                variant: 'danger',
-                                size: 'sm',
-                              })}
-                            >
-                              {removingUserId === member.userId ? 'Removing' : 'Confirm'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setPendingRemoveUserId(null)}
-                              disabled={removingUserId === member.userId}
-                              className={buttonStyles({ size: 'sm' })}
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setPendingRemoveUserId(member.userId)}
-                            aria-label={`Remove ${member.teamName}`}
-                            className={buttonStyles({ variant: 'outline', size: 'sm' })}
-                          >
-                            Remove
-                          </button>
-                        )
+                        <button
+                          type="button"
+                          onClick={() => void handleRemoveMember(member)}
+                          disabled={removingUserId === member.userId}
+                          aria-label={`Remove ${member.teamName}`}
+                          className={buttonStyles({ variant: 'outline', size: 'sm' })}
+                        >
+                          {removingUserId === member.userId ? 'Removing…' : 'Remove'}
+                        </button>
                       ) : (
                         <span className="text-xs font-medium text-muted-foreground">-</span>
                       )}
@@ -251,6 +236,7 @@ export function LeagueTeamsPanel({
           </tbody>
         </table>
       </div>
+      {confirmDialog}
     </section>
   );
 }

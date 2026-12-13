@@ -21,7 +21,7 @@ type UseWaiverClaimFormOptions = Required<Pick<WaiverFAABSystemProps, 'userClaim
   Required<Pick<WaiverBudgetState, 'minimumBid'>> &
   Pick<WaiverBudgetState, 'currentBalance' | 'totalBudget' | 'balanceStatus'> &
   Pick<WaiverPlayerPool, 'initialPlayerId' | 'onSearchPlayers'> &
-  Pick<WaiverClaimActions, 'onSubmitClaim'>;
+  Pick<WaiverClaimActions, 'onSubmitClaim' | 'onCancelClaim'>;
 
 /**
  * Waiver wire state: search, position filter and sort over the pool, the FAAB balance shown and
@@ -34,6 +34,7 @@ export function useWaiverClaimForm({
   selectedCategories,
   minimumBid,
   onSubmitClaim,
+  onCancelClaim,
   currentBalance,
   totalBudget,
   balanceStatus = 'loaded',
@@ -192,7 +193,27 @@ export function useWaiverClaimForm({
     handleSelectPlayer(null);
   };
 
+  const handleCancelClaim = async (claimId: string) => {
+    if (!onCancelClaim) return;
+    const claim = userClaims.find((candidate) => candidate.id === claimId);
+    const bidText =
+      claim && typeof claim.bidAmount === 'number'
+        ? ` ($${claim.bidAmount.toLocaleString('en-AU')} bid)`
+        : '';
+    const confirmed = await confirm({
+      title: claim ? `Cancel waiver claim for ${claim.playerName}?` : 'Cancel this waiver claim?',
+      description: claim
+        ? `Your pending claim for ${claim.playerName}${bidText} will be removed and cannot be undone.`
+        : 'This pending waiver claim will be removed and cannot be undone.',
+      confirmLabel: 'Cancel claim',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
+    await onCancelClaim(claimId);
+  };
+
   return {
+    handleCancelClaim,
     confirmDialog,
     searchTerm,
     setSearchTerm,

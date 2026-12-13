@@ -189,6 +189,32 @@ export function useTradeCentre({
       if (!confirmed) return;
     }
 
+    if (action === 'decline' || action === 'withdraw' || action === 'veto') {
+      const copy =
+        action === 'decline'
+          ? {
+              title: 'Decline this trade?',
+              description: 'This closes the trade offer and cannot be undone.',
+              confirmLabel: 'Decline trade',
+            }
+          : action === 'withdraw'
+            ? {
+                title: 'Withdraw this trade?',
+                description: 'This closes the trade offer and cannot be undone.',
+                confirmLabel: 'Withdraw trade',
+              }
+            : {
+                title: 'Veto this trade?',
+                description: 'This closes the trade offer and cannot be undone.',
+                confirmLabel: 'Veto trade',
+              };
+      const confirmed = await confirm({
+        ...copy,
+        tone: 'danger',
+      });
+      if (!confirmed) return;
+    }
+
     let reason: string | undefined;
     if (action === 'reject') {
       const response = await requestText({

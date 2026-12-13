@@ -148,7 +148,7 @@ test('the league chat launcher and panel follow the brand', async ({ page }) => 
   await page.goto(`/leagues/${E2E_LEAGUE_ID}`);
   await heading(1)(page);
   await page.getByRole('button', { name: /open league chat/i }).click();
-  await expect(page.getByLabel('League chat panel')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByLabel('League chat', { exact: true })).toBeVisible({ timeout: 30_000 });
   const { findings } = await auditPage(page);
   expect.soft(findings, 'league chat panel').toEqual(EMPTY);
 });

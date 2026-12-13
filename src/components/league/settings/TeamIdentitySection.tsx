@@ -22,6 +22,8 @@ export function TeamIdentitySection({ form, league }: { form: TeamSettingsForm; 
     isSavingTeamSymbol,
     hasUnsavedTeamSymbol,
     saveTeamSymbol,
+    clearTeamSymbolDraft,
+    revertTeamSymbol,
     handleTeamSymbolUpload,
   } = form;
   const uploadHintId = useId();
@@ -95,12 +97,22 @@ export function TeamIdentitySection({ form, league }: { form: TeamSettingsForm; 
                 </button>
                 <button
                   type="button"
-                  onClick={() => void saveTeamSymbol('')}
-                  disabled={isSavingTeamSymbol}
+                  onClick={clearTeamSymbolDraft}
+                  disabled={isSavingTeamSymbol || !teamSymbolUrl}
                   className={buttonStyles()}
                 >
                   Clear
                 </button>
+                {hasUnsavedTeamSymbol && (
+                  <button
+                    type="button"
+                    onClick={revertTeamSymbol}
+                    disabled={isSavingTeamSymbol}
+                    className={buttonStyles()}
+                  >
+                    Revert
+                  </button>
+                )}
                 <p aria-live="polite" className="text-sm text-muted-foreground">
                   {hasUnsavedTeamSymbol ? 'Unsaved changes' : ''}
                 </p>

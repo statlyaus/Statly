@@ -253,6 +253,21 @@ export function useTeamSettings({
     }
   };
 
+  const clearTeamSymbolDraft = () => {
+    setPendingTeamSymbolUploadDataUrl(null);
+    setTeamSymbolUrl('');
+    setTeamSymbolMessage(null);
+  };
+
+  const revertTeamSymbol = () => {
+    setTeamSymbolUrl(savedTeamSymbol.url);
+    setTeamSymbolPositionX(savedTeamSymbol.positionX);
+    setTeamSymbolPositionY(savedTeamSymbol.positionY);
+    setTeamSymbolZoom(savedTeamSymbol.zoom);
+    setPendingTeamSymbolUploadDataUrl(null);
+    setTeamSymbolMessage(null);
+  };
+
   return {
     teamName,
     setTeamName,
@@ -274,6 +289,8 @@ export function useTeamSettings({
     isSavingTeamSymbol,
     hasUnsavedTeamSymbol,
     saveTeamSymbol,
+    clearTeamSymbolDraft,
+    revertTeamSymbol,
     handleTeamSymbolUpload,
   };
 }
