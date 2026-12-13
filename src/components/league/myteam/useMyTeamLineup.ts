@@ -56,7 +56,15 @@ export function useMyTeamLineup({
   /** The lineup as saved, or the default the team gets if nothing changes. */
   const [baseline, setBaseline] = useState<LineupAssignment[]>([]);
   const saveControllerRef = useRef<AbortController | null>(null);
-  const now = useMemo(() => new Date(), [data]);
+  const [now, setNow] = useState<Date>(() => new Date());
+
+  useEffect(() => {
+    setNow(new Date());
+    const timer = window.setInterval(() => {
+      setNow(new Date());
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [data]);
 
   useEffect(() => {
     const controller = new AbortController();

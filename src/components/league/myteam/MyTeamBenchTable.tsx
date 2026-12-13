@@ -104,7 +104,7 @@ export function MyTeamBenchTable({ team, data }: { team: MyTeamPanelState; data:
                     <td className={cn(tableStyles.td, 'whitespace-nowrap px-2 py-0')}>
                       <span className="flex items-center gap-1">
                         {benchAction(player, locked)}
-                        {!selection ? (
+                        {!selection && editable && !locked ? (
                           <button
                             type="button"
                             onClick={() => void handleDrop(player)}
