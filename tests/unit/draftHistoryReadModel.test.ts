@@ -113,6 +113,12 @@ describe('draft history read model helpers', () => {
     ]);
     expect(detail?.teamCount).toBe(2);
     expect(list.metrics.teamCount).toBe(2);
+    expect(detail).toHaveProperty('rounds');
+    expect(detail).toHaveProperty('timeline');
+    expect(detail).toHaveProperty('positionCounts');
+    expect(list.drafts[0]).not.toHaveProperty('rounds');
+    expect(list.drafts[0]).not.toHaveProperty('timeline');
+    expect(list.drafts[0]).not.toHaveProperty('positionCounts');
   });
 
   it('supports selected-league scoping at the Prisma read boundary', () => {
