@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { Caveat, Geist, Saira } from 'next/font/google';
 
 import webManifest from '../../public/manifest.json';
@@ -7,7 +7,6 @@ import webManifest from '../../public/manifest.json';
 import '@/index.css';
 
 import { PageErrorBoundary } from '@/components/ui/ErrorBoundary';
-import MotionPreferenceProvider from '@/providers/MotionPreferenceProvider';
 
 import { SITE_ORIGIN } from './siteMetadata';
 
@@ -56,7 +55,7 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({ children }: { readonly children: ReactNode }) {
+export default function RootLayout({ children }: { readonly children: ReactNode }): ReactElement {
   return (
     <html
       lang="en-AU"
@@ -64,9 +63,7 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
       className={`${geist.variable} ${saira.variable} ${caveat.variable}`}
     >
       <body className="font-sans" suppressHydrationWarning>
-        <PageErrorBoundary name="RootLayout">
-          <MotionPreferenceProvider>{children}</MotionPreferenceProvider>
-        </PageErrorBoundary>
+        <PageErrorBoundary name="RootLayout">{children}</PageErrorBoundary>
       </body>
     </html>
   );

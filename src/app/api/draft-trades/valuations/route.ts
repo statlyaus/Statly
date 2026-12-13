@@ -1,7 +1,7 @@
-import type { NextRequest } from 'next/server';
+import type { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
-import { commonErrors, successResponse } from '@/lib/apiResponse';
+import { commonErrors, PUBLIC_CACHE_HEADERS, successResponse } from '@/lib/apiResponse';
 import { logger } from '@/lib/logger';
 import { AFL_TRADE_PUBLIC_VALUE_SCOPE } from '@/server/aflTradeIntelligence/publication/publicationReadContracts';
 import { AflTradeValueReadError } from '@/server/aflTradeIntelligence/publication/valueReadService';
@@ -21,7 +21,7 @@ const querySchema = z
   })
   .strict();
 
-export async function GET(request: NextRequest) {
+export async function GET(request: NextRequest): Promise<NextResponse> {
   const limited = await limitPublicTradeRequest(request);
   if (limited) return limited;
   const url = new URL(request.url);
@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
       limit: parsed.data.limit,
       cursor: parsed.data.cursor,
     });
-    return successResponse(response);
+    return successResponse(response, 200, undefined, PUBLIC_CACHE_HEADERS);
   } catch (error) {
     if (error instanceof AflTradeValueReadError) {
       if (error.code === 'INVALID_REQUEST' || error.code === 'UNSUPPORTED_VIEW') {

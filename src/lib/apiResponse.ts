@@ -57,15 +57,26 @@ export function createErrorResponse(
   };
 }
 
+export const PUBLIC_CACHE_HEADERS: Readonly<Record<string, string>> = {
+  'Cache-Control': 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400',
+  'Netlify-CDN-Cache-Control': 'public, durable, s-maxage=3600, stale-while-revalidate=31536000',
+  'Netlify-Vary': 'query',
+};
+
+export const PRIVATE_NO_STORE_HEADERS: Readonly<Record<string, string>> = {
+  'Cache-Control': 'private, no-store',
+};
+
 /**
  * Returns a standardized success NextResponse
  */
 export function successResponse<T>(
   data: T,
   status = 200,
-  meta?: ApiSuccessResponse<T>['meta']
+  meta?: ApiSuccessResponse<T>['meta'],
+  headers?: HeadersInit
 ): NextResponse<ApiSuccessResponse<T>> {
-  return NextResponse.json(createSuccessResponse(data, meta), { status });
+  return NextResponse.json(createSuccessResponse(data, meta), { status, headers });
 }
 
 /**
@@ -91,29 +102,38 @@ export function errorResponse(
  * Common error responses
  */
 export const commonErrors = {
-  badRequest: (message = 'Bad Request', details?: Record<string, unknown>) =>
-    errorResponse(message, 400, 'BAD_REQUEST', details),
+  badRequest: (
+    message = 'Bad Request',
+    details?: Record<string, unknown>
+  ): NextResponse<ApiErrorResponse> => errorResponse(message, 400, 'BAD_REQUEST', details),
 
-  unauthorized: (message = 'Unauthorized') => errorResponse(message, 401, 'UNAUTHORIZED'),
+  unauthorized: (message = 'Unauthorized'): NextResponse<ApiErrorResponse> =>
+    errorResponse(message, 401, 'UNAUTHORIZED'),
 
-  forbidden: (message = 'Forbidden') => errorResponse(message, 403, 'FORBIDDEN'),
+  forbidden: (message = 'Forbidden'): NextResponse<ApiErrorResponse> =>
+    errorResponse(message, 403, 'FORBIDDEN'),
 
-  notFound: (message = 'Not Found') => errorResponse(message, 404, 'NOT_FOUND'),
+  notFound: (message = 'Not Found'): NextResponse<ApiErrorResponse> =>
+    errorResponse(message, 404, 'NOT_FOUND'),
 
-  methodNotAllowed: (message = 'Method Not Allowed') =>
+  methodNotAllowed: (message = 'Method Not Allowed'): NextResponse<ApiErrorResponse> =>
     errorResponse(message, 405, 'METHOD_NOT_ALLOWED'),
 
-  unprocessableEntity: (message = 'Validation Error', details?: Record<string, unknown>) =>
-    errorResponse(message, 422, 'VALIDATION_ERROR', details),
+  unprocessableEntity: (
+    message = 'Validation Error',
+    details?: Record<string, unknown>
+  ): NextResponse<ApiErrorResponse> => errorResponse(message, 422, 'VALIDATION_ERROR', details),
 
-  tooManyRequests: (message = 'Too Many Requests') => errorResponse(message, 429, 'RATE_LIMIT'),
+  tooManyRequests: (message = 'Too Many Requests'): NextResponse<ApiErrorResponse> =>
+    errorResponse(message, 429, 'RATE_LIMIT'),
 
   internalServerError: (
     message = 'Internal Server Error',
     details?: Record<string, unknown>,
     cause?: Error
-  ) => errorResponse(message, 500, 'INTERNAL_ERROR', details, cause),
+  ): NextResponse<ApiErrorResponse> =>
+    errorResponse(message, 500, 'INTERNAL_ERROR', details, cause),
 
-  serviceUnavailable: (message = 'Service Unavailable') =>
+  serviceUnavailable: (message = 'Service Unavailable'): NextResponse<ApiErrorResponse> =>
     errorResponse(message, 503, 'SERVICE_UNAVAILABLE'),
 };

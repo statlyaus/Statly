@@ -1,7 +1,7 @@
-import type { NextRequest } from 'next/server';
+import type { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
-import { commonErrors, successResponse } from '@/lib/apiResponse';
+import { commonErrors, PUBLIC_CACHE_HEADERS, successResponse } from '@/lib/apiResponse';
 import { listDraftTradeRefsByClub } from '@/lib/draftTrades/read';
 import { logger } from '@/lib/logger';
 import { limitPublicTradeRequest } from '@/server/aflTradeIntelligence/runtime/publicTradeRateLimit';
@@ -22,7 +22,7 @@ const paramsSchema = z.object({
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ clubSlug: string }> }
-) {
+): Promise<NextResponse> {
   const limited = await limitPublicTradeRequest(request);
   if (limited) return limited;
   try {
@@ -39,7 +39,8 @@ export async function GET(
         tradeRefs,
       },
       200,
-      { total: tradeRefs.length }
+      { total: tradeRefs.length },
+      PUBLIC_CACHE_HEADERS
     );
   } catch (error) {
     logger.error('Failed to list draft trades by club', error);

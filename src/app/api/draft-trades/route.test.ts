@@ -50,6 +50,9 @@ describe('GET /api/draft-trades', () => {
     const body = await res.json();
 
     expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toContain('s-maxage=3600');
+    expect(res.headers.get('Netlify-CDN-Cache-Control')).toContain('s-maxage=3600');
+    expect(res.headers.get('Netlify-Vary')).toBe('query');
     expect(body.success).toBe(true);
     expect(body.data.year).toBe(1988);
     expect(body.meta.total).toBe(1);
