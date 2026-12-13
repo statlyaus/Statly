@@ -1650,23 +1650,13 @@ export async function recalculateLeagueRoundMatchups({
       );
       const resultAfter = new Map<string, MatchupResultSnapshot>();
 
-      for (const scored of calculatedScores) {
+      const preparedMatchups = calculatedScores.map((scored) => {
         const winnerMemberId = scored.result.matchupDraw
           ? null
           : scored.result.homeMatchupWin
             ? scored.homeMemberId
             : scored.awayMemberId;
-        await tx.leagueMatchup.update({
-          where: { id: scored.matchupId },
-          data: {
-            status,
-            finalizedAt,
-            winnerMemberId,
-            homeCategoryWins: scored.result.homeCategoryWins,
-            awayCategoryWins: scored.result.awayCategoryWins,
-            drawnCategories: scored.result.drawnCategories,
-          },
-        });
+        const mirroredCategories = mirrorCategoryRows(scored.result.categories);
         resultAfter.set(scored.matchupId, {
           status,
           winnerMemberId,
@@ -1681,83 +1671,106 @@ export async function recalculateLeagueRoundMatchups({
             },
             {
               memberId: scored.awayMemberId,
-              categoriesJson: mirrorCategoryRows(scored.result.categories),
+              categoriesJson: mirroredCategories,
               pointsFor: scored.awayPointsFor,
             },
           ],
         });
-        await tx.leagueMatchupScore.upsert({
-          where: {
-            matchupId_memberId: { matchupId: scored.matchupId, memberId: scored.homeMemberId },
-          },
-          create: {
-            leagueId,
-            seasonId,
-            matchupId: scored.matchupId,
-            memberId: scored.homeMemberId,
-            round,
-            categoriesJson: scored.result.categories,
-            categoryWins: scored.result.homeCategoryWins,
-            categoryLosses: scored.result.awayCategoryWins,
-            categoryDraws: scored.result.drawnCategories,
-            pointsFor: scored.homePointsFor,
-            pointsAgainst: scored.awayPointsFor,
-            matchupWin: scored.result.homeMatchupWin,
-            matchupLoss: scored.result.awayMatchupWin,
-            matchupDraw: scored.result.matchupDraw,
-            status,
-            finalizedAt,
-          },
-          update: {
-            categoriesJson: scored.result.categories,
-            categoryWins: scored.result.homeCategoryWins,
-            categoryLosses: scored.result.awayCategoryWins,
-            categoryDraws: scored.result.drawnCategories,
-            pointsFor: scored.homePointsFor,
-            pointsAgainst: scored.awayPointsFor,
-            matchupWin: scored.result.homeMatchupWin,
-            matchupLoss: scored.result.awayMatchupWin,
-            matchupDraw: scored.result.matchupDraw,
-            status,
-            finalizedAt,
-          },
-        });
-        await tx.leagueMatchupScore.upsert({
-          where: {
-            matchupId_memberId: { matchupId: scored.matchupId, memberId: scored.awayMemberId },
-          },
-          create: {
-            leagueId,
-            seasonId,
-            matchupId: scored.matchupId,
-            memberId: scored.awayMemberId,
-            round,
-            categoriesJson: mirrorCategoryRows(scored.result.categories),
-            categoryWins: scored.result.awayCategoryWins,
-            categoryLosses: scored.result.homeCategoryWins,
-            categoryDraws: scored.result.drawnCategories,
-            pointsFor: scored.awayPointsFor,
-            pointsAgainst: scored.homePointsFor,
-            matchupWin: scored.result.awayMatchupWin,
-            matchupLoss: scored.result.homeMatchupWin,
-            matchupDraw: scored.result.matchupDraw,
-            status,
-            finalizedAt,
-          },
-          update: {
-            categoriesJson: mirrorCategoryRows(scored.result.categories),
-            categoryWins: scored.result.awayCategoryWins,
-            categoryLosses: scored.result.homeCategoryWins,
-            categoryDraws: scored.result.drawnCategories,
-            pointsFor: scored.awayPointsFor,
-            pointsAgainst: scored.homePointsFor,
-            matchupWin: scored.result.awayMatchupWin,
-            matchupLoss: scored.result.homeMatchupWin,
-            matchupDraw: scored.result.matchupDraw,
-            status,
-            finalizedAt,
-          },
-        });
+        return { scored, winnerMemberId, mirroredCategories };
+      });
+
+      if (preparedMatchups.length > 0) {
+        await Promise.all(
+          preparedMatchups.map(({ scored, winnerMemberId }) =>
+            tx.leagueMatchup.update({
+              where: { id: scored.matchupId },
+              data: {
+                status,
+                finalizedAt,
+                winnerMemberId,
+                homeCategoryWins: scored.result.homeCategoryWins,
+                awayCategoryWins: scored.result.awayCategoryWins,
+                drawnCategories: scored.result.drawnCategories,
+              },
+            })
+          )
+        );
+        await Promise.all(
+          preparedMatchups.flatMap(({ scored, mirroredCategories }) => [
+            tx.leagueMatchupScore.upsert({
+              where: {
+                matchupId_memberId: { matchupId: scored.matchupId, memberId: scored.homeMemberId },
+              },
+              create: {
+                leagueId,
+                seasonId,
+                matchupId: scored.matchupId,
+                memberId: scored.homeMemberId,
+                round,
+                categoriesJson: scored.result.categories,
+                categoryWins: scored.result.homeCategoryWins,
+                categoryLosses: scored.result.awayCategoryWins,
+                categoryDraws: scored.result.drawnCategories,
+                pointsFor: scored.homePointsFor,
+                pointsAgainst: scored.awayPointsFor,
+                matchupWin: scored.result.homeMatchupWin,
+                matchupLoss: scored.result.awayMatchupWin,
+                matchupDraw: scored.result.matchupDraw,
+                status,
+                finalizedAt,
+              },
+              update: {
+                categoriesJson: scored.result.categories,
+                categoryWins: scored.result.homeCategoryWins,
+                categoryLosses: scored.result.awayCategoryWins,
+                categoryDraws: scored.result.drawnCategories,
+                pointsFor: scored.homePointsFor,
+                pointsAgainst: scored.awayPointsFor,
+                matchupWin: scored.result.homeMatchupWin,
+                matchupLoss: scored.result.awayMatchupWin,
+                matchupDraw: scored.result.matchupDraw,
+                status,
+                finalizedAt,
+              },
+            }),
+            tx.leagueMatchupScore.upsert({
+              where: {
+                matchupId_memberId: { matchupId: scored.matchupId, memberId: scored.awayMemberId },
+              },
+              create: {
+                leagueId,
+                seasonId,
+                matchupId: scored.matchupId,
+                memberId: scored.awayMemberId,
+                round,
+                categoriesJson: mirroredCategories,
+                categoryWins: scored.result.awayCategoryWins,
+                categoryLosses: scored.result.homeCategoryWins,
+                categoryDraws: scored.result.drawnCategories,
+                pointsFor: scored.awayPointsFor,
+                pointsAgainst: scored.homePointsFor,
+                matchupWin: scored.result.awayMatchupWin,
+                matchupLoss: scored.result.homeMatchupWin,
+                matchupDraw: scored.result.matchupDraw,
+                status,
+                finalizedAt,
+              },
+              update: {
+                categoriesJson: mirroredCategories,
+                categoryWins: scored.result.awayCategoryWins,
+                categoryLosses: scored.result.homeCategoryWins,
+                categoryDraws: scored.result.drawnCategories,
+                pointsFor: scored.awayPointsFor,
+                pointsAgainst: scored.homePointsFor,
+                matchupWin: scored.result.awayMatchupWin,
+                matchupLoss: scored.result.homeMatchupWin,
+                matchupDraw: scored.result.matchupDraw,
+                status,
+                finalizedAt,
+              },
+            }),
+          ])
+        );
       }
       if (noLosers) {
         // BR-21: the per-player breakdown is replaced with the team totals it re-derives.
@@ -1869,14 +1882,18 @@ export async function recalculateLeagueRoundMatchups({
         finalizedScores,
       });
 
-      for (const standing of standings) {
-        await tx.leagueStanding.upsert({
-          where: {
-            leagueId_seasonId_memberId: { leagueId, seasonId, memberId: standing.memberId },
-          },
-          create: { leagueId, seasonId, ...standing },
-          update: standing,
-        });
+      if (standings.length > 0) {
+        await Promise.all(
+          standings.map((standing) =>
+            tx.leagueStanding.upsert({
+              where: {
+                leagueId_seasonId_memberId: { leagueId, seasonId, memberId: standing.memberId },
+              },
+              create: { leagueId, seasonId, ...standing },
+              update: standing,
+            })
+          )
+        );
       }
 
       return { finalizedScores, standings };
