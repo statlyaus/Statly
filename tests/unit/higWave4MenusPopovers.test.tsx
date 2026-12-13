@@ -44,6 +44,7 @@ const ownMessage: SocialMessage = {
   id: 'msg-1',
   leagueId: 'league-1',
   seasonId: 'season-1',
+  type: 'member',
   author: {
     userId: 'user-1',
     displayName: 'Alex',
@@ -51,7 +52,6 @@ const ownMessage: SocialMessage = {
   },
   content: 'Hello league',
   createdAt: '2026-07-20T09:00:00.000Z',
-  updatedAt: '2026-07-20T09:00:00.000Z',
   moderationStatus: 'active',
   isOwn: true,
 };
