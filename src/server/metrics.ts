@@ -46,6 +46,16 @@ export function getCounter(name: string, labels?: Labels): number {
   return counters.get(key) || 0;
 }
 
+// The Prometheus text format escapes backslash, double quote and line feed in a label value.
+// `extra` is one already-rendered label (the histogram `le`) placed after the others.
+function renderLabels(labels: Labels | undefined, extra?: string): string {
+  const parts = Object.entries(labels ?? {}).map(
+    ([k, v]) => `${k}="${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`
+  );
+  if (extra) parts.push(extra);
+  return parts.length ? `{${parts.join(',')}}` : '';
+}
+
 export function renderPrometheus(
   metrics: Array<{
     name: string;
@@ -63,29 +73,14 @@ export function renderPrometheus(
       lines.push(`# TYPE ${m.name} ${m.type || 'counter'}`);
       emittedType.add(m.name);
     }
-    const labelStr =
-      m.labels && Object.keys(m.labels).length
-        ? '{' +
-          Object.entries(m.labels)
-            .map(([k, v]) => `${k}="${v.replace(/"/g, '\\"')}"`)
-            .join(',') +
-          '}'
-        : '';
-    lines.push(`${m.name}${labelStr} ${Number.isFinite(m.value) ? m.value : 0}`);
+    lines.push(`${m.name}${renderLabels(m.labels)} ${Number.isFinite(m.value) ? m.value : 0}`);
   }
   // include all internal counters too
   for (const [fullKey, value] of counters.entries()) {
     const { name, labelKey } = splitSeriesKey(fullKey);
     // skip only the series already rendered explicitly with the same labels
     if (metrics.some((m) => m.name === name && labelsKey(m.labels) === labelKey)) continue;
-    const parsed = parseLabelsKey(labelKey);
-    const labels = Object.keys(parsed).length
-      ? '{' +
-        Object.entries(parsed)
-          .map(([k, v]) => `${k}="${v.replace(/"/g, '\\"')}"`)
-          .join(',') +
-        '}'
-      : '';
+    const labels = renderLabels(parseLabelsKey(labelKey));
     if (!emittedType.has(name)) {
       lines.push(`# TYPE ${name} counter`);
       emittedType.add(name);
@@ -166,23 +161,12 @@ export function renderHistograms(): string {
     lines.push(`# TYPE ${name} histogram`);
     for (const [labelKey, s] of seriesMap.entries()) {
       const parsed = parseLabelsKey(labelKey);
-      const baseLabels = Object.keys(parsed).length
-        ? '{' +
-          Object.entries(parsed)
-            .map(([k, v]) => `${k}="${v.replace(/"/g, '\\"')}"`)
-            .join(',') +
-          '}'
-        : '';
+      const baseLabels = renderLabels(parsed);
       for (let i = 0; i < s.buckets.length; i++) {
-        const le = s.buckets[i];
-        lines.push(
-          `${name}_bucket${baseLabels ? baseLabels.replace('}', `,le="${le}"}`) : `{le="${le}"}`} ${s.counts[i]}`
-        );
+        lines.push(`${name}_bucket${renderLabels(parsed, `le="${s.buckets[i]}"`)} ${s.counts[i]}`);
       }
       // +Inf bucket is equal to total count
-      lines.push(
-        `${name}_bucket${baseLabels ? baseLabels.replace('}', `,le="+Inf"}`) : `{le="+Inf"}`} ${s.count}`
-      );
+      lines.push(`${name}_bucket${renderLabels(parsed, 'le="+Inf"')} ${s.count}`);
       lines.push(`${name}_sum${baseLabels} ${s.sum}`);
       lines.push(`${name}_count${baseLabels} ${s.count}`);
     }
