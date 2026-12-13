@@ -44,9 +44,24 @@ describe('lockups: room to grow', () => {
     for (const path of [
       'src/components/navigation/PublicNavigation.tsx',
       'src/components/navigation/NavDropdown.tsx',
+      'src/components/navigation/MainNavigation.tsx',
     ]) {
       expect(read(path)).toContain('<TabText');
     }
+  });
+
+  it('the main nav links draw their ring inside the unpadded scroll strip', () => {
+    const source = read('src/components/navigation/MainNavigation.tsx');
+    expect(source).toMatch(/border-b-\[3px\] px-3 py-2 text-sm transition \$\{focusInset\}/);
+    expect(source).not.toContain('focus-visible:ring-2');
+  });
+
+  it('full-width buttons in the phone and tablet menu do not tilt onto the next button', () => {
+    const source = read('src/components/navigation/MainNavigation.tsx');
+    expect(source).toContain(
+      "hover:rotate-0 motion-safe:not-disabled:not-aria-disabled:hover:scale-100'"
+    );
+    expect(source).not.toContain('className={buttonStyles()}');
   });
 
   it('the match centre tab strip leaves 8px around and between its chips', () => {
@@ -132,6 +147,12 @@ describe('lockups: same size in a row', () => {
     );
   });
 
+  it('the header player search is 44px, like the league switcher and account button beside it', () => {
+    expect(read('src/components/navigation/MainNavigation.tsx')).toMatch(
+      /size="md"\s+variant="default"\s+className="w-40/
+    );
+  });
+
   it.each([
     ['src/components/ui/RouteErrorState.tsx', 'flex flex-col items-stretch gap-2'],
     ['src/components/commissioner/CommissionerWorkspace.tsx', 'flex flex-col items-stretch gap-2'],
@@ -159,6 +180,11 @@ describe('lockups: monograms', () => {
     const source = read('src/components/league/trades/TradeOfferCard.tsx');
     expect(source).not.toContain('logoUrl={null}');
     expect(source).toContain('logoUrl={opponentParty.teamLogoUrl}');
+  });
+
+  it('the account button and phone account card show the sign-in picture before the initial', () => {
+    const source = read('src/components/navigation/MainNavigation.tsx');
+    expect(source.match(/<AccountAvatar\s+photoURL=\{user\.photoURL\}/g)?.length).toBe(2);
   });
 
   it('a scheduled result shows the opponent symbol, falling back to initials only without one', () => {
