@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { RoundMatches } from '@/components/RoundMatches';
 import Link from 'next/link';
 import {
@@ -7,6 +8,18 @@ import {
   type RoundMatchDTO,
 } from '@/lib/matchMapper';
 import { getRoundMatchesResult } from '@/server/etl/etlRoundData';
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ round: string }>;
+}): Promise<Metadata> {
+  const { round } = await params;
+  const roundNumber = parseFixtureRound(round);
+  return {
+    title: roundNumber === null ? 'Matches | Statly' : `Round ${roundNumber} matches | Statly`,
+  };
+}
 
 export default async function RoundMatchesPage({
   params,

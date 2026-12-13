@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 
+import { focusOutlineInset } from '@/components/ui/controlStyles';
+
 import { isNavActive, type NavigationItem } from './navigationConfig';
 
 export function NavDropdown({
@@ -53,7 +55,7 @@ export function NavDropdown({
         onClick={() => setIsOpen((open) => !open)}
         aria-expanded={isOpen}
         aria-controls={menuId}
-        className={`inline-flex min-h-10 items-center gap-2 rounded-none border-b-[3px] px-3 py-2 text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+        className={`inline-flex min-h-10 items-center gap-2 rounded-none border-b-[3px] px-3 py-2 text-sm transition ${focusOutlineInset} ${
           isActive
             ? 'border-foreground font-bold text-foreground'
             : 'border-transparent font-semibold text-muted-foreground hover:text-foreground'
@@ -62,6 +64,8 @@ export function NavDropdown({
         <span className="hidden text-current sm:block">{item.icon}</span>
         <span>{item.name}</span>
         <svg
+          aria-hidden="true"
+          focusable="false"
           className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180' : ''}`}
           fill="none"
           stroke="currentColor"

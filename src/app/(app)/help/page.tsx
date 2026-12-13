@@ -1,7 +1,10 @@
+import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
 import { NO_LOSERS_EXPLANATION } from '@/lib/leagueFormatOptions';
 import { FANTASY_CATEGORIES, REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
+
+export const metadata: Metadata = { title: 'Help | Statly' };
 
 // The rules here restate docs/product/league-competition-rules.md and docs/domain/. Change them together.
 

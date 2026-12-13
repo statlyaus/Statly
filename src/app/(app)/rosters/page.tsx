@@ -1,9 +1,11 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { loadMemberLeagueOptions } from '@/server/leagues/memberLeagueOptions';
 
 export const dynamic = 'force-dynamic';
+export const metadata: Metadata = { title: 'Rosters | Statly' };
 
 /**
  * Rosters are league-scoped: a team's players, claims and free agents live in the league's Roster

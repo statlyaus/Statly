@@ -1,8 +1,11 @@
+import type { Metadata } from 'next';
 import { unstable_cache } from 'next/cache';
 
 import NineCategoryRankingsTable from '@/components/rankings/NineCategoryRankingsTable';
 import { resolveCurrentStatsSeason } from '@/server/players/currentStatsSeason';
 import { getCategoryRankings } from '@/server/rankings/getCategoryRankings';
+
+export const metadata: Metadata = { title: 'Player rankings | Statly' };
 
 // Same five-minute freshness the rankings API advertises to the CDN.
 const getDefaultRankings = unstable_cache(
@@ -25,7 +28,7 @@ export default async function RankingsPage() {
 
         {/* Legend */}
         <div className="mt-4 p-4 bg-muted">
-          <h3 className="text-sm font-medium text-foreground mb-2">Stat strength legend</h3>
+          <h2 className="text-sm font-medium text-foreground mb-2">Stat strength legend</h2>
           <div className="flex flex-wrap gap-4 text-xs">
             <div className="flex items-center gap-1">
               <span className="px-2 py-1 rounded bg-success text-background">

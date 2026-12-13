@@ -1,9 +1,11 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { loadMemberLeagueOptions } from '@/server/leagues/memberLeagueOptions';
 
 export const dynamic = 'force-dynamic';
+export const metadata: Metadata = { title: 'Standings | Statly' };
 
 /**
  * Retired route: the Ladder tool showed the same panel as a league's Standings tab. Old bookmarks

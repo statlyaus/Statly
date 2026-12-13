@@ -1,5 +1,8 @@
+import type { Metadata } from 'next';
 import type React from 'react';
 import LeaguePageClient from './LeaguePageClient';
+
+export const metadata: Metadata = { title: 'League | Statly' };
 import { NotLeagueMember } from '@/components/league/NotLeagueMember';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { loadAuthorizedLeagueDetail } from '@/server/leagues/leagueDetail';

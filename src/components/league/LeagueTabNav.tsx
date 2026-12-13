@@ -1,5 +1,7 @@
 'use client';
 
+import { focusOutline, focusOutlineInset } from '@/components/ui/controlStyles';
+
 import { preloadLeagueTab } from './leagueTabPanels';
 import { getTabOptionLabel, type TabGroup, type TabType } from './leagueTabModel';
 
@@ -28,7 +30,7 @@ export function LeagueTabNav({ activeTab, tabGroups, onTabChange }: LeagueTabNav
               const tabId = event.target.value as TabType;
               onTabChange(tabId);
             }}
-            className="block h-11 w-full rounded-md border border-border bg-card px-3 text-sm font-semibold text-foreground focus:border-brand-bar focus:outline-none focus:ring-2 focus:ring-brand-bar/25"
+            className={`block h-11 w-full rounded-md border border-border bg-card px-3 text-sm font-semibold text-foreground focus:border-brand-bar ${focusOutline}`}
           >
             {tabGroups.map((group) => (
               <optgroup key={group.id} label={group.name}>
@@ -72,7 +74,7 @@ export function LeagueTabNav({ activeTab, tabGroups, onTabChange }: LeagueTabNav
                     });
                   }}
                   aria-current={activeTab === tab.id ? 'page' : undefined}
-                  className={`scroll-mx-3 inline-flex h-12 shrink-0 items-center justify-center border-b-2 px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-bar ${
+                  className={`scroll-mx-3 inline-flex h-12 shrink-0 items-center justify-center border-b-2 px-3 text-sm font-semibold transition-colors ${focusOutlineInset} ${
                     activeTab === tab.id
                       ? 'border-brand-bar text-foreground'
                       : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'

@@ -42,6 +42,9 @@ export function useTradesExplorerMotion({
 
     function onKeydown(event: KeyboardEvent) {
       if (
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
         isTextInputTarget(event.target) ||
         isInteractiveTarget(event.target) ||
         filteredTrades.length === 0

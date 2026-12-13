@@ -1,7 +1,10 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { DraftStatus } from '@prisma/client';
 import { History, Trophy } from 'lucide-react';
+
+export const metadata: Metadata = { title: 'Drafts | Statly' };
 
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';

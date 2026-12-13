@@ -15,6 +15,10 @@ import { cva, type VariantProps } from 'class-variance-authority';
 export const focusOutline =
   'focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:outline-offset-4';
 
+// Inset dashed outline for full-width rows and bar tabs whose outer edge would clip an offset ring.
+export const focusOutlineInset =
+  'focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-[3px]';
+
 // Disabled controls are dashed and muted, with no tilt. `aria-disabled` covers links styled as
 // buttons, which cannot take `disabled`.
 const buttonDisabled =

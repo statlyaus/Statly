@@ -1,9 +1,11 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { loadMemberLeagueOptions } from '@/server/leagues/memberLeagueOptions';
 
 export const dynamic = 'force-dynamic';
+export const metadata: Metadata = { title: 'Waivers | Statly' };
 
 /**
  * Waivers are league-scoped: claims, FAAB balances and free agents exist only inside a league, in its

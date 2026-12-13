@@ -177,7 +177,14 @@ const DraftControls = memo(function DraftControls({
               <div
                 className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center border ${controlTone.icon}`}
               >
-                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg
+                  aria-hidden="true"
+                  focusable="false"
+                  className="h-5 w-5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
                   <path
                     strokeLinecap="round"
                     strokeLinejoin="round"

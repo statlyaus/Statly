@@ -46,7 +46,10 @@ export function Popover({ open, onOpenChange, children }: PopoverProps) {
 
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
         onOpenChange(false);
+        triggerRef.current?.focus();
       }
     };
 

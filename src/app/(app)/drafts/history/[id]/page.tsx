@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import {
@@ -23,10 +23,22 @@ import type {
   DraftHistoryParticipant,
   DraftHistoryPick,
 } from '@/server/draft/readModels/draftHistoryReadModel';
-import { alertStyles, buttonStyles, chipStyles, tableStyles } from '@/components/ui/controlStyles';
+import {
+  alertStyles,
+  buttonStyles,
+  chipStyles,
+  focusOutline,
+  tableStyles,
+} from '@/components/ui/controlStyles';
 import { Spinner } from '@/components/ui/Spinner';
 
 type DetailTab = 'rounds' | 'rosters' | 'timeline';
+
+const DETAIL_TABS = [
+  { id: 'rounds' as const, label: 'Rounds', icon: TableProperties },
+  { id: 'rosters' as const, label: 'Rosters', icon: Users },
+  { id: 'timeline' as const, label: 'Timeline', icon: Clock3 },
+];
 
 function formatDate(dateString: string | null) {
   if (!dateString) return 'Not recorded';
@@ -59,7 +71,23 @@ export default function DraftHistoryDetailPage() {
   const { user } = useAuth();
   const [draft, setDraft] = useState<DraftHistoryDetail | null>(null);
   const [activeTab, setActiveTab] = useState<DetailTab>('rounds');
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [query, setQuery] = useState('');
+
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let nextIndex: number | null = null;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % DETAIL_TABS.length;
+    else if (event.key === 'ArrowLeft')
+      nextIndex = (index - 1 + DETAIL_TABS.length) % DETAIL_TABS.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = DETAIL_TABS.length - 1;
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const nextTab = DETAIL_TABS[nextIndex];
+    if (!nextTab) return;
+    setActiveTab(nextTab.id);
+    tabRefs.current[nextIndex]?.focus();
+  };
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const queryLeagueId = searchParams?.get('leagueId') ?? '';
@@ -212,19 +240,22 @@ export default function DraftHistoryDetailPage() {
                   role="tablist"
                   aria-label="Draft history views"
                 >
-                  {[
-                    { id: 'rounds' as const, label: 'Rounds', icon: TableProperties },
-                    { id: 'rosters' as const, label: 'Rosters', icon: Users },
-                    { id: 'timeline' as const, label: 'Timeline', icon: Clock3 },
-                  ].map((tab) => {
+                  {DETAIL_TABS.map((tab, index) => {
                     const Icon = tab.icon;
                     return (
                       <button
                         key={tab.id}
+                        ref={(el) => {
+                          tabRefs.current[index] = el;
+                        }}
+                        id={`draft-history-tab-${tab.id}`}
                         type="button"
                         role="tab"
+                        tabIndex={activeTab === tab.id ? 0 : -1}
                         aria-selected={activeTab === tab.id}
+                        aria-controls="draft-history-tabpanel"
                         onClick={() => setActiveTab(tab.id)}
+                        onKeyDown={(event) => handleTabKeyDown(event, index)}
                         className={chipStyles({
                           picked: activeTab === tab.id,
                           className: 'justify-center',
@@ -250,16 +281,22 @@ export default function DraftHistoryDetailPage() {
                     enterKeyHint="search"
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
-                    className="h-10 w-full rounded-md border border-input bg-background pl-10 pr-3 text-sm outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/20"
+                    className={`h-10 w-full rounded-md border border-input bg-background pl-10 pr-3 text-sm transition ${focusOutline}`}
                     placeholder="Search players, teams, positions, clubs, rounds"
                   />
                 </div>
               </div>
             </section>
 
-            {activeTab === 'rounds' && <RoundsView draft={draft} query={query} />}
-            {activeTab === 'rosters' && <RostersView participants={draft.participants} />}
-            {activeTab === 'timeline' && <TimelineView picks={filteredTimeline} />}
+            <div
+              id="draft-history-tabpanel"
+              role="tabpanel"
+              aria-labelledby={`draft-history-tab-${activeTab}`}
+            >
+              {activeTab === 'rounds' && <RoundsView draft={draft} query={query} />}
+              {activeTab === 'rosters' && <RostersView participants={draft.participants} />}
+              {activeTab === 'timeline' && <TimelineView picks={filteredTimeline} />}
+            </div>
           </>
         )}
       </div>
@@ -345,12 +382,24 @@ function RoundsView({ draft, query }: { draft: DraftHistoryDetail; query: string
               <table className={cn(tableStyles.table, 'min-w-[920px]')}>
                 <thead>
                   <tr className={tableStyles.headRow}>
-                    <th className={cn(tableStyles.th, tableStyles.number, 'px-5')}>Pick</th>
-                    <th className={cn(tableStyles.th, 'px-5')}>Player</th>
-                    <th className={cn(tableStyles.th, 'px-5')}>Team</th>
-                    <th className={cn(tableStyles.th, tableStyles.number, 'px-5')}>Slot</th>
-                    <th className={cn(tableStyles.th, 'px-5')}>Mode</th>
-                    <th className={cn(tableStyles.th, 'px-5')}>Time</th>
+                    <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'px-5')}>
+                      Pick
+                    </th>
+                    <th scope="col" className={cn(tableStyles.th, 'px-5')}>
+                      Player
+                    </th>
+                    <th scope="col" className={cn(tableStyles.th, 'px-5')}>
+                      Team
+                    </th>
+                    <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'px-5')}>
+                      Slot
+                    </th>
+                    <th scope="col" className={cn(tableStyles.th, 'px-5')}>
+                      Mode
+                    </th>
+                    <th scope="col" className={cn(tableStyles.th, 'px-5')}>
+                      Time
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -392,10 +441,18 @@ function RostersView({ participants }: { participants: DraftHistoryParticipant[]
             <table className={cn(tableStyles.table, 'min-w-[640px]')}>
               <thead>
                 <tr className={tableStyles.headRow}>
-                  <th className={cn(tableStyles.th, tableStyles.number, 'px-5')}>Pick</th>
-                  <th className={cn(tableStyles.th, 'px-5')}>Player</th>
-                  <th className={cn(tableStyles.th, 'px-5')}>Position</th>
-                  <th className={cn(tableStyles.th, 'px-5')}>Club</th>
+                  <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'px-5')}>
+                    Pick
+                  </th>
+                  <th scope="col" className={cn(tableStyles.th, 'px-5')}>
+                    Player
+                  </th>
+                  <th scope="col" className={cn(tableStyles.th, 'px-5')}>
+                    Position
+                  </th>
+                  <th scope="col" className={cn(tableStyles.th, 'px-5')}>
+                    Club
+                  </th>
                 </tr>
               </thead>
               <tbody>

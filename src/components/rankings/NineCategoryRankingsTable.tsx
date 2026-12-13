@@ -47,13 +47,13 @@ function NineCategoryRankingsTable({ players }: Props): React.JSX.Element {
     return 'text-destructive-text bg-destructive-soft';
   };
 
-  const getStatIcon = (zScore: number) => {
-    if (zScore >= 2) return '🔥';
-    if (zScore >= 1) return '⭐';
-    if (zScore >= 0.5) return '📈';
-    if (zScore >= -0.5) return '➖';
-    if (zScore >= -1) return '📉';
-    return '❌';
+  const getStatTier = (zScore: number): { icon: string; label: string } => {
+    if (zScore >= 2) return { icon: '🔥', label: 'Elite' };
+    if (zScore >= 1) return { icon: '⭐', label: 'Excellent' };
+    if (zScore >= 0.5) return { icon: '📈', label: 'Above average' };
+    if (zScore >= -0.5) return { icon: '➖', label: 'Average' };
+    if (zScore >= -1) return { icon: '📉', label: 'Below average' };
+    return { icon: '❌', label: 'Poor' };
   };
 
   return (
@@ -147,6 +147,7 @@ function NineCategoryRankingsTable({ players }: Props): React.JSX.Element {
                       </td>
                     );
                   }
+                  const tier = getStatTier(z);
                   return (
                     <td
                       key={cat}
@@ -154,7 +155,10 @@ function NineCategoryRankingsTable({ players }: Props): React.JSX.Element {
                     >
                       <div className={`text-xs px-1 py-1 rounded ${getStatColor(z)}`}>
                         <div className="font-mono font-bold">{perGame.toFixed(1)}</div>
-                        <div className="text-xs opacity-75">{getStatIcon(z)}</div>
+                        <div className="text-xs opacity-75">
+                          <span aria-hidden="true">{tier.icon}</span>
+                          <span className="sr-only"> {tier.label}</span>
+                        </div>
                       </div>
                     </td>
                   );

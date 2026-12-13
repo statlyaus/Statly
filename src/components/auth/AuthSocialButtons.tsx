@@ -34,7 +34,13 @@ export function AuthSocialButtons({ form }: { form: AuthFormState }) {
             </>
           ) : (
             <>
-              <svg className="w-5 h-5" viewBox="0 0 24 24" data-provider-logo>
+              <svg
+                aria-hidden="true"
+                focusable="false"
+                className="w-5 h-5"
+                viewBox="0 0 24 24"
+                data-provider-logo
+              >
                 <path
                   d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
                   fill="#4285F4"
@@ -71,7 +77,14 @@ export function AuthSocialButtons({ form }: { form: AuthFormState }) {
             </>
           ) : (
             <>
-              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="#1877F2" data-provider-logo>
+              <svg
+                aria-hidden="true"
+                focusable="false"
+                className="w-5 h-5"
+                viewBox="0 0 24 24"
+                fill="#1877F2"
+                data-provider-logo
+              >
                 <path d="M22.675 0h-21.35C.596 0 0 .593 0 1.326v21.348C0 23.406.596 24 1.325 24h11.495v-9.294H9.69V11.01h3.13V8.414c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.098 2.795.142v3.24l-1.918.001c-1.504 0-1.796.715-1.796 1.764v2.314h3.588l-.467 3.696h-3.12V24h6.116C23.404 24 24 23.406 24 22.674V1.326C24 .593 23.404 0 22.675 0z" />
               </svg>
               <span>Continue with Facebook</span>
@@ -93,7 +106,13 @@ export function AuthSocialButtons({ form }: { form: AuthFormState }) {
             </>
           ) : (
             <>
-              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+              <svg
+                aria-hidden="true"
+                focusable="false"
+                className="w-5 h-5"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+              >
                 <path d="M16.365 1.43c0 1.14-.42 2.09-1.25 2.88-.9.87-1.9 1.38-3 1.3-.1-1.05.43-2.06 1.25-2.86.88-.86 2.2-1.49 3-1.32zM20.7 17.4c-.56 1.29-.85 1.86-1.6 3-.95 1.46-2.29 3.28-3.94 3.3-1.47.02-1.85-.95-3.84-.95-1.99 0-2.41.92-3.88.97-1.65.06-2.91-1.58-3.86-3.03C2.03 19.2.6 15.17 2.4 12.09c1.06-1.84 2.95-3 5-3.03 1.57-.03 3.06 1.06 3.84 1.06.78 0 2.66-1.31 4.5-1.12.77.03 2.95.31 4.35 2.34-3.84 2.1-3.22 7.62.6 6.06z" />
               </svg>
               <span>Continue with Apple</span>

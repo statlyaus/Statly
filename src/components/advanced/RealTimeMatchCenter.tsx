@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Badge from '@/components/ui/Badge';
-import { chipStyles } from '@/components/ui/controlStyles';
+import { chipStyles, focusOutline } from '@/components/ui/controlStyles';
 import { useLiveData } from '@/hooks/useLiveData';
 import { formatInTimezone, getBrowserTimeZone } from '@/lib/timezone';
 import type { LegacyPlayerStat } from '@/lib/etlIntegration';
@@ -109,12 +109,13 @@ export default function RealTimeMatchCenter({
     }, [p]);
 
     return (
-      <motion.div
+      <motion.button
         key={p.id}
+        type="button"
         layout
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="bg-card rounded-lg border border-border p-4 hover:shadow-md transition-shadow cursor-pointer"
+        className={`w-full cursor-pointer rounded-lg border border-border bg-card p-4 text-left transition-shadow hover:shadow-md ${focusOutline}`}
         onClick={handleClick}
       >
         <div className="flex items-center justify-between mb-3">
@@ -147,7 +148,7 @@ export default function RealTimeMatchCenter({
             </div>
           </div>
         </div>
-      </motion.div>
+      </motion.button>
     );
   };
 

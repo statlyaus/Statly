@@ -316,7 +316,7 @@ export default function LeagueSocialWidget({
   useEffect(() => {
     if (!isOpen) return;
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') handleMinimize();
+      if (event.key === 'Escape' && !event.defaultPrevented) handleMinimize();
     };
     window.addEventListener('keydown', handleEscape);
     return () => window.removeEventListener('keydown', handleEscape);

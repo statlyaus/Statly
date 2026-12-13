@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 import { StandingsLadder } from '@/components/league/standings/StandingsLadder';
 import { StandingsRace } from '@/components/league/standings/StandingsRace';
 import { StandingsResults } from '@/components/league/standings/StandingsResults';
 import type { StandingsData } from '@/components/league/standings/standingsFormat';
+import { focusOutlineInset } from '@/components/ui/controlStyles';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 
 interface LeagueStandingsPanelProps {
@@ -25,6 +26,21 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
   const [data, setData] = useState<StandingsData | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [view, setView] = useState<View>('ladder');
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let nextIndex: number | null = null;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % VIEWS.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + VIEWS.length) % VIEWS.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = VIEWS.length - 1;
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const nextView = VIEWS[nextIndex];
+    if (!nextView) return;
+    setView(nextView.id);
+    tabRefs.current[nextIndex]?.focus();
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -101,16 +117,21 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
       </header>
 
       <div role="tablist" aria-label="Standings view" className="flex gap-1 border-b border-border">
-        {VIEWS.map((entry) => (
+        {VIEWS.map((entry, index) => (
           <button
             key={entry.id}
+            ref={(el) => {
+              tabRefs.current[index] = el;
+            }}
             type="button"
             role="tab"
             id={`standings-tab-${entry.id}`}
+            tabIndex={view === entry.id ? 0 : -1}
             aria-selected={view === entry.id}
             aria-controls="standings-view"
             onClick={() => setView(entry.id)}
-            className={`-mb-px min-h-11 border-b-2 px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar ${
+            onKeyDown={(event) => handleTabKeyDown(event, index)}
+            className={`-mb-px min-h-11 border-b-2 px-3 text-sm font-semibold ${focusOutlineInset} ${
               view === entry.id
                 ? 'border-brand-bar text-foreground'
                 : 'border-transparent text-muted-foreground hover:text-foreground'

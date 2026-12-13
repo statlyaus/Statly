@@ -11,7 +11,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import PlayerSearch from '@/components/players/PlayerSearch';
 import { AlertContainer, useAlert } from '@/components/ui/Alert';
-import { buttonStyles, menuItemStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, focusOutlineInset, menuItemStyles } from '@/components/ui/controlStyles';
 import { logger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
 
@@ -43,6 +43,7 @@ export default function MainNavigation({
   const [scrolled, setScrolled] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const accountButtonRef = useRef<HTMLButtonElement | null>(null);
+  const mobileMenuButtonRef = useRef<HTMLButtonElement | null>(null);
   const { alerts, removeAlert, error: showError } = useAlert();
 
   useEffect(() => {
@@ -59,6 +60,8 @@ export default function MainNavigation({
   }, []);
 
   useEffect(() => {
+    if (!isAccountMenuOpen && !isMobileOpen) return;
+
     const onClick = (event: MouseEvent) => {
       if (!isAccountMenuOpen) return;
       const target = event.target as Node | null;
@@ -73,9 +76,15 @@ export default function MainNavigation({
     };
 
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (isAccountMenuOpen) {
+        event.preventDefault();
         setIsAccountMenuOpen(false);
         accountButtonRef.current?.focus();
+      } else if (isMobileOpen) {
+        event.preventDefault();
+        setIsMobileOpen(false);
+        mobileMenuButtonRef.current?.focus();
       }
     };
 
@@ -85,7 +94,7 @@ export default function MainNavigation({
       document.removeEventListener('mousedown', onClick);
       document.removeEventListener('keydown', onKey);
     };
-  }, [isAccountMenuOpen]);
+  }, [isAccountMenuOpen, isMobileOpen]);
 
   useEffect(() => {
     setIsMobileOpen(false);
@@ -156,7 +165,7 @@ export default function MainNavigation({
                     key={item.name}
                     href={item.href}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-none border-b-[3px] px-3 py-2 text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-none border-b-[3px] px-3 py-2 text-sm transition ${focusOutlineInset} ${
                       isActive
                         ? 'border-foreground font-bold text-foreground'
                         : 'border-transparent font-semibold text-muted-foreground hover:text-foreground'
@@ -200,14 +209,20 @@ export default function MainNavigation({
                     buttonStyles({ size: 'sm' }),
                     'min-h-11 gap-3 px-2.5 hover:bg-brand-bar-hover'
                   )}
+                  aria-label={`Account menu for ${accountLabel}`}
                   aria-expanded={isAccountMenuOpen}
                   aria-controls="account-menu"
                 >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-foreground text-xs font-bold text-background">
+                  <span
+                    aria-hidden="true"
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-foreground text-xs font-bold text-background"
+                  >
                     {accountInitial}
                   </span>
                   <span className="hidden max-w-[160px] truncate 2xl:block">{accountLabel}</span>
                   <svg
+                    aria-hidden="true"
+                    focusable="false"
                     className="h-4 w-4 text-muted-foreground"
                     fill="none"
                     stroke="currentColor"
@@ -270,6 +285,7 @@ export default function MainNavigation({
           </div>
 
           <button
+            ref={mobileMenuButtonRef}
             type="button"
             onClick={() => setIsMobileOpen((open) => !open)}
             // Player search and the league switcher join the bar only at 2xl, so signed-in
@@ -283,7 +299,14 @@ export default function MainNavigation({
             aria-controls="mobile-main-navigation"
             aria-label={isMobileOpen ? 'Close navigation' : 'Open navigation'}
           >
-            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg
+              aria-hidden="true"
+              focusable="false"
+              className="h-5 w-5"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
               {isMobileOpen ? (
                 <path
                   strokeLinecap="round"

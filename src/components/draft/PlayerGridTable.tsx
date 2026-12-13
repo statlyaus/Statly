@@ -3,7 +3,7 @@ import React from 'react';
 
 import { Info } from 'lucide-react';
 
-import { tableStyles } from '@/components/ui/controlStyles';
+import { focusOutline, tableStyles } from '@/components/ui/controlStyles';
 import Tooltip from '@/components/ui/Tooltip';
 import { Spinner } from '@/components/ui/Spinner';
 import { STATLY_Z_DESCRIPTION } from '@/lib/statlyZPresentation';
@@ -149,7 +149,7 @@ export function PlayerGridTable({
                   <button
                     type="button"
                     onClick={() => onSortChange('statlyZ')}
-                    className="inline-flex items-center justify-center rounded-cut px-2 py-1 text-xs font-semibold uppercase text-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                    className={`inline-flex items-center justify-center rounded-cut px-2 py-1 text-xs font-semibold uppercase text-foreground transition-colors hover:bg-background ${focusOutline}`}
                     aria-label="Sort by Statly Z"
                   >
                     Statly Z
@@ -163,7 +163,7 @@ export function PlayerGridTable({
                   >
                     <button
                       type="button"
-                      className="inline-flex h-6 w-6 items-center justify-center rounded-cut text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                      className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-cut text-muted-foreground transition-colors hover:bg-background hover:text-foreground sm:size-8 ${focusOutline}`}
                       aria-label="About Statly Z"
                     >
                       <Info className="h-3.5 w-3.5" aria-hidden="true" />
@@ -213,7 +213,7 @@ export function PlayerGridTable({
                       <button
                         type="button"
                         onClick={() => onSortChange(getCategorySortKey(category))}
-                        className="ml-auto inline-flex min-h-7 min-w-10 items-center justify-center rounded-cut px-2 text-[0.6875rem] font-semibold uppercase text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                        className={`ml-auto inline-flex min-h-7 min-w-10 items-center justify-center rounded-cut px-2 text-[0.6875rem] font-semibold uppercase text-muted-foreground transition-colors hover:bg-background hover:text-foreground ${focusOutline}`}
                         aria-label={`Sort by ${categoryData.label}`}
                       >
                         {categoryData.abbrev}
@@ -243,6 +243,7 @@ export function PlayerGridTable({
                   player={player}
                   index={index}
                   isFocused={focusedRow === index}
+                  isTabStop={index === (focusedRow ?? visibleRange.start)}
                   isSelected={selectedPlayerId === player.id}
                   isQueued={queuedIds.has(player.id)}
                   isWatched={watchedIds.has(player.id)}

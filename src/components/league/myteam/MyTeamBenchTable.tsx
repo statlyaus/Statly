@@ -71,7 +71,7 @@ export function MyTeamBenchTable({ team, data }: { team: MyTeamPanelState; data:
                     className={cn(
                       tableStyles.row,
                       'h-14',
-                      editable && 'cursor-pointer',
+                      editable && !locked && 'cursor-pointer',
                       isSelected && 'bg-accent'
                     )}
                   >

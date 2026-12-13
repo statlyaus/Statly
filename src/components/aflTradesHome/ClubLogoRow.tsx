@@ -51,7 +51,7 @@ export function ClubLogoRow({ clubs }: { clubs: readonly { clubId: string; name:
                 />
                 <span
                   aria-hidden="true"
-                  className="font-display text-xs font-extrabold tracking-wide text-muted-foreground transition-[color,opacity] duration-200 group-hover:text-foreground group-hover:opacity-100 group-focus-visible:text-foreground group-focus-visible:opacity-100 [@media(hover:hover)]:opacity-0"
+                  className="font-display text-xs font-extrabold tracking-wide text-muted-foreground transition-colors duration-200 group-hover:text-foreground group-focus-visible:text-foreground"
                 >
                   {clubStyle(name).abbreviation}
                 </span>

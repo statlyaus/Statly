@@ -8,7 +8,7 @@ import { AlertTriangle, ArrowLeft, LockKeyhole } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { DraftProvider } from '@/contexts/DraftContext';
 import UnifiedDraftRoom from '@/components/draft/UnifiedDraftRoom';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import DraftErrorBoundary from '@/components/ui/ErrorBoundary';
 import AppLayout from '@/components/navigation/AppLayout';
 
@@ -91,6 +91,12 @@ export default function DraftPage() {
 
   return (
     <>
+      <a
+        href="#main-content"
+        className={`sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-cut focus:border focus:border-border focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground ${focusOutline}`}
+      >
+        Skip to content
+      </a>
       <DraftRoomBar />
       <DraftErrorBoundary>
         <DraftProvider draftId={draftId} userId={user.uid}>
