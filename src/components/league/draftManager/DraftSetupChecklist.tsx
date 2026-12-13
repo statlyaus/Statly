@@ -26,9 +26,7 @@ export function DraftSetupChecklist({ manager }: { manager: DraftManagerState })
 
   const formatLabel = draftSettings.draftType === 'linear' ? 'Linear draft' : 'Snake draft';
   const pickClockLabel = formatPickClock(draftSettings.timePerPick);
-  const autoPickLabel = draftSettings.autoPickRules.enabled
-    ? 'Queue first, then best available'
-    : 'Disabled';
+  const autoPickLabel = 'Queue first, then best available';
   const draftOrderLabel =
     draftSettings.pickOrder === 'manual'
       ? 'Manual commissioner order'
