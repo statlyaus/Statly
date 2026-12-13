@@ -158,8 +158,62 @@ function zoneOffsetMs(utcMs: number, timeZone: string): number {
   return wallMs - utcMs;
 }
 
-function venueLocalToUtc(localStart: string, venue: string): Date {
-  const timeZone = VENUE_TIME_ZONES[String(venue ?? '').trim()];
+function parseExtraVenueTimeZones(
+  raw: string | undefined,
+  explicit?: Readonly<Record<string, string>>
+): Record<string, string> {
+  const combined: Record<string, string> = {};
+  const addEntry = (venue: string, timeZone: unknown) => {
+    const trimmedVenue = venue.trim();
+    const trimmedZone = typeof timeZone === 'string' ? timeZone.trim() : '';
+    if (!trimmedVenue || !trimmedZone) {
+      throw new Error(`Invalid ETL_EXTRA_VENUE_TIME_ZONES entry for venue "${venue}"`);
+    }
+    try {
+      new Intl.DateTimeFormat('en-AU', { timeZone: trimmedZone });
+    } catch {
+      throw new Error(
+        `Invalid IANA time zone "${trimmedZone}" in ETL_EXTRA_VENUE_TIME_ZONES for venue "${trimmedVenue}"`
+      );
+    }
+    combined[trimmedVenue] = trimmedZone;
+  };
+
+  if (raw && raw.trim() !== '') {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw new Error(
+        'ETL_EXTRA_VENUE_TIME_ZONES must be a valid JSON object mapping venue names to IANA time zones'
+      );
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error(
+        'ETL_EXTRA_VENUE_TIME_ZONES must be a JSON object mapping venue names to IANA time zones'
+      );
+    }
+    for (const [venue, timeZone] of Object.entries(parsed)) {
+      addEntry(venue, timeZone);
+    }
+  }
+
+  if (explicit) {
+    for (const [venue, timeZone] of Object.entries(explicit)) {
+      addEntry(venue, timeZone);
+    }
+  }
+
+  return combined;
+}
+
+function venueLocalToUtc(
+  localStart: string,
+  venue: string,
+  extraVenueTimeZones: Readonly<Record<string, string>> = {}
+): Date {
+  const trimmedVenue = String(venue ?? '').trim();
+  const timeZone = extraVenueTimeZones[trimmedVenue] ?? VENUE_TIME_ZONES[trimmedVenue];
   if (!timeZone) throw new Error(`Unknown Footywire venue "${venue}"`);
 
   const match = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/.exec(
@@ -177,9 +231,14 @@ function venueLocalToUtc(localStart: string, venue: string): Date {
 export function buildFixtureMatches(
   rows: readonly FixtureSourceRow[],
   now: Date,
-  options: { round?: number } = {}
+  options: { round?: number; extraVenueTimeZones?: Readonly<Record<string, string>> } = {}
 ): FixtureMatch[] {
   if (rows.length === 0) throw new Error('Footywire returned no fixture rows');
+
+  const extraVenueTimeZones = parseExtraVenueTimeZones(
+    process.env.ETL_EXTRA_VENUE_TIME_ZONES,
+    options.extraVenueTimeZones
+  );
 
   const season = Number(rows[0].season);
   const completedCount = Number(rows[0].completed_match_count);
@@ -203,7 +262,7 @@ export function buildFixtureMatches(
       home: footywireClub(row.home_team),
       away: footywireClub(row.away_team),
       venue: String(row.venue).trim(),
-      startsAt: venueLocalToUtc(row.local_start, row.venue),
+      startsAt: venueLocalToUtc(row.local_start, row.venue, extraVenueTimeZones),
     };
   });
 

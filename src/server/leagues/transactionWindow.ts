@@ -35,15 +35,31 @@ const DRAFT_NOT_COMPLETE: TransactionWindow = {
   reason: 'Adds, waiver claims and trades open once the league draft is complete.',
 };
 
-const closeTimeFormat = new Intl.DateTimeFormat('en-AU', {
-  timeZone: 'Australia/Melbourne',
-  weekday: 'short',
-  day: 'numeric',
-  month: 'short',
-  hour: 'numeric',
-  minute: '2-digit',
-  timeZoneName: 'short',
-});
+const DEFAULT_TIME_ZONE = 'Australia/Melbourne';
+
+function formatCloseTime(closesAt: Date, timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-AU', {
+      timeZone,
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZoneName: 'short',
+    }).format(closesAt);
+  } catch {
+    return new Intl.DateTimeFormat('en-AU', {
+      timeZone: DEFAULT_TIME_ZONE,
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZoneName: 'short',
+    }).format(closesAt);
+  }
+}
 
 export async function getTransactionWindow(
   leagueId: string,
@@ -80,7 +96,7 @@ export async function getTransactionWindow(
   return {
     open: false,
     code: 'BLOODSUCKER_WINDOW_OPEN',
-    reason: `The Bloodsucker has first pick of free agents until ${closeTimeFormat.format(closesAt)}. Adds, drops, waiver claims and trades open then.`,
+    reason: `The Bloodsucker has first pick of free agents until ${formatCloseTime(closesAt, state.timeZone)}. Adds, drops, waiver claims and trades open then.`,
     closesAt: closesAt.toISOString(),
   };
 }

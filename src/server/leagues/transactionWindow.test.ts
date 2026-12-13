@@ -20,7 +20,9 @@ function dbWithDraft(
   };
 }
 
-function bloodsuckerDraft(overrides: { member?: unknown; competitionRulesVersion?: number } = {}) {
+function bloodsuckerDraft(
+  overrides: { member?: unknown; competitionRulesVersion?: number; timeZone?: string } = {}
+) {
   return {
     id: 'draft-1',
     status: 'COMPLETED',
@@ -29,6 +31,7 @@ function bloodsuckerDraft(overrides: { member?: unknown; competitionRulesVersion
       settings: {
         leagueFormat: 'BLOODSUCKER',
         competitionRulesVersion: overrides.competitionRulesVersion ?? 0,
+        ...(overrides.timeZone ? { timeZone: overrides.timeZone } : {}),
         bloodsuckerMember:
           'member' in overrides
             ? overrides.member
@@ -118,6 +121,27 @@ describe('getTransactionWindow', () => {
         // 2 am UTC on 2 March is 1 pm in Melbourne (daylight saving). Punctuation varies by ICU version.
         reason: expect.stringMatching(
           /^The Bloodsucker has first pick of free agents until Mon,? 2 Mar,? 1:00\spm AEDT\. Adds, drops, waiver claims and trades open then\.$/
+        ),
+      });
+    });
+
+    it('formats the window close time in the league configured time zone', async () => {
+      const window = await getTransactionWindow(
+        'league-1',
+        dbWithDraft(bloodsuckerDraft({ timeZone: 'Australia/Perth' })) as never,
+        {
+          memberId: 'rival',
+          now: after(23),
+        }
+      );
+
+      expect(window).toMatchObject({
+        open: false,
+        code: 'BLOODSUCKER_WINDOW_OPEN',
+        closesAt: after(24).toISOString(),
+        // 2 am UTC on 2 March is 10 am in Perth (AWST, UTC+8).
+        reason: expect.stringMatching(
+          /^The Bloodsucker has first pick of free agents until Mon,? 2 Mar,? 10:00\sam AWST\. Adds, drops, waiver claims and trades open then\.$/
         ),
       });
     });

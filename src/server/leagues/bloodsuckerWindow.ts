@@ -77,9 +77,13 @@ export async function hasBloodsuckerAutoFillRun(
 export interface LeagueDraftWindowState {
   draftId: string;
   draftStatus: string;
+  /** The league's configured display time zone (IANA name). */
+  timeZone: string;
   /** Set only in a Bloodsucker league with an active Bloodsucker and a completed draft. */
   bloodsucker: { memberId: string; window: BloodsuckerWindow } | null;
 }
+
+const DEFAULT_LEAGUE_TIME_ZONE = 'Australia/Melbourne';
 
 /** The league's draft status and, for a Bloodsucker league, its exclusive window. */
 export async function loadLeagueDraftWindowState(
@@ -98,6 +102,7 @@ export async function loadLeagueDraftWindowState(
             select: {
               leagueFormat: true,
               competitionRulesVersion: true,
+              timeZone: true,
               bloodsuckerMember: { select: { id: true, isActive: true, status: true } },
             },
           },
@@ -108,6 +113,7 @@ export async function loadLeagueDraftWindowState(
   if (!draft) return null;
 
   const settings = draft.league?.settings;
+  const timeZone = settings?.timeZone || DEFAULT_LEAGUE_TIME_ZONE;
   const bloodsuckerMember = settings?.bloodsuckerMember;
   if (
     draft.status !== 'COMPLETED' ||
@@ -116,7 +122,7 @@ export async function loadLeagueDraftWindowState(
     !bloodsuckerMember ||
     !isActivePrismaMembership(bloodsuckerMember)
   ) {
-    return { draftId: draft.id, draftStatus: draft.status, bloodsucker: null };
+    return { draftId: draft.id, draftStatus: draft.status, timeZone, bloodsucker: null };
   }
 
   // Round 1's first lock is its first AFL game start. An unpublished competition has no round yet,
@@ -131,6 +137,7 @@ export async function loadLeagueDraftWindowState(
   return {
     draftId: draft.id,
     draftStatus: draft.status,
+    timeZone,
     bloodsucker: {
       memberId: bloodsuckerMember.id,
       window: computeBloodsuckerWindow({
