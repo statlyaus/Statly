@@ -335,9 +335,10 @@ One primitive per job, in `src/components/ui/`.
   and a tile only lights up on hover when all of it opens something. Tiles, buttons and fields in one
   row or one stacked group are the same size. Anything that grows or takes a focus ring has room:
   tabs and chips in a scroll strip or a clipped panel draw the ring inside (`focusInset`), controls
-  sit at least 8px apart, and the bold current tab keeps its width, so the row never shifts. A team
-  shows its own symbol wherever it has one; initials are only for a team without one.
-  `tests/unit/lockups.test.ts` checks these.
+  sit at least 8px apart, and the bold current tab keeps its width, so the row never shifts. A
+  full-width button in the phone and tablet menu does not tilt on hover, because its lifted corner
+  would land on the next button. A team shows its own symbol wherever it has one, and a person shows their sign-in picture;
+  initials are only for a team or person without one. `tests/unit/lockups.test.ts` checks these.
 - **Tables (phase 5: `tableStyles` in `controlStyles.ts`; the public draft hub tables since
   2026-11-24, the fantasy tables since 2026-11-29, and the trades site's compact tables on
   `compactTable`/`compactTh`/`compactTd` since 2026-11-29):** 44px rows, 32px compact on desktop; numbers
@@ -408,6 +409,13 @@ standing from sm up and lying down on phones, with a 2px ink edge so white jumpe
 A projected year's bar wears the guernsey in full colour with a dashed cobalt edge instead and the
 word "projected"; a faded jumper lost the club. The
 chart carries `data-illustration`; labels sit beside the bars and never on a jumper.
+
+**Exception (owner, 2026-12-13):** the home page's Trades worth a look strip
+(`src/components/aflTradesHome/FeaturedTradesStrip.tsx`) is an illustration: four compact circular
+lockups linking to standout settled trades from distinct years, each drawing the two clubs'
+guernseys (`clubStyle`) and a cobalt PAV line inside an `aria-hidden` circle with the same sun-halo
+lift as `ClubLogoRow`. The section carries `data-illustration`; the year tape stamp, player label
+and net PAV sit off the club colours.
 
 **Exception (owner, 2026-11-21):** the Google and Facebook marks on the sign-in buttons keep their
 owners' colours, as their sign-in rules require. They carry `data-provider-logo`, and the brand

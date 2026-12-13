@@ -21,6 +21,8 @@ export const DRAFT_REALTIME_EVENTS = [
   'draft:resumed',
   'draft:completed',
   'draft:admin-message',
+  // Not a room broadcast: tells every Socket.IO instance to evict a removed member's sockets.
+  'draft:member-removed',
 ] as const;
 export type DraftRealtimeEventType = (typeof DRAFT_REALTIME_EVENTS)[number];
 

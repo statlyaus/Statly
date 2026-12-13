@@ -55,6 +55,38 @@ describe('membership changes are audited (league-21)', () => {
     });
   });
 
+  it("names the league's draft so the caller can evict the removed member's draft sockets", async () => {
+    tx.league.findUnique.mockResolvedValueOnce({
+      id: 'league-1',
+      ownerId: 'owner',
+      settings: {
+        competitionPublishedAt: null,
+        leagueFormat: 'STANDARD',
+        bloodsuckerMemberId: null,
+      },
+      members: [member('m-owner', 'owner'), member('m-2', 'user-2')],
+      drafts: [
+        {
+          id: 'draft-1',
+          status: 'SCHEDULED',
+          startedAt: null,
+          lobbyStatus: 'COUNTDOWN',
+          _count: { picks: 0 },
+        },
+      ],
+    });
+
+    const result = await removeLeagueMember(
+      { leagueId: 'league-1', actorUserId: 'owner', targetUserId: 'user-2' },
+      client
+    );
+
+    expect(result).toMatchObject({
+      ok: true,
+      data: { removedUserId: 'user-2', draftId: 'draft-1' },
+    });
+  });
+
   it('records an ownership transfer with the old and new owner', async () => {
     await transferLeagueOwnership(
       { leagueId: 'league-1', actorUserId: 'owner', targetUserId: 'user-2' },

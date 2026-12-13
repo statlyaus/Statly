@@ -11,6 +11,7 @@ import {
   toDraftRealtimeV2ClientDelta,
   type DraftRealtimeV2ClientCommit,
 } from '@/services/realtime/draftRealtimeV2Client';
+import { buildDraftRealtimeV2Envelope } from '@/server/draft/services/DraftRealtimeEnvelopeService';
 
 const draftId = 'draft-1';
 const leagueId = 'league-1';
@@ -448,6 +449,75 @@ describe('DraftRealtimeV2Client', () => {
         pickStartedAt: '2026-08-01T10:00:08.000Z',
         pickDeadlineAt: '2026-08-01T10:01:45.000Z',
       },
+    });
+  });
+
+  it('accepts the sequenced lobby-opened event and maps it to a COUNTDOWN state patch', () => {
+    const lobby = DraftRealtimeV2EventEnvelopeSchema.parse({
+      v: 2,
+      kind: 'event',
+      eventId: 'event-lobby',
+      draftId,
+      leagueId,
+      event: 'draft:lobby-opened',
+      sequence: 3,
+      stateRevision: 4,
+      occurredAt: serverNow,
+      data: {
+        event: {
+          status: 'COUNTDOWN',
+          schedulingVersion: 4,
+          durationSeconds: 90,
+          serverNow,
+          lobbyOpenAt: serverNow,
+          scheduledStartAt: '2026-08-01T10:30:00.000Z',
+        },
+      },
+    });
+
+    expect(toDraftRealtimeV2ClientDelta(lobby)).toMatchObject({
+      type: 'STATE_PATCH',
+      revision: 4,
+      payload: {
+        draft: { status: 'COUNTDOWN', pickDeadlineAt: null },
+        liveState: {
+          clock: { status: 'COUNTDOWN', revision: 4, durationSeconds: 90, serverNow },
+          revision: 4,
+        },
+      },
+    });
+  });
+
+  it('builds a v2 envelope from a persisted lobby-opened outbox row', () => {
+    const envelope = buildDraftRealtimeV2Envelope({
+      id: 'event-lobby',
+      draftId,
+      leagueId,
+      event: 'draft:lobby-opened',
+      payload: {
+        status: 'COUNTDOWN',
+        schedulingVersion: 4,
+        durationSeconds: 90,
+        serverNow,
+        lobbyOpenAt: serverNow,
+        scheduledStartAt: '2026-08-01T10:30:00.000Z',
+      },
+      publishState: true,
+      sequence: 3,
+      clockRevision: 4,
+      attempts: 0,
+      lastError: null,
+      lockedAt: null,
+      lockedBy: null,
+      publishedAt: null,
+      createdAt: new Date(serverNow),
+    });
+
+    expect(envelope).toMatchObject({
+      event: 'draft:lobby-opened',
+      sequence: 3,
+      stateRevision: 4,
+      data: { event: { status: 'COUNTDOWN', lobbyOpenAt: serverNow } },
     });
   });
 });

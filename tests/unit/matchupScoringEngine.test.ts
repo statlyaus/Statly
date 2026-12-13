@@ -113,7 +113,7 @@ describe('matchup scoring engine', () => {
       expect(totals.disposalEffPct).toBe(75);
     });
 
-    it('is unavailable for a team with no disposals, and that category is drawn', () => {
+    it('is unavailable for a team with no disposals and loses to a side with a value', () => {
       const homeTotals = aggregateLineupCategoryTotals({
         categories,
         players: [{ playerId: 'p1', slot: 'MID', totals: { goals: 1, disposals: 0 } }],
@@ -144,13 +144,57 @@ describe('matchup scoring engine', () => {
         homeRatio: { numerator: 0, denominator: 0 },
         awayRatio: { numerator: 8, denominator: 10 },
         direction: 'HIGH_WINS',
-        winner: 'draw',
+        winner: 'away',
       });
       expect(result).toMatchObject({
         homeCategoryWins: 1,
-        awayCategoryWins: 0,
-        drawnCategories: 1,
+        awayCategoryWins: 1,
+        drawnCategories: 0,
+        matchupDraw: true,
       });
+    });
+
+    it('awards the category to the side with disposals regardless of side or direction, and draws when neither side has disposals', () => {
+      const withValue = aggregateLineupCategoryTotals({
+        categories: ['disposalEffPct'],
+        players: [
+          { playerId: 'p1', slot: 'MID', totals: { effectiveDisposals: 6, disposals: 10 } },
+        ],
+      });
+      const noDisposals = aggregateLineupCategoryTotals({
+        categories: ['disposalEffPct'],
+        players: [{ playerId: 'p2', slot: 'MID', totals: { disposals: 0 } }],
+      });
+
+      expect(
+        scoreHeadToHeadCategories({
+          categories: ['disposalEffPct'],
+          categoryDirections: { disposalEffPct: 'HIGH_WINS' },
+          homeTotals: withValue,
+          awayTotals: noDisposals,
+          scoringMode: 'H2H_EACH_CATEGORY',
+        }).categories[0]
+      ).toMatchObject({ homeValue: 60, awayValue: null, winner: 'home' });
+
+      expect(
+        scoreHeadToHeadCategories({
+          categories: ['disposalEffPct'],
+          categoryDirections: { disposalEffPct: 'LOW_WINS' },
+          homeTotals: noDisposals,
+          awayTotals: withValue,
+          scoringMode: 'H2H_EACH_CATEGORY',
+        }).categories[0]
+      ).toMatchObject({ homeValue: null, awayValue: 60, winner: 'away' });
+
+      expect(
+        scoreHeadToHeadCategories({
+          categories: ['disposalEffPct'],
+          categoryDirections: { disposalEffPct: 'HIGH_WINS' },
+          homeTotals: noDisposals,
+          awayTotals: noDisposals,
+          scoringMode: 'H2H_EACH_CATEGORY',
+        }).categories[0]
+      ).toMatchObject({ homeValue: null, awayValue: null, winner: 'draw' });
     });
   });
 

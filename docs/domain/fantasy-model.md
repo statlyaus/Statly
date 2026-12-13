@@ -89,10 +89,16 @@ announcements, trade discussions, or all message-board posts, which covers every
 (`src/server/leagues/social/socialNotifications.ts`). Removing a post deletes its rows. The bell
 reads and marks them through `/api/leagues/[id]/social/notifications`, scoped to the member's
 league and season. A reply notifies the post's author when "Replies to my posts" is on, never
-for their own reply; a row points at either a post or a reply (CHECK-enforced). Removing a reply
-deletes its row, and removing a post deletes the rows for it and its replies; restoring either does
-not notify again. Mentions and the two
-in-app badge switches are not wired yet.
+for their own reply. Removing a reply deletes its row, and removing a post deletes the rows for it
+and its replies; restoring either does not notify again.
+
+League chat has mentions. Typing `@` and a letter in the league chat composer lists the league's
+other active members by team name, and the message stores each pick as `<@memberId>`, so old
+messages show a team's current name. A member who has left shows as "@former member". A new
+message notifies each active member it mentions whose "Mentions" switch is on, never its author.
+Edits and restores never notify, and removing the message deletes its rows. DMs and groups have no
+mentions. Each row points at exactly one source: a post, a reply or a message (CHECK-enforced). The
+two in-app badge switches are not wired yet.
 
 ## League creation defaults
 
@@ -128,9 +134,11 @@ the overall matchup result. Each category's aggregation rule lives on its defini
 Disposal efficiency is a ratio, not a sum or an average of player percentages (owner decision,
 2026-11-11): team DE% = total effective disposals / total disposals x 100 across the team's counted
 players. A player with no disposals adds 0 to both totals. A team with no disposals has no DE%: its
-value is stored as `null`, shown as "–", and the category is a draw, since neither side can be
-compared. The player totals therefore carry `disposals` (the ETL's `disposals`, or kicks plus
-handballs when both are reported) even though it is not a category.
+value is stored as `null`, shown as "–", and it loses the category to any opponent with a value
+regardless of direction (drawing only when neither team has disposals) — including in a No Losers
+league when a team's counted players are all zeroed. The player totals therefore carry `disposals`
+(the ETL's `disposals`, or kicks plus handballs when both are reported) even though it is not a
+category.
 
 A season DE% follows the same rule: season effective disposals / season disposals x 100, never a
 sum or mean of round percentages. Each round's stored category row for a ratio category

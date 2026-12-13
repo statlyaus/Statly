@@ -159,7 +159,21 @@ export type DraftLifecycleEventPayload = {
   pausedRemainingSeconds: number | null;
 };
 
+/**
+ * The scheduled lobby opening. The clock does not move, so it carries the current scheduling
+ * version as its state revision.
+ */
+export type DraftLobbyEventPayload = {
+  status: 'COUNTDOWN';
+  schedulingVersion: number;
+  durationSeconds: number;
+  serverNow: string;
+  lobbyOpenAt: string;
+  scheduledStartAt: string;
+};
+
 export type DraftCommandEventType =
+  | 'draft:lobby-opened'
   | 'draft:pick-made'
   | 'draft:auto-pick'
   | 'draft:paused'
@@ -169,7 +183,8 @@ export type DraftCommandEventType =
   | 'draft:clock-repaired'
   | 'draft:queue-updated';
 
-export type DraftOutboxPayload = DraftPickEventPayload | DraftLifecycleEventPayload | null;
+export type DraftOutboxPayload =
+  DraftPickEventPayload | DraftLifecycleEventPayload | DraftLobbyEventPayload | null;
 
 export interface DraftOutboxEventRecord {
   id: string;
