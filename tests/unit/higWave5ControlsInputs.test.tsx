@@ -19,11 +19,11 @@ import type { League, LeagueMember } from '@/types/leagues';
 describe('Wave 5 controls and inputs', () => {
   describe('ShareButton', () => {
     it('ignores InvalidStateError and double-taps without falling back to clipboard', async () => {
-      let resolveShare: (() => void) | null = null;
+      const shareDeferred: { resolve?: () => void } = {};
       const shareMock = vi.fn(
         () =>
           new Promise<void>((resolve) => {
-            resolveShare = resolve;
+            shareDeferred.resolve = resolve;
           })
       );
       const writeTextMock = vi.fn().mockResolvedValue(undefined);
@@ -45,7 +45,7 @@ describe('Wave 5 controls and inputs', () => {
       expect(shareMock).toHaveBeenCalledTimes(1);
       expect(writeTextMock).not.toHaveBeenCalled();
 
-      resolveShare?.();
+      shareDeferred.resolve?.();
       await waitFor(() => {
         expect(button).toHaveTextContent('Share');
       });
@@ -191,8 +191,9 @@ describe('Wave 5 controls and inputs', () => {
           preferences={{
             chatInApp: true,
             boardPosts: true,
-            boardReplies: true,
-            tradePosts: false,
+            ownPostReplies: true,
+            announcements: true,
+            tradeDiscussions: false,
             mentions: true,
             systemActivityInApp: false,
           }}
