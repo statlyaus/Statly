@@ -1,6 +1,6 @@
-import type { NextRequest } from 'next/server';
+import type { NextRequest, NextResponse } from 'next/server';
 
-import { successResponse, errorResponse } from '@/lib/apiResponse';
+import { PRIVATE_NO_STORE_HEADERS, successResponse, errorResponse } from '@/lib/apiResponse';
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
@@ -14,7 +14,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-export async function GET(request: NextRequest) {
+export async function GET(request: NextRequest): Promise<NextResponse> {
   let userId: string | undefined;
 
   try {
@@ -39,7 +39,7 @@ export async function GET(request: NextRequest) {
       draftCount: draftHistory.drafts.length,
     });
 
-    return successResponse(draftHistory);
+    return successResponse(draftHistory, 200, undefined, PRIVATE_NO_STORE_HEADERS);
   } catch (error) {
     logger.error('Failed to get draft history', {
       userId,

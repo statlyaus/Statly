@@ -1,8 +1,8 @@
-import type { NextRequest } from 'next/server';
+import type { NextRequest, NextResponse } from 'next/server';
 
 import { z } from 'zod';
 
-import { errorResponse, successResponse } from '@/lib/apiResponse';
+import { PRIVATE_NO_STORE_HEADERS, errorResponse, successResponse } from '@/lib/apiResponse';
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
@@ -15,7 +15,7 @@ export const revalidate = 0;
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
-) {
+): Promise<NextResponse> {
   let userId: string | undefined;
   let draftId: string | undefined;
 
@@ -44,7 +44,7 @@ export async function GET(
       pickCount: draftHistory.picksMade,
     });
 
-    return successResponse(draftHistory);
+    return successResponse(draftHistory, 200, undefined, PRIVATE_NO_STORE_HEADERS);
   } catch (error) {
     logger.error('Failed to get draft history detail', {
       userId,

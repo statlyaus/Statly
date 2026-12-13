@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
+import { PRIVATE_NO_STORE_HEADERS } from '@/lib/apiResponse';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
@@ -91,10 +92,13 @@ export async function GET(
     });
 
     logger.info('Returning Prisma league memberships', { userId, count: leagues.length });
-    return NextResponse.json({
-      success: true,
-      leagues,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        leagues,
+      },
+      { headers: PRIVATE_NO_STORE_HEADERS }
+    );
   } catch (error) {
     logger.error('Error fetching user league memberships:', error);
     return NextResponse.json(

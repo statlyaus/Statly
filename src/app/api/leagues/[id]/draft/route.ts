@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
+import { PRIVATE_NO_STORE_HEADERS } from '@/lib/apiResponse';
 import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { getLeagueMembershipAccess } from '@/server/leagues/membership';
@@ -41,32 +42,35 @@ export async function GET(req: NextRequest, { params }: DraftPageProps): Promise
     const settings = prismaLeague.settings;
     const draftReadiness = await getLeagueDraftOperationalReadiness(prisma, { leagueId });
 
-    return NextResponse.json({
-      success: true,
-      data: {
-        leagueId,
-        draft: draft
-          ? {
-              id: draft.id,
-              status: draft.status,
-              type: settings.draftType,
-              pickSeconds: settings.pickSeconds,
-              startAt: settings.startAt?.toISOString() ?? null,
-              currentPick: draft.currentPick,
-              totalPicks: draft.totalPicks,
-              createdAt: draft.createdAt.toISOString(),
-            }
-          : null,
-        canManage: access.canManage,
-        memberCount: prismaLeague._count.members,
-        maxTeams: settings.maxTeams,
-        league: { id: prismaLeague.id, name: prismaLeague.name },
-        draftReadiness,
-        message: draft
-          ? 'Draft found for this league.'
-          : 'No draft found for this league. Save draft settings to prepare the draft room.',
+    return NextResponse.json(
+      {
+        success: true,
+        data: {
+          leagueId,
+          draft: draft
+            ? {
+                id: draft.id,
+                status: draft.status,
+                type: settings.draftType,
+                pickSeconds: settings.pickSeconds,
+                startAt: settings.startAt?.toISOString() ?? null,
+                currentPick: draft.currentPick,
+                totalPicks: draft.totalPicks,
+                createdAt: draft.createdAt.toISOString(),
+              }
+            : null,
+          canManage: access.canManage,
+          memberCount: prismaLeague._count.members,
+          maxTeams: settings.maxTeams,
+          league: { id: prismaLeague.id, name: prismaLeague.name },
+          draftReadiness,
+          message: draft
+            ? 'Draft found for this league.'
+            : 'No draft found for this league. Save draft settings to prepare the draft room.',
+        },
       },
-    });
+      { headers: PRIVATE_NO_STORE_HEADERS }
+    );
   } catch (error) {
     console.error('Error fetching league draft:', error);
     return NextResponse.json(
