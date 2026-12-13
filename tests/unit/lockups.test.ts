@@ -64,6 +64,15 @@ describe('lockups: room to grow', () => {
     expect(source).not.toContain('className={buttonStyles()}');
   });
 
+  it('chat message options sit 8px apart and notification rows draw their ring inside the list', () => {
+    expect(read('src/components/league/social/ChatMessageRow.tsx')).toContain(
+      'mt-1 flex flex-wrap justify-end gap-2'
+    );
+    const bell = read('src/components/league/social/LeagueNotificationBell.tsx');
+    expect(bell).toContain('hover:bg-secondary ${focusInset}');
+    expect(bell).not.toContain('focus-visible:ring-2');
+  });
+
   it('the match centre tab strip leaves 8px around and between its chips', () => {
     const source = read('src/components/advanced/RealTimeMatchCenter.tsx');
     expect(source).toContain(

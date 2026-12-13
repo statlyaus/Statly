@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Bell } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
-import { buttonStyles, textLinkStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, focusInset, textLinkStyles } from '@/components/ui/controlStyles';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type { LeagueNotificationKind, LeagueNotificationList } from '@/types/social';
@@ -166,7 +166,7 @@ export function LeagueNotificationBell({
                       if (!item.read) void markRead({ ids: [item.id] });
                       setOpen(false);
                     }}
-                    className="flex gap-2 rounded-cut px-2 py-2 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className={`flex gap-2 rounded-cut px-2 py-2 hover:bg-secondary ${focusInset}`}
                   >
                     <span
                       aria-hidden="true"
