@@ -183,7 +183,7 @@ export function PlayerGridTable({
                   <th
                     scope="col"
                     rowSpan={visibleCategories.length > 0 ? 2 : 1}
-                    aria-sort={sortBy === 'statlyZ' ? 'descending' : 'none'}
+                    aria-sort={sortBy === 'statlyZ' ? 'descending' : undefined}
                     className={cn(
                       tableStyles.th,
                       tableStyles.number,
@@ -197,7 +197,7 @@ export function PlayerGridTable({
                         className={`inline-flex items-center justify-center rounded-cut px-2 py-1 text-xs font-semibold uppercase text-foreground transition-colors hover:bg-background ${focusOutline}`}
                         aria-label="Sort by Statly Z"
                       >
-                        Statly Z
+                        Statly Z{sortBy === 'statlyZ' ? <span aria-hidden="true">▼</span> : null}
                       </button>
                       <StatlyZInfoPopover align="end" />
                     </div>
@@ -229,7 +229,7 @@ export function PlayerGridTable({
                           aria-label={categoryData.label}
                           aria-sort={
                             sortBy !== getCategorySortKey(category)
-                              ? 'none'
+                              ? undefined
                               : categoryDirections[category] === 'LOW_WINS'
                                 ? 'ascending'
                                 : 'descending'
@@ -244,10 +244,20 @@ export function PlayerGridTable({
                           <button
                             type="button"
                             onClick={() => onSortChange(getCategorySortKey(category))}
-                            className={`ml-auto inline-flex min-h-7 min-w-10 items-center justify-center rounded-cut px-2 text-[0.6875rem] font-semibold uppercase text-muted-foreground transition-colors hover:bg-background hover:text-foreground ${focusOutline}`}
+                            className={cn(
+                              `ml-auto inline-flex min-h-7 min-w-10 items-center justify-center gap-0.5 rounded-cut px-2 text-[0.6875rem] font-semibold uppercase transition-colors hover:bg-background hover:text-foreground ${focusOutline}`,
+                              sortBy === getCategorySortKey(category)
+                                ? 'text-foreground'
+                                : 'text-muted-foreground'
+                            )}
                             aria-label={`Sort by ${categoryData.label}`}
                           >
                             {categoryData.abbrev}
+                            {sortBy === getCategorySortKey(category) ? (
+                              <span aria-hidden="true">
+                                {categoryDirections[category] === 'LOW_WINS' ? '▲' : '▼'}
+                              </span>
+                            ) : null}
                           </button>
                         </th>
                       );

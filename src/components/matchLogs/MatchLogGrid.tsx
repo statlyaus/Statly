@@ -19,6 +19,13 @@ import type { MatchLogTableState } from './useMatchLogTableState';
 const headCell = cn(tableStyles.th, 'border-b border-border px-3');
 const headNumberCell = cn(headCell, tableStyles.number);
 const numberCell = cn(tableStyles.td, tableStyles.number, 'px-3 font-medium');
+// Season and Round stay pinned on sideways scroll so each row keeps its identity on a phone.
+const stickySeason = 'sticky left-0';
+const stickyRound = 'sticky left-20 shadow-[1px_0_0_0_var(--border)]';
+const stickyHead = 'z-20 bg-muted';
+// Pinned cells stay opaque, so they take the row's hover tint themselves.
+const stickyBody =
+  'z-[1] bg-background transition-colors group-hover:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))]';
 
 /** The sortable match log table. */
 export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
@@ -35,8 +42,9 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
     handleSort,
   } = table;
   const sortProps = { sortField, sortDirection, onSort: handleSort };
-  const ariaSort = (field: typeof sortField): 'ascending' | 'descending' | 'none' =>
-    sortField !== field ? 'none' : sortDirection === 'asc' ? 'ascending' : 'descending';
+  // aria-sort sits on the sorted column only.
+  const ariaSort = (field: typeof sortField): 'ascending' | 'descending' | undefined =>
+    sortField !== field ? undefined : sortDirection === 'asc' ? 'ascending' : 'descending';
 
   return (
     <div
@@ -74,12 +82,20 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
         </colgroup>
         <thead className="sticky top-0 z-10 border-b border-border bg-muted text-sm font-medium text-muted-foreground print:static">
           <tr className={cn(tableStyles.headRow, 'bg-transparent')}>
-            <th scope="col" aria-sort={ariaSort('season')} className={headCell}>
+            <th
+              scope="col"
+              aria-sort={ariaSort('season')}
+              className={cn(headCell, stickySeason, stickyHead)}
+            >
               <SortButton {...sortProps} field="season" label="season">
                 Season
               </SortButton>
             </th>
-            <th scope="col" aria-sort={ariaSort('round')} className={headCell}>
+            <th
+              scope="col"
+              aria-sort={ariaSort('round')}
+              className={cn(headCell, stickyRound, stickyHead)}
+            >
               <SortButton {...sortProps} field="round" label="round">
                 Round
               </SortButton>
@@ -106,39 +122,53 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
             )}
             <th scope="col" aria-sort={ariaSort('disposals')} className={headNumberCell}>
               <SortButton {...sortProps} field="disposals" label="disposals" align="right">
-                D
+                <abbr title="Disposals" className="no-underline">
+                  D
+                </abbr>
               </SortButton>
             </th>
             <th scope="col" aria-sort={ariaSort('marks')} className={headNumberCell}>
               <SortButton {...sortProps} field="marks" label="marks" align="right">
-                M
+                <abbr title="Marks" className="no-underline">
+                  M
+                </abbr>
               </SortButton>
             </th>
             <th scope="col" aria-sort={ariaSort('tackles')} className={headNumberCell}>
               <SortButton {...sortProps} field="tackles" label="tackles" align="right">
-                T
+                <abbr title="Tackles" className="no-underline">
+                  T
+                </abbr>
               </SortButton>
             </th>
             <th scope="col" aria-sort={ariaSort('clearances')} className={headNumberCell}>
               <SortButton {...sortProps} field="clearances" label="clearances" align="right">
-                CLR
+                <abbr title="Clearances" className="no-underline">
+                  CLR
+                </abbr>
               </SortButton>
             </th>
             {!compact && (
               <>
                 <th scope="col" aria-sort={ariaSort('inside50s')} className={headNumberCell}>
                   <SortButton {...sortProps} field="inside50s" label="inside 50s" align="right">
-                    I50
+                    <abbr title="Inside 50s" className="no-underline">
+                      I50
+                    </abbr>
                   </SortButton>
                 </th>
                 <th scope="col" aria-sort={ariaSort('rebound50s')} className={headNumberCell}>
                   <SortButton {...sortProps} field="rebound50s" label="rebound 50s" align="right">
-                    R50
+                    <abbr title="Rebound 50s" className="no-underline">
+                      R50
+                    </abbr>
                   </SortButton>
                 </th>
                 <th scope="col" aria-sort={ariaSort('hitouts')} className={headNumberCell}>
                   <SortButton {...sortProps} field="hitouts" label="hit-outs" align="right">
-                    HO
+                    <abbr title="Hit-outs" className="no-underline">
+                      HO
+                    </abbr>
                   </SortButton>
                 </th>
               </>
@@ -161,7 +191,9 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
                     label="SuperCoach score"
                     align="right"
                   >
-                    SC Score
+                    <abbr title="SuperCoach score" className="no-underline">
+                      SC Score
+                    </abbr>
                   </SortButton>
                 </th>
                 <th
@@ -175,11 +207,15 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
                     label="Dream Team score"
                     align="right"
                   >
-                    DT Score
+                    <abbr title="Dream Team score" className="no-underline">
+                      DT Score
+                    </abbr>
                   </SortButton>
                 </th>
                 <th scope="col" className={cn(headNumberCell, 'px-2 py-2')}>
-                  TOG%
+                  <abbr title="Time on ground" className="no-underline">
+                    TOG%
+                  </abbr>
                 </th>
               </>
             )}
@@ -201,19 +237,26 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
                 transition={{ delay: index * 0.05 }}
                 className={cn(
                   tableStyles.linkRow,
+                  'group',
                   // Separate borders keep the sticky head's rule, so the row rule sits on its cells.
                   '[&:last-child>td]:border-b-0 [&>td]:border-b [&>td]:border-border',
                   'cursor-pointer duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
                 )}
-                tabIndex={0}
-                aria-label={`${log.season ?? 'Unknown season'} round ${formatRound(log.round)} versus ${log.opponent} at ${formatVenue(log.venue)}. Press Enter to review.`}
+                // The full table has a View button in every row, so only the compact table
+                // makes the row itself a keyboard stop.
+                tabIndex={compact ? 0 : undefined}
+                aria-label={
+                  compact
+                    ? `${log.season ?? 'Unknown season'} round ${formatRound(log.round)} versus ${log.opponent} at ${formatVenue(log.venue)}. Press Enter to review.`
+                    : undefined
+                }
                 aria-rowindex={index + 2}
                 onClick={() => {
                   setSelectedMatch(log);
                   onMatchSelect?.(log);
                 }}
                 onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
+                  if (compact && (event.key === 'Enter' || event.key === ' ')) {
                     event.preventDefault();
                     setSelectedMatch(log);
                     onMatchSelect?.(log);
@@ -221,12 +264,22 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
                 }}
               >
                 <td
-                  className={cn(tableStyles.td, 'px-3 font-semibold text-foreground tabular-nums')}
+                  className={cn(
+                    tableStyles.td,
+                    'px-3 font-semibold text-foreground tabular-nums',
+                    stickySeason,
+                    stickyBody
+                  )}
                 >
                   {log.season ?? '—'}
                 </td>
                 <td
-                  className={cn(tableStyles.td, 'px-3 font-semibold text-foreground tabular-nums')}
+                  className={cn(
+                    tableStyles.td,
+                    'px-3 font-semibold text-foreground tabular-nums',
+                    stickyRound,
+                    stickyBody
+                  )}
                 >
                   {formatRound(log.round)}
                 </td>
@@ -298,7 +351,7 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
                         setSelectedMatch(log);
                       }}
                       className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 gap-1 px-3 text-xs')}
-                      aria-label="View match details"
+                      aria-label={`View ${log.season ?? 'unknown season'} round ${formatRound(log.round)} against ${log.opponent}`}
                     >
                       <Eye aria-hidden="true" className="size-4" />
                       View

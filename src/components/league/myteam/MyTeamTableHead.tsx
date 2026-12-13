@@ -29,7 +29,9 @@ export function TableHead({ statColumns }: { statColumns: LeaguePlayerStatDatase
           scope="col"
           className={cn(tableStyles.th, 'hidden w-32 whitespace-nowrap px-3 py-2 sm:table-cell')}
         >
-          Opp
+          <abbr title="Opponent" className="no-underline">
+            Opp
+          </abbr>
         </th>
         {statColumns.map((column) => (
           <th

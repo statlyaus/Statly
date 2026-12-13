@@ -54,7 +54,8 @@ describe('league matchups UI architecture', () => {
     expect(matchupsPanel).toContain('TeamBoxScoreTable');
     expect(matchupsPanel).toContain('Player stats · Round');
     expect(matchupsPanel).toContain('Match-up totals by scoring category');
-    expect(matchupsPanel).toContain('table-fixed');
+    // The totals table sizes each category to its value and pins Team on sideways scroll.
+    expect(matchupsPanel).toContain('sticky left-0');
     // Screen-reader-only cell labels are absolutely positioned; a positioned scroll wrapper keeps
     // them from widening the page on phones.
     expect(matchupsPanel.match(/relative overflow-x-auto/g)).toHaveLength(2);

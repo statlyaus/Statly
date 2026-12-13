@@ -63,9 +63,9 @@ export function AvailabilityDropPicker({
               checked={choice.selectedPlayerId === candidate.playerId}
               onChange={() => onChoiceChange({ ...choice, selectedPlayerId: candidate.playerId })}
             />
-            <span className="truncate">{candidate.name}</span>
+            <span className="min-w-0 break-words">{candidate.name}</span>
             {(candidate.position || candidate.club) && (
-              <span className="shrink-0 text-xs text-muted-foreground">
+              <span className="min-w-0 truncate text-xs text-muted-foreground">
                 {[candidate.position, candidate.club].filter(Boolean).join(', ')}
               </span>
             )}

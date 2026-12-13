@@ -173,9 +173,19 @@ export default function DraftPickTrain({
               </div>
 
               <div className="min-w-0">
-                <p className="truncate text-base font-semibold leading-6">{teamLabel}</p>
+                <p
+                  className="line-clamp-2 break-words text-base font-semibold leading-6"
+                  title={teamLabel}
+                >
+                  {teamLabel}
+                </p>
                 {slot.teamName && slot.teamName !== slot.displayName && (
-                  <p className="mt-1 truncate text-sm opacity-80">{slot.displayName}</p>
+                  <p
+                    className="mt-1 line-clamp-2 break-words text-sm opacity-80"
+                    title={slot.displayName}
+                  >
+                    {slot.displayName}
+                  </p>
                 )}
               </div>
 
@@ -187,7 +197,12 @@ export default function DraftPickTrain({
                   )}
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">{slot.player.name}</p>
+                    <p
+                      className="line-clamp-2 break-words text-sm font-semibold"
+                      title={slot.player.name}
+                    >
+                      {slot.player.name}
+                    </p>
                     <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs opacity-75">
                       <span>{slot.player.position}</span>
                       <span aria-hidden="true">/</span>
