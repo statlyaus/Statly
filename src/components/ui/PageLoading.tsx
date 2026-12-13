@@ -8,7 +8,7 @@ import { Spinner } from '@/components/ui/Spinner';
  */
 export function PageLoading() {
   return (
-    <div className="flex h-screen w-full items-center justify-center">
+    <div className="flex min-h-[60vh] w-full items-center justify-center px-4 py-12">
       <Spinner label="Loading the page" />
     </div>
   );

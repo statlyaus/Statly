@@ -101,7 +101,7 @@ export function useLivePickClock({
       clearInterval(intervalRef.current);
     }
 
-    intervalRef.current = setInterval(() => {
+    const syncTimer = () => {
       const nextTimerState = getTimerState();
       setTimeLeft(nextTimerState.remainingSeconds);
       setTickedPhase(nextTimerState.phase);
@@ -109,9 +109,19 @@ export function useLivePickClock({
         clearInterval(intervalRef.current);
         intervalRef.current = null;
       }
-    }, 1000);
+    };
+
+    intervalRef.current = setInterval(syncTimer, 1000);
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncTimer();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
         intervalRef.current = null;

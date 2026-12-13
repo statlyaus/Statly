@@ -12,7 +12,7 @@ import {
   resultStyle,
   TeamMark,
 } from '@/components/scores/MatchupScore';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, focusInset, focusOutline } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import type {
   CategoryResult,
@@ -29,8 +29,9 @@ import {
   type NeedsYouItem,
 } from './dashboardModel';
 
-export const focusRing =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
+// The rows, shortcuts and footers here fill their card edge to edge inside `overflow-hidden`, so a
+// ring outside them was cut off and spilled onto the next shortcut: it sits inside instead.
+export const focusRing = focusInset;
 
 const formToResult: Record<FormResult, CategoryResult> = { W: 'won', L: 'lost', D: 'drawn' };
 
@@ -186,9 +187,13 @@ export function TeamCard({ league, now }: { league: ManagerHomeLeague; now: Date
         <div className="min-w-0 flex-1">
           <h3
             id={`team-${league.leagueId}`}
-            className="truncate font-display text-xl font-bold leading-tight text-foreground"
+            className="font-display text-xl font-bold leading-tight text-foreground"
           >
-            <Link href={base} className={`rounded-sm hover:underline ${focusRing}`}>
+            {/* The link truncates, not the heading, so the heading cannot cut off its focus ring. */}
+            <Link
+              href={base}
+              className={`inline-block max-w-full truncate align-top hover:underline ${focusOutline}`}
+            >
               {league.teamName}
             </Link>
           </h3>

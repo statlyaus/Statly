@@ -33,7 +33,9 @@ export { buildNeedsYou, leagueStatusLabel, matchupResultLine, sortLeagues };
 export type { NeedsYouItem };
 
 interface ModularDashboardProps {
-  user: AuthUser;
+  user?: AuthUser | null;
+  userId?: string;
+  initialHome?: ManagerHome | null;
 }
 
 type LoadState =
@@ -142,18 +144,32 @@ function LadderRail({ league }: { league: ManagerHomeLeague }) {
   );
 }
 
-export default function ModularDashboard({ user }: ModularDashboardProps): React.ReactElement {
-  const [state, setState] = useState<LoadState>({ kind: 'loading' });
+export default function ModularDashboard({
+  user,
+  userId,
+  initialHome = null,
+}: ModularDashboardProps): React.ReactElement {
+  const effectiveUserId = user?.uid ?? userId ?? '';
+  const [state, setState] = useState<LoadState>(() =>
+    initialHome ? { kind: 'ready', home: initialHome } : { kind: 'loading' }
+  );
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
 
   useEffect(() => {
+    if (initialHome && attempt === 0) {
+      return;
+    }
+    if (!effectiveUserId) {
+      return;
+    }
+
     const controller = new AbortController();
     setState({ kind: 'loading' });
 
     fetchJson<{ success: boolean; data: ManagerHome }>('/api/dashboard/home', {
       fetcher: authenticatedFetch,
-      userId: user.uid,
+      userId: effectiveUserId,
       signal: controller.signal,
     })
       .then((response) => setState({ kind: 'ready', home: response.data }))
@@ -164,7 +180,7 @@ export default function ModularDashboard({ user }: ModularDashboardProps): React
       });
 
     return () => controller.abort();
-  }, [attempt, user.uid]);
+  }, [attempt, effectiveUserId, initialHome]);
 
   const leagues = state.kind === 'ready' ? sortLeagues(state.home.leagues) : [];
   const generatedAt = state.kind === 'ready' ? new Date(state.home.generatedAt) : new Date(0);
@@ -183,9 +199,30 @@ export default function ModularDashboard({ user }: ModularDashboardProps): React
         </header>
 
         {state.kind === 'loading' ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            Loading your leagues…
-          </p>
+          <div role="status" aria-busy="true" className="space-y-4">
+            <p className="text-sm text-muted-foreground">Loading your leagues…</p>
+            <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
+              <div className="grid items-start gap-5 xl:grid-cols-2">
+                <div className="h-56 animate-pulse motion-reduce:animate-none border border-border bg-card p-6">
+                  <div className="h-5 w-2/5 bg-muted" />
+                  <div className="mt-4 h-4 w-3/5 bg-muted" />
+                  <div className="mt-6 h-20 w-full bg-muted" />
+                </div>
+                <div className="h-56 animate-pulse motion-reduce:animate-none border border-border bg-card p-6">
+                  <div className="h-5 w-2/5 bg-muted" />
+                  <div className="mt-4 h-4 w-3/5 bg-muted" />
+                  <div className="mt-6 h-20 w-full bg-muted" />
+                </div>
+              </div>
+              <div className="h-56 animate-pulse motion-reduce:animate-none border border-border bg-card p-6">
+                <div className="h-5 w-1/2 bg-muted" />
+                <div className="mt-4 space-y-3">
+                  <div className="h-10 w-full bg-muted" />
+                  <div className="h-10 w-full bg-muted" />
+                </div>
+              </div>
+            </div>
+          </div>
         ) : null}
 
         {state.kind === 'error' ? (

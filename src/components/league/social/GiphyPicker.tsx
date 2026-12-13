@@ -11,7 +11,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, focusInset } from '@/components/ui/controlStyles';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useDebounce } from '@/hooks/useDebounce';
 import { cn } from '@/lib/utils';
@@ -295,7 +295,10 @@ export default function GiphyPicker({
             ) : initialGifs.length === 0 ? (
               <p className="py-16 text-center text-sm text-muted-foreground">No GIFs found</p>
             ) : (
-              <div className="grid grid-cols-2 gap-1.5 p-1.5 sm:grid-cols-3">
+              // The tiles sit 6px apart inside a scroller, so a focus ring 7px out would be cut off
+              // and cover the next GIF: it is drawn inside the tile instead (Apple, Collections). The
+              // 8px edge leaves the Load more button's ring whole.
+              <div className="grid grid-cols-2 gap-1.5 p-2 sm:grid-cols-3">
                 {initialGifs.map((gif) => {
                   const preview = getGifPreview(gif);
                   if (!preview) return null;
@@ -308,7 +311,7 @@ export default function GiphyPicker({
                       disabled={selectionPending}
                       aria-label={`Choose ${label}`}
                       onClick={() => void selectGif(gif)}
-                      className="group relative min-h-24 overflow-hidden rounded-cut bg-card text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60"
+                      className={`group relative min-h-24 overflow-hidden rounded-cut bg-card text-foreground ${focusInset} disabled:cursor-wait disabled:opacity-60`}
                     >
                       <img
                         src={preview.url}
@@ -317,7 +320,7 @@ export default function GiphyPicker({
                         height={preview.height}
                         loading="lazy"
                         decoding="async"
-                        className="h-full min-h-24 w-full object-cover transition-transform group-hover:scale-[1.02]"
+                        className="h-full min-h-24 w-full object-cover motion-safe:transition-transform motion-safe:group-hover:scale-[1.02]"
                       />
                     </button>
                   );

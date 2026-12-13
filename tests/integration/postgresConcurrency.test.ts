@@ -43,14 +43,7 @@ const members = users.map((id) => `${id}-member`);
 const players = ['p1', 'p2', 'p3'].map((name) => `int-concurrency-${name}`);
 const FAAB = { system: 'FAAB', faabBudget: 100 } as const;
 
-// Firestore is a write-only compatibility projection here; nothing under test reads it back.
-const firestoreDoc = {
-  get: async () => ({ exists: false, data: () => undefined }),
-  set: async () => undefined,
-  update: async () => undefined,
-};
-const firestore = { doc: () => firestoreDoc, collection: () => ({ doc: () => firestoreDoc }) };
-const store = () => new PrismaWaiverClaimStore(prisma, firestore as never);
+const store = () => new PrismaWaiverClaimStore(prisma);
 
 const removeFixture = () =>
   deleteLeagueFixtures(prisma, {

@@ -7,7 +7,7 @@ export function DraftRoomLoadingScreen() {
   return (
     <div className="flex min-h-[calc(100vh-var(--draft-room-bar))] items-center justify-center bg-background">
       <div className="text-center">
-        <Spinner size="lg" label="Loading the draft room" className="mb-6" />
+        <Spinner size="lg" label="Loading the draft room" hideLabel className="mb-6" />
         <h2 className="mb-2 text-2xl font-semibold text-foreground">Loading Draft Room</h2>
         <p className="text-muted-foreground">Preparing your draft experience...</p>
       </div>

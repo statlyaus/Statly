@@ -11,7 +11,7 @@ import { useDraftManager } from './draftManager/useDraftManager';
 
 export default function DraftManager(props: DraftManagerProps) {
   const manager = useDraftManager(props);
-  const { showDraftSettings, existingDraft, error } = manager;
+  const { showDraftSettings, existingDraft, isLoadingDraft, error } = manager;
 
   return (
     <div className="border border-border bg-card text-card-foreground">
@@ -28,11 +28,25 @@ export default function DraftManager(props: DraftManagerProps) {
         </div>
       )}
 
+      {/* Loading Draft Status */}
+      {isLoadingDraft && !existingDraft && (
+        <div role="status" aria-busy="true" className="space-y-4 p-6">
+          <p className="text-sm text-muted-foreground">Loading draft details…</p>
+          <div className="animate-pulse motion-reduce:animate-none space-y-3">
+            <div className="h-6 w-48 bg-muted" />
+            <div className="h-20 bg-muted" />
+            <div className="h-12 w-40 bg-muted" />
+          </div>
+        </div>
+      )}
+
       {/* Existing Draft Display */}
-      {existingDraft && <ExistingDraftCard manager={manager} existingDraft={existingDraft} />}
+      {!isLoadingDraft && existingDraft && (
+        <ExistingDraftCard manager={manager} existingDraft={existingDraft} />
+      )}
 
       {/* Draft Creation Section */}
-      {!existingDraft && <DraftSetupChecklist manager={manager} />}
+      {!isLoadingDraft && !existingDraft && <DraftSetupChecklist manager={manager} />}
 
       {/* Draft Settings Modal */}
       {showDraftSettings && <DraftSettingsModal manager={manager} />}

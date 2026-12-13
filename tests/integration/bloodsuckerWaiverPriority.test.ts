@@ -31,13 +31,7 @@ const DRAFTED = ['d1', 'd2', 'd3', 'd4'].map((key) => `${PREFIX}-${key}`);
 const FREE = ['f1', 'f2', 'f3'].map((key) => `${PREFIX}-${key}`);
 const [FREE_1, FREE_2, FREE_3] = FREE as [string, string, string];
 
-const firestoreDoc = {
-  get: async () => ({ exists: false, data: () => undefined }),
-  set: async () => undefined,
-  update: async () => undefined,
-};
-const firestore = { doc: () => firestoreDoc, collection: () => ({ doc: () => firestoreDoc }) };
-const store = new PrismaWaiverClaimStore(prisma, firestore as never);
+const store = new PrismaWaiverClaimStore(prisma);
 const service = new WaiverProcessingService(prisma, store);
 
 const removeFixture = () =>
