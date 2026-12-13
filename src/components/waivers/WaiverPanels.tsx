@@ -4,6 +4,8 @@ import React from 'react';
 import { CheckCircle2, Clock, AlertTriangle, XCircle } from 'lucide-react';
 
 import { clubRecordSrText, formatClubRecord } from '@/components/league/noLosers/noLosersDisplay';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { SearchField } from '@/components/ui/SearchField';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
@@ -134,14 +136,11 @@ export function WaiverToolbar({
           <label htmlFor="waiver-player-search" className="sr-only">
             Search waiver players
           </label>
-          <input
+          <SearchField
             id="waiver-player-search"
-            type="search"
-            enterKeyHint="search"
             value={searchTerm}
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder="Search players by name, position, or club..."
-            className="block w-full rounded-md border border-input bg-background px-3 py-2.5 text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
           />
         </div>
 
@@ -188,7 +187,31 @@ export function WaiverToolbar({
   );
 }
 
-export function EmptyWaiverTable(): React.JSX.Element {
+export function EmptyWaiverTable({
+  hasActiveFilters = false,
+  onClearFilters,
+}: {
+  hasActiveFilters?: boolean;
+  onClearFilters?: () => void;
+} = {}): React.JSX.Element {
+  if (hasActiveFilters) {
+    return (
+      <EmptyState
+        title="No free agents match your search"
+        headingLevel={2}
+        message="Try another search term or clear your active filters."
+        action={
+          onClearFilters ? (
+            <button type="button" onClick={onClearFilters} className={buttonStyles({ size: 'sm' })}>
+              Clear filters
+            </button>
+          ) : undefined
+        }
+        className="border border-border bg-card"
+      />
+    );
+  }
+
   return (
     <div className="flex min-h-80 flex-col items-center justify-center border border-border bg-card px-6 py-12 text-center text-card-foreground">
       <Clock className="mb-3 h-10 w-10 text-muted-foreground" aria-hidden="true" />

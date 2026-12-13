@@ -13,6 +13,7 @@ import {
 
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useDebounce } from '@/hooks/useDebounce';
 import { cn } from '@/lib/utils';
 import type { SocialGif } from '@/types/social';
 
@@ -54,6 +55,7 @@ export default function GiphyPicker({
   const [open, setOpen] = useState(false);
   const [searchDraft, setSearchDraft] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  const debouncedSearchDraft = useDebounce(searchDraft, 300);
   const [initialGifs, setInitialGifs] = useState<GiphyGif[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -93,6 +95,18 @@ export default function GiphyPicker({
             type: 'gifs',
           });
   }, [client, searchTerm]);
+
+  useEffect(() => {
+    if (!open) return;
+    const nextTerm = debouncedSearchDraft.trim().slice(0, 50);
+    setSearchTerm((current) => {
+      if (current === nextTerm) return current;
+      requestVersionRef.current += 1;
+      setLoadingMore(false);
+      setError(null);
+      return nextTerm;
+    });
+  }, [debouncedSearchDraft, open]);
 
   useEffect(() => {
     if (!open || !fetchGifs) return;
@@ -187,7 +201,22 @@ export default function GiphyPicker({
     setSearchTerm(searchDraft.trim().slice(0, 50));
   }
 
+  function handleClearSearch(): void {
+    requestVersionRef.current += 1;
+    setLoadingMore(false);
+    setSearchDraft('');
+    setSearchTerm('');
+    setError(null);
+    searchRef.current?.focus();
+  }
+
   function handleSearchKeyDown(event: ReactKeyboardEvent<HTMLInputElement>): void {
+    if (event.key === 'Escape' && (searchDraft.length > 0 || searchTerm.length > 0)) {
+      event.preventDefault();
+      event.stopPropagation();
+      handleClearSearch();
+      return;
+    }
     if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
     event.preventDefault();
     event.stopPropagation();
@@ -241,18 +270,11 @@ export default function GiphyPicker({
             >
               <Search className="size-5" aria-hidden="true" />
             </button>
-            {searchTerm ? (
+            {searchDraft || searchTerm ? (
               <button
                 type="button"
                 aria-label="Clear GIF search"
-                onClick={() => {
-                  requestVersionRef.current += 1;
-                  setLoadingMore(false);
-                  setSearchDraft('');
-                  setSearchTerm('');
-                  setError(null);
-                  searchRef.current?.focus();
-                }}
+                onClick={handleClearSearch}
                 className={cn(buttonStyles(), 'size-11 shrink-0 px-0')}
               >
                 <X className="size-5" aria-hidden="true" />
