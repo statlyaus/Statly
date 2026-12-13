@@ -10,6 +10,8 @@ authority when a document and implementation disagree; fix the document in the s
   releases, optional valuation publication, and rollback.
 - [AFL trade value-line method](architecture/afl-trade-value-line-method.md) — approved and live: each traded
   asset's value over time, pick-to-player credibility blend, matched-bid shares; retires grade rules v14–v18.
+- [Statly Value method](architecture/afl-statly-value-method.md) — in build, not published: a match value
+  fitted to results, in points or wins above replacement, to replace HPN PAV after its stage 2 gate.
 - [AFL trade source-rights assessment](architecture/afl-trade-source-rights-assessment.md) — approved
   source policy: which providers the trade pages may use, and the conditions on that use.
 - [Draft-pick identity rules](architecture/afl-draft-pick-identity-rules.md) — the six rules that tie a
