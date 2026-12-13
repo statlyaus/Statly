@@ -5,7 +5,12 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Search } from 'lucide-react';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
+import {
+  buttonStyles,
+  fieldLabelStyles,
+  fieldStyles,
+  tableStyles,
+} from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 import {
@@ -208,29 +213,31 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
         </p>
       </header>
 
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px_140px]">
-        <label className="relative block">
-          <span className="sr-only">Search players</span>
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-          />
-          <input
-            type="search"
-            enterKeyHint="search"
-            value={query}
-            onChange={(event) => {
-              const nextQuery = event.target.value;
-              setQuery(nextQuery);
-              setVisibleCount(PAGE_SIZE);
-              syncUrl({ q: nextQuery });
-            }}
-            placeholder="Search player or club"
-            className="h-11 w-full rounded-md border border-input bg-background pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px_140px] sm:items-end">
+        <label className={fieldLabelStyles}>
+          <span>Search players</span>
+          <span className="relative block">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <input
+              type="search"
+              enterKeyHint="search"
+              value={query}
+              onChange={(event) => {
+                const nextQuery = event.target.value;
+                setQuery(nextQuery);
+                setVisibleCount(PAGE_SIZE);
+                syncUrl({ q: nextQuery });
+              }}
+              placeholder="Search player or club"
+              className={cn(fieldStyles(), 'pl-10')}
+            />
+          </span>
         </label>
-        <label className="block">
-          <span className="sr-only">Filter by club</span>
+        <label className={fieldLabelStyles}>
+          <span>Filter by club</span>
           <select
             value={teamFilter}
             onChange={(event) => {
@@ -239,7 +246,7 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
               setVisibleCount(PAGE_SIZE);
               syncUrl({ club: nextClub });
             }}
-            className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={fieldStyles()}
           >
             <option value="ALL">All clubs</option>
             {teams.map((team) => (
@@ -250,14 +257,14 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
           </select>
         </label>
         {seasons.length > 0 ? (
-          <label className="block">
-            <span className="sr-only">Stats season</span>
+          <label className={fieldLabelStyles}>
+            <span>Stats season</span>
             <select
               value={season ?? seasons[0]}
               onChange={(event) =>
                 router.push(buildPlayersUrl({ seasonValue: event.target.value }))
               }
-              className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={fieldStyles()}
             >
               {seasons.map((option) => (
                 <option key={option} value={option}>
