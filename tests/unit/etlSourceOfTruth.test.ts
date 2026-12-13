@@ -52,8 +52,10 @@ describe('ETL source-of-truth architecture', () => {
     expect(
       resolveFetchPipelineTimeout({ season: 2026, backfillMode: true, timeoutMs: 60_000 })
     ).toBe(60_000);
+    const statsIngest = read('etl/statsIngest.ts');
     expect(processor).toContain("from './normalizePlayerRow'");
-    expect(processor).toContain('normalizePlayerRow(JSON.parse(line))');
+    expect(processor).toContain('completePlayerStatRows(parsedLines)');
+    expect(statsIngest).toContain('normalizePlayerRow(raw)');
     expect(processor).toContain('process.exitCode = 1');
   });
 
