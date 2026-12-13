@@ -75,15 +75,16 @@ describe('Socket.IO room state architecture', () => {
 
   it('keeps durable outbox draining independent from ephemeral subscription startup', () => {
     const source = readSocketServer();
+    const normalized = source.replace(/\s+/g, ' ');
 
     expect(source).toContain('const ensureDraftRealtimeSubscription = async');
     expect(source).toContain('const drainDraftOutbox = async');
     expect(source).toContain('void ensureDraftRealtimeSubscription();');
     expect(source).toContain('void drainDraftOutbox();');
-    expect(source).toContain(
-      'setInterval(() => void ensureDraftRealtimeSubscription(), draftOutboxDrainIntervalMs)'
+    expect(normalized).toContain(
+      'setInterval( () => void ensureDraftRealtimeSubscription(), draftOutboxDrainIntervalMs )'
     );
-    expect(source).toContain(
+    expect(normalized).toContain(
       'setInterval(() => void drainDraftOutbox(), draftOutboxDrainIntervalMs)'
     );
   });
