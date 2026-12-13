@@ -16,6 +16,7 @@ import {
 
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchApi } from '@/lib/api';
+import { withSafeNext } from '@/lib/safeRedirect';
 import {
   buildPreferenceCookie,
   LAST_LEAGUE_ID_COOKIE,
@@ -69,7 +70,7 @@ function getErrorMessage(error: unknown) {
 }
 
 export default function DraftHistoryPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const searchParams = useSearchParams();
   const [history, setHistory] = useState<DraftHistoryListResult | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -78,6 +79,8 @@ export default function DraftHistoryPage() {
   const [selectedLeagueId, setSelectedLeagueId] = useState('');
 
   const queryLeagueId = searchParams?.get('leagueId') ?? '';
+  const searchString = searchParams?.toString() ?? '';
+  const currentPathWithQuery = searchString ? `/drafts/history?${searchString}` : '/drafts/history';
 
   useEffect(() => {
     const fetchDraftHistory = async () => {
@@ -147,6 +150,21 @@ export default function DraftHistoryPage() {
     });
   }, [history?.drafts, query]);
 
+  if (authLoading && !user) {
+    return (
+      <div className="min-h-screen bg-background px-4 py-10 text-foreground">
+        <section
+          role="status"
+          aria-live="polite"
+          className="mx-auto max-w-md border border-border bg-card p-8 text-center"
+        >
+          <Spinner />
+          <p className="mt-4 text-sm font-semibold">Loading draft history</p>
+        </section>
+      </div>
+    );
+  }
+
   if (!user) {
     return (
       <div className="min-h-screen bg-background px-4 py-10 text-foreground">
@@ -159,7 +177,7 @@ export default function DraftHistoryPage() {
             Sign in to review completed draft rooms and archived roster outcomes.
           </p>
           <Link
-            href="/login"
+            href={withSafeNext('/login', currentPathWithQuery)}
             className={buttonStyles({ variant: 'primary', className: 'mt-5 w-full' })}
           >
             Sign in
@@ -243,7 +261,11 @@ export default function DraftHistoryPage() {
         </section>
 
         {isLoading && (
-          <section className="border border-border bg-card p-8 text-center">
+          <section
+            role="status"
+            aria-live="polite"
+            className="border border-border bg-card p-8 text-center"
+          >
             <Spinner />
             <p className="mt-4 text-sm font-semibold">Loading draft history</p>
           </section>

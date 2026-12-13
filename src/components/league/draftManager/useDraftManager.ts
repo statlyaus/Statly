@@ -67,6 +67,7 @@ export function useDraftManager({
   const router = useRouter();
   const [showDraftSettings, setShowDraftSettings] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
+  const [isLoadingDraft, setIsLoadingDraft] = useState(true);
   const [existingDraft, setExistingDraft] = useState<ExistingDraft | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -119,6 +120,8 @@ export function useDraftManager({
         console.error('Unknown error checking draft:', error);
         setError('An unexpected error occurred while checking draft status');
       }
+    } finally {
+      setIsLoadingDraft(false);
     }
   }, [league.id]);
 
@@ -355,6 +358,7 @@ export function useDraftManager({
     setShowDraftSettings,
     savingDraft,
     setSavingDraft,
+    isLoadingDraft,
     existingDraft,
     setExistingDraft,
     error,

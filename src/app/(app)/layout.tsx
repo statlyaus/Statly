@@ -23,7 +23,7 @@ export default async function AppRouteLayout({ children }: { readonly children: 
   return (
     <PageErrorBoundary name="AppRouteLayout">
       <PerformanceMonitor />
-      <AuthProvider>
+      <AuthProvider initialUserId={userId}>
         <LeagueSocialAppProvider>
           <AppLayout showBasketball={userId ? canUseBasketball(userId) : false}>
             {children}

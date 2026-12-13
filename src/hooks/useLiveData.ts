@@ -106,16 +106,30 @@ export function useLiveData(options: UseLiveDataOptions = {}) {
 
     // Set up polling if enabled
     let interval: NodeJS.Timeout | undefined;
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void fetchData();
+      }
+    };
     if (enablePolling) {
       interval = setInterval(() => {
+        if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+          return;
+        }
         void fetchData();
       }, pollingInterval);
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', onVisibilityChange);
+      }
     }
 
     return () => {
       mountedRef.current = false;
       if (abortRef.current) abortRef.current.abort();
       if (interval) clearInterval(interval);
+      if (enablePolling && typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
     };
   }, [fetchData, enablePolling, pollingInterval]);
 
