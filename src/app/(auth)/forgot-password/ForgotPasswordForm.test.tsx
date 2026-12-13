@@ -11,7 +11,7 @@ const DAISY_CLASSES =
   /\b(card-body|form-control|label-text|input-bordered|alert-error|alert-success|btn-primary|base-content|bg-base-100)\b/;
 
 function submit(email: string) {
-  fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: email } });
+  fireEvent.change(screen.getByLabelText('Email address'), { target: { value: email } });
   fireEvent.click(screen.getByRole('button', { name: 'Send reset link' }));
 }
 
@@ -21,7 +21,7 @@ describe('ForgotPasswordForm', () => {
 
     expect(container.innerHTML).not.toMatch(DAISY_CLASSES);
     expect(screen.getByRole('button', { name: 'Send reset link' })).toHaveClass('bg-primary');
-    expect(screen.getByLabelText('Email Address')).toHaveAttribute('autocomplete', 'email');
+    expect(screen.getByLabelText('Email address')).toHaveAttribute('autocomplete', 'email');
   });
 
   it('announces the neutral confirmation after a reset request', async () => {
@@ -42,7 +42,7 @@ describe('ForgotPasswordForm', () => {
     submit('manager@example.com');
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      "We couldn't send the reset link. Check your connection and try again."
+      'Reset link not sent. Check your connection and try again.'
     );
   });
 });

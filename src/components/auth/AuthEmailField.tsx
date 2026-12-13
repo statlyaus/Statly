@@ -10,7 +10,7 @@ export function AuthEmailField({ form }: { form: AuthFormState }) {
   return (
     <div className="space-y-2">
       <label htmlFor="email" className="block text-sm font-semibold text-foreground">
-        Email Address
+        Email address
       </label>
       <div className="relative group">
         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">

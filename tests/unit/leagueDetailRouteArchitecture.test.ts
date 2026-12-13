@@ -88,7 +88,7 @@ describe('league detail route architecture', () => {
 
     expect(pageSource).not.toContain('status=${status}');
     expect(pageSource).not.toContain('League not found (${leagueId})');
-    expect(pageSource).toContain("We couldn't load this league. Try again in a moment.");
+    expect(pageSource).toContain('This league could not be loaded. Try again in a moment.');
   });
 
   it('keeps the tabbed league overview free of legacy placeholder sections', () => {

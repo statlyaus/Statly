@@ -119,10 +119,14 @@ describe('RoundMatchesPage', () => {
 
   it('rejects an invalid round or season', async () => {
     render(await page('-1'));
-    expect(screen.getByText('Invalid round parameter.')).toBeVisible();
+    expect(
+      screen.getByText('Round not found. Choose a round from the fixture list.')
+    ).toBeVisible();
 
     render(await page('1', 'next'));
-    expect(screen.getByText('Invalid season parameter.')).toBeVisible();
+    expect(
+      screen.getByText('Season not found. Choose a season from the fixture list.')
+    ).toBeVisible();
     expect(mocks.getRoundMatchesResult).not.toHaveBeenCalled();
   });
 });

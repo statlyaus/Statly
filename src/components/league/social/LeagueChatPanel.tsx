@@ -4,6 +4,7 @@ import { MessageCircle } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { buttonStyles } from '@/components/ui/controlStyles';
+import { formatLeagueTime } from '@/lib/leagueTime';
 import type {
   CreateSocialMessageInput,
   SocialDiscussionContext,
@@ -305,7 +306,7 @@ export default function LeagueChatPanel({
           <p role="status" className="py-2 text-center text-sm text-muted-foreground">
             You can read chat, but cannot send until{' '}
             <time dateTime={mutedUntil ?? undefined}>
-              {mutedUntil ? new Date(mutedUntil).toLocaleString() : 'the mute ends'}
+              {mutedUntil ? formatLeagueTime(mutedUntil, undefined) : 'the mute ends'}
             </time>
             .
           </p>

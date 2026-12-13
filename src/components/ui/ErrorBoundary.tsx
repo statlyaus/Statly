@@ -222,7 +222,7 @@ function DefaultErrorFallback({
 
           {!canRetry && (
             <p className="text-sm text-muted-foreground">
-              Maximum retry attempts reached. Please reload the page.
+              Maximum retry attempts reached. Reload the page.
             </p>
           )}
         </div>

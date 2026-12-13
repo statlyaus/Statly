@@ -6,7 +6,7 @@ export const validateEmail = (email: string) => {
     return { isValid: false, message: 'Email is required' };
   }
   if (!emailRegex.test(email)) {
-    return { isValid: false, message: 'Please enter a valid email address' };
+    return { isValid: false, message: 'Enter a valid email address' };
   }
   return { isValid: true, message: '' };
 };
@@ -36,8 +36,8 @@ export const getPasswordStrength = (password: string) => {
 };
 
 export const getPasswordStrengthLabel = (strength: number) => {
-  if (strength < 25) return { label: 'Very Weak', color: 'text-error' };
-  if (strength < 50) return { label: 'Weak', color: 'text-warning' };
-  if (strength < 75) return { label: 'Good', color: 'text-info' };
-  return { label: 'Strong', color: 'text-success' };
+  if (strength < 25) return { label: 'Very weak' };
+  if (strength < 50) return { label: 'Weak' };
+  if (strength < 75) return { label: 'Good' };
+  return { label: 'Strong' };
 };

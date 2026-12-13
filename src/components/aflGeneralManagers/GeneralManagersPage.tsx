@@ -20,7 +20,7 @@ export function GeneralManagersPage({ ladder }: { ladder: GeneralManagerLadder }
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-10 sm:px-6 lg:px-10 lg:py-14">
       <header className="flex max-w-3xl flex-col gap-4">
-        <h1 className="font-display text-5xl leading-none font-extrabold sm:text-6xl">
+        <h1 className="font-display text-5xl leading-[1.08] font-extrabold sm:text-6xl">
           General managers of football
         </h1>
         <p className="text-lg leading-7">

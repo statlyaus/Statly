@@ -105,8 +105,8 @@ export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
               Club trade directory
             </h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground md:text-base">
-              Browse every AFL club and open its full draft trade history—same data model as the
-              season explorer.
+              Browse every AFL club and open its full draft trade history, using the same data model
+              as the season explorer.
             </p>
             <p className="mt-2 text-xs text-muted-foreground">{sortSummaryLine(tableSort)}</p>
           </div>

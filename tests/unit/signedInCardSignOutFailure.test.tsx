@@ -44,7 +44,7 @@ describe('signing out from the signed-in card', () => {
       .mockReturnValueOnce(new Promise(() => {}));
     renderSignedIn(logout);
 
-    const button = screen.getByRole('button', { name: 'Sign Out' });
+    const button = screen.getByRole('button', { name: 'Sign out' });
     await userEvent.click(button);
 
     const alert = await screen.findByRole('alert');

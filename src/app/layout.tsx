@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { Caveat, Geist, Saira } from 'next/font/google';
 
+import webManifest from '../../public/manifest.json';
+
 import '@/index.css';
 
 import { PageErrorBoundary } from '@/components/ui/ErrorBoundary';
@@ -31,6 +33,7 @@ const caveat = Caveat({
 
 export const viewport: Viewport = {
   interactiveWidget: 'resizes-content',
+  themeColor: webManifest.theme_color,
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
@@ -41,10 +44,12 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_ORIGIN),
   title: 'Statly',
   description: 'AFL trades, valued by what the players and picks went on to do.',
-  // The brand board's Sherrin tile. The PNG is the fallback for browsers without SVG favicons.
+  manifest: '/manifest.json',
+  // The brand board's Sherrin tile. The PNG and ICO are fallbacks for browsers without SVG favicons.
   icons: {
     icon: [
       { url: '/favicon.svg', type: 'image/svg+xml' },
+      { url: '/favicon.ico', sizes: 'any' },
       { url: '/brand/statly-sherrin-icon-180.png', type: 'image/png', sizes: '180x180' },
     ],
     apple: '/brand/statly-sherrin-icon-180.png',
@@ -54,7 +59,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { readonly children: ReactNode }) {
   return (
     <html
-      lang="en"
+      lang="en-AU"
       data-theme="light"
       className={`${geist.variable} ${saira.variable} ${caveat.variable}`}
     >
