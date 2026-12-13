@@ -171,15 +171,14 @@ export async function getCategoryRankings({
     const team = row.player?.club || row.team || 'Unknown';
     const playerKey = row.player?.id ?? row.playerId ?? `${playerName}_${team}`;
 
-    const rawPosition =
-      row.player?.position ??
-      (typeof statValues.position === 'string' ? statValues.position : undefined);
+    const canonicalPosition = row.player?.position?.trim();
+    const rawPosition = typeof statValues.position === 'string' ? statValues.position : undefined;
 
     const aggregate = playerAggregates.get(playerKey) ?? {
       playerId: playerKey,
       playerName,
       team,
-      position: getPlayerPosition(rawPosition),
+      position: canonicalPosition || getPlayerPosition(rawPosition),
       games: 0,
       totals: perCategory(() => 0),
       gamesReported: perCategory(() => 0),
