@@ -51,7 +51,6 @@ describe('Wave 6 HIG regressions', () => {
     it('uses clean tick steps and a distinct diamond marker for your team', async () => {
       const user = userEvent.setup();
       const data: StandingsData = {
-        scoringMode: 'HEAD_TO_HEAD_MOST_CATEGORIES',
         regularSeasonRounds: 23,
         completedRounds: [1, 2, 3],
         liveRound: null,
