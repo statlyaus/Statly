@@ -8,7 +8,13 @@
  * @returns true if the error indicates a connectivity problem
  */
 export function isConnectivityError(error: Error): boolean {
-  return error.message.includes('Failed to fetch');
+  const message = error.message;
+  return (
+    message.includes('Failed to fetch') ||
+    message.includes('Load failed') ||
+    message.includes('NetworkError') ||
+    message.includes('fetch failed')
+  );
 }
 
 /**
@@ -16,5 +22,5 @@ export function isConnectivityError(error: Error): boolean {
  * @returns A user-friendly error message for connectivity problems
  */
 export function getConnectivityErrorMessage(): string {
-  return 'Unable to connect to server. Please ensure the development server is running.';
+  return 'Unable to connect to the server. Please check your connection and try again.';
 }

@@ -3,8 +3,8 @@
 /**
  * Normalize any AFL position code into one of DEF, MID, RUC, FWD
  */
-export function getPlayerPosition(key: string): 'DEF' | 'MID' | 'RUC' | 'FWD' | 'UNK' {
-  switch (key.toUpperCase()) {
+export function getPlayerPosition(key?: string | null): 'DEF' | 'MID' | 'RUC' | 'FWD' | 'UNK' {
+  switch ((key ?? '').trim().toUpperCase()) {
     case 'D':
     case 'DEF':
     case 'DEFENDER':
