@@ -17,9 +17,10 @@ model User {
   timeZone          String             @default("UTC")
   leagues           LeagueMember[]
   sessions          Session[]
-  ownedLeagues      League[]           @relation("LeagueOwner")
-  basketballLeagues BasketballLeague[]
-  createdAt         DateTime           @default(now())
+  ownedLeagues           League[]               @relation("LeagueOwner")
+  basketballLeagues      BasketballLeague[]
+  notificationDeliveries NotificationDelivery[]
+  createdAt              DateTime               @default(now())
 
   @@index([createdAt])
 }
@@ -1555,6 +1556,46 @@ model LeagueNotification {
   @@index([postId])
   @@index([replyId])
   @@index([messageId])
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+}
+
+enum NotificationDeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+/// Durable idempotent notification outbox powering transactional email delivery (Resend) and
+/// cross-league fan-out. Unique per `(userId, eventKey, channel)`.
+model NotificationDelivery {
+  id                String                     @id @default(cuid())
+  userId            String
+  leagueId          String?
+  eventKey          String
+  eventType         String
+  channel           NotificationChannel
+  status            NotificationDeliveryStatus @default(PENDING)
+  recipientEmail    String?
+  subject           String
+  textBody          String
+  htmlBody          String?
+  providerMessageId String?
+  attempts          Int                        @default(0)
+  lastError         String?
+  sentAt            DateTime?
+  createdAt         DateTime                   @default(now())
+  updatedAt         DateTime                   @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventKey, channel])
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
 }
 
 enum TradeReviewMode {

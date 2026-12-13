@@ -276,7 +276,10 @@ export async function markPostNotificationsRead(
   postId: string
 ): Promise<void> {
   await prisma.leagueNotification.updateMany({
-    where: { ...unreadWhere(access), postId },
+    where: {
+      ...unreadWhere(access),
+      OR: [{ postId }, { reply: { postId } }],
+    },
     data: { readAt: new Date() },
   });
 }

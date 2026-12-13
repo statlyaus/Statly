@@ -22,6 +22,7 @@ const AUTHORIZATION_PATTERNS: readonly RegExp[] = [
   /validateAuthToken/,
   /verifyIdToken/,
   /verifySessionCookie/,
+  /verifyUnsubscribeToken/,
   /adminAuth/,
   // League, season, and draft scope.
   /verifyLeagueMembership/,
