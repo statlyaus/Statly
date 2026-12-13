@@ -22,8 +22,14 @@ export interface TradesListQuery {
   readonly trade: string | null;
 }
 
-/** A query without a preview: what filtering and every link from outside the list need. */
-type TradesListFilter = Omit<TradesListQuery, 'trade'> & { readonly trade?: string | null };
+/**
+ * A query without a preview: what filtering and every link from outside the list need. `search` is
+ * the words in the list's search box (`q` in the address), so a row opened from a search keeps it.
+ */
+type TradesListFilter = Omit<TradesListQuery, 'trade'> & {
+  readonly trade?: string | null;
+  readonly search?: string;
+};
 
 interface TradesListClub {
   readonly clubId: string;
@@ -133,6 +139,8 @@ export function tradesListHref(query: TradesListFilter): string {
   if (query.club !== null) params.set('club', query.club);
   if (query.sort === 'biggest') params.set('sort', 'biggest');
   if (query.trade) params.set('trade', query.trade);
+  const search = query.search?.trim();
+  if (search) params.set('q', search);
   return `/afl/trades?${params.toString()}`;
 }
 

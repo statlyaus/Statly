@@ -49,6 +49,8 @@ vi.mock('next/navigation', () => ({
   redirect: redirectMock,
   permanentRedirect: permanentRedirectMock,
   useRouter: () => ({ push: vi.fn() }),
+  // The page's address, as the router reads it on the server and in the browser.
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 import PublicTradeStoryPage, {
@@ -132,6 +134,21 @@ describe('public trade pages', () => {
     const other = list.stories.at(-1)!;
     render(await listPage({ year: 'all', trade: other.tradeId }));
     expect(loadStoryMock).toHaveBeenLastCalledWith(other.tradeId);
+  });
+
+  it('opens a searched list from its address, and its rows keep the search', async () => {
+    listStoriesMock.mockResolvedValue(available(list));
+    const player = first.results![0]!.received[0]!;
+    window.history.replaceState(null, '', `/afl/trades?year=all&q=${encodeURIComponent(player)}`);
+    render(await listPage({ year: 'all', q: player }));
+    window.history.replaceState(null, '', '/');
+    expect(screen.getByRole('searchbox', { name: /Search trades/u })).toHaveValue(player);
+    const rows = tradeLinksOnPage().map(
+      (row) => new URLSearchParams(row.getAttribute('href')!.split('?')[1])
+    );
+    expect(rows.map((params) => params.get('trade'))).toContain(first.tradeId);
+    expect(rows.length).toBeLessThan(list.stories.length);
+    for (const params of rows) expect(params.get('q')).toBe(player);
   });
 
   it('shows the latest year by default and marks the current filter choices', async () => {
