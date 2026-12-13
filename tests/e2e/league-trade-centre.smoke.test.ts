@@ -22,14 +22,21 @@ test('trade centre remains usable and responsive across supported viewports', as
   const runtimeErrors = collectRuntimeErrors(page);
   await authenticateAsDevelopmentUser(page);
   await page.goto(`/leagues/${leagueId}?tab=trades`);
-  await page.getByRole('button', { name: 'Propose trade' }).click();
+  await expect(page.getByRole('heading', { name: 'Trades', level: 2 })).toBeVisible();
+  // Retry clicking Propose trade if the first click landed before React hydrated the trade panel.
+  await expect(async () => {
+    const proposeButton = page.getByRole('button', { name: 'Propose trade' });
+    if (await proposeButton.isVisible()) {
+      await proposeButton.click();
+    }
+    await expect(page.getByLabel('Trade with')).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
 
   const sendRoster = rosterSection(page, 'Robbo Rockers sends');
   const receiveRoster = rosterSection(page, 'AFL Legends sends');
   const selectionTray = page.locator('[data-trade-selection-tray]');
   const composerContent = page.locator('[data-trade-composer-content]');
 
-  await expect(page.getByRole('heading', { name: 'Trades', level: 2 })).toBeVisible();
   await expect(page.getByLabel('Trade with')).toHaveValue('e2e-member-bot');
 
   for (const viewport of viewports) {

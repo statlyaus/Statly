@@ -49,12 +49,14 @@ test('sets up a basketball league, builds the roster and keeps it after a reload
 
   await test.step('paste two names and resolve the ambiguous one', async () => {
     await page.getByText('Paste a roster instead').click();
-    await page.getByLabel('Paste players, one per line').fill('PG Caleb Young LAL\nJ. Price');
     // The roster page has a second paste box, under Players on other teams.
-    await page
-      .getByRole('region', { name: 'Add players' })
-      .getByRole('button', { name: 'Find players' })
-      .click();
+    const addPlayers = page.getByRole('region', { name: 'Add players' });
+    const addPlayersFindButton = addPlayers.getByRole('button', { name: 'Find players' });
+    await expect(async () => {
+      await page.getByLabel('Paste players, one per line').fill('PG Caleb Young LAL\nJ. Price');
+      await expect(addPlayersFindButton).toBeEnabled({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
+    await addPlayersFindButton.click();
 
     const ambiguous = page.getByRole('group', { name: /Line 2: J\. Price/ });
     await expect(ambiguous).toContainText('Pick one');
@@ -127,12 +129,16 @@ test('marks the players on other teams as taken, leaving my team alone', async (
     await expect(page.getByRole('region', { name: 'Set up in three steps' })).toContainText(
       '0 players on other teams (at least 80 needed)'
     );
-    await otherTeams
-      .getByLabel("Paste your league's rosters")
-      .fill(
+    const pasteBox = otherTeams.getByLabel("Paste your league's rosters");
+    const findPlayersButton = otherTeams.getByRole('button', { name: 'Find players' });
+    // Retry fill if the first fill landed on the SSR textarea before React hydrated PasteImport.
+    await expect(async () => {
+      await pasteBox.fill(
         'Rim Runners\nPos\tPlayer\tOpp\tStatus\nLuca Moretti\nDarius Holt LAL - F\nMarcus Hale'
       );
-    await otherTeams.getByRole('button', { name: 'Find players' }).click();
+      await expect(findPlayersButton).toBeEnabled({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
+    await findPlayersButton.click();
 
     await expect(otherTeams.getByRole('list', { name: 'What was found' })).toContainText(
       '3 matched'

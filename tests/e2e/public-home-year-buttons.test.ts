@@ -24,19 +24,22 @@ for (const width of [320, 390]) {
       const years = strip.getByRole('button', { name: /^\d{4}$/ });
       await expect(years.first()).toBeVisible();
 
-      const total = await years.last().evaluate((last, labels) => {
-        const row = last.parentElement!;
-        const have = new Set([...row.children].map((child) => child.textContent?.trim()));
-        for (const label of labels) {
-          if (have.has(label)) continue;
-          const copy = last.cloneNode(true) as HTMLElement;
-          copy.textContent = label;
-          row.appendChild(copy);
-          have.add(label);
-        }
-        return have.size;
-      }, REAL_YEARS);
-      await expect(years).toHaveCount(total);
+      // Clone after hydration; if hydration strips pre-hydration clones, toPass re-applies them.
+      await expect(async () => {
+        const total = await years.last().evaluate((last, labels) => {
+          const row = last.parentElement!;
+          const have = new Set([...row.children].map((child) => child.textContent?.trim()));
+          for (const label of labels) {
+            if (have.has(label)) continue;
+            const copy = last.cloneNode(true) as HTMLElement;
+            copy.textContent = label;
+            row.appendChild(copy);
+            have.add(label);
+          }
+          return have.size;
+        }, REAL_YEARS);
+        await expect(years).toHaveCount(total, { timeout: 2_000 });
+      }).toPass({ timeout: 15_000 });
 
       const sizes = await years.evaluateAll((buttons) =>
         buttons.map((button) => {

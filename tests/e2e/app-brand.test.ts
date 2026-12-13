@@ -161,8 +161,14 @@ test('the trade composer follows the brand', async ({ page }) => {
   await authenticateAsDevelopmentUser(page);
   await page.goto(`/leagues/${E2E_LEAGUE_ID}?tab=trades`);
   await heading(2, 'Trades')(page);
-  await page.getByRole('button', { name: 'Propose trade' }).click();
-  await expect(page.getByLabel('Trade with')).toBeVisible({ timeout: 30_000 });
+  // Retry clicking Propose trade if the first click landed before React hydrated the trade panel.
+  await expect(async () => {
+    const proposeButton = page.getByRole('button', { name: 'Propose trade' });
+    if (await proposeButton.isVisible()) {
+      await proposeButton.click();
+    }
+    await expect(page.getByLabel('Trade with')).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
   const { findings } = await auditPage(page);
   expect.soft(findings, 'trade composer').toEqual(EMPTY);
 });
