@@ -122,7 +122,7 @@ export interface DraftContextValue extends DraftState {
   startDraft: () => Promise<void>;
   /**
    * A commissioner makes the pick whose clock ran out with no expiry job to make it. Throws the
-   * server's reason when it refuses (not overdue, already made, auto-pick off).
+   * server's reason when it refuses (not overdue, or already made).
    */
   forceAutoPick: () => Promise<void>;
   updateQueue: (queue: string[]) => Promise<void>;

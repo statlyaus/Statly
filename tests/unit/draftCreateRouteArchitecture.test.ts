@@ -10,7 +10,6 @@ describe('draft create route architecture', () => {
     expect(source).toContain("typeof body.leagueSize !== 'number'");
     expect(source).toContain('!Number.isInteger(body.leagueSize)');
     expect(source).toContain('normalizeDraftPositionLimits(body.positionLimits)');
-    expect(source).toContain('normalizeDraftAutoPickRules(body.autoPickRules)');
     expect(source).toContain('calculateDraftCapacity');
     expect(source).toContain('activePlayerCount');
     expect(source).toContain('orderMembersForDraft(league.members, body.participants, pickOrder)');
@@ -18,6 +17,7 @@ describe('draft create route architecture', () => {
     expect(source).toContain('splitDraftingMembers(orderedMembers, league.settings)');
     expect(source).toContain('writeDraftOrder(tx, {');
     expect(source).toContain('positionLimitsJson: positionLimits');
-    expect(source).toContain('autoPickRulesJson: autoPickRules');
+    // The draft always auto-picks on expiry, so a create request has no auto-pick switch.
+    expect(source).not.toContain('autoPickRules');
   });
 });

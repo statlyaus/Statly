@@ -54,7 +54,6 @@ async function seedLeaguePublishedWithoutFixture() {
       benchSize: 0,
       maxTeams: 2,
       pickSeconds: 120,
-      allowAutoPick: true,
       draftType: 'SNAKE',
       pickOrder: 'MANUAL',
       waiverRule: 'ROLLING',

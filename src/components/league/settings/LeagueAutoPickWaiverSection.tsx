@@ -4,10 +4,10 @@ import { useId } from 'react';
 import { WholeNumberField } from '@/components/ui/WholeNumberField';
 import type { LeagueSettingsForm } from './useLeagueSettings';
 
-/** Auto-pick switch, and the FAAB budget (waivers are otherwise rolling priority). */
+/** How auto-pick works (always on), and the FAAB budget (waivers are otherwise rolling priority). */
 export function LeagueAutoPickWaiverSection({ form }: { form: LeagueSettingsForm }) {
   const titleId = useId();
-  const { settings, setSettings, updateAutoPickRules, reportFieldError } = form;
+  const { settings, setSettings, reportFieldError } = form;
 
   return (
     <section className="rounded-lg border border-border bg-card p-5" aria-labelledby={titleId}>
@@ -15,18 +15,9 @@ export function LeagueAutoPickWaiverSection({ form }: { form: LeagueSettingsForm
         Auto-pick and waivers
       </h3>
       <div className="mt-4 grid gap-4 md:grid-cols-3">
-        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium text-foreground">
-          <input
-            type="checkbox"
-            checked={settings.draft.autoPickRules.enabled}
-            onChange={(event) => updateAutoPickRules({ enabled: event.target.checked })}
-            className="size-4 rounded border-border text-brand-bar focus:ring-brand-bar"
-          />
-          Enable auto-pick
-        </label>
-        <p className="text-sm text-muted-foreground">
-          Auto-pick takes the manager&apos;s queue first, then the best-rated player, and skips
-          positions their team has already filled.
+        <p className="text-sm text-muted-foreground md:col-span-2">
+          When a pick clock runs out, the draft always picks for that manager. It takes their queue
+          first, then the best-rated player, and skips positions their team has already filled.
         </p>
         <WholeNumberField
           id="league-faab-budget"

@@ -62,11 +62,11 @@ path.
 - Connection budgets include every process class, not only the web tier.
 - The PostgreSQL baseline preserves IDs, relationships, enums, timestamps, and current string-JSON
   semantics. JSON columns move to `jsonb` in cohorts (#955), keeping their `...Json` names. The
-  `LeagueSettings` columns (`positionLimitsJson`, `autoPickRulesJson`, `lineupSlotsJson`,
+  `LeagueSettings` columns (`positionLimitsJson`, `lineupSlotsJson`,
   `categoryDirectionsJson`, `competitionRulesJson`) are `jsonb`: write plain objects, never
   `JSON.stringify` output, which would store a JSON string. Their normalizers (`normalizeLineupSlots`,
-  `normalizeCategoryDirections`, `normalizeCompetitionRules`, `normalizeDraftPositionLimits`,
-  `normalizeDraftAutoPickRules`) remain the shape authority. Each cohort's migration fails on any
+  `normalizeCategoryDirections`, `normalizeCompetitionRules`, `normalizeDraftPositionLimits`)
+  remain the shape authority. Each cohort's migration fails on any
   unparseable stored value, listing the row ids, and carries its manual rollback SQL in a comment.
   Cohort 2 converted `League.categoriesJson`, `LeagueMember.notificationSettingsJson` and
   `LeagueMatchupScore.categoriesJson` the same way. Category readers pass the stored value to

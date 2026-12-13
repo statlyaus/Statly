@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { League, LeagueFixtureGenerationMode } from '@/types/leagues';
-import type { DraftAutoPickRules, PositionLimitKey } from '@/lib/draftSettings';
+import type { PositionLimitKey } from '@/lib/draftSettings';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { useFieldErrors } from '@/components/ui/WholeNumberField';
 import {
@@ -150,16 +150,6 @@ export function useLeagueSettings({
     }));
   };
 
-  const updateAutoPickRules = (updates: Partial<DraftAutoPickRules>) => {
-    setSettings((current) => ({
-      ...current,
-      draft: {
-        ...current.draft,
-        autoPickRules: { ...current.draft.autoPickRules, ...updates },
-      },
-    }));
-  };
-
   const handleSaveSettings = async () => {
     if (!isAdmin) return;
     if (!settingsLoaded) return;
@@ -236,7 +226,6 @@ export function useLeagueSettings({
     updateLeagueSettings,
     updateDraftSettings,
     updatePositionLimit,
-    updateAutoPickRules,
     updateFixtureGenerationMode,
     handleSaveSettings,
     formDisabled,

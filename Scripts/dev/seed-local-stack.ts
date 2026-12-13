@@ -24,7 +24,6 @@ async function main() {
     resolveLocalDevelopmentAuthPhrase,
   } = await import('../../src/lib/devAuth');
   const {
-    DEFAULT_DRAFT_AUTO_PICK_RULES,
     LOCAL_TEST_DRAFT_POSITION_LIMITS,
     getBenchSizeFromPositionLimits,
     getRosterSizeFromPositionLimits,
@@ -99,7 +98,6 @@ async function main() {
   const localDevelopmentUserIds = [DEVELOPMENT_AUTH_USER_ID, ...LEGACY_LOCAL_DEVELOPMENT_USER_IDS];
   const categoriesJson = [...REAL_DATA_NINE_CATEGORY_PRESET];
   const positionLimitsJson = LOCAL_TEST_DRAFT_POSITION_LIMITS;
-  const autoPickRulesJson = DEFAULT_DRAFT_AUTO_PICK_RULES;
   const rosterSize = getRosterSizeFromPositionLimits(LOCAL_TEST_DRAFT_POSITION_LIMITS);
   const benchSize = getBenchSizeFromPositionLimits(LOCAL_TEST_DRAFT_POSITION_LIMITS);
   const repairedPickExpiryJobs: Array<{
@@ -126,7 +124,6 @@ async function main() {
             rosterSize: true,
             benchSize: true,
             positionLimitsJson: true,
-            autoPickRulesJson: true,
           },
         },
         drafts: {
@@ -156,8 +153,7 @@ async function main() {
       if (
         league.settings.rosterSize !== rosterSize ||
         league.settings.benchSize !== benchSize ||
-        !isDeepStrictEqual(league.settings.positionLimitsJson, positionLimitsJson) ||
-        !isDeepStrictEqual(league.settings.autoPickRulesJson, autoPickRulesJson)
+        !isDeepStrictEqual(league.settings.positionLimitsJson, positionLimitsJson)
       ) {
         await tx.leagueSettings.update({
           where: { id: league.settings.id },
@@ -165,7 +161,6 @@ async function main() {
             rosterSize,
             benchSize,
             positionLimitsJson,
-            autoPickRulesJson,
           },
         });
         settingsCount += 1;

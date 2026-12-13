@@ -1,5 +1,5 @@
 import type { DraftDirection, DraftStatus } from '@prisma/client';
-import type { DraftAutoPickRules, DraftPositionLimits } from '@/lib/draftSettings';
+import type { DraftPositionLimits } from '@/lib/draftSettings';
 import type { CategoryDirection } from '@/server/leagues/scoringTypes';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 
@@ -17,12 +17,10 @@ export interface DraftSettingsSnapshot {
   rosterSize: number;
   benchSize: number;
   pickSeconds: number;
-  allowAutoPick: boolean;
   selectedCategories: string[];
   /** The league's HIGH_WINS or LOW_WINS direction for each selected category. */
   categoryDirections?: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
   positionLimits?: DraftPositionLimits;
-  autoPickRules?: DraftAutoPickRules;
   draftType: DraftTypeValue;
 }
 
@@ -98,8 +96,8 @@ export type LiveDraftClockToken = Extract<DraftClockToken, { status: 'LIVE' }>;
 
 export interface DraftClockScheduleReceipt {
   token: LiveDraftClockToken;
-  /** The accepted BullMQ expiry job, or null when the league has auto-pick off and needs none. */
-  jobId: string | null;
+  /** The accepted BullMQ expiry job. */
+  jobId: string;
   acceptedAt: Date;
   repaired: boolean;
 }

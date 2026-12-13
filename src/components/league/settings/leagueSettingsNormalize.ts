@@ -8,11 +8,9 @@ import type {
 } from '@/types/leagues';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 import {
-  DEFAULT_DRAFT_AUTO_PICK_RULES,
   DEFAULT_DRAFT_POSITION_LIMITS,
   maxPositionLimit,
   POSITION_LIMIT_KEYS,
-  type DraftAutoPickRules,
   type DraftPickOrderMode,
   type DraftPositionLimits,
   type PositionLimitKey,
@@ -65,7 +63,6 @@ export interface LeagueSettingsResponse {
     timePerPick: number;
     pickOrder: DraftPickOrderMode;
     timeZone: string;
-    autoPickRules: DraftAutoPickRules;
   };
   waiver: {
     waiverRule: LeagueSettingsWaiverRule;
@@ -145,11 +142,6 @@ function normalizePositionLimits(value: unknown): DraftPositionLimits {
   }, {} as DraftPositionLimits);
 }
 
-function normalizeAutoPickRules(value: unknown): DraftAutoPickRules {
-  const source = isRecord(value) ? value : {};
-  return { enabled: source.enabled !== false };
-}
-
 export function createFallbackLeagueSettings(league: League): LeagueSettingsResponse {
   const draftDate =
     league.draftDate ?? new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
@@ -191,7 +183,6 @@ export function createFallbackLeagueSettings(league: League): LeagueSettingsResp
       timePerPick: 120,
       pickOrder: league.pickOrder ?? 'random',
       timeZone: 'Australia/Melbourne',
-      autoPickRules: { ...DEFAULT_DRAFT_AUTO_PICK_RULES },
     },
     waiver: {
       waiverRule: 'rolling',
@@ -280,7 +271,6 @@ export function normalizeLeagueSettingsPayload(
       timePerPick: asNumber(draftSource.timePerPick, fallback.draft.timePerPick),
       pickOrder: asPickOrder(draftSource.pickOrder, fallback.draft.pickOrder),
       timeZone: asString(draftSource.timeZone, fallback.draft.timeZone),
-      autoPickRules: normalizeAutoPickRules(draftSource.autoPickRules),
     },
     waiver: {
       waiverRule: 'rolling',

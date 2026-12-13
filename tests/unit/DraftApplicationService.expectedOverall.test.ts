@@ -6,6 +6,7 @@ const { draftRepository } = vi.hoisted(() => ({
     transaction: vi.fn(),
     getDraftAggregate: vi.fn(),
     findPlayer: vi.fn(),
+    listPlayerPositions: vi.fn(),
     createPick: vi.fn(),
     removePlayerFromAllDraftQueues: vi.fn(),
     transitionDraftClock: vi.fn(),
@@ -48,10 +49,8 @@ function snakeDraft(overrides: Record<string, unknown> = {}) {
       rosterSize: 2,
       benchSize: 0,
       pickSeconds: 120,
-      allowAutoPick: true,
       selectedCategories: ['goals'],
       positionLimits: {},
-      autoPickRules: {},
       draftType: 'SNAKE',
     },
     managerUserIds: ['user-1'],
@@ -113,6 +112,7 @@ describe('DraftApplicationService.makePick expectedOverall', () => {
       club: 'Sydney',
       active: true,
     });
+    draftRepository.listPlayerPositions.mockResolvedValue([]);
     draftRepository.createPick.mockResolvedValue(filledPick(3, 'p-late', false));
     draftRepository.transitionDraftClock.mockResolvedValue({ count: 1, events: [{ id: 'e-1' }] });
     draftRepository.toEventPick.mockImplementation((pick, overall) => ({ id: pick.id, overall }));

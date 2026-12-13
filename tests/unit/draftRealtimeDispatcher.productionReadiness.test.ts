@@ -58,13 +58,11 @@ function buildLiveDraftState(): CanonicalLiveDraftState {
         displayName: 'Member One',
         draftOrder: 1,
         isOnline: true,
-        autoPickEnabled: false,
         lastActivity: startedAt,
       },
     ],
     timerSettings: {
       durationSeconds: 90,
-      autopickAfterExpiry: true,
       pausedAt: startedAt,
       pausedTimeRemaining: 45,
     },

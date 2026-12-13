@@ -107,8 +107,6 @@ export const DraftRoomSnapshotPayloadSchema = z
        * list it had.
        */
       managerUserIds: z.array(z.string()).optional(),
-      /** The league lets a manager auto-pick an overdue pick. Optional for the same reason. */
-      autoPickAllowed: z.boolean().optional(),
       picks: z.array(DraftRoomSnapshotPickSchema),
     }),
   })
@@ -177,13 +175,11 @@ export const DraftRealtimeStatePayloadSchema = z.object({
       displayName: z.string(),
       draftOrder: z.number(),
       isOnline: z.boolean(),
-      autoPickEnabled: z.boolean(),
       lastActivity: IsoTimestampSchema,
     })
   ),
   timerSettings: z.object({
     durationSeconds: z.number(),
-    autopickAfterExpiry: z.boolean(),
     pausedAt: IsoTimestampSchema.optional(),
     pausedTimeRemaining: z.number().optional(),
   }),
@@ -232,12 +228,10 @@ export interface LiveDraftState {
     draftOrder: number;
     isOnline: boolean;
     queue: string[];
-    autoPickEnabled: boolean;
     lastActivity: Date;
   }>;
   timerSettings: {
     durationSeconds: number;
-    autopickAfterExpiry: boolean;
     pausedAt?: Date;
     pausedTimeRemaining?: number;
   };
@@ -287,7 +281,6 @@ export function toDraftRealtimeStatePayload(
       displayName: participant.displayName,
       draftOrder: participant.draftOrder,
       isOnline: participant.isOnline,
-      autoPickEnabled: participant.autoPickEnabled,
       lastActivity: participant.lastActivity.toISOString(),
     })),
     timerSettings: {

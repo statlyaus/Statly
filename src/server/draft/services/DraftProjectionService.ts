@@ -228,7 +228,6 @@ export class DraftProjectionService {
           draftOrder: order.slot,
         })),
         managerUserIds: leagueManagerUserIds(draft.league),
-        autoPickAllowed: draft.league.settings.allowAutoPick,
         picks: draft.picks.map((pick) => ({
           id: pick.id,
           overall: pick.overall,
@@ -387,12 +386,10 @@ export class DraftProjectionService {
         displayName: participant.displayName,
         draftOrder: participant.slot,
         isOnline: false,
-        autoPickEnabled: draft.league.settings.allowAutoPick,
         lastActivity: timerAnchor,
       })),
       timerSettings: {
         durationSeconds: pickTimeLimit,
-        autopickAfterExpiry: draft.league.settings.allowAutoPick,
         ...(pausedTimeRemaining !== undefined ? { pausedTimeRemaining } : {}),
       },
       draftSettings: {

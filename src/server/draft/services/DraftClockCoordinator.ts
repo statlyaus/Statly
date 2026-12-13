@@ -72,8 +72,8 @@ function scheduleMatchesToken(
 /**
  * Sole hot-path boundary for making the current durable LIVE clock schedulable. Repairs are
  * committed through Prisma first, and BullMQ accepts an immutable revision-addressed job before a
- * receipt is returned. A league with auto-pick off gets a receipt without a job. Reconciliation
- * callers can safely retry after any process crash.
+ * receipt is returned. Every live clock gets an expiry job: the draft always auto-picks when a
+ * clock runs out. Reconciliation callers can safely retry after any process crash.
  */
 export class DraftClockCoordinator {
   async ensureReady(
@@ -96,15 +96,6 @@ export class DraftClockCoordinator {
       }
 
       const token = toLiveClockToken(schedule);
-      if (!schedule.allowAutoPick) {
-        // With auto-pick off an expired clock waits for the manager or the commissioner, so no
-        // expiry job is needed. The converged revision is still ready to read and publish.
-        return {
-          receipt: { token, jobId: null, acceptedAt: new Date(), repaired },
-          repaired,
-          schedulingDeferred: false,
-        };
-      }
       if (tolerateSchedulingFailure && Date.now() < schedulingCooldownUntil) {
         incCounter(METRICS.draftClockSchedulingDeferred, 1, { reason: 'cooldown' });
         return { receipt: null, repaired, schedulingDeferred: true };

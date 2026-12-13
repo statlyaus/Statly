@@ -33,8 +33,7 @@ export class DraftExpiryReconciler {
   private async reconcileDraftSchedule(draftId: string): Promise<ReconciliationOutcome> {
     const { receipt, repaired } = await draftClockCoordinator.ensureReady(draftId);
     if (repaired) return 'repaired';
-    // A receipt without a job is an auto-pick-off draft: nothing was scheduled.
-    return receipt?.jobId ? 'scheduled' : 'skipped';
+    return receipt ? 'scheduled' : 'skipped';
   }
 
   async reconcileDraft(draftId: string): Promise<DraftExpiryReconciliationResult> {

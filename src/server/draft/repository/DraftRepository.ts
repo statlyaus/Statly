@@ -1,7 +1,7 @@
 import { DraftStatus, Prisma as PrismaNS } from '@prisma/client';
 
 import { prisma } from '@/lib/prisma';
-import { normalizeDraftAutoPickRules, normalizeDraftPositionLimits } from '@/lib/draftSettings';
+import { normalizeDraftPositionLimits } from '@/lib/draftSettings';
 
 import type {
   DraftAggregate,
@@ -69,8 +69,6 @@ export type LiveDraftPickExpirySchedule = {
   lastPickOverall: number | null;
   lastPickMadeAt: Date | null;
   pickSeconds: number;
-  /** The league's auto-pick switch: with it off, an expired clock waits and gets no expiry job. */
-  allowAutoPick: boolean;
 };
 
 export type ScheduledDraftStartCandidate = {
@@ -144,9 +142,7 @@ function toSettingsSnapshot(settings: {
   rosterSize: number;
   benchSize: number;
   pickSeconds: number;
-  allowAutoPick: boolean;
   positionLimitsJson: PrismaNS.JsonValue;
-  autoPickRulesJson: PrismaNS.JsonValue;
   draftType: 'SNAKE' | 'LINEAR';
 }): DraftSettingsSnapshot {
   const selectedCategories = parseSelectedCategories(settings.selectedCategories);
@@ -154,14 +150,12 @@ function toSettingsSnapshot(settings: {
     rosterSize: settings.rosterSize,
     benchSize: settings.benchSize,
     pickSeconds: settings.pickSeconds,
-    allowAutoPick: settings.allowAutoPick,
     selectedCategories,
     categoryDirections: normalizeCategoryDirections(
       selectedCategories,
       settings.categoryDirectionsJson
     ),
     positionLimits: normalizeDraftPositionLimits(settings.positionLimitsJson),
-    autoPickRules: normalizeDraftAutoPickRules(settings.autoPickRulesJson),
     draftType: settings.draftType as DraftSettingsSnapshot['draftType'],
   };
 }
@@ -281,7 +275,6 @@ export class DraftRepository {
             settings: {
               select: {
                 pickSeconds: true,
-                allowAutoPick: true,
               },
             },
           },
@@ -304,7 +297,6 @@ export class DraftRepository {
         lastPickOverall: draft.picks[0]?.overall ?? null,
         lastPickMadeAt: draft.picks[0]?.madeAt ?? null,
         pickSeconds: draft.league.settings!.pickSeconds,
-        allowAutoPick: draft.league.settings!.allowAutoPick,
       }));
   }
 
@@ -372,7 +364,6 @@ export class DraftRepository {
             settings: {
               select: {
                 pickSeconds: true,
-                allowAutoPick: true,
               },
             },
           },
@@ -397,7 +388,6 @@ export class DraftRepository {
       lastPickOverall: draft.picks[0]?.overall ?? null,
       lastPickMadeAt: draft.picks[0]?.madeAt ?? null,
       pickSeconds: draft.league.settings.pickSeconds,
-      allowAutoPick: draft.league.settings.allowAutoPick,
     };
   }
 

@@ -50,12 +50,9 @@ const RELEASE_RECONCILIATION_LOCK_SCRIPT = `
   return 0
 `;
 
-// Every `conflict:` from auto-pick means the job lost a race. The two bad requests are a backstop
-// for a draft that stopped being live, or turned auto-pick off, after the worker read it.
-const LOST_PICK_EXPIRY_RACE_BAD_REQUESTS = new Set([
-  'bad_request:Draft is not active',
-  'bad_request:Auto-pick is not allowed',
-]);
+// Every `conflict:` from auto-pick means the job lost a race. The bad request is a backstop for a
+// draft that stopped being live after the worker read it.
+const LOST_PICK_EXPIRY_RACE_BAD_REQUESTS = new Set(['bad_request:Draft is not active']);
 
 function isLostPickExpiryRace(message: string): boolean {
   return message.startsWith('conflict:') || LOST_PICK_EXPIRY_RACE_BAD_REQUESTS.has(message);
@@ -325,15 +322,6 @@ class EnhancedDraftWorker {
             logger.info('Skipping early pick expiry job', {
               draftId,
               pickDeadlineAt: schedule.pickDeadlineAt.toISOString(),
-            });
-            break;
-          }
-
-          if (!schedule.allowAutoPick) {
-            // The expired clock waits for the manager or the commissioner to pick.
-            logger.info('Skipping pick expiry because the league has auto-pick off', {
-              draftId,
-              schedulingVersion,
             });
             break;
           }

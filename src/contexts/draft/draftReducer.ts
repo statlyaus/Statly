@@ -202,6 +202,9 @@ export function describePickFailure(err: unknown): {
         recovery: 'choose-another',
       };
     }
+    if (reason.includes('no open roster spot')) {
+      return { message: `${serverMessage}. Choose another player.`, recovery: 'choose-another' };
+    }
     return { message: serverMessage, recovery: 'choose-another' };
   }
   return { message: serverMessage, recovery: 'retry' };

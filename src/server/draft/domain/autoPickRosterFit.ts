@@ -58,3 +58,20 @@ export function createAutoPickRosterFit(
     return fits;
   };
 }
+
+const POSITION_NAMES: Record<(typeof POSITION_SPOTS)[number], string> = {
+  DEF: 'defence',
+  MID: 'midfield',
+  RUC: 'ruck',
+  FWD: 'forward',
+};
+
+/** The refusal for a manual pick of a player the team has no open roster spot for. */
+export function noOpenRosterSpotMessage(position: string | null): string {
+  const names = POSITION_SPOTS.filter((spot) => positionSuitsSlot(position, spot)).map(
+    (spot) => POSITION_NAMES[spot]
+  );
+  return names.length > 0
+    ? `No open roster spot for a ${names.join(' or ')} player`
+    : 'No open roster spot for this player';
+}

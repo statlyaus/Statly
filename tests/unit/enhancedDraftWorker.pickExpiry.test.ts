@@ -84,7 +84,6 @@ function liveSchedule(overrides: Record<string, unknown> = {}) {
     lastPickOverall: 2,
     lastPickMadeAt: new Date(Date.now() - 120_000),
     pickSeconds: 119,
-    allowAutoPick: true,
     ...overrides,
   };
 }
@@ -105,7 +104,7 @@ describe('EnhancedDraftWorker pick expiry jobs', () => {
     draftRealtimePublisher.publishCommandResult.mockResolvedValue(undefined);
   });
 
-  it('auto-picks an expired clock for the job revision', async () => {
+  it('always auto-picks an expired clock for the job revision', async () => {
     await processJob(EXPIRY_JOB);
 
     expect(draftApplicationService.autoPick).toHaveBeenCalledWith({
@@ -116,26 +115,11 @@ describe('EnhancedDraftWorker pick expiry jobs', () => {
     expect(draftRealtimePublisher.publishCommandResult).toHaveBeenCalledOnce();
   });
 
-  it('completes without auto-picking when the league has auto-pick off', async () => {
-    draftRepository.getLiveDraftPickExpirySchedule.mockResolvedValue(
-      liveSchedule({ allowAutoPick: false })
-    );
-
-    await expect(processJob(EXPIRY_JOB)).resolves.toBeUndefined();
-
-    expect(draftApplicationService.autoPick).not.toHaveBeenCalled();
-    expect(logger.info).toHaveBeenCalledWith(
-      'Skipping pick expiry because the league has auto-pick off',
-      expect.objectContaining({ draftId: 'draft-1', schedulingVersion: 7 })
-    );
-  });
-
   it.each([
     'conflict:Draft scheduling changed',
     'conflict:Pick clock has not expired',
     'conflict:Pick slot already filled',
     'bad_request:Draft is not active',
-    'bad_request:Auto-pick is not allowed',
   ])('treats a lost race (%s) as a skip, not a failure', async (message) => {
     draftApplicationService.autoPick.mockRejectedValue(new Error(message));
 

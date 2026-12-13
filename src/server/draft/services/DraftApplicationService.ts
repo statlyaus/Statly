@@ -7,7 +7,7 @@ import { findLeagueFormatStartBlocker } from '@/server/leagues/leagueFormat';
 import { MIN_LEAGUE_TEAMS } from '@/server/leagues/leagueCapacity';
 import { lockLeagueRow } from '@/server/leagues/leagueRowLock';
 import { resolveDraftStartPickTotal } from './draftStartPickTotal';
-import { createAutoPickRosterFit } from '../domain/autoPickRosterFit';
+import { createAutoPickRosterFit, noOpenRosterSpotMessage } from '../domain/autoPickRosterFit';
 import { normalizeDraftPositionLimits } from '@/lib/draftSettings';
 import {
   buildAvailableDraftPlayer,
@@ -17,7 +17,6 @@ import {
 } from '../readModels/draftPlayerReadModel';
 import {
   assertActorTurn,
-  assertAutoPickIsAllowed,
   assertCurrentPickIsOpen,
   assertDraftIsLive,
   buildNextDraftState,
@@ -186,6 +185,21 @@ function assertCanManageDraftCommand(
   if (!draft.managerUserIds.includes(actorUserId)) {
     throw new Error(`forbidden:Commissioner access required to ${action}`);
   }
+}
+
+/**
+ * Whether the team can still fit a player of a given position, counting the players it has drafted.
+ * Manual picks and auto-pick share this check; the bench takes anyone.
+ */
+async function loadTeamRosterFit(tx: TxClient, draft: DraftAggregate, memberId: string) {
+  const draftedPositions = await draftRepository.listPlayerPositions(
+    tx,
+    draft.picks.filter((pick) => pick.memberId === memberId).map((pick) => pick.playerId)
+  );
+  return createAutoPickRosterFit(
+    normalizeDraftPositionLimits(draft.settings.positionLimits),
+    draftedPositions
+  );
 }
 
 async function rankAvailablePlayersByStatlyZ(
@@ -673,6 +687,11 @@ export class DraftApplicationService {
         throw new Error('bad_request:Roster is full');
       }
 
+      const fitsRoster = await loadTeamRosterFit(tx, draft, actingParticipant.memberId);
+      if (!fitsRoster(player.position)) {
+        throw new Error(`bad_request:${noOpenRosterSpotMessage(player.position)}`);
+      }
+
       return commitPickInTx(tx, draft, turn, {
         memberId: actingParticipant.memberId,
         playerId,
@@ -715,7 +734,6 @@ export class DraftApplicationService {
         throw new Error('conflict:Draft scheduling changed');
       }
       assertDraftIsLive(draft);
-      assertAutoPickIsAllowed(draft);
       assertCurrentPickIsOpen(draft);
       if (input.requireExpired) {
         const pickDeadlineMs = draft.pickDeadlineAt?.getTime();
@@ -735,17 +753,10 @@ export class DraftApplicationService {
       // best-rated player, skipping anyone whose position the team can no longer fit. If nobody
       // fits, the queue and then the best-rated player are taken anyway so the draft still ends.
       const memberId = turn.participant.memberId;
-      const [queuedPlayers, draftedPositions] = await Promise.all([
+      const [queuedPlayers, fitsRoster] = await Promise.all([
         draftRepository.listQueuedPlayers(tx, draftId, memberId, excludedPlayerIds),
-        draftRepository.listPlayerPositions(
-          tx,
-          draft.picks.filter((pick) => pick.memberId === memberId).map((pick) => pick.playerId)
-        ),
+        loadTeamRosterFit(tx, draft, memberId),
       ]);
-      const fitsRoster = createAutoPickRosterFit(
-        normalizeDraftPositionLimits(draft.settings.positionLimits),
-        draftedPositions
-      );
 
       let selectedPlayer: DraftPlayerSnapshot | null =
         queuedPlayers.find((player) => fitsRoster(player.position)) ?? null;

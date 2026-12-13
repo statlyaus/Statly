@@ -43,10 +43,8 @@ function aggregate(overrides: Record<string, unknown> = {}) {
       rosterSize: 1,
       benchSize: 0,
       pickSeconds: 120,
-      allowAutoPick: true,
       selectedCategories: ['goals'],
       positionLimits: {},
-      autoPickRules: {},
       draftType: 'SNAKE',
     },
     participants: [

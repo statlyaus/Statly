@@ -55,7 +55,6 @@ async function seedFixture(leagueFormat: 'BLOODSUCKER' | 'STANDARD') {
       benchSize: 0,
       maxTeams: 16,
       pickSeconds: 60,
-      allowAutoPick: true,
       positionLimitsJson: { DEF: 0, MID: 2, RUC: 0, FWD: 0, BENCH: 0 },
       draftType: DraftType.SNAKE,
       pickOrder: PickOrder.MANUAL,

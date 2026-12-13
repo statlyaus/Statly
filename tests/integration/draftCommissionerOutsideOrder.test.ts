@@ -44,7 +44,6 @@ async function seedFixture() {
       benchSize: 4,
       maxTeams: 8,
       pickSeconds: 120,
-      allowAutoPick: true,
       draftType: 'SNAKE',
       pickOrder: 'RANDOM',
       waiverRule: 'ROLLING',

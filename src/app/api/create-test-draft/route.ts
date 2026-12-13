@@ -60,7 +60,6 @@ export async function POST(request: NextRequest) {
           benchSize,
           maxTeams: teamCount,
           pickSeconds: 120,
-          allowAutoPick: true,
           positionLimitsJson: positionLimits,
           draftType: DraftType.SNAKE,
           startAt: draftStartTime,
