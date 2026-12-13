@@ -83,11 +83,8 @@ export function TradeOfferCard({
 
   return (
     <article className="bg-card text-foreground">
-      <header
-        className={`grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-3 px-3 py-3 transition-colors sm:px-4 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center ${
-          isExpanded ? '' : 'hover:bg-muted'
-        }`}
-      >
+      {/* Only the chevron opens the offer, so the header does not light up as if all of it did. */}
+      <header className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-3 px-3 py-3 sm:px-4 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center">
         <button
           type="button"
           aria-expanded={isExpanded}
@@ -103,7 +100,13 @@ export function TradeOfferCard({
         </button>
 
         <div className="flex min-w-0 items-start gap-3">
-          <TeamMark teamName={opponentParty.teamName} logoUrl={null} />
+          <TeamMark
+            teamName={opponentParty.teamName}
+            logoUrl={opponentParty.teamLogoUrl}
+            logoFraming={
+              teams.find((team) => team.memberId === opponentParty.memberId)?.teamLogoFraming
+            }
+          />
           <div className="min-w-0">
             <p className="break-words text-xs font-semibold text-muted-foreground">
               {`${opponentParty.teamName} · Offer ${offer.sequence}`}
