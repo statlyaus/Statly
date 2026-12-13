@@ -119,6 +119,7 @@
     "player-identity:consolidate": "tsx Scripts/player-identity-consolidation.ts",
     "player-identity:footywire": "tsx Scripts/footywire-player-identity.ts",
     "player-season-stats:fill": "tsx Scripts/fill-player-season-stats.ts",
+    "players:sync-catalogue": "tsx Scripts/sync-player-catalogue.ts",
     "test:unit": "vitest run --config vitest.config.unit.ts",
     "test:int": "vitest run --config vitest.config.int.ts",
     "test:outcomes:int": "tsx Scripts/dev/run-disposable-afl-trade-outcomes-tests.ts",

@@ -162,6 +162,45 @@ errors still stores the rows it could read.
 Without `--production`, the command needs the disposable `statly_verify_player_*` database
 described above.
 
-Go-live prerequisite: the fill and the links attach stats to existing `Player` rows only. No
-production job creates `Player` rows yet, so an ETL player with no Statly player stays `NO_CANDIDATE`
-in the proposal and out of the totals.
+## Canonical player catalogue import
+
+Before linking Footywire stats or filling season totals for a new AFL season (or after list
+changes), import and reconcile the canonical `Player` table from the 18 AFL club lists fetched by
+`etl/fetch_fw_positions.R`. Like identity consolidation, this is a reviewed two-step operation:
+it never deletes `Player` rows and never silently merges two players.
+
+1. Generate an unreviewed proposal from the live Footywire club lists (or pass `--input <ndjson>`
+   to read a captured NDJSON snapshot). It reads the database and writes nothing:
+
+   ```sh
+   npm run players:sync-catalogue -- --production --propose > player-catalogue-manifest.json
+   ```
+
+   The proposal refuses partial feeds with fewer than 18 AFL clubs unless `--allow-partial-feed`
+   is passed. It outputs `creates` (new rookies), `updates` (club transfers, position changes, and
+   returning players), `deactivations` (active players absent from all 18 club lists), `ambiguous`
+   namesakes, and `skippedWithoutPosition`, along with a SHA-256 `sourceFingerprint` of the
+   `Player` table.
+
+2. Review every entry in `creates`, `updates`, `deactivations`, and `ambiguous`. Resolve any
+   namesake manually, then set `reviewed` to `true` and fill in `reviewedBy` and `reviewedAt`
+   (ISO timestamp) without changing `sourceFingerprint`.
+
+3. Check the plan without writing. It exits non-zero if anything is blocked (fingerprint drift,
+   duplicate or colliding creates, missing player IDs, conflicting update/deactivation targets, or
+   deactivating more than 30% of active players without `"allowMassDeactivation": true`):
+
+   ```sh
+   npm run players:sync-catalogue -- --production --manifest player-catalogue-manifest.json
+   ```
+
+4. Apply in one serializable transaction with `STATLY_PLAYER_IDENTITY_BACKUP` pointing to a fresh
+   `pg_dump` backup (non-empty and less than 24 hours old):
+
+   ```sh
+   npm run players:sync-catalogue -- --production --manifest player-catalogue-manifest.json --apply
+   ```
+
+Without `--production`, the command targets the disposable `statly_verify_player_*` database
+described above. After applying the catalogue, run `player-identity:footywire` to link any newly
+created players to their Footywire IDs, then run `player-season-stats:fill`.
