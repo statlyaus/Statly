@@ -30,7 +30,7 @@ model Session {
   jwtId     String   @unique
   createdAt DateTime @default(now())
   expiresAt DateTime
-  user      User     @relation(fields: [userId], references: [id])
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([expiresAt])
@@ -46,9 +46,9 @@ model League {
   categoriesJson            Json?
   visibility                LeagueVisibility           @default(PRIVATE)
   description               String?
-  owner                     User                       @relation("LeagueOwner", fields: [ownerId], references: [id])
+  owner                     User                       @relation("LeagueOwner", fields: [ownerId], references: [id], onDelete: Restrict)
   members                   LeagueMember[]
-  settings                  LeagueSettings             @relation(fields: [settingsId], references: [id])
+  settings                  LeagueSettings             @relation(fields: [settingsId], references: [id], onDelete: Restrict)
   seasons                   LeagueSeason[]             @relation("LeagueSeasons")
   activeSeason              LeagueSeason?              @relation("ActiveLeagueSeason", fields: [activeSeasonId], references: [id], onDelete: SetNull)
   drafts                    Draft[]
@@ -110,8 +110,8 @@ model LeagueMember {
   leftAt                     DateTime?
   draftSlot                  Int?
   joinedAt                   DateTime                   @default(now())
-  league                     League                     @relation(fields: [leagueId], references: [id])
-  user                       User                       @relation(fields: [userId], references: [id])
+  league                     League                     @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  user                       User                       @relation(fields: [userId], references: [id], onDelete: Restrict)
   picks                      Pick[]
   orders                     DraftOrder[]
   rosterPlayers              LeagueRosterPlayer[]
@@ -386,7 +386,7 @@ enum LeagueAutosubReason {
 model Draft {
   id                     String               @id @default(cuid())
   leagueId               String               @unique
-  league                 League               @relation(fields: [leagueId], references: [id])
+  league                 League               @relation(fields: [leagueId], references: [id], onDelete: Cascade)
   status                 DraftStatus
   currentPick            Int                  @default(1)
   totalPicks             Int
@@ -552,10 +552,11 @@ model DraftOrder {
   draftId  String
   slot     Int
   memberId String
-  member   LeagueMember @relation(fields: [memberId], references: [id])
-  draft    Draft        @relation(fields: [draftId], references: [id])
+  member   LeagueMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  draft    Draft        @relation(fields: [draftId], references: [id], onDelete: Cascade)
 
   @@unique([draftId, slot])
+  @@index([memberId])
 }
 
 model Player {
@@ -770,9 +771,9 @@ model Pick {
   playerId      String
   madeAt        DateTime             @default(now())
   auto          Boolean              @default(false)
-  draft         Draft                @relation(fields: [draftId], references: [id])
-  member        LeagueMember         @relation(fields: [memberId], references: [id])
-  player        Player               @relation(fields: [playerId], references: [id])
+  draft         Draft                @relation(fields: [draftId], references: [id], onDelete: Cascade)
+  member        LeagueMember         @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  player        Player               @relation(fields: [playerId], references: [id], onDelete: Restrict)
   rosterPlayers LeagueRosterPlayer[]
 
   @@unique([draftId, playerId])
