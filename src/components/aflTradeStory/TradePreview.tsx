@@ -20,7 +20,7 @@ import { clubTotals, rowSides, samePlayerTrades } from './tradesPreviewModel';
 
 const label = 'font-display ts-small font-bold tracking-[0.1em] text-muted-foreground uppercase';
 const nextRow =
-  'flex min-h-11 flex-wrap items-center gap-x-3 border-b border-border py-2 font-display ts-body font-semibold text-primary underline-offset-4 hover:underline';
+  'ts-inset-focus flex min-h-11 flex-wrap items-center gap-x-3 border-b border-border py-2 font-display ts-body font-semibold text-primary underline-offset-4 hover:underline';
 const nextMeta =
   'w-full font-sans sm:ml-auto sm:w-auto sm:text-right ts-small font-normal text-muted-foreground tabular-nums';
 

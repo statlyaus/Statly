@@ -55,6 +55,7 @@ export function DraftTradesExplorerFilters({ explorer }: { explorer: DraftTrades
         </div>
       </div>
 
+      {/* Every control in this row is 44px tall (Apple, Lockups: same size in a row). */}
       <div className="grid gap-3 md:grid-cols-6 md:items-end">
         <div className={fieldLabelStyles}>
           <label htmlFor={yearSelectId} className="text-sm font-medium">
@@ -63,7 +64,7 @@ export function DraftTradesExplorerFilters({ explorer }: { explorer: DraftTrades
           <div className="flex items-center gap-2">
             <button
               type="button"
-              className={buttonStyles({ variant: 'outline', size: 'sm' })}
+              className={cn(buttonStyles({ variant: 'outline' }), 'size-11 shrink-0 px-0')}
               onClick={() => olderYear && setYear(olderYear)}
               disabled={!olderYear}
               aria-label="Go to older year"
@@ -72,7 +73,7 @@ export function DraftTradesExplorerFilters({ explorer }: { explorer: DraftTrades
             </button>
             <select
               id={yearSelectId}
-              className={cn(fieldStyles({ size: 'sm' }), 'w-full')}
+              className={cn(fieldStyles(), 'w-full')}
               value={String(year)}
               onChange={(event) => setYear(Number.parseInt(event.target.value, 10))}
             >
@@ -84,7 +85,7 @@ export function DraftTradesExplorerFilters({ explorer }: { explorer: DraftTrades
             </select>
             <button
               type="button"
-              className={buttonStyles({ variant: 'outline', size: 'sm' })}
+              className={cn(buttonStyles({ variant: 'outline' }), 'size-11 shrink-0 px-0')}
               onClick={() => newerYear && setYear(newerYear)}
               disabled={!newerYear}
               aria-label="Go to newer year"
@@ -193,7 +194,7 @@ export function DraftTradesExplorerFilters({ explorer }: { explorer: DraftTrades
         <label className={fieldLabelStyles}>
           <span className="text-sm font-medium">Type</span>
           <select
-            className={cn(fieldStyles({ size: 'sm' }), 'w-full')}
+            className={cn(fieldStyles(), 'w-full')}
             value={selectedType}
             onChange={(event) => setType(event.target.value)}
           >
@@ -211,7 +212,6 @@ export function DraftTradesExplorerFilters({ explorer }: { explorer: DraftTrades
           <span className="text-sm font-medium">Search</span>
           <SearchField
             id="draft-trades-explorer-search"
-            size="sm"
             placeholder="Search by trade title or club..."
             value={queryInput}
             onChange={(event) => setQueryInput(event.target.value)}
@@ -224,7 +224,7 @@ export function DraftTradesExplorerFilters({ explorer }: { explorer: DraftTrades
           </span>
           <button
             type="button"
-            className={cn(buttonStyles({ variant: 'outline', size: 'sm' }), 'w-full shrink-0')}
+            className={cn(buttonStyles({ variant: 'outline' }), 'w-full shrink-0')}
             onClick={clearFilters}
             disabled={!hasClearableFilters}
             aria-label="Clear filters: club, type, search and open trade. The season stays."

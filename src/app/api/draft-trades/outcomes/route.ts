@@ -1,7 +1,7 @@
-import type { NextRequest } from 'next/server';
+import type { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
-import { commonErrors, successResponse } from '@/lib/apiResponse';
+import { commonErrors, PUBLIC_CACHE_HEADERS, successResponse } from '@/lib/apiResponse';
 import { logger } from '@/lib/logger';
 import {
   AFL_DRAFT_TRADE_PUBLIC_OUTCOME_SCOPE,
@@ -49,7 +49,7 @@ function singleSearchParam(request: NextRequest, name: string): string | null {
   return values[0] ?? null;
 }
 
-export async function GET(request: NextRequest) {
+export async function GET(request: NextRequest): Promise<NextResponse> {
   const limited = await limitPublicTradeRequest(request);
   if (limited) return limited;
   try {
@@ -71,7 +71,7 @@ export async function GET(request: NextRequest) {
       scopeKey: AFL_DRAFT_TRADE_PUBLIC_OUTCOME_SCOPE,
       ...parsed.data,
     });
-    return successResponse(response);
+    return successResponse(response, 200, undefined, PUBLIC_CACHE_HEADERS);
   } catch (error) {
     if (error instanceof AflDraftTradeOutcomeReadError) {
       if (error.code === 'INVALID_REQUEST' || error.code === 'UNSUPPORTED_METRIC') {

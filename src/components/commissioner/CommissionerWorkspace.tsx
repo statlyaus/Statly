@@ -118,6 +118,8 @@ export default function CommissionerWorkspace({
             text={`Join ${league.name} on Statly with invite code ${league.inviteCode}.`}
             url={`/leagues/join?code=${encodeURIComponent(league.inviteCode)}`}
             label="Share invite"
+            // Stacked on a phone, every action is full width (Apple, Lockups: same size in a group).
+            className="max-sm:items-stretch"
           />
           <Link
             href={`/leagues/${league.id}?tab=league-settings`}
@@ -194,7 +196,7 @@ export default function CommissionerWorkspace({
                   </td>
                   <td className={tableStyles.td}>
                     {member.isOwner ? null : (
-                      <div className="flex flex-col items-end gap-2 sm:flex-row sm:justify-end">
+                      <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:justify-end">
                         <button
                           type="button"
                           disabled={pendingUserId !== null}

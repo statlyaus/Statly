@@ -67,14 +67,18 @@ class MetricsCollector {
     }
   }
 
+  private responseTimeSeq = 0;
+
   private async addResponseTime(responseTime: number): Promise<void> {
     try {
       const client = redisClient.getClient();
       if (!client) return;
 
-      // Store response time with timestamp for sliding window calculation
+      // Store unique ZSET members so identical latencies are not deduplicated by Redis.
       const timestamp = Date.now();
-      await client.zadd(this.RESPONSE_TIMES_KEY, timestamp, responseTime);
+      this.responseTimeSeq = (this.responseTimeSeq + 1) % 1_000_000;
+      const member = `${timestamp}:${this.responseTimeSeq}:${responseTime}`;
+      await client.zadd(this.RESPONSE_TIMES_KEY, timestamp, member);
 
       // Keep only last hour of data
       const oneHourAgo = timestamp - 60 * 60 * 1000;
@@ -126,8 +130,17 @@ class MetricsCollector {
 
         if (responseTimes.length === 0) return 0;
 
-        const total = responseTimes.reduce((sum, time) => sum + parseFloat(time), 0);
-        return Math.round(total / responseTimes.length);
+        let total = 0;
+        let validCount = 0;
+        for (const entry of responseTimes) {
+          const raw = entry.includes(':') ? entry.slice(entry.lastIndexOf(':') + 1) : entry;
+          const parsed = parseFloat(raw);
+          if (Number.isFinite(parsed)) {
+            total += parsed;
+            validCount++;
+          }
+        }
+        return validCount > 0 ? Math.round(total / validCount) : 0;
       } else {
         // Fallback to memory
         if (this.memoryMetrics.responseTimes.length === 0) return 0;
@@ -208,7 +221,8 @@ class MetricsCollector {
         this.getRedisMetrics(),
       ]);
 
-      const errorRate = await this.getErrorRate();
+      const errorRate =
+        totalRequests > 0 ? Math.round((totalErrors / totalRequests) * 10000) / 100 : 0;
 
       return {
         totalRequests,
@@ -268,7 +282,9 @@ class MetricsCollector {
   // Health check for metrics system itself
   async healthCheck(): Promise<{ status: 'healthy' | 'unhealthy'; error?: string }> {
     try {
-      // Test basic functionality
+      if (redisClient.isConnected()) {
+        await redisClient.ping();
+      }
       await this.getTotalRequests();
       await this.getAverageResponseTime();
 

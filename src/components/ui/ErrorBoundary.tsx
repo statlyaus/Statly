@@ -203,7 +203,11 @@ function DefaultErrorFallback({
             <button
               type="button"
               onClick={resetError}
-              className={buttonStyles({ variant: 'primary' })}
+              // Matches the full-width Reload page under it (Apple, Lockups: same size in a group).
+              className={buttonStyles({
+                variant: 'primary',
+                className: isPageLevel ? 'w-full' : undefined,
+              })}
             >
               <RefreshCw aria-hidden="true" className="size-5" />
               Try again {retryCount > 0 && `(${maxRetries - retryCount} attempts left)`}

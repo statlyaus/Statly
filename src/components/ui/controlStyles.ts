@@ -208,9 +208,10 @@ export const floatingStyles = cva('rounded-cut-float', {
 // fill and an inset dashed outline, because the fill alone is 1.05:1 on white. Rows that never take
 // DOM focus say where the position is: Headless UI sets `data-focus` (the default); a combobox
 // option sets `aria-selected`, which Headless UI uses for the current value instead, hence the
-// variant.
+// variant. Rows stack with no gap, so a row that does take DOM focus draws its ring inside too, never
+// over the rows above and below (Apple, Lockups: room to grow).
 export const menuItemStyles = cva(
-  `flex min-h-11 w-full items-center gap-3 px-3 text-left font-display text-sm font-semibold text-foreground transition-colors hover:bg-muted ${focusOutline} aria-[current=true]:highlighter data-selected:highlighter`,
+  `flex min-h-11 w-full items-center gap-3 px-3 text-left font-display text-sm font-semibold text-foreground transition-colors hover:bg-muted ${focusInset} aria-[current=true]:highlighter data-selected:highlighter`,
   {
     variants: {
       position: {
