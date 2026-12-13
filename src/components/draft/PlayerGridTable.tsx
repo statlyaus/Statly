@@ -41,6 +41,7 @@ export interface PlayerGridTableProps {
   watchedIds: ReadonlySet<string>;
   pendingWatchlistIds: ReadonlySet<string>;
   isLoading: boolean;
+  loadingLabel?: string;
   isQueueMutationPending: boolean;
   selectionInFlight: boolean;
   canMakePick: boolean;
@@ -72,6 +73,7 @@ export function PlayerGridTable({
   watchedIds,
   pendingWatchlistIds,
   isLoading,
+  loadingLabel,
   isQueueMutationPending,
   selectionInFlight,
   canMakePick,
@@ -86,11 +88,29 @@ export function PlayerGridTable({
   onAddToQueue,
   onToggleWatchlist,
 }: PlayerGridTableProps): React.JSX.Element {
+  const statusLabel =
+    loadingLabel ??
+    (selectionInFlight
+      ? 'Saving pick…'
+      : isQueueMutationPending
+        ? 'Updating queue…'
+        : 'Updating draft board…');
+
   return (
-    <div className="relative min-h-0 flex-1">
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      {(isLoading || isQueueMutationPending) && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center gap-2 border-b border-border bg-muted px-4 py-2 text-xs font-medium text-foreground"
+        >
+          <Spinner size="sm" />
+          <span>{statusLabel}</span>
+        </div>
+      )}
       <div
         ref={scrollContainerRef}
-        className="h-full overflow-auto bg-card"
+        className="min-h-0 flex-1 overflow-auto bg-card"
         onScroll={(event) => {
           if (shouldWindowRows) {
             setScrollTop(event.currentTarget.scrollTop);
@@ -274,15 +294,6 @@ export function PlayerGridTable({
           </tbody>
         </table>
       </div>
-
-      {isLoading && (
-        <div className="absolute inset-0 flex items-center justify-center bg-card/85">
-          <div className="text-center">
-            <Spinner className="mb-2" />
-            <p className="text-sm text-foreground">Processing...</p>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

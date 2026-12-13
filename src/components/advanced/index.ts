@@ -9,15 +9,20 @@ import dynamic from 'next/dynamic';
  * @param minHeightPx Minimum height (in pixels) to reserve for the placeholder.
  * @returns A function that renders the placeholder (signature: () => React.ReactNode)
  */
-const makePlaceholder = (minHeightPx: number) => {
+const makePlaceholder = (minHeightPx: number, label = 'Loading live match centre') => {
   function LoadingPlaceholder() {
-    return React.createElement('div', {
-      className: 'w-full rounded-lg border border-border bg-muted animate-pulse',
-      style: { minHeight: `${minHeightPx}px` },
-      'aria-busy': true,
-      'aria-live': 'polite',
-      role: 'status',
-    });
+    return React.createElement(
+      'div',
+      {
+        className: 'w-full border border-border bg-muted animate-pulse motion-reduce:animate-none',
+        style: { minHeight: `${minHeightPx}px` },
+        'aria-busy': true,
+        'aria-live': 'polite',
+        'aria-label': label,
+        role: 'status',
+      },
+      React.createElement('span', { className: 'sr-only' }, label)
+    );
   }
   LoadingPlaceholder.displayName = `LoadingPlaceholder(${minHeightPx})`;
   return LoadingPlaceholder;
@@ -26,6 +31,6 @@ const makePlaceholder = (minHeightPx: number) => {
 // Use dynamic imports to code-split large client components
 export const RealTimeMatchCenter = dynamic(() => import('./RealTimeMatchCenter'), {
   // Reserve space to avoid layout shift while loading
-  loading: makePlaceholder(480),
+  loading: makePlaceholder(480, 'Loading live match centre'),
   ssr: false,
 });

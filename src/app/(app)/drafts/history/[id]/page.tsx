@@ -16,6 +16,7 @@ import {
 
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchApi } from '@/lib/api';
+import { withSafeNext } from '@/lib/safeRedirect';
 import { cn } from '@/lib/utils';
 import { buildPreferenceCookie, LAST_LEAGUE_ID_COOKIE } from '@/lib/uiPreferences';
 import type {
@@ -56,13 +57,17 @@ function getErrorMessage(error: unknown) {
 export default function DraftHistoryDetailPage() {
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [draft, setDraft] = useState<DraftHistoryDetail | null>(null);
   const [activeTab, setActiveTab] = useState<DetailTab>('rounds');
   const [query, setQuery] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const queryLeagueId = searchParams?.get('leagueId') ?? '';
+  const searchString = searchParams?.toString() ?? '';
+  const currentPathWithQuery = params?.id
+    ? `/drafts/history/${encodeURIComponent(params.id)}${searchString ? `?${searchString}` : ''}`
+    : '/drafts/history';
   const activeLeagueId = draft?.leagueId ?? queryLeagueId;
   const backToHistoryHref = activeLeagueId
     ? `/drafts/history?leagueId=${encodeURIComponent(activeLeagueId)}`
@@ -123,6 +128,21 @@ export default function DraftHistoryDetailPage() {
     );
   }, [draft?.timeline, query]);
 
+  if (authLoading && !user) {
+    return (
+      <div className="min-h-screen bg-background px-4 py-10 text-foreground">
+        <section
+          role="status"
+          aria-live="polite"
+          className="mx-auto max-w-md border border-border bg-card p-8 text-center"
+        >
+          <Spinner />
+          <p className="mt-4 text-sm font-semibold">Loading completed draft</p>
+        </section>
+      </div>
+    );
+  }
+
   if (!user) {
     return (
       <div className="min-h-screen bg-background px-4 py-10 text-foreground">
@@ -133,7 +153,7 @@ export default function DraftHistoryDetailPage() {
             Sign in to open archived draft boards.
           </p>
           <Link
-            href="/login"
+            href={withSafeNext('/login', currentPathWithQuery)}
             className={buttonStyles({ variant: 'primary', className: 'mt-5 w-full' })}
           >
             Sign in
@@ -183,7 +203,11 @@ export default function DraftHistoryDetailPage() {
         </section>
 
         {isLoading && (
-          <section className="border border-border bg-card p-8 text-center">
+          <section
+            role="status"
+            aria-live="polite"
+            className="border border-border bg-card p-8 text-center"
+          >
             <Spinner />
             <p className="mt-4 text-sm font-semibold">Loading completed draft</p>
           </section>

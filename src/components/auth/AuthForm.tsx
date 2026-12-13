@@ -24,7 +24,6 @@ const AuthForm = (props: AuthFormProps) => {
     error,
     sessionCheck,
     user,
-    loading,
     notification,
     errorRef,
     handleSubmit,
@@ -32,21 +31,10 @@ const AuthForm = (props: AuthFormProps) => {
     handleModeSwitch,
   } = form;
 
-  if (loading) {
-    return (
-      <div className={`flex items-center justify-center p-8 ${className}`}>
-        <div className="text-center">
-          <div className="loading loading-spinner loading-lg text-primary mb-4"></div>
-          <p className="text-base-content/70">Loading authentication...</p>
-        </div>
-      </div>
-    );
-  }
-
   if (user && autoRedirectIfAuthenticated && sessionCheck === 'checking') {
     return (
       <div className={`flex items-center justify-center p-8 ${className}`}>
-        <p className="text-muted-foreground">Checking your session...</p>
+        <Spinner label="Checking your session" />
       </div>
     );
   }
