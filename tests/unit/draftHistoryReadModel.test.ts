@@ -27,6 +27,7 @@ const basePick = {
     userId: 'user-1',
     displayName: 'Statly Dev Tester',
     teamName: 'Statly Dev Tester',
+    teamLogoUrl: null,
     role: 'OWNER',
     slot: 1,
   },
