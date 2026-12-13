@@ -59,11 +59,14 @@ export function PlayerCell({
   player,
   locked,
   outOfPosition = null,
+  autosubTag = null,
 }: {
   player: SquadPlayer;
   locked: boolean;
   /** The slot this player is in but is not listed for. */
   outOfPosition?: string | null;
+  /** Persisted autosub badge for a replacement or subbed-off starter. */
+  autosubTag?: { tone: 'warn' | 'bad'; label: string; title: string } | null;
 }) {
   return (
     <span className="flex min-w-0 items-center gap-2.5">
@@ -92,6 +95,9 @@ export function PlayerCell({
               label="OUT OF POS"
               title={`Listed ${player.position || 'without a position'}, can't play ${outOfPosition}`}
             />
+          ) : null}
+          {autosubTag ? (
+            <Tag tone={autosubTag.tone} label={autosubTag.label} title={autosubTag.title} />
           ) : null}
         </span>
         {/* The club is its 13px square and abbreviation, never a logo or a jumper (style guide,

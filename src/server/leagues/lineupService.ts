@@ -810,6 +810,9 @@ export async function loadMemberLineup({
           include: { player: true },
           orderBy: [{ slot: 'asc' as const }, { slotIndex: 'asc' as const }],
         },
+        autosubs: {
+          orderBy: [{ resolvedAt: 'asc' as const }, { outgoingSlotIndex: 'asc' as const }],
+        },
       },
     };
     const lineup = await tx.leagueLineup.findUnique(query);
@@ -1109,6 +1112,9 @@ export async function saveMemberLineup({
         players: {
           include: { player: true },
           orderBy: [{ slot: 'asc' }, { slotIndex: 'asc' }],
+        },
+        autosubs: {
+          orderBy: [{ resolvedAt: 'asc' }, { outgoingSlotIndex: 'asc' }],
         },
       },
     });

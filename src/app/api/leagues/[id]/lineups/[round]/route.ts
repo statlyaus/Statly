@@ -322,9 +322,32 @@ export async function GET(
     ? defaultLineup.assignments.map((assignment) => ({ ...assignment, lockedAt: null }))
     : responsePlayers;
 
+  const playerNameById = new Map<string, string>();
+  for (const row of rosterPlayers) {
+    playerNameById.set(row.playerId, row.player.name);
+  }
+  for (const player of normalizedPlayers) {
+    if (player.player?.name) {
+      playerNameById.set(player.playerId, player.player.name);
+    }
+  }
+  const autosubs = (lineup?.autosubs ?? []).map((sub) => ({
+    id: sub.id,
+    outgoingPlayerId: sub.outgoingPlayerId,
+    outgoingPlayerName: playerNameById.get(sub.outgoingPlayerId) ?? null,
+    replacementPlayerId: sub.replacementPlayerId,
+    replacementPlayerName: playerNameById.get(sub.replacementPlayerId) ?? null,
+    outgoingSlot: sub.outgoingSlot,
+    outgoingSlotIndex: sub.outgoingSlotIndex,
+    interchangeSlotIndex: sub.interchangeSlotIndex,
+    reason: sub.reason,
+    resolvedAt: sub.resolvedAt.toISOString(),
+  }));
+
   const data = {
     lineup: responseLineup,
     players: lineupPlayers,
+    autosubs,
     defaultSource: defaultLineup?.source ?? null,
     requestedRound: roundNumber,
     savedRound: lineup?.round ?? null,
