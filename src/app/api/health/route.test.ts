@@ -21,6 +21,7 @@ vi.mock('@/lib/requestTracing', () => ({
 }));
 
 vi.mock('@/lib/firebaseAdmin', () => ({
+  firebaseAdminIsDisabled: vi.fn(() => false),
   adminDb: {
     collection: vi.fn(() => ({
       limit: vi.fn(() => ({

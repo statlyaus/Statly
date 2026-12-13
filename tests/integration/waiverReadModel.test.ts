@@ -24,8 +24,7 @@ const FAAB = { system: 'FAAB', faabBudget: 100 } as const;
 const PAST_SEASON = 'int-waiver-read-2025';
 const seasonIds: Record<string, string> = {};
 
-// Nothing under test reads Firestore; the store only writes projections elsewhere.
-const store = () => new PrismaWaiverClaimStore(prisma, {} as never);
+const store = () => new PrismaWaiverClaimStore(prisma);
 
 const removeFixture = () =>
   deleteLeagueFixtures(prisma, {

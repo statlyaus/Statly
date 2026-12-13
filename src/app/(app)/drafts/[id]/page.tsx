@@ -10,16 +10,22 @@ import { DraftProvider } from '@/contexts/DraftContext';
 import UnifiedDraftRoom from '@/components/draft/UnifiedDraftRoom';
 import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import DraftErrorBoundary from '@/components/ui/ErrorBoundary';
+import { Spinner } from '@/components/ui/Spinner';
 import AppLayout from '@/components/navigation/AppLayout';
+import { withSafeNext } from '@/lib/safeRedirect';
 
 function DraftAccessState({
   title,
   description,
   icon: Icon,
+  actionHref = '/drafts',
+  actionLabel = 'Draft center',
 }: {
   title: string;
   description: string;
   icon: typeof AlertTriangle;
+  actionHref?: string;
+  actionLabel?: string;
 }) {
   return (
     <AppLayout mode="shell">
@@ -31,10 +37,10 @@ function DraftAccessState({
           <h1 className="mt-4 text-2xl font-semibold tracking-tight">{title}</h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
           <Link
-            href="/drafts"
+            href={actionHref}
             className={buttonStyles({ variant: 'primary', className: 'mt-5 w-full' })}
           >
-            Draft center
+            {actionLabel}
           </Link>
         </section>
       </div>
@@ -64,7 +70,7 @@ function DraftRoomBar() {
 
 export default function DraftPage() {
   const params = useParams();
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
 
   if (!params?.id || Array.isArray(params.id)) {
     return (
@@ -78,6 +84,17 @@ export default function DraftPage() {
 
   const draftId = params.id;
 
+  if (loading && !user) {
+    return (
+      <>
+        <DraftRoomBar />
+        <div className="flex min-h-[60vh] w-full items-center justify-center bg-muted px-4 py-10">
+          <Spinner label="Loading draft room" />
+        </div>
+      </>
+    );
+  }
+
   // Redirect if not authenticated
   if (!user) {
     return (
@@ -85,6 +102,8 @@ export default function DraftPage() {
         title="Authentication required"
         description="Sign in before entering a live draft room so picks, queues, and readiness stay attached to your team."
         icon={LockKeyhole}
+        actionHref={withSafeNext('/login', `/drafts/${encodeURIComponent(draftId)}`)}
+        actionLabel="Sign in"
       />
     );
   }
