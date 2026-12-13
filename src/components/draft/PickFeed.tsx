@@ -151,7 +151,11 @@ export default function PickFeed({
   });
 
   function showNewestPicks(): void {
-    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = 0;
+      // The button goes away, so keyboard focus moves to the newest picks instead of the page.
+      scrollRef.current.focus();
+    }
     setNewPickCount(0);
   }
 
@@ -202,7 +206,10 @@ export default function PickFeed({
               <button
                 key={key}
                 type="button"
-                onClick={() => setFilter(key)}
+                onClick={() => {
+                  setFilter(key);
+                  setNewPickCount(0);
+                }}
                 className={cn(
                   chipStyles({ picked: selected }),
                   'flex-col items-start gap-0 px-3 py-2 text-left'
@@ -221,6 +228,7 @@ export default function PickFeed({
         <div
           id={contentId}
           ref={scrollRef}
+          tabIndex={-1}
           className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]"
           onScroll={(event) => {
             if (isNearTop(event.currentTarget)) setNewPickCount(0);

@@ -52,7 +52,8 @@ export function useLiveData(options: UseLiveDataOptions = {}) {
 
   const abortRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
-  const hasLoadedRef = useRef(false);
+  // Set once the first read settles, success or not, so only that read shows loading.
+  const firstReadSettledRef = useRef(false);
 
   const fetchData = useCallback(async () => {
     // Abort any in-flight request before starting a new one
@@ -63,7 +64,7 @@ export function useLiveData(options: UseLiveDataOptions = {}) {
       // Only a page with nothing loaded yet shows loading. A background poll keeps the scores and
       // the status on screen, and an error stays up until a read succeeds, so the live status
       // does not flicker every 30 seconds.
-      if (!hasLoadedRef.current) setState((prev) => ({ ...prev, isLoading: true }));
+      if (!firstReadSettledRef.current) setState((prev) => ({ ...prev, isLoading: true }));
 
       // One authenticated server read. The browser Firestore SDK may not read
       // `player_match_stats`, so reading it here failed for every user.
@@ -96,7 +97,7 @@ export function useLiveData(options: UseLiveDataOptions = {}) {
 
       if (!mountedRef.current || controller.signal.aborted) return;
 
-      hasLoadedRef.current = true;
+      firstReadSettledRef.current = true;
       setState({
         playerStats,
         rawPlayerStats: rawStats,
@@ -111,6 +112,7 @@ export function useLiveData(options: UseLiveDataOptions = {}) {
     } catch (error) {
       // A superseded request that fails late must not overwrite the newer one's result.
       if (!mountedRef.current || controller.signal.aborted || isAbortError(error)) return;
+      firstReadSettledRef.current = true;
       setState((prev) => ({
         ...prev,
         isLoading: false,

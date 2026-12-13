@@ -126,6 +126,18 @@ describe('useLiveData', () => {
     expect(result.current.lastUpdate).toBe(fresh.last_seen_at);
   });
 
+  it('shows loading only for the first read, so a feed that is down does not flicker', async () => {
+    mocks.fetchApi.mockRejectedValue(new Error('Internal server error'));
+    const { result } = renderHook(() => useLiveData({ enablePolling: false }));
+    await waitFor(() => expect(result.current.error).toBe('Internal server error'));
+
+    mocks.fetchApi.mockReturnValue(new Promise(() => {}));
+    act(() => result.current.refresh());
+
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.error).toBe('Internal server error');
+  });
+
   it('calls a game in progress delayed once the newest stat is too old', async () => {
     const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
     mocks.fetchApi.mockResolvedValue({

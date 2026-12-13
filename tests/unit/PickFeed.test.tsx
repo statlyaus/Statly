@@ -226,6 +226,24 @@ describe('PickFeed', () => {
       expect(scroller.top).toBe(420);
       await user.click(screen.getByRole('button', { name: 'Show 1 new pick' }));
       expect(scroller.top).toBe(0);
+      expect(document.activeElement).toBe(document.getElementById('feed'));
+      expect(screen.queryByRole('button', { name: /new pick/ })).not.toBeInTheDocument();
+    });
+
+    it('drops the new-picks button when the reader changes filter', async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(<PickFeed {...defaultProps} contentId="feed" />);
+      const scroller = fakeScroller(document.getElementById('feed')!, {
+        scrollTop: 300,
+        scrollHeight: 900,
+      });
+      rerender(<PickFeed {...defaultProps} contentId="feed" />);
+      scroller.grow(120);
+      rerender(<PickFeed {...defaultProps} picks={[...picks, nextPick]} contentId="feed" />);
+      expect(screen.getByRole('button', { name: 'Show 1 new pick' })).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: /mine/i }));
+
       expect(screen.queryByRole('button', { name: /new pick/ })).not.toBeInTheDocument();
     });
 
