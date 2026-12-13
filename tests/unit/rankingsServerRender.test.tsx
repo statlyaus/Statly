@@ -194,7 +194,7 @@ describe('rankings page', () => {
 
     render(await RankingsPage());
 
-    expect(screen.getByRole('heading', { name: 'Player Rankings' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Player rankings' })).toBeInTheDocument();
     expect(screen.getByText('High Scorer')).toBeInTheDocument();
   });
 });
