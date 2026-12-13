@@ -8,13 +8,9 @@ import {
   type Prisma,
   type PrismaClient,
 } from '@prisma/client';
-import type { Firestore } from 'firebase-admin/firestore';
-
-import { adminDb } from '@/lib/firebaseAdmin';
-import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { buildExternalUserEmail } from '@/lib/externalUserEmail';
-import { getLeagueMemberDocId, toCanonicalLeagueMembershipData } from '@/lib/leagueMembership';
+import { getLeagueMemberDocId } from '@/lib/leagueMembership';
 import {
   normalizeCreateLeagueInput,
   validateLeagueCategories,
@@ -36,7 +32,6 @@ import {
 } from '@/lib/leagueFormatOptions';
 
 type LeagueCreationClient = Pick<PrismaClient, '$transaction' | 'league'>;
-const COMPATIBILITY_PROJECTION_ATTEMPTS = 3;
 
 export interface CreateLeagueIdentity {
   leagueId?: string;
@@ -59,7 +54,6 @@ export interface CanonicalLeagueCreation {
 
 interface CreateLeagueDependencies {
   prisma?: LeagueCreationClient;
-  firestore?: Firestore;
   now?: () => Date;
   generateInviteCode?: () => string;
 }
@@ -84,29 +78,7 @@ export async function createLeague(
   command: CreateLeagueCommand,
   dependencies: CreateLeagueDependencies = {}
 ): Promise<CanonicalLeagueCreation> {
-  const creation = await createCanonicalLeague(command, dependencies);
-  const firestore = dependencies.firestore ?? adminDb;
-
-  for (let attempt = 1; attempt <= COMPATIBILITY_PROJECTION_ATTEMPTS; attempt++) {
-    try {
-      await projectLeagueCreation(creation, firestore);
-      return creation;
-    } catch (projectionError) {
-      logger.warn('League compatibility projection attempt failed', {
-        leagueId: creation.league.id,
-        attempt,
-        maxAttempts: COMPATIBILITY_PROJECTION_ATTEMPTS,
-        projectionError:
-          projectionError instanceof Error ? projectionError.message : String(projectionError),
-      });
-    }
-  }
-
-  logger.error('League created canonically with compatibility projection pending', {
-    leagueId: creation.league.id,
-    attempts: COMPATIBILITY_PROJECTION_ATTEMPTS,
-  });
-  return creation;
+  return createCanonicalLeague(command, dependencies);
 }
 
 export async function createCanonicalLeague(
@@ -206,24 +178,6 @@ export async function createCanonicalLeague(
     }
     throw error;
   }
-}
-
-async function projectLeagueCreation(
-  creation: CanonicalLeagueCreation,
-  firestore: Firestore
-): Promise<void> {
-  const leagueRef = firestore.collection('leagues').doc(creation.league.id);
-  const topLevelMemberRef = firestore.collection('leagueMembers').doc(creation.ownerMember.id);
-  const embeddedMemberRef = leagueRef.collection('members').doc(creation.ownerMember.userId);
-  const batch = firestore.batch();
-  const { id: _leagueId, ...leagueData } = creation.league;
-  const { id: _ownerMemberId, ...ownerMemberData } = creation.ownerMember;
-  const canonicalMemberData = toCanonicalLeagueMembershipData(ownerMemberData);
-
-  batch.set(leagueRef, leagueData, { merge: true });
-  batch.set(topLevelMemberRef, canonicalMemberData, { merge: true });
-  batch.set(embeddedMemberRef, canonicalMemberData, { merge: true });
-  await batch.commit();
 }
 
 function normalizeAndValidateInput(input: CreateLeagueRequest): NormalizedCreateLeagueInput {

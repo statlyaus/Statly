@@ -146,3 +146,67 @@ export function getPositionDeltas(
     ])
   );
 }
+
+export interface TradeComposerDraft {
+  partnerId: string;
+  sendingPlayerIds: string[];
+  receivingPlayerIds: string[];
+  message: string;
+}
+
+function tradeDraftKey(leagueId: string): string {
+  return `statly:trade-draft:${leagueId}`;
+}
+
+function hasDraftContent(draft: TradeComposerDraft): boolean {
+  return (
+    draft.sendingPlayerIds.length > 0 ||
+    draft.receivingPlayerIds.length > 0 ||
+    draft.message.trim().length > 0
+  );
+}
+
+export function readTradeComposerDraft(leagueId?: string | null): TradeComposerDraft | null {
+  if (!leagueId || typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(tradeDraftKey(leagueId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<TradeComposerDraft> | null;
+    if (!parsed || typeof parsed !== 'object') return null;
+    const draft: TradeComposerDraft = {
+      partnerId: typeof parsed.partnerId === 'string' ? parsed.partnerId : '',
+      sendingPlayerIds: Array.isArray(parsed.sendingPlayerIds)
+        ? parsed.sendingPlayerIds.filter((id): id is string => typeof id === 'string')
+        : [],
+      receivingPlayerIds: Array.isArray(parsed.receivingPlayerIds)
+        ? parsed.receivingPlayerIds.filter((id): id is string => typeof id === 'string')
+        : [],
+      message: typeof parsed.message === 'string' ? parsed.message : '',
+    };
+    return hasDraftContent(draft) ? draft : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeTradeComposerDraft(leagueId: string, draft: TradeComposerDraft): void {
+  if (!leagueId || typeof window === 'undefined') return;
+  try {
+    if (!hasDraftContent(draft)) {
+      window.sessionStorage.removeItem(tradeDraftKey(leagueId));
+      return;
+    }
+    window.sessionStorage.setItem(tradeDraftKey(leagueId), JSON.stringify(draft));
+  } catch {
+    // Ignore storage quota / privacy mode failures.
+  }
+}
+
+export function clearTradeComposerDraft(leagueId?: string | null): void {
+  if (!leagueId || typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.removeItem(tradeDraftKey(leagueId));
+  } catch {
+    // Ignore storage failures.
+  }
+}

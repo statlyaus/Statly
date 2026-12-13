@@ -3,6 +3,7 @@ import ForgotPasswordForm from './ForgotPasswordForm';
 import Button from '@/components/ui/Button';
 import LegalLinks from '@/components/LegalLinks';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
+import { toSafeRedirect, withSafeNext } from '@/lib/safeRedirect';
 
 export const revalidate = 0;
 export const dynamic = 'force-dynamic';
@@ -11,7 +12,16 @@ export const metadata: Metadata = {
   description: 'Reset your Statly account password',
 };
 
-export default function ForgotPasswordPage() {
+export default async function ForgotPasswordPage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = (await searchParams) ?? {};
+  const pickFirst = (v?: string | string[]) => (Array.isArray(v) ? v[0] : v);
+  const nextUrl =
+    toSafeRedirect(pickFirst(params.callbackUrl)) ?? toSafeRedirect(pickFirst(params.next));
+
   return (
     <main className="flex min-h-screen items-center justify-center bg-background p-4 text-foreground">
       <div className="w-full max-w-sm space-y-6">
@@ -23,7 +33,7 @@ export default function ForgotPasswordPage() {
         </div>
         <ForgotPasswordForm />
         <div className="text-center">
-          <Button href="/login" variant="secondary">
+          <Button href={withSafeNext('/login', nextUrl)} variant="secondary">
             Back to sign in
           </Button>
         </div>

@@ -156,37 +156,8 @@ describe('league capacity guards', () => {
     expect(prismaMocks.$transaction).not.toHaveBeenCalled();
   });
 
-  it('rejects reducing Firestore league maxTeams below the active member count', async () => {
-    const update = vi.fn();
-    const leagueDocRef = {
-      get: vi.fn().mockResolvedValue({
-        exists: true,
-        data: () => ({
-          name: 'Overfilled Firestore League',
-          code: 'FULLFIRE',
-          maxTeams: 20,
-        }),
-      }),
-      update,
-    };
-    const leaguesCollection = { doc: vi.fn(() => leagueDocRef) };
-
+  it('returns 404 when a league has no Prisma row instead of falling back to Firestore', async () => {
     prismaMocks.league.findUnique.mockResolvedValueOnce(null);
-    firestoreMocks.collection.mockImplementation((collectionName: string) => {
-      if (collectionName === 'leagues') return leaguesCollection;
-      throw new Error(`Unexpected collection access: ${collectionName}`);
-    });
-    membershipMocks.listActiveLeagueMembers.mockResolvedValue(
-      Array.from({ length: 21 }, (_, index) => ({
-        id: `member-${index + 1}`,
-        leagueId: 'league-1',
-        userId: `user-${index + 1}`,
-        role: index === 0 ? 'owner' : 'member',
-        teamName: `Team ${index + 1}`,
-        isActive: true,
-        source: 'embedded',
-      }))
-    );
 
     const { PUT } = await import('../../src/app/api/leagues/[id]/settings/route');
     const response = await PUT(
@@ -195,9 +166,9 @@ describe('league capacity guards', () => {
     );
     const body = await response.json();
 
-    expect(response.status).toBe(400);
-    expect(body.error).toBe('Max teams cannot be less than the current team count');
-    expect(update).not.toHaveBeenCalled();
+    expect(response.status).toBe(404);
+    expect(body.error).toBe('League not found');
+    expect(firestoreMocks.collection).not.toHaveBeenCalled();
   });
 });
 

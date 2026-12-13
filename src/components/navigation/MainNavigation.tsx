@@ -36,7 +36,8 @@ export default function MainNavigation({
   readonly showBasketball?: boolean;
 } = {}): ReactNode {
   const pathname = usePathname();
-  const { user, logout, loading } = useAuth();
+  const { user, initialUserId, logout, loading } = useAuth();
+  const isAuthenticated = Boolean(user || (loading && initialUserId));
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
@@ -112,14 +113,14 @@ export default function MainNavigation({
     }
   };
 
-  const brandHref = user ? '/dashboard' : '/';
+  const brandHref = isAuthenticated ? '/dashboard' : '/';
   const accountLabel = user?.displayName || user?.email || 'Account';
   const accountInitial = accountLabel.charAt(0).toUpperCase() || 'S';
   const showLeagueSwitcher = Boolean(user) && shouldShowLeagueSwitcher(pathname);
   const signedInNavigationItems = showBasketball
     ? primaryNavigationItems
     : primaryNavigationItems.filter((item) => item.href !== '/basketball');
-  const desktopNavigationItems = user ? signedInNavigationItems : publicNavigationItems;
+  const desktopNavigationItems = isAuthenticated ? signedInNavigationItems : publicNavigationItems;
   if (isDraftHubPath(pathname)) {
     return null;
   }
@@ -161,7 +162,9 @@ export default function MainNavigation({
                   </Link>
                 );
               })}
-              {user ? <NavDropdown item={toolsNavigationItem} pathname={pathname} /> : null}
+              {isAuthenticated ? (
+                <NavDropdown item={toolsNavigationItem} pathname={pathname} />
+              ) : null}
             </div>
           </nav>
 

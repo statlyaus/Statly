@@ -14,7 +14,6 @@ import {
 } from 'firebase/auth';
 import { auth, authEmulatorReady } from '@/lib/firebase/clientAuth';
 import { ensureAuthServiceWorkerReady } from '@/lib/authServiceWorker';
-import { Spinner } from '@/components/ui/Spinner';
 import {
   clearDevelopmentAuthUser,
   createDevelopmentAuthUser,
@@ -39,6 +38,7 @@ export interface AuthUser {
 
 interface AuthContextType {
   user: AuthUser | null;
+  initialUserId?: string | null;
   loading: boolean;
   login: (email: string, pass: string) => Promise<void>;
   signup: (email: string, pass: string) => Promise<void>;
@@ -89,7 +89,13 @@ async function prepareSignedInNavigation(): Promise<void> {
   }
 }
 
-export function AuthProvider({ children }: { children: ReactNode }): ReactElement {
+export function AuthProvider({
+  children,
+  initialUserId = null,
+}: {
+  children: ReactNode;
+  initialUserId?: string | null;
+}): ReactElement {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -218,6 +224,7 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
   const value = useMemo<AuthContextType>(
     () => ({
       user,
+      initialUserId,
       loading,
       login,
       signup,
@@ -229,6 +236,7 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
     }),
     [
       user,
+      initialUserId,
       loading,
       login,
       signup,
@@ -240,17 +248,7 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
     ]
   );
 
-  return (
-    <AuthContext.Provider value={value}>
-      {loading ? (
-        <div className="flex h-screen w-full items-center justify-center">
-          <Spinner label="Restoring your session" />
-        </div>
-      ) : (
-        children
-      )}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthContextType {

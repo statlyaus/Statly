@@ -94,11 +94,7 @@ describe('league waivers page Firestore architecture', () => {
     expect(waiverActivitySource).toContain(
       "...(typeof claim.bidAmount === 'number' ? { bidAmount: claim.bidAmount } : {})"
     );
-    expect(processingServiceSource).toContain(
-      '...(claim.dropPlayerId ? { dropPlayerId: claim.dropPlayerId } : {})'
-    );
-    expect(processingServiceSource).toContain(
-      "...(typeof claim.bidAmount === 'number' ? { bidAmount: claim.bidAmount } : {})"
-    );
+    expect(processingServiceSource).not.toContain('adminDb');
+    expect(processingServiceSource).not.toContain('writeSubmittedClaimProjection');
   });
 });

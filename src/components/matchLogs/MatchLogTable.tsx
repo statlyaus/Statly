@@ -28,7 +28,7 @@ const MatchLogTable = (props: MatchLogTableProps) => {
     return (
       <div className={`border border-border bg-card ${className}`}>
         <div className="flex items-center justify-center py-16">
-          <div className="text-center">
+          <div role="status" aria-live="polite" className="text-center">
             <Spinner className="mb-4" />
             <p className="text-sm text-muted-foreground">Loading match logs...</p>
           </div>

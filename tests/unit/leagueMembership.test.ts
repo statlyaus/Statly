@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { WriteBatch } from 'firebase-admin/firestore';
 
 const adminMocks = vi.hoisted(() => ({
   collection: vi.fn(),
@@ -10,14 +9,6 @@ const adminMocks = vi.hoisted(() => ({
 const prismaMocks = vi.hoisted(() => ({
   leagueFindUnique: vi.fn(),
   leagueMemberFindMany: vi.fn(),
-}));
-
-vi.mock('../../src/lib/firebaseAdmin', () => ({
-  adminDb: {
-    collection: adminMocks.collection,
-    collectionGroup: adminMocks.collectionGroup,
-    doc: adminMocks.doc,
-  },
 }));
 
 vi.mock('../../src/lib/prisma', () => ({
@@ -33,13 +24,8 @@ vi.mock('../../src/lib/prisma', () => ({
 
 import {
   getLeagueMembership,
-  isActiveMembershipData,
-  listActiveFirestoreLeagueMembers,
   listActiveLeagueMembers,
   listActiveUserLeagueMemberships,
-  queueLeagueMembershipSet,
-  toCanonicalLeagueMembershipData,
-  toCanonicalLeagueMembershipPatch,
   verifyLeagueMembership,
 } from '../../src/lib/leagueMembership';
 
@@ -48,13 +34,6 @@ describe('leagueMembership architecture helpers', () => {
     vi.clearAllMocks();
     prismaMocks.leagueFindUnique.mockResolvedValue(null);
     prismaMocks.leagueMemberFindMany.mockResolvedValue([]);
-  });
-
-  it('treats removed or inactive membership data as unauthorized', () => {
-    expect(isActiveMembershipData({ isActive: false })).toBe(false);
-    expect(isActiveMembershipData({ status: 'REMOVED' })).toBe(false);
-    expect(isActiveMembershipData({ status: 'inactive' })).toBe(false);
-    expect(isActiveMembershipData({ isActive: true, status: 'ACTIVE' })).toBe(true);
   });
 
   it('does not treat a removed member as belonging to the league', async () => {
@@ -122,152 +101,6 @@ describe('leagueMembership architecture helpers', () => {
     });
     expect(adminMocks.doc).not.toHaveBeenCalled();
     expect(adminMocks.collection).not.toHaveBeenCalled();
-  });
-
-  it('normalizes canonical member documents with embedded defaults', () => {
-    const data = toCanonicalLeagueMembershipData({
-      leagueId: 'league-1',
-      userId: 'user-1',
-      role: 'owner',
-      teamName: 'Owner Team',
-      joinedAt: '2026-05-31T00:00:00.000Z',
-    });
-
-    expect(data).toMatchObject({
-      leagueId: 'league-1',
-      userId: 'user-1',
-      role: 'owner',
-      teamName: 'Owner Team',
-      isActive: true,
-      status: 'ACTIVE',
-      draftPreferences: {
-        watchlist: [],
-        autoDraftEnabled: true,
-        draftStrategy: 'BALANCED',
-        priorityPositions: ['MID', 'FWD', 'DEF', 'RUC'],
-        maxDraftTime: 90,
-      },
-    });
-    expect(data).not.toHaveProperty('teamLogoUrl');
-    expect(data).not.toHaveProperty('teamLogoPositionX');
-    expect(data).not.toHaveProperty('teamLogoPositionY');
-    expect(data).not.toHaveProperty('teamLogoZoom');
-    expect(Object.values(data)).not.toContain(undefined);
-  });
-
-  it('preserves explicit nulls and zero values in canonical member documents', () => {
-    const data = toCanonicalLeagueMembershipData({
-      leagueId: 'league-1',
-      userId: 'user-1',
-      teamLogoUrl: null,
-      teamLogoPositionX: 0,
-      teamLogoPositionY: null,
-      teamLogoZoom: 0,
-    });
-
-    expect(data).toMatchObject({
-      teamLogoUrl: null,
-      teamLogoPositionX: 0,
-      teamLogoPositionY: null,
-      teamLogoZoom: 0,
-    });
-  });
-
-  it('persists team symbols in canonical membership documents', () => {
-    const data = toCanonicalLeagueMembershipData({
-      leagueId: 'league-1',
-      userId: 'user-1',
-      role: 'member',
-      teamName: 'Symbol Team',
-      teamLogoUrl: 'https://cdn.example.com/symbol-team.png',
-      teamLogoPositionX: 25,
-      teamLogoPositionY: 80,
-      teamLogoZoom: 2,
-      joinedAt: '2026-07-03T00:00:00.000Z',
-    });
-
-    expect(data).toMatchObject({
-      leagueId: 'league-1',
-      userId: 'user-1',
-      role: 'member',
-      teamName: 'Symbol Team',
-      teamLogoUrl: 'https://cdn.example.com/symbol-team.png',
-      teamLogoPositionX: 25,
-      teamLogoPositionY: 80,
-      teamLogoZoom: 2,
-      isActive: true,
-      status: 'ACTIVE',
-    });
-  });
-
-  it('patches team symbols without changing unrelated membership fields', () => {
-    const patch = toCanonicalLeagueMembershipPatch({
-      teamLogoUrl: 'data:image/png;base64,abc123',
-      teamLogoPositionX: 10,
-      teamLogoPositionY: 90,
-      teamLogoZoom: 1.75,
-    });
-
-    expect(patch).toEqual({
-      teamLogoUrl: 'data:image/png;base64,abc123',
-      teamLogoPositionX: 10,
-      teamLogoPositionY: 90,
-      teamLogoZoom: 1.75,
-    });
-  });
-
-  it('preserves null team symbols in membership patches so symbols can be cleared', () => {
-    const patch = toCanonicalLeagueMembershipPatch({
-      teamLogoUrl: null,
-      teamLogoPositionX: null,
-      teamLogoPositionY: null,
-      teamLogoZoom: null,
-    });
-
-    expect(patch).toEqual({
-      teamLogoUrl: null,
-      teamLogoPositionX: null,
-      teamLogoPositionY: null,
-      teamLogoZoom: null,
-    });
-  });
-
-  it('queues writes to both top-level and embedded membership documents', () => {
-    const topLevelRef = { path: 'leagueMembers/member-1' };
-    const embeddedRef = { path: 'leagues/league-1/members/user-1' };
-    const collectionDoc = vi.fn(() => topLevelRef);
-    const batch = { set: vi.fn() };
-
-    adminMocks.collection.mockReturnValue({ doc: collectionDoc });
-    adminMocks.doc.mockReturnValue(embeddedRef);
-
-    queueLeagueMembershipSet(
-      batch as unknown as WriteBatch,
-      {
-        leagueId: 'league-1',
-        userId: 'user-1',
-        role: 'member',
-        teamName: 'My Team',
-      },
-      { topLevelMemberId: 'member-1' }
-    );
-
-    expect(adminMocks.collection).toHaveBeenCalledWith('leagueMembers');
-    expect(collectionDoc).toHaveBeenCalledWith('member-1');
-    expect(adminMocks.doc).toHaveBeenCalledWith('leagues/league-1/members/user-1');
-    expect(batch.set).toHaveBeenCalledTimes(2);
-    expect(batch.set).toHaveBeenNthCalledWith(
-      1,
-      topLevelRef,
-      expect.objectContaining({ leagueId: 'league-1', userId: 'user-1' }),
-      { merge: true }
-    );
-    expect(batch.set).toHaveBeenNthCalledWith(
-      2,
-      embeddedRef,
-      expect.objectContaining({ leagueId: 'league-1', userId: 'user-1' }),
-      { merge: true }
-    );
   });
 
   it('does not treat a Firestore-only member as a member when the league has no Prisma row', async () => {
@@ -473,15 +306,5 @@ describe('leagueMembership architecture helpers', () => {
       },
     ]);
     expect(adminMocks.collection).not.toHaveBeenCalled();
-  });
-
-  it('reads Firestore directly when a caller needs the compatibility projection', async () => {
-    prismaMocks.leagueFindUnique.mockResolvedValue({ ownerId: 'owner-user', members: [] });
-    adminMocks.collection.mockImplementation(() => {
-      throw new Error('firestore-read');
-    });
-
-    await expect(listActiveFirestoreLeagueMembers('league-1')).rejects.toThrow('firestore-read');
-    expect(prismaMocks.leagueFindUnique).not.toHaveBeenCalled();
   });
 });

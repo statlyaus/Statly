@@ -598,7 +598,17 @@ export function DraftProvider({
       void fetchPersistedPickBackfillRef.current();
     }, PERSISTED_PICK_BACKFILL_INTERVAL_MS);
 
-    return () => window.clearInterval(intervalId);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void fetchPersistedPickBackfillRef.current();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.clearInterval(intervalId);
+    };
   }, [draftReconciliationStatus, isV2SocketConnected]);
 
   const startDraft = useCallback(async () => {

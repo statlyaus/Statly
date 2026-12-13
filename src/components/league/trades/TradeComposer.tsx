@@ -14,10 +14,13 @@ import { getTradeRulesForOffer } from './tradeRulePresentation';
 import { TradeRosterWorkspace } from './TradeRosterWorkspace';
 import { TradeBuildPanel } from './TradeBuildPanel';
 import {
+  clearTradeComposerDraft,
   createTradeComposerState,
   getSelectedPlayers,
   isTradeSelectionComplete,
+  readTradeComposerDraft,
   tradeComposerReducer,
+  writeTradeComposerDraft,
 } from './tradeComposerState';
 import { buildTradeVerdict, squadPositionImpact } from './tradeVerdict';
 
@@ -29,6 +32,7 @@ export interface TradeComposerSubmission {
 }
 
 interface TradeComposerProps {
+  leagueId?: string;
   teams: TradeTeamDto[];
   rules: TradeRulesDto;
   playerStats: LeaguePlayerStatDatasetDto;
@@ -46,6 +50,7 @@ interface TradeComposerProps {
 }
 
 export function TradeComposer({
+  leagueId,
   teams,
   rules,
   playerStats,
@@ -85,10 +90,27 @@ export function TradeComposer({
     !isCounter && initialPlayerId && requestedPlayerPartner?.memberId === preferredPartnerId
       ? initialPlayerId
       : null;
+  const savedDraft =
+    !isCounter && !initialPlayerId && !initialPartnerMemberId
+      ? readTradeComposerDraft(leagueId)
+      : null;
+  const savedPartnerValid = Boolean(
+    savedDraft?.partnerId && partners.some((team) => team.memberId === savedDraft.partnerId)
+  );
   const deepLinkInitialization = {
-    partnerId: preferredPartnerId,
-    sendingPlayerIds: initialSendingPlayerId ? [initialSendingPlayerId] : [],
-    receivingPlayerIds: initialReceivingPlayerId ? [initialReceivingPlayerId] : [],
+    partnerId: savedPartnerValid ? savedDraft!.partnerId : preferredPartnerId,
+    sendingPlayerIds: savedDraft
+      ? savedDraft.sendingPlayerIds
+      : initialSendingPlayerId
+        ? [initialSendingPlayerId]
+        : [],
+    receivingPlayerIds:
+      savedDraft && savedPartnerValid
+        ? savedDraft.receivingPlayerIds
+        : initialReceivingPlayerId
+          ? [initialReceivingPlayerId]
+          : [],
+    message: savedDraft?.message ?? '',
   };
   const [state, dispatch] = useReducer(
     tradeComposerReducer,
@@ -191,6 +213,38 @@ export function TradeComposer({
     validSendingPlayerIds,
   ]);
 
+  const hasUnsavedDraft =
+    validSendingPlayerIds.length > 0 ||
+    validReceivingPlayerIds.length > 0 ||
+    composerState.message.trim().length > 0;
+
+  useEffect(() => {
+    if (!leagueId || isCounter) return;
+    writeTradeComposerDraft(leagueId, {
+      partnerId: composerState.partnerId,
+      sendingPlayerIds: validSendingPlayerIds,
+      receivingPlayerIds: validReceivingPlayerIds,
+      message: composerState.message,
+    });
+  }, [
+    composerState.message,
+    composerState.partnerId,
+    isCounter,
+    leagueId,
+    validReceivingPlayerIds,
+    validSendingPlayerIds,
+  ]);
+
+  useEffect(() => {
+    if (!hasUnsavedDraft) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [hasUnsavedDraft]);
+
   useEffect(() => {
     if (pendingFocusRef.current === 'review-heading' && composerState.step === 'review') {
       reviewHeadingRef.current?.focus();
@@ -236,6 +290,7 @@ export function TradeComposer({
       message: composerState.message.trim() || undefined,
     });
     if (saved) {
+      clearTradeComposerDraft(leagueId);
       dispatch({ type: 'reset' });
     }
   }

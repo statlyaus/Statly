@@ -256,7 +256,14 @@ export default function LeagueSocialWidget({
     const intervalId = window.setInterval(() => {
       if (document.visibilityState === 'visible') void refreshUnread();
     }, UNREAD_POLL_INTERVAL_MS);
-    return () => window.clearInterval(intervalId);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void refreshUnread();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.clearInterval(intervalId);
+    };
   }, [badgeLive, leagueId, refreshUnread]);
 
   useEffect(() => {

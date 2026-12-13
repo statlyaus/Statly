@@ -92,14 +92,11 @@ describe('league settings route architecture', () => {
     );
   });
 
-  it('keeps the Firestore fallback behind the same normalized response shape', () => {
+  it('keeps league settings Prisma-only with no Firestore fallback', () => {
     const source = readSource();
 
-    expect(source).toContain("adminDb.collection('leagues').doc(id)");
-    expect(source).toContain('categories: normalizeLeagueCategories(data.categories)');
-    expect(source).toContain('positionLimits: normalizeDraftPositionLimits(data.positionLimits)');
-    expect(source).toContain('autoPickRules: normalizeDraftAutoPickRules(data.autoPickRules)');
-    expect(source).toContain("waiverRule: 'rolling'");
+    expect(source).not.toContain('adminDb');
+    expect(source).not.toContain("collection('leagues')");
   });
 
   it('requires persisted league identity instead of a magic local fixture', () => {
