@@ -5,14 +5,19 @@ import { X } from 'lucide-react';
 import { buttonStyles, fieldLabelStyles, fieldStyles } from '@/components/ui/controlStyles';
 import type { MatchLogTableState } from './useMatchLogTableState';
 
-/** Collapsible search, value, round and result filters. */
-export function MatchLogFilters({ table }: { table: MatchLogTableState }) {
+/**
+ * Collapsible value and result filters, opened by the "Filters" disclosure button in
+ * `MatchLogToolbar`, which renders this panel directly under its header row. `id` is the
+ * button's `aria-controls` target.
+ */
+export function MatchLogFilters({ table, id }: { table: MatchLogTableState; id: string }) {
   const { showFilters, filters, handleFilterChange, clearFilters } = table;
 
   return (
     <AnimatePresence>
       {showFilters && (
         <motion.div
+          id={id}
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: 'auto' }}
           exit={{ opacity: 0, height: 0 }}

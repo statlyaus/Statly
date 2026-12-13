@@ -173,7 +173,7 @@ export function TradeComposer({
           </div>
         </div>
         <div className="order-2 ml-auto flex shrink-0 items-center gap-2 sm:order-3">
-          {counterPartnerMemberId && onCancelCounter && !reviewing && (
+          {counterPartnerMemberId && onCancelCounter && (
             <button
               type="button"
               disabled={isSubmitting}
@@ -263,7 +263,6 @@ export function TradeComposer({
                 onMessageChange={(message) => dispatch({ type: 'setMessage', message })}
                 onBack={returnToEdit}
                 onSubmit={() => void submitReview()}
-                onCancelCounter={counterPartnerMemberId ? onCancelCounter : undefined}
               />
             </div>
           ) : (

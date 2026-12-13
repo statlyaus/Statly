@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { SocialBoardCategory, SocialPost } from '@/types/social';
@@ -101,5 +101,40 @@ describe('MessageBoardPanel colour hierarchy', () => {
       'cat-trades',
       'cat-general',
     ]);
+  });
+});
+
+describe('MessageBoardPanel new post focus', () => {
+  it('opens the form at the title, and returns focus to New post on cancel and after posting', async () => {
+    const onCreatePost = vi.fn().mockResolvedValue(announcement);
+    renderBoard({
+      actions: {
+        onRetry: vi.fn(),
+        onLoadMore: vi.fn(),
+        onSelectPost: vi.fn(),
+        onCreatePost,
+        onSortChange: vi.fn(),
+      },
+    });
+    const newPost = screen.getByRole('button', { name: 'New post' });
+    expect(newPost).not.toHaveAttribute('aria-expanded');
+
+    fireEvent.click(newPost);
+    expect(screen.getByLabelText('Post title')).toHaveFocus();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByLabelText('Post title')).not.toBeInTheDocument();
+    expect(newPost).toHaveFocus();
+
+    fireEvent.click(newPost);
+    fireEvent.change(screen.getByLabelText('Post title'), { target: { value: 'Trade deadline' } });
+    fireEvent.change(screen.getByLabelText('Post body'), { target: { value: 'It is Friday.' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Publish post' }));
+    });
+
+    expect(onCreatePost).toHaveBeenCalledOnce();
+    expect(screen.queryByLabelText('Post title')).not.toBeInTheDocument();
+    expect(newPost).toHaveFocus();
   });
 });

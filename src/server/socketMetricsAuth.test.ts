@@ -14,6 +14,13 @@ describe('Socket.IO /metrics access', () => {
     expect(socketMetricsAccess('Bearer nope', env)).toBe('unauthorized');
   });
 
+  it('reads a token after extra spaces, and turns away a long run of spaces quickly', () => {
+    expect(socketMetricsAccess('Bearer    secret-token', env)).toBe('allowed');
+    const started = performance.now();
+    expect(socketMetricsAccess(`Bearer ${' '.repeat(20_000)}\nx`, env)).toBe('unauthorized');
+    expect(performance.now() - started).toBeLessThan(100);
+  });
+
   it('is unavailable in production when no token is configured', () => {
     expect(socketMetricsAccess('Bearer anything', { NODE_ENV: 'production' })).toBe('unconfigured');
   });

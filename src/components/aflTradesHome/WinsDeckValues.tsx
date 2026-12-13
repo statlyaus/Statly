@@ -1,8 +1,9 @@
 import type { SyntheticEvent } from 'react';
 
 import type { WinsDeckCard } from './winsDeckModel';
-import { focusOutline, tableStyles } from '@/components/ui/controlStyles';
+import { tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
+import { disclosureSummary } from '@/components/ui/Disclosure';
 
 /**
  * A card's chart as text, behind "Show the values" as on the trade page's value line: the winner's
@@ -19,9 +20,7 @@ export function WinsDeckValues({
 }) {
   return (
     <details className={className} onToggle={onToggle}>
-      <summary
-        className={`min-h-11 cursor-pointer content-center text-sm text-muted-foreground ${focusOutline}`}
-      >
+      <summary className={cn(disclosureSummary, 'text-sm text-muted-foreground')}>
         Show the values
       </summary>
       <table className={cn(tableStyles.compactTable, 'text-sm tabular-nums')}>

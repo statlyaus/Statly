@@ -24,6 +24,7 @@ import {
   valueLineTakeaway,
   type ValueLineSeries,
 } from './valueLineChart';
+import { disclosureSummary } from '@/components/ui/Disclosure';
 
 /** Server render and first paint; the chart then follows its container's width. */
 const DEFAULT_WIDTH = 720;
@@ -261,7 +262,7 @@ export function TradeValueLine(
         </div>
 
         <details className="mt-3">
-          <summary className="cursor-pointer ts-small text-muted-foreground">
+          <summary className={cn(disclosureSummary, 'ts-small text-muted-foreground')}>
             Show the values
           </summary>
           <table className={cn(tableStyles.compactTable, 'mt-2 ts-small tabular-nums')}>

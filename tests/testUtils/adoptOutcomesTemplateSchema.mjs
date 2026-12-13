@@ -78,9 +78,11 @@ try {
       );
       await client.query(`ALTER ROUTINE ${routine} SET search_path TO ${rewritten.join(', ')}`);
     }
-    // CREATE OR REPLACE keeps the routine's OID, owner, grants and trigger bindings.
+    // CREATE OR REPLACE keeps the routine's OID, owner, grants and trigger bindings. The name is
+    // escaped because PostgreSQL identifiers may contain `$`, a regular expression metacharacter.
+    const templatePattern = templateSchema.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
     const templateName = new RegExp(
-      `(?<![A-Za-z0-9_$"])(?:"${templateSchema}"|${templateSchema})(?![A-Za-z0-9_$"])`,
+      `(?<![A-Za-z0-9_$"])(?:"${templatePattern}"|${templatePattern})(?![A-Za-z0-9_$"])`,
       'gu'
     );
     const bodies = await client.query(

@@ -67,6 +67,7 @@ export function buildNoLosersClubStrip({
     )
   );
   const seen = new Set<string>();
+  const finishedMatchKeys = new Set([...finishedMatchUids].map((uid) => joinKey(uid)));
   const games: NoLosersStripGame[] = [];
   for (const match of matches) {
     const matchUid = typeof match.match_uid === 'string' ? match.match_uid : null;
@@ -85,7 +86,7 @@ export function buildNoLosersClubStrip({
             homePoints: null,
             awayPoints: null,
             state:
-              fixture?.status === 'final' || finishedMatchUids.has(matchUid)
+              fixture?.status === 'final' || finishedMatchKeys.has(joinKey(matchUid))
                 ? 'RESULT_PENDING'
                 : fixture?.status === 'live'
                   ? 'IN_PROGRESS'

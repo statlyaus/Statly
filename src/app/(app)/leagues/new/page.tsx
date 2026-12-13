@@ -9,6 +9,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { buttonStyles } from '@/components/ui/controlStyles';
+import { disclosureSummary } from '@/components/ui/Disclosure';
 import { Spinner } from '@/components/ui/Spinner';
 
 import { DraftScheduleField } from '@/components/draft/DraftScheduleField';
@@ -176,7 +177,7 @@ export default function NewLeaguePage() {
             />
 
             <details className="border border-border bg-card p-4">
-              <summary className="cursor-pointer text-sm font-semibold text-foreground">
+              <summary className={cn(disclosureSummary, 'text-sm font-semibold text-foreground')}>
                 Draft type and pick order (defaults: {draftType === 'linear' ? 'Linear' : 'Snake'},{' '}
                 {pickOrder === 'manual' ? 'Manual' : 'Random'})
               </summary>
@@ -274,7 +275,11 @@ export default function NewLeaguePage() {
           </h2>
           {[
             { icon: Trophy, label: 'League size', value: `${teamCount} teams` },
-            { icon: Settings2, label: 'Scoring', value: NEW_LEAGUE_SCORING_FORMAT.replace('-', ' ') },
+            {
+              icon: Settings2,
+              label: 'Scoring',
+              value: NEW_LEAGUE_SCORING_FORMAT.replace('-', ' '),
+            },
             {
               icon: CalendarClock,
               label: 'Draft',
