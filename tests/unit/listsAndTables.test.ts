@@ -63,6 +63,7 @@ describe('lists and tables', () => {
     'src/components/league/matchups/LeagueMatchupsPanel.tsx',
     'src/components/draft/DraftClubsDirectory.tsx',
     'src/components/advanced/RealTimeMatchCenter.tsx',
+    'src/components/league/LeagueTeamsPanel.tsx',
   ])('%s pins the row identity on sideways scroll', (path) => {
     expect(read(path)).toContain('sticky left-0');
   });

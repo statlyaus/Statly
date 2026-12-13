@@ -75,7 +75,7 @@ export function WaiverPlayerTable({
           aria-label="Available waiver players"
         >
           <caption className="sr-only">
-            Available waiver players with profile, league stats, and waiver claim actions.
+            Available waiver players with Statly Z, league stats, and waiver claim actions.
           </caption>
           <colgroup>
             <col
@@ -166,7 +166,7 @@ export function WaiverPlayerTable({
                   key={player.id}
                   className={cn(
                     tableStyles.row,
-                    'transition-colors hover:bg-muted/50',
+                    'group transition-colors hover:bg-muted/50',
                     isSelected && 'bg-primary/5'
                   )}
                 >
@@ -174,7 +174,11 @@ export function WaiverPlayerTable({
                     scope="row"
                     className={cn(
                       tableStyles.td,
-                      'sticky left-0 z-[1] bg-card font-normal shadow-[1px_0_0_0_var(--border)] sm:px-5'
+                      // Pinned, so it must stay opaque: mix the row's selected and hover tints into the card.
+                      'sticky left-0 z-[1] font-normal shadow-[1px_0_0_0_var(--border)] transition-colors group-hover:bg-[color-mix(in_srgb,var(--muted)_50%,var(--card))] sm:px-5',
+                      isSelected
+                        ? 'bg-[color-mix(in_srgb,var(--primary)_5%,var(--card))]'
+                        : 'bg-card'
                     )}
                   >
                     <div className="flex min-w-0 items-center gap-3">

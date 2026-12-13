@@ -87,38 +87,32 @@ function NineCategoryRankingsTable({ players }: Props): React.JSX.Element {
           <caption className="sr-only">Nine category player rankings table</caption>
           <thead className="sticky top-0 z-50 border-b-[1.5px] border-foreground bg-muted print:static">
             <tr className={cn(tableStyles.headRow, 'border-b-[1.5px] border-foreground bg-muted')}>
-              <th scope="col" className={cn(tableStyles.th, 'sticky top-0 bg-muted px-3')}>
+              <th scope="col" className={cn(tableStyles.th, 'bg-muted px-3')}>
                 Rank
               </th>
               {/* Player stays pinned on sideways scroll; Rank scrolls under it. */}
-              <th scope="col" className={cn(tableStyles.th, 'sticky left-0 top-0 z-10 bg-muted')}>
+              <th scope="col" className={cn(tableStyles.th, 'sticky left-0 z-10 bg-muted')}>
                 Player
               </th>
-              <th scope="col" className={cn(tableStyles.th, 'sticky top-0 bg-muted px-3')}>
+              <th scope="col" className={cn(tableStyles.th, 'bg-muted px-3')}>
                 Team
               </th>
-              <th scope="col" className={cn(tableStyles.th, 'sticky top-0 bg-muted px-3')}>
+              <th scope="col" className={cn(tableStyles.th, 'bg-muted px-3')}>
                 <abbr title="Position" className="no-underline">
                   Pos
                 </abbr>
               </th>
-              <th
-                scope="col"
-                className={cn(tableStyles.th, tableStyles.number, 'sticky top-0 bg-muted px-3')}
-              >
+              <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'bg-muted px-3')}>
                 Games
               </th>
-              <th
-                scope="col"
-                className={cn(tableStyles.th, tableStyles.number, 'sticky top-0 bg-muted px-3')}
-              >
+              <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'bg-muted px-3')}>
                 Overall
               </th>
               {CATEGORY_COLUMNS.map(({ key, label, shortLabel }) => (
                 <th
                   key={key}
                   scope="col"
-                  className={cn(tableStyles.th, tableStyles.number, 'sticky top-0 bg-muted px-2')}
+                  className={cn(tableStyles.th, tableStyles.number, 'bg-muted px-2')}
                 >
                   <abbr title={label} className="no-underline">
                     {shortLabel}

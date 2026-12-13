@@ -21,9 +21,11 @@ const headNumberCell = cn(headCell, tableStyles.number);
 const numberCell = cn(tableStyles.td, tableStyles.number, 'px-3 font-medium');
 // Season and Round stay pinned on sideways scroll so each row keeps its identity on a phone.
 const stickySeason = 'sticky left-0';
-const stickyRound = 'sticky left-20';
+const stickyRound = 'sticky left-20 shadow-[1px_0_0_0_var(--border)]';
 const stickyHead = 'z-20 bg-muted';
-const stickyBody = 'z-[1] bg-background';
+// Pinned cells stay opaque, so they take the row's hover tint themselves.
+const stickyBody =
+  'z-[1] bg-background transition-colors group-hover:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))]';
 
 /** The sortable match log table. */
 export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
@@ -235,6 +237,7 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
                 transition={{ delay: index * 0.05 }}
                 className={cn(
                   tableStyles.linkRow,
+                  'group',
                   // Separate borders keep the sticky head's rule, so the row rule sits on its cells.
                   '[&:last-child>td]:border-b-0 [&>td]:border-b [&>td]:border-border',
                   'cursor-pointer duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
@@ -348,7 +351,7 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
                         setSelectedMatch(log);
                       }}
                       className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 gap-1 px-3 text-xs')}
-                      aria-label={`View ${log.season ?? ''} round ${formatRound(log.round)} against ${log.opponent}`}
+                      aria-label={`View ${log.season ?? 'unknown season'} round ${formatRound(log.round)} against ${log.opponent}`}
                     >
                       <Eye aria-hidden="true" className="size-4" />
                       View

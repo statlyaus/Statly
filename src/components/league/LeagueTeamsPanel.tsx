@@ -6,7 +6,12 @@ import { useRouter } from 'next/navigation';
 import type { League, LeagueMember } from '@/types/leagues';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
-import { buttonStyles, tableStyles, textLinkStyles } from '@/components/ui/controlStyles';
+import {
+  buttonStyles,
+  focusOutline,
+  tableStyles,
+  textLinkStyles,
+} from '@/components/ui/controlStyles';
 import { Spinner } from '@/components/ui/Spinner';
 import { cn } from '@/lib/utils';
 import {
@@ -144,7 +149,13 @@ export function LeagueTeamsPanel({
           {teamActionMessage.text}
         </div>
       )}
-      <div className={tableStyles.frame}>
+      <div
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- A wide table needs a keyboard-scroll target.
+        tabIndex={0}
+        role="region"
+        aria-label="League teams"
+        className={cn(tableStyles.frame, focusOutline)}
+      >
         <table className={cn(tableStyles.table, 'min-w-[44rem] table-fixed')}>
           <colgroup>
             <col className="w-[34%]" />
@@ -155,7 +166,7 @@ export function LeagueTeamsPanel({
           </colgroup>
           <thead>
             <tr className={tableStyles.headRow}>
-              <th scope="col" className={tableStyles.th}>
+              <th scope="col" className={cn(tableStyles.th, 'sticky left-0 z-10 bg-muted')}>
                 Team
               </th>
               <th scope="col" className={tableStyles.th}>
@@ -179,7 +190,12 @@ export function LeagueTeamsPanel({
 
               return (
                 <tr key={member.id} className={cn(tableStyles.row, 'bg-card')}>
-                  <td className={tableStyles.td}>
+                  <td
+                    className={cn(
+                      tableStyles.td,
+                      'sticky left-0 z-[1] bg-card shadow-[1px_0_0_0_var(--border)]'
+                    )}
+                  >
                     <div className="flex min-w-0 items-center gap-3">
                       <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-sm font-semibold text-foreground">
                         {getTeamInitials(member.teamName)}

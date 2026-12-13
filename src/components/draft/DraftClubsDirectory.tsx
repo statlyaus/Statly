@@ -315,11 +315,11 @@ export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
             </thead>
             <tbody>
               {sortedClubs.map((club) => (
-                <tr key={club.clubSlug} className={tableStyles.linkRow}>
+                <tr key={club.clubSlug} className={cn(tableStyles.linkRow, 'group')}>
                   <td
                     className={cn(
                       tableStyles.td,
-                      'sticky left-0 z-[1] min-w-0 bg-card shadow-[1px_0_0_0_var(--border)]'
+                      'sticky left-0 z-[1] min-w-0 bg-card shadow-[1px_0_0_0_var(--border)] transition-colors group-hover:bg-[color-mix(in_srgb,var(--muted)_50%,var(--card))]'
                     )}
                   >
                     <div className="flex items-center gap-2">
