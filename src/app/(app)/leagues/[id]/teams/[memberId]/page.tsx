@@ -5,8 +5,6 @@ export const metadata: Metadata = { title: 'Team' };
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
-export const metadata: Metadata = { title: 'Team roster | Statly' };
-
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { NotLeagueMember } from '@/components/league/NotLeagueMember';
 import { tableStyles } from '@/components/ui/controlStyles';

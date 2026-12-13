@@ -6,8 +6,6 @@ export const metadata: Metadata = { title: 'Help' };
 import { NO_LOSERS_EXPLANATION } from '@/lib/leagueFormatOptions';
 import { FANTASY_CATEGORIES, REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
 
-export const metadata: Metadata = { title: 'Help | Statly' };
-
 // The rules here restate docs/product/league-competition-rules.md and docs/domain/. Change them together.
 
 function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {

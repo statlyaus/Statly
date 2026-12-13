@@ -7,8 +7,6 @@ import NineCategoryRankingsTable from '@/components/rankings/NineCategoryRanking
 import { resolveCurrentStatsSeason } from '@/server/players/currentStatsSeason';
 import { getCategoryRankings } from '@/server/rankings/getCategoryRankings';
 
-export const metadata: Metadata = { title: 'Player rankings | Statly' };
-
 // Same five-minute freshness the rankings API advertises to the CDN.
 const getDefaultRankings = unstable_cache(
   async () => getCategoryRankings({ season: await resolveCurrentStatsSeason() }),

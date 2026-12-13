@@ -6,8 +6,6 @@ import { redirect } from 'next/navigation';
 import type { DraftStatus } from '@prisma/client';
 import { History, Trophy } from 'lucide-react';
 
-export const metadata: Metadata = { title: 'Drafts | Statly' };
-
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import {
