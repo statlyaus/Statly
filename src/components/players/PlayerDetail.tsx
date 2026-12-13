@@ -51,10 +51,12 @@ export const PlayerDetail = ({ player }: PlayerDetailProps): ReactElement => {
         totalValue: readMatchStatlyValue(log) ?? 0,
         opposition: log.opponent,
         categories: Object.fromEntries(
-          categoryProfile.map((category) => [
-            category.key,
-            readMatchCategory(log, category.key) ?? 0,
-          ])
+          categoryProfile.flatMap((category) => {
+            const value = readMatchCategory(log, category.key);
+            return typeof value === 'number' && Number.isFinite(value)
+              ? [[category.key, value] as const]
+              : [];
+          })
         ),
       })),
     [matchLogs]
@@ -116,8 +118,8 @@ export const PlayerDetail = ({ player }: PlayerDetailProps): ReactElement => {
           };
         });
 
-        // Sort matches by round in descending order
-        processedMatches.sort((a, b) => b.round - a.round);
+        // Sort matches by season descending, then round descending
+        processedMatches.sort((a, b) => (b.season ?? 0) - (a.season ?? 0) || b.round - a.round);
 
         setMatchLogs(processedMatches);
       } catch (err: unknown) {

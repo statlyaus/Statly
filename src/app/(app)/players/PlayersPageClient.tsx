@@ -22,6 +22,7 @@ import {
   getPlayerPerGame,
   parsePlayersSortDir,
   parsePlayersSortKey,
+  PLAYER_POSITION_OPTIONS,
   PLAYERS_CATEGORY_COLUMNS,
   PLAYERS_PAGE_SIZE,
   type PlayersSortDir,
@@ -41,11 +42,13 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
   const searchParams = useSearchParams();
   const initialQuery = searchParams?.get('q') ?? '';
   const initialTeamFilter = searchParams?.get('club') || 'ALL';
+  const initialPositionFilter = searchParams?.get('pos') || 'ALL';
   const initialSortKey = parsePlayersSortKey(searchParams?.get('sort') ?? null);
   const initialSortDir = parsePlayersSortDir(searchParams?.get('dir') ?? null, initialSortKey);
 
   const [query, setQuery] = useState(initialQuery);
   const [teamFilter, setTeamFilter] = useState(initialTeamFilter);
+  const [positionFilter, setPositionFilter] = useState(initialPositionFilter);
   const [sortKey, setSortKey] = useState<PlayersSortKey>(initialSortKey);
   const [sortDir, setSortDir] = useState<PlayersSortDir>(initialSortDir);
   const [visibleCount, setVisibleCount] = useState(PLAYERS_PAGE_SIZE);
@@ -54,6 +57,7 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
     (next: {
       q?: string;
       club?: string;
+      pos?: string;
       sort?: PlayersSortKey;
       dir?: PlayersSortDir;
       seasonValue?: string | number | null;
@@ -66,10 +70,12 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
       }
       const nextQ = (next.q ?? query).trim();
       const nextClub = next.club ?? teamFilter;
+      const nextPos = next.pos ?? positionFilter;
       const nextSort = next.sort ?? sortKey;
       const nextDir = next.dir ?? sortDir;
       if (nextQ) params.set('q', nextQ);
       if (nextClub && nextClub !== 'ALL') params.set('club', nextClub);
+      if (nextPos && nextPos !== 'ALL') params.set('pos', nextPos);
       if (nextSort !== 'name' || nextDir !== 'asc') {
         params.set('sort', nextSort);
         params.set('dir', nextDir);
@@ -77,11 +83,17 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
       const qs = params.toString();
       return qs ? `/players?${qs}` : '/players';
     },
-    [query, searchParams, sortDir, sortKey, teamFilter]
+    [positionFilter, query, searchParams, sortDir, sortKey, teamFilter]
   );
 
   const syncUrl = useCallback(
-    (next: { q?: string; club?: string; sort?: PlayersSortKey; dir?: PlayersSortDir }) => {
+    (next: {
+      q?: string;
+      club?: string;
+      pos?: string;
+      sort?: PlayersSortKey;
+      dir?: PlayersSortDir;
+    }) => {
       router.replace?.(buildPlayersUrl(next), { scroll: false });
     },
     [buildPlayersUrl, router]
@@ -98,8 +110,8 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
   );
 
   const visiblePlayers = useMemo(
-    () => filterAndSortPlayers(players, { query, teamFilter, sortKey, sortDir }),
-    [players, teamFilter, query, sortDir, sortKey]
+    () => filterAndSortPlayers(players, { query, teamFilter, positionFilter, sortKey, sortDir }),
+    [players, positionFilter, teamFilter, query, sortDir, sortKey]
   );
 
   const shownPlayers = visiblePlayers.slice(0, visibleCount);
@@ -142,7 +154,7 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
         </p>
       </header>
 
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px_140px] sm:items-end">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px_150px_140px] sm:items-end">
         <label className={fieldLabelStyles}>
           <span>Search players</span>
           <span className="relative block">
@@ -181,6 +193,26 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
             {teams.map((team) => (
               <option key={team} value={team}>
                 {team}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={fieldLabelStyles}>
+          <span>Filter by position</span>
+          <select
+            value={positionFilter}
+            onChange={(event) => {
+              const nextPos = event.target.value;
+              setPositionFilter(nextPos);
+              setVisibleCount(PLAYERS_PAGE_SIZE);
+              syncUrl({ pos: nextPos });
+            }}
+            className={fieldStyles()}
+          >
+            <option value="ALL">All positions</option>
+            {PLAYER_POSITION_OPTIONS.map((position) => (
+              <option key={position} value={position}>
+                {position}
               </option>
             ))}
           </select>

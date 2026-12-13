@@ -6,18 +6,40 @@ export const metadata: Metadata = { title: 'Rankings' };
 
 import NineCategoryRankingsTable from '@/components/rankings/NineCategoryRankingsTable';
 import { resolveCurrentStatsSeason } from '@/server/players/currentStatsSeason';
+import { listStatSeasons } from '@/server/players/playerPoolReadModel';
 import { getCategoryRankings } from '@/server/rankings/getCategoryRankings';
 
 // Same five-minute freshness the rankings API advertises to the CDN.
-const getDefaultRankings = unstable_cache(
-  async () => getCategoryRankings({ season: await resolveCurrentStatsSeason() }),
+const getCachedRankingsSeasons = unstable_cache(
+  () => listStatSeasons().catch(() => [] as number[]),
+  ['rankings:seasons'],
+  {
+    revalidate: 300,
+  }
+);
+
+const getSeasonRankings = unstable_cache(
+  async (season: number) => getCategoryRankings({ season }),
   // v2: the nine real-data categories (camelCase keys, null for an unreported stat).
-  ['rankings:default:current-season:v2'],
+  ['rankings:by-season:v2'],
   { revalidate: 300 }
 );
 
-export default async function RankingsPage() {
-  const { players } = await getDefaultRankings();
+export default async function RankingsPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ season?: string }>;
+} = {}) {
+  const query = searchParams ? await searchParams : {};
+  const [seasons, defaultSeason] = await Promise.all([
+    getCachedRankingsSeasons(),
+    resolveCurrentStatsSeason(),
+  ]);
+  const requestedSeason = Number(query.season);
+  const season = seasons.includes(requestedSeason)
+    ? requestedSeason
+    : (seasons[0] ?? defaultSeason);
+  const { players } = await getSeasonRankings(season);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -77,7 +99,7 @@ export default async function RankingsPage() {
       </header>
 
       {/* Rankings table */}
-      <NineCategoryRankingsTable players={players} />
+      <NineCategoryRankingsTable players={players} seasons={seasons} season={season} />
     </div>
   );
 }
