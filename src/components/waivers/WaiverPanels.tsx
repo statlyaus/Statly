@@ -1,10 +1,19 @@
 'use client';
 
-import React from 'react';
-import { CheckCircle2, Clock, AlertTriangle, XCircle } from 'lucide-react';
+import React, { useState } from 'react';
+import Link from 'next/link';
+import { CheckCircle2, Clock, AlertTriangle, X, XCircle } from 'lucide-react';
 
 import { clubRecordSrText, formatClubRecord } from '@/components/league/noLosers/noLosersDisplay';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { SearchField } from '@/components/ui/SearchField';
+import {
+  buttonStyles,
+  fieldLabelStyles,
+  fieldStyles,
+  textLinkStyles,
+} from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
 import {
@@ -62,47 +71,33 @@ export function ClaimStatusIcon({ status }: { status: WaiverClaimStatus }): Reac
   return <Clock className="h-5 w-5 text-muted-foreground" aria-hidden="true" />;
 }
 
-export function WaiverOverview(): React.JSX.Element {
-  const titleId = React.useId();
+export function WaiverOverview({ isFaab = false }: { isFaab?: boolean }): React.JSX.Element {
+  const [dismissed, setDismissed] = useState(false);
+
+  if (dismissed) {
+    return <></>;
+  }
+
   return (
-    <section
-      className="border border-border bg-card p-4 text-card-foreground"
-      aria-labelledby={titleId}
-    >
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))]">
-        <div>
-          <h1 id={titleId} className="text-xl font-semibold text-foreground">
-            Waivers overview
-          </h1>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Players who are not on a league roster are available through the waiver wire. Add from
-            this free-agent table, and drop a rostered player when your roster would exceed the
-            league maximum.
-          </p>
-        </div>
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">Standard waivers</h2>
-          <p className="mt-2 text-xs leading-5 text-muted-foreground">
-            Unsigned players go on waivers after the draft, weekly play, or roster drops. Claims
-            process by waiver order, then unclaimed players become free agents.
-          </p>
-        </div>
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">Salary cap continuous</h2>
-          <p className="mt-2 text-xs leading-5 text-muted-foreground">
-            Teams bid from a budget. Claims process in batches; the highest offer wins, with waiver
-            priority used as the tiebreaker.
-          </p>
-        </div>
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">No waivers</h2>
-          <p className="mt-2 text-xs leading-5 text-muted-foreground">
-            Free agents are immediately available. Most leagues use waivers so every manager has a
-            fair claim window.
-          </p>
-        </div>
-      </div>
-    </section>
+    <div className="flex flex-wrap items-center justify-between gap-3 border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+      <p className="min-w-0 flex-1">
+        {isFaab
+          ? 'FAAB bidding league: place a private bid on available players. The highest bid wins when waivers run, with waiver priority as tiebreaker.'
+          : 'Rolling priority league: claims process in waiver priority order, and winning a claim moves you to the back.'}{' '}
+        <Link href="/help#waivers" className={`${textLinkStyles} whitespace-nowrap`}>
+          How waivers work
+        </Link>
+      </p>
+      <button
+        type="button"
+        onClick={() => setDismissed(true)}
+        aria-label="Hide waiver note"
+        className={buttonStyles({ variant: 'ghost', size: 'xs', className: 'shrink-0' })}
+      >
+        <X className="size-4" aria-hidden="true" />
+        <span className="sr-only">Hide</span>
+      </button>
+    </div>
   );
 }
 
@@ -129,54 +124,51 @@ export function WaiverToolbar({
 }): React.JSX.Element {
   return (
     <div className="border-b border-border bg-muted/50 px-4 py-4 sm:px-5">
-      <div className="flex flex-col gap-4 xl:flex-row">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-end">
         <div className="flex-1">
-          <label htmlFor="waiver-player-search" className="sr-only">
-            Search waiver players
+          <label htmlFor="waiver-player-search" className={fieldLabelStyles}>
+            Search players
           </label>
-          <input
+          <SearchField
             id="waiver-player-search"
-            type="search"
-            enterKeyHint="search"
             value={searchTerm}
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder="Search players by name, position, or club..."
-            className="block w-full rounded-md border border-input bg-background px-3 py-2.5 text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
           />
         </div>
 
         <div className="xl:w-48">
-          <label htmlFor="waiver-position-filter" className="sr-only">
-            Filter waiver players by position
+          <label htmlFor="waiver-position-filter" className={fieldLabelStyles}>
+            Position
           </label>
           <select
             id="waiver-position-filter"
             value={positionFilter}
             onChange={(event) => onPositionFilterChange(event.target.value)}
-            className="block w-full rounded-md border border-input bg-background px-3 py-2.5 text-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+            className={cn(fieldStyles(), 'mt-1 block')}
           >
             {availablePositions.map((position) => (
               <option key={position} value={position}>
-                {position === 'ALL' ? 'All Positions' : position}
+                {position === 'ALL' ? 'All positions' : position}
               </option>
             ))}
           </select>
         </div>
 
         <div className="xl:w-48">
-          <label htmlFor="waiver-sort-by" className="sr-only">
-            Sort waiver players
+          <label htmlFor="waiver-sort-by" className={fieldLabelStyles}>
+            Sort by
           </label>
           <select
             id="waiver-sort-by"
             value={sortBy}
             onChange={(event) => onSortChange(event.target.value as WaiverSortKey)}
-            className="block w-full rounded-md border border-input bg-background px-3 py-2.5 text-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+            className={cn(fieldStyles(), 'mt-1 block')}
           >
             <option value="statlyZ">Sort by Statly Z</option>
-            <option value="name">Sort by Name</option>
-            <option value="position">Sort by Position</option>
-            <option value="club">Sort by Club</option>
+            <option value="name">Sort by name</option>
+            <option value="position">Sort by position</option>
+            <option value="club">Sort by club</option>
           </select>
         </div>
       </div>
@@ -188,7 +180,31 @@ export function WaiverToolbar({
   );
 }
 
-export function EmptyWaiverTable(): React.JSX.Element {
+export function EmptyWaiverTable({
+  hasActiveFilters = false,
+  onClearFilters,
+}: {
+  hasActiveFilters?: boolean;
+  onClearFilters?: () => void;
+} = {}): React.JSX.Element {
+  if (hasActiveFilters) {
+    return (
+      <EmptyState
+        title="No free agents match your search"
+        headingLevel={2}
+        message="Try another search term or clear your active filters."
+        action={
+          onClearFilters ? (
+            <button type="button" onClick={onClearFilters} className={buttonStyles({ size: 'sm' })}>
+              Clear filters
+            </button>
+          ) : undefined
+        }
+        className="border border-border bg-card"
+      />
+    );
+  }
+
   return (
     <div className="flex min-h-80 flex-col items-center justify-center border border-border bg-card px-6 py-12 text-center text-card-foreground">
       <Clock className="mb-3 h-10 w-10 text-muted-foreground" aria-hidden="true" />
@@ -262,7 +278,7 @@ export function MyClaimsPanel({
                     <button
                       type="button"
                       onClick={() => onCancelClaim(claim.id)}
-                      className={buttonStyles({ size: 'xs' })}
+                      className={buttonStyles({ size: 'xs', className: 'max-sm:min-h-11' })}
                     >
                       Cancel
                     </button>

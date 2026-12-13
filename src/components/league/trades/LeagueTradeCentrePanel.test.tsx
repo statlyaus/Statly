@@ -766,6 +766,7 @@ describe('LeagueTradeCentrePanel', () => {
     renderOffersPanel();
 
     await user.click(screen.getByRole('button', { name: 'Decline' }));
+    await user.click(screen.getByRole('button', { name: 'Decline trade' }));
 
     expect(
       await screen.findByText('This offer had expired, so it was closed.')

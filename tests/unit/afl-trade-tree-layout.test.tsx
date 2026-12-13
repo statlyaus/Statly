@@ -2,7 +2,10 @@ import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { TradeTree } from '@/components/aflTradeStory/TradeTree';
+import { COMPACT, FULL } from '@/components/aflTradeStory/tradeTreeGeometry';
+import { tradeTree } from '@/components/aflTradeStory/tradeTreeModel';
 import { aflTradeStorySamples } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
+import type { AflTradeStory } from '@/server/aflTradeIntelligence/valuation/realizedTradeStory';
 
 /**
  * No two labels in the trade tree's chart meet (owner, 2026-11-27: "not used" over the pick's name,
@@ -42,19 +45,55 @@ const meet = (a: Box, b: Box) =>
 
 const trades = aflTradeStorySamples.list().stories.map(({ tradeId }) => tradeId);
 
+/** Too long for the Player column on one line at either size, so every player takes two. */
+const LONG_NAME = 'Alexander Ugle-Hagan';
+const withLongNames = (story: AflTradeStory): AflTradeStory =>
+  JSON.parse(
+    JSON.stringify(story).replace(/"playerName":"[^"]*"/gu, `"playerName":"${LONG_NAME}"`)
+  ) as AflTradeStory;
+
 describe('trade tree layout', () => {
-  it.each(trades)('keeps every chart label clear of the others in %s', (tradeId) => {
-    const story = aflTradeStorySamples.load(tradeId)!.story;
-    for (const compact of [false, true]) {
-      const { container, unmount } = render(<TradeTree story={story} compact={compact} />);
-      for (const svg of container.querySelectorAll('svg')) {
-        const all = boxes(svg);
-        const clashes = all.flatMap((a, i) =>
-          all.slice(i + 1).flatMap((b) => (meet(a, b) ? [`«${a.text}» meets «${b.text}»`] : []))
-        );
-        expect(clashes, compact ? 'compact' : 'full').toEqual([]);
+  it.each(trades.flatMap((tradeId) => [[tradeId, false] as const, [tradeId, true] as const]))(
+    'keeps every chart label clear of the others in %s (long names: %s)',
+    (tradeId, longNames) => {
+      const sample = aflTradeStorySamples.load(tradeId)!.story;
+      const story = longNames ? withLongNames(sample) : sample;
+      for (const compact of [false, true]) {
+        const { container, unmount } = render(<TradeTree story={story} compact={compact} />);
+        for (const svg of container.querySelectorAll('svg')) {
+          const all = boxes(svg);
+          const clashes = all.flatMap((a, i) =>
+            all.slice(i + 1).flatMap((b) => (meet(a, b) ? [`«${a.text}» meets «${b.text}»`] : []))
+          );
+          expect(clashes, compact ? 'compact' : 'full').toEqual([]);
+        }
+        unmount();
       }
-      unmount();
+    }
+  );
+
+  it.each(trades)('writes every player and club name in full in %s', (tradeId) => {
+    // Apple's column views: a name too long for its column is still read in full. It takes a
+    // second line rather than "…" or an abbreviation.
+    const story = withLongNames(aflTradeStorySamples.load(tradeId)!.story);
+    const { groups } = tradeTree(story);
+    const { container } = render(<TradeTree story={story} />);
+    for (const [selector, layout] of [
+      ['svg.tt-chart-tree', FULL],
+      ['svg.tt-chart-mid', COMPACT],
+    ] as const) {
+      const svg = container.querySelector(selector)!;
+      const player = [...svg.querySelectorAll(`text[x="${layout.BECAME_X}"]`)].map(
+        (node) => node.textContent ?? ''
+      );
+      expect(player.filter((text) => text.includes('…'))).toEqual([]);
+      // Each player once, whole: on one line where the PAV leaves room, else on two.
+      const players = groups.flatMap(({ lanes }) => lanes.filter((lane) => lane.player));
+      expect(player.join(' ').split(LONG_NAME)).toHaveLength(players.length + 1);
+      const clubs = [...svg.querySelectorAll('text.tt-svg-label')].map((n) => n.textContent);
+      if (layout === FULL)
+        expect(clubs.join(' ')).toBe(groups.map(({ clubName }) => clubName).join(' '));
+      else expect(clubs.filter((text) => text?.includes('…'))).toEqual([]);
     }
   });
 

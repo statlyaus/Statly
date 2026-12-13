@@ -37,8 +37,8 @@ export const TRANSPORT_START_FAILED_MESSAGE =
 // Firebase errors carry a code; never show their raw message. Our own errors (no code) are already plain.
 export const authErrorMessage = (err: unknown, isSignup: boolean): string | null => {
   const fallback = isSignup
-    ? 'Could not create your account. Please try again.'
-    : 'Sign-in failed. Please try again.';
+    ? 'Could not create your account. Try again.'
+    : 'Sign-in failed. Try again.';
   if ((err as { name?: unknown } | null)?.name === 'AuthServiceWorkerError') {
     const code = (err as { code?: unknown }).code;
     return code === 'unsupported' || code === 'insecure-context'
@@ -58,7 +58,7 @@ export const authErrorMessage = (err: unknown, isSignup: boolean): string | null
 // signed out.
 export const SESSION_ENDED_MESSAGE = 'Your session ended. Sign in again.';
 export const SESSION_CHECK_FAILED_MESSAGE =
-  "We couldn't check your session. Check your connection and try again.";
+  'Session could not be checked. Check your connection and try again.';
 export interface FormValidation {
   email: {
     isValid: boolean;

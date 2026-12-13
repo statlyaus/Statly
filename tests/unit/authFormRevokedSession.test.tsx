@@ -64,7 +64,7 @@ describe('AuthForm on /login with a signed-in browser', () => {
       );
       expect(auth.logout).toHaveBeenCalledTimes(1);
       expect(replace).not.toHaveBeenCalled();
-      expect(screen.getByLabelText('Email Address')).toBeInTheDocument();
+      expect(screen.getByLabelText('Email address')).toBeInTheDocument();
     }
   );
 
@@ -75,7 +75,7 @@ describe('AuthForm on /login with a signed-in browser', () => {
       .mockResolvedValueOnce(undefined);
     const auth = renderLogin({ refreshIdToken });
 
-    expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't check your session.");
+    expect(await screen.findByRole('alert')).toHaveTextContent('Session could not be checked.');
     expect(auth.logout).not.toHaveBeenCalled();
     expect(replace).not.toHaveBeenCalled();
 

@@ -2,7 +2,7 @@
 
 import React from 'react';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import type { PlayerOption } from './waiverHelpers';
 
@@ -55,7 +55,10 @@ export function WaiverClaimForm({
       <div className="grid gap-2 sm:grid-cols-2">
         <div>
           <label htmlFor={bidId} className="text-xs font-medium text-muted-foreground">
-            FAAB bid
+            <abbr title="Free Agent Acquisition Budget" className="no-underline">
+              FAAB
+            </abbr>{' '}
+            bid
           </label>
           <input
             id={bidId}
@@ -84,7 +87,7 @@ export function WaiverClaimForm({
             id={`waiver-drop-${player.id}`}
             value={dropPlayerId}
             onChange={(event) => onDropChange(event.target.value)}
-            className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+            className={cn(fieldStyles(), 'mt-1')}
           >
             <option value="">None</option>
             {rosterDropOptions.map((option) => (

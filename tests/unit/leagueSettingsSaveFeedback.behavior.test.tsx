@@ -47,7 +47,14 @@ const settingsPayload = {
 function mockSave(response: { ok: boolean; status?: number; body: unknown }) {
   authenticatedFetchMock.mockImplementation(async (_url: string, init?: RequestInit) => {
     if (init?.method === 'PUT') {
-      return { ok: response.ok, status: response.status ?? 200, json: async () => response.body };
+      return {
+        ok: response.ok,
+        status: response.status ?? 200,
+        json: async () => {
+          if (response.body instanceof Error) throw response.body;
+          return response.body;
+        },
+      };
     }
     return { ok: true, json: async () => settingsPayload };
   });
@@ -101,5 +108,51 @@ describe('league settings save result', () => {
     );
     expect(save.parentElement).toContainElement(screen.getByRole('status'));
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says the problem is on our side when the server gives no reason', async () => {
+    mockSave({ ok: false, status: 500, body: { success: false } });
+
+    await renderAndSave();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Something went wrong on our side. Try again in a moment.');
+    expect(alert).not.toHaveTextContent(/status 500/u);
+  });
+
+  it('says the problem is on our side when the server reply is not readable', async () => {
+    mockSave({ ok: false, status: 502, body: new SyntaxError('Unexpected token < in JSON') });
+
+    await renderAndSave();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Something went wrong on our side. Try again in a moment.');
+    expect(alert).not.toHaveTextContent(/Unexpected token/u);
+  });
+
+  it('asks the reader to check their connection when the request never reaches us', async () => {
+    authenticatedFetchMock.mockImplementation(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') throw new TypeError('Failed to fetch');
+      return { ok: true, json: async () => settingsPayload };
+    });
+
+    await renderAndSave();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Check your connection and try again.');
+    expect(alert).not.toHaveTextContent(/Failed to fetch/u);
+  });
+
+  it('stops saying the settings are saved once they are changed again', async () => {
+    mockSave({ ok: true, body: settingsPayload });
+
+    await renderAndSave();
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('League settings saved.')
+    );
+
+    fireEvent.change(screen.getByLabelText('Max Teams'), { target: { value: '10' } });
+
+    expect(screen.getByRole('status')).not.toHaveTextContent('League settings saved.');
   });
 });

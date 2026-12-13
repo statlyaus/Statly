@@ -18,7 +18,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/leagues/league-1/roster',
 }));
 
-vi.mock('@/components/PlayerSearch', () => ({ default: () => null }));
+vi.mock('@/components/players/PlayerSearch', () => ({ default: () => null }));
 vi.mock('@/components/navigation/LeagueSwitcher', () => ({ default: () => null }));
 
 import MainNavigation from '@/components/navigation/MainNavigation';
@@ -36,6 +36,14 @@ describe('MainNavigation sign out', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubGlobal('location', { ...window.location, assign });
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+    );
   });
 
   afterEach(() => {

@@ -43,7 +43,12 @@ export default async function LoginPage({
             <div className="border border-border bg-background p-5 sm:p-6">
               <Suspense
                 fallback={
-                  <div className="animate-pulse space-y-6">
+                  <div
+                    role="status"
+                    aria-busy="true"
+                    className="animate-pulse motion-reduce:animate-none space-y-6"
+                  >
+                    <span className="sr-only">Loading sign-in form</span>
                     <div className="h-12 bg-muted"></div>
                     <div className="h-12 bg-muted"></div>
                     <div className="h-12 bg-muted"></div>
@@ -69,7 +74,7 @@ export default async function LoginPage({
                     Don&apos;t have an account? Sign up
                   </Button>
                   <Button
-                    href="/forgot-password"
+                    href={withSafeNext('/forgot-password', nextUrl)}
                     variant="ghost"
                     className="w-full justify-center text-sm"
                   >

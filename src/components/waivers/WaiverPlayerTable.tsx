@@ -1,11 +1,11 @@
 'use client';
 
 import React from 'react';
-import Image from 'next/image';
 
+import { ClubSquare } from '@/components/ui/ClubSquare';
 import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
+import { StatlyZInfoPopover } from '@/components/ui/StatlyZInfoPopover';
 import { cn } from '@/lib/utils';
-import { getTeamAbbreviation, getTeamLogo } from '@/lib/teamLogos';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 import {
   ACTIONS_COLUMN_WIDTH,
@@ -61,7 +61,13 @@ export function WaiverPlayerTable({
 
   return (
     <div className="relative min-h-0">
-      <div className="max-h-[680px] overflow-auto">
+      <div
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Scrollable table needs a keyboard-scroll target.
+        tabIndex={0}
+        role="region"
+        aria-label="Available waiver players"
+        className="overflow-x-auto focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-[3px] lg:max-h-[680px] lg:overflow-auto print:max-h-none print:overflow-visible"
+      >
         <table
           className={cn(tableStyles.table, 'table-fixed')}
           style={{ minWidth: tableMinWidth }}
@@ -82,7 +88,7 @@ export function WaiverPlayerTable({
             )}
             <col style={{ width: ACTIONS_COLUMN_WIDTH }} />
           </colgroup>
-          <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 text-sm font-medium text-muted-foreground backdrop-blur">
+          <thead className="sticky top-0 z-10 border-b border-border bg-muted text-sm font-medium text-muted-foreground print:static">
             <tr className={cn(tableStyles.headRow, 'bg-transparent')}>
               <th
                 scope="col"
@@ -103,7 +109,7 @@ export function WaiverPlayerTable({
                 colSpan={visibleCategories.length > 0 ? visibleCategories.length : 1}
                 className={cn(tableStyles.th, 'border-x border-border/70')}
               >
-                League Stats
+                League stats
               </th>
               <th
                 scope="col"
@@ -140,8 +146,6 @@ export function WaiverPlayerTable({
           <tbody>
             {players.map((player) => {
               const team = readPlayerTeam(player);
-              const teamLogo = getTeamLogo(team);
-              const teamAbbreviation = getTeamAbbreviation(team);
               const isSelected = selectedPlayerId === player.id;
               const statlyZ = readStatlyZ(player);
 
@@ -156,18 +160,6 @@ export function WaiverPlayerTable({
                 >
                   <th scope="row" className={cn(tableStyles.td, 'font-normal sm:px-5')}>
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-md border border-border bg-background p-1.5">
-                        <Image
-                          src={teamLogo}
-                          alt=""
-                          aria-hidden="true"
-                          width={32}
-                          height={32}
-                          unoptimized={teamLogo.endsWith('.svg')}
-                          className="h-8 max-w-8 object-contain"
-                          style={{ width: 'auto' }}
-                        />
-                      </span>
                       <div className="min-w-0">
                         <div className="truncate text-base font-semibold text-foreground">
                           {player.name}
@@ -176,10 +168,7 @@ export function WaiverPlayerTable({
                           <span className="rounded-md border border-border bg-muted px-2 py-0.5 font-semibold text-foreground">
                             {player.position || 'UNK'}
                           </span>
-                          <span className="rounded-md border border-border bg-background px-2 py-0.5 font-medium text-foreground">
-                            {teamAbbreviation || '-'}
-                          </span>
-                          <span>{team || 'Club pending'}</span>
+                          {team ? <ClubSquare club={team} /> : <span>Club pending</span>}
                           {player.noLosersClub ? (
                             <NoLosersClubLine club={player.noLosersClub} />
                           ) : null}
@@ -190,8 +179,9 @@ export function WaiverPlayerTable({
                   <td className={tableStyles.td}>
                     <div className="space-y-2">
                       <div>
-                        <div className="text-[0.6875rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-                          Statly Z
+                        <div className="inline-flex items-center gap-1 text-[0.6875rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                          <span>Statly Z</span>
+                          <StatlyZInfoPopover align="start" />
                         </div>
                         <div className="mt-1 text-lg font-semibold leading-none text-foreground">
                           {statlyZ === null ? 'Pending' : statlyZ.toFixed(2)}

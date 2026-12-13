@@ -1,8 +1,7 @@
-import Image from 'next/image';
 import type { ReactElement } from 'react';
 import { CheckCircle, Circle, Clock } from 'lucide-react';
 
-import { getTeamLogo } from '@/lib/teamLogos';
+import { ClubSquare } from '@/components/ui/ClubSquare';
 import { cn } from '@/lib/utils';
 import type { DraftPickTrainState, DraftPickTrainSlot } from '@/lib/mappers/draftUiMappers';
 
@@ -129,11 +128,12 @@ export default function DraftPickTrain({
         )}
       </div>
 
-      {/* The picks scroll sideways below xl, so the list takes focus for keyboard scrolling. */}
+      {/* One sideways row at every width, so the train never wraps or regrows as the draft moves
+          (Apple, Collections). The list takes focus for keyboard scrolling. */}
       <ol
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- A sideways list needs a keyboard-scroll target.
         tabIndex={0}
-        className="grid auto-cols-[minmax(13.5rem,1fr)] grid-flow-col gap-3 overflow-x-auto px-4 py-4 focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-dashed focus-visible:outline-ring xl:grid-flow-row xl:grid-cols-[repeat(auto-fit,minmax(13.5rem,1fr))]"
+        className="grid auto-cols-[minmax(13.5rem,1fr)] grid-flow-col gap-3 overflow-x-auto px-4 py-4 focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-dashed focus-visible:outline-ring"
         aria-label="Draft picks"
       >
         {state.slots.map((slot) => {
@@ -186,18 +186,12 @@ export default function DraftPickTrain({
                     getResultPanelClasses(slot)
                   )}
                 >
-                  <Image
-                    src={getTeamLogo(slot.player.club)}
-                    alt=""
-                    width={32}
-                    height={32}
-                    aria-hidden="true"
-                    className="size-8 shrink-0"
-                  />
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold">{slot.player.name}</p>
-                    <p className="mt-0.5 truncate text-xs opacity-75">
-                      {slot.player.position} / {slot.player.club}
+                    <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs opacity-75">
+                      <span>{slot.player.position}</span>
+                      <span aria-hidden="true">/</span>
+                      <ClubSquare club={slot.player.club} />
                     </p>
                   </div>
                 </div>

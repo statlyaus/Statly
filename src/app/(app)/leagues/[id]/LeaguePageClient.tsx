@@ -1,16 +1,18 @@
 'use client';
 
+import { useCallback, useEffect, useState } from 'react';
+
 import { useAuth } from '@/contexts/AuthContext';
 import Alert from '@/components/ui/Alert';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { Spinner } from '@/components/ui/Spinner';
 import LeagueTabs from '@/components/league/LeagueTabs';
+import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type {
   LeagueTradeCentreSnapshot,
   LeagueTradeDigest,
 } from '@/server/leagues/trades/tradeContracts';
 import type { League, LeagueMember } from '@/types/leagues';
-import { useEffect, useState } from 'react';
 
 interface Props {
   league: League | null;
@@ -48,21 +50,38 @@ export default function LeaguePageClient({
     setCurMembers(members);
   }, [errorMsg, league, members]);
 
+  const fetchLeagueSnapshot = useCallback(
+    async (signal?: AbortSignal) => {
+      const response = await authenticatedFetch(
+        `/api/leagues/${encodeURIComponent(leagueId)}`,
+        signal ? { signal } : {},
+        currentUserId
+      );
+      if (!response.ok) throw new Error(`status ${response.status}`);
+      const payload = await response.json();
+      return {
+        league: (payload?.data?.league ?? null) as League | null,
+        members: (payload?.data?.members ?? []) as LeagueMember[],
+      };
+    },
+    [currentUserId, leagueId]
+  );
+
   // Optional: client refresh if server failed
   useEffect(() => {
     if (curLeague || error) return;
     let mounted = true;
+    const controller = new AbortController();
     (async () => {
       try {
         setLoading(true);
-        const r = await fetch(`/api/leagues/${leagueId}`);
-        if (!r.ok) throw new Error(`status ${r.status}`);
-        const j = await r.json();
+        const snapshot = await fetchLeagueSnapshot(controller.signal);
         if (mounted) {
-          setCurLeague(j?.data?.league ?? null);
-          setCurMembers(j?.data?.members ?? []);
+          setCurLeague(snapshot.league);
+          setCurMembers(snapshot.members);
         }
-      } catch (_e) {
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
         if (mounted) setError('Failed to fetch league data.');
       } finally {
         if (mounted) setLoading(false);
@@ -70,8 +89,9 @@ export default function LeaguePageClient({
     })();
     return () => {
       mounted = false;
+      controller.abort();
     };
-  }, [curLeague, error, leagueId]);
+  }, [curLeague, error, fetchLeagueSnapshot]);
 
   if (loading) {
     return (
@@ -85,13 +105,11 @@ export default function LeaguePageClient({
     try {
       setLoading(true);
       setError(null);
-      const r = await fetch(`/api/leagues/${leagueId}`);
-      if (!r.ok) throw new Error(`status ${r.status}`);
-      const j = await r.json();
-      setCurLeague(j?.data?.league ?? null);
-      setCurMembers(j?.data?.members ?? []);
-    } catch (_e) {
-      setError(_e instanceof Error ? _e.message : 'Failed to fetch league data.');
+      const snapshot = await fetchLeagueSnapshot();
+      setCurLeague(snapshot.league);
+      setCurMembers(snapshot.members);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to fetch league data.');
     } finally {
       setLoading(false);
     }
@@ -120,7 +138,7 @@ export default function LeaguePageClient({
               type="button"
               onClick={() => void retryFetch()}
               disabled={loading}
-              className={buttonStyles({ variant: 'primary', size: 'sm', className: 'mt-2' })}
+              className={buttonStyles({ variant: 'primary', className: 'mt-2' })}
             >
               {loading ? 'Retrying…' : 'Retry'}
             </button>
@@ -143,7 +161,7 @@ export default function LeaguePageClient({
               type="button"
               onClick={() => void retryFetch()}
               disabled={loading}
-              className={buttonStyles({ variant: 'primary', size: 'sm', className: 'mt-2' })}
+              className={buttonStyles({ variant: 'primary', className: 'mt-2' })}
             >
               {loading ? 'Retrying…' : 'Retry'}
             </button>

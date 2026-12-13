@@ -60,9 +60,9 @@ export default function JoinLeaguePage() {
 
   const searchCode = normalizeInviteCode(searchParams?.get('code') || '');
   const searchTeamName = trimInviteTeamName(searchParams?.get('team') || '');
-  const loginHref = `/login?next=${encodeURIComponent(
-    buildJoinReturnPath(code || searchCode, teamName || searchTeamName)
-  )}`;
+  const returnPath = buildJoinReturnPath(code || searchCode, teamName || searchTeamName);
+  const loginHref = `/login?next=${encodeURIComponent(returnPath)}`;
+  const registerHref = `/register?next=${encodeURIComponent(returnPath)}`;
 
   const handleJoinLeague = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,7 +73,7 @@ export default function JoinLeaguePage() {
     }
 
     if (!code.trim()) {
-      setError('Please enter a league code.');
+      setError('Enter a league code.');
       return;
     }
 
@@ -126,14 +126,19 @@ export default function JoinLeaguePage() {
           </div>
           <h1 className="mt-4 text-2xl font-semibold tracking-tight">Join league</h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Log in to accept an invite code and attach your team to a league.
+            Sign in or create an account to accept an invite code and attach your team to a league.
           </p>
-          <Link
-            href={loginHref}
-            className={buttonStyles({ variant: 'primary', className: 'mt-5 w-full' })}
-          >
-            Log in
-          </Link>
+          <div className="mt-5 flex flex-col gap-3">
+            <Link
+              href={loginHref}
+              className={buttonStyles({ variant: 'primary', className: 'w-full' })}
+            >
+              Log in
+            </Link>
+            <Link href={registerHref} className={buttonStyles({ className: 'w-full' })}>
+              Create account
+            </Link>
+          </div>
         </section>
       </div>
     );
@@ -209,8 +214,11 @@ export default function JoinLeaguePage() {
                 autoCapitalize="characters"
                 autoCorrect="off"
                 spellCheck={false}
-                aria-describedby="code-hint"
-                className="mt-2 h-12 w-full rounded-2xl border border-border bg-field px-3 text-center font-mono text-lg font-semibold tracking-[0.2em] text-foreground outline-none transition placeholder:tracking-normal placeholder:text-muted-foreground focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20"
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? 'code-hint join-league-error' : 'code-hint'}
+                className={`mt-2 h-12 w-full rounded-2xl border bg-field px-3 text-center font-mono text-lg font-semibold tracking-[0.2em] text-foreground outline-none transition placeholder:tracking-normal placeholder:text-muted-foreground focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20 ${
+                  error ? 'border-destructive' : 'border-border'
+                }`}
                 disabled={loading}
                 required
               />
@@ -241,7 +249,11 @@ export default function JoinLeaguePage() {
             </div>
 
             {error && (
-              <div className="rounded-2xl border border-destructive-text/30 bg-destructive-soft px-4 py-3 text-sm font-medium text-destructive-text">
+              <div
+                id="join-league-error"
+                role="alert"
+                className="rounded-2xl border border-destructive-text/30 bg-destructive-soft px-4 py-3 text-sm font-medium text-destructive-text"
+              >
                 {error}
               </div>
             )}

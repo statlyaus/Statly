@@ -58,10 +58,12 @@ export function MatchupHeadToHeadCard({
         you={{
           teamName: matchup.homeMember?.teamName ?? 'Home',
           logoUrl: matchup.homeMember?.teamLogoUrl ?? null,
+          logoFraming: matchup.homeMember?.teamLogoFraming,
         }}
         opponent={{
           teamName: matchup.awayMember?.teamName ?? 'Away',
           logoUrl: matchup.awayMember?.teamLogoUrl ?? null,
+          logoFraming: matchup.awayMember?.teamLogoFraming,
         }}
         yourWins={matchup.homeCategoryWins ?? 0}
         opponentWins={matchup.awayCategoryWins ?? 0}

@@ -15,14 +15,14 @@ export function LeagueAutoPickWaiverSection({ form }: { form: LeagueSettingsForm
         Auto-pick and waivers
       </h3>
       <div className="mt-4 grid gap-4 md:grid-cols-3">
-        <label className="flex min-h-10 items-center gap-3 text-sm font-medium text-foreground">
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium text-foreground">
           <input
             type="checkbox"
             checked={settings.draft.autoPickRules.enabled}
             onChange={(event) => updateAutoPickRules({ enabled: event.target.checked })}
             className="size-4 rounded border-border text-brand-bar focus:ring-brand-bar"
           />
-          Enable Auto-Pick
+          Enable auto-pick
         </label>
         <p className="text-sm text-muted-foreground">
           Auto-pick takes the manager&apos;s queue first, then the best-rated player, and skips
@@ -30,11 +30,18 @@ export function LeagueAutoPickWaiverSection({ form }: { form: LeagueSettingsForm
         </p>
         <WholeNumberField
           id="league-faab-budget"
-          label="FAAB budget"
+          label={
+            <>
+              <abbr title="Free Agent Acquisition Budget" className="no-underline">
+                FAAB
+              </abbr>{' '}
+              budget
+            </>
+          }
           optional
           min={1}
           placeholder="Off"
-          hint="Leave blank to use waiver priority order."
+          hint="Free Agent Acquisition Budget for blind waiver bids. Leave blank to use waiver priority order."
           disabled={settings.format.leagueFormat === 'BLOODSUCKER'}
           value={settings.waiver.faabBudget ?? null}
           // Empty means FAAB off; anything else must be a whole number of at least 1, as the API requires.

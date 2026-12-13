@@ -1,6 +1,8 @@
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
-import { MAX_AFL_SEASON_ROUND } from '@/server/leagues/competitionRules';
+import { MAX_AFL_SEASON_ROUND } from '@/lib/leagues/competitionRuleConstants';
 import type { LeagueFixtureGenerationMode } from '@/types/leagues';
+
+import { formatLeagueTime } from '@/lib/leagueTime';
 
 export type CompetitionRules = {
   seasonStartAflRound: number;
@@ -84,7 +86,9 @@ export function parseExcludedRounds(value: string) {
 export function formatDate(value: string | null) {
   if (!value) return 'Pending official AFL fixture data';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Pending official AFL fixture data' : date.toLocaleString();
+  return Number.isNaN(date.getTime())
+    ? 'Pending official AFL fixture data'
+    : formatLeagueTime(date, undefined);
 }
 
 export function isAbortError(error: unknown) {

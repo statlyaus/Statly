@@ -39,7 +39,6 @@ export function useLivePickClock({
   const [timeLeft, setTimeLeft] = useState(timePerPick);
   // The clock keeps ticking through finalizing so the room notices when the pick becomes overdue.
   const [, setTickedPhase] = useState<string>();
-  const [isFlashing, setIsFlashing] = useState(false);
   const [hasAlerted, setHasAlerted] = useState(false);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const onAudioAlertRef = useRef(onAudioAlert);
@@ -101,7 +100,7 @@ export function useLivePickClock({
       clearInterval(intervalRef.current);
     }
 
-    intervalRef.current = setInterval(() => {
+    const syncTimer = () => {
       const nextTimerState = getTimerState();
       setTimeLeft(nextTimerState.remainingSeconds);
       setTickedPhase(nextTimerState.phase);
@@ -109,9 +108,19 @@ export function useLivePickClock({
         clearInterval(intervalRef.current);
         intervalRef.current = null;
       }
-    }, 1000);
+    };
+
+    intervalRef.current = setInterval(syncTimer, 1000);
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncTimer();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
         intervalRef.current = null;
@@ -128,24 +137,15 @@ export function useLivePickClock({
     if (timerState.phase !== 'LIVE') return;
 
     if (picksUntilYourTurn === 1 && !hasAlerted) {
-      setIsFlashing(true);
       setHasAlerted(true);
       onAudioAlertRef.current?.('next-up');
-
-      const flashInterval = setInterval(() => {
-        setIsFlashing((prev) => !prev);
-      }, 1000);
-
-      return () => clearInterval(flashInterval);
     } else if (isYourTurn && !hasAlerted) {
-      setIsFlashing(false);
       setHasAlerted(true);
       onAudioAlertRef.current?.('your-turn');
     } else if (!isYourTurn && picksUntilYourTurn > 1) {
       // The on-clock flag and the pick sequence can briefly disagree; resetting while still on the
       // clock would re-alert and reset on every render.
       setHasAlerted(false);
-      setIsFlashing(false);
     }
   }, [picksUntilYourTurn, isYourTurn, hasAlerted, timerState.phase]);
 
@@ -190,7 +190,6 @@ export function useLivePickClock({
     sequence,
     nextUserPick,
     picksUntilYourTurn,
-    isFlashing,
     clockAnnouncement,
     pickTrainState,
   };

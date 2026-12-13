@@ -57,7 +57,9 @@ for (const viewport of [
         ).toBeVisible();
       }
 
-      const navigationItems = leagueNavigation.getByRole('button');
+      const navigationItems = leagueNavigation
+        .getByRole('button')
+        .or(leagueNavigation.getByRole('link'));
       await overview.focus();
       const itemCount = await navigationItems.count();
       for (let index = 1; index < itemCount; index += 1) {
@@ -82,10 +84,11 @@ for (const viewport of [
         )
         .toBe(true);
 
-      const focusBoxShadow = await leagueSettings.evaluate(
-        (element) => window.getComputedStyle(element).boxShadow
-      );
-      expect(focusBoxShadow).not.toBe('none');
+      const hasVisibleFocusIndicator = await leagueSettings.evaluate((element) => {
+        const style = window.getComputedStyle(element);
+        return style.outlineStyle !== 'none' || style.boxShadow !== 'none';
+      });
+      expect(hasVisibleFocusIndicator).toBe(true);
 
       await page.keyboard.press('Enter');
     }

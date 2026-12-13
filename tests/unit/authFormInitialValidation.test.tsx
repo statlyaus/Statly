@@ -71,7 +71,7 @@ describe('AuthForm initial validation state', () => {
       <AuthForm initialMode="login" nextUrl="/dashboard" autoRedirectIfAuthenticated />
     );
 
-    await user.type(screen.getByLabelText('Email Address'), 'test@example.com');
+    await user.type(screen.getByLabelText('Email address'), 'test@example.com');
     await user.type(screen.getByLabelText('Password'), 'password123');
     await user.click(screen.getByRole('button', { name: 'Sign In' }));
 
@@ -98,7 +98,7 @@ describe('AuthForm initial validation state', () => {
 
     render(<AuthForm initialMode="login" nextUrl="/dashboard" showModeSwitch={false} />);
 
-    await user.type(screen.getByLabelText('Email Address'), 'test@example.com');
+    await user.type(screen.getByLabelText('Email address'), 'test@example.com');
     await user.type(screen.getByLabelText('Password'), 'password123');
     await user.click(screen.getByRole('button', { name: 'Sign In' }));
 

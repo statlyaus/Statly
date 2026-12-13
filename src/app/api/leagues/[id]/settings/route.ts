@@ -2,8 +2,6 @@ import type { Prisma } from '@prisma/client';
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
-import { adminDb } from '@/lib/firebaseAdmin';
-import { listActiveLeagueMembers } from '@/lib/leagueMembership';
 import { logger } from '@/lib/logger';
 import { inActiveSeason } from '@/server/leagues/activeSeason';
 import { prisma } from '@/lib/prisma';
@@ -29,7 +27,7 @@ import {
   validateLeagueCategories,
   validateLeagueName,
 } from '@/server/leagues/createLeagueContract';
-import { normalizeLineupSlots } from '@/server/leagues/lineupSettings';
+import { lineupSlotsInputError, normalizeLineupSlots } from '@/server/leagues/lineupSettings';
 import type { CategoryDirection, LeagueScoringMode, TradeReview } from '@/types/leagues';
 import {
   MAX_LEAGUE_TEAMS,
@@ -352,69 +350,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       include: { settings: true, members: BLOODSUCKER_CANDIDATES },
     });
 
-    if (prismaLeague?.settings) {
-      return NextResponse.json({
-        success: true,
-        data: toSettingsResponse(prismaLeague, await readDraftStarted(prisma, id)),
-      });
-    }
-
-    const leagueRef = adminDb.collection('leagues').doc(id);
-    const leagueDoc = await leagueRef.get();
-
-    if (!leagueDoc.exists) {
+    if (!prismaLeague?.settings) {
       return NextResponse.json({ error: 'League not found' }, { status: 404 });
     }
 
-    const data = leagueDoc.data() ?? {};
     return NextResponse.json({
       success: true,
-      data: {
-        league: {
-          id,
-          name: data.name ?? 'League',
-          code: data.code ?? '',
-          maxTeams: Number(data.maxTeams ?? 12),
-          locked: false,
-        },
-        scoring: {
-          scoringFormat: 'nine-category',
-          categories: normalizeLeagueCategories(data.categories),
-          scoringMode: normalizeLeagueScoringMode(data.scoringMode, 'H2H_EACH_CATEGORY'),
-          fixtureGenerationMode: normalizeFixtureGenerationMode(data.fixtureGenerationMode),
-          lineupSlots: normalizeLineupSlots(data.lineupSlots),
-          categoryDirections: normalizeCategoryDirections(
-            normalizeLeagueCategories(data.categories),
-            data.categoryDirections as Partial<Record<FantasyCategoryKey, CategoryDirection>>
-          ),
-          scoringSettingsLockedAt:
-            typeof data.scoringSettingsLockedAt === 'string' ? data.scoringSettingsLockedAt : null,
-        },
-        roster: {
-          rosterSize: 18,
-          benchSize: 4,
-          positionLimits: normalizeDraftPositionLimits(data.positionLimits),
-        },
-        draft: {
-          draftDate: data.draftDate ?? null,
-          draftType: String(data.draftType ?? 'snake').toLowerCase(),
-          timePerPick: Number(data.timePerPick ?? 120),
-          pickOrder: normalizeDraftPickOrderMode(data.pickOrder),
-          timeZone: data.timeZone ?? 'Australia/Melbourne',
-          autoPickRules: normalizeDraftAutoPickRules(data.autoPickRules),
-        },
-        waiver: {
-          waiverRule: 'rolling',
-        },
-        trade: {
-          tradeLimit: Number(data.tradeSettings?.tradeLimit ?? 10),
-          tradeReview: normalizeTradeReview(data.tradeSettings?.tradeReview),
-          tradeDeadline: data.tradeSettings?.tradeDeadline ?? null,
-          offerExpiryHours: Number(data.tradeSettings?.offerExpiryHours ?? 72),
-          reviewHours: Number(data.tradeSettings?.reviewHours ?? 24),
-          vetoThreshold: Number(data.tradeSettings?.vetoThreshold ?? 3),
-        },
-      },
+      data: toSettingsResponse(prismaLeague, await readDraftStarted(prisma, id)),
     });
   } catch (error) {
     logger.error('Error fetching league settings:', error);
@@ -544,6 +486,17 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
           body.fixtureGenerationMode ??
           prismaLeague.settings.fixtureGenerationMode
       );
+      const lineupSlotsInput = scoringInput.lineupSlots ?? body.lineupSlots;
+      const lineupSlotsError =
+        lineupSlotsInput === undefined
+          ? null
+          : lineupSlotsInputError(
+              lineupSlotsInput,
+              normalizeLineupSlots(prismaLeague.settings.lineupSlotsJson)
+            );
+      if (lineupSlotsError) {
+        return NextResponse.json({ error: lineupSlotsError }, { status: 400 });
+      }
       const lineupSlots =
         scoringInput.lineupSlots === undefined && body.lineupSlots === undefined
           ? normalizeLineupSlots(prismaLeague.settings.lineupSlotsJson)
@@ -847,138 +800,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       });
     }
 
-    const leagueRef = adminDb.collection('leagues').doc(id);
-    const leagueDoc = await leagueRef.get();
-
-    if (!leagueDoc.exists) {
-      return NextResponse.json({ error: 'League not found' }, { status: 404 });
-    }
-
-    const existingData = leagueDoc.data() ?? {};
-    const existingTradeSettings =
-      existingData.tradeSettings && typeof existingData.tradeSettings === 'object'
-        ? (existingData.tradeSettings as Record<string, unknown>)
-        : {};
-    const maxTeamsInput = leagueInput.maxTeams ?? body.maxTeams;
-    const maxTeams = parseOptionalInteger(maxTeamsInput);
-    if (maxTeamsInput !== undefined && maxTeams === undefined) {
-      return NextResponse.json(
-        { error: `Max teams must be between ${MIN_LEAGUE_TEAMS} and ${MAX_LEAGUE_TEAMS}` },
-        { status: 400 }
-      );
-    }
-
-    if (maxTeamsInput !== undefined) {
-      const maxTeamsUpdateError = getMaxTeamsUpdateError({
-        nextMaxTeams: maxTeams,
-        activeMemberCount: (await listActiveLeagueMembers(id)).length,
-      });
-      if (maxTeamsUpdateError) {
-        return NextResponse.json({ error: maxTeamsUpdateError }, { status: 400 });
-      }
-    }
-
-    const categories = normalizeLeagueCategories(scoringInput.categories ?? body.categories);
-    const firestoreScoringMode = normalizeLeagueScoringMode(
-      scoringInput.scoringMode ?? body.scoringMode,
-      'H2H_EACH_CATEGORY'
-    );
-    const firestoreFixtureGenerationMode = normalizeFixtureGenerationMode(
-      scoringInput.fixtureGenerationMode ?? body.fixtureGenerationMode
-    );
-    const firestoreLineupSlots = normalizeLineupSlots(scoringInput.lineupSlots ?? body.lineupSlots);
-    const firestoreCategoryDirections = normalizeCategoryDirections(
-      categories,
-      (scoringInput.categoryDirections ?? body.categoryDirections) as Partial<
-        Record<FantasyCategoryKey, CategoryDirection>
-      >
-    );
-    await leagueRef.update({
-      ...(typeof (leagueInput.name ?? body.name) === 'string' &&
-      String(leagueInput.name ?? body.name).trim()
-        ? { name: String(leagueInput.name ?? body.name).trim() }
-        : {}),
-      ...(maxTeamsInput !== undefined ? { maxTeams } : {}),
-      categories,
-      ...(draftDate !== undefined ? { draftDate: draftDate?.toISOString() ?? null } : {}),
-      scoringMode: firestoreScoringMode,
-      fixtureGenerationMode: firestoreFixtureGenerationMode,
-      lineupSlots: firestoreLineupSlots,
-      categoryDirections: firestoreCategoryDirections,
-      draftType: draftInput.draftType ?? body.draftType ?? 'snake',
-      timePerPick: draftInput.timePerPick ?? body.timePerPick ?? 120,
-      pickOrder: normalizeDraftPickOrderMode(draftInput.pickOrder ?? body.pickOrder),
-      waiverRule: 'rolling',
-      positionLimits: normalizeDraftPositionLimits(
-        rosterInput.positionLimits ?? body.positionLimits
-      ),
-      autoPickRules: normalizeDraftAutoPickRules(draftInput.autoPickRules ?? body.autoPickRules),
-      tradeSettings: {
-        ...existingTradeSettings,
-        ...(tradeLimit !== undefined ? { tradeLimit } : {}),
-        ...(tradeReview !== undefined ? { tradeReview } : {}),
-        ...(tradeDeadline !== undefined
-          ? { tradeDeadline: tradeDeadline?.toISOString() ?? null }
-          : {}),
-        ...(offerExpiryHours !== undefined ? { offerExpiryHours } : {}),
-        ...(reviewHours !== undefined ? { reviewHours } : {}),
-        ...(vetoThreshold !== undefined ? { vetoThreshold } : {}),
-      },
-      updatedAt: new Date().toISOString(),
-    });
-
-    const updatedDoc = await leagueRef.get();
-    const data = updatedDoc.data() ?? {};
-
-    return NextResponse.json({
-      success: true,
-      data: {
-        league: {
-          id,
-          name: data.name ?? 'League',
-          code: data.code ?? '',
-          maxTeams: Number(data.maxTeams ?? 12),
-          locked: false,
-        },
-        scoring: {
-          scoringFormat: 'nine-category',
-          categories: normalizeLeagueCategories(data.categories),
-          scoringMode: normalizeLeagueScoringMode(data.scoringMode, 'H2H_EACH_CATEGORY'),
-          fixtureGenerationMode: normalizeFixtureGenerationMode(data.fixtureGenerationMode),
-          lineupSlots: normalizeLineupSlots(data.lineupSlots),
-          categoryDirections: normalizeCategoryDirections(
-            normalizeLeagueCategories(data.categories),
-            data.categoryDirections as Partial<Record<FantasyCategoryKey, CategoryDirection>>
-          ),
-          scoringSettingsLockedAt:
-            typeof data.scoringSettingsLockedAt === 'string' ? data.scoringSettingsLockedAt : null,
-        },
-        roster: {
-          rosterSize: 18,
-          benchSize: 4,
-          positionLimits: normalizeDraftPositionLimits(data.positionLimits),
-        },
-        draft: {
-          draftDate: data.draftDate ?? null,
-          draftType: String(data.draftType ?? 'snake').toLowerCase(),
-          timePerPick: Number(data.timePerPick ?? 120),
-          pickOrder: normalizeDraftPickOrderMode(data.pickOrder),
-          timeZone: data.timeZone ?? 'Australia/Melbourne',
-          autoPickRules: normalizeDraftAutoPickRules(data.autoPickRules),
-        },
-        waiver: {
-          waiverRule: 'rolling',
-        },
-        trade: {
-          tradeLimit: Number(data.tradeSettings?.tradeLimit ?? 10),
-          tradeReview: normalizeTradeReview(data.tradeSettings?.tradeReview),
-          tradeDeadline: data.tradeSettings?.tradeDeadline ?? null,
-          offerExpiryHours: Number(data.tradeSettings?.offerExpiryHours ?? 72),
-          reviewHours: Number(data.tradeSettings?.reviewHours ?? 24),
-          vetoThreshold: Number(data.tradeSettings?.vetoThreshold ?? 3),
-        },
-      },
-    });
+    return NextResponse.json({ error: 'League not found' }, { status: 404 });
   } catch (error) {
     logger.error('Error updating league settings:', error);
     return NextResponse.json({ error: 'Failed to update league settings' }, { status: 500 });

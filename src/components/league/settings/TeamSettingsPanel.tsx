@@ -1,6 +1,13 @@
 'use client';
 
+import { useCallback, useEffect, useState } from 'react';
+import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type { League, LeagueMember } from '@/types/leagues';
+import {
+  DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES,
+  type SocialNotificationPreferences,
+} from '@/types/social';
+import SocialPreferencesPanel from '../social/SocialPreferencesPanel';
 import { TeamDetailsSection } from './TeamDetailsSection';
 import { TeamIdentitySection } from './TeamIdentitySection';
 import { useTeamSettings } from './useTeamSettings';
@@ -18,6 +25,42 @@ export function TeamSettingsPanel({
 }) {
   const form = useTeamSettings({ league, currentUserId, currentMember, onMemberChange });
   const { teamSettingsMessage } = form;
+  const [socialPreferences, setSocialPreferences] = useState<SocialNotificationPreferences>(() => ({
+    ...DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES,
+    ...(currentMember?.notificationSettings?.social ?? {}),
+  }));
+  const [socialPrefsLoadedKey, setSocialPrefsLoadedKey] = useState(0);
+
+  useEffect(() => {
+    setSocialPreferences({
+      ...DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES,
+      ...(currentMember?.notificationSettings?.social ?? {}),
+    });
+    setSocialPrefsLoadedKey((key) => key + 1);
+  }, [currentMember?.notificationSettings?.social]);
+
+  const handleSaveSocialPreferences = useCallback(
+    async (preferences: SocialNotificationPreferences) => {
+      const response = await authenticatedFetch(
+        `/api/leagues/${encodeURIComponent(league.id)}/social/preferences`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(preferences),
+        },
+        currentUserId
+      );
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(body?.error || 'Could not save social notification preferences.');
+      }
+      setSocialPreferences(preferences);
+      window.dispatchEvent(
+        new CustomEvent('statly:social-read', { detail: { leagueId: league.id } })
+      );
+    },
+    [currentUserId, league.id]
+  );
 
   if (!currentMember) {
     return (
@@ -52,6 +95,14 @@ export function TeamSettingsPanel({
       <TeamDetailsSection form={form} currentMember={currentMember} />
 
       <TeamIdentitySection form={form} league={league} />
+
+      <div className="border border-border bg-card">
+        <SocialPreferencesPanel
+          key={socialPrefsLoadedKey}
+          preferences={socialPreferences}
+          onSave={handleSaveSocialPreferences}
+        />
+      </div>
     </div>
   );
 }

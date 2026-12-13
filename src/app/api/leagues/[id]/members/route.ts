@@ -1,18 +1,13 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
-import { adminDb } from '@/lib/firebaseAdmin';
 import { commonErrors } from '@/lib/apiResponse';
 import { announceMemberChange } from '@/server/leagues/memberActivity';
 import { withRequestTracing } from '@/lib/requestTracing';
 import { prisma } from '@/lib/prisma';
 import type { LeagueMember } from '@/types/leagues';
-import { Timestamp } from 'firebase-admin/firestore';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import {
-  getLeagueMemberDocId,
-  listActiveFirestoreLeagueMembers,
   listActiveLeagueMembers,
-  queueLeagueMembershipPatch,
   type LeagueMembershipListItem,
   verifyLeagueMembership,
 } from '@/lib/leagueMembership';
@@ -53,9 +48,7 @@ export async function GET(
       ].map((member, index) => ({
         ...member,
         leagueId,
-        joinedAt: Timestamp.fromMillis(now - index * 86400000)
-          .toDate()
-          .toISOString(),
+        joinedAt: new Date(now - index * 86400000).toISOString(),
         isActive: true,
       }));
 
@@ -133,32 +126,12 @@ export async function POST(
   }
 }
 
-/**
- * Updates a member through the Prisma command, then writes the Firestore projection.
- */
 async function handleUpdateMember(
   input: UpdateLeagueMemberInput,
   tracer: ReturnType<typeof withRequestTracing>
 ) {
   const result = await updateLeagueMember(input);
   if (!result.ok) return memberCommandFailure(result);
-
-  await projectToFirestoreBestEffort('member-updated', input, async () => {
-    const member = findActiveMember(
-      await listActiveFirestoreLeagueMembers(input.leagueId),
-      input.targetUserId
-    );
-    if (!member) return;
-    const batch = adminDb.batch();
-    queueLeagueMembershipPatch(
-      batch,
-      input.leagueId,
-      input.targetUserId,
-      { teamName: result.data.teamName, role: result.data.role },
-      { topLevelMemberId: getTopLevelMemberId(input.leagueId, member) }
-    );
-    await batch.commit();
-  });
 
   tracer.complete(200, { action: 'member-updated' });
   return NextResponse.json({ success: true, data: result.data });
@@ -170,27 +143,6 @@ async function handleRemoveMember(
 ) {
   const result = await removeLeagueMember(input);
   if (!result.ok) return memberCommandFailure(result);
-
-  await projectToFirestoreBestEffort('member-removed', input, async () => {
-    const member = findActiveMember(
-      await listActiveFirestoreLeagueMembers(input.leagueId),
-      input.targetUserId
-    );
-    const batch = adminDb.batch();
-    if (member) {
-      queueLeagueMembershipPatch(
-        batch,
-        input.leagueId,
-        input.targetUserId,
-        { isActive: false, leftAt: Timestamp.now() },
-        { topLevelMemberId: getTopLevelMemberId(input.leagueId, member) }
-      );
-    }
-    batch.update(adminDb.collection('leagues').doc(input.leagueId), {
-      memberCount: result.data.memberCount,
-    });
-    await batch.commit();
-  });
 
   await announceMemberChange({
     leagueId: input.leagueId,
@@ -214,35 +166,6 @@ async function handleTransferOwnership(
 ) {
   const result = await transferLeagueOwnership(input);
   if (!result.ok) return memberCommandFailure(result);
-
-  await projectToFirestoreBestEffort('ownership-transferred', input, async () => {
-    const activeMembers = await listActiveFirestoreLeagueMembers(input.leagueId);
-    const targetMember = findActiveMember(activeMembers, input.targetUserId);
-    const ownerMember = findActiveMember(activeMembers, input.actorUserId);
-    const batch = adminDb.batch();
-    batch.update(adminDb.collection('leagues').doc(input.leagueId), {
-      ownerId: input.targetUserId,
-    });
-    if (targetMember) {
-      queueLeagueMembershipPatch(
-        batch,
-        input.leagueId,
-        input.targetUserId,
-        { role: 'owner' },
-        { topLevelMemberId: getTopLevelMemberId(input.leagueId, targetMember) }
-      );
-    }
-    if (ownerMember) {
-      queueLeagueMembershipPatch(
-        batch,
-        input.leagueId,
-        input.actorUserId,
-        { role: 'member' },
-        { topLevelMemberId: getTopLevelMemberId(input.leagueId, ownerMember) }
-      );
-    }
-    await batch.commit();
-  });
 
   tracer.complete(200, { action: 'ownership-transferred' });
   return NextResponse.json({
@@ -271,33 +194,6 @@ function memberCommandFailure(result: {
   );
 }
 
-/**
- * Prisma has already committed the command. Firestore is a compatibility projection, so a failed
- * projection is logged for repair rather than reported as a failed command.
- */
-async function projectToFirestoreBestEffort(
-  action: string,
-  input: MemberCommandInput,
-  project: () => Promise<void>
-) {
-  try {
-    await project();
-  } catch (projectionError) {
-    console.warn('Failed to project league member command to Firestore', {
-      action,
-      ...input,
-      error: projectionError instanceof Error ? projectionError.message : String(projectionError),
-    });
-  }
-}
-
-function findActiveMember(
-  members: LeagueMembershipListItem[],
-  userId: string
-): LeagueMembershipListItem | undefined {
-  return members.find((member) => member.userId === userId);
-}
-
 function toApiLeagueMember(member: LeagueMembershipListItem): LeagueMember {
   return {
     id: member.id,
@@ -311,12 +207,7 @@ function toApiLeagueMember(member: LeagueMembershipListItem): LeagueMember {
   };
 }
 
-function getTopLevelMemberId(leagueId: string, member: LeagueMembershipListItem): string {
-  return member.source === 'legacy' ? member.id : getLeagueMemberDocId(leagueId, member.userId);
-}
-
 function toIsoDate(value: unknown): string {
-  if (value instanceof Timestamp) return value.toDate().toISOString();
   if (value instanceof Date) return value.toISOString();
   if (
     value &&

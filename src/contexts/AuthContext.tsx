@@ -14,7 +14,6 @@ import {
 } from 'firebase/auth';
 import { auth, authEmulatorReady } from '@/lib/firebase/clientAuth';
 import { ensureAuthServiceWorkerReady } from '@/lib/authServiceWorker';
-import { Spinner } from '@/components/ui/Spinner';
 import {
   clearDevelopmentAuthUser,
   createDevelopmentAuthUser,
@@ -31,14 +30,18 @@ export interface AuthUser {
   displayName: string | null;
   photoURL: string | null;
   emailVerified: boolean;
+  providerIds?: string[];
   metadata: {
     creationTime?: string;
     lastSignInTime?: string;
   };
 }
 
+export { formatSignInMethod } from '@/lib/authSignInMethod';
+
 interface AuthContextType {
   user: AuthUser | null;
+  initialUserId?: string | null;
   loading: boolean;
   login: (email: string, pass: string) => Promise<void>;
   signup: (email: string, pass: string) => Promise<void>;
@@ -62,6 +65,7 @@ function toDevelopmentAuthUser(): AuthUser {
     displayName: developmentUser.displayName,
     emailVerified: true,
     photoURL: null,
+    providerIds: ['password'],
     metadata: {},
   };
 }
@@ -89,7 +93,13 @@ async function prepareSignedInNavigation(): Promise<void> {
   }
 }
 
-export function AuthProvider({ children }: { children: ReactNode }): ReactElement {
+export function AuthProvider({
+  children,
+  initialUserId = null,
+}: {
+  children: ReactNode;
+  initialUserId?: string | null;
+}): ReactElement {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -124,7 +134,23 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
             if (!cancelled && version === authStateVersion) {
               // A fresh sign-in ends any "sign in again" prompt left from the lapsed one.
               clearSignInExpired();
-              setUser(firebaseUser);
+              const providerIds = Array.isArray(firebaseUser.providerData)
+                ? firebaseUser.providerData
+                    .map((provider) => provider?.providerId)
+                    .filter((id): id is string => Boolean(id))
+                : [];
+              setUser({
+                uid: firebaseUser.uid,
+                email: firebaseUser.email,
+                displayName: firebaseUser.displayName,
+                photoURL: firebaseUser.photoURL,
+                emailVerified: firebaseUser.emailVerified,
+                providerIds,
+                metadata: {
+                  creationTime: firebaseUser.metadata?.creationTime,
+                  lastSignInTime: firebaseUser.metadata?.lastSignInTime,
+                },
+              });
             }
           })
           .catch((error) => {
@@ -218,6 +244,7 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
   const value = useMemo<AuthContextType>(
     () => ({
       user,
+      initialUserId,
       loading,
       login,
       signup,
@@ -229,6 +256,7 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
     }),
     [
       user,
+      initialUserId,
       loading,
       login,
       signup,
@@ -240,17 +268,7 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
     ]
   );
 
-  return (
-    <AuthContext.Provider value={value}>
-      {loading ? (
-        <div className="flex h-screen w-full items-center justify-center">
-          <Spinner label="Restoring your session" />
-        </div>
-      ) : (
-        children
-      )}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthContextType {

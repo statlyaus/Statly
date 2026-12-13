@@ -51,7 +51,9 @@ describe('GiphyPicker', () => {
     const trigger = screen.getByRole('button', { name: 'Add a GIF' });
     await user.click(trigger);
     expect(screen.getByRole('dialog', { name: 'Choose a GIF' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Powered by GIPHY' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Powered by GIPHY (opens in a new tab)' })
+    ).toBeInTheDocument();
 
     await user.type(screen.getByRole('searchbox', { name: 'Search GIPHY' }), 'celebration');
     await user.click(screen.getByRole('button', { name: 'Search GIFs' }));
@@ -212,9 +214,7 @@ describe('GiphyPicker', () => {
     const choice = await screen.findByRole('button', { name: 'Choose celebration' });
     await user.click(choice);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Unable to send that GIF. Please try again.'
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('GIF not sent. Try again.');
 
     await user.click(choice);
     await waitFor(() => expect(onSelect).toHaveBeenCalledTimes(2));
@@ -223,5 +223,34 @@ describe('GiphyPicker', () => {
     const retryAttemptKey = onSelect.mock.calls[1]?.[1];
     expect(firstAttemptKey).toMatch(/^chat-gif:/);
     expect(retryAttemptKey).toBe(firstAttemptKey);
+  });
+
+  it('debounces typing into search and clears a non-empty search on Escape before closing', async () => {
+    const user = userEvent.setup();
+    render(<GiphyPicker apiKey="test-web-key" onSelect={vi.fn().mockResolvedValue(undefined)} />);
+
+    await user.click(screen.getByRole('button', { name: 'Add a GIF' }));
+    const search = screen.getByRole('searchbox', { name: 'Search GIPHY' });
+
+    await user.type(search, 'mark');
+    await waitFor(
+      () =>
+        expect(mocks.search).toHaveBeenCalledWith('mark', {
+          offset: 0,
+          limit: 20,
+          rating: 'g',
+          type: 'gifs',
+        }),
+      { timeout: 1500 }
+    );
+
+    // First Escape clears the query and keeps the picker open.
+    await user.keyboard('{Escape}');
+    expect(search).toHaveValue('');
+    expect(screen.getByRole('dialog', { name: 'Choose a GIF' })).toBeInTheDocument();
+
+    // Second Escape (now empty) closes the picker.
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Choose a GIF' })).not.toBeInTheDocument();
   });
 });

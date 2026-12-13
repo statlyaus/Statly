@@ -10,6 +10,7 @@ import {
   formatVenue,
   getResultBadge,
   getValueColor,
+  getValueIndicator,
 } from './matchLogFormat';
 import { OpponentCell, SortButton } from './MatchLogTableParts';
 import type { MatchLogTableState } from './useMatchLogTableState';
@@ -34,9 +35,20 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
     handleSort,
   } = table;
   const sortProps = { sortField, sortDirection, onSort: handleSort };
+  const ariaSort = (field: typeof sortField): 'ascending' | 'descending' | 'none' =>
+    sortField !== field ? 'none' : sortDirection === 'asc' ? 'ascending' : 'descending';
 
   return (
-    <div className={cn(tableStyles.frame, 'max-h-[680px] max-w-full overflow-auto')}>
+    <div
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Scrollable table needs a keyboard-scroll target.
+      tabIndex={0}
+      role="region"
+      aria-label={`${playerName ?? 'Player'} match logs`}
+      className={cn(
+        tableStyles.frame,
+        'max-w-full overflow-x-auto focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-[3px] lg:max-h-[680px] lg:overflow-auto print:max-h-none print:overflow-visible'
+      )}
+    >
       <table
         className={cn(tableStyles.table, 'table-fixed border-separate border-spacing-0')}
         style={{ minWidth: compact ? 980 : 1240 }}
@@ -60,92 +72,122 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
           <col className="w-24" />
           {!compact && <col className="w-24" />}
         </colgroup>
-        <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 text-sm font-medium text-muted-foreground backdrop-blur">
-          <tr className={tableStyles.headRow}>
-            <th className={headCell}>
-              <SortButton {...sortProps} field="season">
+        <thead className="sticky top-0 z-10 border-b border-border bg-muted text-sm font-medium text-muted-foreground print:static">
+          <tr className={cn(tableStyles.headRow, 'bg-transparent')}>
+            <th scope="col" aria-sort={ariaSort('season')} className={headCell}>
+              <SortButton {...sortProps} field="season" label="season">
                 Season
               </SortButton>
             </th>
-            <th className={headCell}>
-              <SortButton {...sortProps} field="round">
+            <th scope="col" aria-sort={ariaSort('round')} className={headCell}>
+              <SortButton {...sortProps} field="round" label="round">
                 Round
               </SortButton>
             </th>
-            <th className={headCell}>
-              <SortButton {...sortProps} field="opponent">
+            <th scope="col" aria-sort={ariaSort('opponent')} className={headCell}>
+              <SortButton {...sortProps} field="opponent" label="opponent">
                 Opponent
               </SortButton>
             </th>
-            <th className={headCell}>Ground</th>
-            {!compact && <th className={headCell}>Result</th>}
+            <th scope="col" className={headCell}>
+              Ground
+            </th>
             {!compact && (
-              <th className={headNumberCell}>
-                <SortButton {...sortProps} field="goals" align="right">
+              <th scope="col" className={headCell}>
+                Result
+              </th>
+            )}
+            {!compact && (
+              <th scope="col" aria-sort={ariaSort('goals')} className={headNumberCell}>
+                <SortButton {...sortProps} field="goals" label="goals" align="right">
                   Goals
                 </SortButton>
               </th>
             )}
-            <th className={headNumberCell}>
-              <SortButton {...sortProps} field="disposals" align="right">
+            <th scope="col" aria-sort={ariaSort('disposals')} className={headNumberCell}>
+              <SortButton {...sortProps} field="disposals" label="disposals" align="right">
                 D
               </SortButton>
             </th>
-            <th className={headNumberCell}>
-              <SortButton {...sortProps} field="marks" align="right">
+            <th scope="col" aria-sort={ariaSort('marks')} className={headNumberCell}>
+              <SortButton {...sortProps} field="marks" label="marks" align="right">
                 M
               </SortButton>
             </th>
-            <th className={headNumberCell}>
-              <SortButton {...sortProps} field="tackles" align="right">
+            <th scope="col" aria-sort={ariaSort('tackles')} className={headNumberCell}>
+              <SortButton {...sortProps} field="tackles" label="tackles" align="right">
                 T
               </SortButton>
             </th>
-            <th className={headNumberCell}>
-              <SortButton {...sortProps} field="clearances" align="right">
+            <th scope="col" aria-sort={ariaSort('clearances')} className={headNumberCell}>
+              <SortButton {...sortProps} field="clearances" label="clearances" align="right">
                 CLR
               </SortButton>
             </th>
             {!compact && (
               <>
-                <th className={headNumberCell}>
-                  <SortButton {...sortProps} field="inside50s" align="right">
+                <th scope="col" aria-sort={ariaSort('inside50s')} className={headNumberCell}>
+                  <SortButton {...sortProps} field="inside50s" label="inside 50s" align="right">
                     I50
                   </SortButton>
                 </th>
-                <th className={headNumberCell}>
-                  <SortButton {...sortProps} field="rebound50s" align="right">
+                <th scope="col" aria-sort={ariaSort('rebound50s')} className={headNumberCell}>
+                  <SortButton {...sortProps} field="rebound50s" label="rebound 50s" align="right">
                     R50
                   </SortButton>
                 </th>
-                <th className={headNumberCell}>
-                  <SortButton {...sortProps} field="hitouts" align="right">
+                <th scope="col" aria-sort={ariaSort('hitouts')} className={headNumberCell}>
+                  <SortButton {...sortProps} field="hitouts" label="hit-outs" align="right">
                     HO
                   </SortButton>
                 </th>
               </>
             )}
-            <th className={headNumberCell}>
-              <SortButton {...sortProps} field="totalValue" align="right">
+            <th scope="col" aria-sort={ariaSort('totalValue')} className={headNumberCell}>
+              <SortButton {...sortProps} field="totalValue" label="total value" align="right">
                 Value
               </SortButton>
             </th>
             {showAdvancedStats && !compact && (
               <>
-                <th className={cn(headNumberCell, 'px-2 py-2')}>
-                  <SortButton {...sortProps} field="superCoachScore" align="right">
+                <th
+                  scope="col"
+                  aria-sort={ariaSort('superCoachScore')}
+                  className={cn(headNumberCell, 'px-2 py-2')}
+                >
+                  <SortButton
+                    {...sortProps}
+                    field="superCoachScore"
+                    label="SuperCoach score"
+                    align="right"
+                  >
                     SC Score
                   </SortButton>
                 </th>
-                <th className={cn(headNumberCell, 'px-2 py-2')}>
-                  <SortButton {...sortProps} field="dreamTeamScore" align="right">
+                <th
+                  scope="col"
+                  aria-sort={ariaSort('dreamTeamScore')}
+                  className={cn(headNumberCell, 'px-2 py-2')}
+                >
+                  <SortButton
+                    {...sortProps}
+                    field="dreamTeamScore"
+                    label="Dream Team score"
+                    align="right"
+                  >
                     DT Score
                   </SortButton>
                 </th>
-                <th className={cn(headNumberCell, 'px-2 py-2')}>TOG%</th>
+                <th scope="col" className={cn(headNumberCell, 'px-2 py-2')}>
+                  TOG%
+                </th>
               </>
             )}
-            {!compact && <th className={headNumberCell}>Actions</th>}
+            {!compact && (
+              <th scope="col" className={headNumberCell}>
+                Actions
+              </th>
+            )}
           </tr>
         </thead>
         <tbody className="bg-background">
@@ -217,7 +259,26 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
                     stats ? getValueColor(log.totalValue, stats.avgStatlyValue) : ''
                   )}
                 >
-                  {typeof log.totalValue === 'number' ? log.totalValue.toFixed(2) : '-'}
+                  {typeof log.totalValue === 'number'
+                    ? (() => {
+                        const indicator = stats
+                          ? getValueIndicator(log.totalValue, stats.avgStatlyValue)
+                          : null;
+                        return (
+                          <span className="inline-flex items-center justify-end gap-1">
+                            {indicator ? (
+                              <>
+                                <span aria-hidden="true" className="text-[0.6875rem]">
+                                  {indicator.symbol}
+                                </span>
+                                <span className="sr-only">{indicator.label}</span>
+                              </>
+                            ) : null}
+                            <span>{log.totalValue.toFixed(2)}</span>
+                          </span>
+                        );
+                      })()
+                    : '-'}
                 </td>
                 {showAdvancedStats && !compact && (
                   <>
@@ -239,7 +300,7 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
                       className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 gap-1 px-3 text-xs')}
                       aria-label="View match details"
                     >
-                      <Eye className="size-4" />
+                      <Eye aria-hidden="true" className="size-4" />
                       View
                     </button>
                   </td>

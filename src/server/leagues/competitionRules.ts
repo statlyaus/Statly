@@ -1,14 +1,22 @@
 import { isFantasyCategoryKey, type FantasyCategoryKey } from '@/types/fantasyCategories';
+import {
+  MAX_AFL_SEASON_ROUND,
+  MAX_COMPETITION_TEAMS,
+  MIN_COMPETITION_TEAMS,
+  SUPPORTED_FINALS_TEAM_COUNTS,
+} from '@/lib/leagues/competitionRuleConstants';
 
 import type { LeagueFixtureGenerationMode } from '@/types/leagues';
 
 import { totalActiveLineupSlots } from './lineupSettings';
 import type { LineupSlotSettings } from './scoringTypes';
 
-export const MIN_COMPETITION_TEAMS = 4;
-export const MAX_COMPETITION_TEAMS = 18;
-export const MAX_AFL_SEASON_ROUND = 24;
-export const SUPPORTED_FINALS_TEAM_COUNTS = [0, 4, 6, 8] as const;
+export {
+  MAX_AFL_SEASON_ROUND,
+  MAX_COMPETITION_TEAMS,
+  MIN_COMPETITION_TEAMS,
+  SUPPORTED_FINALS_TEAM_COUNTS,
+};
 
 export type CompetitionLockPolicy = 'INDIVIDUAL_GAME_START' | 'THURSDAY_7PM_AEST';
 export type CompetitionRulesIssueCode =

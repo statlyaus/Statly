@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import PlayerSearch from '@/components/PlayerSearch';
+import PlayerSearch from '@/components/players/PlayerSearch';
 import { clubSquare, FALLBACK_GUERNSEY, guernseyFor } from '@/lib/clubGuernseys';
 
 const fetchApi = vi.hoisted(() => vi.fn());

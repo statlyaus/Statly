@@ -11,7 +11,7 @@ import {
   draftHubSlatePillSmClass,
 } from '@/components/draft/draftHubChrome';
 import type { DraftClubListItem } from '@/lib/draftTrades/contracts';
-import { buttonStyles, tableStyles, textLinkStyles } from '@/components/ui/controlStyles';
+import { chipStyles, tableStyles, textLinkStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 type ViewMode = 'cards' | 'table';
@@ -105,36 +105,34 @@ export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
               Club trade directory
             </h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground md:text-base">
-              Browse every AFL club and open its full draft trade history—same data model as the
-              season explorer.
+              Browse every AFL club and open its full draft trade history, using the same data model
+              as the season explorer.
             </p>
             <p className="mt-2 text-xs text-muted-foreground">{sortSummaryLine(tableSort)}</p>
           </div>
           <div
-            className="flex shrink-0 flex-wrap gap-2 sm:justify-end"
+            className="grid shrink-0 grid-cols-2 gap-2"
             role="group"
             aria-label="Choose directory layout"
           >
             <button
               type="button"
-              className={buttonStyles({
-                variant: view === 'cards' ? 'primary' : 'outline',
-                size: 'sm',
+              className={chipStyles({
+                picked: view === 'cards',
+                className: 'justify-center',
               })}
               aria-pressed={view === 'cards'}
-              aria-controls={cardsPanelId}
               onClick={() => setView('cards')}
             >
               Cards
             </button>
             <button
               type="button"
-              className={buttonStyles({
-                variant: view === 'table' ? 'primary' : 'outline',
-                size: 'sm',
+              className={chipStyles({
+                picked: view === 'table',
+                className: 'justify-center',
               })}
               aria-pressed={view === 'table'}
-              aria-controls={tablePanelId}
               onClick={() => setView('table')}
             >
               Table
@@ -234,7 +232,7 @@ export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
                     onClick={toggleTradesSort}
                     aria-label={
                       tableSort.key === 'trades'
-                        ? `Trades column, sorted ${tableSort.dir === 'desc' ? 'high to low' : 'low to high'}. Click to reverse.`
+                        ? `Trades column, sorted ${tableSort.dir === 'desc' ? 'high to low' : 'low to high'}. Select to reverse.`
                         : 'Sort by trades, highest first'
                     }
                   >
@@ -263,7 +261,7 @@ export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
                     onClick={toggleAssetsSort}
                     aria-label={
                       tableSort.key === 'assets'
-                        ? `Assets column, sorted ${tableSort.dir === 'desc' ? 'high to low' : 'low to high'}. Click to reverse.`
+                        ? `Assets column, sorted ${tableSort.dir === 'desc' ? 'high to low' : 'low to high'}. Select to reverse.`
                         : 'Sort by assets, highest first'
                     }
                   >

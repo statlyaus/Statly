@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 import { fetchApi } from '@/lib/api';
 import { Spinner } from './ui/Spinner';
-import { getTeamLogo } from '@/lib/teamLogos';
-import Image from 'next/image';
+import { ClubSquare } from './ui/ClubSquare';
+import { formatLeagueTime } from '@/lib/leagueTime';
 import { isAbortError } from '@/lib/utils';
 
 type RoundMatchesProps = {
@@ -91,56 +91,40 @@ export const RoundMatches = ({ round, season, initialMatches }: RoundMatchesProp
     );
   }
 
+  // A list of rows, not a grid of cards (Apple, Collections: text scans better in a list): home
+  // team, score, away team, then the status and start time.
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    <ul className="divide-y divide-border border-y border-border">
       {matches.map((match: ApiMatch) => {
         const key =
           match.id ?? `${match.homeTeam}-${match.awayTeam}-${match.matchDate ?? match.round}`;
         const hasScores = Number.isFinite(match.scoreHome) && Number.isFinite(match.scoreAway);
         return (
-          <div key={key} className="bg-card border border-border p-6">
-            <div className="text-center text-lg mb-4">
-              <div className="flex justify-around items-center">
-                <span className="flex items-center gap-2">
-                  <Image
-                    src={getTeamLogo(match.homeTeam)}
-                    alt={match.homeTeam}
-                    width={24}
-                    height={24}
-                  />
-                  {match.homeTeam}
-                </span>
-                <span>vs</span>
-                <span className="flex items-center gap-2">
-                  <Image
-                    src={getTeamLogo(match.awayTeam)}
-                    alt={match.awayTeam}
-                    width={24}
-                    height={24}
-                  />
-                  {match.awayTeam}
-                </span>
-              </div>
-            </div>
-            <div className="text-center">
-              {hasScores ? (
-                <p className="font-semibold text-xl">
-                  {match.scoreHome} - {match.scoreAway}
-                </p>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  {STATUS_LABELS[match.status ?? 'scheduled'] ?? 'Scheduled'}
-                </p>
+          <li
+            key={key}
+            className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-4 gap-y-1 py-3"
+          >
+            <span className="flex min-w-0 items-center justify-end gap-2 text-right font-semibold">
+              <ClubSquare club={match.homeTeam} />
+            </span>
+            <span className="text-center font-semibold tabular-nums">
+              {hasScores ? `${match.scoreHome} – ${match.scoreAway}` : 'v'}
+            </span>
+            <span className="flex min-w-0 items-center gap-2 font-semibold">
+              <ClubSquare club={match.awayTeam} />
+            </span>
+            <p className="col-span-3 text-center text-sm text-muted-foreground">
+              {hasScores ? null : (
+                <span>{STATUS_LABELS[match.status ?? 'scheduled'] ?? 'Scheduled'}</span>
               )}
-              {match.matchDate && (
-                <p className="text-sm text-muted-foreground mt-1">
-                  {new Date(match.matchDate).toLocaleString()}
-                </p>
-              )}
-            </div>
-          </div>
+              {hasScores || !match.matchDate ? null : ' · '}
+              {match.matchDate ? (
+                <span>{formatLeagueTime(match.matchDate, 'Australia/Melbourne')}</span>
+              ) : null}
+            </p>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 };

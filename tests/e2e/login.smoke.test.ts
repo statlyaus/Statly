@@ -12,7 +12,7 @@ test('development login reaches the dashboard without a runtime error', async ({
   await page.goto('/login?callbackUrl=/dashboard');
   await expect(page.getByRole('heading', { name: 'Sign in to Statly' })).toBeVisible();
 
-  await page.getByLabel('Email Address').fill(DEVELOPMENT_USER.email);
+  await page.getByLabel('Email address').fill(DEVELOPMENT_USER.email);
   await page.locator('input#password').fill(DEVELOPMENT_PASSWORD);
   await page.getByRole('button', { name: 'Sign In' }).click();
 
@@ -29,7 +29,7 @@ test('development login honors a preserved deep-link path and query', async ({ p
   await expect(page.getByRole('heading', { name: 'Sign in to Statly' })).toBeVisible();
   expect(new URL(page.url()).searchParams.get('next')).toBe(destination);
 
-  await page.getByLabel('Email Address').fill(DEVELOPMENT_USER.email);
+  await page.getByLabel('Email address').fill(DEVELOPMENT_USER.email);
   await page.locator('input#password').fill(DEVELOPMENT_PASSWORD);
   await page.getByRole('button', { name: 'Sign In' }).click();
 

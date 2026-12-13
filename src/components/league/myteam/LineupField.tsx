@@ -183,7 +183,7 @@ export function LineupField(props: LineupFieldProps): React.JSX.Element {
         />
         <p className="px-3 py-2 text-xs text-muted-foreground">
           {editable
-            ? 'Tap a player, then a highlighted spot here or in the table.'
+            ? 'Select a player, then a highlighted spot here or in the table.'
             : 'This lineup is locked for the round.'}
         </p>
       </div>

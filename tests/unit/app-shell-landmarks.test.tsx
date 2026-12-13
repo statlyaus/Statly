@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import AppLayout from '@/components/navigation/AppLayout';
 
@@ -29,7 +30,7 @@ vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ user: mocks.user, logout: vi.fn(), loading: false }),
 }));
 
-vi.mock('@/components/PlayerSearch', () => ({
+vi.mock('@/components/players/PlayerSearch', () => ({
   default: () => <input aria-label="Search players" />,
 }));
 
@@ -74,6 +75,16 @@ describe('app shell landmarks', () => {
 });
 
 describe('Tools menu', () => {
+  beforeAll(() => {
+    if (typeof globalThis.ResizeObserver === 'undefined') {
+      globalThis.ResizeObserver = class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      };
+    }
+  });
+
   beforeEach(() => {
     mocks.pathname = '/leagues';
   });
@@ -104,29 +115,31 @@ describe('Tools menu', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('closes on Escape and returns focus to the trigger', () => {
+  it('closes on Escape and returns focus to the trigger', async () => {
+    const user = userEvent.setup();
     renderShell();
 
     const trigger = screen.getByRole('button', { name: /Tools/ });
-    fireEvent.click(trigger);
+    await user.click(trigger);
     const menuId = trigger.getAttribute('aria-controls') as string;
     const firstItem = document.getElementById(menuId)?.querySelector('a');
     firstItem?.focus();
 
-    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await user.keyboard('{Escape}');
 
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(trigger).toHaveFocus();
   });
 
-  it('closes on an outside click', () => {
+  it('closes on an outside click', async () => {
+    const user = userEvent.setup();
     renderShell();
 
     const trigger = screen.getByRole('button', { name: /Tools/ });
-    fireEvent.click(trigger);
+    await user.click(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
 
-    fireEvent.mouseDown(screen.getByText('Route content'));
+    await user.click(screen.getByText('Route content'));
 
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });

@@ -236,10 +236,7 @@ describe('TradeRosterTable', () => {
     render(<Harness />);
 
     const aliceRow = screen.getByRole('row', { name: /Alice Able/ });
-    expect(within(aliceRow).getByRole('img', { name: 'Adelaide logo' })).toHaveAttribute(
-      'src',
-      '/logos/Adelaide.svg'
-    );
+    expect(aliceRow.querySelector('[data-club-square]')).toBeInTheDocument();
     expect(within(aliceRow).getByText('ADL')).toBeInTheDocument();
     expect(within(aliceRow).getByText('MID')).toBeInTheDocument();
   });

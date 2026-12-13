@@ -73,10 +73,9 @@ describe('LeagueChatPanel', () => {
 
   it('renders safe external links and keeps system activity out of member chat', () => {
     renderPanel([memberMessage, systemMessage]);
-    expect(screen.getByRole('link', { name: 'https://statly.dev/trade' })).toHaveAttribute(
-      'rel',
-      'noopener noreferrer'
-    );
+    expect(
+      screen.getByRole('link', { name: 'https://statly.dev/trade (opens in a new tab)' })
+    ).toHaveAttribute('rel', 'noopener noreferrer');
     expect(screen.queryByText('Player drafted')).not.toBeInTheDocument();
     expect(screen.getByText('Alex Smith')).toBeInTheDocument();
     expect(screen.getByText('Smith Squad')).toBeInTheDocument();
@@ -120,10 +119,9 @@ describe('LeagueChatPanel', () => {
   it('renders a durable GIPHY fallback when the Web SDK key is not configured', async () => {
     renderPanel([gifMessage]);
 
-    expect(await screen.findByRole('link', { name: 'View GIF on GIPHY' })).toHaveAttribute(
-      'href',
-      'https://giphy.com/gifs/xT9IgG50Fb7Mi0prBC'
-    );
+    expect(
+      await screen.findByRole('link', { name: 'View GIF on GIPHY (opens in a new tab)' })
+    ).toHaveAttribute('href', 'https://giphy.com/gifs/xT9IgG50Fb7Mi0prBC');
   });
 
   it('does not resolve or render GIF media after a message is removed', () => {
@@ -332,7 +330,8 @@ describe('LeagueChatPanel', () => {
         screen.getByRole('button', { name: 'Message options for Alex Smith’s message' })
       );
       expect(screen.getByRole('button', { name: /report/i })).toBeInTheDocument();
-      expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(1);
+      expect(own).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
     });
 
     it('puts the member’s own messages on the right and labels them "You"', () => {

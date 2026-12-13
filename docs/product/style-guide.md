@@ -229,8 +229,8 @@ A trade has two sides, not a good side and a bad side: trade charts never use gr
   rest moves screen by screen). Draw it as an outline (`focusOutline` in `controlStyles.ts`), never
   as a box-shadow ring: forced colours (Windows high contrast) remove box-shadows, so a shadow ring
   leaves no focus at all. Whole-row links and the public tabs, which fill their bar, draw it 3px
-  inside their edge instead. Sticky headers set `scroll-padding-top` so focus is never hidden
-  behind them.
+  inside their edge instead, through `focusInset`, and so do picture tiles packed in a grid or
+  scroll strip. Sticky headers set `scroll-padding-top` so focus is never hidden behind them.
 - **Targets:** at least 24px; 44px for every phone control, including the app nav.
 
 ### Icons
@@ -280,7 +280,9 @@ One primitive per job, in `src/components/ui/`.
   keyboard position a quiet fill and an inset dashed outline. Dialog buttons are `buttonStyles`,
   primary first; a destructive confirm opens on Cancel (done 2026-11-20 in the `ui/` primitives,
   the toast and the core-token menus; area menus move with their palettes). Destructive choices
-  never live in a toast or a menu without a dialog.
+  never live in a toast or a menu without a dialog. Every toast has a Dismiss button. An error toast
+  stays until it is dismissed or replaced, so people can read it and copy it (Apple's Text views
+  guidance, 2026-12-13); success and info toasts leave after five seconds.
 - **Alerts:** a ground, not a stripe: tint for info, sun for a deadline, white with a red outline for
   an error, stone for an outage; success is white with a hairline and says so in words. Text stays
   ink. `alertStyles` in `controlStyles.ts` sets the ground; `ui/Alert.tsx` uses it, and a queued
@@ -294,6 +296,16 @@ One primitive per job, in `src/components/ui/`.
   small next to the page around it, so a whole form or page is never one card. A card with a title is
   a `<section aria-labelledby>` that points at that title, and the title is a short sentence-case
   phrase with no full stop. Alerts and dialogs are not cards.
+- **Collections:** a grid or row of repeated items follows Apple's
+  [Collections](https://developer.apple.com/design/human-interface-guidelines/collections) guidance
+  (owner, 2026-12-13). Grids are for pictures, like club badges, GIFs and guernseys. Text goes in a
+  list with hairline rules, one item to a row, so the values line up down one column. A long list
+  can flow into columns if it reads down each column, not across. Items keep enough room that a
+  hover lift or the 7px focus ring never covers a neighbour or gets cut off by a scroll strip. Where
+  they sit tight, the ring goes inside (`focusInset`). A collection keeps its shape while people use
+  it: the draft pick train is one sideways row at every width, so it never wraps as picks pass. A
+  player moved into a lineup spot is drawn in, so people can see where he went, and nothing moves
+  with reduced motion. `tests/unit/collections.test.ts` checks these.
 - **Tables (phase 5: `tableStyles` in `controlStyles.ts`; the public draft hub tables since
   2026-11-24, the fantasy tables since 2026-11-29, and the trades site's compact tables on
   `compactTable`/`compactTh`/`compactTd` since 2026-11-29):** 44px rows, 32px compact on desktop; numbers

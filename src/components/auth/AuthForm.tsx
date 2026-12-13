@@ -24,29 +24,18 @@ const AuthForm = (props: AuthFormProps) => {
     error,
     sessionCheck,
     user,
-    loading,
     notification,
+    hideNotification,
     errorRef,
     handleSubmit,
     checkSessionAndRedirect,
     handleModeSwitch,
   } = form;
 
-  if (loading) {
-    return (
-      <div className={`flex items-center justify-center p-8 ${className}`}>
-        <div className="text-center">
-          <div className="loading loading-spinner loading-lg text-primary mb-4"></div>
-          <p className="text-base-content/70">Loading authentication...</p>
-        </div>
-      </div>
-    );
-  }
-
   if (user && autoRedirectIfAuthenticated && sessionCheck === 'checking') {
     return (
       <div className={`flex items-center justify-center p-8 ${className}`}>
-        <p className="text-muted-foreground">Checking your session...</p>
+        <Spinner label="Checking your session" />
       </div>
     );
   }
@@ -74,7 +63,7 @@ const AuthForm = (props: AuthFormProps) => {
 
   return (
     <>
-      <NotificationToast notification={notification} />
+      <NotificationToast notification={notification} onDismiss={hideNotification} />
 
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -97,7 +86,10 @@ const AuthForm = (props: AuthFormProps) => {
               animate={{ opacity: 1, scale: 1 }}
               className={`flex items-center gap-3 p-4 ${alertStyles({ tone: 'error' })}`}
             >
-              <AlertTriangle className="w-5 h-5 text-destructive-text flex-shrink-0" />
+              <AlertTriangle
+                aria-hidden="true"
+                className="w-5 h-5 text-destructive-text flex-shrink-0"
+              />
               <span className="text-sm font-medium">{error}</span>
             </motion.div>
           )}
@@ -115,7 +107,11 @@ const AuthForm = (props: AuthFormProps) => {
               </>
             ) : (
               <>
-                {isSignup ? <UserPlus className="w-5 h-5" /> : <LogIn className="w-5 h-5" />}
+                {isSignup ? (
+                  <UserPlus aria-hidden="true" className="w-5 h-5" />
+                ) : (
+                  <LogIn aria-hidden="true" className="w-5 h-5" />
+                )}
                 <span>{isSignup ? 'Create Account' : 'Sign In'}</span>
               </>
             )}

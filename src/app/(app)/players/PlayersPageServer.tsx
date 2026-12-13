@@ -71,7 +71,7 @@ export default async function PlayersPageServer({
       <EmptyState
         title="No players are available yet."
         headingLevel={1}
-        message="Player data loaded successfully, but no player records were returned. Check back after the next data refresh or sign in for league-specific player tools."
+        message="No player records were returned. Check back after the next data refresh or sign in for league-specific player tools."
         action={
           <Link href="/players" className={buttonStyles({ variant: 'primary' })}>
             Refresh

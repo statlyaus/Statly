@@ -971,3 +971,9 @@ a.sc-line-slot:focus-visible {
 .sc.sc-fade-in > * {
   position: relative;
 }
+
+@media print {
+  .sc [hidden] {
+    display: block !important;
+  }
+}

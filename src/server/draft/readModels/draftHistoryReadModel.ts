@@ -263,6 +263,18 @@ function mapDraftHistoryRecord(record: DraftRecord): DraftHistoryDetail {
   };
 }
 
+function mapDraftHistorySummary(
+  record: Parameters<typeof mapDraftHistoryRecord>[0]
+): DraftHistorySummary {
+  const {
+    rounds: _rounds,
+    timeline: _timeline,
+    positionCounts: _positionCounts,
+    ...summary
+  } = mapDraftHistoryRecord(record);
+  return summary;
+}
+
 export async function getDraftHistoryList(
   db: DraftHistoryDb,
   userId: string,
@@ -271,7 +283,7 @@ export async function getDraftHistoryList(
   const limit = Math.min(Math.max(options.limit ?? DEFAULT_HISTORY_LIMIT, 1), MAX_HISTORY_LIMIT);
   const records = await fetchDraftHistoryRecords(db, userId, limit + 1, options.leagueId);
   const visibleRecords = records.slice(0, limit);
-  const drafts = visibleRecords.map(mapDraftHistoryRecord);
+  const drafts = visibleRecords.map(mapDraftHistorySummary);
 
   return {
     drafts,

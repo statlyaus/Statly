@@ -1,4 +1,5 @@
 import type { SocialAuthor as SocialAuthorIdentity } from '@/types/social';
+import { teamSymbolImageStyle } from '@/lib/teamSymbol';
 
 interface SocialAuthorProps {
   author: SocialAuthorIdentity | null;
@@ -123,6 +124,7 @@ export function SocialAvatar({
       {author?.avatarUrl ? (
         <img
           src={author.avatarUrl}
+          style={teamSymbolImageStyle(author.avatarFraming)}
           alt=""
           className="h-full w-full object-cover"
           referrerPolicy="no-referrer"

@@ -91,6 +91,7 @@ export function LeagueTradeCentrePanel({
           <TradeComposerSection
             centre={centre}
             snapshot={snapshot}
+            leagueId={leagueId}
             requestedPlayerId={requestedPlayerId}
             ownerMemberId={ownerMemberId}
           />

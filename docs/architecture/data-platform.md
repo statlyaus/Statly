@@ -85,8 +85,8 @@ path.
   raw SQL too.
 
 The migration history starts at a reviewed PostgreSQL baseline. No user data existed on SQLite, so
-there is no transfer. The SQLite history is archived in `prisma/migrations-sqlite-archive/` and must
-never be replayed.
+there is no transfer. The earlier SQLite migration history lives only in git history and must never
+be replayed.
 
 ### Database identity
 

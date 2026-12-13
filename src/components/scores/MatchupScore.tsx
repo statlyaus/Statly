@@ -2,6 +2,7 @@ import type React from 'react';
 
 import { getTeamInitials } from '@/components/league/leagueTabPanelUtils';
 import { resultTone, tableStyles } from '@/components/ui/controlStyles';
+import { teamSymbolImageStyle, type TeamSymbolFraming } from '@/lib/teamSymbol';
 import { cn } from '@/lib/utils';
 import { formatCategoryValue } from '@/types/fantasyCategories';
 
@@ -21,6 +22,8 @@ export interface BoxScoreCategory {
 export interface ScoreTeam {
   teamName: string;
   logoUrl: string | null;
+  /** How the symbol is framed, when its owner moved or zoomed it in team settings. */
+  logoFraming?: TeamSymbolFraming;
 }
 
 export const resultStyle: Record<
@@ -33,7 +36,12 @@ export const resultStyle: Record<
   pending: { letter: '–', label: 'not started', className: 'bg-muted text-muted-foreground' },
 };
 
-export function TeamMark({ teamName, logoUrl, size = 'md' }: ScoreTeam & { size?: 'sm' | 'md' }) {
+export function TeamMark({
+  teamName,
+  logoUrl,
+  logoFraming,
+  size = 'md',
+}: ScoreTeam & { size?: 'sm' | 'md' }) {
   const box =
     size === 'md' ? 'size-10 rounded-md text-sm' : 'size-7 rounded text-[0.6875rem] tracking-tight';
   return (
@@ -49,6 +57,7 @@ export function TeamMark({ teamName, logoUrl, size = 'md' }: ScoreTeam & { size?
           src={logoUrl}
           alt=""
           referrerPolicy="no-referrer"
+          style={teamSymbolImageStyle(logoFraming)}
           className="h-full w-full object-cover"
         />
       ) : (

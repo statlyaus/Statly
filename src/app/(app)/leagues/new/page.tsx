@@ -1,7 +1,5 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import {
   AlertCircle,
   CalendarClock,
@@ -13,144 +11,46 @@ import {
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { Spinner } from '@/components/ui/Spinner';
 
-import { useAuth } from '@/contexts/AuthContext';
 import { DraftScheduleField } from '@/components/draft/DraftScheduleField';
-import { fetchApi } from '@/lib/api';
-import {
-  formatDraftScheduleSummary,
-  resolveDraftSchedule,
-  type DraftScheduleValue,
-} from '@/lib/draftSchedule';
+import { formatDraftScheduleSummary } from '@/lib/draftSchedule';
 import {
   selectableLeagueFormatOptions,
   NO_LOSERS_EXPLANATION,
   parseLeagueFormat,
 } from '@/lib/leagueFormatOptions';
-import { getBrowserTimeZone, isValidTimeZone } from '@/lib/timezone';
 import { cn } from '@/lib/utils';
-import { normalizeCreateLeagueResponse } from '@/lib/leagues/createLeagueResponse';
-import { REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
-import { LEAGUE_CONSTRAINTS, type LeagueFormat } from '@/types/leagues';
 
-const teamCounts = [8, 10, 12, 14, 16, 18];
-const LEAGUE_NAME_MAX_LENGTH = LEAGUE_CONSTRAINTS.name.maxLength;
-
-function getLeagueNameError(value: string): string | null {
-  const trimmed = value.trim();
-  if (!trimmed) return 'Enter a league name.';
-  if (trimmed.length < 3) return 'League name must be at least 3 characters.';
-  if (trimmed.length > LEAGUE_NAME_MAX_LENGTH) {
-    return `League name must be ${LEAGUE_NAME_MAX_LENGTH} characters or fewer.`;
-  }
-  return null;
-}
-
-/** A 4xx carries the server's validation message; anything else gets the generic retry prompt. */
-function getCreateLeagueErrorMessage(err: unknown): string {
-  const status = (err as { status?: unknown } | null)?.status;
-  if (
-    err instanceof Error &&
-    err.message &&
-    typeof status === 'number' &&
-    status >= 400 &&
-    status < 500
-  ) {
-    return err.message;
-  }
-  return 'Failed to create league. Please try again.';
-}
+import {
+  LEAGUE_NAME_MAX_LENGTH,
+  NEW_LEAGUE_SCORING_FORMAT,
+  NEW_LEAGUE_TEAM_COUNTS,
+  useNewLeagueForm,
+} from './useNewLeagueForm';
 
 export default function NewLeaguePage() {
-  const [leagueName, setLeagueName] = useState('');
-  const [teamCount, setTeamCount] = useState(12);
-  const [scoringFormat, setScoringFormat] = useState('nine-category');
-  const [draftSchedule, setDraftSchedule] = useState<DraftScheduleValue>({
-    date: '',
-    time: '',
-    timeZone: 'UTC',
-  });
-  const [draftType, setDraftType] = useState('snake');
-  const [pickOrder, setPickOrder] = useState('random');
-  const [leagueFormat, setLeagueFormat] = useState<LeagueFormat>('STANDARD');
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [hasTouchedLeagueName, setHasTouchedLeagueName] = useState(false);
-  const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
-  const [validationIssue, setValidationIssue] = useState<'leagueName' | 'draftSchedule' | null>(
-    null
-  );
-  const formRef = useRef<HTMLFormElement>(null);
-  const leagueNameInputRef = useRef<HTMLInputElement>(null);
-  const router = useRouter();
-  const { user } = useAuth();
-
-  const leagueNameError = getLeagueNameError(leagueName);
-  const visibleLeagueNameError =
-    hasTouchedLeagueName || hasAttemptedSubmit ? leagueNameError : null;
-
-  useEffect(() => {
-    const browserTimeZone = getBrowserTimeZone();
-    if (isValidTimeZone(browserTimeZone)) {
-      setDraftSchedule((current) => ({ ...current, timeZone: browserTimeZone }));
-    }
-  }, []);
-
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setHasAttemptedSubmit(true);
-    setError(null);
-
-    if (!user) {
-      setError('You must be logged in to create a league.');
-      return;
-    }
-
-    if (leagueNameError) {
-      setValidationIssue('leagueName');
-      leagueNameInputRef.current?.focus();
-      return;
-    }
-
-    const scheduleResolution = resolveDraftSchedule(draftSchedule);
-    if (scheduleResolution.status === 'invalid') {
-      setValidationIssue('draftSchedule');
-      formRef.current
-        ?.querySelector<HTMLElement>('input[aria-invalid="true"], select[aria-invalid="true"]')
-        ?.focus();
-      return;
-    }
-
-    setValidationIssue(null);
-    setIsLoading(true);
-
-    try {
-      const response = await fetchApi('leagues', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: leagueName.trim(),
-          maxTeams: teamCount,
-          privacy: 'private',
-          scoringFormat,
-          categories: [...REAL_DATA_NINE_CATEGORY_PRESET],
-          draftDate:
-            scheduleResolution.status === 'valid'
-              ? scheduleResolution.instant.toISOString()
-              : undefined,
-          timeZone: draftSchedule.timeZone,
-          draftType,
-          pickOrder,
-          leagueFormat,
-        }),
-      });
-      const createdLeague = normalizeCreateLeagueResponse(response);
-      router.push(`/leagues/${createdLeague.id}`);
-    } catch (err) {
-      setError(getCreateLeagueErrorMessage(err));
-      console.error(err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const {
+    router,
+    formRef,
+    leagueNameInputRef,
+    leagueName,
+    teamCount,
+    setTeamCount,
+    draftSchedule,
+    draftType,
+    setDraftType,
+    pickOrder,
+    setPickOrder,
+    leagueFormat,
+    setLeagueFormat,
+    isLoading,
+    error,
+    validationIssue,
+    visibleLeagueNameError,
+    setHasTouchedLeagueName,
+    handleLeagueNameChange,
+    handleDraftScheduleChange,
+    handleSubmit,
+  } = useNewLeagueForm();
 
   return (
     <div className="min-h-screen bg-muted text-foreground">
@@ -194,13 +94,7 @@ export default function NewLeaguePage() {
                 autoComplete="off"
                 autoCorrect="off"
                 value={leagueName}
-                onChange={(e) => {
-                  const nextName = e.target.value;
-                  setLeagueName(nextName);
-                  if (validationIssue === 'leagueName' && !getLeagueNameError(nextName)) {
-                    setValidationIssue(null);
-                  }
-                }}
+                onChange={(e) => handleLeagueNameChange(e.target.value)}
                 onBlur={() => setHasTouchedLeagueName(true)}
                 required
                 minLength={3}
@@ -230,38 +124,22 @@ export default function NewLeaguePage() {
               )}
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="teamCount" className="text-sm font-semibold text-foreground">
-                  Number of teams
-                </label>
-                <select
-                  id="teamCount"
-                  value={String(teamCount)}
-                  onChange={(e) => setTeamCount(Number(e.target.value))}
-                  className="mt-2 h-11 w-full rounded-2xl border border-border bg-field px-3 text-sm font-semibold text-foreground outline-none transition focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20"
-                >
-                  {teamCounts.map((count) => (
-                    <option key={count} value={String(count)}>
-                      {count} teams
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="scoringFormat" className="text-sm font-semibold text-foreground">
-                  Scoring format
-                </label>
-                <select
-                  id="scoringFormat"
-                  value={scoringFormat}
-                  onChange={(e) => setScoringFormat(e.target.value)}
-                  className="mt-2 h-11 w-full rounded-2xl border border-border bg-field px-3 text-sm font-semibold text-foreground outline-none transition focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20"
-                >
-                  <option value="nine-category">9-category head-to-head</option>
-                </select>
-              </div>
+            <div>
+              <label htmlFor="teamCount" className="text-sm font-semibold text-foreground">
+                Number of teams
+              </label>
+              <select
+                id="teamCount"
+                value={String(teamCount)}
+                onChange={(e) => setTeamCount(Number(e.target.value))}
+                className="mt-2 h-11 w-full rounded-2xl border border-border bg-field px-3 text-sm font-semibold text-foreground outline-none transition focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20"
+              >
+                {NEW_LEAGUE_TEAM_COUNTS.map((count) => (
+                  <option key={count} value={String(count)}>
+                    {count} teams
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div>
@@ -292,50 +170,54 @@ export default function NewLeaguePage() {
 
             <DraftScheduleField
               value={draftSchedule}
-              onChange={(nextSchedule) => {
-                setDraftSchedule(nextSchedule);
-                if (
-                  validationIssue === 'draftSchedule' &&
-                  resolveDraftSchedule(nextSchedule).status !== 'invalid'
-                ) {
-                  setValidationIssue(null);
-                }
-              }}
+              onChange={handleDraftScheduleChange}
               heading="Draft date and time"
               description="Schedule the draft now, or leave it open and choose a time after managers join."
             />
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="draftType" className="text-sm font-semibold text-foreground">
-                  Draft type
-                </label>
-                <select
-                  id="draftType"
-                  value={draftType}
-                  onChange={(e) => setDraftType(e.target.value)}
-                  className="mt-2 h-11 w-full rounded-2xl border border-border bg-field px-3 text-sm font-semibold text-foreground outline-none transition focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20"
-                >
-                  <option value="snake">Snake</option>
-                  <option value="linear">Linear</option>
-                </select>
-              </div>
+            <details className="border border-border bg-card p-4">
+              <summary className="cursor-pointer text-sm font-semibold text-foreground">
+                Draft type and pick order (defaults: {draftType === 'linear' ? 'Linear' : 'Snake'},{' '}
+                {pickOrder === 'manual' ? 'Manual' : 'Random'})
+              </summary>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="draftType" className="text-sm font-semibold text-foreground">
+                    Draft type
+                  </label>
+                  <select
+                    id="draftType"
+                    value={draftType}
+                    aria-describedby="draftType-help"
+                    onChange={(e) => setDraftType(e.target.value)}
+                    className="mt-2 h-11 w-full rounded-2xl border border-border bg-field px-3 text-sm font-semibold text-foreground outline-none transition focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20"
+                  >
+                    <option value="snake">Snake</option>
+                    <option value="linear">Linear</option>
+                  </select>
+                  <p id="draftType-help" className="mt-2 text-xs leading-5 text-muted-foreground">
+                    {draftType === 'linear'
+                      ? 'Pick order stays the same in every round.'
+                      : 'Pick order reverses each round so late first-round picks go early in round 2.'}
+                  </p>
+                </div>
 
-              <div>
-                <label htmlFor="pickOrder" className="text-sm font-semibold text-foreground">
-                  Pick order
-                </label>
-                <select
-                  id="pickOrder"
-                  value={pickOrder}
-                  onChange={(e) => setPickOrder(e.target.value)}
-                  className="mt-2 h-11 w-full rounded-2xl border border-border bg-field px-3 text-sm font-semibold text-foreground outline-none transition focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20"
-                >
-                  <option value="random">Random</option>
-                  <option value="manual">Manual</option>
-                </select>
+                <div>
+                  <label htmlFor="pickOrder" className="text-sm font-semibold text-foreground">
+                    Pick order
+                  </label>
+                  <select
+                    id="pickOrder"
+                    value={pickOrder}
+                    onChange={(e) => setPickOrder(e.target.value)}
+                    className="mt-2 h-11 w-full rounded-2xl border border-border bg-field px-3 text-sm font-semibold text-foreground outline-none transition focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20"
+                  >
+                    <option value="random">Random</option>
+                    <option value="manual">Manual</option>
+                  </select>
+                </div>
               </div>
-            </div>
+            </details>
 
             {validationIssue && (
               <div
@@ -392,7 +274,7 @@ export default function NewLeaguePage() {
           </h2>
           {[
             { icon: Trophy, label: 'League size', value: `${teamCount} teams` },
-            { icon: Settings2, label: 'Scoring', value: scoringFormat.replace('-', ' ') },
+            { icon: Settings2, label: 'Scoring', value: NEW_LEAGUE_SCORING_FORMAT.replace('-', ' ') },
             {
               icon: CalendarClock,
               label: 'Draft',

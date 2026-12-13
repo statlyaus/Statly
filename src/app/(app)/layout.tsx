@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -10,21 +11,33 @@ import { PageErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { canUseBasketball } from '@/server/basketball/basketballAccess';
 
+export const metadata: Metadata = {
+  title: {
+    default: 'Statly',
+    template: '%s | Statly',
+  },
+};
+
 export default async function AppRouteLayout({ children }: { readonly children: ReactNode }) {
   const userId = await getAuthenticatedUserIdFromServerContext();
   if (!userId) {
     const requestPath = (await headers()).get('x-statly-request-path');
-    const safeRequestPath =
-      requestPath?.startsWith('/') && !requestPath.startsWith('//') ? requestPath : '/';
-    redirect(`/login?next=${encodeURIComponent(safeRequestPath)}`);
+    const isPublicAppPage = requestPath === '/help';
+    if (!isPublicAppPage) {
+      const safeRequestPath =
+        requestPath?.startsWith('/') && !requestPath.startsWith('//') ? requestPath : '/';
+      redirect(`/login?next=${encodeURIComponent(safeRequestPath)}`);
+    }
   }
 
   return (
     <PageErrorBoundary name="AppRouteLayout">
       <PerformanceMonitor />
-      <AuthProvider>
+      <AuthProvider initialUserId={userId}>
         <LeagueSocialAppProvider>
-          <AppLayout showBasketball={canUseBasketball(userId)}>{children}</AppLayout>
+          <AppLayout showBasketball={userId ? canUseBasketball(userId) : false}>
+            {children}
+          </AppLayout>
         </LeagueSocialAppProvider>
       </AuthProvider>
     </PageErrorBoundary>

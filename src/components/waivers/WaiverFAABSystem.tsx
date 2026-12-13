@@ -72,6 +72,7 @@ export default function WaiverFAABSystem({
     bidBlockedReason,
     handleSelectPlayer,
     handleSubmitClaim,
+    handleCancelClaim,
   } = useWaiverClaimForm({
     userClaims,
     availablePlayers,
@@ -79,6 +80,7 @@ export default function WaiverFAABSystem({
     selectedCategories,
     minimumBid,
     onSubmitClaim,
+    onCancelClaim,
     currentBalance,
     totalBudget,
     balanceStatus,
@@ -86,9 +88,15 @@ export default function WaiverFAABSystem({
     onSearchPlayers,
   });
 
+  const hasActiveFilters = searchTerm.trim().length > 0 || positionFilter !== 'ALL';
+  const handleClearFilters = () => {
+    setSearchTerm('');
+    setPositionFilter('ALL');
+  };
+
   return (
     <div className="space-y-5">
-      <WaiverOverview />
+      <WaiverOverview isFaab={typeof totalBudget === 'number' && totalBudget > 0} />
 
       <section className="border border-border bg-card text-card-foreground">
         <WaiverWireHeader
@@ -121,7 +129,10 @@ export default function WaiverFAABSystem({
 
         {filteredPlayers.length === 0 ? (
           <div className="p-4">
-            <EmptyWaiverTable />
+            <EmptyWaiverTable
+              hasActiveFilters={hasActiveFilters}
+              onClearFilters={handleClearFilters}
+            />
           </div>
         ) : (
           <WaiverPlayerTable
@@ -157,7 +168,11 @@ export default function WaiverFAABSystem({
       </section>
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <MyClaimsPanel claims={userClaims} timeZone={timeZone} onCancelClaim={onCancelClaim} />
+        <MyClaimsPanel
+          claims={userClaims}
+          timeZone={timeZone}
+          onCancelClaim={onCancelClaim ? (claimId) => void handleCancelClaim(claimId) : undefined}
+        />
         <ActivityPanel activityItems={activityItems} timeZone={timeZone} />
       </div>
       {confirmDialog}

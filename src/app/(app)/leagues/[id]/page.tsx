@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import type React from 'react';
 import LeaguePageClient from './LeaguePageClient';
 import { NotLeagueMember } from '@/components/league/NotLeagueMember';
@@ -15,6 +16,18 @@ import {
 } from '@/server/leagues/trades/tradeContracts';
 
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const userId = await getAuthenticatedUserIdFromServerContext();
+  if (!userId) return { title: 'League' };
+  const result = await loadAuthorizedLeagueDetail(id, userId);
+  return { title: result.ok && result.league?.name ? result.league.name : 'League' };
+}
 
 export default async function LeaguePage({
   params,
@@ -109,5 +122,5 @@ async function loadTradeDigest(leagueId: string, userId: string | null) {
 
 function toLeaguePageError(status: number): string {
   if (status === 401) return 'Sign in to view this league.';
-  return "We couldn't load this league. Try again in a moment.";
+  return 'This league could not be loaded. Try again in a moment.';
 }

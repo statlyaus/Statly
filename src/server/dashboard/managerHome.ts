@@ -4,11 +4,16 @@ import type { PrismaClient } from '@prisma/client';
 
 import { prisma as defaultPrisma } from '@/lib/prisma';
 import { activeSeasonIdOf, IN_ACTIVE_SEASON } from '@/server/leagues/activeSeason';
+import { normalizeCategoryDirections } from '@/server/leagues/categoryDirections';
+import { normalizeCompetitionRules } from '@/server/leagues/competitionRules';
 import { normalizeLineupSlots, totalActiveLineupSlots } from '@/server/leagues/lineupSettings';
-import { parseStoredCategoryRows } from '@/server/leagues/matchupReadModel';
+import {
+  aggregateFinalizedCategoryTotals,
+  parseStoredCategoryRows,
+} from '@/server/leagues/matchupReadModel';
 import { isActivePrismaMembership } from '@/server/leagues/membership';
 import {
-  getAuthorizedLeagueSeasonState,
+  buildLeagueSeasonStateFromRows,
   type LeagueSeasonState,
   type LeagueSeasonStateRound,
 } from '@/server/leagues/seasonState';
@@ -19,6 +24,11 @@ import {
   REAL_DATA_NINE_CATEGORY_PRESET,
   type FantasyCategoryKey,
 } from '@/types/fantasyCategories';
+import {
+  TEAM_SYMBOL_FRAMING_SELECT,
+  logoFramingFields,
+  type TeamSymbolFraming,
+} from '@/lib/teamSymbol';
 
 type ManagerHomeClient = Pick<
   PrismaClient,
@@ -45,6 +55,8 @@ export type ManagerHomeLeagueStatus =
 export interface ManagerHomeTeam {
   teamName: string;
   logoUrl: string | null;
+  /** Only when the owner moved or zoomed the symbol in team settings. */
+  logoFraming?: TeamSymbolFraming;
 }
 
 export type CategoryResult = 'won' | 'lost' | 'drawn' | 'pending';
@@ -74,6 +86,7 @@ export interface ManagerHomeLadderRow {
   position: number;
   teamName: string;
   logoUrl: string | null;
+  logoFraming?: TeamSymbolFraming;
   wins: number;
   losses: number;
   draws: number;
@@ -87,6 +100,7 @@ export interface ManagerHomeLeague {
   leagueName: string;
   teamName: string;
   logoUrl: string | null;
+  logoFraming?: TeamSymbolFraming;
   role: 'commissioner' | 'manager';
   memberCount: number;
   maxTeams: number;
@@ -157,10 +171,7 @@ function focusRound(schedule: LeagueSeasonStateRound[]): LeagueSeasonStateRound 
 export async function loadManagerHome(
   input: { userId: string; now?: Date },
   client: ManagerHomeClient = defaultPrisma,
-  loadSeasonState: SeasonStateLoader = async ({ leagueId, userId, now }) => {
-    const result = await getAuthorizedLeagueSeasonState({ leagueId, userId, now }, client);
-    return result.ok ? result.data : null;
-  }
+  loadSeasonState?: SeasonStateLoader
 ): Promise<ManagerHome> {
   const now = input.now ?? new Date();
 
@@ -173,6 +184,7 @@ export async function loadManagerHome(
         role: true,
         teamName: true,
         teamLogoUrl: true,
+        ...TEAM_SYMBOL_FRAMING_SELECT,
         isActive: true,
         status: true,
         league: {
@@ -182,9 +194,20 @@ export async function loadManagerHome(
             categoriesJson: true,
             activeSeasonId: true,
             settings: {
-              select: { maxTeams: true, timeZone: true, startAt: true, lineupSlotsJson: true },
+              select: {
+                maxTeams: true,
+                timeZone: true,
+                startAt: true,
+                lineupSlotsJson: true,
+                competitionStatus: true,
+                competitionRulesVersion: true,
+                competitionRulesJson: true,
+                categoryDirectionsJson: true,
+              },
             },
-            activeSeason: { select: { label: true } },
+            activeSeason: {
+              select: { id: true, label: true, year: true, startsAt: true, endsAt: true },
+            },
             drafts: {
               orderBy: { createdAt: 'desc' },
               take: 1,
@@ -195,6 +218,7 @@ export async function loadManagerHome(
                 id: true,
                 teamName: true,
                 teamLogoUrl: true,
+                ...TEAM_SYMBOL_FRAMING_SELECT,
                 draftSlot: true,
                 isActive: true,
                 status: true,
@@ -215,25 +239,137 @@ export async function loadManagerHome(
     memberships.map((membership) => [membership.id, membership.league.id])
   );
 
-  const [offers, waiverClaims] = await Promise.all([
-    client.leagueTradeOffer.findMany({
-      where: {
-        recipientMemberId: { in: memberIds },
-        status: 'PROPOSED',
-        expiresAt: { gt: now },
-      },
-      select: { recipientMemberId: true, expiresAt: true },
-    }),
-    client.teamAction.findMany({
-      where: {
-        memberId: { in: memberIds },
-        ...IN_ACTIVE_SEASON,
-        actionType: 'WAIVER_CLAIM',
-        status: 'PENDING',
-      },
-      select: { memberId: true },
-    }),
-  ]);
+  const completedMemberships = memberships.filter((membership) => {
+    const draft = membership.league.drafts[0] ?? null;
+    return (
+      draft !== null &&
+      draft.status !== 'LIVE' &&
+      draft.status !== 'PAUSED' &&
+      draft.status !== 'SCHEDULED'
+    );
+  });
+
+  const seasonPairs = completedMemberships.map((membership) => ({
+    leagueId: membership.league.id,
+    seasonId: activeSeasonIdOf(membership.league),
+  }));
+
+  const [offers, waiverClaims, allStandings, allFinalScores, seasonStateByLeagueId] =
+    await Promise.all([
+      client.leagueTradeOffer.findMany({
+        where: {
+          recipientMemberId: { in: memberIds },
+          thread: IN_ACTIVE_SEASON,
+          status: 'PROPOSED',
+          expiresAt: { gt: now },
+        },
+        select: { recipientMemberId: true, expiresAt: true },
+      }),
+      client.teamAction.findMany({
+        where: {
+          memberId: { in: memberIds },
+          ...IN_ACTIVE_SEASON,
+          actionType: 'WAIVER_CLAIM',
+          status: 'PENDING',
+        },
+        select: { memberId: true },
+      }),
+      seasonPairs.length > 0
+        ? client.leagueStanding.findMany({
+            where: { OR: seasonPairs },
+            select: {
+              id: true,
+              leagueId: true,
+              memberId: true,
+              wins: true,
+              losses: true,
+              draws: true,
+              categoryWins: true,
+              categoryLosses: true,
+              categoryDraws: true,
+              pointsFor: true,
+              pointsAgainst: true,
+            },
+          })
+        : Promise.resolve([]),
+      seasonPairs.length > 0
+        ? client.leagueMatchupScore.findMany({
+            where: { OR: seasonPairs.map((pair) => ({ ...pair, status: 'FINAL' })) },
+            orderBy: { round: 'desc' },
+            select: {
+              leagueId: true,
+              memberId: true,
+              matchupWin: true,
+              matchupLoss: true,
+              categoriesJson: true,
+              matchup: { select: { fixtureVersion: true, phase: true } },
+            },
+          })
+        : Promise.resolve([]),
+      (async () => {
+        const map = new Map<string, LeagueSeasonState | null>();
+        if (completedMemberships.length === 0) return map;
+
+        if (loadSeasonState) {
+          const entries = await Promise.all(
+            completedMemberships.map(async (membership) => {
+              const state = await loadSeasonState({
+                leagueId: membership.league.id,
+                userId: input.userId,
+                now,
+              });
+              return [membership.league.id, state] as const;
+            })
+          );
+          for (const [leagueId, state] of entries) {
+            map.set(leagueId, state);
+          }
+          return map;
+        }
+
+        const roundTargets = completedMemberships
+          .filter((membership) => membership.league.activeSeason)
+          .map((membership) => ({
+            leagueId: membership.league.id,
+            seasonId: membership.league.activeSeason!.id,
+            fixtureVersion: membership.league.settings.competitionRulesVersion,
+          }));
+
+        const allRounds =
+          roundTargets.length > 0
+            ? await client.leagueCompetitionRound.findMany({
+                where: { OR: roundTargets },
+                orderBy: { round: 'asc' },
+                select: {
+                  id: true,
+                  leagueId: true,
+                  round: true,
+                  aflRound: true,
+                  phase: true,
+                  status: true,
+                  startsAt: true,
+                  endsAt: true,
+                },
+              })
+            : [];
+
+        const roundsByLeague = new Map<string, typeof allRounds>();
+        for (const round of allRounds) {
+          const list = roundsByLeague.get(round.leagueId);
+          if (list) list.push(round);
+          else roundsByLeague.set(round.leagueId, [round]);
+        }
+
+        for (const membership of completedMemberships) {
+          const league = membership.league;
+          map.set(
+            league.id,
+            buildLeagueSeasonStateFromRows(league, roundsByLeague.get(league.id) ?? [], now)
+          );
+        }
+        return map;
+      })(),
+    ]);
 
   const offersByLeague = new Map<string, { count: number; earliest: Date | null }>();
   for (const offer of offers) {
@@ -252,221 +388,303 @@ export async function loadManagerHome(
     claimsByLeague.set(leagueId, (claimsByLeague.get(leagueId) ?? 0) + 1);
   }
 
-  const leagues = await Promise.all(
-    memberships.map(async (membership): Promise<ManagerHomeLeague> => {
-      const league = membership.league;
-      const draft = league.drafts[0] ?? null;
-      const activeMembers = league.members.filter(isActivePrismaMembership);
+  type StandingRow = (typeof allStandings)[number];
+  const standingsByLeague = new Map<string, StandingRow[]>();
+  for (const row of allStandings) {
+    const leagueId = row.leagueId ?? completedMemberships[0]?.league.id;
+    if (!leagueId) continue;
+    const list = standingsByLeague.get(leagueId);
+    if (list) list.push(row);
+    else standingsByLeague.set(leagueId, [row]);
+  }
 
-      let status: ManagerHomeLeagueStatus;
-      let record: ManagerHomeLeague['record'] = null;
-      let matchup: ManagerHomeMatchup | null = null;
-      let lineup: ManagerHomeLeague['lineup'] = null;
-      let form: FormResult[] = [];
-      let ladder: ManagerHomeLeague['ladder'] = null;
+  type FinalScoreRow = (typeof allFinalScores)[number];
+  const finalScoresByLeague = new Map<string, FinalScoreRow[]>();
+  for (const row of allFinalScores) {
+    const leagueId = row.leagueId ?? completedMemberships[0]?.league.id;
+    if (!leagueId) continue;
+    const list = finalScoresByLeague.get(leagueId);
+    if (list) list.push(row);
+    else finalScoresByLeague.set(leagueId, [row]);
+  }
 
-      if (draft?.status === 'LIVE') {
-        status = {
-          kind: 'draft_live',
-          draftId: draft.id,
-          currentPick: draft.currentPick,
-          totalPicks: draft.totalPicks,
-        };
-      } else if (draft?.status === 'PAUSED') {
-        status = { kind: 'draft_paused', draftId: draft.id };
-      } else if (!draft || draft.status === 'SCHEDULED') {
-        status = {
-          kind: 'draft_scheduled',
-          draftId: draft?.id ?? null,
-          startsAt: league.settings.startAt?.toISOString() ?? null,
-        };
-      } else {
-        const seasonState = await loadSeasonState({
-          leagueId: league.id,
-          userId: input.userId,
-          now,
-        });
-        status = deriveSeasonStatus(seasonState);
+  const focusRoundByLeague = new Map<string, LeagueSeasonStateRound>();
+  const nextRoundByLeague = new Map<string, LeagueSeasonStateRound>();
+  const matchupTargets: Array<{
+    competitionRoundId: string;
+    OR: Array<{ homeMemberId: string } | { awayMemberId: string } | { byeMemberId: string }>;
+  }> = [];
+  const lineupTargets: Array<{
+    leagueId: string;
+    seasonId: string;
+    memberId: string;
+    round: number;
+  }> = [];
 
-        const round = seasonState ? focusRound(seasonState.schedule) : null;
-        const standingRows = await client.leagueStanding.findMany({
-          where: { leagueId: league.id, seasonId: activeSeasonIdOf(league) },
+  for (const membership of completedMemberships) {
+    const league = membership.league;
+    const state = seasonStateByLeagueId.get(league.id) ?? null;
+    const round = state ? focusRound(state.schedule) : null;
+    if (round) {
+      focusRoundByLeague.set(league.id, round);
+      matchupTargets.push({
+        competitionRoundId: round.id,
+        OR: [
+          { homeMemberId: membership.id },
+          { awayMemberId: membership.id },
+          { byeMemberId: membership.id },
+        ],
+      });
+    }
+    const nextRound = state?.schedule.find((candidate) => candidate.status === 'scheduled');
+    if (nextRound) {
+      nextRoundByLeague.set(league.id, nextRound);
+      lineupTargets.push({
+        leagueId: league.id,
+        seasonId: activeSeasonIdOf(league),
+        memberId: membership.id,
+        round: nextRound.round,
+      });
+    }
+  }
+
+  const [allMatchups, allLineups] = await Promise.all([
+    matchupTargets.length > 0
+      ? client.leagueMatchup.findMany({
+          where: { OR: matchupTargets },
           select: {
-            id: true,
+            competitionRoundId: true,
+            homeMemberId: true,
+            awayMemberId: true,
+            byeMemberId: true,
+            homeCategoryWins: true,
+            awayCategoryWins: true,
+            scores: {
+              where: { memberId: { in: memberIds } },
+              select: { memberId: true, categoriesJson: true },
+            },
+          },
+        })
+      : Promise.resolve([]),
+    lineupTargets.length > 0
+      ? client.leagueLineup.findMany({
+          where: { OR: lineupTargets },
+          select: {
+            leagueId: true,
             memberId: true,
-            wins: true,
-            losses: true,
-            draws: true,
-            categoryWins: true,
-            categoryLosses: true,
-            categoryDraws: true,
-            pointsFor: true,
-            pointsAgainst: true,
-          },
-        });
-
-        if (standingRows.length > 0) {
-          const table = buildLeagueStandings({ members: activeMembers, standings: standingRows });
-          const index = table.findIndex((row) => row.memberId === membership.id);
-          if (index >= 0) {
-            const row = table[index];
-            record = {
-              wins: row.wins,
-              losses: row.losses,
-              draws: row.draws,
-              rank: index + 1,
-              teams: table.length,
-            };
-          }
-          ladder = table
-            .map((row, position) => ({
-              position: position + 1,
-              teamName: row.teamName,
-              logoUrl: row.teamLogoUrl,
-              wins: row.wins,
-              losses: row.losses,
-              draws: row.draws,
-              categoryWins: row.categoryWins,
-              categoryLosses: row.categoryLosses,
-              isYou: row.memberId === membership.id,
-            }))
-            .filter((row) => row.position <= 4 || row.isYou);
-        }
-
-        const recent = await client.leagueMatchupScore.findMany({
-          where: {
-            leagueId: league.id,
-            seasonId: activeSeasonIdOf(league),
-            memberId: membership.id,
-            status: 'FINAL',
-          },
-          orderBy: { round: 'desc' },
-          take: 5,
-          select: { matchupWin: true, matchupLoss: true },
-        });
-        form = recent.map((score) => (score.matchupWin ? 'W' : score.matchupLoss ? 'L' : 'D'));
-
-        if (round) {
-          const found = await client.leagueMatchup.findFirst({
-            where: {
-              competitionRoundId: round.id,
-              OR: [
-                { homeMemberId: membership.id },
-                { awayMemberId: membership.id },
-                { byeMemberId: membership.id },
-              ],
+            round: true,
+            players: {
+              where: { slot: { in: ['FWD', 'DEF', 'MID', 'RUC', 'UTIL'] } },
+              select: { id: true },
             },
-            select: {
-              homeMemberId: true,
-              awayMemberId: true,
-              homeCategoryWins: true,
-              awayCategoryWins: true,
-              scores: { where: { memberId: membership.id }, select: { categoriesJson: true } },
-            },
-          });
+          },
+        })
+      : Promise.resolve([]),
+  ]);
 
-          if (found) {
-            const isHome = found.homeMemberId === membership.id;
-            const opponentId = isHome ? found.awayMemberId : found.homeMemberId;
-            const opponent = league.members.find((member) => member.id === opponentId) ?? null;
-            const rows = parseStoredCategoryRows(found.scores[0]?.categoriesJson);
-            const played = round.status !== 'scheduled';
+  const matchupByRoundAndMember = new Map<string, (typeof allMatchups)[number]>();
+  for (const found of allMatchups) {
+    const roundId = found.competitionRoundId;
+    if (!roundId) continue;
+    if (found.homeMemberId) matchupByRoundAndMember.set(`${roundId}:${found.homeMemberId}`, found);
+    if (found.awayMemberId) matchupByRoundAndMember.set(`${roundId}:${found.awayMemberId}`, found);
+    if (found.byeMemberId) matchupByRoundAndMember.set(`${roundId}:${found.byeMemberId}`, found);
+  }
 
-            matchup = {
-              roundLabel: round.roundLabel,
-              status:
-                round.status === 'in_progress'
-                  ? 'live'
-                  : round.status === 'final'
-                    ? 'final'
-                    : 'scheduled',
-              startsAt: round.startsAt,
-              endsAt: round.endsAt,
-              yourCategoryWins: isHome ? found.homeCategoryWins : found.awayCategoryWins,
-              opponentCategoryWins: isHome ? found.awayCategoryWins : found.homeCategoryWins,
-              opponent: opponent
-                ? { teamName: opponent.teamName, logoUrl: opponent.teamLogoUrl }
-                : null,
-              categories: parseCategories(league.categoriesJson).map((key) => {
-                const row = rows.find((candidate) => candidate.category === key);
-                let result: CategoryResult = 'pending';
-                if (played && row) {
-                  result =
-                    row.winner === 'draw'
-                      ? 'drawn'
-                      : (row.winner === 'home') === isHome
-                        ? 'won'
-                        : 'lost';
-                }
-                const category = FANTASY_CATEGORIES[key];
-                return {
-                  key,
-                  label: category.label,
-                  shortLabel: category.shortLabel ?? category.label,
-                  result,
-                  yourValue: played && row ? (isHome ? row.homeValue : row.awayValue) : null,
-                  opponentValue: played && row ? (isHome ? row.awayValue : row.homeValue) : null,
-                };
-              }),
-            };
-          }
-        }
+  const lineupByKey = new Map<string, (typeof allLineups)[number]>();
+  for (const saved of allLineups) {
+    lineupByKey.set(`${saved.leagueId}:${saved.memberId}:${saved.round}`, saved);
+  }
 
-        const nextRound = seasonState?.schedule.find(
-          (candidate) => candidate.status === 'scheduled'
+  const leagues = memberships.map((membership): ManagerHomeLeague => {
+    const league = membership.league;
+    const draft = league.drafts[0] ?? null;
+    const activeMembers = league.members.filter(isActivePrismaMembership);
+
+    let status: ManagerHomeLeagueStatus;
+    let record: ManagerHomeLeague['record'] = null;
+    let matchup: ManagerHomeMatchup | null = null;
+    let lineup: ManagerHomeLeague['lineup'] = null;
+    let form: FormResult[] = [];
+    let ladder: ManagerHomeLeague['ladder'] = null;
+
+    if (draft?.status === 'LIVE') {
+      status = {
+        kind: 'draft_live',
+        draftId: draft.id,
+        currentPick: draft.currentPick,
+        totalPicks: draft.totalPicks,
+      };
+    } else if (draft?.status === 'PAUSED') {
+      status = { kind: 'draft_paused', draftId: draft.id };
+    } else if (!draft || draft.status === 'SCHEDULED') {
+      status = {
+        kind: 'draft_scheduled',
+        draftId: draft?.id ?? null,
+        startsAt: league.settings.startAt?.toISOString() ?? null,
+      };
+    } else {
+      const seasonState = seasonStateByLeagueId.get(league.id) ?? null;
+      status = deriveSeasonStatus(seasonState);
+
+      const round = focusRoundByLeague.get(league.id) ?? null;
+      const standingRows = standingsByLeague.get(league.id) ?? [];
+      const leagueFinalScores = finalScoresByLeague.get(league.id) ?? [];
+
+      if (standingRows.length > 0) {
+        const categories = parseCategories(league.categoriesJson);
+        const rules = normalizeCompetitionRules(
+          league.settings.competitionRulesJson,
+          categories[0] ?? 'goals'
         );
-        if (nextRound) {
-          const saved = await client.leagueLineup.findUnique({
-            where: {
-              leagueId_seasonId_memberId_round: {
-                leagueId: league.id,
-                seasonId: activeSeasonIdOf(league),
-                memberId: membership.id,
-                round: nextRound.round,
-              },
-            },
-            select: {
-              players: {
-                where: { slot: { in: ['FWD', 'DEF', 'MID', 'RUC', 'UTIL'] } },
-                select: { id: true },
-              },
-            },
-          });
-          lineup = {
-            roundLabel: nextRound.roundLabel,
-            filled: saved?.players.length ?? 0,
-            required: totalActiveLineupSlots(normalizeLineupSlots(league.settings.lineupSlotsJson)),
-            locksAt: nextRound.startsAt,
+        const categoryDirections = normalizeCategoryDirections(
+          categories,
+          league.settings.categoryDirectionsJson
+        );
+        const fixtureVersion = league.settings.competitionRulesVersion;
+        const regularFinalScores = leagueFinalScores.filter(
+          (score) =>
+            score.categoriesJson != null &&
+            (!score.matchup ||
+              (score.matchup.phase === 'REGULAR' &&
+                (fixtureVersion === undefined || score.matchup.fixtureVersion === fixtureVersion)))
+        );
+        const table = buildLeagueStandings({
+          members: activeMembers,
+          standings: standingRows,
+          tieBreakCategoryTotalByMemberId: aggregateFinalizedCategoryTotals(
+            regularFinalScores,
+            rules.standingsTieBreakCategory
+          ),
+          tieBreakDirection: categoryDirections[rules.standingsTieBreakCategory],
+        });
+        const index = table.findIndex((row) => row.memberId === membership.id);
+        if (index >= 0) {
+          const row = table[index];
+          record = {
+            wins: row.wins,
+            losses: row.losses,
+            draws: row.draws,
+            rank: index + 1,
+            teams: table.length,
+          };
+        }
+        ladder = table
+          .map((row, position) => ({
+            position: position + 1,
+            teamName: row.teamName,
+            logoUrl: row.teamLogoUrl,
+            ...(row.teamLogoFraming ? { logoFraming: row.teamLogoFraming } : {}),
+            wins: row.wins,
+            losses: row.losses,
+            draws: row.draws,
+            categoryWins: row.categoryWins,
+            categoryLosses: row.categoryLosses,
+            isYou: row.memberId === membership.id,
+          }))
+          .filter((row) => row.position <= 4 || row.isYou);
+      }
+
+      const recent = leagueFinalScores
+        .filter((score) => !score.memberId || score.memberId === membership.id)
+        .slice(0, 5);
+      form = recent.map((score) => (score.matchupWin ? 'W' : score.matchupLoss ? 'L' : 'D'));
+
+      if (round) {
+        const found = matchupByRoundAndMember.get(`${round.id}:${membership.id}`) ?? null;
+
+        if (found) {
+          const isHome = found.homeMemberId === membership.id;
+          const opponentId = isHome ? found.awayMemberId : found.homeMemberId;
+          const opponent = league.members.find((member) => member.id === opponentId) ?? null;
+          const viewerScore =
+            found.scores.find((s) => !s.memberId || s.memberId === membership.id) ??
+            found.scores[0];
+          const rows = parseStoredCategoryRows(viewerScore?.categoriesJson);
+          const played = round.status !== 'scheduled';
+
+          matchup = {
+            roundLabel: round.roundLabel,
+            status:
+              round.status === 'in_progress'
+                ? 'live'
+                : round.status === 'final'
+                  ? 'final'
+                  : 'scheduled',
+            startsAt: round.startsAt,
+            endsAt: round.endsAt,
+            yourCategoryWins: isHome ? found.homeCategoryWins : found.awayCategoryWins,
+            opponentCategoryWins: isHome ? found.awayCategoryWins : found.homeCategoryWins,
+            opponent: opponent
+              ? {
+                  teamName: opponent.teamName,
+                  logoUrl: opponent.teamLogoUrl,
+                  ...logoFramingFields(opponent),
+                }
+              : null,
+            categories: parseCategories(league.categoriesJson).map((key) => {
+              const row = rows.find((candidate) => candidate.category === key);
+              let result: CategoryResult = 'pending';
+              if (played && row) {
+                result =
+                  row.winner === 'draw'
+                    ? 'drawn'
+                    : (row.winner === 'home') === isHome
+                      ? 'won'
+                      : 'lost';
+              }
+              const category = FANTASY_CATEGORIES[key];
+              return {
+                key,
+                label: category.label,
+                shortLabel: category.shortLabel ?? category.label,
+                result,
+                yourValue: played && row ? (isHome ? row.homeValue : row.awayValue) : null,
+                opponentValue: played && row ? (isHome ? row.awayValue : row.homeValue) : null,
+              };
+            }),
           };
         }
       }
 
-      const offerEntry = offersByLeague.get(league.id);
+      const nextRound = nextRoundByLeague.get(league.id);
+      if (nextRound) {
+        const saved = lineupByKey.get(`${league.id}:${membership.id}:${nextRound.round}`) ?? null;
+        lineup = {
+          roundLabel: nextRound.roundLabel,
+          filled: saved?.players.length ?? 0,
+          required: totalActiveLineupSlots(normalizeLineupSlots(league.settings.lineupSlotsJson)),
+          locksAt: nextRound.startsAt,
+        };
+      }
+    }
 
-      return {
-        leagueId: league.id,
-        leagueName: league.name,
-        teamName: membership.teamName,
-        logoUrl: membership.teamLogoUrl,
-        role: membership.role === 'OWNER' ? 'commissioner' : 'manager',
-        memberCount: activeMembers.length,
-        maxTeams: league.settings.maxTeams,
-        timeZone: league.settings.timeZone,
-        seasonLabel: league.activeSeason?.label ?? null,
-        status,
-        record,
-        matchup,
-        lineup,
-        form,
-        ladder,
-        tradeOffersAwaitingYou: {
-          count: offerEntry?.count ?? 0,
-          earliestExpiresAt: offerEntry?.earliest?.toISOString() ?? null,
-        },
-        pendingWaiverClaims: claimsByLeague.get(league.id) ?? 0,
-      };
-    })
-  );
+    const offerEntry = offersByLeague.get(league.id);
+
+    return {
+      leagueId: league.id,
+      leagueName: league.name,
+      teamName: membership.teamName,
+      logoUrl: membership.teamLogoUrl,
+      ...logoFramingFields(membership),
+      role: membership.role === 'OWNER' ? 'commissioner' : 'manager',
+      memberCount: activeMembers.length,
+      maxTeams: league.settings.maxTeams,
+      timeZone: league.settings.timeZone,
+      seasonLabel: league.activeSeason?.label ?? null,
+      status,
+      record,
+      matchup,
+      lineup,
+      form,
+      ladder,
+      tradeOffersAwaitingYou: {
+        count: offerEntry?.count ?? 0,
+        earliestExpiresAt: offerEntry?.earliest?.toISOString() ?? null,
+      },
+      pendingWaiverClaims: claimsByLeague.get(league.id) ?? 0,
+    };
+  });
 
   return { generatedAt: now.toISOString(), leagues };
 }

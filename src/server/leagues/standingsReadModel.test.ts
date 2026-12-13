@@ -2,12 +2,20 @@ import { describe, expect, it } from 'vitest';
 
 import { buildLeagueStandings } from './standingsReadModel';
 
+/** A member whose team symbol, if any, sits at the centre at full size. */
+const noFraming = { teamLogoPositionX: null, teamLogoPositionY: null, teamLogoZoom: null };
+
 describe('buildLeagueStandings', () => {
   it('resolves current team names, excludes stale rows, and appends missing current teams', () => {
     const standings = buildLeagueStandings({
       members: [
-        { id: 'member-1', teamName: 'Robbo Rockers', teamLogoUrl: null },
-        { id: 'member-2', teamName: 'AFL Legends', teamLogoUrl: '/logos/Adelaide.svg' },
+        { ...noFraming, id: 'member-1', teamName: 'Robbo Rockers', teamLogoUrl: null },
+        {
+          ...noFraming,
+          id: 'member-2',
+          teamName: 'AFL Legends',
+          teamLogoUrl: '/logos/Adelaide.svg',
+        },
       ],
       standings: [
         {
@@ -55,10 +63,39 @@ describe('buildLeagueStandings', () => {
     ]);
   });
 
+  it('carries a team symbol framing only when the owner moved or zoomed it', () => {
+    const [framed, plain] = buildLeagueStandings({
+      members: [
+        {
+          id: 'member-1',
+          teamName: 'Framed',
+          teamLogoUrl: 'https://cdn.example.com/a.png',
+          teamLogoPositionX: 70,
+          teamLogoPositionY: 30,
+          teamLogoZoom: 2,
+          draftSlot: 1,
+        },
+        {
+          id: 'member-2',
+          teamName: 'Centred',
+          teamLogoUrl: 'https://cdn.example.com/b.png',
+          teamLogoPositionX: 50,
+          teamLogoPositionY: 50,
+          teamLogoZoom: 1,
+          draftSlot: 2,
+        },
+      ],
+      standings: [],
+    });
+
+    expect(framed.teamLogoFraming).toEqual({ positionX: 70, positionY: 30, zoom: 2 });
+    expect(plain).not.toHaveProperty('teamLogoFraming');
+  });
+
   it('returns every active team with a zero record before standings are persisted', () => {
     expect(
       buildLeagueStandings({
-        members: [{ id: 'member-1', teamName: 'Robbo Rockers', teamLogoUrl: null }],
+        members: [{ ...noFraming, id: 'member-1', teamName: 'Robbo Rockers', teamLogoUrl: null }],
         standings: [],
       })
     ).toEqual([
@@ -84,9 +121,15 @@ describe('buildLeagueStandings', () => {
   it('breaks an otherwise equal record by the selected HIGH_WINS category total and then draft seed', () => {
     const standings = buildLeagueStandings({
       members: [
-        { id: 'member-1', teamName: 'Second seed', teamLogoUrl: null, draftSlot: 2 },
-        { id: 'member-2', teamName: 'First seed', teamLogoUrl: null, draftSlot: 1 },
-        { id: 'member-3', teamName: 'Category leader', teamLogoUrl: null, draftSlot: 3 },
+        { ...noFraming, id: 'member-1', teamName: 'Second seed', teamLogoUrl: null, draftSlot: 2 },
+        { ...noFraming, id: 'member-2', teamName: 'First seed', teamLogoUrl: null, draftSlot: 1 },
+        {
+          ...noFraming,
+          id: 'member-3',
+          teamName: 'Category leader',
+          teamLogoUrl: null,
+          draftSlot: 3,
+        },
       ],
       standings: ['member-1', 'member-2', 'member-3'].map((memberId) => ({
         id: `standing-${memberId}`,
@@ -117,8 +160,8 @@ describe('buildLeagueStandings', () => {
   it('orders lower selected category totals first for LOW_WINS categories', () => {
     const standings = buildLeagueStandings({
       members: [
-        { id: 'member-1', teamName: 'Higher total', teamLogoUrl: null, draftSlot: 1 },
-        { id: 'member-2', teamName: 'Lower total', teamLogoUrl: null, draftSlot: 2 },
+        { ...noFraming, id: 'member-1', teamName: 'Higher total', teamLogoUrl: null, draftSlot: 1 },
+        { ...noFraming, id: 'member-2', teamName: 'Lower total', teamLogoUrl: null, draftSlot: 2 },
       ],
       standings: ['member-1', 'member-2'].map((memberId) => ({
         id: `standing-${memberId}`,
@@ -146,8 +189,14 @@ describe('buildLeagueStandings', () => {
     for (const tieBreakDirection of ['HIGH_WINS', 'LOW_WINS'] as const) {
       const standings = buildLeagueStandings({
         members: [
-          { id: 'member-1', teamName: 'No disposals', teamLogoUrl: null, draftSlot: 1 },
-          { id: 'member-2', teamName: 'Has DE', teamLogoUrl: null, draftSlot: 2 },
+          {
+            ...noFraming,
+            id: 'member-1',
+            teamName: 'No disposals',
+            teamLogoUrl: null,
+            draftSlot: 1,
+          },
+          { ...noFraming, id: 'member-2', teamName: 'Has DE', teamLogoUrl: null, draftSlot: 2 },
         ],
         standings: ['member-1', 'member-2'].map((memberId) => ({
           id: `standing-${memberId}`,

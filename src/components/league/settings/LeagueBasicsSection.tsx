@@ -66,7 +66,14 @@ export function LeagueBasicsSection({
               <span>{memberCount} teams filled</span>
               <span>{settings.league.maxTeams} max</span>
             </div>
-            <div className="mt-3 h-2 rounded-full bg-muted">
+            <div
+              role="meter"
+              aria-label="Teams filled"
+              aria-valuenow={memberCount}
+              aria-valuemin={0}
+              aria-valuemax={settings.league.maxTeams}
+              className="mt-3 h-2 rounded-full bg-muted"
+            >
               <div
                 className="h-2 rounded-full bg-brand-bar"
                 style={{ width: `${teamFillPercent}%` }}

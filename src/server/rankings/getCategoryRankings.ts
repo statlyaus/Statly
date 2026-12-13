@@ -165,18 +165,12 @@ export async function getCategoryRankings({
     const data = doc.data() as FirebaseFirestore.DocumentData;
     let playerName = data.player_name;
 
-    // If player_name is missing or empty, try to extract from different locations
+    // If player_name is missing or empty, try extracting it from a `<name>_<YYYY>_...` document ID
     if (!playerName || playerName.trim() === '') {
-      // Try extracting from the end of the document if it's stored there
-      if (data.player_name) {
-        playerName = data.player_name;
-      } else {
-        // Try to extract from document ID if it follows the pattern
-        const docId = doc.id;
-        if (docId.includes('_2025_')) {
-          const parts = docId.split('_2025_')[0];
-          playerName = parts.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase());
-        }
+      const seasonMatch = /_\d{4}_/.exec(doc.id);
+      if (seasonMatch && seasonMatch.index > 0) {
+        const parts = doc.id.slice(0, seasonMatch.index);
+        playerName = parts.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase());
       }
     }
 
@@ -200,10 +194,17 @@ export async function getCategoryRankings({
     // Use a combination of player name and team as the key to handle duplicates better
     const playerKey = `${playerName}_${data.team || 'Unknown'}`;
 
+    const rawPosition =
+      typeof data.position === 'string'
+        ? data.position
+        : typeof statValues.position === 'string'
+          ? statValues.position
+          : undefined;
+
     const aggregate = playerAggregates.get(playerKey) ?? {
       playerName,
       team: data.team || 'Unknown',
-      position: getPlayerPosition(playerName), // Use smart position mapping
+      position: getPlayerPosition(rawPosition),
       games: 0,
       totals: perCategory(() => 0),
       gamesReported: perCategory(() => 0),

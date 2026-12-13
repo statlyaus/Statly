@@ -494,7 +494,7 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
 
       if (!claim.playerId) {
         console.error('[handleSubmitClaim] Missing required playerId');
-        return { ok: false, error: 'Please select a player' };
+        return { ok: false, error: 'Select a player' };
       }
       if (!roster?.id) {
         console.error('[handleSubmitClaim] No roster found for user');

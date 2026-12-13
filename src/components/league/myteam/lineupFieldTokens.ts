@@ -64,8 +64,8 @@ export function createTokenViews(props: TokenViewSource) {
       player?.bye ? 'bye' : null,
       injury?.text,
       outOfPosition ? 'out of position' : null,
-      target === 'swap' ? `tap to swap with ${player?.name ?? 'this player'}` : null,
-      target === 'here' ? 'tap to move here' : null,
+      target === 'swap' ? `select to swap with ${player?.name ?? 'this player'}` : null,
+      target === 'here' ? 'select to move here' : null,
       selected ? 'selected' : null,
     ].filter(Boolean);
     return {
@@ -92,7 +92,7 @@ export function createTokenViews(props: TokenViewSource) {
       locked ? 'locked' : null,
       player.bye ? 'bye' : null,
       injury?.text,
-      target ? 'tap to put in the lineup' : null,
+      target ? 'select to put in the lineup' : null,
       selected ? 'selected' : null,
     ].filter(Boolean);
     return {

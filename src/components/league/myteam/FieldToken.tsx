@@ -92,10 +92,14 @@ export function Token({
       ) : null}
       <span className="relative flex h-9 items-center justify-center">
         {view.player ? (
+          // Keyed by player, so a swap or a move off the bench draws the new guernsey in rather
+          // than changing it in place, and people can follow where a player went (Apple,
+          // Collections). Nothing moves with reduced motion.
           <GuernseyIcon
+            key={view.player.playerId}
             guernsey={guernseyFor(view.player.club)}
-            className={`h-9 w-8 drop-shadow transition-transform ${
-              view.selected ? 'scale-110' : 'group-hover:scale-105'
+            className={`h-9 w-8 drop-shadow motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-75 motion-safe:duration-200 motion-safe:transition-transform ${
+              view.selected ? 'motion-safe:scale-110' : 'motion-safe:group-hover:scale-105'
             }`}
           />
         ) : (
@@ -116,9 +120,11 @@ export function Token({
         {view.flagged ? (
           <span
             aria-hidden="true"
-            className={`absolute -right-1.5 top-0 size-2.5 rounded-full ring-2 ${
-              onGrass ? 'ring-background' : 'ring-card'
-            } ${view.flagged === 'bad' ? 'bg-destructive' : 'bg-warning-text'}`}
+            data-glyph={view.flagged === 'bad' ? 'OUT' : 'TEST'}
+            className={`absolute -right-2 -top-1 before:content-[attr(data-glyph)] ${badgeStyles({
+              tone: view.flagged === 'bad' ? 'danger' : 'warning',
+              size: 'xs',
+            })}`}
           />
         ) : null}
       </span>

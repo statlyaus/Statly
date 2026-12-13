@@ -1,5 +1,7 @@
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 
+import { preferredScrollBehavior, prefersReducedMotion } from '@/lib/motionPreference';
+
 import { isInteractiveTarget, type DraftTradeHeader } from './draftTradesExplorerHelpers';
 
 /** Keyboard j/k movement, rail scroll reset and the open-panel reveal for the trade explorer. */
@@ -42,6 +44,9 @@ export function useTradesExplorerMotion({
 
     function onKeydown(event: KeyboardEvent) {
       if (
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
         isTextInputTarget(event.target) ||
         isInteractiveTarget(event.target) ||
         filteredTrades.length === 0
@@ -57,13 +62,13 @@ export function useTradesExplorerMotion({
         const next = filteredTrades[nextIndex];
         if (next) {
           setActiveTradeId(next.tradeId);
-          const prefersDesktop = window.matchMedia('(min-width: 768px)').matches;
+          const prefersDesktop = window.matchMedia('(min-width: 1024px)').matches;
           const el = prefersDesktop
             ? (document.getElementById(`desktop-trade-row-${next.tradeId}`) ??
               document.getElementById(`mobile-trade-row-${next.tradeId}`))
             : (document.getElementById(`mobile-trade-row-${next.tradeId}`) ??
               document.getElementById(`desktop-trade-row-${next.tradeId}`));
-          el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          el?.scrollIntoView({ block: 'nearest', behavior: preferredScrollBehavior() });
         }
         return;
       }
@@ -84,8 +89,7 @@ export function useTradesExplorerMotion({
           document.getElementById(`mobile-trade-panel-${expandedTradeId}`) ??
           document.getElementById(`desktop-trade-row-${expandedTradeId}`) ??
           document.getElementById(`mobile-trade-row-${expandedTradeId}`);
-        const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (panel && !prefersReducedMotion) {
+        if (panel && !prefersReducedMotion()) {
           panel.animate(
             [
               { opacity: 0, transform: 'translateY(6px)' },
@@ -94,7 +98,10 @@ export function useTradesExplorerMotion({
             { duration: 190, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
           );
         }
-        panel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        panel?.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'nearest' });
+        if (window.matchMedia('(min-width: 1024px)').matches) {
+          document.getElementById('trade-detail-heading')?.focus({ preventScroll: true });
+        }
       }, 80);
     });
 

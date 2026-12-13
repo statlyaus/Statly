@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { WholeNumberField } from '@/components/ui/WholeNumberField';
+import { MAX_LINEUP_SLOTS } from '@/lib/leagues/lineupConstants';
 import {
   selectableLeagueFormatOptions,
   NO_LOSERS_EXPLANATION,
@@ -49,9 +50,6 @@ interface ScoringSettingsPanelProps {
 const SELECT_CLASS =
   'h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar';
 
-// The settings form's cap on one lineup slot type.
-const MAX_LINEUP_SLOTS = 20;
-
 const SLOT_LABELS: Record<keyof LeagueLineupSlotSettings, string> = {
   FWD: 'Forwards',
   DEF: 'Defenders',
@@ -100,20 +98,27 @@ export function ScoringSettingsPanel({
       </div>
 
       <div className="mt-4 grid max-w-3xl gap-4 sm:grid-cols-2">
-        <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-          Scoring mode
-          <select
-            value={value.scoringMode}
-            disabled={disabled || isLocked}
-            onChange={(event) =>
-              onChange({ ...value, scoringMode: event.target.value as LeagueScoringMode })
-            }
-            className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
-          >
-            <option value="H2H_EACH_CATEGORY">H2H Each Category</option>
-            <option value="H2H_MOST_CATEGORIES">H2H Most Categories</option>
-          </select>
-        </label>
+        <div className="flex flex-col gap-2">
+          <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
+            Scoring mode
+            <select
+              value={value.scoringMode}
+              disabled={disabled || isLocked}
+              onChange={(event) =>
+                onChange({ ...value, scoringMode: event.target.value as LeagueScoringMode })
+              }
+              className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+            >
+              <option value="H2H_EACH_CATEGORY">H2H Each Category</option>
+              <option value="H2H_MOST_CATEGORIES">H2H Most Categories</option>
+            </select>
+          </label>
+          <p className="text-xs font-normal leading-5 text-muted-foreground">
+            {value.scoringMode === 'H2H_MOST_CATEGORIES'
+              ? 'Head-to-head: winning more categories than your opponent earns one round win.'
+              : 'Head-to-head: every category win, loss or draw counts on your ladder record.'}
+          </p>
+        </div>
         <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
           League format
           <select
@@ -164,8 +169,16 @@ export function ScoringSettingsPanel({
               ))}
             </select>
             <span className="text-xs font-normal text-muted-foreground">
-              {formatLockReason ??
-                'Skips the draft and takes a player from each team it beats. Needs at least 8 teams (12 recommended), rolling waivers and no FAAB.'}
+              {formatLockReason ?? (
+                <>
+                  Skips the draft and takes a player from each team it beats. Needs at least 8 teams
+                  (12 recommended), rolling waivers and no{' '}
+                  <abbr title="Free Agent Acquisition Budget" className="no-underline">
+                    FAAB
+                  </abbr>
+                  .
+                </>
+              )}
             </span>
           </label>
         )}

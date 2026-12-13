@@ -98,13 +98,13 @@ describe('LeagueSocialWidget', () => {
     );
 
     const launcher = await screen.findByRole('button', { name: /open league chat/i });
-    expect(launcher).toHaveAttribute('title', 'League chat');
+    expect(launcher).toHaveAttribute('title', 'Open league chat (2 unread)');
     expect(launcher).toHaveClass(
       'size-14',
       'rounded-cut-float',
       'shadow-hard',
-      'bottom-6',
-      'right-6',
+      'bottom-[calc(1.5rem+env(safe-area-inset-bottom))]',
+      'right-[calc(1.5rem+env(safe-area-inset-right))]',
       'bg-primary'
     );
     expect(launcher.querySelector('svg')).toHaveClass('size-7');
@@ -113,7 +113,7 @@ describe('LeagueSocialWidget', () => {
     );
 
     await user.click(launcher);
-    const panel = screen.getByLabelText('League chat panel');
+    const panel = screen.getByLabelText('League chat');
     const shellControl = screen.getByTestId('social-shell-control');
     expect(await screen.findByText('League chat')).toBeInTheDocument();
     expect(screen.getByText('Premier League')).toBeInTheDocument();
