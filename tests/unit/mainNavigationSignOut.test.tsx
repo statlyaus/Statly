@@ -36,6 +36,14 @@ describe('MainNavigation sign out', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubGlobal('location', { ...window.location, assign });
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+    );
   });
 
   afterEach(() => {
