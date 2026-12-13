@@ -150,10 +150,10 @@ describe('Wave 4 menus, popovers, and pull-down controls', () => {
     const removeTrigger = screen.getByRole('button', { name: 'Remove' });
     expect(removeTrigger).toHaveAttribute('aria-haspopup', 'dialog');
     await user.click(removeTrigger);
-    expect(screen.getByRole('dialog', { name: 'Remove message' })).toBeInTheDocument();
+    expect(screen.getByRole('alertdialog', { name: 'Remove message?' })).toBeInTheDocument();
 
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog', { name: 'Remove message' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog', { name: 'Remove message?' })).not.toBeInTheDocument();
     expect(removeTrigger).toHaveFocus();
 
     const reportTrigger = screen.getByRole('button', { name: 'Report' });

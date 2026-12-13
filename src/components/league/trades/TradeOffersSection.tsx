@@ -1,7 +1,5 @@
-import {
-  TRADE_VIEWS,
-  type LeagueTradeCentreSnapshot,
-} from '@/server/leagues/trades/tradeContracts';
+import { TRADE_VIEWS } from '@/lib/trades/tradeViews';
+import type { LeagueTradeCentreSnapshot } from '@/server/leagues/trades/tradeContracts';
 
 import { buttonStyles } from '@/components/ui/controlStyles';
 

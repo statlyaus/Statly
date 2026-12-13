@@ -202,11 +202,11 @@ export default function DraftLeftRail({
         'flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden border border-border bg-card text-card-foreground',
         className
       )}
-      aria-label="Draft side panel"
+      aria-label="Draft picks and queue"
     >
       <div
         role="tablist"
-        aria-label="Draft side panel views"
+        aria-label="Draft picks and queue views"
         className="grid shrink-0 grid-cols-3 gap-1 border-b border-border bg-muted/30 p-1"
       >
         {tabLabels.map((tab) => {

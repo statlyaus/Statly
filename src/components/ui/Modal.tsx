@@ -109,9 +109,10 @@ export default function Modal({
   // Prevent body scroll when modal is open
   useEffect(() => {
     if (isOpen) {
+      const previous = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
       return () => {
-        document.body.style.overflow = 'unset';
+        document.body.style.overflow = previous;
       };
     }
   }, [isOpen]);
@@ -162,15 +163,15 @@ export default function Modal({
 
   // Get modal classes based on variant and size
   const getModalClasses = () => {
-    const baseClasses = `relative ${floatingStyles()}`;
+    const baseClasses = `relative flex flex-col ${floatingStyles()}`;
 
     switch (variant) {
       case 'slide-over':
         return `${baseClasses} h-full w-full max-w-md`;
       case 'bottom-sheet':
-        return `${baseClasses} w-full max-w-lg mx-4 mb-4`;
+        return `${baseClasses} max-h-[90dvh] w-full max-w-lg mx-4 mb-4`;
       default:
-        return `${baseClasses} w-full ${SIZE_CONFIG[size]}`;
+        return `${baseClasses} max-h-[90dvh] w-full ${SIZE_CONFIG[size]}`;
     }
   };
 
@@ -187,14 +188,16 @@ export default function Modal({
             animate="visible"
             exit={prefersReducedMotion ? undefined : 'hidden'}
             transition={prefersReducedMotion ? { duration: 0 } : undefined}
-            className={`fixed inset-0 bg-overlay ${
+            aria-hidden="true"
+            className={`pointer-events-none fixed inset-0 bg-overlay ${
               prefersReducedMotion ? '' : 'transition-opacity'
             } ${overlayClassName}`}
-            onClick={handleOverlayClick}
           />
 
           {/* Modal container */}
-          <div className={getContainerClasses()}>
+          {/* Clicking the backdrop is a pointer shortcut; Escape and the close button cover the keyboard. */}
+          {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+          <div className={getContainerClasses()} onClick={handleOverlayClick}>
             <motion.div
               id={modalId}
               ref={focusTrapRef}
@@ -216,7 +219,7 @@ export default function Modal({
               {/* Header */}
               {(title || showCloseButton) && (
                 <div
-                  className={`flex items-start justify-between p-6 ${
+                  className={`flex shrink-0 items-start justify-between p-6 ${
                     variant === 'bottom-sheet' ? 'pb-4' : 'border-b border-border'
                   }`}
                 >
@@ -251,7 +254,7 @@ export default function Modal({
 
               {/* Content */}
               <div
-                className={`${
+                className={`min-h-0 flex-1 overflow-y-auto ${
                   (title || showCloseButton) && !footer
                     ? 'p-6 pt-0'
                     : (title || showCloseButton) && footer
@@ -267,7 +270,7 @@ export default function Modal({
               {/* Footer */}
               {footer && (
                 <div
-                  className={`px-6 py-4 ${
+                  className={`shrink-0 px-6 py-4 ${
                     variant === 'bottom-sheet' ? 'pt-4' : 'border-t border-border'
                   }`}
                 >
