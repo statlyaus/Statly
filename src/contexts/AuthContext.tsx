@@ -11,6 +11,10 @@ import {
   signOut,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  getMultiFactorResolver,
+  TotpMultiFactorGenerator,
+  type MultiFactorError,
+  type MultiFactorResolver,
 } from 'firebase/auth';
 import { auth, authEmulatorReady } from '@/lib/firebase/clientAuth';
 import { ensureAuthServiceWorkerReady } from '@/lib/authServiceWorker';
@@ -30,6 +34,11 @@ export interface AuthUser {
   displayName: string | null;
   photoURL: string | null;
   emailVerified: boolean;
+  providerData?: ReadonlyArray<{
+    providerId: string;
+    email?: string | null;
+    displayName?: string | null;
+  }>;
   metadata: {
     creationTime?: string;
     lastSignInTime?: string;
@@ -49,6 +58,14 @@ interface AuthContextType {
   // Forces a fresh Firebase ID token, so a revoked or disabled account fails now, not when the
   // cached token expires up to an hour later. Rejects with the Firebase error.
   refreshIdToken: () => Promise<void>;
+  /** Extracts a Firebase multi-factor resolver when sign-in raises auth/multi-factor-auth-required. */
+  getMfaResolver?: (error: unknown) => MultiFactorResolver | null;
+  /** Completes a pending TOTP second-factor sign-in challenge. */
+  completeTotpSignIn?: (
+    resolver: MultiFactorResolver,
+    factorUid: string,
+    verificationCode: string
+  ) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -221,6 +238,27 @@ export function AuthProvider({
     await auth.currentUser.getIdToken(true);
   }, []);
 
+  const getMfaResolver = useCallback((error: unknown): MultiFactorResolver | null => {
+    const code = (error as { code?: unknown } | null)?.code;
+    if (code !== 'auth/multi-factor-auth-required' || !auth) {
+      return null;
+    }
+    try {
+      return getMultiFactorResolver(auth, error as MultiFactorError);
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const completeTotpSignIn = useCallback(
+    async (resolver: MultiFactorResolver, factorUid: string, verificationCode: string) => {
+      const assertion = TotpMultiFactorGenerator.assertionForSignIn(factorUid, verificationCode);
+      await resolver.resolveSignIn(assertion);
+      await prepareSignedInNavigation();
+    },
+    []
+  );
+
   const value = useMemo<AuthContextType>(
     () => ({
       user,
@@ -233,6 +271,8 @@ export function AuthProvider({
       loginWithApple,
       logout,
       refreshIdToken,
+      getMfaResolver,
+      completeTotpSignIn,
     }),
     [
       user,
@@ -245,6 +285,8 @@ export function AuthProvider({
       loginWithApple,
       logout,
       refreshIdToken,
+      getMfaResolver,
+      completeTotpSignIn,
     ]
   );
 

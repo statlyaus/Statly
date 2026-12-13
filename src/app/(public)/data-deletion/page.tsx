@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { publicPageMetadata } from '@/app/siteMetadata';
 
 import { PUBLIC_CONTACT_EMAIL } from '@/lib/publicContact';
@@ -24,7 +25,12 @@ export default function DataDeletionPage() {
           restored.
         </p>
 
-        <h2>How to request deletion</h2>
+        <h2>How to delete your account</h2>
+        <p>
+          Signed-in members can delete their account directly from{' '}
+          <Link href="/account">Account settings</Link> without sending an email.
+        </p>
+        <p>If you cannot sign in, you can request deletion by email:</p>
         <ol>
           <li>
             Send an email to <a href={`mailto:${PUBLIC_CONTACT_EMAIL}`}>{PUBLIC_CONTACT_EMAIL}</a>{' '}

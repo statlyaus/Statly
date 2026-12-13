@@ -309,4 +309,55 @@ describe('AuthForm', () => {
       'new-password'
     );
   });
+
+  it('places Sign in with Apple and Google above the email and password fields', () => {
+    render(<AuthForm initialMode="login" />);
+
+    const appleButton = screen.getByRole('button', { name: 'Continue with Apple' });
+    const googleButton = screen.getByRole('button', { name: 'Continue with Google' });
+    const emailInput = screen.getByLabelText('Email address');
+
+    expect(
+      appleButton.compareDocumentPosition(emailInput) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      googleButton.compareDocumentPosition(emailInput) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it('prompts for a 6-digit authenticator code when sign-in requires TOTP MFA', async () => {
+    const user = userEvent.setup();
+    const mockResolver = {
+      hints: [{ uid: 'totp-factor-1', factorId: 'totp', displayName: 'Authenticator app' }],
+    };
+    const mockLogin = vi.fn().mockRejectedValue({ code: 'auth/multi-factor-auth-required' });
+    const mockGetMfaResolver = vi.fn().mockReturnValue(mockResolver);
+    const mockCompleteTotpSignIn = vi.fn().mockResolvedValue(undefined);
+    const mockOnSuccess = vi.fn();
+
+    (useAuth as any).mockReturnValue({
+      ...mockAuthContext,
+      login: mockLogin,
+      getMfaResolver: mockGetMfaResolver,
+      completeTotpSignIn: mockCompleteTotpSignIn,
+    });
+
+    render(<AuthForm initialMode="login" onSuccess={mockOnSuccess} />);
+
+    await user.type(screen.getByLabelText('Email address'), 'test@example.com');
+    await user.type(screen.getByLabelText('Password'), 'password123');
+    await user.click(screen.getByRole('button', { name: 'Sign In' }));
+
+    const codeInput = await screen.findByLabelText('Authenticator code');
+    expect(codeInput).toHaveAttribute('inputmode', 'numeric');
+    expect(codeInput).toHaveAttribute('autocomplete', 'one-time-code');
+
+    await user.type(codeInput, '654321');
+    await user.click(screen.getByRole('button', { name: 'Verify code' }));
+
+    await waitFor(() => {
+      expect(mockCompleteTotpSignIn).toHaveBeenCalledWith(mockResolver, 'totp-factor-1', '654321');
+      expect(mockOnSuccess).toHaveBeenCalledTimes(1);
+    });
+  });
 });
