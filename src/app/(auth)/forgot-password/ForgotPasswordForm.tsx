@@ -57,10 +57,16 @@ export default function ForgotPasswordForm() {
               id="email"
               type="email"
               autoComplete="email"
-              className={`block h-11 w-full rounded-md border border-input bg-background pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground ${focusOutline}`}
+              className={cn(
+                'block h-11 w-full rounded-md border bg-background pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground',
+                focusOutline,
+                error ? 'border-destructive' : 'border-input'
+              )}
               placeholder="you@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? 'forgot-password-error' : undefined}
               required
             />
             <Mail
@@ -72,6 +78,7 @@ export default function ForgotPasswordForm() {
 
         {error && (
           <div
+            id="forgot-password-error"
             role="alert"
             className={`flex items-start gap-3 p-3 text-sm font-medium ${alertStyles({ tone: 'error' })}`}
           >

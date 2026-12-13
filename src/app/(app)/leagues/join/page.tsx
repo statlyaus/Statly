@@ -214,8 +214,11 @@ export default function JoinLeaguePage() {
                 autoCapitalize="characters"
                 autoCorrect="off"
                 spellCheck={false}
-                aria-describedby="code-hint"
-                className="mt-2 h-12 w-full rounded-2xl border border-border bg-field px-3 text-center font-mono text-lg font-semibold tracking-[0.2em] text-foreground outline-none transition placeholder:tracking-normal placeholder:text-muted-foreground focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20"
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? 'code-hint join-league-error' : 'code-hint'}
+                className={`mt-2 h-12 w-full rounded-2xl border bg-field px-3 text-center font-mono text-lg font-semibold tracking-[0.2em] text-foreground outline-none transition placeholder:tracking-normal placeholder:text-muted-foreground focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20 ${
+                  error ? 'border-destructive' : 'border-border'
+                }`}
                 disabled={loading}
                 required
               />
@@ -246,7 +249,11 @@ export default function JoinLeaguePage() {
             </div>
 
             {error && (
-              <div className="rounded-2xl border border-destructive-text/30 bg-destructive-soft px-4 py-3 text-sm font-medium text-destructive-text">
+              <div
+                id="join-league-error"
+                role="alert"
+                className="rounded-2xl border border-destructive-text/30 bg-destructive-soft px-4 py-3 text-sm font-medium text-destructive-text"
+              >
                 {error}
               </div>
             )}

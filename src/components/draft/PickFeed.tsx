@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useId } from 'react';
 
 import { Clock3, Sparkles, User, Star } from 'lucide-react';
 
 import { ClubSquare } from '@/components/ui/ClubSquare';
-import { chipStyles } from '@/components/ui/controlStyles';
+import { chipStyles, focusOutline } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { cn } from '@/lib/utils';
 
@@ -136,6 +136,7 @@ export default function PickFeed({
     return () => window.clearTimeout(timeoutId);
   }, [picks.length, autoScroll, contentId]);
 
+  const autoScrollId = useId();
   const filterOptions = [
     { key: 'all' as FilterType, label: 'All', count: picks.length },
     {
@@ -176,7 +177,7 @@ export default function PickFeed({
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-3 gap-2">
+        <div role="group" aria-label="Filter picks" className="mt-4 grid grid-cols-3 gap-2">
           {filterOptions.map(({ key, label, count }) => {
             const selected = filter === key;
             return (
@@ -197,18 +198,22 @@ export default function PickFeed({
           })}
         </div>
 
-        <div className="mt-4 flex items-center justify-between border border-border bg-card px-3 py-2">
+        <label
+          htmlFor={autoScrollId}
+          className="mt-4 flex min-h-11 cursor-pointer items-center justify-between border border-border bg-card px-3 py-2"
+        >
           <span className="text-xs font-medium text-card-foreground">Auto-scroll on new picks</span>
           <button
+            id={autoScrollId}
             type="button"
             onClick={() => setAutoScroll((value) => !value)}
             className={cn(
-              'inline-flex h-7 w-12 items-center rounded-cut px-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+              'inline-flex h-7 w-12 items-center rounded-cut border-2 border-foreground px-0.5 transition-colors',
+              focusOutline,
               autoScroll ? 'bg-primary' : 'bg-muted'
             )}
             role="switch"
             aria-checked={autoScroll}
-            aria-label="Auto-scroll on new picks"
           >
             <span
               className={cn(
@@ -217,7 +222,7 @@ export default function PickFeed({
               )}
             />
           </button>
-        </div>
+        </label>
       </div>
 
       <div id={contentId} className="min-h-0 flex-1 overflow-y-auto">

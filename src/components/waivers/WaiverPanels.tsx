@@ -278,7 +278,7 @@ export function MyClaimsPanel({
                     <button
                       type="button"
                       onClick={() => onCancelClaim(claim.id)}
-                      className={buttonStyles({ size: 'xs' })}
+                      className={buttonStyles({ size: 'xs', className: 'max-sm:min-h-11' })}
                     >
                       Cancel
                     </button>

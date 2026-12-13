@@ -1,6 +1,7 @@
 'use client';
 
 import { useId } from 'react';
+import { fieldStyles } from '@/components/ui/controlStyles';
 import { TIME_PER_PICK_OPTIONS, type DraftPickOrderMode } from '@/lib/draftSettings';
 import { COMMON_TIMEZONES } from '@/lib/timezone';
 import {
@@ -30,19 +31,21 @@ export function LeagueDraftSettingsSection({ form }: { form: LeagueSettingsForm 
       )}
       <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-          Draft Date
+          Draft date
           <input
             type="datetime-local"
-            value={toDateTimeLocalValue(settings.draft.draftDate)}
+            value={toDateTimeLocalValue(settings.draft.draftDate, settings.draft.timeZone)}
             onChange={(event) =>
-              updateDraftSettings({ draftDate: fromDateTimeLocalValue(event.target.value) })
+              updateDraftSettings({
+                draftDate: fromDateTimeLocalValue(event.target.value, settings.draft.timeZone),
+              })
             }
-            className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+            className={fieldStyles()}
           />
         </label>
         <div className="flex flex-col gap-2">
           <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-            Draft Type
+            Draft type
             <select
               value={settings.draft.draftType}
               disabled={Boolean(draftStructureLock)}
@@ -51,7 +54,7 @@ export function LeagueDraftSettingsSection({ form }: { form: LeagueSettingsForm 
                   draftType: event.target.value as LeagueSettingsDraftType,
                 })
               }
-              className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+              className={fieldStyles()}
             >
               <option value="snake">Snake</option>
               <option value="linear">Linear</option>
@@ -64,21 +67,21 @@ export function LeagueDraftSettingsSection({ form }: { form: LeagueSettingsForm 
           </p>
         </div>
         <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-          Pick Order
+          Pick order
           <select
             value={settings.draft.pickOrder}
             disabled={Boolean(draftStructureLock)}
             onChange={(event) =>
               updateDraftSettings({ pickOrder: event.target.value as DraftPickOrderMode })
             }
-            className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+            className={fieldStyles()}
           >
             <option value="random">Random</option>
             <option value="manual">Manual</option>
           </select>
         </label>
         <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-          Time Per Pick
+          Time per pick
           <select
             value={settings.draft.timePerPick}
             onChange={(event) =>
@@ -86,7 +89,7 @@ export function LeagueDraftSettingsSection({ form }: { form: LeagueSettingsForm 
                 timePerPick: Number.parseInt(event.target.value, 10),
               })
             }
-            className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+            className={fieldStyles()}
           >
             {TIME_PER_PICK_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
@@ -100,7 +103,7 @@ export function LeagueDraftSettingsSection({ form }: { form: LeagueSettingsForm 
           <select
             value={settings.draft.timeZone}
             onChange={(event) => updateDraftSettings({ timeZone: event.target.value })}
-            className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+            className={fieldStyles()}
           >
             {timeZoneOptions.map((option) => (
               <option key={option.value} value={option.value}>

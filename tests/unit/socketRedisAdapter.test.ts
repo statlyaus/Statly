@@ -31,6 +31,8 @@ describe('installSocketRedisAdapter', () => {
 
     const lifecycle = await installSocketRedisAdapter(io as never, redis as never);
 
+    expect(publishClient.on).toHaveBeenCalledWith('error', expect.any(Function));
+    expect(subscribeClient.on).toHaveBeenCalledWith('error', expect.any(Function));
     expect(publishClient.ping).toHaveBeenCalledOnce();
     expect(subscribeClient.ping).toHaveBeenCalledOnce();
     expect(adapterMocks.createAdapter).toHaveBeenCalledWith(publishClient, subscribeClient, {
@@ -99,6 +101,7 @@ describe('installSocketRedisAdapter', () => {
 
 function client() {
   return {
+    on: vi.fn(),
     ping: vi.fn().mockResolvedValue('PONG'),
     quit: vi.fn().mockResolvedValue('OK'),
     disconnect: vi.fn(),

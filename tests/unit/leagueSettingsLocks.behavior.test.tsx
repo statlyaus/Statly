@@ -79,11 +79,11 @@ describe('league settings locks in the commissioner UI', () => {
     expect(await screen.findByText(SCORING_REASON)).toBeTruthy();
     expect(screen.getAllByText(DRAFT_REASON)).toHaveLength(2);
     expect((screen.getByLabelText('Scoring mode') as HTMLSelectElement).disabled).toBe(true);
-    expect((screen.getByLabelText('Draft Type') as HTMLSelectElement).disabled).toBe(true);
-    expect((screen.getByLabelText('Pick Order') as HTMLSelectElement).disabled).toBe(true);
+    expect((screen.getByLabelText('Draft type') as HTMLSelectElement).disabled).toBe(true);
+    expect((screen.getByLabelText('Pick order') as HTMLSelectElement).disabled).toBe(true);
     expect((screen.getByLabelText('Bench') as HTMLInputElement).disabled).toBe(true);
     // Settings that stay open after the draft remain editable.
-    expect((screen.getByLabelText('Time Per Pick') as HTMLSelectElement).disabled).toBe(false);
+    expect((screen.getByLabelText('Time per pick') as HTMLSelectElement).disabled).toBe(false);
   });
 
   it('keeps draft structure editable while the draft is scheduled', async () => {
@@ -96,7 +96,7 @@ describe('league settings locks in the commissioner UI', () => {
 
     await waitFor(() => expect(authenticatedFetchMock).toHaveBeenCalled());
     await waitFor(() =>
-      expect((screen.getByLabelText('Draft Type') as HTMLSelectElement).disabled).toBe(false)
+      expect((screen.getByLabelText('Draft type') as HTMLSelectElement).disabled).toBe(false)
     );
     expect(screen.queryByText(DRAFT_REASON)).toBeNull();
     expect((screen.getByLabelText('Scoring mode') as HTMLSelectElement).disabled).toBe(false);

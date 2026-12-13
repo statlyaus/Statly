@@ -230,6 +230,7 @@ export default function DraftHistoryDetailPage() {
                     ] as const
                   ).map((tab, index, tabs) => {
                     const Icon = tab.icon;
+                    const isSelected = activeTab === tab.id;
                     return (
                       <button
                         key={tab.id}
@@ -255,7 +256,7 @@ export default function DraftHistoryDetailPage() {
                           document.getElementById(`draft-history-tab-${next.id}`)?.focus();
                         }}
                         className={chipStyles({
-                          picked: activeTab === tab.id,
+                          picked: isSelected,
                           className: 'justify-center',
                         })}
                       >

@@ -22,16 +22,26 @@ import {
   type VisibleRowRange,
 } from './playerGridLayout';
 
-export interface PlayerGridTableProps {
+export interface PlayerGridTableRows {
   filteredPlayers: DraftPlayer[];
   visiblePlayers: DraftPlayer[];
-  visibleCategories: FantasyCategoryKey[];
   visibleRange: VisibleRowRange;
-  tableMinWidth: { mobile: number; desktop: number };
-  statColumnCount: number;
   shouldWindowRows: boolean;
   scrollContainerRef: React.RefObject<HTMLDivElement | null>;
   registerRow: (index: number, element: HTMLTableRowElement | null) => void;
+  setScrollTop: (scrollTop: number) => void;
+}
+
+export interface PlayerGridTableColumns {
+  visibleCategories: FantasyCategoryKey[];
+  tableMinWidth: { mobile: number; desktop: number };
+  statColumnCount: number;
+  sortBy: PlayerGridSortKey;
+  onSortChange: (sort: PlayerGridSortKey) => void;
+  categoryDirections: CategoryDirections;
+}
+
+export interface PlayerGridTableSelection {
   focusedRow: number | null;
   selectedPlayerId: string | null;
   queuedIds: ReadonlySet<string>;
@@ -43,10 +53,9 @@ export interface PlayerGridTableProps {
   selectionInFlight: boolean;
   canMakePick: boolean;
   pendingSelectionId: string | null;
-  sortBy: PlayerGridSortKey;
-  onSortChange: (sort: PlayerGridSortKey) => void;
-  categoryDirections: CategoryDirections;
-  setScrollTop: (scrollTop: number) => void;
+}
+
+export interface PlayerGridTableInteractions {
   onKeyDown: (event: React.KeyboardEvent, playerIndex: number) => void;
   onFocusChange: (index: number | null) => void;
   pickControls: PickControls;
@@ -54,37 +63,50 @@ export interface PlayerGridTableProps {
   onToggleWatchlist: (player: DraftPlayer) => void;
 }
 
+export interface PlayerGridTableProps {
+  rows: PlayerGridTableRows;
+  columns: PlayerGridTableColumns;
+  selection: PlayerGridTableSelection;
+  interactions: PlayerGridTableInteractions;
+}
+
 export function PlayerGridTable({
-  filteredPlayers,
-  visiblePlayers,
-  visibleCategories,
-  visibleRange,
-  tableMinWidth,
-  statColumnCount,
-  shouldWindowRows,
-  scrollContainerRef,
-  registerRow,
-  focusedRow,
-  selectedPlayerId,
-  queuedIds,
-  watchedIds,
-  pendingWatchlistIds,
-  isLoading,
-  loadingLabel,
-  isQueueMutationPending,
-  selectionInFlight,
-  canMakePick,
-  pendingSelectionId,
-  sortBy,
-  onSortChange,
-  categoryDirections,
-  setScrollTop,
-  onKeyDown,
-  onFocusChange,
-  pickControls,
-  onAddToQueue,
-  onToggleWatchlist,
+  rows,
+  columns,
+  selection,
+  interactions,
 }: PlayerGridTableProps): React.JSX.Element {
+  const {
+    filteredPlayers,
+    visiblePlayers,
+    visibleRange,
+    shouldWindowRows,
+    scrollContainerRef,
+    registerRow,
+    setScrollTop,
+  } = rows;
+  const {
+    visibleCategories,
+    tableMinWidth,
+    statColumnCount,
+    sortBy,
+    onSortChange,
+    categoryDirections,
+  } = columns;
+  const {
+    focusedRow,
+    selectedPlayerId,
+    queuedIds,
+    watchedIds,
+    pendingWatchlistIds,
+    isLoading,
+    loadingLabel,
+    isQueueMutationPending,
+    selectionInFlight,
+    canMakePick,
+    pendingSelectionId,
+  } = selection;
+  const { onKeyDown, onFocusChange, pickControls, onAddToQueue, onToggleWatchlist } = interactions;
   const statusLabel =
     loadingLabel ??
     (selectionInFlight

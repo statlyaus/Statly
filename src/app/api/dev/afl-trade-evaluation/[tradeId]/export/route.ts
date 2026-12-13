@@ -18,6 +18,10 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ tradeId: string }> }
 ) {
+  if (process.env.NODE_ENV === 'production') {
+    return new NextResponse(null, { status: 404, headers: privateHeaders });
+  }
+
   const tradeId = parseAflTradePublicRouteParam((await params).tradeId);
   if (tradeId === null) {
     return new NextResponse(null, { status: 400, headers: privateHeaders });
@@ -29,10 +33,7 @@ export async function GET(
   }
 
   try {
-    const result = await privateLocalWorkbookReads.loadExactJsonExport(
-      tradeId,
-      generationId.data
-    );
+    const result = await privateLocalWorkbookReads.loadExactJsonExport(tradeId, generationId.data);
     if (result === null || result.state !== 'available') {
       return new NextResponse(null, { status: 404, headers: privateHeaders });
     }
