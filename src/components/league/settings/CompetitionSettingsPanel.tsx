@@ -26,11 +26,14 @@ export function CompetitionSettingsPanel(props: CompetitionSettingsPanelProps) {
   return (
     <section
       id="competition-rules"
+      aria-labelledby="competition-rules-title"
       className="scroll-mt-6 rounded-lg border border-border bg-card p-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-base font-semibold text-foreground">Competition Rules</h3>
+          <h3 id="competition-rules-title" className="text-base font-semibold text-foreground">
+            Competition rules
+          </h3>
           <p className="mt-1 text-sm text-muted-foreground">{preflightSummary}</p>
         </div>
         <span

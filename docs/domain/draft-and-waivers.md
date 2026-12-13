@@ -321,7 +321,7 @@ priority row, so two identical submits at once store one claim. Processing must 
 safe to retry; failures do not partially assign the same player to multiple teams.
 The submit route returns the claim it stored (id, canonical player, drop player, bid). The Waivers tab
 waits for it: it confirms only that stored claim, and on a refusal keeps the bid and shows the server's
-reason. FAAB Remaining shows a loading state until the first waiver snapshot answers, "Not used" in a
+reason. FAAB remaining shows a loading state until the first waiver snapshot answers, "Not used" in a
 league with no budget, and "Unavailable" when a FAAB league's balance (or, after a failed first load,
 the league's settings) did not load. Bids are refused while the balance is loading or unavailable,
 rather than standing in the league budget.

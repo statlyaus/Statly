@@ -88,7 +88,11 @@ one `LeagueNotification` row per other active member whose switch is on in socia
 announcements, trade discussions, or all message-board posts, which covers every category
 (`src/server/leagues/social/socialNotifications.ts`). Removing a post deletes its rows. The bell
 reads and marks them through `/api/leagues/[id]/social/notifications`, scoped to the member's
-league and season. Replies, mentions and the two in-app badge switches are not wired yet.
+league and season. A reply notifies the post's author when "Replies to my posts" is on, never
+for their own reply; a row points at either a post or a reply (CHECK-enforced). Removing a reply
+deletes its row, and removing a post deletes the rows for it and its replies; restoring either does
+not notify again. Mentions and the two
+in-app badge switches are not wired yet.
 
 ## League creation defaults
 

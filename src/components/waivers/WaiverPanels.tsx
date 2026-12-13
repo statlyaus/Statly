@@ -63,33 +63,39 @@ export function ClaimStatusIcon({ status }: { status: WaiverClaimStatus }): Reac
 }
 
 export function WaiverOverview(): React.JSX.Element {
+  const titleId = React.useId();
   return (
-    <section className="border border-border bg-card p-4 text-card-foreground">
+    <section
+      className="border border-border bg-card p-4 text-card-foreground"
+      aria-labelledby={titleId}
+    >
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))]">
         <div>
-          <h1 className="text-xl font-semibold text-foreground">Waivers Overview</h1>
+          <h1 id={titleId} className="text-xl font-semibold text-foreground">
+            Waivers overview
+          </h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
             Players who are not on a league roster are available through the waiver wire. Add from
             this free-agent table, and drop a rostered player when your roster would exceed the
             league maximum.
           </p>
         </div>
-        <div className="rounded-md border border-border bg-background p-3">
-          <h2 className="text-sm font-semibold text-foreground">Standard Waivers</h2>
+        <div>
+          <h2 className="text-sm font-semibold text-foreground">Standard waivers</h2>
           <p className="mt-2 text-xs leading-5 text-muted-foreground">
             Unsigned players go on waivers after the draft, weekly play, or roster drops. Claims
             process by waiver order, then unclaimed players become free agents.
           </p>
         </div>
-        <div className="rounded-md border border-border bg-background p-3">
-          <h2 className="text-sm font-semibold text-foreground">Salary Cap Continuous</h2>
+        <div>
+          <h2 className="text-sm font-semibold text-foreground">Salary cap continuous</h2>
           <p className="mt-2 text-xs leading-5 text-muted-foreground">
             Teams bid from a budget. Claims process in batches; the highest offer wins, with waiver
             priority used as the tiebreaker.
           </p>
         </div>
-        <div className="rounded-md border border-border bg-background p-3">
-          <h2 className="text-sm font-semibold text-foreground">No Waivers</h2>
+        <div>
+          <h2 className="text-sm font-semibold text-foreground">No waivers</h2>
           <p className="mt-2 text-xs leading-5 text-muted-foreground">
             Free agents are immediately available. Most leagues use waivers so every manager has a
             fair claim window.
@@ -203,11 +209,17 @@ export function MyClaimsPanel({
   timeZone?: string;
   onCancelClaim?: (id: string) => void;
 }): React.JSX.Element {
+  const titleId = React.useId();
   return (
-    <section className="border border-border bg-card p-4 text-card-foreground">
+    <section
+      className="border border-border bg-card p-4 text-card-foreground"
+      aria-labelledby={titleId}
+    >
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-foreground">My Claims</h2>
+          <h2 id={titleId} className="text-base font-semibold text-foreground">
+            My claims
+          </h2>
           <p className="mt-1 text-sm text-muted-foreground">Pending and processed waiver claims.</p>
         </div>
         <span className="rounded-md border border-border bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
@@ -278,9 +290,15 @@ export function ActivityPanel({
   activityItems: ActivityFeedItem[];
   timeZone?: string;
 }): React.JSX.Element {
+  const titleId = React.useId();
   return (
-    <section className="border border-border bg-card p-4 text-card-foreground">
-      <h2 className="text-base font-semibold text-foreground">League Activity</h2>
+    <section
+      className="border border-border bg-card p-4 text-card-foreground"
+      aria-labelledby={titleId}
+    >
+      <h2 id={titleId} className="text-base font-semibold text-foreground">
+        League activity
+      </h2>
       <p className="mt-1 text-sm text-muted-foreground">Recent waiver submissions and outcomes.</p>
 
       {activityItems.length === 0 ? (

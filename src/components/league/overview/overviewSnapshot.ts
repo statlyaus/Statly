@@ -1,6 +1,7 @@
 import type { BoxScoreCategory } from '@/components/scores/MatchupScore';
 import type { LeagueTradeDigest } from '@/server/leagues/trades/tradeContracts';
 import type { League, LeagueMember } from '@/types/leagues';
+import type { TeamSymbolFraming } from '@/lib/teamSymbol';
 
 export type OverviewTarget =
   | 'matchups'
@@ -43,6 +44,7 @@ export interface MatchupSide {
   id: string;
   teamName: string;
   teamLogoUrl: string | null;
+  teamLogoFraming?: TeamSymbolFraming;
 }
 
 export interface CategoryRow {
@@ -172,7 +174,18 @@ export function parseSide(value: unknown): MatchupSide | null {
     id: value.id,
     teamName: stringOrNull(value.teamName) ?? 'Team',
     teamLogoUrl: stringOrNull(value.teamLogoUrl),
+    ...parseFraming(value.teamLogoFraming),
   };
+}
+
+function parseFraming(value: unknown): { teamLogoFraming?: TeamSymbolFraming } {
+  if (!isObject(value)) return {};
+  const positionX = numberOrNull(value.positionX);
+  const positionY = numberOrNull(value.positionY);
+  const zoom = numberOrNull(value.zoom);
+  return positionX === null || positionY === null || zoom === null
+    ? {}
+    : { teamLogoFraming: { positionX, positionY, zoom } };
 }
 
 export function parseMatchup(value: unknown): RoundMatchup | null {

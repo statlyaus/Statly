@@ -345,7 +345,7 @@ function DraftHistoryCard({ draft }: { draft: DraftHistorySummary }) {
           </div>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
             {leaders.map((participant) => (
-              <div key={participant.id} className="border border-border bg-background p-3">
+              <div key={participant.id} className="border-t border-border pt-3">
                 <div className="flex items-center gap-3">
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-semibold text-muted-foreground">
                     {getInitials(participant.teamName)}

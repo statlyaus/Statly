@@ -1206,6 +1206,7 @@ model SocialReply {
   season           LeagueSeason           @relation(fields: [seasonId], references: [id], onDelete: Cascade)
   post             SocialPost             @relation(fields: [postId], references: [id], onDelete: Cascade)
   authorMember     LeagueMember?          @relation("SocialReplyAuthor", fields: [authorMemberId], references: [id], onDelete: SetNull)
+  notifications    LeagueNotification[]
 
   @@index([postId, createdAt, id])
   @@index([leagueId, seasonId, createdAt])
@@ -1453,10 +1454,12 @@ enum LeagueNotificationKind {
   ANNOUNCEMENT
   TRADE_TALK
   BOARD_POST
+  REPLY
 }
 
-/// One member's in-app notice about a league post, written in the post's transaction when the
-/// member's switch for that kind is on. The link is built from the source when read.
+/// One member's in-app notice about a league post or a reply to their post, written in the source's
+/// transaction when the member's switch for that kind is on. A row has exactly one source: postId
+/// or replyId. The link is built from the source when read.
 model LeagueNotification {
   id                String                 @id @default(cuid())
   leagueId          String
@@ -1470,10 +1473,14 @@ model LeagueNotification {
   season            LeagueSeason           @relation(fields: [seasonId], references: [id], onDelete: Cascade)
   recipient         LeagueMember           @relation(fields: [recipientMemberId], references: [id], onDelete: Cascade)
   post              SocialPost?            @relation(fields: [postId], references: [id], onDelete: Cascade)
+  replyId           String?
+  reply             SocialReply?           @relation(fields: [replyId], references: [id], onDelete: Cascade)
 
   @@unique([recipientMemberId, postId])
+  @@unique([recipientMemberId, replyId])
   @@index([recipientMemberId, seasonId, readAt, createdAt])
   @@index([postId])
+  @@index([replyId])
 }
 
 enum TradeReviewMode {

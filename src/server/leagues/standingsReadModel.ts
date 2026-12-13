@@ -1,7 +1,13 @@
+import { teamLogoFramingFields, type TeamSymbolFraming } from '@/lib/teamSymbol';
+
 export interface CurrentLeagueMember {
   id: string;
   teamName: string;
   teamLogoUrl: string | null;
+  /** Selected with `TEAM_SYMBOL_FRAMING_SELECT`; required so a read that forgets them fails to build. */
+  teamLogoPositionX: number | null;
+  teamLogoPositionY: number | null;
+  teamLogoZoom: number | null;
   draftSlot?: number | null;
 }
 
@@ -21,6 +27,8 @@ export interface PersistedLeagueStanding {
 export interface LeagueStandingReadRow extends PersistedLeagueStanding {
   teamName: string;
   teamLogoUrl: string | null;
+  /** Only when the owner moved or zoomed the symbol in team settings. */
+  teamLogoFraming?: TeamSymbolFraming;
   /** Null when the team has no value, such as no season DE% because it had no disposals. */
   tieBreakCategoryTotal: number | null;
   draftSlot: number | null;
@@ -54,6 +62,7 @@ export function buildLeagueStandings({
         ...standing,
         teamName: member.teamName,
         teamLogoUrl: member.teamLogoUrl,
+        ...teamLogoFramingFields(member),
         tieBreakCategoryTotal: tieBreakValue(member.id),
         draftSlot: member.draftSlot ?? null,
       },
@@ -67,6 +76,7 @@ export function buildLeagueStandings({
       memberId: member.id,
       teamName: member.teamName,
       teamLogoUrl: member.teamLogoUrl,
+      ...teamLogoFramingFields(member),
       wins: 0,
       losses: 0,
       draws: 0,

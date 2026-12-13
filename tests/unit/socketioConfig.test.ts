@@ -127,11 +127,7 @@ describe('getSocketIoConfig', () => {
     expect(scalableConnectionSource).not.toContain('process.exit(');
   });
 
-  it('does not expose fake Socket.IO success semantics from the Next route', () => {
-    const socketRouteSource = read('src/app/api/socketio/route.ts');
-
-    expect(socketRouteSource).not.toContain('Socket.IO Ready');
-    expect(socketRouteSource).not.toContain('Core draft functionality working');
-    expect(socketRouteSource).not.toContain('status: "ok"');
+  it('does not expose a legacy Next.js /api/socketio route handler', () => {
+    expect(() => read('src/app/api/socketio/route.ts')).toThrow();
   });
 });

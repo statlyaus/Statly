@@ -70,13 +70,7 @@ const AuthForm = (props: AuthFormProps) => {
   }
 
   if (user && sessionCheck !== 'ended') {
-    // The toast renders here too: a failed sign-out leaves the user signed in, on this card.
-    return (
-      <>
-        <NotificationToast notification={notification} onDismiss={hideNotification} />
-        <SignedInCard form={form} user={user} />
-      </>
-    );
+    return <SignedInCard form={form} user={user} />;
   }
 
   return (

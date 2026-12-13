@@ -8,6 +8,7 @@ import type { LeagueScoringMode } from '@/server/leagues/scoringTypes';
 import { buildLeagueStandings } from '@/server/leagues/standingsReadModel';
 
 import { buildStandingsHistory, type StandingsHistory } from './standingsHistory';
+import { TEAM_SYMBOL_FRAMING_SELECT } from '@/lib/teamSymbol';
 
 export interface LeagueStandingsHistory extends StandingsHistory {
   regularSeasonRounds: number;
@@ -42,7 +43,13 @@ export async function loadLeagueStandingsHistory(
     prisma.leagueMember.findMany({
       // Removed managers keep their rows but no longer have a team on the ladder.
       where: { leagueId, isActive: true },
-      select: { id: true, teamName: true, teamLogoUrl: true, draftSlot: true },
+      select: {
+        id: true,
+        teamName: true,
+        teamLogoUrl: true,
+        ...TEAM_SYMBOL_FRAMING_SELECT,
+        draftSlot: true,
+      },
     }),
     prisma.leagueStanding.findMany({ where: { leagueId, seasonId } }),
     prisma.leagueMatchupScore.findMany({

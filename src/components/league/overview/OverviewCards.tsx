@@ -234,8 +234,16 @@ export function ThisRoundCard({
       ) : matchup && you && opponent ? (
         <div className="px-4 py-4">
           <MatchupScoreLine
-            you={{ teamName: you.teamName, logoUrl: you.teamLogoUrl }}
-            opponent={{ teamName: opponent.teamName, logoUrl: opponent.teamLogoUrl }}
+            you={{
+              teamName: you.teamName,
+              logoUrl: you.teamLogoUrl,
+              logoFraming: you.teamLogoFraming,
+            }}
+            opponent={{
+              teamName: opponent.teamName,
+              logoUrl: opponent.teamLogoUrl,
+              logoFraming: opponent.teamLogoFraming,
+            }}
             yourWins={viewerIsAway ? matchup.awayCategoryWins : matchup.homeCategoryWins}
             opponentWins={viewerIsAway ? matchup.homeCategoryWins : matchup.awayCategoryWins}
             resultLine={resultLine(matchup, viewerIsAway)}

@@ -18,7 +18,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/leagues/league-1/roster',
 }));
 
-vi.mock('@/components/PlayerSearch', () => ({ default: () => null }));
+vi.mock('@/components/players/PlayerSearch', () => ({ default: () => null }));
 vi.mock('@/components/navigation/LeagueSwitcher', () => ({ default: () => null }));
 
 import MainNavigation from '@/components/navigation/MainNavigation';

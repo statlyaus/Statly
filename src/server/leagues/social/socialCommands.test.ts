@@ -149,7 +149,7 @@ describe('league social Activity commands', () => {
     expect(data).not.toHaveProperty('isLocked');
     expect(data).not.toHaveProperty('lockedAt');
     expect(mocks.tx.leagueNotification.deleteMany).toHaveBeenCalledWith({
-      where: { postId: 'post-1' },
+      where: { OR: [{ postId: 'post-1' }, { reply: { postId: 'post-1' } }] },
     });
   });
 

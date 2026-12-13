@@ -50,9 +50,9 @@ describe('draft manager design architecture', () => {
     expect(draftManagerSource).toContain('Prepare draft settings');
     expect(draftManagerSource).toContain('Join Draft Room');
     expect(draftManagerSource).toContain('Draft start time');
-    expect(draftManagerSource).toContain('Format and Clock');
-    expect(draftManagerSource).toContain('Draft Order');
-    expect(draftManagerSource).toContain('Position Limits');
+    expect(draftManagerSource).toContain('Format and clock');
+    expect(draftManagerSource).toContain('Draft order');
+    expect(draftManagerSource).toContain('Position limits');
     expect(draftManagerSource).toContain('Auto-pick when clock expires');
     expect(draftManagerSource).toContain('Post draft reminders in league activity');
     expect(draftManagerSource).toContain('onClick={createDraft}');

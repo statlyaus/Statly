@@ -29,7 +29,7 @@ vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ user: mocks.user, logout: vi.fn(), loading: false }),
 }));
 
-vi.mock('@/components/PlayerSearch', () => ({
+vi.mock('@/components/players/PlayerSearch', () => ({
   default: () => <input aria-label="Search players" />,
 }));
 

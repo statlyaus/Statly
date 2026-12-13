@@ -47,7 +47,7 @@ describe('unified draft room design architecture', () => {
     expect(roomSource).toContain('<DraftWatchlist');
     expect(roomSource).toContain('<PickFeed');
     expect(roomSource).toContain('aria-label="Draft board"');
-    expect(roomSource).toContain('aria-label="Open Pick Feed"');
+    expect(roomSource).toContain('aria-label="Open pick feed"');
     expect(roomSource).not.toContain('import DraftAnalytics');
     expect(roomSource).not.toContain('<DraftAnalytics');
     expect(roomSource).not.toContain('aria-label="Draft analytics"');

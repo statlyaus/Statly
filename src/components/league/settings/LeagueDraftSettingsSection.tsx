@@ -1,5 +1,6 @@
 'use client';
 
+import { useId } from 'react';
 import { TIME_PER_PICK_OPTIONS, type DraftPickOrderMode } from '@/lib/draftSettings';
 import { COMMON_TIMEZONES } from '@/lib/timezone';
 import {
@@ -11,6 +12,7 @@ import type { LeagueSettingsForm } from './useLeagueSettings';
 
 /** Draft date, type, pick order, time per pick and time zone. */
 export function LeagueDraftSettingsSection({ form }: { form: LeagueSettingsForm }) {
+  const titleId = useId();
   const { settings, updateDraftSettings, draftStructureLock } = form;
   // A zone saved before the menu existed, or set through the API, stays listed so it is not lost.
   const savedZone = settings.draft.timeZone;
@@ -19,8 +21,10 @@ export function LeagueDraftSettingsSection({ form }: { form: LeagueSettingsForm 
     : [{ value: savedZone, label: savedZone }, ...COMMON_TIMEZONES];
 
   return (
-    <section className="rounded-lg border border-border bg-card p-5">
-      <h3 className="text-base font-semibold text-foreground">Draft Settings</h3>
+    <section className="rounded-lg border border-border bg-card p-5" aria-labelledby={titleId}>
+      <h3 id={titleId} className="text-base font-semibold text-foreground">
+        Draft settings
+      </h3>
       {draftStructureLock && (
         <p className="mt-1 text-sm text-muted-foreground">{draftStructureLock}</p>
       )}

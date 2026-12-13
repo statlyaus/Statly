@@ -185,7 +185,7 @@ describe('LeagueTabs team identity settings', () => {
 
     render(<LeagueTabs league={league} members={members} currentUserId="member-user" />);
 
-    expect(await screen.findByRole('heading', { name: 'Team Settings' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Team settings' })).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Team name'), {
       target: { value: 'Updated Member Team' },

@@ -127,7 +127,7 @@ describe('AuthForm', () => {
     render(<AuthForm initialMode="login" />);
 
     // Should show authenticated UI
-    expect(screen.getByText('Welcome back!')).toBeInTheDocument();
+    expect(screen.getByText('Welcome back')).toBeInTheDocument();
     expect(screen.getByText('Test User')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign Out' })).toBeInTheDocument();
     expect(screen.getByText('Authenticated')).toBeInTheDocument();
@@ -146,7 +146,7 @@ describe('AuthForm', () => {
 
     const { container } = render(<AuthForm />);
 
-    expect(screen.getByRole('heading', { name: 'Welcome back!' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
     expect(screen.getByText('Email verified')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign Out' })).toBeInTheDocument();
     expect(container.innerHTML).not.toMatch(/card-body|stat-|btn|base-content|base-100/);

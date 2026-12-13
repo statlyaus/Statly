@@ -13,6 +13,7 @@ const KIND_LABEL: Record<LeagueNotificationKind, string> = {
   ANNOUNCEMENT: 'Announcement',
   TRADE_TALK: 'Trade talk',
   BOARD_POST: 'New discussion',
+  REPLY: 'Reply',
 };
 
 function formatWhen(iso: string): string {

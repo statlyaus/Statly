@@ -139,7 +139,12 @@ export function StandingsRace({ data }: { data: StandingsData }): React.JSX.Elem
                   </span>
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="hidden sm:inline-flex">
-                      <TeamMark teamName={team.teamName} logoUrl={team.teamLogoUrl} size="sm" />
+                      <TeamMark
+                        teamName={team.teamName}
+                        logoUrl={team.teamLogoUrl}
+                        logoFraming={team.teamLogoFraming}
+                        size="sm"
+                      />
                     </span>
                     <span className="min-w-0">
                       <span

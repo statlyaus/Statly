@@ -64,7 +64,7 @@ describe('local development auth architecture', () => {
     expect(authContext).not.toContain('UserCredential');
     expect(authContext).not.toContain('toFirebaseDevelopmentUser');
     expect(authForm).toContain('const [error, setError] = useState<string | null>(null)');
-    expect(authForm).toContain("showNotification('error', message)");
+    expect(authForm).toContain('setSignOutFailed(true)');
   });
 
   it('documents explicit opt-in and enables it only in the isolated browser harness', () => {
