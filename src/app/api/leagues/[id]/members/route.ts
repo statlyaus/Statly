@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
-import { commonErrors } from '@/lib/apiResponse';
+import { commonErrors, PRIVATE_NO_STORE_HEADERS } from '@/lib/apiResponse';
 import { logger } from '@/lib/logger';
 import { draftRealtimeDispatcher } from '@/server/draft/services/DraftRealtimeDispatcher';
 import { announceMemberChange } from '@/server/leagues/memberActivity';
@@ -55,7 +55,10 @@ export async function GET(
       }));
 
       tracer.complete(200, { memberCount: developmentMembers.length });
-      return NextResponse.json({ success: true, data: developmentMembers });
+      return NextResponse.json(
+        { success: true, data: developmentMembers },
+        { headers: PRIVATE_NO_STORE_HEADERS }
+      );
     }
 
     const userId = await getAuthenticatedUserId(req);
@@ -81,7 +84,10 @@ export async function GET(
     const members = (await listActiveLeagueMembers(leagueId)).map(toApiLeagueMember);
 
     tracer.complete(200, { memberCount: members.length });
-    return NextResponse.json({ success: true, data: members });
+    return NextResponse.json(
+      { success: true, data: members },
+      { headers: PRIVATE_NO_STORE_HEADERS }
+    );
   } catch (error) {
     tracer.error(error instanceof Error ? error : new Error(String(error)), 500);
     return commonErrors.internalServerError('Failed to fetch league members');

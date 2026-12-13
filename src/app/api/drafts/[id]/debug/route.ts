@@ -1,5 +1,5 @@
-import type { NextRequest } from 'next/server';
-import { successResponse, errorResponse } from '@/lib/apiResponse';
+import type { NextRequest, NextResponse } from 'next/server';
+import { PRIVATE_NO_STORE_HEADERS, successResponse, errorResponse } from '@/lib/apiResponse';
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import {
@@ -10,7 +10,10 @@ import {
 /**
  * Debug endpoint to check draft data structure
  */
-export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+): Promise<NextResponse> {
   if (!isDevelopmentToolsEnabled()) {
     return developmentToolsNotFoundResponse();
   }
@@ -82,7 +85,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
     logger.info('Draft debug info', debugInfo);
 
-    return successResponse(debugInfo);
+    return successResponse(debugInfo, 200, undefined, PRIVATE_NO_STORE_HEADERS);
   } catch (error) {
     logger.error('Failed to get debug info', {
       draftId: (await params).id,

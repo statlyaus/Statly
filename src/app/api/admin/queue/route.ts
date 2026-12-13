@@ -1,6 +1,6 @@
-import type { NextRequest } from 'next/server';
+import type { NextRequest, NextResponse } from 'next/server';
 import { adminForbiddenResponse, isAdminRequest } from '@/lib/adminAuth';
-import { successResponse, errorResponse } from '@/lib/apiResponse';
+import { PRIVATE_NO_STORE_HEADERS, successResponse, errorResponse } from '@/lib/apiResponse';
 import { logger } from '@/lib/logger';
 import { draftQueue } from '@/server/queue/draftQueue';
 
@@ -32,7 +32,7 @@ interface QueueHealth {
   recommendations: string[];
 }
 
-export async function GET(request: NextRequest) {
+export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!isAdminRequest(request)) return adminForbiddenResponse(request);
 
   try {
@@ -155,11 +155,16 @@ async function getQueueStats() {
   try {
     const { stats, totalJobs } = await readQueueStats();
 
-    return successResponse({
-      stats,
-      totalJobs,
-      timestamp: new Date().toISOString(),
-    });
+    return successResponse(
+      {
+        stats,
+        totalJobs,
+        timestamp: new Date().toISOString(),
+      },
+      200,
+      undefined,
+      PRIVATE_NO_STORE_HEADERS
+    );
   } catch (error) {
     logger.error('Failed to get queue stats', {
       error: error instanceof Error ? error.message : String(error),
@@ -230,14 +235,19 @@ async function getJobsList(searchParams: URLSearchParams) {
       };
     });
 
-    return successResponse({
-      jobs: jobsInfo,
-      status,
-      count: jobsInfo.length,
-      limit,
-      offset,
-      timestamp: new Date().toISOString(),
-    });
+    return successResponse(
+      {
+        jobs: jobsInfo,
+        status,
+        count: jobsInfo.length,
+        limit,
+        offset,
+        timestamp: new Date().toISOString(),
+      },
+      200,
+      undefined,
+      PRIVATE_NO_STORE_HEADERS
+    );
   } catch (error) {
     logger.error('Failed to get jobs list', {
       error: error instanceof Error ? error.message : String(error),
@@ -250,11 +260,16 @@ async function getQueueHealth() {
   try {
     const { health, counts } = await readQueueHealth();
 
-    return successResponse({
-      health,
-      counts,
-      timestamp: new Date().toISOString(),
-    });
+    return successResponse(
+      {
+        health,
+        counts,
+        timestamp: new Date().toISOString(),
+      },
+      200,
+      undefined,
+      PRIVATE_NO_STORE_HEADERS
+    );
   } catch (error) {
     logger.error('Failed to get queue health', {
       error: error instanceof Error ? error.message : String(error),
@@ -314,19 +329,24 @@ async function getQueueMetrics() {
         ? processingTimes.reduce((sum, time) => sum + time, 0) / processingTimes.length
         : 0;
 
-    return successResponse({
-      hourlyMetrics: Array.from(hourlyMetrics.entries()).map(([hour, metrics]) => ({
-        hour,
-        ...metrics,
-      })),
-      processingMetrics: {
-        averageProcessingTime: avgProcessingTime,
-        minProcessingTime: processingTimes.length > 0 ? Math.min(...processingTimes) : 0,
-        maxProcessingTime: processingTimes.length > 0 ? Math.max(...processingTimes) : 0,
-        sampleSize: processingTimes.length,
+    return successResponse(
+      {
+        hourlyMetrics: Array.from(hourlyMetrics.entries()).map(([hour, metrics]) => ({
+          hour,
+          ...metrics,
+        })),
+        processingMetrics: {
+          averageProcessingTime: avgProcessingTime,
+          minProcessingTime: processingTimes.length > 0 ? Math.min(...processingTimes) : 0,
+          maxProcessingTime: processingTimes.length > 0 ? Math.max(...processingTimes) : 0,
+          sampleSize: processingTimes.length,
+        },
+        timestamp: new Date().toISOString(),
       },
-      timestamp: new Date().toISOString(),
-    });
+      200,
+      undefined,
+      PRIVATE_NO_STORE_HEADERS
+    );
   } catch (error) {
     logger.error('Failed to get queue metrics', {
       error: error instanceof Error ? error.message : String(error),
@@ -340,18 +360,23 @@ async function getQueueOverview() {
     const { stats, totalJobs } = await readQueueStats();
     const { health } = await readQueueHealth(stats);
 
-    return successResponse({
-      overview: {
-        queueName: 'draftQueue',
-        isHealthy: health.isHealthy,
-        totalJobs,
-        activeJobs: stats.active,
-        waitingJobs: stats.waiting,
-        failedJobs: stats.failed,
-        issues: health.issues,
+    return successResponse(
+      {
+        overview: {
+          queueName: 'draftQueue',
+          isHealthy: health.isHealthy,
+          totalJobs,
+          activeJobs: stats.active,
+          waitingJobs: stats.waiting,
+          failedJobs: stats.failed,
+          issues: health.issues,
+        },
+        lastUpdated: new Date().toISOString(),
       },
-      lastUpdated: new Date().toISOString(),
-    });
+      200,
+      undefined,
+      PRIVATE_NO_STORE_HEADERS
+    );
   } catch (error) {
     logger.error('Failed to get queue overview', {
       error: error instanceof Error ? error.message : String(error),
@@ -361,7 +386,7 @@ async function getQueueOverview() {
 }
 
 // POST endpoint for queue management actions
-export async function POST(request: NextRequest) {
+export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!isAdminRequest(request)) return adminForbiddenResponse(request);
 
   try {

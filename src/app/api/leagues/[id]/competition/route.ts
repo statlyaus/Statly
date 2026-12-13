@@ -1,6 +1,8 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
+import { PRIVATE_NO_STORE_HEADERS } from '@/lib/apiResponse';
+
 import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 import { getLeagueMembership } from '@/lib/leagueMembership';
 import { prisma } from '@/lib/prisma';
@@ -84,7 +86,10 @@ async function authorizeCompetitionRequest(request: NextRequest, leagueId: strin
   return { userId, league, member, canManage };
 }
 
-export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+): Promise<NextResponse> {
   const { id } = await params;
   const authorization = await authorizeCompetitionRequest(request, id);
   if ('error' in authorization) return authorization.error;
@@ -154,52 +159,58 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       draftSlot,
     }));
 
-  return NextResponse.json({
-    success: true,
-    data: {
-      canManage: authorization.canManage,
-      teamCount: activeTeams.length,
-      rosterSize: authorization.league.settings.rosterSize,
-      categories,
-      lineupSlots: authorization.league.settings.lineupSlotsJson,
-      status: authorization.league.settings.competitionStatus,
-      fixtureVersion: authorization.league.settings.competitionRulesVersion,
-      publishedAt: authorization.league.settings.competitionPublishedAt?.toISOString() ?? null,
-      rules,
-      commissioners: activeCommissioners,
-      teams: activeTeams,
-      rounds: rounds.map((round) => ({
-        id: round.id,
-        round: round.round,
-        aflRound: round.aflRound,
-        phase: round.phase,
-        status: round.status,
-        startsAt: round.startsAt?.toISOString() ?? null,
-        endsAt: round.endsAt?.toISOString() ?? null,
-        fallbackLockAt: round.fallbackLockAt?.toISOString() ?? null,
-        matchups: round.matchups.map((matchup) => ({
-          id: matchup.id,
-          bracketKey: matchup.bracketKey,
-          homeMemberId: matchup.homeMemberId,
-          awayMemberId: matchup.awayMemberId,
-          byeMemberId: matchup.byeMemberId,
-          homeTeam: matchup.homeMember?.teamName ?? null,
-          awayTeam: matchup.awayMember?.teamName ?? null,
-          byeTeam: matchup.byeMember?.teamName ?? null,
+  return NextResponse.json(
+    {
+      success: true,
+      data: {
+        canManage: authorization.canManage,
+        teamCount: activeTeams.length,
+        rosterSize: authorization.league.settings.rosterSize,
+        categories,
+        lineupSlots: authorization.league.settings.lineupSlotsJson,
+        status: authorization.league.settings.competitionStatus,
+        fixtureVersion: authorization.league.settings.competitionRulesVersion,
+        publishedAt: authorization.league.settings.competitionPublishedAt?.toISOString() ?? null,
+        rules,
+        commissioners: activeCommissioners,
+        teams: activeTeams,
+        rounds: rounds.map((round) => ({
+          id: round.id,
+          round: round.round,
+          aflRound: round.aflRound,
+          phase: round.phase,
+          status: round.status,
+          startsAt: round.startsAt?.toISOString() ?? null,
+          endsAt: round.endsAt?.toISOString() ?? null,
+          fallbackLockAt: round.fallbackLockAt?.toISOString() ?? null,
+          matchups: round.matchups.map((matchup) => ({
+            id: matchup.id,
+            bracketKey: matchup.bracketKey,
+            homeMemberId: matchup.homeMemberId,
+            awayMemberId: matchup.awayMemberId,
+            byeMemberId: matchup.byeMemberId,
+            homeTeam: matchup.homeMember?.teamName ?? null,
+            awayTeam: matchup.awayMember?.teamName ?? null,
+            byeTeam: matchup.byeMember?.teamName ?? null,
+          })),
         })),
-      })),
-      audit: audits.map((audit) => ({
-        id: audit.id,
-        eventType: audit.eventType,
-        actorTeamName: audit.actorMember?.teamName ?? null,
-        payload: audit.payloadJson,
-        createdAt: audit.createdAt.toISOString(),
-      })),
+        audit: audits.map((audit) => ({
+          id: audit.id,
+          eventType: audit.eventType,
+          actorTeamName: audit.actorMember?.teamName ?? null,
+          payload: audit.payloadJson,
+          createdAt: audit.createdAt.toISOString(),
+        })),
+      },
     },
-  });
+    { headers: PRIVATE_NO_STORE_HEADERS }
+  );
 }
 
-export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function PUT(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+): Promise<NextResponse> {
   const { id } = await params;
   const authorization = await authorizeCompetitionRequest(request, id);
   if ('error' in authorization) return authorization.error;
@@ -224,7 +235,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   return NextResponse.json({ success: true, data: { rules } });
 }
 
-export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+): Promise<NextResponse> {
   const { id } = await params;
   const authorization = await authorizeCompetitionRequest(request, id);
   if ('error' in authorization) return authorization.error;
@@ -265,7 +279,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   return NextResponse.json({ success: true, data: result });
 }
 
-export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+): Promise<NextResponse> {
   const { id } = await params;
   const authorization = await authorizeCompetitionRequest(request, id);
   if ('error' in authorization) return authorization.error;
