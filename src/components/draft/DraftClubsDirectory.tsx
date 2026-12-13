@@ -11,7 +11,7 @@ import {
   draftHubSlatePillSmClass,
 } from '@/components/draft/draftHubChrome';
 import type { DraftClubListItem } from '@/lib/draftTrades/contracts';
-import { chipStyles, tableStyles, textLinkStyles } from '@/components/ui/controlStyles';
+import { chipStyles, focusInset, tableStyles, textLinkStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 type ViewMode = 'cards' | 'table';
@@ -65,8 +65,8 @@ function clubLinkLabel(club: DraftClubListItem): string {
   return `${club.clubName}, ${club.tradeCount} trades, ${years}. View trade history.`;
 }
 
-const sortThBtnClass =
-  'inline-flex min-h-10 w-full items-center justify-end gap-1 rounded-cut px-4 py-2 text-xs font-semibold text-muted-foreground transition hover:bg-muted/80 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:min-h-0';
+// The sort buttons fill their header cells in the table's scroll frame, so the ring sits inside.
+const sortThBtnClass = `inline-flex min-h-10 w-full items-center justify-end gap-1 rounded-cut px-4 py-2 text-xs font-semibold text-muted-foreground transition hover:bg-muted/80 hover:text-foreground sm:min-h-0 ${focusInset}`;
 
 export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
   const [view, setView] = useState<ViewMode>('table');
@@ -152,14 +152,16 @@ export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
       {view === 'cards' ? (
         <div id={cardsPanelId} className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {sortedClubs.map((club) => (
+            // The whole card is one link: the name's link stretches over it, so the pills and the
+            // tiles open the club too, and the card draws the ring.
             <article
               key={club.clubSlug}
-              className="border border-border bg-card p-4 transition hover:border-border hover:bg-muted"
+              className="relative border border-border bg-card p-4 transition hover:bg-muted has-[a:focus-visible]:outline-[3px] has-[a:focus-visible]:outline-dashed has-[a:focus-visible]:outline-ring has-[a:focus-visible]:outline-offset-[-3px]"
             >
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <Link
                   href={`/draft/clubs/${club.clubSlug}`}
-                  className="group flex min-w-0 items-center gap-2 text-base font-semibold text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                  className="group flex min-w-0 items-center gap-2 text-base font-semibold text-foreground after:absolute after:inset-0 focus-visible:outline-none"
                   aria-label={clubLinkLabel(club)}
                 >
                   <DraftTeamLogo team={club.clubName} size={20} withCircle />

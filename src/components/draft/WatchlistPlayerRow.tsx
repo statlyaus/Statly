@@ -77,6 +77,9 @@ interface WatchlistRowActionsProps {
   onRemoveFromWatchlist: (playerId: string) => void | Promise<void>;
 }
 
+// Queue/Cancel and Draft/Confirm fill equal slots, so a pick's two states are the same size.
+const slotButton = 'min-h-11 w-full min-w-0 gap-1 whitespace-nowrap px-2 text-xs';
+
 function WatchlistRowActions({
   row,
   canActOnPlayer,
@@ -93,15 +96,27 @@ function WatchlistRowActions({
   const draftDisabled = !canActOnPlayer || !canDraft || isLoading;
 
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-2">
-      {onAddToQueue && (
+    // Three fixed slots, so arming a pick swaps Queue for Cancel and Draft for Confirm in place: the
+    // row keeps its size and nothing wraps or moves (Apple, Lockups: room to grow).
+    <div className="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2">
+      {isArmed ? (
+        <button
+          type="button"
+          onClick={() => onArm(null)}
+          className={cn(buttonStyles({ size: 'sm' }), slotButton)}
+          aria-label={`Cancel pick: ${row.player.name}`}
+        >
+          <X className="size-4" aria-hidden="true" />
+          Cancel
+        </button>
+      ) : onAddToQueue ? (
         <button
           type="button"
           onClick={() => {
             if (row.draftablePlayer) void onAddToQueue(row.draftablePlayer);
           }}
           disabled={!canActOnPlayer || row.isQueued || isQueueMutationPending}
-          className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 gap-1 px-3 text-xs')}
+          className={cn(buttonStyles({ size: 'sm' }), slotButton)}
           aria-label={
             row.isQueued
               ? `${row.player.name} is already in your draft queue`
@@ -111,7 +126,7 @@ function WatchlistRowActions({
           <ListPlus className="size-4" aria-hidden="true" />
           {row.isQueued ? 'Queued' : 'Queue'}
         </button>
-      )}
+      ) : null}
 
       {/* Same two-step pick as the player grid's Select: the first press arms, the second confirms. */}
       <button
@@ -126,10 +141,7 @@ function WatchlistRowActions({
           }
         }}
         disabled={draftDisabled}
-        className={cn(
-          buttonStyles({ variant: 'primary', size: 'sm' }),
-          'min-h-11 gap-1 px-3 text-xs'
-        )}
+        className={cn(buttonStyles({ variant: 'primary', size: 'sm' }), slotButton, 'col-start-2')}
         aria-label={
           isArmed
             ? `Confirm pick: ${row.player.name}`
@@ -139,20 +151,8 @@ function WatchlistRowActions({
         }
       >
         <Zap className="size-4" aria-hidden="true" />
-        {isArmed ? 'Confirm pick' : 'Draft'}
+        {isArmed ? 'Confirm' : 'Draft'}
       </button>
-
-      {isArmed ? (
-        <button
-          type="button"
-          onClick={() => onArm(null)}
-          className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 gap-1 px-3 text-xs')}
-          aria-label={`Cancel pick: ${row.player.name}`}
-        >
-          <X className="size-4" aria-hidden="true" />
-          Cancel
-        </button>
-      ) : null}
 
       <button
         type="button"
@@ -160,7 +160,7 @@ function WatchlistRowActions({
           void onRemoveFromWatchlist(String(row.item.playerId));
         }}
         disabled={isWatchlistPending}
-        className={cn(buttonStyles(), 'ml-auto size-11 px-0')}
+        className={cn(buttonStyles(), 'col-start-3 size-11 px-0')}
         aria-label={`Remove ${row.player.name} from watchlist`}
       >
         <Trash2 className="size-5" aria-hidden="true" />

@@ -171,7 +171,7 @@ export function TradeComposer({
                 onChange={(event) =>
                   dispatch({ type: 'selectPartner', partnerId: event.target.value })
                 }
-                className="h-11 w-full cursor-pointer sm:h-10 sm:w-auto appearance-none truncate rounded-cut border border-input bg-card pl-10 pr-9 text-base font-semibold text-foreground transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-80"
+                className="h-11 w-full cursor-pointer sm:w-auto appearance-none truncate rounded-cut border border-input bg-card pl-10 pr-9 text-base font-semibold text-foreground transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-80"
               >
                 {partners.map((team) => (
                   <option key={team.memberId} value={team.memberId}>

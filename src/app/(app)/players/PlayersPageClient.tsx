@@ -9,6 +9,7 @@ import {
   buttonStyles,
   fieldLabelStyles,
   fieldStyles,
+  focusInset,
   tableStyles,
 } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
@@ -120,7 +121,9 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
     <button
       type="button"
       onClick={() => sortBy(key)}
-      className="inline-flex min-h-11 items-center gap-1 font-semibold hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      // The header row is the top of the table's scroll frame, so the ring sits inside the button;
+      // -mx-2 px-2 gives it room beside the label without moving the label.
+      className={`-mx-2 inline-flex min-h-11 items-center gap-1 px-2 font-semibold hover:text-foreground ${focusInset}`}
     >
       {/* The full name labels the column; aria-sort on the header carries the order. */}
       <span aria-hidden="true">{content}</span>
@@ -290,8 +293,7 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
                         className={cn(
                           tableStyles.td,
                           tableStyles.number,
-                          'px-2 py-2 text-foreground',
-                          column.key === sortKey && 'font-semibold'
+                          'px-2 py-2 text-foreground'
                         )}
                       >
                         {formatPlayerAverage(getPlayerPerGame(player, column.key))}

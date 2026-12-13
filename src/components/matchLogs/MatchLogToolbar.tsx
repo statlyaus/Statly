@@ -73,7 +73,7 @@ export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
             />
           </button>
           {onRefresh && (
-            <button type="button" onClick={onRefresh} className={buttonStyles({ size: 'sm' })}>
+            <button type="button" onClick={onRefresh} className={buttonStyles()}>
               <RefreshCw aria-hidden="true" className="size-4" />
               Refresh
             </button>
@@ -100,7 +100,7 @@ export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
               placeholder="Search season, round, opponent, or ground"
               value={filters.searchTerm}
               onChange={(event) => handleFilterChange('searchTerm', event.target.value)}
-              className="h-10 w-full rounded-md border border-border bg-background pl-9 pr-3 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/20"
+              className="h-11 w-full rounded-md border border-border bg-background pl-9 pr-3 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/20"
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">

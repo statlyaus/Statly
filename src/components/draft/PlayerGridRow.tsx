@@ -4,7 +4,7 @@ import React from 'react';
 import { CheckCircle2, ListPlus, Star, X } from 'lucide-react';
 
 import { ClubSquare } from '@/components/ui/ClubSquare';
-import { buttonStyles, focusOutlineInset, tableStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
 import { getStatlyZPresentation } from '@/lib/statlyZPresentation';
 import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
@@ -217,6 +217,7 @@ function PlayerRowActions({
               pickControls.onCancel();
             }}
             className={ROW_ACTION_OUTLINE_CLASS}
+            data-row-slot="watch"
             aria-label={`Cancel pick: ${player.name}`}
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -231,6 +232,7 @@ function PlayerRowActions({
             }}
             disabled={watchlistDisabled}
             className={ROW_ACTION_OUTLINE_CLASS}
+            data-row-slot="watch"
             aria-pressed={isWatched}
             aria-label={`Watch ${player.name}`}
           >
@@ -250,6 +252,7 @@ function PlayerRowActions({
           }}
           disabled={queueDisabled}
           className={ROW_ACTION_OUTLINE_CLASS}
+          data-row-slot="queue"
           aria-pressed={isQueued}
           aria-label={`Queue ${player.name}`}
         >
@@ -268,6 +271,7 @@ function PlayerRowActions({
           }}
           disabled={selectDisabled}
           className={getSelectActionClass(isArmed)}
+          data-row-slot="select"
           aria-label={isArmed ? `Confirm pick: ${player.name}` : `Select ${player.name}`}
         >
           <CheckCircle2 className="hidden h-4 w-4 sm:block" aria-hidden="true" />
@@ -288,7 +292,6 @@ interface PlayerTableRowProps {
   player: DraftPlayer;
   index: number;
   isFocused: boolean;
-  isTabStop?: boolean;
   isSelected: boolean;
   isQueued: boolean;
   isWatched: boolean;
@@ -311,7 +314,6 @@ export function PlayerTableRow({
   player,
   index,
   isFocused,
-  isTabStop,
   isSelected,
   isQueued,
   isWatched,
@@ -331,17 +333,19 @@ export function PlayerTableRow({
 }: PlayerTableRowProps): React.JSX.Element {
   const rowClassName = cn(
     tableStyles.linkRow,
-    `group cursor-pointer bg-card [content-visibility:auto] hover:bg-muted ${focusOutlineInset}`,
-    isFocused && 'bg-muted outline-[3px] outline-dashed outline-ring -outline-offset-[3px]',
+    'group cursor-pointer bg-card [content-visibility:auto] hover:bg-muted',
+    isFocused && 'bg-muted',
     isSelected && 'bg-primary/15'
   );
 
+  // The row is not a control of its own (Apple, Lockups: one unit): its Watch, Queue and Select
+  // buttons are the keyboard and screen reader targets. A click anywhere else on the row is a mouse
+  // shortcut for Select, and the arrow keys move between rows from whichever button has focus.
   return (
     <tr
       key={player.id}
       ref={(element) => registerRow(index, element)}
       className={rowClassName}
-      tabIndex={(isTabStop ?? (isFocused || index === 0)) ? 0 : -1}
       onKeyDown={(event) => onKeyDown(event, index)}
       onFocus={() => onFocusChange(index)}
       onBlur={(event) => {
@@ -350,7 +354,6 @@ export function PlayerTableRow({
         }
       }}
       onClick={() => pickControls.onArm(player)}
-      aria-label={`${player.name}, ${player.position}, ${player.club}. Press Enter to choose, then confirm the pick.`}
       aria-rowindex={index + (visibleCategories.length > 0 ? 3 : 2)}
       data-selected={isSelected ? 'true' : undefined}
       data-player-row="true"
