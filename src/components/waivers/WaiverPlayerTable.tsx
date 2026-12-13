@@ -26,6 +26,7 @@ export function WaiverPlayerTable({
   players,
   visibleCategories,
   selectedPlayerId,
+  isFaab = true,
   bidAmount,
   dropPlayerId,
   minimumBid,
@@ -41,6 +42,7 @@ export function WaiverPlayerTable({
   players: PlayerOption[];
   visibleCategories: FantasyCategoryKey[];
   selectedPlayerId: string | null;
+  isFaab?: boolean;
   bidAmount: number;
   dropPlayerId: string;
   minimumBid: number;
@@ -234,6 +236,7 @@ export function WaiverPlayerTable({
                     {isSelected ? (
                       <WaiverClaimForm
                         player={player}
+                        isFaab={isFaab}
                         bidAmount={bidAmount}
                         dropPlayerId={dropPlayerId}
                         minimumBid={minimumBid}

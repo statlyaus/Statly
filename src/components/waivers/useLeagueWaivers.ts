@@ -97,6 +97,7 @@ interface WaiverBootstrapResponse {
   roster?: SerializedLeagueRoster | null;
   activity?: SerializedLeagueActivityItem[];
   remainingFAAB?: number;
+  waiverPriority?: number;
   initialSettings?: LeagueWaiversProps['initialSettings'];
   availablePlayers?: NonNullable<LeagueWaiversProps['availablePlayers']>;
   playersIndex?: NonNullable<LeagueWaiversProps['playersIndex']>;
@@ -219,6 +220,7 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
   const [activity, setActivity] = useState<LeagueActivityItem[]>([]);
   const [settings, setSettings] = useState(_initialSettings);
   const [remainingFAAB, setRemainingFAAB] = useState<number | undefined>(undefined);
+  const [waiverPriority, setWaiverPriority] = useState<number | undefined>(undefined);
   const [waiverLoadErrors, setWaiverLoadErrors] = useState<
     Partial<Record<WaiverLoadSource, string>>
   >({});
@@ -286,6 +288,7 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
       setActivityNextCursor(data.activityNextCursor ?? null);
       setActivityHasMore(Boolean(data.activityHasMore));
       setRemainingFAAB(typeof data.remainingFAAB === 'number' ? data.remainingFAAB : undefined);
+      setWaiverPriority(typeof data.waiverPriority === 'number' ? data.waiverPriority : undefined);
       if (data.initialSettings) {
         setSettings(data.initialSettings);
       }
@@ -311,9 +314,10 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
       }
       setSnapshotLoaded(true);
       setWaiverLoadErrors((prev) => {
-        if (!prev.snapshot) return prev;
+        if (!prev.snapshot && !(includePlayers && prev.players)) return prev;
         const next = { ...prev };
         delete next.snapshot;
+        if (includePlayers) delete next.players;
         return next;
       });
     },
@@ -462,6 +466,12 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
     }, 0);
   }, [claims]);
 
+  const pendingClaimsCount = useMemo(() => {
+    return claims.reduce((count, c) => (c.status === 'PENDING' ? count + 1 : count), 0);
+  }, [claims]);
+
+  const waiverSystem = settings?.waiverSettings?.system;
+
   const totalBudget = useMemo(() => {
     const ws = settings?.waiverSettings;
     return typeof ws?.faabBudget === 'number' ? ws.faabBudget : undefined;
@@ -602,7 +612,10 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
       });
     } catch (err) {
       console.error('Load more players error', err);
-      setHasMorePlayers(false);
+      setWaiverLoadErrors((prev) => ({
+        ...prev,
+        players: 'Could not load more free agents. Try again.',
+      }));
     } finally {
       setLoadingMorePlayers(false);
     }
@@ -621,7 +634,10 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
     namedActivity,
     remainingFAAB,
     pendingBids,
+    pendingClaimsCount,
     totalBudget,
+    waiverSystem,
+    waiverPriority,
     minimumBid,
     balanceStatus,
     userTeamName: roster?.teamName,

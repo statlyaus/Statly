@@ -259,6 +259,7 @@ export function MyClaimsPanel({
                     <div className="mt-1 text-xs text-muted-foreground">
                       {claim.playerPosition || 'Position pending'} -{' '}
                       {claim.playerTeam || 'Club pending'}
+                      {typeof claim.bidAmount === 'number' ? ` - $${claim.bidAmount} bid` : ''}
                       {claim.dropPlayerName ? ` - drop ${claim.dropPlayerName}` : ''}
                     </div>
                     <div className="mt-1 text-xs text-muted-foreground">
@@ -322,7 +323,7 @@ export function ActivityPanel({
         <p className="mt-4 text-sm text-muted-foreground">No recent activity.</p>
       ) : (
         <ul className="mt-4 divide-y divide-border">
-          {activityItems.slice(0, 8).map((item) => {
+          {activityItems.map((item) => {
             const playerText = item.playerName || item.playerId || 'a player';
             const teamText = item.teamName || item.userId || 'Team';
 

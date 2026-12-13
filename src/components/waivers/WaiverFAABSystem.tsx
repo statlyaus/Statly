@@ -33,7 +33,10 @@ export default function WaiverFAABSystem({
   const {
     currentBalance,
     pendingBids = 0,
+    pendingClaimsCount,
     totalBudget,
+    waiverSystem,
+    waiverPriority,
     balanceStatus = 'loaded',
     userTeamName,
     minimumBid = 1,
@@ -68,6 +71,7 @@ export default function WaiverFAABSystem({
     submitting,
     submitError,
     confirmation,
+    isFaab,
     balanceLabel,
     bidBlockedReason,
     handleSelectPlayer,
@@ -83,10 +87,15 @@ export default function WaiverFAABSystem({
     onCancelClaim,
     currentBalance,
     totalBudget,
+    waiverSystem,
+    waiverPriority,
     balanceStatus,
     initialPlayerId,
     onSearchPlayers,
   });
+
+  const activePendingClaimsCount =
+    pendingClaimsCount ?? userClaims.filter((claim) => claim.status === 'pending').length;
 
   const hasActiveFilters = searchTerm.trim().length > 0 || positionFilter !== 'ALL';
   const handleClearFilters = () => {
@@ -96,13 +105,17 @@ export default function WaiverFAABSystem({
 
   return (
     <div className="space-y-5">
-      <WaiverOverview isFaab={typeof totalBudget === 'number' && totalBudget > 0} />
+      <WaiverOverview isFaab={isFaab} />
 
       <section className="border border-border bg-card text-card-foreground">
         <WaiverWireHeader
           userTeamName={userTeamName}
+          isFaab={isFaab}
+          balanceStatus={balanceStatus}
           balanceLabel={balanceLabel}
           pendingBids={pendingBids}
+          pendingClaimsCount={activePendingClaimsCount}
+          waiverPriority={waiverPriority}
           poolSize={availablePlayers.length}
         />
 
@@ -139,6 +152,7 @@ export default function WaiverFAABSystem({
             players={filteredPlayers}
             visibleCategories={visibleCategories}
             selectedPlayerId={selectedPlayer?.id ?? null}
+            isFaab={isFaab}
             bidAmount={bidAmount}
             dropPlayerId={dropPlayerId}
             minimumBid={minimumBid}

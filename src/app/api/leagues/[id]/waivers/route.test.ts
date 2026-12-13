@@ -41,6 +41,7 @@ vi.mock('@/server/waivers/WaiverProcessingService', () => ({
     loadMemberClaims = vi.fn(async () => []);
     loadWaiverSettings = vi.fn(async () => ({ system: 'PRIORITY' }));
     loadRemainingFaab = vi.fn(async () => undefined);
+    loadMemberWaiverPriority = vi.fn(async () => 3);
   },
 }));
 vi.mock('@/server/waivers/waiverActivity', async (importOriginal) => ({
@@ -89,6 +90,7 @@ describe('GET /api/leagues/[id]/waivers available players', () => {
     const body = await response.json();
 
     expect(response.status).toBe(200);
+    expect(body.waiverPriority).toBe(3);
     const listedIds = body.availablePlayers.map((player: { id: string }) => player.id);
     expect(listedIds).toEqual(['dropped-player', 'free-player']);
     expect(mocks.leagueRosterPlayerFindMany).toHaveBeenCalledWith(

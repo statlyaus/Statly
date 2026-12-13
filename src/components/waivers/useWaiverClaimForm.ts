@@ -19,7 +19,10 @@ type UseWaiverClaimFormOptions = Required<Pick<WaiverFAABSystemProps, 'userClaim
     Pick<WaiverPlayerPool, 'availablePlayers' | 'rosterDropOptions' | 'selectedCategories'>
   > &
   Required<Pick<WaiverBudgetState, 'minimumBid'>> &
-  Pick<WaiverBudgetState, 'currentBalance' | 'totalBudget' | 'balanceStatus'> &
+  Pick<
+    WaiverBudgetState,
+    'currentBalance' | 'totalBudget' | 'waiverSystem' | 'waiverPriority' | 'balanceStatus'
+  > &
   Pick<WaiverPlayerPool, 'initialPlayerId' | 'onSearchPlayers'> &
   Pick<WaiverClaimActions, 'onSubmitClaim' | 'onCancelClaim'>;
 
@@ -37,6 +40,8 @@ export function useWaiverClaimForm({
   onCancelClaim,
   currentBalance,
   totalBudget,
+  waiverSystem,
+  waiverPriority,
   balanceStatus = 'loaded',
   initialPlayerId,
   onSearchPlayers,
@@ -92,13 +97,15 @@ export function useWaiverClaimForm({
     () => availablePlayers.find((player) => player.id === selectedPlayerId) ?? null,
     [availablePlayers, selectedPlayerId]
   );
+  const isFaab =
+    waiverSystem === 'FAAB' ||
+    (waiverSystem === undefined &&
+      ((typeof totalBudget === 'number' && totalBudget > 0) || typeof currentBalance === 'number'));
   // Never stand the league budget in for a balance that did not load.
-  // A league with no budget does not use FAAB; one whose settings never loaded is unknown.
+  // A league with no budget uses rolling priority; one whose settings never loaded is unknown.
   const hasBalance = typeof currentBalance === 'number';
   const balanceUnavailable =
-    !hasBalance &&
-    balanceStatus !== 'loading' &&
-    (typeof totalBudget === 'number' || balanceStatus === 'failed');
+    !hasBalance && balanceStatus !== 'loading' && (isFaab || balanceStatus === 'failed');
   const balanceLabel =
     balanceStatus === 'loading' && !hasBalance
       ? 'Loading…'
@@ -107,13 +114,16 @@ export function useWaiverClaimForm({
         : balanceUnavailable
           ? 'Unavailable'
           : 'Not used';
-  const bidBlockedReason = hasBalance
-    ? null
-    : balanceStatus === 'loading'
-      ? 'Loading your FAAB balance…'
-      : balanceUnavailable
-        ? 'Your FAAB balance is unavailable. Reload before bidding.'
-        : null;
+  const bidBlockedReason =
+    balanceStatus === 'loading' && !hasBalance
+      ? isFaab
+        ? 'Loading your FAAB balance…'
+        : 'Loading waiver settings…'
+      : balanceStatus === 'failed'
+        ? 'Waiver data is unavailable. Reload before claiming.'
+        : isFaab && !hasBalance
+          ? 'Your FAAB balance is unavailable. Reload before bidding.'
+          : null;
 
   const handleSelectPlayer = (playerId: string | null) => {
     setSelectedPlayerId(playerId);
@@ -135,19 +145,23 @@ export function useWaiverClaimForm({
 
   const handleSubmitClaim = async (player: PlayerOption) => {
     const dropPlayerName = rosterDropOptions.find((option) => option.id === dropPlayerId)?.name;
-    const balanceAfterBid = typeof currentBalance === 'number' ? currentBalance - bidAmount : null;
+    const balanceAfterBid =
+      isFaab && typeof currentBalance === 'number' ? currentBalance - bidAmount : null;
     const confirmed = await confirm({
-      title: `Bid $${bidAmount} on ${player.name}?`,
+      title: isFaab ? `Bid $${bidAmount} on ${player.name}?` : `Claim ${player.name}?`,
       description: [
         dropPlayerName
           ? `${dropPlayerName} will be dropped if the claim succeeds.`
           : 'No player will be dropped.',
         balanceAfterBid === null ? null : `FAAB left after this bid: $${balanceAfterBid}.`,
+        !isFaab && typeof waiverPriority === 'number'
+          ? `Uses your #${waiverPriority} waiver priority.`
+          : null,
         'Claims are processed automatically at 6 am Melbourne time.',
       ]
         .filter(Boolean)
         .join(' '),
-      confirmLabel: 'Place bid',
+      confirmLabel: isFaab ? 'Place bid' : 'Submit claim',
     });
     if (!confirmed || !onSubmitClaim) return;
 
@@ -164,7 +178,7 @@ export function useWaiverClaimForm({
         action: 'add',
         dropPlayerId: dropPlayerId || undefined,
         dropPlayerName,
-        bidAmount,
+        ...(isFaab ? { bidAmount } : {}),
         priority: userClaims.length + 1,
         status: 'pending',
         submittedAt: new Date(),
@@ -233,6 +247,7 @@ export function useWaiverClaimForm({
     submitting,
     submitError,
     confirmation,
+    isFaab,
     balanceLabel,
     bidBlockedReason,
     handleSelectPlayer,
