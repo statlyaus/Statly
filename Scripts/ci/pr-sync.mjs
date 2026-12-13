@@ -485,6 +485,7 @@ function main() {
     'git',
     [
       'for-each-ref',
+      // cspell:ignore objectname committerdate
       '--format=%(refname:short)|%(objectname)|%(committerdate:unix)',
       'refs/heads/',
     ],
