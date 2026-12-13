@@ -91,9 +91,9 @@ describe('lists and tables', () => {
     );
   });
 
-  it('cuts a league member ID in the middle so both ends stay readable', () => {
+  it('shows a league member manager name instead of raw user IDs', () => {
     const source = read('src/components/league/LeagueTeamsPanel.tsx');
-    expect(source).toContain('title={member.userId}');
-    expect(source).toContain('middleEllipsis(member.userId)');
+    expect(source).toContain('member.managerName');
+    expect(source).not.toContain('title={member.userId}');
   });
 });
