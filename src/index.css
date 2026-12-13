@@ -183,6 +183,16 @@
   --draft-room-bar: 3.75rem; /* The draft room's own bar: a 44px button plus 6px above and below */
 }
 
+@media (prefers-contrast: more) {
+  :root,
+  .ground-white,
+  .ground-stone,
+  .ground-tint {
+    --border: var(--brand-ink);
+    --muted-foreground: var(--brand-ink);
+  }
+}
+
 /* Grounds (docs/product/style-guide.md, "Grounds"). A ground sets the roles components read, so a
    button, link or focus ring inside it is right by construction. In the components layer so a
    utility on the same element still wins. Only these roles follow a ground: :root aliases such as

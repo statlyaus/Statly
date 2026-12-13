@@ -52,12 +52,12 @@ export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
             onClick={() => setShowFilters(!showFilters)}
             className={chipStyles({ picked: showFilters })}
           >
-            <Filter className="size-4" />
+            <Filter aria-hidden="true" className="size-4" />
             Filters
           </button>
           {onRefresh && (
             <button type="button" onClick={onRefresh} className={buttonStyles({ size: 'sm' })}>
-              <RefreshCw className="size-4" />
+              <RefreshCw aria-hidden="true" className="size-4" />
               Refresh
             </button>
           )}

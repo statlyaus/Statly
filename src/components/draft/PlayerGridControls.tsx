@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { Search } from 'lucide-react';
 
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
@@ -180,8 +181,8 @@ export function PlayerGridEmptyState({
         className
       )}
     >
-      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center bg-field text-2xl">
-        🔍
+      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center border border-border bg-field text-muted-foreground">
+        <Search aria-hidden="true" className="size-6" />
       </div>
       <h3 className="text-lg font-semibold text-foreground">
         {hasActiveFilters ? 'No players match your filters' : 'No players found'}

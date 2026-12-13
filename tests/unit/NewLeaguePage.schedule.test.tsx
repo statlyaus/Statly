@@ -160,9 +160,7 @@ describe('NewLeaguePage draft schedule', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create league' }));
 
-    expect(
-      await screen.findByText('Failed to create league. Please try again.')
-    ).toBeInTheDocument();
+    expect(await screen.findByText('League not created. Try again.')).toBeInTheDocument();
   });
 
   it('offers no Bloodsucker format while it is held back (flag off)', () => {

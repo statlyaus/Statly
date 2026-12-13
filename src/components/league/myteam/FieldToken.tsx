@@ -95,7 +95,7 @@ export function Token({
           <GuernseyIcon
             guernsey={guernseyFor(view.player.club)}
             className={`h-9 w-8 drop-shadow transition-transform ${
-              view.selected ? 'scale-110' : 'group-hover:scale-105'
+              view.selected ? 'motion-safe:scale-110' : 'motion-safe:group-hover:scale-105'
             }`}
           />
         ) : (
@@ -116,9 +116,11 @@ export function Token({
         {view.flagged ? (
           <span
             aria-hidden="true"
-            className={`absolute -right-1.5 top-0 size-2.5 rounded-full ring-2 ${
-              onGrass ? 'ring-background' : 'ring-card'
-            } ${view.flagged === 'bad' ? 'bg-destructive' : 'bg-warning-text'}`}
+            data-glyph={view.flagged === 'bad' ? 'OUT' : 'TEST'}
+            className={`absolute -right-2 -top-1 before:content-[attr(data-glyph)] ${badgeStyles({
+              tone: view.flagged === 'bad' ? 'danger' : 'warning',
+              size: 'xs',
+            })}`}
           />
         ) : null}
       </span>

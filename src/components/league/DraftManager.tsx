@@ -23,7 +23,7 @@ export default function DraftManager(props: DraftManagerProps) {
           role="alert"
           className={`mx-6 mt-6 flex items-center space-x-2 p-4 ${alertStyles({ tone: 'error' })}`}
         >
-          <AlertTriangle className="h-5 w-5 text-destructive-text" />
+          <AlertTriangle aria-hidden="true" className="h-5 w-5 text-destructive-text" />
           <span>{error}</span>
         </div>
       )}

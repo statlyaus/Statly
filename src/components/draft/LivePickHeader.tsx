@@ -56,7 +56,6 @@ export default function LivePickHeader({
     sequence,
     nextUserPick,
     picksUntilYourTurn,
-    isFlashing,
     clockAnnouncement,
     pickTrainState,
   } = useLivePickClock({ draftData, timePerPick, isYourTurn, yourSlot, onAudioAlert });
@@ -70,7 +69,9 @@ export default function LivePickHeader({
         aria-label="Live draft status"
       >
         <div className="border border-destructive/20 bg-destructive/5 px-5 py-4 text-center">
-          <p className="text-sm font-medium text-destructive-text">Invalid draft data</p>
+          <p className="text-sm font-medium text-destructive-text">
+            Draft state unavailable. Reload to reconnect.
+          </p>
         </div>
       </section>
     );
@@ -199,7 +200,7 @@ export default function LivePickHeader({
                 </div>
               )}
               <div
-                className="mt-2 flex items-baseline gap-2 font-mono text-5xl font-semibold tracking-normal text-foreground"
+                className="mt-2 flex items-baseline gap-2 font-display text-5xl font-semibold tracking-normal tabular-nums text-foreground"
                 role="timer"
                 aria-label={timerAriaLabel}
               >
@@ -224,9 +225,9 @@ export default function LivePickHeader({
 
             {!isYourTurn && picksUntilYourTurn > 0 && (
               <div
-                className={`inline-flex rounded-cut border px-3 py-2 text-sm font-medium transition-opacity ${
+                className={`inline-flex rounded-cut border px-3 py-2 text-sm font-medium ${
                   picksUntilYourTurn === 1
-                    ? `border-warning bg-warning text-warning-foreground ${isFlashing ? 'opacity-100' : 'opacity-80'}`
+                    ? 'border-warning bg-warning text-warning-foreground'
                     : 'border-border bg-muted text-muted-foreground'
                 }`}
                 role="status"

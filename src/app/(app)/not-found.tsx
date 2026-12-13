@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { buttonStyles } from '@/components/ui/controlStyles';
 
 export const metadata: Metadata = {
-  title: 'Page not found - Statly',
+  title: 'Page not found | Statly',
 };
 
 // notFound() from an app page renders this inside the app shell, so managers keep their

@@ -1,3 +1,5 @@
+import Image from 'next/image';
+
 import './marketHero.css';
 
 /**
@@ -23,36 +25,76 @@ const TRADER_ARMS = ['a', 'b', 'c', 'd', 'e'] as const;
 export function TradeMarketHero({ headingId }: { headingId: string }) {
   return (
     <div className="mh-stage">
-      {/* eslint-disable @next/next/no-img-element -- cut-outs placed by shares of the stage */}
+      {/* eslint-disable @next/next/no-img-element -- SVG chart placed by share of the stage */}
       <div className="mh-art" aria-hidden="true">
-        <img className="mh-chart" src={`${ART}/price-chart.svg`} alt="" loading="lazy" />
-        <img className="mh-stadium" src={`${ART}/stadium.webp`} alt="" />
+        <img
+          className="mh-chart"
+          src={`${ART}/price-chart.svg`}
+          alt=""
+          width={1400}
+          height={520}
+          loading="lazy"
+        />
+        <Image
+          className="mh-stadium"
+          src={`${ART}/stadium.webp`}
+          alt=""
+          width={1200}
+          height={896}
+          sizes="(max-width: 640px) 100vw, 760px"
+          priority
+        />
         {/* Paper puppets cut by Scripts/design/slice-market-hero.mjs; at rest they make the original cut-outs. */}
         <div className="mh-mark">
-          <img className="mh-layer" src={`${LAYERS}/mark-base.webp`} alt="" loading="lazy" />
+          <Image
+            className="mh-layer"
+            src={`${LAYERS}/mark-base.webp`}
+            alt=""
+            width={848}
+            height={1264}
+            sizes="(max-width: 640px) 60vw, 460px"
+          />
           <div className="mh-layer mh-leap">
             <div className="mh-layer mh-hang">
-              <img className="mh-layer" src={`${LAYERS}/mark-leaper.webp`} alt="" loading="lazy" />
+              <Image
+                className="mh-layer"
+                src={`${LAYERS}/mark-leaper.webp`}
+                alt=""
+                width={848}
+                height={1264}
+                sizes="(max-width: 640px) 60vw, 460px"
+              />
               <div className="mh-layer mh-reach">
-                <img
+                <Image
                   className="mh-layer mh-reach-hang"
                   src={`${LAYERS}/mark-arm.webp`}
                   alt=""
-                  loading="lazy"
+                  width={848}
+                  height={1264}
+                  sizes="(max-width: 640px) 60vw, 460px"
                 />
               </div>
             </div>
           </div>
         </div>
         <div className="mh-traders">
-          <img className="mh-layer" src={`${LAYERS}/traders-base.webp`} alt="" loading="lazy" />
+          <Image
+            className="mh-layer"
+            src={`${LAYERS}/traders-base.webp`}
+            alt=""
+            width={1264}
+            height={848}
+            sizes="(max-width: 640px) 90vw, 680px"
+          />
           {TRADER_ARMS.map((arm) => (
-            <img
+            <Image
               key={arm}
               className={`mh-layer mh-pump mh-pump-${arm}`}
               src={`${LAYERS}/traders-arm-${arm}.webp`}
               alt=""
-              loading="lazy"
+              width={1264}
+              height={848}
+              sizes="(max-width: 640px) 90vw, 680px"
             />
           ))}
         </div>

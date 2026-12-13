@@ -1,12 +1,11 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import type { Player } from '@/types/players';
 import type { MatchLog } from '@/types/matchLogs';
 import { fetchApi } from '@/lib/api';
-import { getTeamAbbreviation, getTeamLogo } from '@/lib/teamLogos';
+import { ClubSquare } from '@/components/ui/ClubSquare';
 import PlayerSummaryCard from './PlayerSummaryCard';
 import MatchLogTable from '../matchLogs/MatchLogTable';
 import PlayerChart from './PlayerChart';
@@ -35,8 +34,6 @@ export const PlayerDetail = ({ player }: PlayerDetailProps) => {
   const [error, setError] = useState<string | null>(null);
   const aggregateStatsAvailable = hasAggregateStats(player);
   const coverageLabel = buildCoverageLabel(player, matchLogs.length);
-  const teamLogo = getTeamLogo(player.team || '');
-  const teamAbbreviation = player.team ? getTeamAbbreviation(player.team) : 'AFL';
   const chartData = useMemo(
     () =>
       matchLogs.map((log) => ({
@@ -138,24 +135,15 @@ export const PlayerDetail = ({ player }: PlayerDetailProps) => {
             className="flex h-12 items-center justify-between gap-4 border border-border bg-card px-4"
           >
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-background p-1">
-                <Image
-                  src={teamLogo}
-                  alt={`${player.team || 'AFL'} logo`}
-                  width={28}
-                  height={28}
-                  className="h-7 w-7 object-contain"
-                  style={{ width: 'auto', height: 'auto' }}
-                  unoptimized={teamLogo.endsWith('.svg')}
-                />
-              </div>
               <Link href="/players" className={buttonStyles({ size: 'sm' })}>
                 Players
               </Link>
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-foreground">{player.name}</p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {teamAbbreviation} · {coverageLabel}
+                <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+                  {player.team ? <ClubSquare club={player.team} /> : <span>AFL</span>}
+                  <span aria-hidden="true">·</span>
+                  <span>{coverageLabel}</span>
                 </p>
               </div>
             </div>

@@ -1,9 +1,10 @@
 'use client';
 
-import { Expand, X } from 'lucide-react';
+import { Expand, Pause, Play, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { buttonStyles } from '@/components/ui/controlStyles';
+import { usePrefersReducedMotion } from '@/lib/motionPreference';
 import type { SocialGif } from '@/types/social';
 
 import { getGiphyClient, type GiphyGif } from './giphyClient';
@@ -12,23 +13,32 @@ interface GiphyMessageMediaProps {
   gif: SocialGif;
 }
 
-function getGifImage(gif: GiphyGif): { url: string; width: number; height: number } | null {
-  const image = gif.images.downsized_medium ?? gif.images.original;
+function getGifImage(
+  gif: GiphyGif,
+  preferStill: boolean
+): { url: string; width: number; height: number; hasStill: boolean } | null {
+  const still =
+    gif.images.downsized_still ?? gif.images.original_still ?? gif.images.fixed_width_still;
+  const animated = gif.images.downsized_medium ?? gif.images.original;
+  const image = preferStill ? (still ?? animated) : (animated ?? still);
   if (!image?.url) return null;
 
   return {
     url: image.url,
     width: Number(image.width) || 480,
     height: Number(image.height) || 360,
+    hasStill: Boolean(still?.url),
   };
 }
 
 export default function GiphyMessageMedia({ gif }: GiphyMessageMediaProps): React.JSX.Element {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const expandButtonRef = useRef<HTMLButtonElement>(null);
+  const reducedMotion = usePrefersReducedMotion();
   const [resolvedGif, setResolvedGif] = useState<GiphyGif | null>(null);
   const [failed, setFailed] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [playing, setPlaying] = useState(false);
   const giphyUrl = `https://giphy.com/gifs/${encodeURIComponent(gif.id)}`;
 
   useEffect(() => {
@@ -45,7 +55,7 @@ export default function GiphyMessageMedia({ gif }: GiphyMessageMediaProps): Reac
       .gif(gif.id)
       .then(({ data }) => {
         if (cancelled) return;
-        if (getGifImage(data)) {
+        if (getGifImage(data, false)) {
           setResolvedGif(data);
         } else {
           setFailed(true);
@@ -70,7 +80,8 @@ export default function GiphyMessageMedia({ gif }: GiphyMessageMediaProps): Reac
     }
   }, [expanded]);
 
-  const resolvedImage = resolvedGif ? getGifImage(resolvedGif) : null;
+  const preferStill = reducedMotion && !playing;
+  const resolvedImage = resolvedGif ? getGifImage(resolvedGif, preferStill) : null;
   const imageAlt = resolvedGif?.title?.trim() || 'GIF';
 
   return (
@@ -89,19 +100,40 @@ export default function GiphyMessageMedia({ gif }: GiphyMessageMediaProps): Reac
               decoding="async"
               className="mx-auto block h-auto max-h-60 w-auto max-w-full"
             />
-            <button
-              ref={expandButtonRef}
-              type="button"
-              onClick={() => setExpanded(true)}
-              className={buttonStyles({
-                size: 'sm',
-                className: 'ground-white absolute bottom-2 right-2',
-              })}
-              aria-label="Expand GIF"
-            >
-              <Expand className="size-4" aria-hidden="true" />
-              Expand
-            </button>
+            <div className="absolute bottom-2 right-2 flex items-center gap-1.5">
+              {reducedMotion && resolvedImage.hasStill ? (
+                <button
+                  type="button"
+                  onClick={() => setPlaying((current) => !current)}
+                  className={buttonStyles({
+                    size: 'sm',
+                    className: 'ground-white',
+                  })}
+                  aria-label={playing ? 'Pause GIF' : 'Play GIF'}
+                  aria-pressed={playing}
+                >
+                  {playing ? (
+                    <Pause className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Play className="size-4" aria-hidden="true" />
+                  )}
+                  {playing ? 'Pause' : 'Play'}
+                </button>
+              ) : null}
+              <button
+                ref={expandButtonRef}
+                type="button"
+                onClick={() => setExpanded(true)}
+                className={buttonStyles({
+                  size: 'sm',
+                  className: 'ground-white',
+                })}
+                aria-label="Expand GIF"
+              >
+                <Expand className="size-4" aria-hidden="true" />
+                Expand
+              </button>
+            </div>
           </div>
           <dialog
             ref={dialogRef}

@@ -164,8 +164,16 @@ export function ScoringSettingsPanel({
               ))}
             </select>
             <span className="text-xs font-normal text-muted-foreground">
-              {formatLockReason ??
-                'Skips the draft and takes a player from each team it beats. Needs at least 8 teams (12 recommended), rolling waivers and no FAAB.'}
+              {formatLockReason ?? (
+                <>
+                  Skips the draft and takes a player from each team it beats. Needs at least 8 teams
+                  (12 recommended), rolling waivers and no{' '}
+                  <abbr title="Free Agent Acquisition Budget" className="no-underline">
+                    FAAB
+                  </abbr>
+                  .
+                </>
+              )}
             </span>
           </label>
         )}

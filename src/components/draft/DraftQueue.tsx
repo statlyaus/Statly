@@ -118,7 +118,11 @@ export default function DraftQueue({
               aria-label={isEditing ? 'Finish editing draft queue' : 'Edit draft queue'}
               title={isEditing ? 'Done' : 'Edit'}
             >
-              {isEditing ? <X className="size-5" /> : <Pencil className="size-5" />}
+              {isEditing ? (
+                <X aria-hidden="true" className="size-5" />
+              ) : (
+                <Pencil aria-hidden="true" className="size-5" />
+              )}
             </button>
             <button
               type="button"
@@ -128,7 +132,7 @@ export default function DraftQueue({
               aria-label="Clear draft queue"
               title="Clear"
             >
-              <Trash2 className="size-5" />
+              <Trash2 aria-hidden="true" className="size-5" />
             </button>
           </div>
         </div>
@@ -197,7 +201,7 @@ export default function DraftQueue({
                       className={cn(buttonStyles(), 'size-11 shrink-0 px-0')}
                       aria-label={`Remove ${player?.name ?? 'queued player'} from queue`}
                     >
-                      <X className="size-5" />
+                      <X aria-hidden="true" className="size-5" />
                     </button>
                   </div>
                 )}

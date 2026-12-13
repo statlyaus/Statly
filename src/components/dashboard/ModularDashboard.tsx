@@ -160,7 +160,7 @@ export default function ModularDashboard({ user }: ModularDashboardProps): React
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         logger.error('Failed to load manager home', error);
-        setState({ kind: 'error', message: 'We could not load your leagues.' });
+        setState({ kind: 'error', message: 'Leagues could not be loaded. Try again in a moment.' });
       });
 
     return () => controller.abort();

@@ -109,5 +109,5 @@ async function loadTradeDigest(leagueId: string, userId: string | null) {
 
 function toLeaguePageError(status: number): string {
   if (status === 401) return 'Sign in to view this league.';
-  return "We couldn't load this league. Try again in a moment.";
+  return 'This league could not be loaded. Try again in a moment.';
 }

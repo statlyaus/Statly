@@ -4,6 +4,7 @@ import { Lock, Megaphone, MessageSquare, Pin } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 
 import { buttonStyles } from '@/components/ui/controlStyles';
+import { formatLeagueTime } from '@/lib/leagueTime';
 import type { CreateSocialPostInput, SocialBoardCategory, SocialPost } from '@/types/social';
 
 import SocialAuthor from './SocialAuthor';
@@ -152,7 +153,7 @@ export default function MessageBoardPanel({
         >
           Posting is unavailable until{' '}
           <time dateTime={mutedUntil ?? undefined}>
-            {mutedUntil ? new Date(mutedUntil).toLocaleString() : 'the mute ends'}
+            {mutedUntil ? formatLeagueTime(mutedUntil, undefined) : 'the mute ends'}
           </time>
           .
         </p>
@@ -215,7 +216,7 @@ export default function MessageBoardPanel({
               placeholder="Add the details league members will need…"
             />
             <p className="mt-1 text-xs text-muted-foreground">
-              {body.length.toLocaleString()} / 10,000
+              {body.length.toLocaleString('en-AU')} / 10,000
             </p>
           </div>
           {canManage ? (
@@ -358,7 +359,7 @@ export default function MessageBoardPanel({
                     <span>
                       Latest activity{' '}
                       <time dateTime={post.latestActivityAt}>
-                        {new Date(post.latestActivityAt).toLocaleString()}
+                        {formatLeagueTime(post.latestActivityAt, undefined)}
                       </time>
                     </span>
                   </span>

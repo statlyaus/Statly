@@ -46,7 +46,7 @@ export function ClubLogoRow({ clubs }: { clubs: readonly { clubId: string; name:
               >
                 <span
                   aria-hidden="true"
-                  className="size-11 rounded-full border-2 border-foreground shadow-[0_0_0_var(--foreground),0_0_0_0_transparent] transition-[translate,box-shadow] duration-200 ease-out group-hover:-translate-y-1 group-hover:shadow-[0_4px_0_var(--foreground),0_0_0_6px_color-mix(in_srgb,var(--brand-sun)_55%,transparent)] group-focus-visible:-translate-y-1 group-focus-visible:shadow-[0_4px_0_var(--foreground),0_0_0_6px_color-mix(in_srgb,var(--brand-sun)_55%,transparent)] motion-reduce:transition-none sm:size-12"
+                  className="size-11 rounded-full border-2 border-foreground shadow-[0_0_0_var(--foreground),0_0_0_0_transparent] transition-[translate,box-shadow] duration-200 ease-out motion-safe:group-hover:-translate-y-1 group-hover:shadow-[0_4px_0_var(--foreground),0_0_0_6px_color-mix(in_srgb,var(--brand-sun)_55%,transparent)] motion-safe:group-focus-visible:-translate-y-1 group-focus-visible:shadow-[0_4px_0_var(--foreground),0_0_0_6px_color-mix(in_srgb,var(--brand-sun)_55%,transparent)] motion-reduce:transition-none sm:size-12"
                   style={{ background: clubSquareBackground(name) }}
                 />
                 <span

@@ -243,7 +243,7 @@ export default function Modal({
                       )}
                       aria-label="Close modal"
                     >
-                      <X className="w-6 h-6" />
+                      <X aria-hidden="true" className="w-6 h-6" />
                     </button>
                   )}
                 </div>

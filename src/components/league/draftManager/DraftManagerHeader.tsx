@@ -12,7 +12,7 @@ export function DraftManagerHeader({ manager }: { manager: DraftManagerState }) 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-2xl">
           <div className="mb-3 inline-flex items-center gap-2 text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-muted-foreground">
-            <Play className="h-4 w-4 text-primary" />
+            <Play aria-hidden="true" className="h-4 w-4 text-primary" />
             Draft Management
           </div>
           <h2 className="text-2xl font-semibold text-foreground">Prepare the league draft room</h2>

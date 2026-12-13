@@ -55,7 +55,10 @@ export function WaiverClaimForm({
       <div className="grid gap-2 sm:grid-cols-2">
         <div>
           <label htmlFor={bidId} className="text-xs font-medium text-muted-foreground">
-            FAAB bid
+            <abbr title="Free Agent Acquisition Budget" className="no-underline">
+              FAAB
+            </abbr>{' '}
+            bid
           </label>
           <input
             id={bidId}

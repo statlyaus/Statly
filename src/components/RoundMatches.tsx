@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 import { fetchApi } from '@/lib/api';
 import { Spinner } from './ui/Spinner';
-import { getTeamLogo } from '@/lib/teamLogos';
-import Image from 'next/image';
+import { ClubSquare } from './ui/ClubSquare';
+import { formatLeagueTime } from '@/lib/leagueTime';
 import { isAbortError } from '@/lib/utils';
 
 type RoundMatchesProps = {
@@ -100,25 +100,13 @@ export const RoundMatches = ({ round, season, initialMatches }: RoundMatchesProp
         return (
           <div key={key} className="bg-card border border-border p-6">
             <div className="text-center text-lg mb-4">
-              <div className="flex justify-around items-center">
+              <div className="flex justify-around items-center gap-2">
                 <span className="flex items-center gap-2">
-                  <Image
-                    src={getTeamLogo(match.homeTeam)}
-                    alt={match.homeTeam}
-                    width={24}
-                    height={24}
-                  />
-                  {match.homeTeam}
+                  <ClubSquare club={match.homeTeam} />
                 </span>
                 <span>vs</span>
                 <span className="flex items-center gap-2">
-                  <Image
-                    src={getTeamLogo(match.awayTeam)}
-                    alt={match.awayTeam}
-                    width={24}
-                    height={24}
-                  />
-                  {match.awayTeam}
+                  <ClubSquare club={match.awayTeam} />
                 </span>
               </div>
             </div>
@@ -134,7 +122,7 @@ export const RoundMatches = ({ round, season, initialMatches }: RoundMatchesProp
               )}
               {match.matchDate && (
                 <p className="text-sm text-muted-foreground mt-1">
-                  {new Date(match.matchDate).toLocaleString()}
+                  {formatLeagueTime(match.matchDate, 'Australia/Melbourne')}
                 </p>
               )}
             </div>

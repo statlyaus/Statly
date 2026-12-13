@@ -103,7 +103,7 @@ export function DraftSettingsModal({ manager }: { manager: DraftManagerState }) 
               </>
             ) : (
               <>
-                <Play className="size-5" />
+                <Play aria-hidden="true" className="size-5" />
                 <span>Create Draft</span>
               </>
             )}

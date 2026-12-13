@@ -176,7 +176,7 @@ export function PlayerGridTable({
                 colSpan={visibleCategories.length > 0 ? visibleCategories.length : 1}
                 className={cn(tableStyles.th, 'border-x border-border/70')}
               >
-                League Stats
+                League stats
               </th>
               <th
                 scope="col"
@@ -276,8 +276,8 @@ export function PlayerGridTable({
       </div>
 
       {isLoading && (
-        <div className="absolute inset-0 flex items-center justify-center bg-card/85">
-          <div className="text-center">
+        <div className="absolute inset-0 flex items-center justify-center bg-overlay">
+          <div className="border border-border bg-card px-4 py-3 text-center">
             <Spinner className="mb-2" />
             <p className="text-sm text-foreground">Processing...</p>
           </div>

@@ -164,6 +164,7 @@ export default function LeagueSwitcher() {
         <PopoverTrigger className="ground-stone flex items-center gap-2 rounded-full border border-border bg-muted px-3 py-2 text-sm font-semibold text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar-foreground">
           <span className="max-w-[240px] truncate">{buttonLabel}</span>
           <ChevronDown
+            aria-hidden="true"
             className={`h-4 w-4 text-muted-foreground transition-transform ${isOpen ? 'rotate-180' : ''}`}
           />
         </PopoverTrigger>
@@ -210,7 +211,9 @@ export default function LeagueSwitcher() {
                         }}
                       >
                         <span className="truncate">{league.name}</span>
-                        {isActive ? <Check className="ml-auto h-4 w-4 shrink-0" /> : null}
+                        {isActive ? (
+                          <Check aria-hidden="true" className="ml-auto h-4 w-4 shrink-0" />
+                        ) : null}
                       </CommandItem>
                     );
                   })}
