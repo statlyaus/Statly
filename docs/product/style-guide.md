@@ -284,8 +284,8 @@ One primitive per job, in `src/components/ui/`.
   `<label>`), sits above it in sentence case ("Email address"), and holds only the name: hints go in
   `aria-describedby`, and a group of fields gets a `<fieldset>` and `<legend>`. A button's visible
   words begin its accessible name, so voice control can say what it shows ("Confirm pick", named
-  "Confirm pick: Nick Daicos"). `tests/unit/labels.test.ts` checks the sentence case, read-only
-  fields, faded text and unselectable text.
+  "Confirm pick: Alex Alpha"). `tests/unit/labels.test.ts` checks the sentence case, read-only
+  fields, faded text and text that can't be selected.
 - **Menus, dialogs, sheets, toasts, tooltips:** hand-cut with the hard shadow, through
   `floatingStyles` (light: white with a 2.5px ink edge; ink: toasts and tooltips). Menu rows use
   `menuItemStyles`: the current row gets the sun highlighter swipe (`highlighter`), the pointer or
