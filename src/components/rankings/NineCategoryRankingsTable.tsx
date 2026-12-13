@@ -48,14 +48,30 @@ function NineCategoryRankingsTable({ players }: Props): React.JSX.Element {
     return 'border border-foreground bg-card text-foreground';
   };
 
-  const renderStatIcon = (zScore: number) => {
+  const getStatTier = (zScore: number): { icon: React.JSX.Element; label: string } => {
     const className = 'mx-auto size-3.5';
-    if (zScore >= 2) return <Flame aria-hidden="true" className={className} />;
-    if (zScore >= 1) return <Star aria-hidden="true" className={className} />;
-    if (zScore >= 0.5) return <TrendingUp aria-hidden="true" className={className} />;
-    if (zScore >= -0.5) return <Minus aria-hidden="true" className={className} />;
-    if (zScore >= -1) return <TrendingDown aria-hidden="true" className={className} />;
-    return <ArrowDown aria-hidden="true" className={className} />;
+    if (zScore >= 2) {
+      return { icon: <Flame aria-hidden="true" className={className} />, label: 'Elite' };
+    }
+    if (zScore >= 1) {
+      return { icon: <Star aria-hidden="true" className={className} />, label: 'Excellent' };
+    }
+    if (zScore >= 0.5) {
+      return {
+        icon: <TrendingUp aria-hidden="true" className={className} />,
+        label: 'Above average',
+      };
+    }
+    if (zScore >= -0.5) {
+      return { icon: <Minus aria-hidden="true" className={className} />, label: 'Average' };
+    }
+    if (zScore >= -1) {
+      return {
+        icon: <TrendingDown aria-hidden="true" className={className} />,
+        label: 'Below average',
+      };
+    }
+    return { icon: <ArrowDown aria-hidden="true" className={className} />, label: 'Poor' };
   };
 
   return (
@@ -155,6 +171,7 @@ function NineCategoryRankingsTable({ players }: Props): React.JSX.Element {
                       </td>
                     );
                   }
+                  const tier = getStatTier(z);
                   return (
                     <td
                       key={cat}
@@ -162,7 +179,10 @@ function NineCategoryRankingsTable({ players }: Props): React.JSX.Element {
                     >
                       <div className={`text-xs px-1 py-1 rounded ${getStatColor(z)}`}>
                         <div className="font-bold">{perGame.toFixed(1)}</div>
-                        <div className="mt-0.5 opacity-80">{renderStatIcon(z)}</div>
+                        <div className="mt-0.5 opacity-80">
+                          {tier.icon}
+                          <span className="sr-only"> {tier.label}</span>
+                        </div>
                       </div>
                     </td>
                   );

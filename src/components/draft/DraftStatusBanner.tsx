@@ -50,7 +50,14 @@ export default function DraftStatusBanner({
         : 'Participants can join now. The commissioner can start early, or it starts at the scheduled time. While you wait, queue players for auto-pick or star targets to your watchlist.',
       tone: 'border-warning bg-warning text-warning-foreground',
       icon: (
-        <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg
+          aria-hidden="true"
+          focusable="false"
+          className="h-5 w-5"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
           <path
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -66,7 +73,14 @@ export default function DraftStatusBanner({
       description: 'The clock is active and picks, queues, and auto-picks are live.',
       tone: 'border-success bg-success text-brand-bar-foreground',
       icon: (
-        <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg
+          aria-hidden="true"
+          focusable="false"
+          className="h-5 w-5"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
           <path
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -82,7 +96,14 @@ export default function DraftStatusBanner({
       description: 'All picks have been finalised and the room is now read-only.',
       tone: 'border-success bg-success text-brand-bar-foreground',
       icon: (
-        <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg
+          aria-hidden="true"
+          focusable="false"
+          className="h-5 w-5"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
           <path
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -104,7 +125,14 @@ export default function DraftStatusBanner({
     description: 'The draft room is active, but this state does not yet have dedicated messaging.',
     tone: 'border-border bg-muted text-foreground',
     icon: (
-      <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <svg
+        aria-hidden="true"
+        focusable="false"
+        className="h-5 w-5"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
         <path
           strokeLinecap="round"
           strokeLinejoin="round"

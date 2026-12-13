@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { sendPasswordResetEmail } from 'firebase/auth';
-import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import { auth } from '@/lib/firebase/clientAuth';
 import { cn } from '@/lib/utils';
 import { Mail, CheckCircle2, AlertTriangle } from 'lucide-react';
@@ -57,7 +57,7 @@ export default function ForgotPasswordForm() {
               id="email"
               type="email"
               autoComplete="email"
-              className="block h-11 w-full rounded-md border border-input bg-background pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={`block h-11 w-full rounded-md border border-input bg-background pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground ${focusOutline}`}
               placeholder="you@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}

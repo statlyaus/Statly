@@ -203,7 +203,15 @@ export function TradeMethodExplainer() {
   // The arrow keys step through the story from anywhere on the page.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const target = e.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable ||
+          target.closest('input, textarea, select, button, a, [role="tab"], [role="slider"]'))
+      ) {
+        return;
+      }
       if (e.key === 'ArrowRight') setStep((n) => Math.min(STEPS.length - 1, n + 1));
       if (e.key === 'ArrowLeft') setStep((n) => Math.max(0, n - 1));
     };

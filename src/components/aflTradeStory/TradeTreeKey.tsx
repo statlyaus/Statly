@@ -156,6 +156,7 @@ export function TradeTreeKey({ kinds }: { kinds: readonly MarkKind[] }) {
             key={kind}
             type="button"
             className="ttk-btn"
+            aria-pressed={pinned === kind}
             data-on={active === kind ? '' : undefined}
             data-pinned={pinned === kind ? '' : undefined}
             aria-describedby={`${id}-${kind}`}

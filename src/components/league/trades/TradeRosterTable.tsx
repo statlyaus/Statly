@@ -6,7 +6,7 @@ import { useId, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Search } from 'lucide-react';
 
 import { ClubSquare } from '@/components/ui/ClubSquare';
-import { tableStyles } from '@/components/ui/controlStyles';
+import { focusOutline, focusOutlineInset, tableStyles } from '@/components/ui/controlStyles';
 import type { TradeTeamDto } from '@/server/leagues/trades/tradeContracts';
 import { FANTASY_CATEGORIES, formatStatValue } from '@/types/fantasyCategories';
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
@@ -100,7 +100,7 @@ export function TradeRosterTable({
             value={query}
             disabled={disabled}
             onChange={(event) => setQuery(event.target.value)}
-            className="h-11 w-full rounded-cut border sm:h-9 border-input bg-card pl-9 pr-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-60"
+            className={`h-11 w-full rounded-cut border border-input bg-card pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground disabled:opacity-60 sm:h-9 ${focusOutline}`}
             placeholder="Search players"
           />
         </div>
@@ -116,7 +116,7 @@ export function TradeRosterTable({
               aria-pressed={position === option}
               disabled={disabled}
               onClick={() => setPosition(option)}
-              className={`px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 ${
+              className={`px-2.5 text-xs font-semibold transition-colors disabled:opacity-60 ${focusOutline} ${
                 position === option
                   ? 'bg-brand-bar text-brand-bar-foreground'
                   : 'text-muted-foreground hover:text-foreground'
@@ -139,7 +139,7 @@ export function TradeRosterTable({
       <div
         tabIndex={0}
         aria-label={`${team.teamName} roster table, horizontally scrollable`}
-        className="relative max-h-[min(36rem,65dvh)] overflow-auto focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring"
+        className={`relative max-h-[min(36rem,65dvh)] overflow-auto ${focusOutlineInset}`}
       >
         <table className={cn(tableStyles.table, 'min-w-max')}>
           <caption className="sr-only">
@@ -220,7 +220,7 @@ export function TradeRosterTable({
                         checked={selected}
                         disabled={disabled}
                         onChange={() => onTogglePlayer(player.id)}
-                        className="size-5 shrink-0 border-muted-foreground accent-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-1"
+                        className={`size-5 shrink-0 border-muted-foreground accent-primary ${focusOutline}`}
                       />
                       <label
                         htmlFor={`${id}-player-${player.id}`}
@@ -305,7 +305,7 @@ function SortButton({
       }
       onClick={onClick}
       aria-label={actionLabel}
-      className={`inline-flex h-10 w-full items-center gap-1 rounded-cut p-0 text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring ${
+      className={`inline-flex h-10 w-full items-center gap-1 rounded-cut p-0 text-xs font-semibold text-muted-foreground hover:text-foreground ${focusOutline} ${
         kind === 'player' ? 'justify-start' : 'justify-end'
       }`}
     >

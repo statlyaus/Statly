@@ -24,7 +24,7 @@ export function StatlyZInfoPopover({
         <PopoverTrigger
           aria-label="About Statly Z"
           className={cn(
-            'inline-flex h-6 w-6 items-center justify-center rounded-cut text-muted-foreground transition-colors hover:bg-background hover:text-foreground',
+            'inline-flex min-h-11 min-w-11 items-center justify-center rounded-cut text-muted-foreground transition-colors hover:bg-background hover:text-foreground sm:size-8',
             focusOutline
           )}
         >

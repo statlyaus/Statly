@@ -3,6 +3,7 @@
 import { motion } from 'framer-motion';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { ClubSquare } from '@/components/ui/ClubSquare';
+import { focusOutline } from '@/components/ui/controlStyles';
 import type { SortDirection, SortField } from './matchLogTableTypes';
 
 export const OpponentCell = ({ opponent }: { opponent: string }) => {
@@ -16,6 +17,7 @@ export const OpponentCell = ({ opponent }: { opponent: string }) => {
 
 export const SortButton = ({
   field,
+  label,
   children,
   align = 'left',
   sortField,
@@ -23,6 +25,7 @@ export const SortButton = ({
   onSort,
 }: {
   field: SortField;
+  label?: string;
   sortField: SortField;
   sortDirection: SortDirection;
   onSort: (field: SortField) => void;
@@ -30,15 +33,16 @@ export const SortButton = ({
   align?: 'left' | 'center' | 'right';
 }) => (
   <button
+    type="button"
     onClick={() => onSort(field)}
-    className={`flex w-full items-center gap-1 font-medium transition-colors duration-200 hover:text-primary ${
+    className={`flex w-full items-center gap-1 rounded-cut font-medium transition-colors duration-200 hover:text-primary ${focusOutline} ${
       align === 'right'
         ? 'justify-end text-right'
         : align === 'center'
           ? 'justify-center text-center'
           : 'justify-start text-left'
     }`}
-    aria-label={`Sort by ${field}`}
+    aria-label={`Sort by ${label ?? field}`}
   >
     {children}
     {sortField === field && (

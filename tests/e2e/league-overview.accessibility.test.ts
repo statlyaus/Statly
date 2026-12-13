@@ -84,10 +84,11 @@ for (const viewport of [
         )
         .toBe(true);
 
-      const focusBoxShadow = await leagueSettings.evaluate(
-        (element) => window.getComputedStyle(element).boxShadow
-      );
-      expect(focusBoxShadow).not.toBe('none');
+      const hasVisibleFocusIndicator = await leagueSettings.evaluate((element) => {
+        const style = window.getComputedStyle(element);
+        return style.outlineStyle !== 'none' || style.boxShadow !== 'none';
+      });
+      expect(hasVisibleFocusIndicator).toBe(true);
 
       await page.keyboard.press('Enter');
     }

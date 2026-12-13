@@ -1,7 +1,7 @@
 'use client';
 import React from 'react';
 
-import { tableStyles } from '@/components/ui/controlStyles';
+import { focusOutline, tableStyles } from '@/components/ui/controlStyles';
 import { Spinner } from '@/components/ui/Spinner';
 import { StatlyZInfoPopover } from '@/components/ui/StatlyZInfoPopover';
 import { cn } from '@/lib/utils';
@@ -172,7 +172,7 @@ export function PlayerGridTable({
                       <button
                         type="button"
                         onClick={() => onSortChange('statlyZ')}
-                        className="inline-flex items-center justify-center rounded-cut px-2 py-1 text-xs font-semibold uppercase text-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                        className={`inline-flex items-center justify-center rounded-cut px-2 py-1 text-xs font-semibold uppercase text-foreground transition-colors hover:bg-background ${focusOutline}`}
                         aria-label="Sort by Statly Z"
                       >
                         Statly Z
@@ -222,7 +222,7 @@ export function PlayerGridTable({
                           <button
                             type="button"
                             onClick={() => onSortChange(getCategorySortKey(category))}
-                            className="ml-auto inline-flex min-h-7 min-w-10 items-center justify-center rounded-cut px-2 text-[0.6875rem] font-semibold uppercase text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                            className={`ml-auto inline-flex min-h-7 min-w-10 items-center justify-center rounded-cut px-2 text-[0.6875rem] font-semibold uppercase text-muted-foreground transition-colors hover:bg-background hover:text-foreground ${focusOutline}`}
                             aria-label={`Sort by ${categoryData.label}`}
                           >
                             {categoryData.abbrev}
@@ -252,6 +252,7 @@ export function PlayerGridTable({
                       player={player}
                       index={index}
                       isFocused={focusedRow === index}
+                      isTabStop={index === (focusedRow ?? visibleRange.start)}
                       isSelected={selectedPlayerId === player.id}
                       isQueued={queuedIds.has(player.id)}
                       isWatched={watchedIds.has(player.id)}
