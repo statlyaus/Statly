@@ -33,6 +33,16 @@ export function TradeComposerSection({
       ? counterTrade.memberTwo.memberId
       : counterTrade.memberOne.memberId
     : null;
+  const counterSendingPlayerIds = counterTrade
+    ? counterTrade.currentOffer.players
+        .filter((player) => player.fromMemberId === snapshot.viewerMemberId)
+        .map((player) => player.id)
+    : undefined;
+  const counterReceivingPlayerIds = counterTrade
+    ? counterTrade.currentOffer.players
+        .filter((player) => player.toMemberId === snapshot.viewerMemberId)
+        .map((player) => player.id)
+    : undefined;
 
   return (
     <section aria-labelledby="trade-composer-heading" className="space-y-4">
@@ -45,6 +55,8 @@ export function TradeComposerSection({
         initialPartnerMemberId={ownerMemberId}
         initialPlayerId={counterTrade ? null : requestedPlayerId}
         counterPartnerMemberId={counterPartnerId}
+        counterSendingPlayerIds={counterSendingPlayerIds}
+        counterReceivingPlayerIds={counterReceivingPlayerIds}
         isSubmitting={isComposerSubmitting}
         error={composerError}
         onSubmit={submitComposer}
@@ -60,13 +72,15 @@ export function TradeComposerSection({
           </h3>
         }
         headerAction={
-          <button
-            type="button"
-            onClick={showOffers}
-            className={buttonStyles({ className: 'shrink-0' })}
-          >
-            Back to offers
-          </button>
+          counterTrade ? undefined : (
+            <button
+              type="button"
+              onClick={showOffers}
+              className={buttonStyles({ className: 'shrink-0' })}
+            >
+              Back to offers
+            </button>
+          )
         }
       />
     </section>

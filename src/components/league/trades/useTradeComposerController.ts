@@ -30,6 +30,8 @@ interface UseTradeComposerControllerOptions {
   initialPartnerMemberId?: string | null;
   initialPlayerId?: string | null;
   counterPartnerMemberId?: string | null;
+  counterSendingPlayerIds?: readonly string[];
+  counterReceivingPlayerIds?: readonly string[];
   onSubmit: (submission: TradeComposerSubmission) => Promise<boolean>;
 }
 
@@ -44,6 +46,8 @@ export function useTradeComposerController({
   initialPartnerMemberId,
   initialPlayerId,
   counterPartnerMemberId,
+  counterSendingPlayerIds,
+  counterReceivingPlayerIds,
   onSubmit,
 }: UseTradeComposerControllerOptions) {
   const viewerTeam = teams.find((team) => team.isViewer) ?? null;
@@ -80,13 +84,16 @@ export function useTradeComposerController({
   );
   const deepLinkInitialization = {
     partnerId: savedPartnerValid ? savedDraft!.partnerId : preferredPartnerId,
-    sendingPlayerIds: savedDraft
-      ? savedDraft.sendingPlayerIds
-      : initialSendingPlayerId
-        ? [initialSendingPlayerId]
-        : [],
-    receivingPlayerIds:
-      savedDraft && savedPartnerValid
+    sendingPlayerIds: isCounter
+      ? [...(counterSendingPlayerIds ?? [])]
+      : savedDraft
+        ? savedDraft.sendingPlayerIds
+        : initialSendingPlayerId
+          ? [initialSendingPlayerId]
+          : [],
+    receivingPlayerIds: isCounter
+      ? [...(counterReceivingPlayerIds ?? [])]
+      : savedDraft && savedPartnerValid
         ? savedDraft.receivingPlayerIds
         : initialReceivingPlayerId
           ? [initialReceivingPlayerId]
@@ -155,8 +162,16 @@ export function useTradeComposerController({
       dispatch({
         type: 'initializeDeepLink',
         partnerId: preferredPartnerId,
-        sendingPlayerIds: initialSendingPlayerId ? [initialSendingPlayerId] : [],
-        receivingPlayerIds: initialReceivingPlayerId ? [initialReceivingPlayerId] : [],
+        sendingPlayerIds: isCounter
+          ? [...(counterSendingPlayerIds ?? [])]
+          : initialSendingPlayerId
+            ? [initialSendingPlayerId]
+            : [],
+        receivingPlayerIds: isCounter
+          ? [...(counterReceivingPlayerIds ?? [])]
+          : initialReceivingPlayerId
+            ? [initialReceivingPlayerId]
+            : [],
       });
       return;
     }
@@ -166,11 +181,14 @@ export function useTradeComposerController({
     }
   }, [
     counterPartnerMemberId,
+    counterReceivingPlayerIds,
+    counterSendingPlayerIds,
     initialPartnerMemberId,
     initialPlayerId,
     initialReceivingPlayerId,
     initialSendingPlayerId,
     initializationChanged,
+    isCounter,
     needsPartnerReconciliation,
     preferredPartnerId,
   ]);

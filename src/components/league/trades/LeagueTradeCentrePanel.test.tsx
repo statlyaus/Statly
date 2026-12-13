@@ -608,14 +608,15 @@ describe('LeagueTradeCentrePanel', () => {
     expect(screen.queryByRole('combobox', { name: 'Trade with' })).not.toBeInTheDocument();
     expect(screen.getByText('with').closest('p')).toHaveTextContent(/^with\s.*Beta FC$/u);
     expect(screen.getByRole('button', { name: 'Cancel counter' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Review trade' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Back to offers' })).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /Alex Alpha/ })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /Bailey Beta/ })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Review trade' })).toBeEnabled();
 
     await user.click(screen.getByRole('button', { name: 'Cancel counter' }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Offers' })).toHaveFocus());
 
     await user.click(screen.getByRole('button', { name: 'Counter' }));
-    await user.click(screen.getByRole('checkbox', { name: /Alex Alpha/ }));
-    await user.click(screen.getByRole('checkbox', { name: /Bailey Beta/ }));
     await user.click(screen.getByRole('button', { name: 'Review trade' }));
 
     expect(screen.getByRole('button', { name: 'Send counter to Beta FC' })).toBeInTheDocument();
@@ -657,8 +658,8 @@ describe('LeagueTradeCentrePanel', () => {
     const rendered = renderOffersPanel(snapshotWithThirdTeam);
 
     await user.click(screen.getByRole('button', { name: 'Counter' }));
-    await user.click(screen.getByRole('checkbox', { name: /Alex Alpha/ }));
-    await user.click(screen.getByRole('checkbox', { name: /Bailey Beta/ }));
+    expect(screen.getByRole('checkbox', { name: /Alex Alpha/ })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /Bailey Beta/ })).toBeChecked();
 
     rendered.rerender(
       createPanel(snapshotWithThirdTeam, {
@@ -678,8 +679,6 @@ describe('LeagueTradeCentrePanel', () => {
     renderOffersPanel();
 
     await user.click(screen.getByRole('button', { name: 'Counter' }));
-    await user.click(screen.getByRole('checkbox', { name: /Alex Alpha/ }));
-    await user.click(screen.getByRole('checkbox', { name: /Bailey Beta/ }));
     await user.click(screen.getByRole('button', { name: 'Review trade' }));
     await user.click(screen.getByRole('button', { name: 'Send counter to Beta FC' }));
 

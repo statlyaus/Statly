@@ -58,7 +58,14 @@ export default function LeagueTabs({
     canAccessCompetitionRules,
     selectedPlayerId,
     selectedPlayerOwnerMemberId,
-  } = useLeagueTabs({ league, members, currentUserId, initialTradeCentre, initialTab });
+  } = useLeagueTabs({
+    league,
+    members,
+    currentUserId,
+    initialTradeCentre,
+    initialTradeDigest,
+    initialTab,
+  });
   const isBloodsuckerLeague = league.leagueFormat === 'BLOODSUCKER';
   const { summary: bloodsuckerSummary, failed: bloodsuckerFailed } = useBloodsuckerSummary(
     league.id,

@@ -35,6 +35,33 @@ interface TradeOfferCardProps {
   onCounter: (trade: LeagueTradeDto) => void;
 }
 
+function getTradeTimestampMeta(trade: LeagueTradeDto): { label: string; value: string } {
+  const offer = trade.currentOffer;
+  switch (trade.status) {
+    case 'PENDING':
+      return { label: 'Expires', value: offer.expiresAt };
+    case 'ACCEPTED_PENDING_REVIEW':
+      return { label: 'Review ends', value: offer.reviewEndsAt ?? offer.expiresAt };
+    case 'COMPLETED':
+      return {
+        label: 'Completed',
+        value: trade.completedAt ?? trade.resolvedAt ?? trade.updatedAt,
+      };
+    case 'DECLINED':
+      return { label: 'Declined', value: trade.resolvedAt ?? trade.updatedAt };
+    case 'WITHDRAWN':
+      return { label: 'Withdrawn', value: trade.resolvedAt ?? trade.updatedAt };
+    case 'COMMISSIONER_REJECTED':
+      return { label: 'Rejected', value: trade.resolvedAt ?? trade.updatedAt };
+    case 'VETOED':
+      return { label: 'Vetoed', value: trade.resolvedAt ?? trade.updatedAt };
+    case 'EXPIRED':
+      return { label: 'Expired', value: offer.expiresAt };
+    case 'FAILED':
+      return { label: 'Failed', value: trade.resolvedAt ?? trade.updatedAt };
+  }
+}
+
 export function TradeOfferCard({
   leagueId,
   trade,
@@ -80,6 +107,7 @@ export function TradeOfferCard({
   );
   const perspectiveSquad =
     teams.find((team) => team.memberId === perspectiveMemberId)?.players ?? null;
+  const timestampMeta = getTradeTimestampMeta(trade);
 
   return (
     <article className="bg-card text-foreground">
@@ -132,9 +160,9 @@ export function TradeOfferCard({
               </span>
               <TradeOfferStatus status={trade.status} />
               <span className="text-muted-foreground">
-                Expires{' '}
+                {timestampMeta.label}{' '}
                 <span className="font-semibold text-foreground">
-                  {formatTradeDateTime(offer.expiresAt)}
+                  {formatTradeDateTime(timestampMeta.value)}
                 </span>
               </span>
             </div>
