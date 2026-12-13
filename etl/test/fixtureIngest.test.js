@@ -301,6 +301,29 @@ test('fails closed on source rows it cannot place', () => {
   );
 });
 
+test('supports validated extra venue time-zone overrides without weakening fail-closed defaults', () => {
+  const matches = buildFixtureMatches(
+    [
+      row({
+        venue: 'Renamed Gather Round Oval',
+        local_start: '2025-03-16 12:05:00',
+      }),
+    ],
+    BEFORE_SEASON,
+    { extraVenueTimeZones: { 'Renamed Gather Round Oval': 'Australia/Adelaide' } }
+  );
+
+  assert.equal(matches[0].start_time_utc, '2025-03-16T01:35:00.000Z');
+
+  assert.throws(
+    () =>
+      buildFixtureMatches([row({ venue: 'Renamed Gather Round Oval' })], BEFORE_SEASON, {
+        extraVenueTimeZones: { 'Renamed Gather Round Oval': 'Mars/Olympus' },
+      }),
+    /Invalid IANA time zone "Mars\/Olympus"/
+  );
+});
+
 test('only rewrites matches whose stored fields changed', () => {
   const [match] = buildFixtureMatches([row()], BEFORE_SEASON);
   const stored = new Map([[match.match_uid, { ...match, last_updated: 'earlier' }]]);
