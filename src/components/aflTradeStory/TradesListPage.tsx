@@ -99,7 +99,7 @@ export function TradesListPage({
             <h1 className="font-display ts-head font-extrabold tracking-tight">
               AFL trades, valued
             </h1>
-            <ShareButton size="sm" url={tradesListHref({ ...query, trade: null })} />
+            <ShareButton url={tradesListHref({ ...query, trade: null })} />
           </div>
           <p className="mt-1 ts-small text-muted-foreground">
             Each club’s result so far, in PAV. {source.label}.{' '}

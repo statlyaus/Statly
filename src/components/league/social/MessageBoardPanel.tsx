@@ -223,7 +223,7 @@ export default function MessageBoardPanel({
             </p>
           </div>
           {canManage ? (
-            <label className="inline-flex min-h-10 items-center gap-2 text-sm font-medium text-foreground">
+            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-foreground">
               <input
                 type="checkbox"
                 checked={isAnnouncement}

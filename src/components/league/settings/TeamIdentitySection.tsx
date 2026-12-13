@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import type { League } from '@/types/leagues';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import { MAX_TEAM_SYMBOL_ZOOM, MIN_TEAM_SYMBOL_ZOOM } from '@/lib/teamSymbol';
 import { getTeamLogoPositionValue, getTeamLogoZoomValue } from '../leagueTabPanelUtils';
 import type { TeamSettingsForm } from './useTeamSettings';
@@ -122,27 +122,32 @@ export function TeamIdentitySection({ form, league }: { form: TeamSettingsForm; 
 
           <div className="grid gap-4">
             <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-              Zoom
+              <span>
+                Zoom · <span className="tabular-nums">{teamSymbolZoom.toFixed(2)}x</span>
+              </span>
               <div className="flex items-center gap-3">
-                <span className="w-10 text-xs text-muted-foreground">1x</span>
+                <span className="w-10 text-xs text-muted-foreground">{MIN_TEAM_SYMBOL_ZOOM}x</span>
                 <input
                   type="range"
                   min={MIN_TEAM_SYMBOL_ZOOM}
                   max={MAX_TEAM_SYMBOL_ZOOM}
                   step="0.05"
                   value={teamSymbolZoom}
+                  aria-valuetext={`${teamSymbolZoom.toFixed(2)}x`}
                   onChange={(event) =>
                     setTeamSymbolZoom(getTeamLogoZoomValue(Number(event.target.value)))
                   }
-                  className="w-full accent-brand-bar"
+                  className={`min-h-11 w-full accent-brand-bar ${focusOutline}`}
                 />
-                <span className="w-12 text-right text-xs text-muted-foreground">
-                  {teamSymbolZoom.toFixed(2)}x
+                <span className="w-10 text-right text-xs text-muted-foreground">
+                  {MAX_TEAM_SYMBOL_ZOOM}x
                 </span>
               </div>
             </label>
             <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-              Horizontal centre
+              <span>
+                Horizontal centre · <span className="tabular-nums">{teamSymbolPositionX}%</span>
+              </span>
               <div className="flex items-center gap-3">
                 <span className="w-10 text-xs text-muted-foreground">Left</span>
                 <input
@@ -151,16 +156,19 @@ export function TeamIdentitySection({ form, league }: { form: TeamSettingsForm; 
                   max="100"
                   step="1"
                   value={teamSymbolPositionX}
+                  aria-valuetext={`${teamSymbolPositionX}% from left`}
                   onChange={(event) =>
                     setTeamSymbolPositionX(getTeamLogoPositionValue(Number(event.target.value)))
                   }
-                  className="w-full accent-brand-bar"
+                  className={`min-h-11 w-full accent-brand-bar ${focusOutline}`}
                 />
                 <span className="w-10 text-right text-xs text-muted-foreground">Right</span>
               </div>
             </label>
             <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-              Vertical centre
+              <span>
+                Vertical centre · <span className="tabular-nums">{teamSymbolPositionY}%</span>
+              </span>
               <div className="flex items-center gap-3">
                 <span className="w-10 text-xs text-muted-foreground">Top</span>
                 <input
@@ -169,10 +177,11 @@ export function TeamIdentitySection({ form, league }: { form: TeamSettingsForm; 
                   max="100"
                   step="1"
                   value={teamSymbolPositionY}
+                  aria-valuetext={`${teamSymbolPositionY}% from top`}
                   onChange={(event) =>
                     setTeamSymbolPositionY(getTeamLogoPositionValue(Number(event.target.value)))
                   }
-                  className="w-full accent-brand-bar"
+                  className={`min-h-11 w-full accent-brand-bar ${focusOutline}`}
                 />
                 <span className="w-10 text-right text-xs text-muted-foreground">Bottom</span>
               </div>

@@ -32,6 +32,7 @@ const caveat = Caveat({
 });
 
 export const viewport: Viewport = {
+  interactiveWidget: 'resizes-content',
   themeColor: webManifest.theme_color,
   width: 'device-width',
   initialScale: 1,

@@ -101,6 +101,7 @@ export default function SocialPreferencesPanel({
             <input
               id={`${fieldPrefix}-${preference.key}`}
               type="checkbox"
+              aria-label={preference.label}
               checked={draft[preference.key]}
               onChange={(event) => {
                 setSaved(false);

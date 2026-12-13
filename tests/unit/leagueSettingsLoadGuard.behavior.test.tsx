@@ -79,7 +79,7 @@ describe('league settings save waits for a successful load', () => {
 
     const save = screen.getByRole('button', { name: 'Save league settings' });
     expect(save).toBeDisabled();
-    expect(screen.getByLabelText('Draft Type')).toBeDisabled();
+    expect(screen.getByLabelText('Draft type')).toBeDisabled();
 
     fireEvent.click(save);
     await waitFor(() => expect(settingsGets()).toHaveLength(1));

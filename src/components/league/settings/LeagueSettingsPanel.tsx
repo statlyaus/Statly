@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import type { League } from '@/types/leagues';
 import { buttonStyles, textLinkStyles } from '@/components/ui/controlStyles';
+import { Spinner } from '@/components/ui/Spinner';
 import { CompetitionSettingsPanel } from './CompetitionSettingsPanel';
 import { ScoringSettingsPanel } from './ScoringSettingsPanel';
 import { LeagueBasicsSection } from './LeagueBasicsSection';
@@ -193,7 +194,14 @@ export function LeagueSettingsPanel({
             disabled={formDisabled || hasFieldErrors}
             className={buttonStyles({ variant: 'primary' })}
           >
-            {isSaving ? 'Saving...' : 'Save league settings'}
+            {isSaving ? (
+              <>
+                <Spinner size="sm" inherit />
+                Saving…
+              </>
+            ) : (
+              'Save league settings'
+            )}
           </button>
         </div>
       )}

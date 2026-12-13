@@ -63,7 +63,7 @@ export function CameronStoryPage({ tradeHref }: { tradeHref: string | null }) {
             >
               {CAMERON_STANDFIRST}
             </p>
-            <ShareButton size="sm" />
+            <ShareButton />
           </div>
           <div style={{ flex: '1.25 1 520px', minWidth: 0 }}>
             <CameronHeroCollage />

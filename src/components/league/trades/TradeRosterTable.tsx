@@ -2,11 +2,12 @@
 
 /* eslint-disable jsx-a11y/no-noninteractive-tabindex -- Wide data tables need a named keyboard-scroll target. */
 
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Search } from 'lucide-react';
 
 import { ClubSquare } from '@/components/ui/ClubSquare';
 import { focusOutline, focusOutlineInset, tableStyles } from '@/components/ui/controlStyles';
+import { SearchClearButton } from '@/components/ui/SearchClearButton';
 import type { TradeTeamDto } from '@/server/leagues/trades/tradeContracts';
 import { FANTASY_CATEGORIES, formatStatValue } from '@/types/fantasyCategories';
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
@@ -37,6 +38,7 @@ export function TradeRosterTable({
   toolbarEnd,
 }: TradeRosterTableProps): React.JSX.Element {
   const id = useId();
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [position, setPosition] = useState<PositionFilter>('ALL');
   const [sortKey, setSortKey] = useState<SortKey>('player');
@@ -94,20 +96,29 @@ export function TradeRosterTable({
             className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
           />
           <input
+            ref={searchInputRef}
             id={`${id}-search`}
             type="search"
             enterKeyHint="search"
             value={query}
             disabled={disabled}
             onChange={(event) => setQuery(event.target.value)}
-            className={`h-11 w-full rounded-cut border border-input bg-card pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground disabled:opacity-60 sm:h-9 ${focusOutline}`}
+            className={`h-11 w-full rounded-cut border border-input bg-card pl-9 ${query ? 'pr-11' : 'pr-3'} text-sm text-foreground placeholder:text-muted-foreground disabled:opacity-60 sm:h-9 [&::-webkit-search-cancel-button]:appearance-none ${focusOutline}`}
             placeholder="Search players"
           />
+          {query && !disabled ? (
+            <SearchClearButton
+              onClear={() => {
+                setQuery('');
+                searchInputRef.current?.focus();
+              }}
+            />
+          ) : null}
         </div>
         <div
           role="group"
           aria-label={`Filter ${team.teamName} by position`}
-          className="flex h-11 items-stretch rounded-cut sm:h-9 border border-input bg-card p-0.5"
+          className="grid grid-cols-5 rounded-cut border-2 border-foreground bg-card p-0.5"
         >
           {POSITION_FILTERS.map((option) => (
             <button
@@ -116,10 +127,10 @@ export function TradeRosterTable({
               aria-pressed={position === option}
               disabled={disabled}
               onClick={() => setPosition(option)}
-              className={`px-2.5 text-xs font-semibold transition-colors disabled:opacity-60 ${focusOutline} ${
+              className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-cut px-2 text-xs font-bold transition-colors disabled:opacity-60 ${focusOutline} ${
                 position === option
-                  ? 'bg-brand-bar text-brand-bar-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
+                  ? 'bg-warning text-warning-foreground'
+                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
               }`}
             >
               {option === 'ALL' ? 'All' : option}

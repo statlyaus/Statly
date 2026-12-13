@@ -105,7 +105,12 @@ export function LeagueNotificationBell({
       <Popover open={open} onOpenChange={handleOpenChange}>
         <PopoverTrigger
           aria-label={label}
-          className="relative inline-flex size-11 items-center justify-center rounded-cut text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={buttonStyles({
+            variant: 'ghost',
+            size: 'md',
+            className:
+              'relative size-11 px-0 text-muted-foreground no-underline hover:bg-secondary hover:text-foreground',
+          })}
         >
           <Bell className="size-5" aria-hidden="true" />
           {unread > 0 ? (

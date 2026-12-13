@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useId } from 'react';
+import { useEffect, useId, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import { Play, X } from 'lucide-react';
 import { DraftScheduleField } from '@/components/draft/DraftScheduleField';
 import { buttonStyles, floatingStyles } from '@/components/ui/controlStyles';
 import { useEscapeKey, useFocusTrap } from '@/hooks/useAccessibility';
+import { useVisualViewport } from '@/hooks/useVisualViewport';
 import { cn } from '@/lib/utils';
 import { Spinner } from '@/components/ui/Spinner';
 import { useFieldErrors } from '@/components/ui/WholeNumberField';
@@ -31,6 +32,7 @@ export function DraftSettingsModal({ manager }: { manager: DraftManagerState }) 
   } = manager;
   // Position limit boxes showing an error; Create Draft waits until they are fixed.
   const { hasFieldErrors, reportFieldError } = useFieldErrors();
+  const visualViewport = useVisualViewport(true);
   const titleId = useId();
   const descriptionId = useId();
   const dialogRef = useFocusTrap<HTMLDivElement>(true);
@@ -63,9 +65,16 @@ export function DraftSettingsModal({ manager }: { manager: DraftManagerState }) 
         aria-describedby={descriptionId}
         initial={{ scale: 0.95, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
+        style={
+          visualViewport.height !== null
+            ? ({
+                '--vv-modal-max-h': `${Math.round(visualViewport.height * 0.92)}px`,
+              } as CSSProperties)
+            : undefined
+        }
         className={cn(
           floatingStyles(),
-          'flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden'
+          'flex max-h-[var(--vv-modal-max-h,92dvh)] w-full max-w-5xl flex-col overflow-hidden'
         )}
       >
         <div className="border-b border-border p-6">

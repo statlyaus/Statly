@@ -81,5 +81,8 @@ function isExpectedDevelopmentNoise(message: string) {
   return [
     'Download the React DevTools',
     'Failed to load resource: the server responded with a status of 404',
+    // WebKit does not implement the standard CSS Viewport interactive-widget key yet and logs
+    // a console error when it ignores interactive-widget=resizes-content.
+    'Viewport argument key "interactive-widget" not recognized and ignored.',
   ].some((expected) => message.includes(expected));
 }

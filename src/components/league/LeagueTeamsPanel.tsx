@@ -6,6 +6,7 @@ import type { League, LeagueMember } from '@/types/leagues';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
+import { Spinner } from '@/components/ui/Spinner';
 import { cn } from '@/lib/utils';
 import {
   formatLeagueMemberJoinedAt,
@@ -223,7 +224,14 @@ export function LeagueTeamsPanel({
                           aria-label={`Remove ${member.teamName}`}
                           className={buttonStyles({ variant: 'outline', size: 'sm' })}
                         >
-                          {removingUserId === member.userId ? 'Removing…' : 'Remove'}
+                          {removingUserId === member.userId ? (
+                            <>
+                              <Spinner size="sm" inherit />
+                              Removing…
+                            </>
+                          ) : (
+                            'Remove'
+                          )}
                         </button>
                       ) : (
                         <span className="text-xs font-medium text-muted-foreground">-</span>

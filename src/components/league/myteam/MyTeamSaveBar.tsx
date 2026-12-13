@@ -1,6 +1,7 @@
 'use client';
 
 import { buttonStyles } from '@/components/ui/controlStyles';
+import { Spinner } from '@/components/ui/Spinner';
 import type { MyTeamPanelState } from './LeagueMyTeamPanel';
 
 /** Sticky bar to confirm or discard unconfirmed lineup changes. */
@@ -42,7 +43,14 @@ export function MyTeamSaveBar({ team }: { team: MyTeamPanelState }) {
           disabled={saveState.kind === 'saving'}
           className={buttonStyles({ variant: 'primary' })}
         >
-          {saveState.kind === 'saving' ? 'Saving…' : 'Confirm lineup'}
+          {saveState.kind === 'saving' ? (
+            <>
+              <Spinner size="sm" inherit />
+              Saving…
+            </>
+          ) : (
+            'Confirm lineup'
+          )}
         </button>
       </div>
     </div>

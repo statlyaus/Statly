@@ -2,7 +2,7 @@
 
 import { Plus, Trash2 } from 'lucide-react';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import type { CompetitionSnapshot } from './competitionSettingsModel';
 import type { CompetitionSettingsState } from './useCompetitionSettings';
@@ -117,7 +117,7 @@ export function CompetitionFixtureEditor({
                               },
                             }))
                           }
-                          className="h-10 rounded-md border border-border bg-field px-3"
+                          className={fieldStyles()}
                         >
                           <option value="">Unassigned</option>
                           {snapshot.teams.map((team) => (
@@ -147,7 +147,7 @@ export function CompetitionFixtureEditor({
                               },
                             }))
                           }
-                          className="h-10 rounded-md border border-border bg-field px-3"
+                          className={fieldStyles()}
                         >
                           <option value="">Unassigned</option>
                           {snapshot.teams.map((team) => (
@@ -178,7 +178,7 @@ export function CompetitionFixtureEditor({
                               },
                             }))
                           }
-                          className="h-10 rounded-md border border-border bg-field px-3"
+                          className={fieldStyles()}
                         >
                           <option value="">Not a bye</option>
                           {snapshot.teams.map((team) => (
