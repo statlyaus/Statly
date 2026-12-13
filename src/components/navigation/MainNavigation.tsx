@@ -134,13 +134,7 @@ export default function MainNavigation({
         }`}
         role="banner"
       >
-        <div
-          className={`mx-auto grid h-16 w-full max-w-[var(--app-shell-max-width)] grid-cols-[minmax(0,max-content)_minmax(0,1fr)_minmax(0,max-content)] items-center gap-3 px-4 sm:px-6 lg:px-8 ${
-            user
-              ? 'lg:grid-cols-[minmax(0,max-content)_minmax(0,1fr)_minmax(0,max-content)_max-content] 2xl:grid-cols-[minmax(0,max-content)_minmax(0,1fr)_minmax(0,max-content)]'
-              : ''
-          }`}
-        >
+        <div className="mx-auto grid h-16 w-full max-w-[var(--app-shell-max-width)] grid-cols-[minmax(0,max-content)_minmax(0,1fr)_minmax(0,max-content)] items-center gap-3 px-4 sm:px-6 lg:px-8">
           <div className="min-w-0">
             <Link href={brandHref} aria-label="Statly" className="flex min-w-0 items-center">
               <StatlyWordmark className="mr-4" />
@@ -173,19 +167,18 @@ export default function MainNavigation({
 
           <div className="hidden min-w-0 items-center justify-self-end gap-2 lg:flex">
             {user ? (
-              <div className="hidden 2xl:block">
+              <div className="block">
                 <PlayerSearch
                   placeholder="Search players"
                   size="sm"
                   variant="default"
-                  className="w-56"
-                  inputClassName="focus:ring-offset-2 focus:ring-offset-background"
+                  className="w-40 xl:w-48 2xl:w-56"
                 />
               </div>
             ) : null}
 
             {showLeagueSwitcher ? (
-              <div className="hidden 2xl:block">
+              <div className="block">
                 <LeagueSwitcher />
               </div>
             ) : null}
@@ -355,9 +348,7 @@ export default function MainNavigation({
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
-              className={`ground-white border-t border-border bg-card ${
-                user ? '2xl:hidden' : 'lg:hidden'
-              }`}
+              className="ground-white border-t border-border bg-card lg:hidden"
             >
               <div className="space-y-4 px-4 py-4">
                 {user ? (

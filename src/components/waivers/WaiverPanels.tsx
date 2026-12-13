@@ -4,8 +4,9 @@ import React from 'react';
 import { CheckCircle2, Clock, AlertTriangle, XCircle } from 'lucide-react';
 
 import { clubRecordSrText, formatClubRecord } from '@/components/league/noLosers/noLosersDisplay';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { SearchField } from '@/components/ui/SearchField';
 import { buttonStyles } from '@/components/ui/controlStyles';
-import { SearchClearButton } from '@/components/ui/SearchClearButton';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
 import {
@@ -128,7 +129,6 @@ export function WaiverToolbar({
   onPositionFilterChange: (value: string) => void;
   onSortChange: (value: WaiverSortKey) => void;
 }): React.JSX.Element {
-  const searchInputRef = React.useRef<HTMLInputElement>(null);
   return (
     <div className="border-b border-border bg-muted/50 px-4 py-4 sm:px-5">
       <div className="flex flex-col gap-4 xl:flex-row">
@@ -136,26 +136,12 @@ export function WaiverToolbar({
           <label htmlFor="waiver-player-search" className="sr-only">
             Search waiver players
           </label>
-          <div className="relative">
-            <input
-              ref={searchInputRef}
-              id="waiver-player-search"
-              type="search"
-              enterKeyHint="search"
-              value={searchTerm}
-              onChange={(event) => onSearchChange(event.target.value)}
-              placeholder="Search players by name, position, or club..."
-              className={`block w-full rounded-md border border-input bg-background py-2.5 pl-3 ${searchTerm ? 'pr-11' : 'pr-3'} text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring [&::-webkit-search-cancel-button]:appearance-none`}
-            />
-            {searchTerm ? (
-              <SearchClearButton
-                onClear={() => {
-                  onSearchChange('');
-                  searchInputRef.current?.focus();
-                }}
-              />
-            ) : null}
-          </div>
+          <SearchField
+            id="waiver-player-search"
+            value={searchTerm}
+            onChange={(event) => onSearchChange(event.target.value)}
+            placeholder="Search players by name, position, or club..."
+          />
         </div>
 
         <div className="xl:w-48">
@@ -201,7 +187,31 @@ export function WaiverToolbar({
   );
 }
 
-export function EmptyWaiverTable(): React.JSX.Element {
+export function EmptyWaiverTable({
+  hasActiveFilters = false,
+  onClearFilters,
+}: {
+  hasActiveFilters?: boolean;
+  onClearFilters?: () => void;
+} = {}): React.JSX.Element {
+  if (hasActiveFilters) {
+    return (
+      <EmptyState
+        title="No free agents match your search"
+        headingLevel={2}
+        message="Try another search term or clear your active filters."
+        action={
+          onClearFilters ? (
+            <button type="button" onClick={onClearFilters} className={buttonStyles({ size: 'sm' })}>
+              Clear filters
+            </button>
+          ) : undefined
+        }
+        className="border border-border bg-card"
+      />
+    );
+  }
+
   return (
     <div className="flex min-h-80 flex-col items-center justify-center border border-border bg-card px-6 py-12 text-center text-card-foreground">
       <Clock className="mb-3 h-10 w-10 text-muted-foreground" aria-hidden="true" />
