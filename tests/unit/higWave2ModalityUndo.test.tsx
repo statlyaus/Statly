@@ -131,10 +131,10 @@ describe('Wave 2 modality, sheets, alerts, panels and undo regressions', () => {
           teamName: 'Cats',
           setTeamName: vi.fn(),
           notificationSettings: {
+            tradePush: true,
+            waiverPush: true,
             draftReminder: true,
-            tradeAlerts: true,
-            waiverResults: true,
-            injuryUpdates: true,
+            scoringAlerts: true,
           },
           updateNotificationSetting: vi.fn(),
           teamSettingsMessage: null,
