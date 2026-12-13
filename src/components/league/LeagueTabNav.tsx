@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { fieldStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
@@ -56,44 +57,72 @@ export function LeagueTabNav({ activeTab, tabGroups, onTabChange }: LeagueTabNav
               {groupIndex > 0 && (
                 <span aria-hidden="true" className="mx-2 my-3.5 w-px shrink-0 bg-border" />
               )}
-              {group.tabs.map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => onTabChange(tab.id)}
-                  onPointerEnter={() => void preloadLeagueTab(tab.id)}
-                  onPointerDown={() => void preloadLeagueTab(tab.id)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      void preloadLeagueTab(tab.id);
-                    }
-                  }}
-                  onFocus={(event) => {
-                    event.currentTarget.scrollIntoView({
-                      block: 'nearest',
-                      inline: 'nearest',
-                    });
-                  }}
-                  aria-current={activeTab === tab.id ? 'page' : undefined}
-                  className={`scroll-mx-3 inline-flex h-12 shrink-0 items-center justify-center border-b-2 px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-bar ${
-                    activeTab === tab.id
-                      ? 'border-brand-bar text-foreground'
-                      : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
-                  }`}
-                >
+              {group.tabs.map((tab) => {
+                const isActive = activeTab === tab.id;
+                const tabClassName = `scroll-mx-3 inline-flex h-12 shrink-0 items-center justify-center border-b-2 px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-bar ${
+                  isActive
+                    ? 'border-brand-bar text-foreground'
+                    : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
+                }`;
+                const tabContent = (
                   <span className="flex items-center gap-1.5">
                     <span>{tab.name}</span>
-                    {tab.badge && (
-                      <span
-                        aria-label={`${tab.badge} unread`}
-                        className="min-w-5 rounded-sm bg-primary px-1.5 text-center text-xs font-bold leading-5 text-primary-foreground"
-                      >
-                        {tab.badge}
+                    {tab.badge ? (
+                      <span className="min-w-5 rounded-sm bg-primary px-1.5 text-center text-xs font-bold leading-5 text-primary-foreground">
+                        <span aria-hidden="true">{tab.badge}</span>
+                        <span className="sr-only">
+                          {' '}
+                          {tab.badge} {tab.badgeLabel ?? 'unread'}
+                        </span>
                       </span>
-                    )}
+                    ) : null}
                   </span>
-                </button>
-              ))}
+                );
+
+                if (tab.href) {
+                  return (
+                    <Link
+                      key={tab.id}
+                      href={tab.href}
+                      onFocus={(event) => {
+                        event.currentTarget.scrollIntoView({
+                          block: 'nearest',
+                          inline: 'nearest',
+                        });
+                      }}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={tabClassName}
+                    >
+                      {tabContent}
+                    </Link>
+                  );
+                }
+
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => onTabChange(tab.id)}
+                    onPointerEnter={() => void preloadLeagueTab(tab.id)}
+                    onPointerDown={() => void preloadLeagueTab(tab.id)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        void preloadLeagueTab(tab.id);
+                      }
+                    }}
+                    onFocus={(event) => {
+                      event.currentTarget.scrollIntoView({
+                        block: 'nearest',
+                        inline: 'nearest',
+                      });
+                    }}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={tabClassName}
+                  >
+                    {tabContent}
+                  </button>
+                );
+              })}
             </div>
           ))}
         </div>

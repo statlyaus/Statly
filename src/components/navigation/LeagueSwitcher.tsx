@@ -187,7 +187,7 @@ export default function LeagueSwitcher() {
         </PopoverTrigger>
         <PopoverContent
           aria-label="Select league"
-          className="w-[min(20rem,calc(100vw-2rem))] min-w-0 p-0"
+          className="w-[min(20rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] min-w-0 p-0"
         >
           <Command>
             <div className="p-2">

@@ -237,19 +237,38 @@ export default function DraftHistoryDetailPage() {
                   role="tablist"
                   aria-label="Draft history views"
                 >
-                  {[
-                    { id: 'rounds' as const, label: 'Rounds', icon: TableProperties },
-                    { id: 'rosters' as const, label: 'Rosters', icon: Users },
-                    { id: 'timeline' as const, label: 'Timeline', icon: Clock3 },
-                  ].map((tab) => {
+                  {(
+                    [
+                      { id: 'rounds', label: 'Rounds', icon: TableProperties },
+                      { id: 'rosters', label: 'Rosters', icon: Users },
+                      { id: 'timeline', label: 'Timeline', icon: Clock3 },
+                    ] as const
+                  ).map((tab, index, tabs) => {
                     const Icon = tab.icon;
                     return (
                       <button
                         key={tab.id}
+                        id={`draft-history-tab-${tab.id}`}
                         type="button"
                         role="tab"
                         aria-selected={activeTab === tab.id}
+                        aria-controls={`draft-history-panel-${tab.id}`}
+                        tabIndex={activeTab === tab.id ? 0 : -1}
                         onClick={() => setActiveTab(tab.id)}
+                        onKeyDown={(event) => {
+                          let nextIndex = -1;
+                          if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
+                          else if (event.key === 'ArrowLeft')
+                            nextIndex = (index - 1 + tabs.length) % tabs.length;
+                          else if (event.key === 'Home') nextIndex = 0;
+                          else if (event.key === 'End') nextIndex = tabs.length - 1;
+                          if (nextIndex === -1) return;
+                          event.preventDefault();
+                          const next = tabs[nextIndex];
+                          if (!next) return;
+                          setActiveTab(next.id);
+                          document.getElementById(`draft-history-tab-${next.id}`)?.focus();
+                        }}
                         className={chipStyles({
                           picked: activeTab === tab.id,
                           className: 'justify-center',
@@ -275,23 +294,29 @@ export default function DraftHistoryDetailPage() {
               </div>
             </section>
 
-            {activeTab === 'rounds' && (
-              <RoundsView draft={draft} query={query} onClearSearch={() => setQuery('')} />
-            )}
-            {activeTab === 'rosters' && (
-              <RostersView
-                participants={draft.participants}
-                query={query}
-                onClearSearch={() => setQuery('')}
-              />
-            )}
-            {activeTab === 'timeline' && (
-              <TimelineView
-                picks={filteredTimeline}
-                query={query}
-                onClearSearch={() => setQuery('')}
-              />
-            )}
+            <div
+              id={`draft-history-panel-${activeTab}`}
+              role="tabpanel"
+              aria-labelledby={`draft-history-tab-${activeTab}`}
+            >
+              {activeTab === 'rounds' && (
+                <RoundsView draft={draft} query={query} onClearSearch={() => setQuery('')} />
+              )}
+              {activeTab === 'rosters' && (
+                <RostersView
+                  participants={draft.participants}
+                  query={query}
+                  onClearSearch={() => setQuery('')}
+                />
+              )}
+              {activeTab === 'timeline' && (
+                <TimelineView
+                  picks={filteredTimeline}
+                  query={query}
+                  onClearSearch={() => setQuery('')}
+                />
+              )}
+            </div>
           </>
         )}
       </div>

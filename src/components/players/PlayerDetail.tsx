@@ -227,7 +227,7 @@ export const PlayerDetail = ({ player }: PlayerDetailProps) => {
           <PlayerDecisionDashboard player={player} matchLogs={matchLogs} />
         </div>
 
-        <aside className="min-w-0 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
+        <aside className="flex min-w-0 flex-col xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-hidden">
           <PlayerLeagueAvailabilityPanel playerId={player.id} />
         </aside>
       </div>

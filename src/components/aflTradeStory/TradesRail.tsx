@@ -97,7 +97,27 @@ export function TradesRail({ stories, query, choices }: FilterProps) {
       className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto border-r border-border bg-muted px-3 py-4"
     >
       <div className="rail-group">
-        <h2 className={`${label} px-2 pb-1`}>Year</h2>
+        <h2 className={`${label} px-2 pb-1`}>Order</h2>
+        <ul>
+          {(['newest', 'biggest'] as const).map((sort) => (
+            <li key={sort}>
+              <Link
+                href={tradesListHref({ ...at, sort })}
+                prefetch={false}
+                aria-current={query.sort === sort ? 'true' : undefined}
+                className={item}
+              >
+                <span className={`rail-label ${query.sort === sort ? marked : ''}`}>
+                  {sort === 'newest' ? 'Newest first' : 'Biggest result first'}
+                </span>
+                <FilterPending />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <details open className="rail-group">
+        <summary className={`${label} min-h-6 cursor-pointer px-2 py-1`}>Year</summary>
         <ul>
           <RailLink
             href={tradesListHref({ ...atYear, year: null })}
@@ -117,21 +137,21 @@ export function TradesRail({ stories, query, choices }: FilterProps) {
             </RailLink>
           ))}
         </ul>
-      </div>
-      <div className="rail-group">
-        <div className="flex items-baseline justify-between px-2 pb-1">
-          <h2 className={label}>Club</h2>
-          {query.club === null ? null : (
+      </details>
+      <details open className="rail-group">
+        <summary className={`${label} min-h-6 cursor-pointer px-2 py-1`}>Club</summary>
+        {query.club === null ? null : (
+          <div className="px-2 pb-1">
             <Link
               href={tradesListHref({ ...at, club: null })}
               prefetch={false}
-              className="font-display ts-small font-semibold text-primary underline underline-offset-2"
+              className="inline-flex min-h-6 items-center font-display ts-small font-semibold text-primary underline underline-offset-2"
             >
               Clear
               <FilterPending />
             </Link>
-          )}
-        </div>
+          </div>
+        )}
         <ul>
           <RailLink
             href={tradesListHref({ ...at, club: null })}
@@ -154,27 +174,7 @@ export function TradesRail({ stories, query, choices }: FilterProps) {
             );
           })}
         </ul>
-      </div>
-      <div className="rail-group">
-        <h2 className={`${label} px-2 pb-1`}>Order</h2>
-        <ul>
-          {(['newest', 'biggest'] as const).map((sort) => (
-            <li key={sort}>
-              <Link
-                href={tradesListHref({ ...at, sort })}
-                prefetch={false}
-                aria-current={query.sort === sort ? 'true' : undefined}
-                className={item}
-              >
-                <span className={`rail-label ${query.sort === sort ? marked : ''}`}>
-                  {sort === 'newest' ? 'Newest first' : 'Biggest result first'}
-                </span>
-                <FilterPending />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </div>
+      </details>
     </nav>
   );
 }
@@ -187,11 +187,12 @@ export function TradesFilterForm({ stories, query, choices }: FilterProps) {
   const { years, clubs, perYear, perClub } = choices ?? buildTradesFilterChoices(stories, query);
   const year = String(query.years?.join(',') ?? query.year ?? 'all');
   const club = query.club ?? '';
+  const sort = query.sort;
 
   return (
     <ApplyOnChangeForm
       action="/afl/trades"
-      values={{ year, club }}
+      values={{ year, club, sort }}
       aria-label="Filter the trades"
       className="flex flex-wrap items-end gap-3 border-b border-border bg-muted px-4 py-3"
     >
@@ -220,7 +221,13 @@ export function TradesFilterForm({ stories, query, choices }: FilterProps) {
           ))}
         </select>
       </label>
-      {query.sort === 'biggest' ? <input type="hidden" name="sort" value="biggest" /> : null}
+      <label className="grid gap-1">
+        <span className={label}>Order</span>
+        <select name="sort" defaultValue={sort} className={fieldStyles()}>
+          <option value="newest">Newest first</option>
+          <option value="biggest">Biggest result first</option>
+        </select>
+      </label>
       <noscript>
         <button type="submit" className={buttonStyles({ variant: 'outline', size: 'md' })}>
           Show trades

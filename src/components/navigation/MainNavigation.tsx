@@ -98,6 +98,7 @@ export default function MainNavigation({
       <AlertContainer alerts={alerts} onRemove={removeAlert} />
 
       <header
+        data-sticky-header="app"
         className={`ground-cobalt sticky top-0 z-50 border-b border-transparent ${
           scrolled ? 'shadow-md' : ''
         }`}

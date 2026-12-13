@@ -234,7 +234,11 @@ export function PopoverContent({
         left: position?.left ?? 0,
         ...style,
       }}
-      className={cn(floatingStyles(), 'z-[120] min-w-[18rem] p-2 outline-none', className)}
+      className={cn(
+        floatingStyles(),
+        'z-[120] min-w-[min(18rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] p-2 outline-none',
+        className
+      )}
     >
       {children}
     </div>
