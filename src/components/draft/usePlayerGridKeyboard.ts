@@ -29,11 +29,13 @@ export function usePlayerGridKeyboard({
   // Keyboard navigation
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent, playerIndex: number) => {
+      if (players.length === 0) return;
       switch (event.key) {
         case 'ArrowDown': {
           event.preventDefault();
           const nextIndex = Math.min(playerIndex + 1, players.length - 1);
           setFocusedRow(nextIndex);
+          rowRefs.current[nextIndex]?.focus();
           rowRefs.current[nextIndex]?.scrollIntoView({ block: 'center' });
           break;
         }
@@ -41,6 +43,7 @@ export function usePlayerGridKeyboard({
           event.preventDefault();
           const prevIndex = Math.max(playerIndex - 1, 0);
           setFocusedRow(prevIndex);
+          rowRefs.current[prevIndex]?.focus();
           rowRefs.current[prevIndex]?.scrollIntoView({ block: 'center' });
           break;
         }
@@ -59,6 +62,7 @@ export function usePlayerGridKeyboard({
         case 'Home': {
           event.preventDefault();
           setFocusedRow(0);
+          rowRefs.current[0]?.focus();
           rowRefs.current[0]?.scrollIntoView({ block: 'start' });
           break;
         }
@@ -66,6 +70,7 @@ export function usePlayerGridKeyboard({
           event.preventDefault();
           const lastIndex = players.length - 1;
           setFocusedRow(lastIndex);
+          rowRefs.current[lastIndex]?.focus();
           rowRefs.current[lastIndex]?.scrollIntoView({ block: 'end' });
           break;
         }

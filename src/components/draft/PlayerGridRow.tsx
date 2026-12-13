@@ -4,7 +4,7 @@ import React from 'react';
 import { CheckCircle2, ListPlus, Star, X } from 'lucide-react';
 
 import { ClubSquare } from '@/components/ui/ClubSquare';
-import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, focusOutlineInset, tableStyles } from '@/components/ui/controlStyles';
 import { getStatlyZPresentation } from '@/lib/statlyZPresentation';
 import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
@@ -284,6 +284,7 @@ interface PlayerTableRowProps {
   player: DraftPlayer;
   index: number;
   isFocused: boolean;
+  isTabStop?: boolean;
   isSelected: boolean;
   isQueued: boolean;
   isWatched: boolean;
@@ -306,6 +307,7 @@ export function PlayerTableRow({
   player,
   index,
   isFocused,
+  isTabStop,
   isSelected,
   isQueued,
   isWatched,
@@ -325,8 +327,8 @@ export function PlayerTableRow({
 }: PlayerTableRowProps): React.JSX.Element {
   const rowClassName = cn(
     tableStyles.linkRow,
-    'group cursor-pointer bg-card [content-visibility:auto] hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-    isFocused && 'bg-muted ring-2 ring-inset ring-ring',
+    `group cursor-pointer bg-card [content-visibility:auto] hover:bg-muted ${focusOutlineInset}`,
+    isFocused && 'bg-muted outline-[3px] outline-dashed outline-ring -outline-offset-[3px]',
     isSelected && 'bg-primary/15'
   );
 
@@ -335,10 +337,14 @@ export function PlayerTableRow({
       key={player.id}
       ref={(element) => registerRow(index, element)}
       className={rowClassName}
-      tabIndex={0}
+      tabIndex={(isTabStop ?? (isFocused || index === 0)) ? 0 : -1}
       onKeyDown={(event) => onKeyDown(event, index)}
       onFocus={() => onFocusChange(index)}
-      onBlur={() => onFocusChange(null)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          onFocusChange(null);
+        }
+      }}
       onClick={() => pickControls.onArm(player)}
       aria-label={`${player.name}, ${player.position}, ${player.club}. Press Enter to choose, then confirm the pick.`}
       aria-rowindex={index + (visibleCategories.length > 0 ? 3 : 2)}

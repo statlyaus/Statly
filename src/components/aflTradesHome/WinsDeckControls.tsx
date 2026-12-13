@@ -57,7 +57,7 @@ export function WinsDeckControls({
             aria-pressed={index === open}
             onClick={() => onChoose(index)}
             onKeyDown={onArrowKey}
-            className={`group/seg flex flex-1 cursor-pointer items-center py-2 ${focusOutline}`}
+            className={`group/seg flex min-h-11 flex-1 cursor-pointer items-center py-5 ${focusOutline}`}
           >
             <span
               aria-hidden="true"
