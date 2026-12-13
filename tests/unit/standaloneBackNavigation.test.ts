@@ -79,4 +79,23 @@ describe('home-screen app: no page is a dead end', () => {
       expect(wrappedByShell(file) || hasOwnWayOut(file)).toBe(true);
     }
   );
+
+  // A plain link to an API route opens the response in the app window. A failed export would leave
+  // raw JSON on screen with nothing to tap. `download` saves the file and keeps the page in place.
+  it('every link to an API route downloads instead of navigating', () => {
+    const sourceFiles = (dir: string): string[] =>
+      fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) return full === path.join(appDir, 'dev') ? [] : sourceFiles(full);
+        return /\.tsx$/.test(entry.name) && !/\.test\.tsx$/.test(entry.name) ? [full] : [];
+      });
+    const srcDir = path.resolve(appDir, '..');
+    const apiLinks = sourceFiles(srcDir).flatMap((file) =>
+      [...read(file).matchAll(/<a\b[^>]*href=\{?["'`]\/api\/[^>]*>/g)].map(([tag]) => ({
+        file: path.relative(srcDir, file),
+        tag,
+      }))
+    );
+    expect(apiLinks.filter(({ tag }) => !/\sdownload\b/.test(tag))).toEqual([]);
+  });
 });

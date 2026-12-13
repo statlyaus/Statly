@@ -53,9 +53,7 @@ export function DraftTradesExplorerHero({ explorer }: { explorer: DraftTradesExp
           >
             <span>Keyboard:</span>
             <kbd className={kbdStyles}>j</kbd>
-            <span aria-hidden="true">
-              /
-            </span>
+            <span aria-hidden="true">/</span>
             <kbd className={kbdStyles}>k</kbd>
             <span>move through the index.</span>
           </div>
@@ -63,6 +61,7 @@ export function DraftTradesExplorerHero({ explorer }: { explorer: DraftTradesExp
         <div className="flex flex-wrap items-center gap-2 lg:justify-end">
           <a
             href={`/api/draft-trades/export?${exportParams.toString()}`}
+            download
             className={buttonStyles({ variant: 'primary' })}
           >
             Export CSV
