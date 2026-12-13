@@ -64,6 +64,12 @@ describe('lockups: one unit', () => {
     expect(link).toContain('sc-line-words');
   });
 
+  it('a trade offer header does not light up on hover, since only its chevron opens it', () => {
+    expect(read('src/components/league/trades/TradeOfferCard.tsx')).not.toContain(
+      "'hover:bg-muted'"
+    );
+  });
+
   it('a draft trade card only lights up on hover when the whole card opens something', () => {
     expect(read('src/components/draft/DraftTradesDesktopList.tsx')).not.toContain(
       'hover:bg-muted/60'
@@ -79,6 +85,21 @@ describe('lockups: same size in a row', () => {
     expect(row).not.toContain('size="sm"');
   });
 
+  it('team cards side by side stretch to one height, so their shortcut bars line up', () => {
+    const source = read('src/components/dashboard/DashboardCards.tsx');
+    expect(source).toContain('flex h-full flex-col overflow-hidden');
+    expect(source).toContain('mt-auto grid auto-cols-fr');
+  });
+
+  it('the trade roster Next button and the league switcher are 44px at every width', () => {
+    expect(read('src/components/league/trades/TradeRosterWorkspace.tsx')).not.toContain(
+      'max-sm:min-h-11'
+    );
+    expect(read('src/components/navigation/LeagueSwitcher.tsx')).toMatch(
+      /<PopoverTrigger className="[^"]*min-h-11/
+    );
+  });
+
   it.each([
     ['src/components/ui/RouteErrorState.tsx', 'flex flex-col items-stretch gap-2'],
     ['src/components/commissioner/CommissionerWorkspace.tsx', 'flex flex-col items-stretch gap-2'],
@@ -89,6 +110,12 @@ describe('lockups: same size in a row', () => {
 });
 
 describe('lockups: monograms', () => {
+  it('a trade offer shows the other team symbol, not initials', () => {
+    const source = read('src/components/league/trades/TradeOfferCard.tsx');
+    expect(source).not.toContain('logoUrl={null}');
+    expect(source).toContain('logoUrl={opponentParty.teamLogoUrl}');
+  });
+
   it('a scheduled result shows the opponent symbol, falling back to initials only without one', () => {
     const source = read('src/components/league/standings/StandingsResults.tsx');
     expect(source).not.toContain('getTeamInitials');
