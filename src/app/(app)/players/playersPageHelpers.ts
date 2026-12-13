@@ -10,6 +10,19 @@ export type PlayersSortKey = 'name' | 'games' | FantasyCategoryKey;
 export type PlayersSortDir = 'asc' | 'desc';
 
 export const PLAYERS_PAGE_SIZE = 50;
+export const PLAYER_POSITION_OPTIONS = ['DEF', 'MID', 'RUC', 'FWD'] as const;
+
+export function matchesPositionFilter(
+  position: string | null | undefined,
+  positionFilter: string
+): boolean {
+  if (!positionFilter || positionFilter === 'ALL') return true;
+  if (!position) return false;
+  return position
+    .toUpperCase()
+    .split(/[/,\s]+/)
+    .includes(positionFilter.toUpperCase());
+}
 
 export const PLAYERS_CATEGORY_COLUMNS = REAL_DATA_NINE_CATEGORY_PRESET.map((key) => ({
   key,
@@ -71,11 +84,13 @@ export function filterAndSortPlayers(
   {
     query,
     teamFilter,
+    positionFilter = 'ALL',
     sortKey,
     sortDir,
   }: {
     query: string;
     teamFilter: string;
+    positionFilter?: string;
     sortKey: PlayersSortKey;
     sortDir: PlayersSortDir;
   }
@@ -87,6 +102,7 @@ export function filterAndSortPlayers(
     .filter(
       (player) =>
         (teamFilter === 'ALL' || player.team === teamFilter) &&
+        matchesPositionFilter(player.position, positionFilter) &&
         (normalizedQuery.length === 0 ||
           player.name.toLowerCase().includes(normalizedQuery) ||
           player.team?.toLowerCase().includes(normalizedQuery))
