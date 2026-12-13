@@ -36,8 +36,7 @@ export interface LeagueSeasonState {
 }
 
 export type LeagueSeasonStateResult =
-  | { ok: true; data: LeagueSeasonState }
-  | { ok: false; status: 403 | 404; error: string };
+  { ok: true; data: LeagueSeasonState } | { ok: false; status: 403 | 404; error: string };
 
 function toRoundStatus(
   round: { status: string; startsAt: Date | null; endsAt: Date | null },
@@ -60,6 +59,71 @@ function isRoundInTimeWindow(
     round.startsAt.getTime() <= now.getTime() &&
     (!round.endsAt || now.getTime() <= round.endsAt.getTime())
   );
+}
+
+export interface SeasonStateRoundRow {
+  id: string;
+  round: number;
+  aflRound: number | null;
+  phase: string;
+  status: string;
+  startsAt: Date | null;
+  endsAt: Date | null;
+}
+
+export interface SeasonStateLeagueRow {
+  id: string;
+  activeSeason: {
+    id: string;
+    label: string;
+    year: number | null;
+    startsAt: Date | null;
+    endsAt: Date | null;
+  } | null;
+  settings: {
+    competitionStatus: LeagueSeasonState['competitionStatus'];
+    competitionRulesVersion: number;
+  };
+}
+
+export function buildLeagueSeasonStateFromRows(
+  league: SeasonStateLeagueRow,
+  rounds: readonly SeasonStateRoundRow[],
+  now: Date
+): LeagueSeasonState {
+  const activeRoundId =
+    rounds.find((round) => isRoundInTimeWindow(round, now))?.id ??
+    rounds.find((round) => round.status === 'LOCKED')?.id ??
+    null;
+
+  return {
+    leagueId: league.id,
+    season: league.activeSeason
+      ? {
+          id: league.activeSeason.id,
+          label: league.activeSeason.label,
+          year: league.activeSeason.year,
+          startsAt: league.activeSeason.startsAt?.toISOString() ?? null,
+          endsAt: league.activeSeason.endsAt?.toISOString() ?? null,
+        }
+      : null,
+    competitionStatus: league.settings.competitionStatus,
+    fixtureVersion: league.settings.competitionRulesVersion,
+    schedule: rounds.map((round) => {
+      const current = round.id === activeRoundId;
+      return {
+        id: round.id,
+        round: round.round,
+        roundLabel: `Round ${round.round}`,
+        aflRound: round.aflRound,
+        phase: round.phase === 'FINALS' ? 'finals' : 'regular',
+        status: toRoundStatus(round, current),
+        current,
+        startsAt: round.startsAt?.toISOString() ?? null,
+        endsAt: round.endsAt?.toISOString() ?? null,
+      };
+    }),
+  };
 }
 
 export async function getAuthorizedLeagueSeasonState(
@@ -88,7 +152,6 @@ export async function getAuthorizedLeagueSeasonState(
       members: {
         where: { userId: input.userId },
         select: { isActive: true, status: true },
-        take: 1,
       },
     },
   });
@@ -97,8 +160,7 @@ export async function getAuthorizedLeagueSeasonState(
     return { ok: false, status: 404, error: 'League not found' };
   }
 
-  const membership = league.members[0];
-  if (!membership || !isActivePrismaMembership(membership)) {
+  if (!league.members.some(isActivePrismaMembership)) {
     return { ok: false, status: 403, error: 'Forbidden' };
   }
 
@@ -119,40 +181,9 @@ export async function getAuthorizedLeagueSeasonState(
       })
     : [];
   const now = input.now ?? new Date();
-  const activeRoundId =
-    rounds.find((round) => isRoundInTimeWindow(round, now))?.id ??
-    rounds.find((round) => round.status === 'LOCKED')?.id ??
-    null;
 
   return {
     ok: true,
-    data: {
-      leagueId: league.id,
-      season: league.activeSeason
-        ? {
-            id: league.activeSeason.id,
-            label: league.activeSeason.label,
-            year: league.activeSeason.year,
-            startsAt: league.activeSeason.startsAt?.toISOString() ?? null,
-            endsAt: league.activeSeason.endsAt?.toISOString() ?? null,
-          }
-        : null,
-      competitionStatus: league.settings.competitionStatus,
-      fixtureVersion,
-      schedule: rounds.map((round) => {
-        const current = round.id === activeRoundId;
-        return {
-          id: round.id,
-          round: round.round,
-          roundLabel: `Round ${round.round}`,
-          aflRound: round.aflRound,
-          phase: round.phase === 'FINALS' ? 'finals' : 'regular',
-          status: toRoundStatus(round, current),
-          current,
-          startsAt: round.startsAt?.toISOString() ?? null,
-          endsAt: round.endsAt?.toISOString() ?? null,
-        };
-      }),
-    },
+    data: buildLeagueSeasonStateFromRows(league, rounds, now),
   };
 }
