@@ -27,7 +27,7 @@ export function GroupRow({ label, statCount }: { label: string; statCount: numbe
       {variants.map((variant) => (
         <tr key={variant.className} className={variant.className}>
           <th
-            scope="colgroup"
+            scope="rowgroup"
             colSpan={variant.span}
             className="py-1.5 text-left text-xs font-semibold text-muted-foreground"
           >

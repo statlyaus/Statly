@@ -1,6 +1,6 @@
 'use client';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
 import type { CompetitionSnapshot } from './competitionSettingsModel';
 import type { CompetitionSettingsState } from './useCompetitionSettings';
 
@@ -28,7 +28,7 @@ export function CompetitionDeadlineForm({
         <select
           value={fallbackRound}
           onChange={(event) => setFallbackRound(event.target.value)}
-          className="h-10 rounded-md border border-border bg-field px-3"
+          className={fieldStyles()}
         >
           <option value="">Choose round</option>
           {snapshot.rounds
@@ -47,7 +47,7 @@ export function CompetitionDeadlineForm({
           type="datetime-local"
           value={fallbackLockAt}
           onChange={(event) => setFallbackLockAt(event.target.value)}
-          className="h-10 rounded-md border border-border bg-field px-3"
+          className={fieldStyles()}
         />
       </label>
       <button

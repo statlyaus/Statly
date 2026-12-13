@@ -1,11 +1,18 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { League, LeagueMember } from '@/types/leagues';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
-import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
+import {
+  buttonStyles,
+  focusOutline,
+  tableStyles,
+  textLinkStyles,
+} from '@/components/ui/controlStyles';
+import { Spinner } from '@/components/ui/Spinner';
 import { cn } from '@/lib/utils';
 import {
   formatLeagueMemberJoinedAt,
@@ -142,8 +149,14 @@ export function LeagueTeamsPanel({
           {teamActionMessage.text}
         </div>
       )}
-      <div className={cn(tableStyles.frame, 'overflow-hidden')}>
-        <table className={cn(tableStyles.table, 'min-w-full table-fixed')}>
+      <div
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- A wide table needs a keyboard-scroll target.
+        tabIndex={0}
+        role="region"
+        aria-label="League teams"
+        className={cn(tableStyles.frame, focusOutline)}
+      >
+        <table className={cn(tableStyles.table, 'min-w-[44rem] table-fixed')}>
           <colgroup>
             <col className="w-[34%]" />
             <col className="w-[16%]" />
@@ -153,11 +166,21 @@ export function LeagueTeamsPanel({
           </colgroup>
           <thead>
             <tr className={tableStyles.headRow}>
-              <th className={tableStyles.th}>Team</th>
-              <th className={tableStyles.th}>Access</th>
-              <th className={tableStyles.th}>Status</th>
-              <th className={tableStyles.th}>Joined</th>
-              <th className={cn(tableStyles.th, 'text-right')}>Actions</th>
+              <th scope="col" className={cn(tableStyles.th, 'sticky left-0 z-10 bg-muted')}>
+                Team
+              </th>
+              <th scope="col" className={tableStyles.th}>
+                Access
+              </th>
+              <th scope="col" className={tableStyles.th}>
+                Status
+              </th>
+              <th scope="col" className={tableStyles.th}>
+                Joined
+              </th>
+              <th scope="col" className={cn(tableStyles.th, 'text-right')}>
+                Actions
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -166,21 +189,33 @@ export function LeagueTeamsPanel({
               const canRemoveMember = canRemoveTeams && member.userId !== league.ownerId;
 
               return (
-                <tr
-                  key={member.id}
-                  className={cn(tableStyles.row, 'bg-card transition-colors hover:bg-muted')}
-                >
-                  <td className={tableStyles.td}>
+                <tr key={member.id} className={cn(tableStyles.row, 'bg-card')}>
+                  <td
+                    className={cn(
+                      tableStyles.td,
+                      'sticky left-0 z-[1] bg-card shadow-[1px_0_0_0_var(--border)]'
+                    )}
+                  >
                     <div className="flex min-w-0 items-center gap-3">
                       <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-sm font-semibold text-foreground">
                         {getTeamInitials(member.teamName)}
                       </div>
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-foreground">
-                          {member.teamName || 'Unnamed team'}
+                        <p className="break-words text-sm font-semibold text-foreground">
+                          {member.isActive !== false ? (
+                            <Link
+                              href={`/leagues/${encodeURIComponent(league.id)}/teams/${encodeURIComponent(member.id)}`}
+                              className={textLinkStyles}
+                            >
+                              {member.teamName || 'Unnamed team'}
+                            </Link>
+                          ) : (
+                            member.teamName || 'Unnamed team'
+                          )}
                         </p>
-                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                          {member.userId}
+                        {/* Both ends of an ID tell people apart, so it is cut in the middle. */}
+                        <p className="mt-0.5 text-xs text-muted-foreground" title={member.userId}>
+                          {middleEllipsis(member.userId)}
                         </p>
                       </div>
                     </div>
@@ -213,7 +248,14 @@ export function LeagueTeamsPanel({
                           aria-label={`Remove ${member.teamName}`}
                           className={buttonStyles({ variant: 'outline', size: 'sm' })}
                         >
-                          {removingUserId === member.userId ? 'Removing…' : 'Remove'}
+                          {removingUserId === member.userId ? (
+                            <>
+                              <Spinner size="sm" inherit />
+                              Removing…
+                            </>
+                          ) : (
+                            'Remove'
+                          )}
                         </button>
                       ) : (
                         <span className="text-xs font-medium text-muted-foreground">-</span>
@@ -229,4 +271,8 @@ export function LeagueTeamsPanel({
       {confirmDialog}
     </section>
   );
+}
+
+function middleEllipsis(value: string): string {
+  return value.length > 14 ? `${value.slice(0, 4)}…${value.slice(-6)}` : value;
 }

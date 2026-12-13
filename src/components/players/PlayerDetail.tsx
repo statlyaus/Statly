@@ -1,14 +1,14 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import type { Player } from '@/types/players';
 import type { MatchLog } from '@/types/matchLogs';
 import { fetchApi } from '@/lib/api';
 import { ClubSquare } from '@/components/ui/ClubSquare';
 import PlayerSummaryCard from './PlayerSummaryCard';
 import MatchLogTable from '../matchLogs/MatchLogTable';
-import PlayerChart from './PlayerChart';
 import { PlayerLeagueAvailabilityPanel } from './PlayerLeagueAvailabilityPanel';
 import { LeagueSocialDiscussButton } from '../league/LeagueSocialDiscussButton';
 import { Spinner } from '../ui/Spinner';
@@ -24,11 +24,20 @@ import {
 } from './playerDetailHelpers';
 import { PlayerDecisionDashboard } from './PlayerDecisionDashboard';
 
+const PlayerChart = dynamic(() => import('./PlayerChart'), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-64 items-center justify-center border border-border bg-card">
+      <Spinner label="Loading the chart" />
+    </div>
+  ),
+});
+
 type PlayerDetailProps = {
   player: Player;
 };
 
-export const PlayerDetail = ({ player }: PlayerDetailProps) => {
+export const PlayerDetail = ({ player }: PlayerDetailProps): ReactElement => {
   const [matchLogs, setMatchLogs] = useState<MatchLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -119,7 +128,7 @@ export const PlayerDetail = ({ player }: PlayerDetailProps) => {
       }
     };
 
-    getMatchLogs();
+    void getMatchLogs();
   }, [player]);
 
   if (!player) {

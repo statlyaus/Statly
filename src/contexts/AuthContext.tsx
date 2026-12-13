@@ -39,11 +39,14 @@ export interface AuthUser {
     email?: string | null;
     displayName?: string | null;
   }>;
+  providerIds?: string[];
   metadata: {
     creationTime?: string;
     lastSignInTime?: string;
   };
 }
+
+export { formatSignInMethod } from '@/lib/authSignInMethod';
 
 interface AuthContextType {
   user: AuthUser | null;
@@ -79,6 +82,7 @@ function toDevelopmentAuthUser(): AuthUser {
     displayName: developmentUser.displayName,
     emailVerified: true,
     photoURL: null,
+    providerIds: ['password'],
     metadata: {},
   };
 }
@@ -147,7 +151,31 @@ export function AuthProvider({
             if (!cancelled && version === authStateVersion) {
               // A fresh sign-in ends any "sign in again" prompt left from the lapsed one.
               clearSignInExpired();
-              setUser(firebaseUser);
+              const providerData = Array.isArray(firebaseUser.providerData)
+                ? firebaseUser.providerData
+                    .filter((provider): provider is NonNullable<typeof provider> =>
+                      Boolean(provider?.providerId)
+                    )
+                    .map((provider) => ({
+                      providerId: provider.providerId,
+                      email: provider.email,
+                      displayName: provider.displayName,
+                    }))
+                : [];
+              const providerIds = providerData.map((provider) => provider.providerId);
+              setUser({
+                uid: firebaseUser.uid,
+                email: firebaseUser.email,
+                displayName: firebaseUser.displayName,
+                photoURL: firebaseUser.photoURL,
+                emailVerified: firebaseUser.emailVerified,
+                providerData,
+                providerIds,
+                metadata: {
+                  creationTime: firebaseUser.metadata?.creationTime,
+                  lastSignInTime: firebaseUser.metadata?.lastSignInTime,
+                },
+              });
             }
           })
           .catch((error) => {

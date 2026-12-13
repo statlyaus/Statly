@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { DAWSON_SEASONS } from '@/components/aflTradeMethod/dawsonExample';
 import { Meet } from '@/components/aflTradeMethod/ExplainerIntroVisuals';
-import { Stint, ValueLine } from '@/components/aflTradeMethod/ExplainerOutcomeVisuals';
+import { Scale, Stint, ValueLine } from '@/components/aflTradeMethod/ExplainerOutcomeVisuals';
 import { StepVisual } from '@/components/aflTradeMethod/ExplainerVisuals';
 import type { Step } from '@/components/aflTradeMethod/explainerSteps';
 
@@ -65,5 +65,26 @@ describe('method page charts: what a reader hears and sees', () => {
     expect(textOf(key)).toMatch(
       /^His \d{4} PAV by part Attack [\d.]+ Midfield [\d.]+ Defence [\d.]+$/u
     );
+  });
+});
+
+describe('method page rating scale', () => {
+  const drawn = (value: number) => {
+    const { container, unmount } = render(<Scale value={value} fill="bg-primary" />);
+    const ends = [...container.querySelectorAll('[data-scale-end]')].map(
+      ({ textContent }) => textContent
+    );
+    const left = (container.querySelector('[data-scale-dot]') as HTMLElement).style.left;
+    unmount();
+    return { ends, left };
+  };
+
+  it('runs from 0.75 to 1.25, with a rating placed where it falls', () => {
+    expect(drawn(1.1)).toEqual({ ends: ['0.75', '1.25'], left: '70%' });
+  });
+
+  it('widens to take in a rating past either end, never pinning it at the edge', () => {
+    expect(drawn(1.4)).toEqual({ ends: ['0.60', '1.40'], left: '100%' });
+    expect(drawn(0.68).ends).toEqual(['0.65', '1.35']);
   });
 });

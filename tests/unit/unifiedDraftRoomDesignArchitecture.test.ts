@@ -22,7 +22,7 @@ describe('unified draft room design architecture', () => {
       /className="ground-white absolute right-0 top-0 h-full w-80 overflow-y-auto/
     );
     expect(roomSource).toContain('text-muted-foreground');
-    expect(roomSource).toContain('focus-visible:ring-ring');
+    expect(roomSource).toContain('focusOutline');
     expect(roomSource).not.toContain('bg-primary text-primary-foreground');
     expect(roomSource).not.toContain('bg-foreground/50');
     expect(roomSource).not.toContain('bg-card p-4 text-card-foreground');

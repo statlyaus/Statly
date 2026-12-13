@@ -179,14 +179,27 @@ export function Callout({
   return (
     <g>
       <line x1={x} y1={pinStart} x2={x} y2={pinEnd} stroke="var(--foreground)" strokeWidth={1.5} />
-      <circle
-        cx={x}
-        cy={above ? pinStart : pinEnd}
-        r={5}
-        fill="var(--muted)"
-        stroke="var(--foreground)"
-        strokeWidth={1.5}
-      />
+      {/* A major event's pin is a solid diamond, not a ring, so it differs by shape as well as colour. */}
+      {major ? (
+        <rect
+          data-pin="major"
+          x={x - 5}
+          y={(above ? pinStart : pinEnd) - 5}
+          width={10}
+          height={10}
+          fill="var(--foreground)"
+          transform={`rotate(45 ${x} ${above ? pinStart : pinEnd})`}
+        />
+      ) : (
+        <circle
+          cx={x}
+          cy={above ? pinStart : pinEnd}
+          r={5}
+          fill="var(--muted)"
+          stroke="var(--foreground)"
+          strokeWidth={1.5}
+        />
+      )}
       <circle cx={x} cy={above ? pinEnd : pinStart} r={3.5} fill="var(--foreground)" />
       <rect
         x={x - 10}

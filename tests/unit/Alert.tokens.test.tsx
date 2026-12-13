@@ -28,8 +28,12 @@ describe('Alert', () => {
         </Alert>
       );
 
-      const alert = screen.getByRole('alert');
-      expect(alert).toHaveAttribute('aria-live', 'polite');
+      const alert = screen.getByRole(type === 'error' ? 'alert' : 'status');
+      if (type === 'error') {
+        expect(alert).not.toHaveAttribute('aria-live');
+      } else {
+        expect(alert).toHaveAttribute('aria-live', 'polite');
+      }
       expect(alert).toHaveTextContent(`${type} title`);
       expect(alert).toHaveTextContent(`${type} message`);
       expect(classesIn(alert).filter((name) => RAW_PALETTE_CLASS.test(name))).toEqual([]);
@@ -44,7 +48,7 @@ describe('Alert', () => {
   ] as const)('sets a %s alert on its square ground (%s)', (type, ground) => {
     render(<Alert type={type}>{type} message</Alert>);
 
-    const alert = screen.getByRole('alert');
+    const alert = screen.getByRole(type === 'error' ? 'alert' : 'status');
     expect(alert).toHaveClass(...ground.split(' '));
     expect(classesIn(alert).filter((name) => /^rounded-(?!cut)/.test(name))).toEqual([]);
   });

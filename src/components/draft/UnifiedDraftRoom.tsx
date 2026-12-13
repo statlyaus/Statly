@@ -9,7 +9,7 @@ import DraftWatchlist from '@/components/draft/DraftWatchlist';
 import LivePickHeader from '@/components/draft/LivePickHeader';
 import PickFeed from '@/components/draft/PickFeed';
 import { useLeagueSocialWidget } from '@/components/league/social/LeagueSocialWidgetProvider';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import DraftErrorBoundary from '@/components/ui/ErrorBoundary';
 import { useDraft } from '@/contexts/DraftContext';
 import { useFocusTrap } from '@/hooks/useAccessibility';
@@ -366,7 +366,11 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
         </div>
 
         {/* Main Content */}
-        <main className="mx-auto w-full max-w-[2100px] px-4 pb-6 sm:px-6 lg:px-8">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-[2100px] px-4 pb-6 sm:px-6 lg:px-8 outline-none"
+        >
           {isCompletedDraft ? (
             <section
               aria-label="Draft complete next steps"
@@ -394,7 +398,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                 <div className="grid gap-3 sm:grid-cols-3">
                   <Link
                     href={leagueHubHref}
-                    className="rounded-cut border border-foreground bg-card p-4 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className={`rounded-cut border border-foreground bg-card p-4 text-left transition-colors hover:bg-muted ${focusOutline}`}
                   >
                     <span className="block text-sm font-semibold text-foreground">
                       Go back to league hub
@@ -405,7 +409,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                   </Link>
                   <Link
                     href={historyHref}
-                    className="rounded-cut border border-brand-bar bg-brand-bar p-4 text-left text-brand-bar-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    className={`rounded-cut border border-brand-bar bg-brand-bar p-4 text-left text-brand-bar-foreground transition-opacity hover:opacity-90 ${focusOutline}`}
                   >
                     <span className="block text-sm font-semibold">Review completed draft</span>
                     <span className="mt-2 block text-xs leading-5 text-brand-bar-foreground/80">
@@ -414,7 +418,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                   </Link>
                   <Link
                     href={rosterHref}
-                    className="rounded-cut border border-border bg-muted p-4 text-left transition-colors hover:bg-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className={`rounded-cut border border-border bg-muted p-4 text-left transition-colors hover:bg-border ${focusOutline}`}
                   >
                     <span className="block text-sm font-semibold text-foreground">
                       Review my roster
@@ -600,7 +604,14 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
           )}
           aria-label="Open pick feed"
         >
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg
+            aria-hidden="true"
+            focusable="false"
+            className="w-6 h-6"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
             <path
               strokeLinecap="round"
               strokeLinejoin="round"

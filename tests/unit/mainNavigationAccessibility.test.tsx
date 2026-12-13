@@ -50,7 +50,7 @@ describe('MainNavigation accessibility', () => {
 
     expect(accountButton).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('menu')).toBeInTheDocument();
-    expect(screen.getAllByRole('menuitem')).toHaveLength(4);
+    expect(screen.getAllByRole('menuitem')).toHaveLength(7);
     expect(screen.getByRole('separator')).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Dashboard' })).toBeInTheDocument();
     const accountSettingsItem = screen.getByRole('menuitem', { name: 'Account settings' });

@@ -1,12 +1,18 @@
 'use client';
 
-import React from 'react';
-import { CheckCircle2, Clock, AlertTriangle, XCircle } from 'lucide-react';
+import React, { useState } from 'react';
+import Link from 'next/link';
+import { CheckCircle2, Clock, AlertTriangle, X, XCircle } from 'lucide-react';
 
 import { clubRecordSrText, formatClubRecord } from '@/components/league/noLosers/noLosersDisplay';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SearchField } from '@/components/ui/SearchField';
-import { buttonStyles, fieldLabelStyles, fieldStyles } from '@/components/ui/controlStyles';
+import {
+  buttonStyles,
+  fieldLabelStyles,
+  fieldStyles,
+  textLinkStyles,
+} from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
@@ -65,47 +71,33 @@ export function ClaimStatusIcon({ status }: { status: WaiverClaimStatus }): Reac
   return <Clock className="h-5 w-5 text-muted-foreground" aria-hidden="true" />;
 }
 
-export function WaiverOverview(): React.JSX.Element {
-  const titleId = React.useId();
+export function WaiverOverview({ isFaab = false }: { isFaab?: boolean }): React.JSX.Element {
+  const [dismissed, setDismissed] = useState(false);
+
+  if (dismissed) {
+    return <></>;
+  }
+
   return (
-    <section
-      className="border border-border bg-card p-4 text-card-foreground"
-      aria-labelledby={titleId}
-    >
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))]">
-        <div>
-          <h1 id={titleId} className="text-xl font-semibold text-foreground">
-            Waivers overview
-          </h1>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Players who are not on a league roster are available through the waiver wire. Add from
-            this free-agent table, and drop a rostered player when your roster would exceed the
-            league maximum.
-          </p>
-        </div>
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">Standard waivers</h2>
-          <p className="mt-2 text-xs leading-5 text-muted-foreground">
-            Unsigned players go on waivers after the draft, weekly play, or roster drops. Claims
-            process by waiver order, then unclaimed players become free agents.
-          </p>
-        </div>
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">Salary cap continuous</h2>
-          <p className="mt-2 text-xs leading-5 text-muted-foreground">
-            Teams bid from a budget. Claims process in batches; the highest offer wins, with waiver
-            priority used as the tiebreaker.
-          </p>
-        </div>
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">No waivers</h2>
-          <p className="mt-2 text-xs leading-5 text-muted-foreground">
-            Free agents are immediately available. Most leagues use waivers so every manager has a
-            fair claim window.
-          </p>
-        </div>
-      </div>
-    </section>
+    <div className="flex flex-wrap items-center justify-between gap-3 border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+      <p className="min-w-0 flex-1">
+        {isFaab
+          ? 'FAAB bidding league: place a private bid on available players. The highest bid wins when waivers run, with waiver priority as tiebreaker.'
+          : 'Rolling priority league: claims process in waiver priority order, and winning a claim moves you to the back.'}{' '}
+        <Link href="/help#waivers" className={`${textLinkStyles} whitespace-nowrap`}>
+          How waivers work
+        </Link>
+      </p>
+      <button
+        type="button"
+        onClick={() => setDismissed(true)}
+        aria-label="Hide waiver note"
+        className={buttonStyles({ variant: 'ghost', size: 'xs', className: 'shrink-0' })}
+      >
+        <X className="size-4" aria-hidden="true" />
+        <span className="sr-only">Hide</span>
+      </button>
+    </div>
   );
 }
 
@@ -261,7 +253,7 @@ export function MyClaimsPanel({
                 <div className="flex min-w-0 items-start gap-3">
                   <ClaimStatusIcon status={claim.status} />
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-foreground">
+                    <div className="break-words text-sm font-semibold text-foreground">
                       Add {claim.playerName}
                     </div>
                     <div className="mt-1 text-xs text-muted-foreground">
@@ -286,7 +278,7 @@ export function MyClaimsPanel({
                     <button
                       type="button"
                       onClick={() => onCancelClaim(claim.id)}
-                      className={buttonStyles({ size: 'xs' })}
+                      className={buttonStyles({ size: 'xs', className: 'max-sm:min-h-11' })}
                     >
                       Cancel
                     </button>

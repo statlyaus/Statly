@@ -414,6 +414,23 @@ describe('private trade page: the headline', () => {
     expect(band).toHaveAttribute('tabindex', '0');
     expect(within(band).getByRole('list', { name: 'Who was ahead, point by point' })).toBeVisible();
   });
+
+  it('reads each stop of the year band as when, then who led and by how much PAV', () => {
+    const cameron = model(TRADE.cameron);
+    render(
+      <AflTradeStoryPage
+        model={{ ...cameron, source: { ...cameron.source, audience: 'public' } }}
+      />
+    );
+    const stops = within(screen.getByRole('list', { name: 'Who was ahead, point by point' }))
+      .getAllByRole('listitem')
+      .map(textOf);
+    const nets = cameron.story.nets.tradeAlone;
+    expect(stops).toHaveLength(nets[0]!.line.length);
+    expect(stops[0]).toMatch(/^At the trade, 2020: (level|.+ ahead by \d+\.\d PAV)$/u);
+    expect(stops.at(-1)).toMatch(/^End of 2026: .+ ahead by \d+\.\d PAV$/u);
+    expect(stops.some((stop) => /^2020 draft: /u.test(stop))).toBe(true);
+  });
 });
 
 describe('private trade page: values not in yet', () => {
@@ -492,7 +509,7 @@ describe('private trade page: the lineage map', () => {
     expect(within(panel).getByRole('heading')).toHaveFocus();
     expect(window.location.hash).toBe('#trade=trade%3A2021-gee-wbd');
     expect(textOf(panel)).toContain(
-      'Pick 32 · 2021 (GWS) · became Paul Curtis (at North Melbourne) 51.6'
+      'Pick 32 · 2021 (GWS) · became Paul Curtis (at North Melbourne) PAV now 51.6'
     );
     expect(
       within(panel).getByRole('link', { name: 'Trade page for Geelong and Western Bulldogs, 2021' })

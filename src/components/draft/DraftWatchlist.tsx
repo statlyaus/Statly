@@ -1,6 +1,9 @@
 'use client';
 
+import { useRef } from 'react';
 import { Bookmark, Search } from 'lucide-react';
+
+import { SearchClearButton } from '@/components/ui/SearchClearButton';
 
 import type { DraftPlayer } from '@/types/draft';
 import { cn } from '@/lib/utils';
@@ -38,6 +41,7 @@ export default function DraftWatchlist({
   isLoading = false,
   isQueueMutationPending = false,
 }: WatchlistProps) {
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const {
     showAvailableOnly,
     setShowAvailableOnly,
@@ -104,16 +108,25 @@ export default function DraftWatchlist({
               aria-hidden="true"
             />
             <input
+              ref={searchInputRef}
               type="search"
               enterKeyHint="search"
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="Search watchlist..."
-              className="h-10 w-full rounded-cut border border-input bg-field py-2 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+              className={`h-10 w-full rounded-cut border border-input bg-field py-2 pl-9 ${searchQuery ? 'pr-11' : 'pr-3'} text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring [&::-webkit-search-cancel-button]:appearance-none`}
             />
+            {searchQuery ? (
+              <SearchClearButton
+                onClear={() => {
+                  setSearchQuery('');
+                  searchInputRef.current?.focus();
+                }}
+              />
+            ) : null}
           </label>
 
-          <label className="inline-flex w-fit items-center gap-2 text-xs font-medium text-muted-foreground">
+          <label className="inline-flex min-h-11 w-fit cursor-pointer items-center gap-2 text-xs font-medium text-muted-foreground">
             <input
               type="checkbox"
               checked={showAvailableOnly}

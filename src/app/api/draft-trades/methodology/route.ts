@@ -1,5 +1,5 @@
-import type { NextRequest } from 'next/server';
-import { commonErrors, successResponse } from '@/lib/apiResponse';
+import type { NextRequest, NextResponse } from 'next/server';
+import { commonErrors, PUBLIC_CACHE_HEADERS, successResponse } from '@/lib/apiResponse';
 import { logger } from '@/lib/logger';
 import { AflTradeMethodologyReadError } from '@/server/aflTradeIntelligence/publication/methodologyReadService';
 import { AFL_TRADE_PUBLIC_VALUE_SCOPE } from '@/server/aflTradeIntelligence/publication/publicationReadContracts';
@@ -9,7 +9,7 @@ import { limitPublicTradeRequest } from '@/server/aflTradeIntelligence/runtime/p
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: NextRequest) {
+export async function GET(request: NextRequest): Promise<NextResponse> {
   const limited = await limitPublicTradeRequest(request);
   if (limited) return limited;
   try {
@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     const response = await methodologyReadService.read({
       scopeKey: AFL_TRADE_PUBLIC_VALUE_SCOPE,
     });
-    return successResponse(response);
+    return successResponse(response, 200, undefined, PUBLIC_CACHE_HEADERS);
   } catch (error) {
     if (error instanceof AflTradeMethodologyReadError) {
       if (error.code === 'INVALID_REQUEST') {

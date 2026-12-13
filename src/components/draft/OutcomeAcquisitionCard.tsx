@@ -5,6 +5,8 @@ import type {
 
 import { OutcomeMetricCheck } from './OutcomeMetricCheck';
 import { formatDate } from './outcomesExplorerModel';
+import { disclosureSummary } from '@/components/ui/Disclosure';
+import { cn } from '@/lib/utils';
 
 /** One checked acquisition: the player, each metric check and any awards. */
 export function OutcomeAcquisitionCard({
@@ -72,7 +74,7 @@ export function OutcomeAcquisitionCard({
                   </time>
                 </p>
                 <details className="mt-2 border-t border-border pt-2 text-xs text-muted-foreground">
-                  <summary className="min-h-11 cursor-pointer py-3 font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <summary className={cn(disclosureSummary, 'font-semibold text-foreground')}>
                     Achievement evidence ({achievement.sources.length})
                   </summary>
                   <ul className="space-y-2 pb-1">

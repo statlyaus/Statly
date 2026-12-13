@@ -92,7 +92,7 @@ export default function AccountSettingsClient(): ReactElement {
     refreshFirebaseAccountState();
   }, [refreshFirebaseAccountState]);
 
-  const isAppleLinked = linkedProviderIds.includes('apple.com');
+  const isAppleLinked = linkedProviderIds.some((providerId) => providerId === 'apple.com');
   const totpFactors = enrolledFactors.filter(
     (factor) => factor.factorId === TotpMultiFactorGenerator.FACTOR_ID
   );

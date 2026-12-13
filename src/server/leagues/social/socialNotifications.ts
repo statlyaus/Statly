@@ -195,3 +195,14 @@ export async function markLeagueNotificationsRead(
   });
   return { unread: await prisma.leagueNotification.count({ where: unreadWhere(access) }) };
 }
+
+/** Marks any unread notifications for a post (including its replies) as read when opened. */
+export async function markPostNotificationsRead(
+  access: LeagueSocialAccess,
+  postId: string
+): Promise<void> {
+  await prisma.leagueNotification.updateMany({
+    where: { ...unreadWhere(access), postId },
+    data: { readAt: new Date() },
+  });
+}

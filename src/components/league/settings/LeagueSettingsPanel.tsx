@@ -1,7 +1,9 @@
 'use client';
 
+import Link from 'next/link';
 import type { League } from '@/types/leagues';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, textLinkStyles } from '@/components/ui/controlStyles';
+import { Spinner } from '@/components/ui/Spinner';
 import { CompetitionSettingsPanel } from './CompetitionSettingsPanel';
 import { ScoringSettingsPanel } from './ScoringSettingsPanel';
 import { LeagueBasicsSection } from './LeagueBasicsSection';
@@ -59,19 +61,49 @@ export function LeagueSettingsPanel({
     );
   }
 
+  const isOwner = Boolean(currentUserId) && currentUserId === league.ownerId;
+
   const settingsHeader = (
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-      <div>
-        <h2 className="text-xl font-semibold text-foreground">League settings</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {isAdmin ? 'Commissioner controls' : 'Read-only league settings'}
-        </p>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h2 className="text-xl font-semibold text-foreground">
+            {isAdmin ? 'League settings' : 'League rules'}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {isAdmin ? 'Commissioner controls' : 'Read-only league settings'}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          {isOwner && (
+            <Link
+              href={`/commissioner?league=${encodeURIComponent(league.id)}`}
+              className={`${textLinkStyles} text-sm`}
+            >
+              Manage managers and transfer ownership
+            </Link>
+          )}
+          {isLoading && (
+            <span className="rounded-full border border-border px-3 py-1 text-sm text-muted-foreground">
+              Loading
+            </span>
+          )}
+        </div>
       </div>
-      {isLoading && (
-        <span className="rounded-full border border-border px-3 py-1 text-sm text-muted-foreground">
-          Loading
-        </span>
-      )}
+      <nav aria-label="League settings sections" className="flex flex-wrap gap-2">
+        <a href="#settings-general" className={buttonStyles({ variant: 'ghost', size: 'sm' })}>
+          General
+        </a>
+        <a href="#settings-scoring" className={buttonStyles({ variant: 'ghost', size: 'sm' })}>
+          Scoring
+        </a>
+        <a href="#settings-draft-roster" className={buttonStyles({ variant: 'ghost', size: 'sm' })}>
+          Draft &amp; Roster
+        </a>
+        <a href="#settings-competition" className={buttonStyles({ variant: 'ghost', size: 'sm' })}>
+          Competition
+        </a>
+      </nav>
     </div>
   );
 
@@ -103,45 +135,44 @@ export function LeagueSettingsPanel({
       {settingsHeader}
 
       <fieldset disabled={formDisabled} className="flex flex-col gap-6 disabled:opacity-75">
-        <LeagueBasicsSection
-          form={form}
-          league={league}
-          memberCount={memberCount}
-          currentUserId={currentUserId}
-        />
+        <div id="settings-general" className="scroll-mt-24">
+          <LeagueBasicsSection
+            form={form}
+            league={league}
+            memberCount={memberCount}
+            currentUserId={currentUserId}
+          />
+        </div>
 
-        <ScoringSettingsPanel
-          value={settings.scoring}
-          lockReason={settings.locks.scoring}
-          disabled={formDisabled}
-          onFieldError={reportFieldError}
-          onChange={(scoring) => setSettings((current) => ({ ...current, scoring }))}
-          format={settings.format}
-          formatLockReason={draftStructureLock}
-          onFormatChange={(format) =>
-            setSettings((current) => ({
-              ...current,
-              format,
-              // A Bloodsucker league runs rolling waivers with no FAAB (BR-03).
-              ...(format.leagueFormat === 'BLOODSUCKER'
-                ? { waiver: { ...current.waiver, faabBudget: null } }
-                : {}),
-            }))
-          }
-        />
+        <div id="settings-scoring" className="scroll-mt-24">
+          <ScoringSettingsPanel
+            value={settings.scoring}
+            lockReason={settings.locks.scoring}
+            disabled={formDisabled}
+            onFieldError={reportFieldError}
+            onChange={(scoring) => setSettings((current) => ({ ...current, scoring }))}
+            format={settings.format}
+            formatLockReason={draftStructureLock}
+            onFormatChange={(format) =>
+              setSettings((current) => ({
+                ...current,
+                format,
+                // A Bloodsucker league runs rolling waivers with no FAAB (BR-03).
+                ...(format.leagueFormat === 'BLOODSUCKER'
+                  ? { waiver: { ...current.waiver, faabBudget: null } }
+                  : {}),
+              }))
+            }
+          />
+        </div>
 
-        <CompetitionSettingsPanel
-          leagueId={league.id}
-          currentUserId={currentUserId}
-          fixtureGenerationMode={settings.scoring.fixtureGenerationMode}
-          onFixtureGenerationModeChange={updateFixtureGenerationMode}
-        />
+        <div id="settings-draft-roster" className="flex scroll-mt-24 flex-col gap-6">
+          <LeagueDraftSettingsSection form={form} />
 
-        <LeagueDraftSettingsSection form={form} />
+          <LeagueRosterSettingsSection form={form} />
 
-        <LeagueRosterSettingsSection form={form} />
-
-        <LeagueAutoPickWaiverSection form={form} />
+          <LeagueAutoPickWaiverSection form={form} />
+        </div>
       </fieldset>
 
       {isAdmin && (
@@ -163,10 +194,26 @@ export function LeagueSettingsPanel({
             disabled={formDisabled || hasFieldErrors}
             className={buttonStyles({ variant: 'primary' })}
           >
-            {isSaving ? 'Saving...' : 'Save league settings'}
+            {isSaving ? (
+              <>
+                <Spinner size="sm" inherit />
+                Saving…
+              </>
+            ) : (
+              'Save league settings'
+            )}
           </button>
         </div>
       )}
+
+      <div id="settings-competition" className="scroll-mt-24">
+        <CompetitionSettingsPanel
+          leagueId={league.id}
+          currentUserId={currentUserId}
+          fixtureGenerationMode={settings.scoring.fixtureGenerationMode}
+          onFixtureGenerationModeChange={updateFixtureGenerationMode}
+        />
+      </div>
     </div>
   );
 }

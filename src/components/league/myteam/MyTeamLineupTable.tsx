@@ -92,7 +92,7 @@ export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
                     className={cn(
                       tableStyles.row,
                       'h-14',
-                      editable && 'cursor-pointer',
+                      editable && !locked && 'cursor-pointer',
                       isSelected && 'bg-accent'
                     )}
                   >

@@ -251,3 +251,34 @@ test('fetcher fails closed when fitzRoy drops a required column or the round has
   assert.notEqual(empty.status, 0);
   assert.match(empty.stderr, /no rows for round 7/);
 });
+
+test('fetcher exports a multi-round range in one pass and fails closed on invalid round selectors', () => {
+  const rangeExpr = [
+    `source(${JSON.stringify(FETCHER)});`,
+    `fixture <- read.csv(${JSON.stringify(FITZROY_FIXTURE)}, check.names = FALSE, stringsAsFactors = FALSE);`,
+    'write.csv(footywire_export_rows(fixture, round_range = c(5L, 6L)), stdout(), row.names = FALSE)',
+  ].join(' ');
+  const ranged = spawnSync('Rscript', ['--vanilla', '-e', rangeExpr], { encoding: 'utf8' });
+  assert.equal(ranged.status, 0, ranged.stderr);
+  assert.deepEqual(
+    parseCsv(ranged.stdout).map((row) => [row.round, row.player_name]),
+    [
+      ['5', 'Matt Crouch'],
+      ['5', 'Mitchell Hinge'],
+      ['6', 'Dylan Moore'],
+    ]
+  );
+
+  for (const invalid of ['abc', '0', '10-5', '-1']) {
+    const res = spawnSync(
+      'Rscript',
+      [
+        '--vanilla',
+        '-e',
+        `source(${JSON.stringify(FETCHER)}); parse_round_selector(${JSON.stringify(invalid)})`,
+      ],
+      { encoding: 'utf8' }
+    );
+    assert.notEqual(res.status, 0, `expected ${invalid} to fail`);
+  }
+});

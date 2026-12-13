@@ -1,10 +1,15 @@
 #!/usr/bin/env node
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
+import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 
-// Initialize Firebase Admin using same pattern as main project
-if (getApps().length === 0) {
-  try {
+let firestoreDb: Firestore | null = null;
+
+function getFirestoreDb(): Firestore {
+  if (firestoreDb) {
+    return firestoreDb;
+  }
+
+  if (getApps().length === 0) {
     const serviceAccountBase64 = process.env.FIREBASE_SERVICE_ACCOUNT_JSON_BASE64;
 
     if (!serviceAccountBase64) {
@@ -23,14 +28,12 @@ if (getApps().length === 0) {
       projectId: serviceAccount.project_id,
     });
 
-    console.log(`🔥 Firebase Admin initialized for project: ${serviceAccount.project_id}`);
-  } catch (error) {
-    console.error('Failed to initialize Firebase Admin:', error);
-    process.exit(1);
+    console.log('🔥 Firebase Admin initialized');
   }
-}
 
-const db = getFirestore();
+  firestoreDb = getFirestore();
+  return firestoreDb;
+}
 
 interface ValidationResult {
   matchUid: string;
@@ -78,6 +81,7 @@ async function validateMatch(matchUid: string): Promise<ValidationResult> {
 
   try {
     console.log(`🔍 Validating match: ${matchUid}`);
+    const db = getFirestoreDb();
 
     // Get match document
     const matchDoc = await db.collection('matches').doc(matchUid).get();
@@ -174,43 +178,60 @@ async function validateMatch(matchUid: string): Promise<ValidationResult> {
       result.warnings.push(`Expected 2 teams, found ${teams.length}: ${teams.join(', ')}`);
     }
 
-    const [homeTeam, awayTeam] = teams;
+    const homeTeam =
+      typeof matchData?.home_team === 'string' && teamStats[matchData.home_team]
+        ? matchData.home_team
+        : teams[0];
+    const awayTeam =
+      typeof matchData?.away_team === 'string' && teamStats[matchData.away_team]
+        ? matchData.away_team
+        : teams.find((team) => team !== homeTeam);
+
     if (homeTeam && awayTeam) {
       const homeScore = teamStats[homeTeam].goals * 6 + teamStats[homeTeam].behinds;
       const awayScore = teamStats[awayTeam].goals * 6 + teamStats[awayTeam].behinds;
 
       result.stats.scoreValidation.calculated = { home: homeScore, away: awayScore };
-      result.stats.scoreValidation.expected = {
-        home: expectedScores.home || 0,
-        away: expectedScores.away || 0,
-      };
 
-      result.stats.scoreValidation.difference = {
-        home: Math.abs(homeScore - (expectedScores.home || 0)),
-        away: Math.abs(awayScore - (expectedScores.away || 0)),
-      };
-
-      console.log(`🏆 Score validation:`);
-      console.log(
-        `   ${homeTeam}: calculated=${homeScore}, expected=${expectedScores.home || 'N/A'}, diff=${result.stats.scoreValidation.difference.home}`
-      );
-      console.log(
-        `   ${awayTeam}: calculated=${awayScore}, expected=${expectedScores.away || 'N/A'}, diff=${result.stats.scoreValidation.difference.away}`
-      );
-
-      // Check score differences (allow up to 6 points difference for timing)
-      const maxScoreDifference = 12; // 2 goals tolerance
-      if (result.stats.scoreValidation.difference.home > maxScoreDifference) {
-        result.errors.push(
-          `Home team score mismatch: calculated=${homeScore}, expected=${expectedScores.home}, diff=${result.stats.scoreValidation.difference.home}`
+      const hasExpectedScores =
+        typeof expectedScores.home === 'number' && typeof expectedScores.away === 'number';
+      if (!hasExpectedScores) {
+        result.warnings.push(
+          'Firestore match document has no scores field (official scores are stored in PostgreSQL AflMatchResult); skipping score diff check'
         );
-        result.success = false;
-      }
-      if (result.stats.scoreValidation.difference.away > maxScoreDifference) {
-        result.errors.push(
-          `Away team score mismatch: calculated=${awayScore}, expected=${expectedScores.away}, diff=${result.stats.scoreValidation.difference.away}`
+      } else {
+        result.stats.scoreValidation.expected = {
+          home: expectedScores.home,
+          away: expectedScores.away,
+        };
+
+        result.stats.scoreValidation.difference = {
+          home: Math.abs(homeScore - expectedScores.home),
+          away: Math.abs(awayScore - expectedScores.away),
+        };
+
+        console.log(`🏆 Score validation:`);
+        console.log(
+          `   ${homeTeam}: calculated=${homeScore}, expected=${expectedScores.home}, diff=${result.stats.scoreValidation.difference.home}`
         );
-        result.success = false;
+        console.log(
+          `   ${awayTeam}: calculated=${awayScore}, expected=${expectedScores.away}, diff=${result.stats.scoreValidation.difference.away}`
+        );
+
+        // Check score differences (allow up to 6 points difference for timing)
+        const maxScoreDifference = 12; // 2 goals tolerance
+        if (result.stats.scoreValidation.difference.home > maxScoreDifference) {
+          result.errors.push(
+            `Home team score mismatch: calculated=${homeScore}, expected=${expectedScores.home}, diff=${result.stats.scoreValidation.difference.home}`
+          );
+          result.success = false;
+        }
+        if (result.stats.scoreValidation.difference.away > maxScoreDifference) {
+          result.errors.push(
+            `Away team score mismatch: calculated=${awayScore}, expected=${expectedScores.away}, diff=${result.stats.scoreValidation.difference.away}`
+          );
+          result.success = false;
+        }
       }
     }
   } catch (error) {

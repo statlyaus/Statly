@@ -52,8 +52,10 @@ export default function PrivacyPolicyPage() {
           We use Firebase Authentication (Google) to manage user accounts and sign-in, and Sentry to
           report errors so we can fix them. An error report includes the page address and your
           browser and device type; it does not include your name, email address, cookies or anything
-          you typed. We do not use an analytics or advertising service. These services process your
-          information in accordance with their own privacy policies.
+          you typed. We also record first-party page load performance metrics (Web Vitals, page path
+          without query parameters, and browser type) to keep the site responsive. We do not use a
+          third-party analytics or advertising service. These services process your information in
+          accordance with their own privacy policies.
         </p>
 
         <h2>Data retention</h2>

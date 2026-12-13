@@ -1,6 +1,6 @@
 import { prisma } from './prisma';
 import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
-import { generateDeterministicMemberId } from '../utils/firestore';
+import { generateDeterministicMemberId } from './memberId';
 
 export type MembershipSource = 'prisma' | 'none';
 

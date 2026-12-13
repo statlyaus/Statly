@@ -1,9 +1,11 @@
 'use client';
 
-import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useId, useState } from 'react';
 import type React from 'react';
 
+import { DisclosureChevron } from '@/components/ui/Disclosure';
+import { focusOutline } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import type {
   TradePlayerDto,
   TradeRulesDto,
@@ -33,7 +35,6 @@ export interface TradeReviewStepProps {
   onMessageChange(message: string): void;
   onBack(): void;
   onSubmit(): void;
-  onCancelCounter?(): void;
 }
 
 /**
@@ -57,7 +58,6 @@ export function TradeReviewStep({
   onMessageChange,
   onBack,
   onSubmit,
-  onCancelCounter,
 }: TradeReviewStepProps): React.JSX.Element {
   const messageId = useId();
   const breakdownId = useId();
@@ -79,7 +79,6 @@ export function TradeReviewStep({
         headingRef={headingRef}
         onBack={onBack}
         onSubmit={onSubmit}
-        onCancelCounter={onCancelCounter}
       >
         <TradeVerdictHeadline verdict={verdict} />
         <TradeSquadImpact
@@ -96,6 +95,11 @@ export function TradeReviewStep({
             rows={3}
             disabled={isSubmitting}
             aria-describedby={`${messageHelpId} ${messageCountId}`}
+            onFocus={(event) => {
+              if (typeof event.currentTarget.scrollIntoView === 'function') {
+                event.currentTarget.scrollIntoView({ block: 'nearest' });
+              }
+            }}
             onChange={(event) => onMessageChange(event.target.value)}
             className="mt-1.5 w-full resize-y rounded-cut border border-input bg-card px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-60"
           />
@@ -114,13 +118,12 @@ export function TradeReviewStep({
           aria-expanded={showBreakdown}
           aria-controls={breakdownId}
           onClick={() => setShowBreakdown((current) => !current)}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-cut px-1 text-sm font-semibold text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {showBreakdown ? (
-            <ChevronDown aria-hidden="true" className="size-4" />
-          ) : (
-            <ChevronRight aria-hidden="true" className="size-4" />
+          className={cn(
+            'inline-flex min-h-11 items-center gap-1.5 rounded-cut px-1 text-sm font-semibold text-foreground hover:bg-accent',
+            focusOutline
           )}
+        >
+          <DisclosureChevron open={showBreakdown} />
           All categories
         </button>
         {showBreakdown ? (

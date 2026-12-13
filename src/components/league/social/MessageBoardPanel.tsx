@@ -66,6 +66,10 @@ export default function MessageBoardPanel({
   const [selectedCategoryId, setSelectedCategoryId] = useState(defaultCategoryId);
   const [isAnnouncement, setIsAnnouncement] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const newPostRef = useRef<HTMLButtonElement>(null);
+  const titleInputRef = useRef<HTMLInputElement>(null);
+  // Where focus goes once the form has opened or closed.
+  const focusAfterToggleRef = useRef<'title' | 'new-post' | null>(null);
   const muted = Boolean(mutedUntil && new Date(mutedUntil).getTime() > Date.now());
   const sortedPosts = [...posts].sort((left, right) => {
     if (left.isPinned !== right.isPinned) return left.isPinned ? -1 : 1;
@@ -86,6 +90,27 @@ export default function MessageBoardPanel({
       setSelectedCategoryId(defaultCategoryId);
     }
   }, [defaultCategoryId, selectedCategoryId]);
+
+  useEffect(() => {
+    const target = focusAfterToggleRef.current;
+    focusAfterToggleRef.current = null;
+    if (target === 'title') titleInputRef.current?.focus();
+    if (target === 'new-post') newPostRef.current?.focus();
+  }, [showForm]);
+
+  function openForm(): void {
+    if (showForm) {
+      titleInputRef.current?.focus();
+      return;
+    }
+    focusAfterToggleRef.current = 'title';
+    setShowForm(true);
+  }
+
+  function closeForm(): void {
+    focusAfterToggleRef.current = 'new-post';
+    setShowForm(false);
+  }
 
   useLayoutEffect(() => {
     const element = scrollRef.current;
@@ -109,7 +134,7 @@ export default function MessageBoardPanel({
       setTitle('');
       setBody('');
       setIsAnnouncement(false);
-      setShowForm(false);
+      closeForm();
     } catch {
       // The controller supplies submitError while preserving the member's draft.
     }
@@ -138,11 +163,10 @@ export default function MessageBoardPanel({
           ) : null}
         </div>
         <button
+          ref={newPostRef}
           type="button"
-          onClick={() => setShowForm((visible) => !visible)}
+          onClick={openForm}
           disabled={!canPublish || muted}
-          aria-expanded={showForm}
-          aria-controls="create-social-post"
           className={buttonStyles({ variant: 'primary', size: compact ? 'sm' : 'md' })}
         >
           New post
@@ -174,6 +198,7 @@ export default function MessageBoardPanel({
                 Post title
               </label>
               <input
+                ref={titleInputRef}
                 id={titleId}
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
@@ -223,7 +248,7 @@ export default function MessageBoardPanel({
             </p>
           </div>
           {canManage ? (
-            <label className="inline-flex min-h-10 items-center gap-2 text-sm font-medium text-foreground">
+            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-foreground">
               <input
                 type="checkbox"
                 checked={isAnnouncement}
@@ -241,7 +266,7 @@ export default function MessageBoardPanel({
             >
               {creating ? 'Publishing…' : 'Publish post'}
             </button>
-            <button type="button" onClick={() => setShowForm(false)} className={buttonStyles()}>
+            <button type="button" onClick={closeForm} className={buttonStyles()}>
               Cancel
             </button>
             {submitError ? (

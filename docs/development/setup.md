@@ -46,8 +46,8 @@ npx prisma migrate deploy
 ```
 
 Apply migrations with `npx prisma migrate deploy`. The history starts at the
-`20261004000000_postgresql_baseline` migration; the earlier SQLite history is archived in
-`prisma/migrations-sqlite-archive/` for reference only and must never be replayed.
+`20261004000000_postgresql_baseline` migration (the earlier SQLite history was retired and must
+never be replayed).
 
 - `NEXT_PUBLIC_FIREBASE_*`: public Firebase Web SDK configuration.
 - `FIREBASE_SERVICE_ACCOUNT_JSON_BASE64`: server-only encoded service-account JSON for admin/ETL

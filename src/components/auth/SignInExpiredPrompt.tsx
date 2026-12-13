@@ -41,7 +41,7 @@ export default function SignInExpiredPrompt(): React.ReactNode {
         onClick={(event) => {
           event.currentTarget.href = currentLoginHref();
         }}
-        className={`shrink-0 ${buttonStyles({ variant: 'primary', size: 'sm' })}`}
+        className={`shrink-0 ${buttonStyles({ variant: 'primary' })}`}
       >
         Sign in again
       </a>

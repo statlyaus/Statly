@@ -283,6 +283,16 @@ One primitive per job, in `src/components/ui/`.
   never live in a toast or a menu without a dialog. Every toast has a Dismiss button. An error toast
   stays until it is dismissed or replaced, so people can read it and copy it (Apple's Text views
   guidance, 2026-12-13); success and info toasts leave after five seconds.
+- **Disclosure:** show and hide follows Apple's
+  [Disclosure controls](https://developer.apple.com/design/human-interface-guidelines/disclosure-controls)
+  guidance (2026-12-13). Detail people rarely need starts hidden; the facts the page is for stay
+  outside it. The default is a native `<details>` whose `<summary>` takes `disclosureSummary` from
+  `src/components/ui/Disclosure.tsx`: a 44px target, the dashed focus outline, and the browser's own
+  triangle, which points right while hidden and down while shown. A button that opens a row, list or
+  section in place sets `aria-expanded` and `aria-controls` and shows `DisclosureChevron`, the same
+  triangle. A button whose arrow points down, then up when open, is only for extra options of one
+  control: it sits beside that control, and a view has one at most (the match log Filters). The label
+  names what opens, never a bare "More". `tests/unit/disclosureControls.test.ts` checks this.
 - **Alerts:** a ground, not a stripe: tint for info, sun for a deadline, white with a red outline for
   an error, stone for an outage; success is white with a hairline and says so in words. Text stays
   ink. `alertStyles` in `controlStyles.ts` sets the ground; `ui/Alert.tsx` uses it, and a queued
@@ -306,6 +316,16 @@ One primitive per job, in `src/components/ui/`.
   it: the draft pick train is one sideways row at every width, so it never wraps as picks pass. A
   player moved into a lineup spot is drawn in, so people can see where he went, and nothing moves
   with reduced motion. `tests/unit/collections.test.ts` checks these.
+- **Lockups:** a tile that puts a picture, a title and a caption together follows Apple's
+  [Lockups](https://developer.apple.com/design/human-interface-guidelines/lockups) guidance
+  (2026-12-13), read for the web, since Apple wrote the page for Apple TV. The whole tile is one link
+  or button: the caption, the year and the sketch beside the picture click the same as the picture,
+  and a tile only lights up on hover when all of it opens something. Tiles, buttons and fields in one
+  row or one stacked group are the same size. Anything that grows or takes a focus ring has room:
+  tabs and chips in a scroll strip or a clipped panel draw the ring inside (`focusInset`), controls
+  sit at least 8px apart, and the bold current tab keeps its width, so the row never shifts. A team
+  shows its own symbol wherever it has one; initials are only for a team without one.
+  `tests/unit/lockups.test.ts` checks these.
 - **Tables (phase 5: `tableStyles` in `controlStyles.ts`; the public draft hub tables since
   2026-11-24, the fantasy tables since 2026-11-29, and the trades site's compact tables on
   `compactTable`/`compactTh`/`compactTd` since 2026-11-29):** 44px rows, 32px compact on desktop; numbers
@@ -314,6 +334,11 @@ One primitive per job, in `src/components/ui/`.
   sticky header past one screen and a sticky identity column on sideways scroll; a visible overflow
   cue; hairline rules, never stripes; abbreviated headers in `<abbr title="…">`; default sort by the
   most important value; leaders tinted, not bold; your row on sun.
+  Following Apple's Lists and tables guidance (2026-12-13): a sortable header is a button, the
+  sorted column alone carries `aria-sort` and an arrow, and a second press reverses it; names in a
+  row wrap instead of being cut, and an ID that must be cut keeps both ends; text people read in
+  turn is a list or table, not a grid of cards; a row that opens another page ends with
+  `RowChevron` (`src/components/ui/RowChevron.tsx`). `tests/unit/listsAndTables.test.ts` guards it.
 - **Numbers, empty states, loading, dialogs (target, phase 5):** `StatValue`, `EmptyState` (done
   2026-11-29: `src/components/ui/EmptyState.tsx`, one sentence, one way forward, the rolling Sherrin;
   "Coming soon" with a dashed cobalt edge for a feature not built yet; a one-line empty inside a list

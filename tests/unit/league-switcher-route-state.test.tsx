@@ -78,10 +78,10 @@ describe('LeagueSwitcher route state', () => {
   });
 
   it('keeps draft history in the selected league workflow', () => {
-    const switcherSource = readFileSync(
-      join(process.cwd(), 'src/components/navigation/LeagueSwitcher.tsx'),
-      'utf8'
-    );
+    const switcherSource =
+      readFileSync(join(process.cwd(), 'src/components/navigation/LeagueSwitcher.tsx'), 'utf8') +
+      '\n' +
+      readFileSync(join(process.cwd(), 'src/components/navigation/useLeagueSwitcher.ts'), 'utf8');
     const navigationSource = readFileSync(
       join(process.cwd(), 'src/components/navigation/navigationConfig.tsx'),
       'utf8'

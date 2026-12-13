@@ -18,6 +18,20 @@ const publicLinks = [
   // active: its pages are empty. It returns when one is published (runbook, "Publishing the draft record").
 ] as const;
 
+// The current tab is bold. An invisible bold copy (generated content, so not part of the link's
+// text or name) holds every label at its bold width, so moving between tabs never shifts the row
+// (Apple, Lockups: room to grow).
+function TabText({ text, className }: { text: string; className?: string }) {
+  return (
+    <span
+      data-text={text}
+      className={`flex-col after:invisible after:h-0 after:overflow-hidden after:font-bold after:content-[attr(data-text)] ${className ?? 'inline-flex'}`}
+    >
+      {text}
+    </span>
+  );
+}
+
 function inSection(pathname: string, section: string): boolean {
   if (section === '/') return pathname === '/';
   return pathname === section || pathname.startsWith(`${section}/`);
@@ -65,11 +79,11 @@ export function PublicNavigation({ markCurrentPage = true }: { markCurrentPage?:
           >
             {phoneLabel ? (
               <>
-                <span className="sm:hidden">{phoneLabel}</span>
-                <span className="hidden sm:inline">{label}</span>
+                <TabText text={phoneLabel} className="inline-flex sm:hidden" />
+                <TabText text={label} className="hidden sm:inline-flex" />
               </>
             ) : (
-              label
+              <TabText text={label} />
             )}
             {active ? (
               <span

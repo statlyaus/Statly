@@ -17,6 +17,8 @@ import {
 import { calloutText, scarfPlayers, scarfSteps } from './scarfTimeline';
 import { clubStyle, formatPav, netText } from './tradePageModel';
 import { clubList } from './tradeTitle';
+import { disclosureSummary } from '@/components/ui/Disclosure';
+import { cn } from '@/lib/utils';
 
 /**
  * The scarf timeline hero: the biggest values, as club-coloured panels in the order they
@@ -63,7 +65,7 @@ export function TradeScarf({
   return (
     <figure
       aria-label={`Timeline of the ${clubList(story.trade.clubs)} trade, ${story.trade.year}`}
-      className="overflow-hidden rounded-2xl lg:grid lg:grid-cols-[220px_1fr]"
+      className="overflow-hidden rounded-2xl print:break-inside-avoid print:overflow-visible lg:grid lg:grid-cols-[220px_1fr]"
       // The scarf is a story graphic the owner is redesigning (ticket 06h).
       data-collage
     >
@@ -141,12 +143,15 @@ export function TradeScarf({
             ? 'Panels are the biggest values in the order they arrived, all the same width whatever their PAV. '
             : null}
           Pins mark each trade, draft and event, and the end block shows where the trade stands now.
+          {steps.some(({ kind }) => kind === 'major')
+            ? ' A solid diamond pin marks a major event.'
+            : null}
         </p>
-        <p className="px-4 pt-1 ts-small text-muted-foreground lg:hidden">
+        <p className="px-4 pt-1 ts-small text-muted-foreground print:hidden lg:hidden">
           Swipe sideways to follow the timeline.
         </p>
         <div
-          className="ts-inset-focus overflow-x-auto"
+          className="ts-inset-focus overflow-x-auto print:overflow-visible"
           tabIndex={0}
           role="region"
           aria-label="Timeline picture. It scrolls sideways."
@@ -155,7 +160,7 @@ export function TradeScarf({
             viewBox={`0 0 ${width} ${HEIGHT}`}
             width={width}
             height={HEIGHT}
-            className="block h-auto max-w-none lg:w-full lg:max-w-full"
+            className="block h-auto max-w-none print:w-full print:max-w-full lg:w-full lg:max-w-full"
             aria-hidden="true"
             focusable="false"
           >
@@ -182,7 +187,7 @@ export function TradeScarf({
         </div>
         {cut.length > 0 ? (
           <details className="px-4 pb-3">
-            <summary className="cursor-pointer py-2 ts-small text-muted-foreground">
+            <summary className={cn(disclosureSummary, 'ts-small text-muted-foreground')}>
               Show the shortened notes in full
             </summary>
             <ul className="max-w-[80ch] space-y-2 ts-small">

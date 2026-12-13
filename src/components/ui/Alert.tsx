@@ -81,8 +81,8 @@ export default function Alert({
           className={`relative flex items-start gap-3 p-4 text-sm ${alertStyles({ tone: tone.tone })} ${
             floating ? 'rounded-cut-float shadow-hard' : ''
           } ${className}`}
-          role="alert"
-          aria-live="polite"
+          role={type === 'error' ? 'alert' : 'status'}
+          aria-live={type === 'error' ? undefined : 'polite'}
         >
           <div className="flex-shrink-0">
             <Icon aria-hidden="true" className={`w-5 h-5 ${tone.iconClasses}`} />
@@ -196,7 +196,7 @@ interface AlertContainerProps {
 // Stacks queued alerts in the top-right corner.
 export function AlertContainer({ alerts, onRemove }: AlertContainerProps) {
   return (
-    <div className="fixed z-50 max-w-sm w-full space-y-2 top-4 right-4">
+    <div className="fixed top-20 right-4 z-50 w-full max-w-[min(24rem,calc(100vw-2rem))] space-y-2 print:hidden">
       <AnimatePresence>
         {alerts.map((alert) => (
           <motion.div

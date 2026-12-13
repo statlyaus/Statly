@@ -1,5 +1,5 @@
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
-import { MAX_AFL_SEASON_ROUND } from '@/server/leagues/competitionRules';
+import { MAX_AFL_SEASON_ROUND } from '@/lib/leagues/competitionRuleConstants';
 import type { LeagueFixtureGenerationMode } from '@/types/leagues';
 
 import { formatLeagueTime } from '@/lib/leagueTime';

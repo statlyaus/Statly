@@ -241,6 +241,17 @@ export default function Tooltip({
       handlers.onMouseLeave = hideTooltip;
       handlers.onFocus = showTooltip;
       handlers.onBlur = hideTooltip;
+      handlers.onClick = () => {
+        if (isVisible) {
+          dismissTooltip();
+        } else {
+          if (timeoutRef.current) {
+            clearTimeout(timeoutRef.current);
+            timeoutRef.current = undefined;
+          }
+          setIsVisible(true);
+        }
+      };
     } else if (trigger === 'click') {
       handlers.onClick = () => {
         if (isVisible) {
@@ -255,7 +266,7 @@ export default function Tooltip({
     }
 
     return handlers;
-  }, [trigger, isVisible, hideTooltip, showTooltip]);
+  }, [trigger, isVisible, hideTooltip, showTooltip, dismissTooltip]);
 
   // Listen for Escape for the lifetime of the trigger so a key press cannot race
   // the effect that follows disclosure. This also cancels a pending delayed show.

@@ -1,12 +1,9 @@
 'use client';
 import React from 'react';
 
-import { Info } from 'lucide-react';
-
-import { tableStyles } from '@/components/ui/controlStyles';
-import Tooltip from '@/components/ui/Tooltip';
+import { focusOutline, tableStyles } from '@/components/ui/controlStyles';
 import { Spinner } from '@/components/ui/Spinner';
-import { STATLY_Z_DESCRIPTION } from '@/lib/statlyZPresentation';
+import { StatlyZInfoPopover } from '@/components/ui/StatlyZInfoPopover';
 import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { DraftPlayer } from '@/types/draft';
@@ -25,16 +22,26 @@ import {
   type VisibleRowRange,
 } from './playerGridLayout';
 
-export interface PlayerGridTableProps {
+export interface PlayerGridTableRows {
   filteredPlayers: DraftPlayer[];
   visiblePlayers: DraftPlayer[];
-  visibleCategories: FantasyCategoryKey[];
   visibleRange: VisibleRowRange;
-  tableMinWidth: { mobile: number; desktop: number };
-  statColumnCount: number;
   shouldWindowRows: boolean;
   scrollContainerRef: React.RefObject<HTMLDivElement | null>;
   registerRow: (index: number, element: HTMLTableRowElement | null) => void;
+  setScrollTop: (scrollTop: number) => void;
+}
+
+export interface PlayerGridTableColumns {
+  visibleCategories: FantasyCategoryKey[];
+  tableMinWidth: { mobile: number; desktop: number };
+  statColumnCount: number;
+  sortBy: PlayerGridSortKey;
+  onSortChange: (sort: PlayerGridSortKey) => void;
+  categoryDirections: CategoryDirections;
+}
+
+export interface PlayerGridTableSelection {
   focusedRow: number | null;
   selectedPlayerId: string | null;
   queuedIds: ReadonlySet<string>;
@@ -46,10 +53,9 @@ export interface PlayerGridTableProps {
   selectionInFlight: boolean;
   canMakePick: boolean;
   pendingSelectionId: string | null;
-  sortBy: PlayerGridSortKey;
-  onSortChange: (sort: PlayerGridSortKey) => void;
-  categoryDirections: CategoryDirections;
-  setScrollTop: (scrollTop: number) => void;
+}
+
+export interface PlayerGridTableInteractions {
   onKeyDown: (event: React.KeyboardEvent, playerIndex: number) => void;
   onFocusChange: (index: number | null) => void;
   pickControls: PickControls;
@@ -57,37 +63,50 @@ export interface PlayerGridTableProps {
   onToggleWatchlist: (player: DraftPlayer) => void;
 }
 
+export interface PlayerGridTableProps {
+  rows: PlayerGridTableRows;
+  columns: PlayerGridTableColumns;
+  selection: PlayerGridTableSelection;
+  interactions: PlayerGridTableInteractions;
+}
+
 export function PlayerGridTable({
-  filteredPlayers,
-  visiblePlayers,
-  visibleCategories,
-  visibleRange,
-  tableMinWidth,
-  statColumnCount,
-  shouldWindowRows,
-  scrollContainerRef,
-  registerRow,
-  focusedRow,
-  selectedPlayerId,
-  queuedIds,
-  watchedIds,
-  pendingWatchlistIds,
-  isLoading,
-  loadingLabel,
-  isQueueMutationPending,
-  selectionInFlight,
-  canMakePick,
-  pendingSelectionId,
-  sortBy,
-  onSortChange,
-  categoryDirections,
-  setScrollTop,
-  onKeyDown,
-  onFocusChange,
-  pickControls,
-  onAddToQueue,
-  onToggleWatchlist,
+  rows,
+  columns,
+  selection,
+  interactions,
 }: PlayerGridTableProps): React.JSX.Element {
+  const {
+    filteredPlayers,
+    visiblePlayers,
+    visibleRange,
+    shouldWindowRows,
+    scrollContainerRef,
+    registerRow,
+    setScrollTop,
+  } = rows;
+  const {
+    visibleCategories,
+    tableMinWidth,
+    statColumnCount,
+    sortBy,
+    onSortChange,
+    categoryDirections,
+  } = columns;
+  const {
+    focusedRow,
+    selectedPlayerId,
+    queuedIds,
+    watchedIds,
+    pendingWatchlistIds,
+    isLoading,
+    loadingLabel,
+    isQueueMutationPending,
+    selectionInFlight,
+    canMakePick,
+    pendingSelectionId,
+  } = selection;
+  const { onKeyDown, onFocusChange, pickControls, onAddToQueue, onToggleWatchlist } = interactions;
   const statusLabel =
     loadingLabel ??
     (selectionInFlight
@@ -164,7 +183,7 @@ export function PlayerGridTable({
                   <th
                     scope="col"
                     rowSpan={visibleCategories.length > 0 ? 2 : 1}
-                    aria-sort={sortBy === 'statlyZ' ? 'descending' : 'none'}
+                    aria-sort={sortBy === 'statlyZ' ? 'descending' : undefined}
                     className={cn(
                       tableStyles.th,
                       tableStyles.number,
@@ -175,26 +194,12 @@ export function PlayerGridTable({
                       <button
                         type="button"
                         onClick={() => onSortChange('statlyZ')}
-                        className="inline-flex items-center justify-center rounded-cut px-2 py-1 text-xs font-semibold uppercase text-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                        className={`inline-flex items-center justify-center rounded-cut px-2 py-1 text-xs font-semibold uppercase text-foreground transition-colors hover:bg-background ${focusOutline}`}
                         aria-label="Sort by Statly Z"
                       >
-                        Statly Z
+                        Statly Z{sortBy === 'statlyZ' ? <span aria-hidden="true">▼</span> : null}
                       </button>
-                      <Tooltip
-                        content={STATLY_Z_DESCRIPTION}
-                        placement="bottom"
-                        size="sm"
-                        delay={150}
-                        contentClassName="leading-5"
-                      >
-                        <button
-                          type="button"
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-cut text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                          aria-label="About Statly Z"
-                        >
-                          <Info className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      </Tooltip>
+                      <StatlyZInfoPopover align="end" />
                     </div>
                   </th>
                   <th
@@ -224,7 +229,7 @@ export function PlayerGridTable({
                           aria-label={categoryData.label}
                           aria-sort={
                             sortBy !== getCategorySortKey(category)
-                              ? 'none'
+                              ? undefined
                               : categoryDirections[category] === 'LOW_WINS'
                                 ? 'ascending'
                                 : 'descending'
@@ -239,10 +244,20 @@ export function PlayerGridTable({
                           <button
                             type="button"
                             onClick={() => onSortChange(getCategorySortKey(category))}
-                            className="ml-auto inline-flex min-h-7 min-w-10 items-center justify-center rounded-cut px-2 text-[0.6875rem] font-semibold uppercase text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                            className={cn(
+                              `ml-auto inline-flex min-h-7 min-w-10 items-center justify-center gap-0.5 rounded-cut px-2 text-[0.6875rem] font-semibold uppercase transition-colors hover:bg-background hover:text-foreground ${focusOutline}`,
+                              sortBy === getCategorySortKey(category)
+                                ? 'text-foreground'
+                                : 'text-muted-foreground'
+                            )}
                             aria-label={`Sort by ${categoryData.label}`}
                           >
                             {categoryData.abbrev}
+                            {sortBy === getCategorySortKey(category) ? (
+                              <span aria-hidden="true">
+                                {categoryDirections[category] === 'LOW_WINS' ? '▲' : '▼'}
+                              </span>
+                            ) : null}
                           </button>
                         </th>
                       );
@@ -269,6 +284,7 @@ export function PlayerGridTable({
                       player={player}
                       index={index}
                       isFocused={focusedRow === index}
+                      isTabStop={index === (focusedRow ?? visibleRange.start)}
                       isSelected={selectedPlayerId === player.id}
                       isQueued={queuedIds.has(player.id)}
                       isWatched={watchedIds.has(player.id)}

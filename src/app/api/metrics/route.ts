@@ -99,7 +99,7 @@ function safeEqual(a?: string | null, b?: string | null): boolean {
 function authenticateRequest(req: NextRequest): boolean {
   const headerApiKey = (req.headers.get('x-api-key') || '').trim();
   const authHeader = (req.headers.get('authorization') || '').trim();
-  const bearerMatch = /^Bearer\s+(.*)$/i.exec(authHeader);
+  const bearerMatch = /^Bearer\s+(\S.*)$/i.exec(authHeader);
   const headerBearer = bearerMatch ? bearerMatch[1].trim() : '';
 
   const apiKeyValid = METRICS_API_KEY ? safeEqual(headerApiKey, METRICS_API_KEY) : false;

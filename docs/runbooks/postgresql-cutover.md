@@ -64,8 +64,7 @@ Cloud Run services use the Cloud SQL connector.
 ## 4. Create the schema
 
 - [ ] `npx prisma migrate deploy` run once against `DIRECT_DATABASE_URL`. The history starts at
-      `20261004000000_postgresql_baseline`; the archived SQLite history in
-      `prisma/migrations-sqlite-archive/` is never replayed.
+      `20261004000000_postgresql_baseline`; the retired SQLite migration history is never replayed.
 - [ ] `npx prisma migrate status` reports the database up to date.
 - [ ] The player catalogue loaded through the reviewed import path, and the command and row counts
       recorded. The database starts empty.

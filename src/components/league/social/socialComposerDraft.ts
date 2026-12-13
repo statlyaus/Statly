@@ -1,8 +1,7 @@
 export const SOCIAL_COMPOSER_DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1_000;
 
 export type SocialComposerSurface =
-  | { type: 'league-chat' }
-  | { type: 'draft-chat'; draftId: string };
+  { type: 'league-chat' } | { type: 'draft-chat'; draftId: string };
 
 export interface SocialComposerDraftScope {
   userId: string;
@@ -75,7 +74,7 @@ export function readSocialComposerDraft(
       return null;
     }
     if (now - parsed.updatedAt > SOCIAL_COMPOSER_DRAFT_TTL_MS) {
-      storage.removeItem(key);
+      safeRemoveItem(storage, key);
       return null;
     }
     return {
@@ -84,7 +83,7 @@ export function readSocialComposerDraft(
       ...(typeof parsed.attemptKey === 'string' ? { attemptKey: parsed.attemptKey } : {}),
     };
   } catch {
-    storage.removeItem(key);
+    safeRemoveItem(storage, key);
     return null;
   }
 }
@@ -96,19 +95,31 @@ export function writeSocialComposerDraft(
   now = Date.now()
 ): void {
   if (!draft.value) {
-    storage.removeItem(key);
+    safeRemoveItem(storage, key);
     return;
   }
-  storage.setItem(
-    key,
-    JSON.stringify({
-      value: draft.value,
-      updatedAt: now,
-      ...(draft.attemptKey ? { attemptKey: draft.attemptKey } : {}),
-    } satisfies SocialComposerDraftRecord)
-  );
+  try {
+    storage.setItem(
+      key,
+      JSON.stringify({
+        value: draft.value,
+        updatedAt: now,
+        ...(draft.attemptKey ? { attemptKey: draft.attemptKey } : {}),
+      } satisfies SocialComposerDraftRecord)
+    );
+  } catch {
+    // Draft persistence is best-effort; storage quota or privacy restrictions must never block sending.
+  }
 }
 
 export function clearSocialComposerDraft(storage: ComposerDraftStorage, key: string): void {
-  storage.removeItem(key);
+  safeRemoveItem(storage, key);
+}
+
+function safeRemoveItem(storage: ComposerDraftStorage, key: string): void {
+  try {
+    storage.removeItem(key);
+  } catch {
+    // Best-effort cleanup when storage is unavailable or restricted.
+  }
 }

@@ -121,13 +121,17 @@ function Progress({ step, onPick }: { step: number; onPick: (n: number) => void 
         <span className="font-display text-[0.8125rem] font-semibold">
           {STAGES.find((x) => x.stage === current?.stage)?.label}
         </span>
-        <span className="flex gap-0.5">
-          {STEPS.map((s, i) => (
-            <i
-              key={s.short}
-              className={`h-1.5 flex-1 ${i <= step ? 'bg-background' : 'bg-background/40'}`}
-            />
-          ))}
+        <span className="flex gap-1" aria-hidden="true">
+          {STAGES.map(({ stage }) => {
+            const idx = STEPS.flatMap((s, i) => (s.stage === stage ? [i] : []));
+            const firstIdx = idx[0] ?? 0;
+            return (
+              <i
+                key={stage}
+                className={`h-1.5 flex-1 ${firstIdx <= step ? 'bg-background' : 'bg-background/40'}`}
+              />
+            );
+          })}
         </span>
       </div>
       <nav
@@ -150,7 +154,7 @@ function Progress({ step, onPick }: { step: number; onPick: (n: number) => void 
               type="button"
               onClick={() => onPick(firstIdx)}
               aria-current={active ? 'step' : undefined}
-              className={`grid cursor-pointer gap-1.5 border-r border-border px-3 py-2 text-left last:border-r-0 ${ground}`}
+              className={`grid cursor-pointer gap-1.5 border-r border-border px-3 py-2 text-left last:border-r-0 focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-dashed focus-visible:outline-ring ${ground}`}
             >
               <span className="truncate font-display text-[0.8125rem] font-semibold">{label}</span>
               <span className="flex gap-1">
@@ -203,7 +207,15 @@ export function TradeMethodExplainer() {
   // The arrow keys step through the story from anywhere on the page.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const target = e.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable ||
+          target.closest('input, textarea, select, button, a, [role="tab"], [role="slider"]'))
+      ) {
+        return;
+      }
       if (e.key === 'ArrowRight') setStep((n) => Math.min(STEPS.length - 1, n + 1));
       if (e.key === 'ArrowLeft') setStep((n) => Math.max(0, n - 1));
     };
@@ -224,9 +236,12 @@ export function TradeMethodExplainer() {
   const next = STEPS[step + 1];
 
   return (
-    <div ref={fit.ref} className={`ground-stone relative w-full font-sans ${layout.outer}`}>
+    <div
+      ref={fit.ref}
+      className={`ground-stone relative w-full font-sans ${layout.outer} print:h-auto print:overflow-visible`}
+    >
       <div
-        className={`flex flex-col gap-3 ${layout.inner}`}
+        className={`flex flex-col gap-3 ${layout.inner} print:static print:h-auto print:w-full print:transform-none`}
         style={{ '--fit': fit.scale } as CSSProperties}
       >
         <div className="flex shrink-0 flex-wrap items-end justify-between gap-x-6 gap-y-3">
@@ -260,7 +275,7 @@ export function TradeMethodExplainer() {
 
         <section
           ref={sectionRef}
-          className="ground-white flex min-h-0 flex-1 scroll-mt-28 flex-col border-2 border-foreground"
+          className="ground-white flex min-h-0 flex-1 scroll-mt-28 flex-col border-2 border-foreground print:hidden"
           aria-label="How PAV is calculated, step by step"
         >
           <Progress step={step} onPick={go} />
@@ -320,6 +335,37 @@ export function TradeMethodExplainer() {
               )}
             </button>
           </div>
+        </section>
+
+        <section
+          aria-label="All steps for printing"
+          aria-hidden="true"
+          className="hidden space-y-6 print:block"
+        >
+          {STEPS.map((stepItem, index) => {
+            const stepTitle =
+              typeof stepItem.title === 'function' ? stepItem.title(d) : stepItem.title;
+            const paragraphs =
+              typeof stepItem.copy === 'function' ? stepItem.copy(d) : stepItem.copy;
+            return (
+              <article
+                key={stepItem.id ?? index}
+                className="break-inside-avoid border border-border bg-card p-5"
+              >
+                <p className="font-display text-xs font-extrabold tracking-[0.04em] text-primary">
+                  {index + 1} / {STEPS.length} · {stepItem.kicker}
+                </p>
+                <h2 className="mt-1 font-display text-xl font-bold leading-tight">{stepTitle}</h2>
+                <div className="mt-2 space-y-2">
+                  {paragraphs.map((paragraph) => (
+                    <p key={paragraph} className="max-w-[65ch] text-sm leading-relaxed">
+                      {cite(paragraph)}
+                    </p>
+                  ))}
+                </div>
+              </article>
+            );
+          })}
         </section>
 
         <References />

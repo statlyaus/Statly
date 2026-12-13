@@ -115,24 +115,28 @@ export function PlayerDecisionDashboard({
           <h3 id={`${titleId}-profile`} className="text-sm font-semibold text-foreground">
             Category profile
           </h3>
-          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {/* Label and value pairs read as a list (Apple, Lists and tables), down each column. */}
+          <ul className="mt-3 gap-x-6 sm:columns-2">
             {categoryRows.map((category) => (
-              <div
+              <li
                 key={category.key}
-                className={`p-2 ${topCategories.includes(category.key) ? 'bg-primary/10' : ''}`}
+                className="flex break-inside-avoid items-center justify-between gap-4 border-b border-border py-2"
               >
-                <div className="text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                <span className="text-sm text-muted-foreground">
                   {category.label}
-                </div>
-                <div className="mt-2 text-xl font-semibold text-foreground">
+                  {topCategories.includes(category.key) ? (
+                    <span className="ml-2 text-xs font-semibold text-foreground">Top</span>
+                  ) : null}
+                </span>
+                <span className="text-sm font-semibold tabular-nums text-foreground">
                   {formatNumber(
                     category.value,
                     category.value !== null && category.value < 10 ? 1 : 0
                   )}
-                </div>
-              </div>
+                </span>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
 
         <div role="group" aria-labelledby={`${titleId}-risk`}>
