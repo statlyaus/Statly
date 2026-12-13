@@ -95,7 +95,7 @@ export function CameronStoryAccordion({
 export function CameronToggleAllButton() {
   const { allOpen, toggleAll } = useAccordion();
   return (
-    <button type="button" className="sc-more sc-label" onClick={toggleAll}>
+    <button type="button" className="sc-more sc-label print:hidden" onClick={toggleAll}>
       {allOpen ? 'Close all chapters' : 'Open all chapters'}
     </button>
   );
@@ -113,7 +113,7 @@ export function CameronChapterToggle({
   return (
     <button
       type="button"
-      className="sc-more sc-label"
+      className="sc-more sc-label print:hidden"
       aria-expanded={isOpen}
       aria-controls={controlsId}
       onClick={() => toggle(chapterIndex)}
@@ -146,6 +146,7 @@ export function CameronChapterWords({
     <div
       id={id}
       hidden={!open[chapterIndex]}
+      className="print:block"
       style={{ borderTop: '2px solid var(--sc-ink)', paddingTop: '2rem' }}
     >
       {children}

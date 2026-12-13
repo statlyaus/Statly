@@ -60,10 +60,11 @@ function getCreateLeagueErrorMessage(err: unknown): string {
   return 'Failed to create league. Please try again.';
 }
 
+const SCORING_FORMAT = 'nine-category';
+
 export default function NewLeaguePage() {
   const [leagueName, setLeagueName] = useState('');
   const [teamCount, setTeamCount] = useState(12);
-  const [scoringFormat, setScoringFormat] = useState('nine-category');
   const [draftSchedule, setDraftSchedule] = useState<DraftScheduleValue>({
     date: '',
     time: '',
@@ -130,7 +131,7 @@ export default function NewLeaguePage() {
           name: leagueName.trim(),
           maxTeams: teamCount,
           privacy: 'private',
-          scoringFormat,
+          scoringFormat: SCORING_FORMAT,
           categories: [...REAL_DATA_NINE_CATEGORY_PRESET],
           draftDate:
             scheduleResolution.status === 'valid'
@@ -230,38 +231,22 @@ export default function NewLeaguePage() {
               )}
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="teamCount" className="text-sm font-semibold text-foreground">
-                  Number of teams
-                </label>
-                <select
-                  id="teamCount"
-                  value={String(teamCount)}
-                  onChange={(e) => setTeamCount(Number(e.target.value))}
-                  className="mt-2 h-11 w-full rounded-2xl border border-border bg-field px-3 text-sm font-semibold text-foreground outline-none transition focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20"
-                >
-                  {teamCounts.map((count) => (
-                    <option key={count} value={String(count)}>
-                      {count} teams
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="scoringFormat" className="text-sm font-semibold text-foreground">
-                  Scoring format
-                </label>
-                <select
-                  id="scoringFormat"
-                  value={scoringFormat}
-                  onChange={(e) => setScoringFormat(e.target.value)}
-                  className="mt-2 h-11 w-full rounded-2xl border border-border bg-field px-3 text-sm font-semibold text-foreground outline-none transition focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20"
-                >
-                  <option value="nine-category">9-category head-to-head</option>
-                </select>
-              </div>
+            <div>
+              <label htmlFor="teamCount" className="text-sm font-semibold text-foreground">
+                Number of teams
+              </label>
+              <select
+                id="teamCount"
+                value={String(teamCount)}
+                onChange={(e) => setTeamCount(Number(e.target.value))}
+                className="mt-2 h-11 w-full rounded-2xl border border-border bg-field px-3 text-sm font-semibold text-foreground outline-none transition focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20"
+              >
+                {teamCounts.map((count) => (
+                  <option key={count} value={String(count)}>
+                    {count} teams
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div>
@@ -305,37 +290,49 @@ export default function NewLeaguePage() {
               description="Schedule the draft now, or leave it open and choose a time after managers join."
             />
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="draftType" className="text-sm font-semibold text-foreground">
-                  Draft type
-                </label>
-                <select
-                  id="draftType"
-                  value={draftType}
-                  onChange={(e) => setDraftType(e.target.value)}
-                  className="mt-2 h-11 w-full rounded-2xl border border-border bg-field px-3 text-sm font-semibold text-foreground outline-none transition focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20"
-                >
-                  <option value="snake">Snake</option>
-                  <option value="linear">Linear</option>
-                </select>
-              </div>
+            <details className="border border-border bg-card p-4">
+              <summary className="cursor-pointer text-sm font-semibold text-foreground">
+                Draft type and pick order (defaults: {draftType === 'linear' ? 'Linear' : 'Snake'},{' '}
+                {pickOrder === 'manual' ? 'Manual' : 'Random'})
+              </summary>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="draftType" className="text-sm font-semibold text-foreground">
+                    Draft type
+                  </label>
+                  <select
+                    id="draftType"
+                    value={draftType}
+                    aria-describedby="draftType-help"
+                    onChange={(e) => setDraftType(e.target.value)}
+                    className="mt-2 h-11 w-full rounded-2xl border border-border bg-field px-3 text-sm font-semibold text-foreground outline-none transition focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20"
+                  >
+                    <option value="snake">Snake</option>
+                    <option value="linear">Linear</option>
+                  </select>
+                  <p id="draftType-help" className="mt-2 text-xs leading-5 text-muted-foreground">
+                    {draftType === 'linear'
+                      ? 'Pick order stays the same in every round.'
+                      : 'Pick order reverses each round so late first-round picks go early in round 2.'}
+                  </p>
+                </div>
 
-              <div>
-                <label htmlFor="pickOrder" className="text-sm font-semibold text-foreground">
-                  Pick order
-                </label>
-                <select
-                  id="pickOrder"
-                  value={pickOrder}
-                  onChange={(e) => setPickOrder(e.target.value)}
-                  className="mt-2 h-11 w-full rounded-2xl border border-border bg-field px-3 text-sm font-semibold text-foreground outline-none transition focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20"
-                >
-                  <option value="random">Random</option>
-                  <option value="manual">Manual</option>
-                </select>
+                <div>
+                  <label htmlFor="pickOrder" className="text-sm font-semibold text-foreground">
+                    Pick order
+                  </label>
+                  <select
+                    id="pickOrder"
+                    value={pickOrder}
+                    onChange={(e) => setPickOrder(e.target.value)}
+                    className="mt-2 h-11 w-full rounded-2xl border border-border bg-field px-3 text-sm font-semibold text-foreground outline-none transition focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20"
+                  >
+                    <option value="random">Random</option>
+                    <option value="manual">Manual</option>
+                  </select>
+                </div>
               </div>
-            </div>
+            </details>
 
             {validationIssue && (
               <div
@@ -392,7 +389,7 @@ export default function NewLeaguePage() {
           </h2>
           {[
             { icon: Trophy, label: 'League size', value: `${teamCount} teams` },
-            { icon: Settings2, label: 'Scoring', value: scoringFormat.replace('-', ' ') },
+            { icon: Settings2, label: 'Scoring', value: SCORING_FORMAT.replace('-', ' ') },
             {
               icon: CalendarClock,
               label: 'Draft',

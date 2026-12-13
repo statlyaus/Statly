@@ -88,7 +88,7 @@ export default function WaiverFAABSystem({
 
   return (
     <div className="space-y-5">
-      <WaiverOverview />
+      <WaiverOverview isFaab={typeof totalBudget === 'number' && totalBudget > 0} />
 
       <section className="border border-border bg-card text-card-foreground">
         <WaiverWireHeader

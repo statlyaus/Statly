@@ -84,6 +84,27 @@ export function useLeagueTabs({
     router.push(newUrl, { scroll: false });
   };
 
+  const [tradeBadgeCount, setTradeBadgeCount] = useState<number>(() =>
+    initialTradeCentre ? initialTradeCentre.counts.inbox + initialTradeCentre.counts.review : 0
+  );
+
+  useEffect(() => {
+    setTradeBadgeCount(
+      initialTradeCentre ? initialTradeCentre.counts.inbox + initialTradeCentre.counts.review : 0
+    );
+  }, [initialTradeCentre]);
+
+  useEffect(() => {
+    const handleTradesUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ leagueId?: string; count?: number }>).detail;
+      if (detail?.leagueId === league.id && typeof detail.count === 'number') {
+        setTradeBadgeCount(detail.count);
+      }
+    };
+    window.addEventListener('statly:trades-updated', handleTradesUpdated);
+    return () => window.removeEventListener('statly:trades-updated', handleTradesUpdated);
+  }, [league.id]);
+
   const baseTabs: Tab[] = [
     { id: 'overview', name: 'Overview' },
     { id: 'teams', name: 'Teams' },
@@ -93,10 +114,8 @@ export function useLeagueTabs({
     {
       id: 'trades',
       name: 'Trades',
-      badge:
-        initialTradeCentre && initialTradeCentre.counts.inbox + initialTradeCentre.counts.review > 0
-          ? initialTradeCentre.counts.inbox + initialTradeCentre.counts.review
-          : undefined,
+      badge: tradeBadgeCount > 0 ? tradeBadgeCount : undefined,
+      badgeLabel: 'pending',
     },
     { id: 'waivers', name: 'Waivers' },
     { id: 'draft', name: 'Draft' },
@@ -104,13 +123,16 @@ export function useLeagueTabs({
     { id: 'posts', name: 'Posts', badge: socialUnread.board || undefined },
     { id: 'activity', name: 'Activity', badge: socialUnread.activity || undefined },
     { id: 'team-settings', name: 'Team settings' },
+    {
+      id: 'league-settings',
+      name: isAdmin
+        ? 'League settings'
+        : canAccessCompetitionRules
+          ? 'Competition rules'
+          : 'League rules',
+    },
   ];
-  const tabs: Tab[] = canAccessCompetitionRules
-    ? [
-        ...baseTabs,
-        { id: 'league-settings', name: isAdmin ? 'League settings' : 'Competition rules' },
-      ]
-    : baseTabs;
+  const tabs: Tab[] = baseTabs;
   const tabGroups = groupLeagueTabs(tabs);
 
   return {

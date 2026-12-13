@@ -31,10 +31,20 @@ export interface AuthUser {
   displayName: string | null;
   photoURL: string | null;
   emailVerified: boolean;
+  providerIds?: string[];
   metadata: {
     creationTime?: string;
     lastSignInTime?: string;
   };
+}
+
+export function formatSignInMethod(providerIds?: string[]): string | null {
+  if (!providerIds || providerIds.length === 0) return null;
+  if (providerIds.includes('apple.com')) return 'Using Sign in with Apple';
+  if (providerIds.includes('google.com')) return 'Using Google';
+  if (providerIds.includes('facebook.com')) return 'Using Facebook';
+  if (providerIds.includes('password')) return 'Using email and password';
+  return null;
 }
 
 interface AuthContextType {
@@ -62,6 +72,7 @@ function toDevelopmentAuthUser(): AuthUser {
     displayName: developmentUser.displayName,
     emailVerified: true,
     photoURL: null,
+    providerIds: ['password'],
     metadata: {},
   };
 }
@@ -124,7 +135,23 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
             if (!cancelled && version === authStateVersion) {
               // A fresh sign-in ends any "sign in again" prompt left from the lapsed one.
               clearSignInExpired();
-              setUser(firebaseUser);
+              const providerIds = Array.isArray(firebaseUser.providerData)
+                ? firebaseUser.providerData
+                    .map((provider) => provider?.providerId)
+                    .filter((id): id is string => Boolean(id))
+                : [];
+              setUser({
+                uid: firebaseUser.uid,
+                email: firebaseUser.email,
+                displayName: firebaseUser.displayName,
+                photoURL: firebaseUser.photoURL,
+                emailVerified: firebaseUser.emailVerified,
+                providerIds,
+                metadata: {
+                  creationTime: firebaseUser.metadata?.creationTime,
+                  lastSignInTime: firebaseUser.metadata?.lastSignInTime,
+                },
+              });
             }
           })
           .catch((error) => {

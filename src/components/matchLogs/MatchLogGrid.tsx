@@ -36,7 +36,12 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
   const sortProps = { sortField, sortDirection, onSort: handleSort };
 
   return (
-    <div className={cn(tableStyles.frame, 'max-h-[680px] max-w-full overflow-auto')}>
+    <div
+      className={cn(
+        tableStyles.frame,
+        'max-h-[680px] max-w-full overflow-auto print:max-h-none print:overflow-visible'
+      )}
+    >
       <table
         className={cn(tableStyles.table, 'table-fixed border-separate border-spacing-0')}
         style={{ minWidth: compact ? 980 : 1240 }}
@@ -60,7 +65,7 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
           <col className="w-24" />
           {!compact && <col className="w-24" />}
         </colgroup>
-        <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 text-sm font-medium text-muted-foreground backdrop-blur">
+        <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 text-sm font-medium text-muted-foreground backdrop-blur print:static">
           <tr className={tableStyles.headRow}>
             <th className={headCell}>
               <SortButton {...sortProps} field="season">

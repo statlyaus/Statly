@@ -1,10 +1,11 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 
 import type { ReactNode } from 'react';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, textLinkStyles } from '@/components/ui/controlStyles';
 
 interface DraftStatusBannerProps {
   status: string;
@@ -45,8 +46,8 @@ export default function DraftStatusBanner({
       label: 'Scheduled',
       title: 'Draft room is ready',
       description: onStartDraft
-        ? 'Participants can join now. Start manually or wait for the scheduled launch.'
-        : 'Participants can join now. The commissioner can start early, or it starts at the scheduled time.',
+        ? 'Participants can join now. Start manually or wait for the scheduled launch. While you wait, queue players for auto-pick or star targets to your watchlist.'
+        : 'Participants can join now. The commissioner can start early, or it starts at the scheduled time. While you wait, queue players for auto-pick or star targets to your watchlist.',
       tone: 'border-warning bg-warning text-warning-foreground',
       icon: (
         <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -136,16 +137,21 @@ export default function DraftStatusBanner({
           </div>
         </div>
 
-        {status === 'SCHEDULED' && onStartDraft ? (
-          <button
-            type="button"
-            onClick={handleStartDraft}
-            disabled={isActuallyLoading}
-            className={buttonStyles({ variant: 'primary' })}
-          >
-            {isActuallyLoading ? 'Starting draft...' : 'Start draft now'}
-          </button>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-3">
+          <Link href="/help#draft" className={`${textLinkStyles} text-sm`}>
+            How the draft works
+          </Link>
+          {status === 'SCHEDULED' && onStartDraft ? (
+            <button
+              type="button"
+              onClick={handleStartDraft}
+              disabled={isActuallyLoading}
+              className={buttonStyles({ variant: 'primary' })}
+            >
+              {isActuallyLoading ? 'Starting draft...' : 'Start draft now'}
+            </button>
+          ) : null}
+        </div>
       </div>
     </section>
   );

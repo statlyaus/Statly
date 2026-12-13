@@ -466,7 +466,7 @@ describe('LeagueMyTeamPanel', () => {
     expect(dee).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'MID 1: empty' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Move Dee Fender to DEF 2' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'DEF 2: empty, tap to move here' }));
+    fireEvent.click(screen.getByRole('button', { name: 'DEF 2: empty, select to move here' }));
     expect(screen.getByRole('row', { name: 'DEF 2: Dee Fender' })).toBeInTheDocument();
 
     // Starting from the table shows on the field too.
@@ -475,7 +475,7 @@ describe('LeagueMyTeamPanel', () => {
     // The bench strip under the field offers only midfielders for a MID spot.
     expect(screen.getByRole('button', { name: 'Bench: Half Back' })).toBeInTheDocument();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Bench: Wing Man, tap to put in the lineup' })
+      screen.getByRole('button', { name: 'Bench: Wing Man, select to put in the lineup' })
     );
     expect(screen.getByRole('button', { name: /^MID 1: Wing Man/ })).toBeInTheDocument();
     expect(screen.getByRole('row', { name: 'MID 1: Wing Man' })).toBeInTheDocument();

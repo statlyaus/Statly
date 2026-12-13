@@ -21,6 +21,7 @@ export interface Tab {
   name: string;
   icon?: React.ReactNode;
   badge?: number;
+  badgeLabel?: string;
 }
 
 export interface TabGroup {
@@ -64,7 +65,7 @@ export function groupLeagueTabs(tabs: readonly Tab[]): TabGroup[] {
 }
 
 export function getTabOptionLabel(tab: Tab): string {
-  return tab.badge ? `${tab.name} (${tab.badge} unread)` : tab.name;
+  return tab.badge ? `${tab.name} (${tab.badge} ${tab.badgeLabel ?? 'unread'})` : tab.name;
 }
 
 /** League menu items that open the league social page, and the view each opens ('' = chat). */
@@ -76,12 +77,12 @@ function isLeagueTab(value: unknown): value is TabType {
 
 export function getLeagueTabFromSearch(
   value: string | null,
-  canAccessCompetitionRules = false
+  _canAccessCompetitionRules = false
 ): TabType | null {
   // Squad and lineup live on one "My Team" tab; old roster links land there.
   if (value === 'roster') return 'lineup';
   if (value === 'settings' || value === 'league-settings') {
-    return canAccessCompetitionRules ? 'league-settings' : 'team-settings';
+    return 'league-settings';
   }
 
   return isLeagueTab(value) ? value : null;

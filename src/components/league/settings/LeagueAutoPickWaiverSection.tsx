@@ -34,7 +34,7 @@ export function LeagueAutoPickWaiverSection({ form }: { form: LeagueSettingsForm
           optional
           min={1}
           placeholder="Off"
-          hint="Leave blank to use waiver priority order."
+          hint="Season bidding budget per manager. Leave blank to use waiver priority order."
           disabled={settings.format.leagueFormat === 'BLOODSUCKER'}
           value={settings.waiver.faabBudget ?? null}
           // Empty means FAAB off; anything else must be a whole number of at least 1, as the API requires.

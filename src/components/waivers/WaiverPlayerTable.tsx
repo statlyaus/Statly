@@ -4,6 +4,7 @@ import React from 'react';
 import Image from 'next/image';
 
 import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
+import { StatlyZInfoPopover } from '@/components/ui/StatlyZInfoPopover';
 import { cn } from '@/lib/utils';
 import { getTeamAbbreviation, getTeamLogo } from '@/lib/teamLogos';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
@@ -61,7 +62,7 @@ export function WaiverPlayerTable({
 
   return (
     <div className="relative min-h-0">
-      <div className="max-h-[680px] overflow-auto">
+      <div className="max-h-[680px] overflow-auto print:max-h-none print:overflow-visible">
         <table
           className={cn(tableStyles.table, 'table-fixed')}
           style={{ minWidth: tableMinWidth }}
@@ -82,7 +83,7 @@ export function WaiverPlayerTable({
             )}
             <col style={{ width: ACTIONS_COLUMN_WIDTH }} />
           </colgroup>
-          <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 text-sm font-medium text-muted-foreground backdrop-blur">
+          <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 text-sm font-medium text-muted-foreground backdrop-blur print:static">
             <tr className={cn(tableStyles.headRow, 'bg-transparent')}>
               <th
                 scope="col"
@@ -190,8 +191,9 @@ export function WaiverPlayerTable({
                   <td className={tableStyles.td}>
                     <div className="space-y-2">
                       <div>
-                        <div className="text-[0.6875rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-                          Statly Z
+                        <div className="inline-flex items-center gap-1 text-[0.6875rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                          <span>Statly Z</span>
+                          <StatlyZInfoPopover align="start" />
                         </div>
                         <div className="mt-1 text-lg font-semibold leading-none text-foreground">
                           {statlyZ === null ? 'Pending' : statlyZ.toFixed(2)}

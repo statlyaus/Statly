@@ -3,12 +3,13 @@
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import { LogOut, CheckCircle2, Mail, ShieldCheck, User } from 'lucide-react';
-import type { AuthUser } from '@/contexts/AuthContext';
+import { formatSignInMethod, type AuthUser } from '@/contexts/AuthContext';
 import type { AuthFormState } from './useAuthForm';
 
 /** Shown to a signed-in user: who they are, their status and a sign-out button. */
 export function SignedInCard({ form, user }: { form: AuthFormState; user: AuthUser }) {
   const { className, handleLogout, signOutFailed } = form;
+  const signInMethod = formatSignInMethod(user.providerIds);
 
   return (
     <section
@@ -40,14 +41,23 @@ export function SignedInCard({ form, user }: { form: AuthFormState; user: AuthUs
           <ShieldCheck aria-hidden="true" className="h-6 w-6 text-muted-foreground" />
           <div>
             <dt className="text-xs font-medium text-muted-foreground">Status</dt>
-            <dd className="font-semibold text-foreground">Active</dd>
+            <dd className="font-semibold text-foreground">
+              {signInMethod ? `Active · ${signInMethod}` : 'Active'}
+            </dd>
           </div>
         </div>
         <div className="flex items-center gap-3">
           <Mail aria-hidden="true" className="h-6 w-6 text-muted-foreground" />
-          <div>
+          <div className="min-w-0">
             <dt className="text-xs font-medium text-muted-foreground">Email</dt>
-            <dd className="font-semibold text-foreground">
+            {user.email ? (
+              <dd className="truncate font-semibold text-foreground">{user.email}</dd>
+            ) : null}
+            <dd
+              className={
+                user.email ? 'text-xs text-muted-foreground' : 'font-semibold text-foreground'
+              }
+            >
               {user.emailVerified ? 'Email verified' : 'Verification needed'}
             </dd>
           </div>

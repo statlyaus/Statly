@@ -57,11 +57,11 @@ function NineCategoryRankingsTable({ players }: Props): React.JSX.Element {
   };
 
   return (
-    <div className={cn(tableStyles.frame, 'relative overflow-hidden')}>
-      <div className="overflow-auto max-h-[80vh]">
+    <div className={cn(tableStyles.frame, 'relative overflow-hidden print:overflow-visible')}>
+      <div className="max-h-[80vh] overflow-auto print:max-h-none print:overflow-visible">
         <table className={cn(tableStyles.table, 'min-w-full')}>
           <caption className="sr-only">Nine category player rankings table</caption>
-          <thead className="bg-muted sticky top-0 z-50 border-b-[1.5px] border-foreground">
+          <thead className="sticky top-0 z-50 border-b-[1.5px] border-foreground bg-muted print:static">
             <tr className={cn(tableStyles.headRow, 'border-b-[1.5px] border-foreground bg-muted')}>
               <th scope="col" className={cn(tableStyles.th, 'sticky top-0 bg-muted px-3')}>
                 Rank

@@ -7,7 +7,7 @@ import { usePathname } from 'next/navigation';
 
 import { AnimatePresence, motion } from 'framer-motion';
 
-import { useAuth } from '@/contexts/AuthContext';
+import { formatSignInMethod, useAuth } from '@/contexts/AuthContext';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import PlayerSearch from '@/components/players/PlayerSearch';
 import { AlertContainer, useAlert } from '@/components/ui/Alert';
@@ -106,7 +106,7 @@ export default function MainNavigation({
           : typeof error === 'string'
             ? error
             : 'An unexpected error occurred';
-      showError('Sign out failed', message, { autoHideDuration: 7000 });
+      showError('Sign out failed', message);
     } finally {
       setIsLoggingOut(false);
     }
@@ -114,6 +114,9 @@ export default function MainNavigation({
 
   const brandHref = user ? '/dashboard' : '/';
   const accountLabel = user?.displayName || user?.email || 'Account';
+  const accountEmail =
+    user?.displayName && user?.email && user.displayName !== user.email ? user.email : null;
+  const signInMethod = formatSignInMethod(user?.providerIds);
   const accountInitial = accountLabel.charAt(0).toUpperCase() || 'S';
   const showLeagueSwitcher = Boolean(user) && shouldShowLeagueSwitcher(pathname);
   const signedInNavigationItems = showBasketball
@@ -129,7 +132,7 @@ export default function MainNavigation({
       <AlertContainer alerts={alerts} onRemove={removeAlert} />
 
       <header
-        className={`ground-cobalt sticky top-0 z-50 border-b border-transparent ${
+        className={`ground-cobalt sticky top-0 z-50 border-b border-transparent print:hidden ${
           scrolled ? 'shadow-md' : ''
         }`}
         role="banner"
@@ -228,8 +231,11 @@ export default function MainNavigation({
                     className="ground-white absolute right-0 mt-2 w-56 overflow-hidden rounded-md border border-border bg-card shadow-md"
                   >
                     <div className="border-b border-border bg-muted px-4 py-3 text-sm">
-                      <p className="font-semibold text-foreground">Signed in</p>
+                      <p className="font-semibold text-foreground">{signInMethod ?? 'Signed in'}</p>
                       <p className="truncate text-muted-foreground">{accountLabel}</p>
+                      {accountEmail ? (
+                        <p className="truncate text-xs text-muted-foreground">{accountEmail}</p>
+                      ) : null}
                     </div>
                     <div className="p-2">
                       <Link
@@ -245,6 +251,27 @@ export default function MainNavigation({
                         onClick={() => setIsAccountMenuOpen(false)}
                       >
                         Help
+                      </Link>
+                      <Link
+                        href="/privacy"
+                        className={menuItemStyles()}
+                        onClick={() => setIsAccountMenuOpen(false)}
+                      >
+                        Privacy
+                      </Link>
+                      <Link
+                        href="/terms"
+                        className={menuItemStyles()}
+                        onClick={() => setIsAccountMenuOpen(false)}
+                      >
+                        Terms
+                      </Link>
+                      <Link
+                        href="/data-deletion"
+                        className={menuItemStyles()}
+                        onClick={() => setIsAccountMenuOpen(false)}
+                      >
+                        Delete account
                       </Link>
                       <button
                         type="button"
@@ -397,7 +424,12 @@ export default function MainNavigation({
                           <p className="truncate text-sm font-semibold text-foreground">
                             {accountLabel}
                           </p>
-                          <p className="text-xs text-muted-foreground">Signed in</p>
+                          {accountEmail ? (
+                            <p className="truncate text-xs text-muted-foreground">{accountEmail}</p>
+                          ) : null}
+                          <p className="text-xs text-muted-foreground">
+                            {signInMethod ?? 'Signed in'}
+                          </p>
                         </div>
                       </div>
                       <div className="mt-4 grid gap-2">
@@ -407,6 +439,27 @@ export default function MainNavigation({
                           className={buttonStyles()}
                         >
                           Dashboard
+                        </Link>
+                        <Link
+                          href="/privacy"
+                          onClick={() => setIsMobileOpen(false)}
+                          className={buttonStyles()}
+                        >
+                          Privacy
+                        </Link>
+                        <Link
+                          href="/terms"
+                          onClick={() => setIsMobileOpen(false)}
+                          className={buttonStyles()}
+                        >
+                          Terms
+                        </Link>
+                        <Link
+                          href="/data-deletion"
+                          onClick={() => setIsMobileOpen(false)}
+                          className={buttonStyles()}
+                        >
+                          Delete account
                         </Link>
                         <button
                           type="button"

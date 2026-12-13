@@ -113,6 +113,11 @@ export function ScoringSettingsPanel({
             <option value="H2H_EACH_CATEGORY">H2H Each Category</option>
             <option value="H2H_MOST_CATEGORIES">H2H Most Categories</option>
           </select>
+          <span className="text-xs font-normal leading-5 text-muted-foreground">
+            {value.scoringMode === 'H2H_MOST_CATEGORIES'
+              ? 'Head-to-head: winning more categories than your opponent earns one round win.'
+              : 'Head-to-head: every category win, loss or draw counts on your ladder record.'}
+          </span>
         </label>
         <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
           League format

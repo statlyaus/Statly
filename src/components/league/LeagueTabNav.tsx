@@ -82,7 +82,7 @@ export function LeagueTabNav({ activeTab, tabGroups, onTabChange }: LeagueTabNav
                     <span>{tab.name}</span>
                     {tab.badge && (
                       <span
-                        aria-label={`${tab.badge} unread`}
+                        aria-label={`${tab.badge} ${tab.badgeLabel ?? 'unread'}`}
                         className="min-w-5 rounded-sm bg-primary px-1.5 text-center text-xs font-bold leading-5 text-primary-foreground"
                       >
                         {tab.badge}

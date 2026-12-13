@@ -12,8 +12,9 @@ import { canUseBasketball } from '@/server/basketball/basketballAccess';
 
 export default async function AppRouteLayout({ children }: { readonly children: ReactNode }) {
   const userId = await getAuthenticatedUserIdFromServerContext();
-  if (!userId) {
-    const requestPath = (await headers()).get('x-statly-request-path');
+  const requestPath = (await headers()).get('x-statly-request-path');
+  const isPublicAppPage = requestPath === '/help';
+  if (!userId && !isPublicAppPage) {
     const safeRequestPath =
       requestPath?.startsWith('/') && !requestPath.startsWith('//') ? requestPath : '/';
     redirect(`/login?next=${encodeURIComponent(safeRequestPath)}`);
@@ -24,7 +25,9 @@ export default async function AppRouteLayout({ children }: { readonly children: 
       <PerformanceMonitor />
       <AuthProvider>
         <LeagueSocialAppProvider>
-          <AppLayout showBasketball={canUseBasketball(userId)}>{children}</AppLayout>
+          <AppLayout showBasketball={userId ? canUseBasketball(userId) : false}>
+            {children}
+          </AppLayout>
         </LeagueSocialAppProvider>
       </AuthProvider>
     </PageErrorBoundary>
