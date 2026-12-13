@@ -7,12 +7,23 @@ import { NavigationProgress } from '@/components/navigation/NavigationProgress';
 import { PublicNavigation } from '@/components/navigation/PublicNavigation';
 import { focusOutline } from '@/components/ui/controlStyles';
 
-/** Footer: logo, then secondary navigation, then legal pages, each its own labelled group. */
+/** Footer: brand summary, then Explore, Method and Legal navigation groups. */
 const footerGroups = [
   {
-    label: 'Methods',
+    label: 'Explore',
+    links: [
+      { href: '/', label: 'Home' },
+      { href: '/afl/trades', label: 'Every trade' },
+      { href: '/afl/trades/general-managers', label: 'General managers' },
+      { href: '/afl/stories/jeremy-cameron', label: 'The Jeremy Cameron story' },
+    ],
+  },
+  {
+    label: 'Method',
     links: [
       { href: '/afl/trades/method', label: 'How trades are valued' },
+      { href: '/afl/trades?year=all&sort=biggest', label: 'Biggest wins' },
+      { href: '/afl/trades?year=all', label: 'Latest trades' },
       // "Outcomes methodology" (/draft/outcomes/methodology) is hidden with the rest of the draft
       // record until a reviewed factual release is published (runbook, "Publishing the draft record").
     ],
@@ -76,32 +87,48 @@ export function PublicSiteShell({
           {children}
         </main>
         <footer className="ground-cobalt pb-[env(safe-area-inset-bottom)] print:hidden">
-          <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 text-sm sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-12 sm:px-6 lg:px-10">
-            <div className="flex flex-col gap-3">
-              <p>
-                <StatlyWordmark />
-              </p>
-              <p className="text-muted-foreground">&copy; {new Date().getFullYear()} Statly</p>
+          <div className="mx-auto max-w-6xl px-4 py-12 text-sm sm:px-6 lg:px-10">
+            <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))] lg:gap-12">
+              <div className="flex flex-col gap-3 sm:col-span-2 lg:col-span-1">
+                <p className="m-0">
+                  <Link
+                    href="/"
+                    aria-label="Statly home"
+                    className={`inline-flex min-h-11 items-center rounded-cut transition hover:opacity-85 ${focusOutline}`}
+                  >
+                    <StatlyWordmark />
+                  </Link>
+                </p>
+                <p className="m-0 max-w-[38ch] font-sans leading-relaxed text-muted-foreground">
+                  Every AFL trade since 2019, valued by what the players and picks went on to do for
+                  the club that got them.
+                </p>
+                <p className="m-0 font-sans text-xs text-muted-foreground">
+                  Values use realised first-stint PAV.
+                </p>
+              </div>
+              {footerGroups.map((group) => (
+                <nav key={group.label} aria-label={group.label}>
+                  <h2 className="text-xs font-semibold text-muted-foreground">{group.label}</h2>
+                  <ul className="mt-2 flex flex-col">
+                    {group.links.map((link) => (
+                      <li key={link.href}>
+                        <Link
+                          href={link.href}
+                          className={`-mx-2 inline-flex min-h-11 items-center rounded-cut px-2 font-medium underline-offset-4 transition hover:underline ${focusOutline}`}
+                        >
+                          {link.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </nav>
+              ))}
             </div>
-            {footerGroups.map((group) => (
-              <nav key={group.label} aria-label={group.label}>
-                <h2 className="text-xs font-semibold text-muted-foreground">
-                  {group.label}
-                </h2>
-                <ul className="mt-2 flex flex-col">
-                  {group.links.map((link) => (
-                    <li key={link.href}>
-                      <Link
-                        href={link.href}
-                        className={`-mx-2 inline-flex min-h-11 items-center rounded-cut px-2 font-medium underline-offset-4 transition hover:underline ${focusOutline}`}
-                      >
-                        {link.label}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            ))}
+            <div className="mt-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-border pt-6 font-sans text-xs text-muted-foreground">
+              <p className="m-0">&copy; {new Date().getFullYear()} Statly</p>
+              <p className="m-0">AFL trade outcomes, 2019 to present</p>
+            </div>
           </div>
         </footer>
       </div>

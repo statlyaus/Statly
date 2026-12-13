@@ -409,6 +409,13 @@ A projected year's bar wears the guernsey in full colour with a dashed cobalt ed
 word "projected"; a faded jumper lost the club. The
 chart carries `data-illustration`; labels sit beside the bars and never on a jumper.
 
+**Exception (owner, 2026-12-13):** the home page's Trades worth a look strip
+(`src/components/aflTradesHome/FeaturedTradesStrip.tsx`) is an illustration: four compact circular
+lockups linking to standout settled trades from distinct years, each drawing the two clubs'
+guernseys (`clubStyle`) and a cobalt PAV line inside an `aria-hidden` circle with the same sun-halo
+lift as `ClubLogoRow`. The section carries `data-illustration`; the year tape stamp, player label
+and net PAV sit off the club colours.
+
 **Exception (owner, 2026-11-21):** the Google and Facebook marks on the sign-in buttons keep their
 owners' colours, as their sign-in rules require. They carry `data-provider-logo`, and the brand
 check skips only those marks, not the buttons around them.

@@ -21,6 +21,8 @@ import {
 import { focusOutline } from '@/components/ui/controlStyles';
 import { guernseyBackground } from '@/lib/clubGuernseys';
 import { ClubLogoRow } from './ClubLogoRow';
+import { FeaturedTradesStrip } from './FeaturedTradesStrip';
+import { selectFeaturedTrades } from './featuredTrades';
 import { GeneralManagerBoard } from './GeneralManagerBoard';
 import { TradeLadder } from './TradeLadder';
 import { RecordBanner } from './RecordBanner';
@@ -64,6 +66,10 @@ export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
   const cameron = received.find(({ result }) =>
     result.received.some((name) => name.includes('Jeremy Cameron'))
   );
+  const featuredTrades = selectFeaturedTrades(stories, {
+    count: 4,
+    excludeTradeId: cameron?.story.tradeId,
+  });
 
   return (
     <>
@@ -118,6 +124,7 @@ export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
       </section>
 
       <div className={`${container} grid grid-cols-[minmax(0,1fr)] gap-14 py-12 lg:py-16`}>
+        <FeaturedTradesStrip trades={featuredTrades} titleClassName={sectionTitle} />
         {ladderYears.length > 0 ? <TradeLadder years={ladderYears} /> : null}
         <GeneralManagerBoard ladder={generalManagers} titleClassName={sectionTitle} />
         {nextWins.length > 0 ? (
