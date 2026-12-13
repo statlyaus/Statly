@@ -12,12 +12,13 @@ import {
   tableStyles,
   textLinkStyles,
 } from '@/components/ui/controlStyles';
+import { TeamMark } from '@/components/scores/MatchupScore';
 import { Spinner } from '@/components/ui/Spinner';
+import { teamSymbolFramingOf } from '@/lib/teamSymbol';
 import { cn } from '@/lib/utils';
 import {
   formatLeagueMemberJoinedAt,
   getLeagueMemberRoleLabel,
-  getTeamInitials,
   isRecord,
 } from './leagueTabPanelUtils';
 
@@ -156,13 +157,14 @@ export function LeagueTeamsPanel({
         aria-label="League teams"
         className={cn(tableStyles.frame, focusOutline)}
       >
-        <table className={cn(tableStyles.table, 'min-w-[44rem] table-fixed')}>
+        {/* Actions is wide enough for "Removing…" and its spinner, so it never runs into Joined. */}
+        <table className={cn(tableStyles.table, 'min-w-[48rem] table-fixed')}>
           <colgroup>
-            <col className="w-[34%]" />
-            <col className="w-[16%]" />
-            <col className="w-[18%]" />
-            <col className="w-[18%]" />
+            <col className="w-[30%]" />
             <col className="w-[14%]" />
+            <col className="w-[16%]" />
+            <col className="w-[16%]" />
+            <col className="w-40" />
           </colgroup>
           <thead>
             <tr className={tableStyles.headRow}>
@@ -197,9 +199,11 @@ export function LeagueTeamsPanel({
                     )}
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-sm font-semibold text-foreground">
-                        {getTeamInitials(member.teamName)}
-                      </div>
+                      <TeamMark
+                        teamName={member.teamName}
+                        logoUrl={member.teamLogoUrl ?? null}
+                        logoFraming={teamSymbolFramingOf(member)}
+                      />
                       <div className="min-w-0">
                         <p className="break-words text-sm font-semibold text-foreground">
                           {member.isActive !== false ? (

@@ -1,5 +1,7 @@
 'use client';
 
+import { TeamMark } from '@/components/scores/MatchupScore';
+import { ClubSquare } from '@/components/ui/ClubSquare';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
@@ -19,15 +21,6 @@ export function formatDraftHistoryDate(dateString: string | null) {
     hour: '2-digit',
     minute: '2-digit',
   });
-}
-
-function getInitials(value: string) {
-  return value
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join('');
 }
 
 export function DraftHistoryMetric({ label, value }: { label: string; value: number | string }) {
@@ -255,9 +248,11 @@ export function DraftHistoryRostersView({
         <article key={participant.id} className="border border-border bg-card">
           <div className="flex items-start justify-between gap-4 border-b border-border p-5">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-muted text-sm font-semibold text-muted-foreground">
-                {getInitials(participant.teamName)}
-              </div>
+              <TeamMark
+                teamName={participant.teamName}
+                logoUrl={participant.teamLogoUrl}
+                logoFraming={participant.teamLogoFraming}
+              />
               <div className="min-w-0">
                 <h2 className="truncate text-lg font-semibold">{participant.teamName}</h2>
                 <p className="truncate text-sm text-muted-foreground">
@@ -396,16 +391,12 @@ function PickRow({ pick }: { pick: DraftHistoryPick }) {
           'sticky left-0 z-[1] bg-card px-5 shadow-[1px_0_0_0_var(--border)]'
         )}
       >
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-semibold text-muted-foreground">
-            {getInitials(pick.player.club)}
-          </div>
-          <div className="min-w-0">
-            <p className="truncate font-semibold">{pick.player.name}</p>
-            <p className="truncate text-xs text-muted-foreground">
-              {pick.player.position} / {pick.player.club}
-            </p>
-          </div>
+        {/* The club shows as the app's club square and abbreviation, not made-up initials. */}
+        <div className="min-w-0">
+          <p className="truncate font-semibold">{pick.player.name}</p>
+          <p className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+            {pick.player.position} / <ClubSquare club={pick.player.club} />
+          </p>
         </div>
       </td>
       <td className={cn(tableStyles.td, 'px-5')}>{pick.member.teamName}</td>

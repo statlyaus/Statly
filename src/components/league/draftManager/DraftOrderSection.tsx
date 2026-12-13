@@ -74,7 +74,7 @@ export function DraftOrderSection({ manager }: { manager: DraftManagerState }) {
                 <p className="text-xs text-muted-foreground">{member.role}</p>
               </div>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-2">
               <MoveButtons
                 name={member.teamName}
                 index={index}

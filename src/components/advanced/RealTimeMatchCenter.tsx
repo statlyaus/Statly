@@ -195,8 +195,10 @@ export default function RealTimeMatchCenter({
         </div>
       </div>
 
+      {/* 8px of padding and gap hold a chip's 7px focus ring inside the scroll strip and off its
+          neighbour (Apple, Lockups: room to grow). */}
       <div
-        className="flex max-w-full space-x-1 overflow-x-auto overscroll-x-contain rounded-lg bg-muted p-1 mb-6"
+        className="flex max-w-full gap-2 overflow-x-auto overscroll-x-contain rounded-lg bg-muted p-2 mb-6"
         role="tablist"
         aria-label="Live sections"
       >
