@@ -20,7 +20,7 @@ vi.mock('@/contexts/AuthContext', () => ({
     loading: false,
   }),
 }));
-vi.mock('@/components/PlayerSearch', () => ({
+vi.mock('@/components/players/PlayerSearch', () => ({
   default: () => <input aria-label="Search players" />,
 }));
 vi.mock('@/components/navigation/LeagueSwitcher', () => ({

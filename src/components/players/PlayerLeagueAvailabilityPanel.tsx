@@ -7,7 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { cn } from '@/lib/utils';
-import { Spinner } from './ui/Spinner';
+import { Spinner } from '../ui/Spinner';
 import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
 
 type AvailabilityStatus = 'owned' | 'your-roster' | 'waiver' | 'free-agent';

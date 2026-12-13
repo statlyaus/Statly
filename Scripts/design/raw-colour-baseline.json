@@ -15,7 +15,7 @@
   "src/components/league/myteam/LeagueMyTeamPanel.tsx": 1,
   "src/components/league/myteam/LineupField.tsx": 1,
   "src/components/league/social/SocialAuthor.tsx": 10,
-  "src/components/PlayerChart.tsx": 5,
+  "src/components/players/PlayerChart.tsx": 5,
   "src/components/ui/Badge.tsx": 4,
   "src/lib/clubGuernseys.ts": 43,
   "src/server/aflTradeIntelligence/valuation/assetLedgerReviewedBidSpends.ts": 1
