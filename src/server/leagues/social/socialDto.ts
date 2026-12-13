@@ -1,13 +1,17 @@
 import type { Prisma } from '@prisma/client';
 
+import { mentionedMemberIds } from '@/lib/socialMentions';
 import type {
   SocialAuthor,
   SocialBoardCategory,
   SocialDiscussionContext,
+  SocialMention,
   SocialMessage,
   SocialPost,
   SocialReply,
 } from '@/types/social';
+
+import { isActivePrismaMembership } from '../activeMembership';
 
 import { socialDiscussionContextSchema } from './socialValidation';
 
@@ -98,7 +102,49 @@ export function toSocialCategory(
   };
 }
 
-export function toSocialMessage(record: MessageRecord, currentUserId: string): SocialMessage {
+/** Current team names of the active members a member id names, keyed by member id. */
+export type MentionNames = ReadonlyMap<string, string>;
+
+const NO_MENTION_NAMES: MentionNames = new Map();
+
+/**
+ * One lookup for every member mentioned across a page of league chat messages: the current team
+ * name of each who is still an active member of the league. Anyone else shows as a former member.
+ */
+export async function loadMentionNames(
+  client: Pick<Prisma.TransactionClient, 'leagueMember'>,
+  leagueId: string,
+  contents: readonly string[]
+): Promise<MentionNames> {
+  const ids = [...new Set(contents.flatMap(mentionedMemberIds))];
+  if (ids.length === 0) return NO_MENTION_NAMES;
+  const members = await client.leagueMember.findMany({
+    where: { leagueId, id: { in: ids }, isActive: true },
+    select: { id: true, teamName: true, isActive: true, status: true },
+  });
+  return new Map(
+    members
+      .filter((member) => isActivePrismaMembership(member))
+      .map((member) => [member.id, member.teamName])
+  );
+}
+
+function toSocialMentions(content: string, names: MentionNames): SocialMention[] {
+  return mentionedMemberIds(content).flatMap((memberId) => {
+    const teamName = names.get(memberId);
+    return teamName ? [{ memberId, teamName }] : [];
+  });
+}
+
+/**
+ * `mentionNames` comes from `loadMentionNames` for league chat; DMs, groups and activity leave it
+ * out and carry no mentions.
+ */
+export function toSocialMessage(
+  record: MessageRecord,
+  currentUserId: string,
+  mentionNames: MentionNames = NO_MENTION_NAMES
+): SocialMessage {
   const isRemoved = record.deletedAt !== null || record.moderationStatus === 'REMOVED';
   const context = isRemoved ? null : parseSocialDiscussionContext(record.contextJson);
   return {
@@ -118,6 +164,7 @@ export function toSocialMessage(record: MessageRecord, currentUserId: string): S
     ...(record.deletedAt ? { deletedAt: record.deletedAt.toISOString() } : {}),
     moderationStatus: isRemoved ? 'removed' : 'active',
     isOwn: record.authorUserId === currentUserId,
+    mentions: isRemoved ? [] : toSocialMentions(record.content, mentionNames),
   };
 }
 

@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => {
     },
     socialMessage: {
       create: vi.fn(),
+      findFirst: vi.fn(),
+      update: vi.fn(),
     },
     socialConversation: {
       createMany: vi.fn(),
@@ -31,6 +33,7 @@ const mocks = vi.hoisted(() => {
     },
     leagueMember: {
       findFirst: vi.fn(),
+      findMany: vi.fn(),
     },
     socialMute: {
       create: vi.fn(),
@@ -38,10 +41,12 @@ const mocks = vi.hoisted(() => {
     },
     leagueNotification: {
       deleteMany: vi.fn(),
+      createMany: vi.fn(),
     },
   };
   return {
     requireLeagueSocialAccess: vi.fn(),
+    loadMentionNames: vi.fn(),
     transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
     tx,
   };
@@ -62,6 +67,7 @@ vi.mock('./socialAccess', () => ({
 }));
 
 vi.mock('./socialDto', () => ({
+  loadMentionNames: mocks.loadMentionNames,
   socialMessageInclude: {},
   socialPostInclude: {},
   socialReplyInclude: {},
@@ -84,6 +90,7 @@ vi.mock('./socialDto', () => ({
 
 import {
   createSocialMessage,
+  deleteSocialMessage,
   deleteSocialPost,
   markSocialChannelRead,
   moderateSocialContent,
@@ -117,6 +124,57 @@ describe('league social Activity commands', () => {
     mocks.tx.socialConversation.findUniqueOrThrow.mockResolvedValue({ id: 'conversation-1' });
     mocks.tx.socialReadState.findUnique.mockResolvedValue(null);
     mocks.tx.socialReadState.upsert.mockResolvedValue({});
+    mocks.loadMentionNames.mockResolvedValue(new Map());
+  });
+
+  it('tells the active members a league chat message mentions, in its transaction', async () => {
+    mocks.loadMentionNames.mockResolvedValue(new Map([['member-2', 'Hawks']]));
+    mocks.tx.leagueMember.findMany.mockResolvedValue([
+      { id: 'member-2', isActive: true, status: 'ACTIVE', notificationSettingsJson: null },
+    ]);
+
+    await createSocialMessage('league-1', 'user-1', {
+      content: 'Over to you <@member-2> and <@gone>',
+      idempotencyKey: 'message:mention-1',
+    });
+
+    expect(mocks.loadMentionNames).toHaveBeenCalledWith(mocks.tx, 'league-1', [
+      'Over to you <@member-2> and <@gone>',
+    ]);
+    // Only the member who resolved is asked about; the unknown id is plain text.
+    expect(mocks.tx.leagueMember.findMany.mock.calls[0][0].where.id).toEqual({
+      in: ['member-2'],
+    });
+    expect(mocks.tx.leagueNotification.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ kind: 'MENTION', messageId: 'message-1' })],
+      skipDuplicates: true,
+    });
+  });
+
+  it("removes a message's mention notices when its author deletes it", async () => {
+    const existing = {
+      id: 'message-1',
+      leagueId: 'league-1',
+      seasonId: 'season-1',
+      authorUserId: 'user-1',
+      authorMemberId: 'member-1',
+      conversationId: null,
+      content: 'Hi <@member-2>',
+      giphyId: null,
+      deletedAt: null,
+      createdAt: new Date('2026-07-19T10:00:00.000Z'),
+    };
+    mocks.tx.socialMessage.findFirst.mockResolvedValue(existing);
+    mocks.tx.socialMessage.update.mockImplementation(async ({ data }) => ({
+      ...existing,
+      ...data,
+    }));
+
+    await deleteSocialMessage('league-1', 'user-1', 'message-1');
+
+    expect(mocks.tx.leagueNotification.deleteMany).toHaveBeenCalledWith({
+      where: { messageId: 'message-1' },
+    });
   });
 
   it('removes a post without changing its lock, so restoring it leaves the lock as it was', async () => {

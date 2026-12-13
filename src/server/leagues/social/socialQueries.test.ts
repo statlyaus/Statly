@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   socialOutboxAggregate: vi.fn(),
   socialOutboxCount: vi.fn(),
   leagueMemberFindFirst: vi.fn(),
+  leagueMemberFindMany: vi.fn(),
+  loadMentionNames: vi.fn(),
   socialConversationMemberFindMany: vi.fn(),
   socialConversationFindUnique: vi.fn(),
 }));
@@ -27,13 +29,17 @@ vi.mock('@/lib/prisma', () => ({
       aggregate: mocks.socialOutboxAggregate,
       count: mocks.socialOutboxCount,
     },
-    leagueMember: { findFirst: mocks.leagueMemberFindFirst },
+    leagueMember: {
+      findFirst: mocks.leagueMemberFindFirst,
+      findMany: mocks.leagueMemberFindMany,
+    },
     socialConversationMember: { findMany: mocks.socialConversationMemberFindMany },
     socialConversation: { findUnique: mocks.socialConversationFindUnique },
   },
 }));
 
 vi.mock('./socialDto', () => ({
+  loadMentionNames: mocks.loadMentionNames,
   socialMessageInclude: {},
   socialPostInclude: {},
   socialReplyInclude: {},
@@ -74,6 +80,11 @@ describe('league social activity queries', () => {
         Promise.resolve(where.channel === 'CHAT' ? 1 : where.channel === 'BOARD' ? 2 : 3)
     );
     mocks.leagueMemberFindFirst.mockResolvedValue({ notificationSettingsJson: null });
+    mocks.leagueMemberFindMany.mockResolvedValue([
+      { id: 'member-2', teamName: 'Cats', isActive: true, status: 'ACTIVE' },
+      { id: 'member-3', teamName: 'Gone', isActive: true, status: 'REMOVED' },
+    ]);
+    mocks.loadMentionNames.mockResolvedValue(new Map());
     mocks.socialConversationMemberFindMany.mockResolvedValue([]);
     mocks.socialConversationFindUnique.mockResolvedValue({ id: 'league-chat' });
   });

@@ -246,6 +246,8 @@ export default function LeagueSocialShell({
             onEdit: controller.editMessage,
             onDelete: controller.deleteMessage,
           }}
+          viewerMemberId={controller.summary?.memberId}
+          mentionableMembers={controller.summary?.mentionableMembers}
           visible={visible && activeView === 'chat'}
           compact={compact}
         />

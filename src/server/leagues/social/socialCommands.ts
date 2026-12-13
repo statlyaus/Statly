@@ -26,6 +26,7 @@ import {
   requireMessageConversationAccess,
 } from './socialConversations';
 import {
+  loadMentionNames,
   socialMessageInclude,
   socialPostInclude,
   socialReplyInclude,
@@ -36,6 +37,7 @@ import {
 import { SocialError } from './socialErrors';
 import {
   notifyMembersOfPost,
+  notifyMentionedMembers,
   notifyPostAuthorOfReply,
   postNotificationKind,
 } from './socialNotifications';
@@ -87,7 +89,13 @@ export async function createSocialMessage(
         },
         include: socialMessageInclude,
       });
-      const message = toSocialMessage(record, userId);
+      // Only active members of the league resolve and are told; any other `<@...>` is plain text.
+      const mentionNames = await loadMentionNames(tx, leagueId, [record.content]);
+      await notifyMentionedMembers(tx, access, {
+        id: record.id,
+        mentionedMemberIds: [...mentionNames.keys()],
+      });
+      const message = toSocialMessage(record, userId, mentionNames);
       await enqueueSocialEvent(
         tx,
         access,
@@ -123,7 +131,7 @@ export async function editSocialMessage(
     });
     if (!existing) throw new SocialError('NOT_FOUND', 'Message not found');
     const isAuthor = existing.authorUserId === userId;
-    await requireMessageConversationAccess(
+    const conversationKind = await requireMessageConversationAccess(
       tx,
       existing.conversationId,
       userId,
@@ -142,7 +150,12 @@ export async function editSocialMessage(
       },
       include: socialMessageInclude,
     });
-    const message = toSocialMessage(record, userId);
+    // An edit shows its mentions but never notifies: the notice belongs to the first send.
+    const mentionNames =
+      conversationKind === 'LEAGUE'
+        ? await loadMentionNames(tx, leagueId, [record.content])
+        : undefined;
+    const message = toSocialMessage(record, userId, mentionNames);
     await enqueueSocialEvent(
       tx,
       access,
@@ -193,6 +206,7 @@ export async function deleteSocialMessage(
       },
       include: socialMessageInclude,
     });
+    await tx.leagueNotification.deleteMany({ where: { messageId } });
     await retainModerationRecord(tx, access, {
       contentType: 'message',
       contentId: messageId,

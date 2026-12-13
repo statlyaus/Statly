@@ -20,7 +20,9 @@ import {
   writeSocialComposerDraft,
   type SocialComposerDraftScope,
 } from './socialComposerDraft';
+import { useMentionPicker } from './useMentionPicker';
 import { Spinner } from '@/components/ui/Spinner';
+import type { SocialMention } from '@/types/social';
 
 interface SocialComposerProps {
   label: string;
@@ -37,6 +39,8 @@ interface SocialComposerProps {
   compact?: boolean;
   leadingAction?: ReactNode;
   draftScope?: SocialComposerDraftScope;
+  /** League chat: who `@` can mention. Picked names are sent as `<@memberId>` tokens. */
+  mentionMembers?: readonly SocialMention[];
 }
 
 type SubmissionState = 'idle' | 'submitting' | 'failed';
@@ -58,6 +62,7 @@ export default function SocialComposer({
   compact = false,
   leadingAction,
   draftScope,
+  mentionMembers,
 }: SocialComposerProps): React.JSX.Element {
   const inputId = useId();
   const helpId = `${inputId}-help`;
@@ -74,6 +79,12 @@ export default function SocialComposer({
   const [announcement, setAnnouncement] = useState('');
   const [online, setOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
   const [finePointer, setFinePointer] = useState(true);
+  const mention = useMentionPicker({
+    members: mentionMembers,
+    value,
+    onValueChange: handleValueChange,
+    inputRef,
+  });
   const draftKey = draftScope ? getSocialComposerDraftKey(draftScope) : null;
   const trimmedValue = value.trim();
   const isSubmitting = submissionState === 'submitting' || pending;
@@ -182,7 +193,8 @@ export default function SocialComposer({
     persistAttempt(nextAttemptKey);
 
     try {
-      await onSubmit(trimmedValue, nextAttemptKey);
+      await onSubmit(mention.encode(trimmedValue), nextAttemptKey);
+      mention.reset();
       setValue('');
       setAttemptKey(undefined);
       setSubmissionState('idle');
@@ -209,6 +221,7 @@ export default function SocialComposer({
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
+    if (mention.handleKeyDown(event)) return;
     if (
       !submitOnEnter ||
       !finePointer ||
@@ -246,6 +259,7 @@ export default function SocialComposer({
       <label htmlFor={inputId} className="sr-only">
         {label}
       </label>
+      {mention.listbox}
       <div
         className={
           compact
@@ -264,7 +278,11 @@ export default function SocialComposer({
           ref={inputRef}
           id={inputId}
           value={value}
-          onChange={(event) => handleValueChange(event.target.value)}
+          {...mention.inputProps}
+          onChange={(event) => {
+            handleValueChange(event.target.value);
+            mention.trackCaret(event.target);
+          }}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           maxLength={maxLength}

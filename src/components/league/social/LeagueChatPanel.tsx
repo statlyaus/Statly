@@ -7,6 +7,7 @@ import { buttonStyles } from '@/components/ui/controlStyles';
 import type {
   CreateSocialMessageInput,
   SocialDiscussionContext,
+  SocialMention,
   SocialMessage,
   SocialReportReason,
 } from '@/types/social';
@@ -60,6 +61,10 @@ export interface LeagueChatPanelProps {
   permissions: SocialMemberPermissions;
   actions: LeagueChatActions;
   composer?: LeagueChatComposerConfig;
+  /** The viewer's league member id, so messages that mention them stand out. */
+  viewerMemberId?: string | null;
+  /** Who the composer's `@` picker offers. */
+  mentionableMembers?: readonly SocialMention[];
   visible?: boolean;
   compact?: boolean;
 }
@@ -103,6 +108,8 @@ export default function LeagueChatPanel({
   permissions,
   actions,
   composer,
+  viewerMemberId,
+  mentionableMembers,
   visible = true,
   compact = false,
 }: LeagueChatPanelProps): React.JSX.Element {
@@ -268,6 +275,7 @@ export default function LeagueChatPanel({
                     day={day !== previousDay ? day : null}
                     continuation={isMessageContinuation(message, visibleMessages[index - 1])}
                     colourIndex={memberColourIndex(message.author, memberColours)}
+                    viewerMemberId={viewerMemberId}
                     canManage={canManage}
                     canEdit={Boolean(onEdit && canPublish && !muted)}
                     onReport={onReport}
@@ -329,6 +337,7 @@ export default function LeagueChatPanel({
               error={submitError}
               onDismissError={onDismissSubmitError}
               draftScope={draftScope}
+              mentionMembers={mentionableMembers}
               compact
               leadingAction={
                 <GiphyPicker

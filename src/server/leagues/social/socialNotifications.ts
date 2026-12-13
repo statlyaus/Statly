@@ -3,6 +3,7 @@ import 'server-only';
 import type { Prisma } from '@prisma/client';
 
 import { prisma } from '@/lib/prisma';
+import { mentionsToText } from '@/lib/socialMentions';
 import {
   DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES,
   type LeagueNotificationKind,
@@ -13,12 +14,15 @@ import {
 import { isActivePrismaMembership } from '../activeMembership';
 
 import { requireLeagueSocialAccess, type LeagueSocialAccess } from './socialAccess';
+import { loadMentionNames } from './socialDto';
 import { SocialError } from './socialErrors';
 import { markNotificationsReadSchema } from './socialValidation';
 
 const NOTIFICATION_LIST_SIZE = 30;
+/** How much of a mentioning message the notice shows. */
+const MENTION_EXCERPT_LENGTH = 80;
 
-type PostNotificationKind = Exclude<LeagueNotificationKind, 'REPLY'>;
+type PostNotificationKind = Exclude<LeagueNotificationKind, 'REPLY' | 'MENTION'>;
 
 /** The chat settings switch that turns each kind of post notice on. */
 const KIND_SWITCH: Record<PostNotificationKind, keyof SocialNotificationPreferences> = {
@@ -116,6 +120,57 @@ export async function notifyPostAuthorOfReply(
   });
 }
 
+/**
+ * Tells each active member a new league chat message mentions, when their "Mentions" switch is on,
+ * never the author. Runs in the message's transaction. Edits and restores never call this, so they
+ * never notify.
+ */
+export async function notifyMentionedMembers(
+  tx: Prisma.TransactionClient,
+  access: LeagueSocialAccess,
+  message: { id: string; mentionedMemberIds: readonly string[] }
+): Promise<void> {
+  const ids = message.mentionedMemberIds.filter((id) => id !== access.memberId);
+  if (ids.length === 0) return;
+  const members = await tx.leagueMember.findMany({
+    where: { leagueId: access.leagueId, id: { in: ids }, isActive: true },
+    select: { id: true, isActive: true, status: true, notificationSettingsJson: true },
+  });
+  const recipients = members.filter(
+    (member) =>
+      isActivePrismaMembership(member) &&
+      parseSocialPreferences(member.notificationSettingsJson).mentions
+  );
+  if (recipients.length === 0) return;
+  await tx.leagueNotification.createMany({
+    data: recipients.map((member) => ({
+      leagueId: access.leagueId,
+      seasonId: access.seasonId,
+      recipientMemberId: member.id,
+      kind: 'MENTION' as const,
+      messageId: message.id,
+    })),
+    skipDuplicates: true,
+  });
+}
+
+/** The start of a message as plain text, mentions shown as `@Team Name`. */
+function messageExcerpt(content: string, names: ReadonlyMap<string, string>): string {
+  const text = mentionsToText(
+    content,
+    [...names].map(([memberId, teamName]) => ({ memberId, teamName }))
+  )
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text.length > MENTION_EXCERPT_LENGTH
+    ? `${text.slice(0, MENTION_EXCERPT_LENGTH - 1).trimEnd()}…`
+    : text;
+}
+
+function leagueChatHref(leagueId: string): string {
+  return `/leagues/${encodeURIComponent(leagueId)}/social?view=chat`;
+}
+
 function boardPostHref(leagueId: string, postId: string): string {
   return `/leagues/${encodeURIComponent(leagueId)}/social?view=board&post=${encodeURIComponent(postId)}`;
 }
@@ -151,14 +206,33 @@ export async function listLeagueNotifications(
             authorMember: { select: { teamName: true } },
           },
         },
+        message: { select: { content: true, authorMember: { select: { teamName: true } } } },
       },
     }),
     prisma.leagueNotification.count({ where: unreadWhere(access) }),
   ]);
+  const mentionNames = await loadMentionNames(
+    prisma,
+    leagueId,
+    rows.flatMap((row) => (row.message ? [row.message.content] : []))
+  );
 
   return {
     unread,
     items: rows.flatMap((row) => {
+      if (row.message) {
+        return [
+          {
+            id: row.id,
+            kind: row.kind,
+            title: messageExcerpt(row.message.content, mentionNames),
+            actorTeamName: row.message.authorMember?.teamName ?? null,
+            href: leagueChatHref(leagueId),
+            createdAt: row.createdAt.toISOString(),
+            read: row.readAt !== null,
+          },
+        ];
+      }
       const post = row.post ?? row.reply?.post;
       if (!post) return [];
       const actor = row.post ? row.post.authorMember : row.reply?.authorMember;

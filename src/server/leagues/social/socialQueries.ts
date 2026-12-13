@@ -11,7 +11,10 @@ import type {
 } from '@/types/social';
 
 import { requireLeagueSocialAccess } from './socialAccess';
+import { isActivePrismaMembership } from '../activeMembership';
+
 import {
+  loadMentionNames,
   socialMessageInclude,
   socialPostInclude,
   socialReplyInclude,
@@ -51,6 +54,7 @@ export async function getLeagueSocialSummary(
     latestActivity,
     member,
     leagueConversation,
+    leagueMembers,
   ] = await Promise.all([
     prisma.socialBoardCategory.findMany({
       where: {
@@ -107,6 +111,12 @@ export async function getLeagueSocialSummary(
       },
       select: { id: true },
     }),
+    // Who the coach can mention in league chat.
+    prisma.leagueMember.findMany({
+      where: { leagueId, isActive: true, id: { not: access.memberId } },
+      select: { id: true, teamName: true, isActive: true, status: true },
+      orderBy: [{ teamName: 'asc' }, { id: 'asc' }],
+    }),
   ]);
 
   const readSequence = new Map(readStates.map((state) => [state.channel, state.lastReadSequence]));
@@ -156,6 +166,10 @@ export async function getLeagueSocialSummary(
     },
     preferences: parseSocialPreferences(member?.notificationSettingsJson),
     categories: categories.map(toSocialCategory),
+    memberId: access.memberId,
+    mentionableMembers: leagueMembers
+      .filter((leagueMember) => isActivePrismaMembership(leagueMember))
+      .map((leagueMember) => ({ memberId: leagueMember.id, teamName: leagueMember.teamName })),
   };
 }
 
@@ -281,9 +295,14 @@ export async function listSocialMessages(
   const hasMore = records.length > options.limit;
   if (hasMore) records.pop();
   const oldest = records.at(-1);
+  const mentionNames = await loadMentionNames(
+    prisma,
+    leagueId,
+    records.map((record) => record.content)
+  );
 
   return {
-    items: records.reverse().map((record) => toSocialMessage(record, userId)),
+    items: records.reverse().map((record) => toSocialMessage(record, userId, mentionNames)),
     nextCursor:
       hasMore && oldest
         ? encodeSocialCursor({
