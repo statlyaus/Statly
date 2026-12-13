@@ -135,16 +135,18 @@ function TreeChart({
         const top = lanes[0]!.y;
         const bottom = lanes.at(-1)!.y;
         const groupMid = (top + bottom) / 2;
-        const labelY = groupMid;
         const label = clubLabel(group.clubName, layout);
+        // A name on two lines starts a line higher, so "received" stays where it was.
+        const labelY = groupMid - 17 * (label.length - 1);
         const trunk = Math.min(
           18,
           lanes.reduce((total, { lane }) => total + widthOf(lane.value, scale.top), 0) * 0.6
         );
         return (
           <g key={group.clubId}>
-            {/* Two short lines in Geist left of the knot; a name too long for the space is
-                    its abbreviation. The square is 14 units, about 12-13px as the chart scales. */}
+            {/* The club's name in Geist left of the knot, on two lines where one is too short
+                    (an abbreviation only where a word will not fit), then "received". The square
+                    beside the first line is 14 units, about 12-13px as the chart scales. */}
             <path d={`M0.75 ${labelY - 15.25}h14L0.75 ${labelY - 1.25}Z`} fill={square.main} />
             <path d={`M14.75 ${labelY - 15.25}v14H0.75Z`} fill={square.second} />
             <rect
@@ -156,18 +158,21 @@ function TreeChart({
               stroke={INK}
               strokeWidth="1"
             />
-            <text
-              x="21"
-              y={labelY - 2}
-              fontSize={LABEL_SIZE}
-              fontWeight="700"
-              fill={INK}
-              className="tt-svg-label"
-            >
-              {label}
-              <tspan x="21" dy="17" fontSize="14" fontWeight="400" fill={MUTED}>
-                received
-              </tspan>
+            {label.map((line, at) => (
+              <text
+                key={at}
+                x="21"
+                y={labelY - 2 + 17 * at}
+                fontSize={LABEL_SIZE}
+                fontWeight="700"
+                fill={INK}
+                className="tt-svg-label"
+              >
+                {line}
+              </text>
+            ))}
+            <text x="21" y={labelY - 2 + 17 * label.length} fontSize="14" fill={MUTED}>
+              received
             </text>
             <path
               d={`M${TREE_X},${mid} C${TREE_X + 30},${mid} ${jx - 30},${groupMid} ${jx},${groupMid}`}

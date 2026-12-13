@@ -46,7 +46,7 @@ export function LeagueSettingsPanel({
     return (
       <div className="flex flex-col gap-6">
         <div>
-          <h2 className="text-xl font-semibold text-foreground">Competition Rules</h2>
+          <h2 className="text-xl font-semibold text-foreground">Competition rules</h2>
           <p className="mt-1 text-sm text-muted-foreground">Co-commissioner controls</p>
         </div>
         <CompetitionSettingsPanel
@@ -62,7 +62,7 @@ export function LeagueSettingsPanel({
   const settingsHeader = (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
       <div>
-        <h2 className="text-xl font-semibold text-foreground">League Settings</h2>
+        <h2 className="text-xl font-semibold text-foreground">League settings</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           {isAdmin ? 'Commissioner controls' : 'Read-only league settings'}
         </p>
@@ -101,19 +101,6 @@ export function LeagueSettingsPanel({
   return (
     <div className="flex flex-col gap-6">
       {settingsHeader}
-
-      {message && (
-        <div
-          role="status"
-          className={`rounded-lg border px-4 py-3 text-sm ${
-            message.type === 'success'
-              ? 'border-border bg-muted text-foreground'
-              : 'border-destructive/20 bg-destructive/10 text-destructive-text'
-          }`}
-        >
-          {message.text}
-        </div>
-      )}
 
       <fieldset disabled={formDisabled} className="flex flex-col gap-6 disabled:opacity-75">
         <LeagueBasicsSection
@@ -158,7 +145,18 @@ export function LeagueSettingsPanel({
       </fieldset>
 
       {isAdmin && (
-        <div className="flex justify-end">
+        // The save result sits beside the button, so it is seen after saving a long form. A failure
+        // stays until the next save; the polite status region is always mounted so it is announced.
+        <div className="flex flex-col items-end gap-2 sm:flex-row sm:items-center sm:justify-end">
+          {message?.type === 'error' && (
+            <div role="alert" className="max-w-md text-sm text-destructive-text sm:text-right">
+              <p className="font-semibold">{"Your changes weren't saved."}</p>
+              <p>{message.text}</p>
+            </div>
+          )}
+          <p role="status" className="text-sm text-muted-foreground empty:sr-only">
+            {message?.type === 'success' ? message.text : null}
+          </p>
           <button
             type="button"
             onClick={() => void handleSaveSettings()}

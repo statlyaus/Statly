@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 
-import { PlayerDetail } from '@/components/PlayerDetail';
+import { PlayerDetail } from '@/components/players/PlayerDetail';
 import { getPlayerDetail } from '@/server/players/getPlayerDetail';
 
 export default async function PlayerPage({ params }: { params: Promise<{ id: string }> }) {

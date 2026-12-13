@@ -1,11 +1,11 @@
-// src/components/PlayerSummaryCard.tsx
+// src/components/players/PlayerSummaryCard.tsx
 'use client';
 
 import Image from 'next/image';
 import React from 'react';
 import { getTeamLogo } from '@/lib/teamLogos';
 import { capitalizeWords } from '@/lib/utils';
-import type { Player } from '../types/players';
+import type { Player } from '@/types/players';
 import { badgeStyles } from '@/components/ui/controlStyles';
 
 type Props = {

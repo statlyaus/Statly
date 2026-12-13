@@ -49,13 +49,13 @@ export function DraftSettingsModal({ manager }: { manager: DraftManagerState }) 
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                 Draft setup
               </p>
-              <h3 className="mt-2 text-2xl font-semibold text-foreground">Draft Settings</h3>
+              <h3 className="mt-2 text-2xl font-semibold text-foreground">Draft settings</h3>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
                 Configure the launch time, order, roster shape, and automation before the draft room
                 opens.
               </p>
             </div>
-            <div className="border border-border bg-background px-4 py-3 text-sm">
+            <div className="text-sm sm:text-right">
               <p className="font-medium text-foreground">{members.length} teams</p>
               <p className="text-muted-foreground">{totalDraftPicks} total picks</p>
             </div>

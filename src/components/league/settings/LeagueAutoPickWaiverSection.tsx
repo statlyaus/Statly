@@ -1,15 +1,19 @@
 'use client';
 
+import { useId } from 'react';
 import { WholeNumberField } from '@/components/ui/WholeNumberField';
 import type { LeagueSettingsForm } from './useLeagueSettings';
 
 /** Auto-pick switch, and the FAAB budget (waivers are otherwise rolling priority). */
 export function LeagueAutoPickWaiverSection({ form }: { form: LeagueSettingsForm }) {
+  const titleId = useId();
   const { settings, setSettings, updateAutoPickRules, reportFieldError } = form;
 
   return (
-    <section className="rounded-lg border border-border bg-card p-5">
-      <h3 className="text-base font-semibold text-foreground">Auto-Pick And Waivers</h3>
+    <section className="rounded-lg border border-border bg-card p-5" aria-labelledby={titleId}>
+      <h3 id={titleId} className="text-base font-semibold text-foreground">
+        Auto-pick and waivers
+      </h3>
       <div className="mt-4 grid gap-4 md:grid-cols-3">
         <label className="flex min-h-10 items-center gap-3 text-sm font-medium text-foreground">
           <input

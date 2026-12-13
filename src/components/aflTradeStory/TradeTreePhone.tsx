@@ -36,11 +36,28 @@ type Span = TreeLane['spans'][number];
 /** A lane's stroke: 2.5 units at 0 PAV to 12 at the top of the trade's scale. */
 const widthOf = (value: number | null, top: number) => 2.5 + (9.5 * Math.max(0, value ?? 0)) / top;
 
-/** The note under a lane: the pick a player came from, then the path. */
-function laneNote(lane: TreeLane): string {
-  if (!lane.player || lane.player.name === lane.label) return pathText(lane);
+/** An away player's club, said after his name over the lane; empty when he is not away. */
+const whereOf = (lane: TreeLane) => (lane.player?.away ? ` at ${lane.player.clubName}` : '');
+
+/** Whether the away club fits after the name over the lane. */
+const whereFits = (lane: TreeLane) =>
+  textWidth((lane.player?.name ?? lane.label) + whereOf(lane), true, NAME) <= W - LANE_X;
+
+/**
+ * The note under a lane: the pick a player came from, then the path. An away club with no room
+ * after the name leads the note instead, unless the path already names it ("traded to …").
+ */
+export function laneNote(lane: TreeLane): string {
+  const path = pathText(
+    lane.player && lane.player.name !== lane.label ? { ...lane, via: null } : lane
+  );
+  const club = lane.player?.clubName ?? '';
+  const named = lane.onward?.clubNames.includes(club) ?? false;
+  const where = !whereFits(lane) && club && !named ? whereOf(lane).trim() : '';
+  if (!lane.player || lane.player.name === lane.label)
+    return [where, path].filter(Boolean).join(' · ');
   const pick = `${lane.label}${lane.via ? ` ${lane.via}` : ''}`;
-  return [pick, pathText({ ...lane, via: null })].filter(Boolean).join(' · ');
+  return [where, pick, path].filter(Boolean).join(' · ');
 }
 
 const columnText = ({ kind, season }: TradeTree['columns'][number]) =>
@@ -291,9 +308,9 @@ export function TradeTreePhone({
         const { lane, w, notes, y: laneY, stop } = row;
         const away = lane.player?.away ?? false;
         const name = lane.player?.name ?? lane.label;
-        const where = away ? ` at ${lane.player!.clubName}` : '';
+        const where = whereOf(lane);
         const nameRoom = W - LANE_X;
-        const withWhere = textWidth(name + where, true, NAME) <= nameRoom;
+        const withWhere = whereFits(lane);
         const noteTop = laneY + Math.max(w / 2, 5) + 14;
         return (
           <g key={lane.asset.transferId}>

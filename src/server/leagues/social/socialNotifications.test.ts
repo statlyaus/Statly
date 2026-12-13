@@ -23,6 +23,7 @@ import {
   listLeagueNotifications,
   markLeagueNotificationsRead,
   notifyMembersOfPost,
+  notifyPostAuthorOfReply,
   postNotificationKind,
 } from './socialNotifications';
 
@@ -113,16 +114,14 @@ describe('league notifications', () => {
   it('sends announcements by default and writes nothing when nobody is on', async () => {
     const tx = {
       leagueMember: {
-        findMany: vi
-          .fn()
-          .mockResolvedValue([
-            {
-              id: 'member-2',
-              isActive: true,
-              status: 'ACTIVE',
-              notificationSettingsJson: settings({ announcements: false }),
-            },
-          ]),
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: 'member-2',
+            isActive: true,
+            status: 'ACTIVE',
+            notificationSettingsJson: settings({ announcements: false }),
+          },
+        ]),
       },
       leagueNotification: { createMany: vi.fn() },
     };
@@ -136,6 +135,61 @@ describe('league notifications', () => {
     expect(tx.leagueNotification.createMany).toHaveBeenCalledTimes(1);
   });
 
+  it("tells the post's author about a reply when their switch is on", async () => {
+    const author = {
+      id: 'member-2',
+      isActive: true,
+      status: 'ACTIVE',
+      notificationSettingsJson: null,
+    };
+    const tx = {
+      leagueMember: { findFirst: vi.fn().mockResolvedValue(author) },
+      leagueNotification: { createMany: vi.fn() },
+    };
+
+    await notifyPostAuthorOfReply(tx as never, access, {
+      id: 'reply-1',
+      postAuthorMemberId: 'member-2',
+    });
+    expect(tx.leagueMember.findFirst.mock.calls[0][0].where).toEqual({
+      id: 'member-2',
+      leagueId: 'league-1',
+    });
+    expect(tx.leagueNotification.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          leagueId: 'league-1',
+          seasonId: 'season-1',
+          recipientMemberId: 'member-2',
+          kind: 'REPLY',
+          replyId: 'reply-1',
+        },
+      ],
+      skipDuplicates: true,
+    });
+
+    // Own reply, switch off, or removed author: nothing.
+    tx.leagueNotification.createMany.mockClear();
+    await notifyPostAuthorOfReply(tx as never, access, {
+      id: 'reply-2',
+      postAuthorMemberId: 'member-1',
+    });
+    tx.leagueMember.findFirst.mockResolvedValue({
+      ...author,
+      notificationSettingsJson: settings({ ownPostReplies: false }),
+    });
+    await notifyPostAuthorOfReply(tx as never, access, {
+      id: 'reply-3',
+      postAuthorMemberId: 'member-2',
+    });
+    tx.leagueMember.findFirst.mockResolvedValue({ ...author, status: 'REMOVED' });
+    await notifyPostAuthorOfReply(tx as never, access, {
+      id: 'reply-4',
+      postAuthorMemberId: 'member-2',
+    });
+    expect(tx.leagueNotification.createMany).not.toHaveBeenCalled();
+  });
+
   it("lists the member's notices in this league and season with a link to the post", async () => {
     mocks.findMany.mockResolvedValue([
       {
@@ -144,6 +198,7 @@ describe('league notifications', () => {
         readAt: null,
         createdAt: new Date('2026-12-13T01:00:00Z'),
         post: { id: 'post-1', title: 'Draft night', authorMember: { teamName: 'Magpies' } },
+        reply: null,
       },
       {
         id: 'n-2',
@@ -151,6 +206,18 @@ describe('league notifications', () => {
         readAt: new Date('2026-12-13T02:00:00Z'),
         createdAt: new Date('2026-12-12T01:00:00Z'),
         post: { id: 'post-2', title: 'Hello', authorMember: null },
+        reply: null,
+      },
+      {
+        id: 'n-3',
+        kind: 'REPLY',
+        readAt: null,
+        createdAt: new Date('2026-12-11T01:00:00Z'),
+        post: null,
+        reply: {
+          post: { id: 'post-3', title: 'Trade ideas' },
+          authorMember: { teamName: 'Swans' },
+        },
       },
     ]);
     mocks.count.mockResolvedValue(1);
@@ -182,6 +249,15 @@ describe('league notifications', () => {
           href: '/leagues/league-1/social?view=board&post=post-2',
           createdAt: '2026-12-12T01:00:00.000Z',
           read: true,
+        },
+        {
+          id: 'n-3',
+          kind: 'REPLY',
+          title: 'Trade ideas',
+          actorTeamName: 'Swans',
+          href: '/leagues/league-1/social?view=board&post=post-3',
+          createdAt: '2026-12-11T01:00:00.000Z',
+          read: false,
         },
       ],
     });

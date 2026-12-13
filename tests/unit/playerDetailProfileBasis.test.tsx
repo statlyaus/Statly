@@ -4,17 +4,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const fetchApi = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/api', () => ({ fetchApi }));
-vi.mock('@/components/PlayerSummaryCard', () => ({ default: () => null }));
-vi.mock('@/components/MatchLogTable', () => ({ default: () => null }));
-vi.mock('@/components/PlayerChart', () => ({ default: () => null }));
-vi.mock('@/components/PlayerLeagueAvailabilityPanel', () => ({
+vi.mock('@/components/players/PlayerSummaryCard', () => ({ default: () => null }));
+vi.mock('@/components/matchLogs/MatchLogTable', () => ({ default: () => null }));
+vi.mock('@/components/players/PlayerChart', () => ({ default: () => null }));
+vi.mock('@/components/players/PlayerLeagueAvailabilityPanel', () => ({
   PlayerLeagueAvailabilityPanel: () => null,
 }));
 vi.mock('@/components/league/LeagueSocialDiscussButton', () => ({
   LeagueSocialDiscussButton: () => null,
 }));
 
-import { PlayerDetail } from '@/components/PlayerDetail';
+import { PlayerDetail } from '@/components/players/PlayerDetail';
 
 // getPlayerDetail fills `stats` with stored season totals (Prisma PlayerSeasonStat), so the
 // player record is not a per-game basis.
@@ -28,7 +28,7 @@ const player = {
 };
 
 function categoryCell(label: string): HTMLElement {
-  const profile = screen.getByRole('heading', { name: 'Category Profile' }).parentElement!;
+  const profile = screen.getByRole('heading', { name: 'Category profile' }).parentElement!;
   return within(profile).getByText(label).parentElement!;
 }
 
@@ -42,7 +42,7 @@ describe('PlayerDetail category profile', () => {
 
     render(<PlayerDetail player={player} />);
 
-    // Header badge (once loaded) and Decision Hub badge.
+    // Header badge (once loaded) and Decision hub badge.
     await waitFor(() => expect(screen.getAllByText('No match data')).toHaveLength(2));
     expect(screen.queryByText('Season profile')).toBeNull();
     expect(within(categoryCell('Goals')).getByText('-')).toBeTruthy();
@@ -81,7 +81,7 @@ describe('PlayerDetail category profile', () => {
     ]) {
       expect(categoryCell(label)).toBeTruthy();
     }
-    const profile = screen.getByRole('heading', { name: 'Category Profile' }).parentElement!;
+    const profile = screen.getByRole('heading', { name: 'Category profile' }).parentElement!;
     expect(within(profile).queryByText('Disposals')).toBeNull();
     expect(within(profile).queryByText('Hitouts')).toBeNull();
   });

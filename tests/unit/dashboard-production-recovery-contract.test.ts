@@ -78,7 +78,7 @@ describe('dashboard production recovery route contract', () => {
   it('consolidates the league directory into the dashboard route', () => {
     const leaguesPage = readRepoFile('src/app/(app)/leagues/page.tsx');
     const dashboard =
-      readRepoFile('src/components/ModularDashboard.tsx') +
+      readRepoFile('src/components/dashboard/ModularDashboard.tsx') +
       '\n' +
       readRepoFile('src/components/dashboard/DashboardCards.tsx');
     const navigation =

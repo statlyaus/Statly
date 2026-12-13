@@ -10,10 +10,10 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/server/players/getPlayerDetail', () => ({ getPlayerDetail: mocks.getPlayerDetail }));
 vi.mock('next/navigation', () => ({ notFound: mocks.notFound }));
-vi.mock('@/components/PlayerDetail', () => ({ PlayerDetail: () => null }));
+vi.mock('@/components/players/PlayerDetail', () => ({ PlayerDetail: () => null }));
 
 import PlayerPage from '@/app/(app)/players/[id]/page';
-import { PlayerDetail } from '@/components/PlayerDetail';
+import { PlayerDetail } from '@/components/players/PlayerDetail';
 
 describe('player page', () => {
   beforeEach(() => {

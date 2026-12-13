@@ -9,6 +9,7 @@ import { Spinner } from '@/components/ui/Spinner';
 
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchApi } from '@/lib/api';
+import { draftCalendarFile } from '@/lib/draftCalendarFile';
 import { LEAGUE_CONSTRAINTS } from '@/types/leagues';
 
 // A pasted invite link (/leagues/join?code=...) gives its code; anything else is the code itself.
@@ -101,13 +102,15 @@ export default function JoinLeaguePage() {
 
   const handleAddToCalendar = () => {
     if (!joinedLeague?.draftDate) return;
-    const format = (date: string) => date.replace(/[-:]/g, '').split('.')[0] + 'Z';
-    const ics = `BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Statly//EN\nBEGIN:VEVENT\nUID:${joinedLeague.id}-draft@statly\nDTSTAMP:${format(new Date().toISOString())}\nDTSTART:${format(joinedLeague.draftDate)}\nSUMMARY:${joinedLeague.name} Draft\nDESCRIPTION:Draft for ${joinedLeague.name}\nEND:VEVENT\nEND:VCALENDAR`;
-    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
+    const { filename, contents } = draftCalendarFile({
+      id: joinedLeague.id,
+      name: joinedLeague.name,
+      draftDate: joinedLeague.draftDate,
+    });
+    const url = URL.createObjectURL(new Blob([contents], { type: 'text/calendar;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${joinedLeague.name.replace(/\s+/g, '_')}_draft.ics`;
+    link.download = filename;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -117,7 +120,7 @@ export default function JoinLeaguePage() {
   if (!user) {
     return (
       <div className="min-h-screen bg-muted px-4 py-10 text-foreground">
-        <section className="mx-auto max-w-md rounded-[28px] border border-border bg-card p-6 text-center shadow-[0_22px_70px_-46px_rgba(23,34,48,0.35)]">
+        <section className="mx-auto max-w-md border border-border bg-card p-6 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-brand-bar">
             <UserPlus className="h-5 w-5" aria-hidden="true" />
           </div>
@@ -139,7 +142,7 @@ export default function JoinLeaguePage() {
   if (joinedLeague) {
     return (
       <div className="min-h-screen bg-muted px-4 py-10 text-foreground">
-        <section className="mx-auto max-w-lg rounded-[28px] border border-border bg-card p-6 text-center shadow-[0_22px_70px_-46px_rgba(23,34,48,0.35)]">
+        <section className="mx-auto max-w-lg border border-border bg-card p-6 text-center">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-success-soft text-success">
             <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
           </div>
@@ -170,7 +173,7 @@ export default function JoinLeaguePage() {
   return (
     <div className="min-h-screen bg-muted text-foreground">
       <div className="mx-auto grid w-full max-w-[1180px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:px-8">
-        <section className="rounded-[28px] border border-border bg-card p-5 shadow-[0_22px_70px_-46px_rgba(23,34,48,0.35)] sm:p-6">
+        <section className="min-w-0">
           <button
             type="button"
             onClick={() => router.push('/dashboard#leagues')}
@@ -255,17 +258,19 @@ export default function JoinLeaguePage() {
         </section>
 
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
-          <div className="rounded-[24px] border border-border bg-card p-5 shadow-[0_18px_55px_-44px_rgba(23,34,48,0.35)]">
+          <section aria-labelledby="invite-code-title" className="border border-border bg-card p-5">
             <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-accent text-brand-bar">
               <KeyRound className="h-5 w-5" aria-hidden="true" />
             </div>
-            <h2 className="mt-4 text-base font-semibold text-foreground">Invite code</h2>
+            <h2 id="invite-code-title" className="mt-4 text-base font-semibold text-foreground">
+              Invite code
+            </h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
               Codes are issued by league commissioners and can include letters or numbers.
             </p>
-          </div>
+          </section>
 
-          <div className="rounded-[24px] border border-border bg-card p-5">
+          <div className="border border-border bg-card p-5">
             <p className="text-sm leading-6 text-muted-foreground">
               Need to run your own competition?
             </p>

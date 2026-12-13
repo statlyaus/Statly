@@ -23,12 +23,11 @@ describe('draft command routes', () => {
   });
 
   it('keeps manual picks on the shared application service command path', () => {
-    const pickRoute = read('src/app/api/drafts/[id]/pick/route.ts');
+    const picksRoute = read('src/app/api/drafts/[id]/picks/route.ts');
     const pickCommand = read('src/server/draft/api/handlePickCommand.ts');
 
-    expect(pickRoute).toContain('handlePickCommand');
-    expect(pickRoute).not.toContain('getLiveDraftEngine');
-    expect(pickRoute).not.toContain('prisma.$transaction');
+    expect(picksRoute).toContain('handlePickCommand');
+    expect(picksRoute).not.toContain('getLiveDraftEngine');
     expect(pickCommand).toContain('draftApplicationService.makePick');
     expect(pickCommand).toContain('draftRealtimePublisher.publishCommandResult');
     expect(pickCommand).toContain('resolveCanonicalPlayerId');

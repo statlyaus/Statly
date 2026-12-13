@@ -7,6 +7,7 @@ import type { TeamSettingsForm } from './useTeamSettings';
 
 /** Team symbol URL or upload, save and clear, and the zoom and centre sliders. */
 export function TeamIdentitySection({ form, league }: { form: TeamSettingsForm; league: League }) {
+  const titleId = useId();
   const {
     teamSymbolUrl,
     setTeamSymbolUrl,
@@ -26,10 +27,12 @@ export function TeamIdentitySection({ form, league }: { form: TeamSettingsForm; 
   const uploadHintId = useId();
 
   return (
-    <section className="rounded-lg border border-border bg-card p-5">
+    <section className="rounded-lg border border-border bg-card p-5" aria-labelledby={titleId}>
       <div className="grid gap-6 lg:grid-cols-[minmax(280px,360px)_minmax(0,1fr)] lg:items-start">
         <div>
-          <h3 className="text-base font-semibold text-foreground">Team identity</h3>
+          <h3 id={titleId} className="text-base font-semibold text-foreground">
+            Team identity
+          </h3>
           <p className="mt-1 text-sm text-muted-foreground">
             Position the image used for your team across {league.name}.
           </p>

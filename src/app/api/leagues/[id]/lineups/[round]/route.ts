@@ -36,6 +36,7 @@ import {
 import { activeSeasonIdOf } from '@/server/leagues/activeSeason';
 import { listLatestSeasonStatPlayers } from '@/server/players/playerPoolReadModel';
 import { buildLeaguePlayerStatDatasetForTargets } from '@/server/players/readModels/leaguePlayerStatReadModel';
+import { logoFramingFields, TEAM_SYMBOL_FRAMING_SELECT } from '@/lib/teamSymbol';
 
 async function resolveRoundNumber(leagueId: string, round: string): Promise<number | null> {
   const resolvedRound =
@@ -214,7 +215,13 @@ export async function GET(
     prisma.leagueStanding.findMany({ where: { leagueId: id, seasonId: activeSeasonIdOf(league) } }),
     prisma.leagueMember.findMany({
       where: { leagueId: id, isActive: true },
-      select: { id: true, teamName: true, teamLogoUrl: true, draftSlot: true },
+      select: {
+        id: true,
+        teamName: true,
+        teamLogoUrl: true,
+        ...TEAM_SYMBOL_FRAMING_SELECT,
+        draftSlot: true,
+      },
     }),
   ]);
   const ladder =
@@ -231,6 +238,7 @@ export async function GET(
       memberId: member.id,
       teamName: member.teamName,
       logoUrl: member.teamLogoUrl,
+      ...logoFramingFields(member),
       record: row ? { wins: row.wins, losses: row.losses, draws: row.draws } : null,
       rank: row ? index + 1 : null,
       teams: ladder.length || null,

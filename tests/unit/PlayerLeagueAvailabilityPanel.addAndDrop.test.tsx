@@ -11,7 +11,7 @@ vi.mock('@/lib/authenticatedFetch', () => ({
   authenticatedFetch: fetchMock,
 }));
 
-import { PlayerLeagueAvailabilityPanel } from '@/components/PlayerLeagueAvailabilityPanel';
+import { PlayerLeagueAvailabilityPanel } from '@/components/players/PlayerLeagueAvailabilityPanel';
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {

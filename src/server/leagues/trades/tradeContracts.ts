@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { TradeReviewMode } from '@/lib/trades/tradeAcceptancePath';
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
+import type { TeamSymbolFraming } from '@/lib/teamSymbol';
 
 export const TRADE_VIEWS = ['inbox', 'sent', 'history', 'review'] as const;
 export type TradeView = (typeof TRADE_VIEWS)[number];
@@ -39,6 +40,8 @@ export interface TradeTeamDto {
   memberId: string;
   teamName: string;
   teamLogoUrl: string | null;
+  /** Only when the owner moved or zoomed the symbol in team settings. */
+  teamLogoFraming?: TeamSymbolFraming;
   isViewer: boolean;
   /** The league owner or a co-commissioner: an offer with this team goes to a veto vote. */
   isCommissioner: boolean;

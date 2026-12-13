@@ -1,3 +1,5 @@
+import type { TeamSymbolFraming } from '@/lib/teamSymbol';
+
 export type SocialMessageType = 'member' | 'system';
 export type SocialChannel = 'chat' | 'board' | 'activity';
 export type SocialModerationStatus = 'active' | 'removed';
@@ -11,6 +13,8 @@ export type SocialAuthor = {
   displayName: string;
   teamName: string;
   avatarUrl?: string;
+  /** How the team symbol in `avatarUrl` is framed, when its owner moved or zoomed it. */
+  avatarFraming?: TeamSymbolFraming;
 };
 
 export type SocialDiscussionContext = {
@@ -193,14 +197,14 @@ export type SocialNotificationPreferences = {
 };
 
 /** What a league notice is about; each kind has its own switch in chat settings. */
-export type LeagueNotificationKind = 'ANNOUNCEMENT' | 'TRADE_TALK' | 'BOARD_POST';
+export type LeagueNotificationKind = 'ANNOUNCEMENT' | 'TRADE_TALK' | 'BOARD_POST' | 'REPLY';
 
 export interface LeagueNotificationItem {
   id: string;
   kind: LeagueNotificationKind;
-  /** The post's title. */
+  /** The post's title (for a reply, the title of the post replied to). */
   title: string;
-  /** The posting team, or null once that member is gone. */
+  /** The team that posted or replied, or null once that member is gone. */
   actorTeamName: string | null;
   /** The view the notice opens. */
   href: string;

@@ -280,7 +280,9 @@ One primitive per job, in `src/components/ui/`.
   keyboard position a quiet fill and an inset dashed outline. Dialog buttons are `buttonStyles`,
   primary first; a destructive confirm opens on Cancel (done 2026-11-20 in the `ui/` primitives,
   the toast and the core-token menus; area menus move with their palettes). Destructive choices
-  never live in a toast or a menu without a dialog.
+  never live in a toast or a menu without a dialog. Every toast has a Dismiss button. An error toast
+  stays until it is dismissed or replaced, so people can read it and copy it (Apple's Text views
+  guidance, 2026-12-13); success and info toasts leave after five seconds.
 - **Alerts:** a ground, not a stripe: tint for info, sun for a deadline, white with a red outline for
   an error, stone for an outage; success is white with a hairline and says so in words. Text stays
   ink. `alertStyles` in `controlStyles.ts` sets the ground; `ui/Alert.tsx` uses it, and a queued
@@ -289,8 +291,12 @@ One primitive per job, in `src/components/ui/`.
   white tabs (owner, 2026-11-21: the public site wears the same bar as the app). The current place is a 3px underline plus heavier type. Tabs scroll sideways
   on phones with a fade at the edge.
 - **Cards:** one card, one thing, square and flat. Edges say whose: a 4px top edge for a side, the 6px
-  sun left edge for yours.
-- Collections: a grid or row of repeated items follows Apple's
+  sun left edge for yours. Following Apple's Boxes guidance (2026-12-13), a card never holds another
+  card or tile: groups inside it are set apart by spacing, alignment and hairline rules. A card stays
+  small next to the page around it, so a whole form or page is never one card. A card with a title is
+  a `<section aria-labelledby>` that points at that title, and the title is a short sentence-case
+  phrase with no full stop. Alerts and dialogs are not cards.
+- **Collections:** a grid or row of repeated items follows Apple's
   [Collections](https://developer.apple.com/design/human-interface-guidelines/collections) guidance
   (owner, 2026-12-13). Grids are for pictures, like club badges, GIFs and guernseys. Text goes in a
   list with hairline rules, one item to a row, so the values line up down one column. A long list

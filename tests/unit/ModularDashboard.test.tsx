@@ -15,7 +15,7 @@ import ModularDashboard, {
   sortLeagues,
   leagueStatusLabel,
   matchupResultLine,
-} from '@/components/ModularDashboard';
+} from '@/components/dashboard/ModularDashboard';
 import { formatLeagueTime } from '@/lib/leagueTime';
 
 const now = new Date('2026-09-26T10:00:00.000Z');

@@ -9,6 +9,7 @@ import {
   type LineupFieldSpot,
 } from '../matchups/lineupBuilderTypes';
 import type { MyTeamSquadPlayer } from './myTeamLineup';
+import type { TeamSymbolFraming } from '@/lib/teamSymbol';
 
 export const FIELD_COLLAPSED_KEY = 'statly.myTeam.fieldCollapsed';
 
@@ -38,6 +39,8 @@ export interface TeamSummary {
   memberId: string;
   teamName: string;
   logoUrl: string | null;
+  /** Only when the owner moved or zoomed the symbol in team settings. */
+  logoFraming?: TeamSymbolFraming;
   record: { wins: number; losses: number; draws: number } | null;
   rank: number | null;
   teams: number | null;

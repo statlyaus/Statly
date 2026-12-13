@@ -9,7 +9,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 
 import { useAuth } from '@/contexts/AuthContext';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
-import PlayerSearch from '@/components/PlayerSearch';
+import PlayerSearch from '@/components/players/PlayerSearch';
 import { AlertContainer, useAlert } from '@/components/ui/Alert';
 import { buttonStyles, menuItemStyles } from '@/components/ui/controlStyles';
 import { logger } from '@/lib/logger';

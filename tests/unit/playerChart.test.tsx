@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import PlayerChart from '@/components/PlayerChart';
+import PlayerChart from '@/components/players/PlayerChart';
 
 const lineProps = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }));
 

@@ -200,10 +200,17 @@ export async function getCategoryRankings({
     // Use a combination of player name and team as the key to handle duplicates better
     const playerKey = `${playerName}_${data.team || 'Unknown'}`;
 
+    const rawPosition =
+      typeof data.position === 'string'
+        ? data.position
+        : typeof statValues.position === 'string'
+          ? statValues.position
+          : undefined;
+
     const aggregate = playerAggregates.get(playerKey) ?? {
       playerName,
       team: data.team || 'Unknown',
-      position: getPlayerPosition(playerName), // Use smart position mapping
+      position: getPlayerPosition(rawPosition),
       games: 0,
       totals: perCategory(() => 0),
       gamesReported: perCategory(() => 0),

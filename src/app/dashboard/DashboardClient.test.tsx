@@ -28,11 +28,11 @@ vi.mock('@/components/navigation/AppLayout', () => ({
   ),
 }));
 
-vi.mock('@/components/DashboardLoading', () => ({
+vi.mock('@/components/dashboard/DashboardLoading', () => ({
   default: () => <div>Restoring dashboard session</div>,
 }));
 
-vi.mock('@/components/UserDashboard', () => ({
+vi.mock('@/components/dashboard/UserDashboard', () => ({
   default: ({ user }: { user: { email?: string | null } }) => <div>Dashboard for {user.email}</div>,
 }));
 

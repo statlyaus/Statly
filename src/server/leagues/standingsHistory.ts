@@ -5,6 +5,7 @@
 
 import { simulateFinalsOdds, type FinalsOdds } from './finalsOdds';
 import type { LeagueScoringMode } from './scoringTypes';
+import type { TeamSymbolFraming } from '@/lib/teamSymbol';
 
 export type { FinalsOdds };
 
@@ -29,6 +30,8 @@ export interface StandingsLadderInput {
   memberId: string;
   teamName: string;
   teamLogoUrl: string | null;
+  /** Only when the owner moved or zoomed the symbol in team settings. */
+  teamLogoFraming?: TeamSymbolFraming;
   wins: number;
   losses: number;
   draws: number;

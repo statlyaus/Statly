@@ -1,6 +1,7 @@
 import type { ClubStripCount, ClubStripGame } from '@/components/league/noLosers/ClubResultStrip';
 import type { NoLosersPlayerResult } from '@/components/league/noLosers/noLosersDisplay';
 import { formatLeagueTime } from '@/lib/leagueTime';
+import type { TeamSymbolFraming } from '@/lib/teamSymbol';
 
 export interface LeagueMatchupsPanelProps {
   leagueId: string;
@@ -41,6 +42,7 @@ export interface MatchupTeamSummary {
   id?: string;
   teamName?: string;
   teamLogoUrl?: string | null;
+  teamLogoFraming?: TeamSymbolFraming;
   categoryWins?: number;
   categoryLosses?: number;
   categoryDraws?: number;

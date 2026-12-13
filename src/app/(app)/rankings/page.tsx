@@ -25,7 +25,7 @@ export default async function RankingsPage() {
 
         {/* Legend */}
         <div className="mt-4 p-4 bg-muted">
-          <h3 className="text-sm font-medium text-foreground mb-2">Stat Strength Legend:</h3>
+          <h3 className="text-sm font-medium text-foreground mb-2">Stat strength legend</h3>
           <div className="flex flex-wrap gap-4 text-xs">
             <div className="flex items-center gap-1">
               <span className="px-2 py-1 rounded bg-success text-background">

@@ -18,8 +18,10 @@ import { markNotificationsReadSchema } from './socialValidation';
 
 const NOTIFICATION_LIST_SIZE = 30;
 
-/** The chat settings switch that turns each kind of notice on. */
-const KIND_SWITCH: Record<LeagueNotificationKind, keyof SocialNotificationPreferences> = {
+type PostNotificationKind = Exclude<LeagueNotificationKind, 'REPLY'>;
+
+/** The chat settings switch that turns each kind of post notice on. */
+const KIND_SWITCH: Record<PostNotificationKind, keyof SocialNotificationPreferences> = {
   ANNOUNCEMENT: 'announcements',
   TRADE_TALK: 'tradeDiscussions',
   BOARD_POST: 'boardPosts',
@@ -46,7 +48,7 @@ export function parseSocialPreferences(value: unknown): SocialNotificationPrefer
 export function postNotificationKind(post: {
   isAnnouncement: boolean;
   categorySlug: string;
-}): LeagueNotificationKind {
+}): PostNotificationKind {
   if (post.isAnnouncement) return 'ANNOUNCEMENT';
   return post.categorySlug === 'trades' ? 'TRADE_TALK' : 'BOARD_POST';
 }
@@ -58,7 +60,7 @@ export function postNotificationKind(post: {
 export async function notifyMembersOfPost(
   tx: Prisma.TransactionClient,
   access: LeagueSocialAccess,
-  post: { id: string; kind: LeagueNotificationKind }
+  post: { id: string; kind: PostNotificationKind }
 ): Promise<void> {
   const members = await tx.leagueMember.findMany({
     where: { leagueId: access.leagueId, isActive: true, id: { not: access.memberId } },
@@ -82,6 +84,40 @@ export async function notifyMembersOfPost(
     })),
     skipDuplicates: true,
   });
+}
+
+/**
+ * Tells a post's author about a reply when their "Replies to my posts" switch is on, never for
+ * their own reply. Runs in the reply's transaction.
+ */
+export async function notifyPostAuthorOfReply(
+  tx: Prisma.TransactionClient,
+  access: LeagueSocialAccess,
+  reply: { id: string; postAuthorMemberId: string | null }
+): Promise<void> {
+  if (!reply.postAuthorMemberId || reply.postAuthorMemberId === access.memberId) return;
+  const author = await tx.leagueMember.findFirst({
+    where: { id: reply.postAuthorMemberId, leagueId: access.leagueId },
+    select: { id: true, isActive: true, status: true, notificationSettingsJson: true },
+  });
+  if (!author || !isActivePrismaMembership(author)) return;
+  if (!parseSocialPreferences(author.notificationSettingsJson).ownPostReplies) return;
+  await tx.leagueNotification.createMany({
+    data: [
+      {
+        leagueId: access.leagueId,
+        seasonId: access.seasonId,
+        recipientMemberId: author.id,
+        kind: 'REPLY',
+        replyId: reply.id,
+      },
+    ],
+    skipDuplicates: true,
+  });
+}
+
+function boardPostHref(leagueId: string, postId: string): string {
+  return `/leagues/${encodeURIComponent(leagueId)}/social?view=board&post=${encodeURIComponent(postId)}`;
 }
 
 function unreadWhere(access: LeagueSocialAccess) {
@@ -109,6 +145,12 @@ export async function listLeagueNotifications(
         readAt: true,
         createdAt: true,
         post: { select: { id: true, title: true, authorMember: { select: { teamName: true } } } },
+        reply: {
+          select: {
+            post: { select: { id: true, title: true } },
+            authorMember: { select: { teamName: true } },
+          },
+        },
       },
     }),
     prisma.leagueNotification.count({ where: unreadWhere(access) }),
@@ -116,21 +158,22 @@ export async function listLeagueNotifications(
 
   return {
     unread,
-    items: rows.flatMap((row) =>
-      row.post
-        ? [
-            {
-              id: row.id,
-              kind: row.kind,
-              title: row.post.title,
-              actorTeamName: row.post.authorMember?.teamName ?? null,
-              href: `/leagues/${encodeURIComponent(leagueId)}/social?view=board&post=${encodeURIComponent(row.post.id)}`,
-              createdAt: row.createdAt.toISOString(),
-              read: row.readAt !== null,
-            },
-          ]
-        : []
-    ),
+    items: rows.flatMap((row) => {
+      const post = row.post ?? row.reply?.post;
+      if (!post) return [];
+      const actor = row.post ? row.post.authorMember : row.reply?.authorMember;
+      return [
+        {
+          id: row.id,
+          kind: row.kind,
+          title: post.title,
+          actorTeamName: actor?.teamName ?? null,
+          href: boardPostHref(leagueId, post.id),
+          createdAt: row.createdAt.toISOString(),
+          read: row.readAt !== null,
+        },
+      ];
+    }),
   };
 }
 

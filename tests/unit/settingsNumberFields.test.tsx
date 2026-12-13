@@ -128,7 +128,7 @@ describe('league settings number boxes', () => {
 
   it('flags a position limit over its cap instead of saving it', async () => {
     await renderLeagueSettings();
-    const roster = screen.getByRole('heading', { name: 'Roster Settings' }).closest('section')!;
+    const roster = screen.getByRole('heading', { name: 'Roster settings' }).closest('section')!;
     const defenders = within(roster).getByLabelText('Defenders');
     const bench = within(roster).getByLabelText('Bench');
 
@@ -151,7 +151,7 @@ describe('league settings number boxes', () => {
 
   it('flags a cleared or zero lineup slot instead of snapping it to 1', async () => {
     await renderLeagueSettings();
-    const scoring = screen.getByRole('heading', { name: 'Scoring Settings' }).closest('section')!;
+    const scoring = screen.getByRole('heading', { name: 'Scoring settings' }).closest('section')!;
     const forwards = within(scoring).getByLabelText('Forwards');
 
     fireEvent.change(forwards, { target: { value: '' } });
@@ -207,7 +207,7 @@ describe('a locked number box', () => {
       }),
     });
     await renderLeagueSettings();
-    const scoring = screen.getByRole('heading', { name: 'Scoring Settings' }).closest('section')!;
+    const scoring = screen.getByRole('heading', { name: 'Scoring settings' }).closest('section')!;
     const forwards = within(scoring).getByLabelText('Forwards');
 
     expect(forwards).toBeDisabled();

@@ -1,7 +1,5 @@
 import 'server-only';
 
-import { adminDb } from '@/lib/firebaseAdmin';
-import { listActiveLeagueMembers } from '@/lib/leagueMembership';
 import { logger } from '@/lib/logger';
 import { inActiveSeason } from '@/server/leagues/activeSeason';
 import { prisma } from '@/lib/prisma';
@@ -148,25 +146,8 @@ async function loadLeagueDetail(leagueId: string): Promise<LeagueDetailResult> {
       };
     }
 
-    const leagueDoc = await adminDb.collection('leagues').doc(leagueId).get();
-
-    if (!leagueDoc.exists) {
-      logger.warn('League not found', { leagueId });
-      return { ok: false, status: 404, error: 'League not found' };
-    }
-
-    const league: League = {
-      id: leagueDoc.id,
-      ...leagueDoc.data(),
-    } as League;
-    const members = (await listActiveLeagueMembers(leagueId)).map(toApiLeagueMember);
-
-    logger.info('League retrieved from Firebase', {
-      leagueId,
-      memberCount: members.length,
-    });
-
-    return { ok: true, league, members };
+    logger.warn('League not found', { leagueId });
+    return { ok: false, status: 404, error: 'League not found' };
   } catch (error) {
     logger.error('Failed to load league detail', {
       leagueId,
@@ -186,23 +167,6 @@ function toTradeReview(value: string | null | undefined): League['tradeSettings'
   return 'none';
 }
 
-function toApiLeagueMember(member: Awaited<ReturnType<typeof listActiveLeagueMembers>>[number]) {
-  return {
-    id: member.id,
-    leagueId: member.leagueId,
-    userId: member.userId,
-    role: member.role as LeagueMember['role'],
-    teamName: member.teamName,
-    teamLogoUrl: member.teamLogoUrl,
-    teamLogoPositionX: member.teamLogoPositionX,
-    teamLogoPositionY: member.teamLogoPositionY,
-    teamLogoZoom: member.teamLogoZoom,
-    joinedAt: toIsoDate(member.joinedAt),
-    ...(member.leftAt ? { leftAt: toIsoDate(member.leftAt) } : {}),
-    isActive: member.isActive,
-  } satisfies LeagueMember;
-}
-
 function toLeagueStatus(status: unknown): League['status'] {
   if (typeof status !== 'string') return 'preseason';
 
@@ -215,17 +179,4 @@ function toLeagueStatus(status: unknown): League['status'] {
 
 function normalizeLeagueCategories(value: unknown): FantasyCategoryKey[] {
   return normalizeFantasyCategoryKeys(value, REAL_DATA_NINE_CATEGORY_PRESET);
-}
-
-function toIsoDate(value: unknown): string {
-  if (value instanceof Date) return value.toISOString();
-  if (
-    value &&
-    typeof value === 'object' &&
-    'toDate' in value &&
-    typeof (value as { toDate?: unknown }).toDate === 'function'
-  ) {
-    return (value as { toDate: () => Date }).toDate().toISOString();
-  }
-  return typeof value === 'string' ? value : '';
 }

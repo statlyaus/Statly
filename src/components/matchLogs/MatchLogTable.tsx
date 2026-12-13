@@ -4,12 +4,12 @@ import { RefreshCw, Info } from 'lucide-react';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Spinner } from '@/components/ui/Spinner';
-import type { MatchLogTableProps } from './matchLogs/matchLogTableTypes';
-import { MatchLogDetailModal } from './matchLogs/MatchLogDetailModal';
-import { MatchLogFilters } from './matchLogs/MatchLogFilters';
-import { MatchLogGrid } from './matchLogs/MatchLogGrid';
-import { MatchLogToolbar } from './matchLogs/MatchLogToolbar';
-import { useMatchLogTableState } from './matchLogs/useMatchLogTableState';
+import type { MatchLogTableProps } from './matchLogTableTypes';
+import { MatchLogDetailModal } from './MatchLogDetailModal';
+import { MatchLogFilters } from './MatchLogFilters';
+import { MatchLogGrid } from './MatchLogGrid';
+import { MatchLogToolbar } from './MatchLogToolbar';
+import { useMatchLogTableState } from './useMatchLogTableState';
 
 const MatchLogTable = (props: MatchLogTableProps) => {
   const table = useMatchLogTableState(props);
@@ -42,7 +42,7 @@ const MatchLogTable = (props: MatchLogTableProps) => {
       <div className={`border border-border bg-card p-5 ${className}`}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h2 className="text-xl font-semibold text-card-foreground">Match Logs</h2>
+            <h2 className="text-xl font-semibold text-card-foreground">Match logs</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               Round-by-round AFL category records
             </p>

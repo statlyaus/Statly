@@ -96,13 +96,13 @@ describe('LeagueTabs co-commissioner competition access', () => {
     render(<LeagueTabs league={league} members={[coCommissioner]} currentUserId="co-user" />);
 
     expect(await screen.findByTestId('competition-settings-panel')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Competition Rules' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Competition rules' })).toHaveAttribute(
       'aria-current',
       'page'
     );
-    expect(screen.queryByText('Basic Information')).not.toBeInTheDocument();
-    expect(screen.queryByText('Scoring Settings')).not.toBeInTheDocument();
-    expect(screen.queryByText('Draft Settings')).not.toBeInTheDocument();
+    expect(screen.queryByText('Basic information')).not.toBeInTheDocument();
+    expect(screen.queryByText('Scoring settings')).not.toBeInTheDocument();
+    expect(screen.queryByText('Draft settings')).not.toBeInTheDocument();
 
     await waitFor(() => {
       expect(mocks.authenticatedFetch).not.toHaveBeenCalledWith(
@@ -117,7 +117,7 @@ describe('LeagueTabs co-commissioner competition access', () => {
     render(<LeagueTabs league={league} members={[]} currentUserId="owner-user" />);
 
     expect(await screen.findByTestId('competition-settings-panel')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'League Settings' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'League settings' })).toHaveAttribute(
       'aria-current',
       'page'
     );
@@ -126,11 +126,11 @@ describe('LeagueTabs co-commissioner competition access', () => {
   it('maps a direct protected league-settings URL to team settings for ordinary members', async () => {
     render(<LeagueTabs league={league} members={[ordinaryMember]} currentUserId="member-user" />);
 
-    expect(await screen.findByRole('button', { name: 'Team Settings' })).toHaveAttribute(
+    expect(await screen.findByRole('button', { name: 'Team settings' })).toHaveAttribute(
       'aria-current',
       'page'
     );
-    expect(screen.queryByRole('button', { name: 'League Settings' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'League settings' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('competition-settings-panel')).not.toBeInTheDocument();
   });
 
