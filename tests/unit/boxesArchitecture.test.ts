@@ -52,8 +52,8 @@ describe('boxes', () => {
     'src/components/league/draftManager/DraftRosterShapeSection.tsx',
     'src/components/league/draftManager/DraftAutoPickSection.tsx',
     'src/components/players/PlayerDecisionDashboard.tsx',
-    'src/components/PlayerLeagueAvailabilityPanel.tsx',
-    'src/components/PlayerChart.tsx',
+    'src/components/players/PlayerLeagueAvailabilityPanel.tsx',
+    'src/components/players/PlayerChart.tsx',
   ])('%s names its box by its title', (path) => {
     const source = read(path);
     expect(source).toContain('aria-labelledby={titleId}');

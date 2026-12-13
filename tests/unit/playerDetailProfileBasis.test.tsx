@@ -4,17 +4,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const fetchApi = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/api', () => ({ fetchApi }));
-vi.mock('@/components/PlayerSummaryCard', () => ({ default: () => null }));
-vi.mock('@/components/MatchLogTable', () => ({ default: () => null }));
-vi.mock('@/components/PlayerChart', () => ({ default: () => null }));
-vi.mock('@/components/PlayerLeagueAvailabilityPanel', () => ({
+vi.mock('@/components/players/PlayerSummaryCard', () => ({ default: () => null }));
+vi.mock('@/components/matchLogs/MatchLogTable', () => ({ default: () => null }));
+vi.mock('@/components/players/PlayerChart', () => ({ default: () => null }));
+vi.mock('@/components/players/PlayerLeagueAvailabilityPanel', () => ({
   PlayerLeagueAvailabilityPanel: () => null,
 }));
 vi.mock('@/components/league/LeagueSocialDiscussButton', () => ({
   LeagueSocialDiscussButton: () => null,
 }));
 
-import { PlayerDetail } from '@/components/PlayerDetail';
+import { PlayerDetail } from '@/components/players/PlayerDetail';
 
 // getPlayerDetail fills `stats` with stored season totals (Prisma PlayerSeasonStat), so the
 // player record is not a per-game basis.

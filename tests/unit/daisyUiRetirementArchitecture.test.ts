@@ -21,7 +21,7 @@ const migratedFiles = [
   'src/components/draft/DraftClubsDirectory.tsx',
   'src/components/draft/AflTradeValueSummaryCard.tsx',
   'src/components/draft/AflTradeValueDetailPanel.tsx',
-  'src/components/MatchLogTable.tsx',
+  'src/components/matchLogs/MatchLogTable.tsx',
   'src/components/matchLogs/MatchLogDetailModal.tsx',
   'src/components/matchLogs/MatchLogFilters.tsx',
   'src/components/matchLogs/MatchLogGrid.tsx',

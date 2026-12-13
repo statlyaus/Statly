@@ -8,11 +8,11 @@ import type { MatchLog } from '@/types/matchLogs';
 import { fetchApi } from '@/lib/api';
 import { getTeamAbbreviation, getTeamLogo } from '@/lib/teamLogos';
 import PlayerSummaryCard from './PlayerSummaryCard';
-import MatchLogTable from './MatchLogTable';
+import MatchLogTable from '../matchLogs/MatchLogTable';
 import PlayerChart from './PlayerChart';
 import { PlayerLeagueAvailabilityPanel } from './PlayerLeagueAvailabilityPanel';
-import { LeagueSocialDiscussButton } from './league/LeagueSocialDiscussButton';
-import { Spinner } from './ui/Spinner';
+import { LeagueSocialDiscussButton } from '../league/LeagueSocialDiscussButton';
+import { Spinner } from '../ui/Spinner';
 import { alertStyles, badgeStyles, buttonStyles } from '@/components/ui/controlStyles';
 import {
   buildCoverageLabel,
@@ -22,8 +22,8 @@ import {
   normalizeMatchLogsResponse,
   readMatchCategory,
   readMatchStatlyValue,
-} from './players/playerDetailHelpers';
-import { PlayerDecisionDashboard } from './players/PlayerDecisionDashboard';
+} from './playerDetailHelpers';
+import { PlayerDecisionDashboard } from './PlayerDecisionDashboard';
 
 type PlayerDetailProps = {
   player: Player;

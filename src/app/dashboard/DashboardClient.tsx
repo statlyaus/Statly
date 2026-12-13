@@ -1,8 +1,8 @@
 'use client';
 
 import { useAuth } from '@/contexts/AuthContext';
-import DashboardLoading from '@/components/DashboardLoading';
-import UserDashboard from '@/components/UserDashboard';
+import DashboardLoading from '@/components/dashboard/DashboardLoading';
+import UserDashboard from '@/components/dashboard/UserDashboard';
 import AppLayout from '@/components/navigation/AppLayout';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
