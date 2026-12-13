@@ -15,9 +15,6 @@ const firestoreMocks = vi.hoisted(() => ({
 const membershipMocks = vi.hoisted(() => ({
   getLeagueMemberDocId: vi.fn(),
   listActiveLeagueMembers: vi.fn(),
-  listActiveFirestoreLeagueMembers: vi.fn(),
-  queueLeagueMembershipPatch: vi.fn(),
-  queueLeagueMembershipSet: vi.fn(),
   verifyLeagueMembership: vi.fn(),
 }));
 
@@ -61,18 +58,12 @@ vi.mock('../../src/lib/firebaseAdmin', () => ({
 vi.mock('@/lib/leagueMembership', () => ({
   getLeagueMemberDocId: membershipMocks.getLeagueMemberDocId,
   listActiveLeagueMembers: membershipMocks.listActiveLeagueMembers,
-  listActiveFirestoreLeagueMembers: membershipMocks.listActiveFirestoreLeagueMembers,
-  queueLeagueMembershipPatch: membershipMocks.queueLeagueMembershipPatch,
-  queueLeagueMembershipSet: membershipMocks.queueLeagueMembershipSet,
   verifyLeagueMembership: membershipMocks.verifyLeagueMembership,
 }));
 
 vi.mock('../../src/lib/leagueMembership', () => ({
   getLeagueMemberDocId: membershipMocks.getLeagueMemberDocId,
   listActiveLeagueMembers: membershipMocks.listActiveLeagueMembers,
-  listActiveFirestoreLeagueMembers: membershipMocks.listActiveFirestoreLeagueMembers,
-  queueLeagueMembershipPatch: membershipMocks.queueLeagueMembershipPatch,
-  queueLeagueMembershipSet: membershipMocks.queueLeagueMembershipSet,
   verifyLeagueMembership: membershipMocks.verifyLeagueMembership,
 }));
 
@@ -132,11 +123,9 @@ describe('league membership route Firestore architecture', () => {
     membershipMocks.getLeagueMemberDocId.mockImplementation(
       (leagueId: string, userId: string) => `${leagueId}_${userId}`
     );
-    membershipMocks.queueLeagueMembershipSet.mockReturnValue('league-1_request-user');
-    membershipMocks.queueLeagueMembershipPatch.mockImplementation(() => undefined);
     membershipMocks.verifyLeagueMembership.mockResolvedValue({
       isMember: true,
-      source: 'embedded',
+      source: 'prisma',
       memberDocId: 'league-1_request-user',
     });
     prismaMocks.leagueFindUnique.mockResolvedValue({ id: 'league-1' });
@@ -234,17 +223,12 @@ describe('league membership route Firestore architecture', () => {
     });
   });
 
-  it('updates a Prisma league member through the command, then projects it to Firestore', async () => {
-    const batch = { commit: vi.fn().mockResolvedValue(undefined), set: vi.fn(), update: vi.fn() };
+  it('updates a Prisma league member through the command without touching Firestore', async () => {
     authMocks.getAuthenticatedUserId.mockResolvedValue('owner-user');
     memberCommandMocks.updateLeagueMember.mockResolvedValue({
       ok: true,
       data: { userId: 'target-user', teamName: 'Renamed Team', role: 'member' },
     });
-    firestoreMocks.batch.mockReturnValue(batch);
-    membershipMocks.listActiveFirestoreLeagueMembers.mockResolvedValue([
-      activeMember({ id: 'league-1_target-user', userId: 'target-user', teamName: 'Old Team' }),
-    ]);
 
     const { POST: mutateLeagueMember } =
       await import('../../src/app/api/leagues/[id]/members/route');
@@ -265,13 +249,7 @@ describe('league membership route Firestore architecture', () => {
       teamName: 'Renamed Team',
       role: undefined,
     });
-    expect(membershipMocks.queueLeagueMembershipPatch).toHaveBeenCalledWith(
-      batch,
-      'league-1',
-      'target-user',
-      { teamName: 'Renamed Team', role: 'member' },
-      { topLevelMemberId: 'league-1_target-user' }
-    );
+    expect(firestoreMocks.batch).not.toHaveBeenCalled();
   });
 
   it('refuses to update a member of a league with no Prisma row without touching Firestore', async () => {
@@ -301,28 +279,9 @@ describe('league membership route Firestore architecture', () => {
     expect(body).toMatchObject({ success: false, code: 'league-not-found' });
     expect(firestoreMocks.collection).not.toHaveBeenCalled();
     expect(firestoreMocks.batch).not.toHaveBeenCalled();
-    expect(membershipMocks.queueLeagueMembershipPatch).not.toHaveBeenCalled();
   });
 
-  it('removes a member through the Prisma command, then projects the removal to Firestore', async () => {
-    const batch = { commit: vi.fn().mockResolvedValue(undefined), set: vi.fn(), update: vi.fn() };
-    const leagueDocRef = {
-      get: vi.fn().mockResolvedValue({
-        exists: true,
-        id: 'league-1',
-        data: () => ({
-          id: 'league-1',
-          name: 'AFL Keepers',
-          ownerId: 'owner-user',
-          status: 'preseason',
-          maxTeams: 4,
-        }),
-      }),
-    };
-    const leaguesCollection = {
-      doc: vi.fn(() => leagueDocRef),
-    };
-
+  it('removes a member through the Prisma command and announces the change without touching Firestore', async () => {
     authMocks.getAuthenticatedUserId.mockResolvedValue('owner-user');
     memberCommandMocks.removeLeagueMember.mockResolvedValue({
       ok: true,
@@ -334,25 +293,6 @@ describe('league membership route Firestore architecture', () => {
         leftAt: new Date('2026-12-13T01:00:00.000Z'),
       },
     });
-    firestoreMocks.batch.mockReturnValue(batch);
-    firestoreMocks.collection.mockImplementation((collectionName: string) => {
-      if (collectionName === 'leagues') return leaguesCollection;
-      throw new Error(`Unexpected top-level collection read: ${collectionName}`);
-    });
-    membershipMocks.listActiveFirestoreLeagueMembers.mockResolvedValue([
-      activeMember({
-        id: 'league-1_owner-user',
-        userId: 'owner-user',
-        teamName: 'Owner Team',
-        role: 'owner',
-      }),
-      activeMember({
-        id: 'league-1_target-user',
-        userId: 'target-user',
-        teamName: 'Target Team',
-      }),
-      activeMember({ id: 'league-1_other-user', userId: 'other-user', teamName: 'Other Team' }),
-    ]);
 
     const { POST: mutateLeagueMember } =
       await import('../../src/app/api/leagues/[id]/members/route');
@@ -370,22 +310,12 @@ describe('league membership route Firestore architecture', () => {
       removedUserId: 'target-user',
       memberCount: 2,
     });
-    expect(membershipMocks.queueLeagueMembershipPatch).toHaveBeenCalledWith(
-      batch,
-      'league-1',
-      'target-user',
-      expect.objectContaining({ isActive: false }),
-      { topLevelMemberId: 'league-1_target-user' }
-    );
-    expect(batch.update).toHaveBeenCalledWith(leagueDocRef, { memberCount: 2 });
     expect(memberCommandMocks.removeLeagueMember).toHaveBeenCalledWith({
       leagueId: 'league-1',
       actorUserId: 'owner-user',
       targetUserId: 'target-user',
     });
-    expect(memberCommandMocks.removeLeagueMember.mock.invocationCallOrder[0]).toBeLessThan(
-      batch.commit.mock.invocationCallOrder[0]
-    );
+    expect(firestoreMocks.batch).not.toHaveBeenCalled();
     expect(activityMocks.announceMemberChange).toHaveBeenCalledWith({
       leagueId: 'league-1',
       memberId: 'member-target',
@@ -395,7 +325,7 @@ describe('league membership route Firestore architecture', () => {
     });
   });
 
-  it('refuses removal after the draft starts without writing the Firestore projection', async () => {
+  it('refuses removal after the draft starts without touching Firestore', async () => {
     authMocks.getAuthenticatedUserId.mockResolvedValue('owner-user');
     memberCommandMocks.removeLeagueMember.mockResolvedValue({
       ok: false,
@@ -425,28 +355,12 @@ describe('league membership route Firestore architecture', () => {
     expect(firestoreMocks.batch).not.toHaveBeenCalled();
   });
 
-  it('transfers ownership through the Prisma command, then projects the new owner', async () => {
-    const batch = { commit: vi.fn().mockResolvedValue(undefined), set: vi.fn(), update: vi.fn() };
-    const leagueDocRef = { get: vi.fn() };
+  it('transfers ownership through the Prisma command without touching Firestore', async () => {
     authMocks.getAuthenticatedUserId.mockResolvedValue('owner-user');
     memberCommandMocks.transferLeagueOwnership.mockResolvedValue({
       ok: true,
       data: { ownerUserId: 'target-user' },
     });
-    firestoreMocks.batch.mockReturnValue(batch);
-    firestoreMocks.collection.mockImplementation((collectionName: string) => {
-      if (collectionName === 'leagues') return { doc: vi.fn(() => leagueDocRef) };
-      throw new Error(`Unexpected top-level collection read: ${collectionName}`);
-    });
-    membershipMocks.listActiveFirestoreLeagueMembers.mockResolvedValue([
-      activeMember({
-        id: 'league-1_owner-user',
-        userId: 'owner-user',
-        teamName: 'Owner',
-        role: 'owner',
-      }),
-      activeMember({ id: 'league-1_target-user', userId: 'target-user', teamName: 'Target' }),
-    ]);
 
     const { POST: mutateLeagueMember } =
       await import('../../src/app/api/leagues/[id]/members/route');
@@ -464,15 +378,7 @@ describe('league membership route Firestore architecture', () => {
       actorUserId: 'owner-user',
       targetUserId: 'target-user',
     });
-    expect(batch.update).toHaveBeenCalledWith(leagueDocRef, { ownerId: 'target-user' });
-    // Prisma makes the previous owner an ordinary MANAGER; the projection must not grant admin.
-    expect(membershipMocks.queueLeagueMembershipPatch).toHaveBeenCalledWith(
-      batch,
-      'league-1',
-      'owner-user',
-      { role: 'member' },
-      { topLevelMemberId: 'league-1_owner-user' }
-    );
+    expect(firestoreMocks.batch).not.toHaveBeenCalled();
   });
 
   it('lists members of a Prisma league that has no Firestore document', async () => {
