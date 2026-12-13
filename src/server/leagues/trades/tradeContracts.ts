@@ -1,11 +1,11 @@
 import { z } from 'zod';
 
 import type { TradeReviewMode } from '@/lib/trades/tradeAcceptancePath';
+import { TRADE_VIEWS, type TradeView } from '@/lib/trades/tradeViews';
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
 import type { TeamSymbolFraming } from '@/lib/teamSymbol';
 
-export const TRADE_VIEWS = ['inbox', 'sent', 'history', 'review'] as const;
-export type TradeView = (typeof TRADE_VIEWS)[number];
+export { TRADE_VIEWS, type TradeView };
 
 export type TradeReviewModeDto = TradeReviewMode;
 export type TradeThreadStatusDto =

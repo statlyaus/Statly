@@ -12,7 +12,7 @@ import { filterClubTradeRefs } from '@/lib/draftTrades/clubTradeRefSearch';
 import {
   deriveAflTradeStatlyGrades,
   type AflTradeStatlyClubGrade,
-} from '@/server/aflTradeIntelligence/valuation/statlyGradePolicy';
+} from '@/lib/aflTradeIntelligence/statlyGradePolicy';
 import { AFL_TRADE_METHODOLOGY_HREF } from '@/types/aflTradeIntelligence';
 import type { AflTradeValueSummary } from '@/types/aflTradeIntelligence';
 import {

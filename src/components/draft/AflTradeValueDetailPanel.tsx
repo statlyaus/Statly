@@ -1,7 +1,7 @@
 import Link from 'next/link';
 
 import { AflTradeValueUnavailablePanel } from '@/components/draft/AflTradeValueUnavailablePanel';
-import { deriveAflTradeStatlyGradesFromDetail } from '@/server/aflTradeIntelligence/valuation/statlyGradePolicy';
+import { deriveAflTradeStatlyGradesFromDetail } from '@/lib/aflTradeIntelligence/statlyGradePolicy';
 import type {
   AflTradeAssetValueResult,
   AflTradeClubValue,
