@@ -29,6 +29,7 @@ export function OutcomeFilterForm({
           defaultValue={query.q}
           maxLength={160}
           wrapperClassName="mt-2"
+          className="min-h-11"
           placeholder="Search player"
         />
       </label>
