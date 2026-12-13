@@ -1,3 +1,4 @@
+import v8 from 'node:v8';
 import type { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -70,6 +71,10 @@ describe('health route', () => {
     vi.resetModules();
     vi.clearAllMocks();
     vi.spyOn(process, 'memoryUsage').mockReturnValue(HEALTHY_MEMORY);
+    vi.spyOn(v8, 'getHeapStatistics').mockReturnValue({
+      ...v8.getHeapStatistics(),
+      heap_size_limit: 200 * 1024 * 1024,
+    });
     mocks.firestoreGet.mockResolvedValue({ exists: true });
     mocks.firebaseAdminDisabled = false;
     mocks.checkRelationalDatabase.mockResolvedValue({
@@ -154,5 +159,31 @@ describe('health route', () => {
     expect(response.status).toBe(200);
     expect(body.data.status).toBe('degraded');
     expect(body.data.services.memory).toBe('degraded');
+  });
+
+  it('reports healthy when V8 heapTotal is tight but heapUsed is well below heap_size_limit', async () => {
+    mocks.firebaseAdminDisabled = true;
+    mocks.checkRelationalDatabase.mockResolvedValue({
+      status: 'healthy',
+      responseTime: 2,
+      lastChecked: new Date().toISOString(),
+    });
+    vi.spyOn(process, 'memoryUsage').mockReturnValue({
+      ...HEALTHY_MEMORY,
+      heapTotal: 56 * 1024 * 1024,
+      heapUsed: 52 * 1024 * 1024,
+    });
+    vi.spyOn(v8, 'getHeapStatistics').mockReturnValue({
+      ...v8.getHeapStatistics(),
+      heap_size_limit: 512 * 1024 * 1024,
+    });
+
+    const { GET } = await import('../../src/app/api/health/route');
+    const response = await GET(request());
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.data.status).toBe('healthy');
+    expect(body.data.services.memory).toBe('healthy');
   });
 });
