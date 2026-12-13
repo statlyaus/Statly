@@ -13,6 +13,7 @@ import type {
 } from '@/types/social';
 
 import ActivityPanel from './ActivityPanel';
+import DirectMessagesPanel from './DirectMessagesPanel';
 import LeagueChatPanel from './LeagueChatPanel';
 import MessageBoardPanel from './MessageBoardPanel';
 import PostThread from './PostThread';
@@ -65,6 +66,7 @@ export default function LeagueSocialShell({
   const controller = useLeagueSocial(leagueId, currentUserId);
   const loadedInitialPostRef = useRef<string | null>(null);
   const activeView = view;
+  const [chatMode, setChatMode] = useState<'league' | 'dm'>('league');
   const [selectedPostId, setSelectedPostId] = useState<string | null>(initialPostId ?? null);
   const [showPreferences, setShowPreferences] = useState(false);
   const preferencesId = useId();
@@ -199,66 +201,137 @@ export default function LeagueSocialShell({
 
       <div
         hidden={activeView !== 'chat'}
-        className={`${activeView === 'chat' ? 'flex' : 'hidden'} min-h-0 flex-1 bg-muted ${
+        className={`${activeView === 'chat' ? 'flex' : 'hidden'} min-h-0 flex-1 flex-col bg-muted ${
           compact ? 'p-0' : 'p-3'
         }`}
       >
-        <LeagueChatPanel
-          messages={controller.messages}
-          status={{
-            hasEarlierMessages: Boolean(controller.messagesCursor),
-            loading: controller.loading,
-            loadingEarlier: controller.loadingEarlierMessages,
-            sending: controller.sendingMessage,
-            error: controller.error,
-            submitError: controller.submitError,
-          }}
-          permissions={{
-            canPublish: controller.summary?.canPublish ?? false,
-            canManage: controller.summary?.canManage ?? false,
-            mutedUntil: controller.summary?.mutedUntil,
-          }}
-          composer={{
-            label: composerLabel,
-            draftScope:
-              currentUserId && controller.summary
-                ? {
-                    userId: currentUserId,
-                    leagueId,
-                    leagueSeasonId: controller.summary.seasonId,
-                    surface: composerSurface,
-                    ...(composerContext
-                      ? {
-                          discussion: {
-                            type: composerContext.type,
-                            id: composerContext.id,
-                          },
-                        }
-                      : {}),
-                  }
-                : undefined,
-            context: composerContext,
-            onClearContext: onClearComposerContext,
-            onDismissSubmitError: controller.clearSubmitError,
-          }}
-          actions={{
-            onLatestVisibleChange: (isLatestVisible) =>
-              handleLatestVisibleChange('chat', isLatestVisible),
-            onRetry: controller.retry,
-            onLoadEarlier: controller.loadEarlierMessages,
-            onSend: controller.sendMessage,
-            onReport: (messageId, reason, details) =>
-              controller.reportContent('message', messageId, reason, details),
-            onRemove: (messageId, reason) =>
-              controller.moderateContent('message', messageId, reason),
-            onEdit: controller.editMessage,
-            onDelete: controller.deleteMessage,
-          }}
-          viewerMemberId={controller.summary?.memberId}
-          mentionableMembers={controller.summary?.mentionableMembers}
-          visible={visible && activeView === 'chat'}
-          compact={compact}
-        />
+        <div
+          className={cn(
+            'flex shrink-0 items-center gap-1.5 border-b border-border bg-card px-2 py-1.5',
+            compact ? '' : 'mb-2 rounded-cut border'
+          )}
+          aria-label="Chat channels"
+        >
+          <button
+            type="button"
+            aria-pressed={chatMode === 'league'}
+            onClick={() => setChatMode('league')}
+            className={cn(
+              'inline-flex min-h-9 items-center gap-1.5 rounded-cut px-3 text-xs font-semibold transition-colors',
+              chatMode === 'league'
+                ? 'bg-primary text-primary-foreground'
+                : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
+              focusOutline
+            )}
+          >
+            <span>League chat</span>
+            {(controller.summary?.unread.chat ?? 0) > 0 && chatMode !== 'league' ? (
+              <span className="inline-flex min-h-4 min-w-4 items-center justify-center rounded-cut bg-brand-bar px-1 text-[11px] font-bold text-brand-bar-foreground">
+                {controller.summary?.unread.chat}
+              </span>
+            ) : null}
+          </button>
+          <button
+            type="button"
+            aria-pressed={chatMode === 'dm'}
+            onClick={() => setChatMode('dm')}
+            className={cn(
+              'inline-flex min-h-9 items-center gap-1.5 rounded-cut px-3 text-xs font-semibold transition-colors',
+              chatMode === 'dm'
+                ? 'bg-primary text-primary-foreground'
+                : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
+              focusOutline
+            )}
+          >
+            <span>Direct messages</span>
+            {(controller.summary?.unread.conversations ?? 0) > 0 ? (
+              <span className="inline-flex min-h-4 min-w-4 items-center justify-center rounded-cut bg-brand-bar px-1 text-[11px] font-bold text-brand-bar-foreground">
+                <span className="sr-only">
+                  {controller.summary?.unread.conversations} unread direct messages
+                </span>
+                <span aria-hidden="true">{controller.summary?.unread.conversations}</span>
+              </span>
+            ) : null}
+          </button>
+        </div>
+
+        {chatMode === 'dm' ? (
+          <DirectMessagesPanel
+            leagueId={leagueId}
+            currentUserId={currentUserId}
+            canPublish={controller.summary?.canPublish ?? false}
+            canManage={controller.summary?.canManage ?? false}
+            mutedUntil={controller.summary?.mutedUntil}
+            mentionableMembers={controller.summary?.mentionableMembers ?? []}
+            onReportMessage={(messageId, reason, details) =>
+              controller.reportContent('message', messageId, reason, details)
+            }
+            onRemoveMessage={(messageId, reason) =>
+              controller.moderateContent('message', messageId, reason)
+            }
+            onEditMessage={controller.editMessage}
+            onDeleteMessage={controller.deleteMessage}
+            compact={compact}
+            active={visible && activeView === 'chat' && chatMode === 'dm'}
+          />
+        ) : (
+          <LeagueChatPanel
+            messages={controller.messages}
+            status={{
+              hasEarlierMessages: Boolean(controller.messagesCursor),
+              loading: controller.loading,
+              loadingEarlier: controller.loadingEarlierMessages,
+              sending: controller.sendingMessage,
+              error: controller.error,
+              submitError: controller.submitError,
+            }}
+            permissions={{
+              canPublish: controller.summary?.canPublish ?? false,
+              canManage: controller.summary?.canManage ?? false,
+              mutedUntil: controller.summary?.mutedUntil,
+            }}
+            composer={{
+              label: composerLabel,
+              draftScope:
+                currentUserId && controller.summary
+                  ? {
+                      userId: currentUserId,
+                      leagueId,
+                      leagueSeasonId: controller.summary.seasonId,
+                      surface: composerSurface,
+                      ...(composerContext
+                        ? {
+                            discussion: {
+                              type: composerContext.type,
+                              id: composerContext.id,
+                            },
+                          }
+                        : {}),
+                    }
+                  : undefined,
+              context: composerContext,
+              onClearContext: onClearComposerContext,
+              onDismissSubmitError: controller.clearSubmitError,
+            }}
+            actions={{
+              onLatestVisibleChange: (isLatestVisible) =>
+                handleLatestVisibleChange('chat', isLatestVisible),
+              onRetry: controller.retry,
+              onLoadEarlier: controller.loadEarlierMessages,
+              onSend: controller.sendMessage,
+              onReport: (messageId, reason, details) =>
+                controller.reportContent('message', messageId, reason, details),
+              onRemove: (messageId, reason) =>
+                controller.moderateContent('message', messageId, reason),
+              onEdit: controller.editMessage,
+              onDelete: controller.deleteMessage,
+            }}
+            viewerMemberId={controller.summary?.memberId}
+            mentionableMembers={controller.summary?.mentionableMembers}
+            visible={visible && activeView === 'chat' && chatMode === 'league'}
+            compact={compact}
+          />
+        )}
       </div>
 
       <div
