@@ -3,6 +3,7 @@
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headlessui/react';
 import { DraftTeamLogo } from '@/components/draft/DraftHubState';
 import { draftHubSubtlePanelClass } from '@/components/draft/draftHubChrome';
+import { SearchField } from '@/components/ui/SearchField';
 import {
   buttonStyles,
   fieldLabelStyles,
@@ -200,12 +201,14 @@ export function DraftTradesExplorerFilters({ explorer }: { explorer: DraftTrades
           </select>
         </label>
 
-        <label className={cn(fieldLabelStyles, 'md:col-span-2')}>
+        <label
+          htmlFor="draft-trades-explorer-search"
+          className={cn(fieldLabelStyles, 'md:col-span-2')}
+        >
           <span className="text-sm font-medium">Search</span>
-          <input
-            type="search"
-            enterKeyHint="search"
-            className={cn(fieldStyles({ size: 'sm' }), 'w-full')}
+          <SearchField
+            id="draft-trades-explorer-search"
+            size="sm"
             placeholder="Search by trade title or club..."
             value={queryInput}
             onChange={(event) => setQueryInput(event.target.value)}
