@@ -174,29 +174,6 @@ function createSubmitDbMock() {
   return db;
 }
 
-function createCompatibilityProjectionMock() {
-  const waiverDoc = {
-    set: vi.fn().mockResolvedValue(undefined),
-    update: vi.fn().mockResolvedValue(undefined),
-  };
-  const activityDoc = {
-    set: vi.fn().mockResolvedValue(undefined),
-  };
-
-  return {
-    waiverDoc,
-    activityDoc,
-    firestore: {
-      collection: vi.fn((path: string) => ({
-        doc: vi.fn((id?: string) =>
-          path.endsWith('/waivers') ? waiverDoc : { id: id ?? 'activity-1', ...activityDoc }
-        ),
-      })),
-      doc: vi.fn(() => waiverDoc),
-    },
-  };
-}
-
 describe('WaiverProcessingService', () => {
   beforeEach(() => {
     moveLock.findPlayersLockedForMove.mockReset();
@@ -937,15 +914,12 @@ describe('WaiverProcessingService', () => {
 });
 
 describe('PrismaWaiverClaimStore', () => {
-  it('reports a cancel as done when only the Firestore priority mirror fails after the commit', async () => {
+  it('cancels a pending claim in Prisma without any external projection', async () => {
     const tx = { teamAction: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) } };
     const db = {
       $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<void>) => fn(tx)),
-      leagueMember: { findFirst: vi.fn().mockRejectedValue(new Error('mirror read failed')) },
-      waiverPriority: { findMany: vi.fn().mockResolvedValue([]) },
     };
-    const { firestore, waiverDoc } = createCompatibilityProjectionMock();
-    const store = new PrismaWaiverClaimStore(db as never, firestore as never);
+    const store = new PrismaWaiverClaimStore(db as never);
 
     await expect(
       store.cancelPendingClaim({
@@ -955,7 +929,12 @@ describe('PrismaWaiverClaimStore', () => {
         cancelledBy: 'user-1',
       } as never)
     ).resolves.toBeUndefined();
-    expect(waiverDoc.update).toHaveBeenCalledWith(expect.objectContaining({ status: 'CANCELLED' }));
+    expect(tx.teamAction.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'action-1', leagueId: 'league-1', status: 'PENDING' },
+        data: expect.objectContaining({ status: 'CANCELLED' }),
+      })
+    );
   });
 
   it('loads pending canonical TeamAction waiver claims with Prisma waiver priority state', async () => {
@@ -995,8 +974,7 @@ describe('PrismaWaiverClaimStore', () => {
         ]),
       },
     };
-    const { firestore } = createCompatibilityProjectionMock();
-    const store = new PrismaWaiverClaimStore(db as never, firestore as never);
+    const store = new PrismaWaiverClaimStore(db as never);
 
     const claims = await store.loadPendingClaims('league-1');
 
@@ -1026,10 +1004,9 @@ describe('PrismaWaiverClaimStore', () => {
     ]);
   });
 
-  it('submits a canonical TeamAction claim, reserves pending FAAB, and mirrors to Firestore', async () => {
+  it('submits a canonical TeamAction claim and reserves pending FAAB without writing Firestore', async () => {
     const db = createSubmitDbMock();
-    const { firestore, waiverDoc, activityDoc } = createCompatibilityProjectionMock();
-    const store = new PrismaWaiverClaimStore(db as never, firestore as never);
+    const store = new PrismaWaiverClaimStore(db as never);
 
     const result = await store.submitClaim({
       leagueId: 'league-1',
@@ -1058,18 +1035,6 @@ describe('PrismaWaiverClaimStore', () => {
       where: { leagueId: 'league-1', ...ACTIVE_SEASON, memberId: 'member-1' },
       data: { pendingBidTotal: { increment: 7 } },
     });
-    expect(waiverDoc.set).toHaveBeenCalledWith(
-      expect.objectContaining({
-        leagueId: 'league-1',
-        userId: 'user-1',
-        teamId: 'member-1',
-        playerId: 'free-player',
-        canonicalActionId: 'action-1',
-        status: 'PENDING',
-      })
-    );
-    // A submitted claim and its bid stay private until waivers run: nothing is published.
-    expect(activityDoc.set).not.toHaveBeenCalled();
   });
 
   it('refuses a claim for a team whose member was removed from the league', async () => {
@@ -1080,8 +1045,7 @@ describe('PrismaWaiverClaimStore', () => {
       isActive: false,
       status: 'REMOVED',
     });
-    const { firestore } = createCompatibilityProjectionMock();
-    const store = new PrismaWaiverClaimStore(db as never, firestore as never);
+    const store = new PrismaWaiverClaimStore(db as never);
 
     await expect(
       store.submitClaim({
@@ -1109,8 +1073,7 @@ describe('PrismaWaiverClaimStore', () => {
 
   it('refuses a claim whose drop player is not on the caller roster', async () => {
     const db = createSubmitDbMock();
-    const { firestore } = createCompatibilityProjectionMock();
-    const store = new PrismaWaiverClaimStore(db as never, firestore as never);
+    const store = new PrismaWaiverClaimStore(db as never);
 
     await expect(
       store.submitClaim({
@@ -1132,8 +1095,7 @@ describe('PrismaWaiverClaimStore', () => {
   it('refuses a claim with no drop when the roster and bench are full', async () => {
     const db = createSubmitDbMock();
     db.leagueRosterPlayer.count.mockResolvedValue(3);
-    const { firestore } = createCompatibilityProjectionMock();
-    const store = new PrismaWaiverClaimStore(db as never, firestore as never);
+    const store = new PrismaWaiverClaimStore(db as never);
 
     await expect(
       store.submitClaim({ ...SUBMIT, bidAmount: 7, waiverSettings: FAAB_SETTINGS })
@@ -1148,8 +1110,7 @@ describe('PrismaWaiverClaimStore', () => {
   it('accepts a claim on a full roster and bench when it drops a rostered player', async () => {
     const db = createSubmitDbMock();
     db.leagueRosterPlayer.count.mockResolvedValue(3);
-    const { firestore } = createCompatibilityProjectionMock();
-    const store = new PrismaWaiverClaimStore(db as never, firestore as never);
+    const store = new PrismaWaiverClaimStore(db as never);
 
     await expect(
       store.submitClaim({
@@ -1164,8 +1125,7 @@ describe('PrismaWaiverClaimStore', () => {
   it('refuses a second pending claim for the same player by the same member this season', async () => {
     const db = createSubmitDbMock();
     db.teamAction.findFirst.mockResolvedValue({ id: 'earlier-claim' });
-    const { firestore } = createCompatibilityProjectionMock();
-    const store = new PrismaWaiverClaimStore(db as never, firestore as never);
+    const store = new PrismaWaiverClaimStore(db as never);
 
     await expect(
       store.submitClaim({ ...SUBMIT, waiverSettings: { system: 'PRIORITY' } })
@@ -1186,8 +1146,7 @@ describe('PrismaWaiverClaimStore', () => {
 
   it('checks for a duplicate only after locking the member priority row', async () => {
     const db = createSubmitDbMock();
-    const { firestore } = createCompatibilityProjectionMock();
-    const store = new PrismaWaiverClaimStore(db as never, firestore as never);
+    const store = new PrismaWaiverClaimStore(db as never);
 
     await store.submitClaim({ ...SUBMIT, waiverSettings: { system: 'PRIORITY' } });
 
@@ -1203,38 +1162,12 @@ describe('PrismaWaiverClaimStore', () => {
 
   it.each([7.5, -1, Number.NaN])('refuses a bid of %s', async (bidAmount) => {
     const db = createSubmitDbMock();
-    const { firestore } = createCompatibilityProjectionMock();
-    const store = new PrismaWaiverClaimStore(db as never, firestore as never);
+    const store = new PrismaWaiverClaimStore(db as never);
 
     await expect(
       store.submitClaim({ ...SUBMIT, bidAmount, waiverSettings: FAAB_SETTINGS })
     ).rejects.toMatchObject({ code: 'INVALID_BID' });
     expect(db.$transaction).not.toHaveBeenCalled();
-  });
-
-  it('keeps a submitted claim when the Firestore compatibility projection fails', async () => {
-    const db = createSubmitDbMock();
-    const { firestore, waiverDoc } = createCompatibilityProjectionMock();
-    waiverDoc.set.mockRejectedValue(new Error('firestore unavailable'));
-    const store = new PrismaWaiverClaimStore(db as never, firestore as never);
-
-    const result = await store.submitClaim({
-      leagueId: 'league-1',
-      userId: 'user-1',
-      teamId: 'member-1',
-      playerId: 'free-player',
-      priority: 2,
-      bidAmount: 7,
-      waiverSettings: { system: 'FAAB', faabBudget: 100 },
-    });
-
-    expect(result.id).toBe('action-1');
-    expect(db.waiverPriority.updateMany).toHaveBeenCalledWith({
-      where: { leagueId: 'league-1', ...ACTIVE_SEASON, memberId: 'member-1' },
-      data: { pendingBidTotal: { increment: 7 } },
-    });
-    // Only the pending-to-cancelled guard writes status; a kept claim is never cancelled.
-    expect(db.teamAction.update).not.toHaveBeenCalled();
   });
 
   it('seeds missing canonical waiver priorities from reverse final draft pick order', async () => {
@@ -1283,8 +1216,7 @@ describe('PrismaWaiverClaimStore', () => {
       },
       $transaction: vi.fn((work: (client: unknown) => Promise<unknown>) => work(db)),
     };
-    const { firestore, waiverDoc, activityDoc } = createCompatibilityProjectionMock();
-    const store = new PrismaWaiverClaimStore(db as never, firestore as never);
+    const store = new PrismaWaiverClaimStore(db as never);
 
     await store.submitClaim({
       leagueId: 'league-1',
@@ -1312,8 +1244,6 @@ describe('PrismaWaiverClaimStore', () => {
       ],
       skipDuplicates: true,
     });
-    expect(waiverDoc.set).toHaveBeenCalledWith(expect.objectContaining({ teamId: 'member-2' }));
-    expect(activityDoc.set).not.toHaveBeenCalled();
   });
 
   it('takes a pending claim only once and rejects it inside the settling transaction', async () => {
@@ -1326,8 +1256,7 @@ describe('PrismaWaiverClaimStore', () => {
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
     };
-    const { firestore } = createCompatibilityProjectionMock();
-    const store = new PrismaWaiverClaimStore({} as never, firestore as never);
+    const store = new PrismaWaiverClaimStore({} as never);
     const pending = claim({ id: 'action-1', bidAmount: 7 });
 
     expect(await store.claimPending(tx as never, pending)).toEqual(expect.any(Date));
@@ -1354,43 +1283,6 @@ describe('PrismaWaiverClaimStore', () => {
     });
   });
 
-  it('mirrors a settled outcome to Firestore after the commit', async () => {
-    const db = {
-      leagueMember: {
-        findFirst: vi.fn().mockResolvedValue({
-          id: 'member-1',
-          userId: 'user-1',
-          isActive: true,
-          status: 'ACTIVE',
-        }),
-      },
-      waiverPriority: {
-        findMany: vi
-          .fn()
-          .mockResolvedValue([
-            { memberId: 'member-1', priority: 1, remainingFAAB: 100, pendingBidTotal: 0 },
-          ]),
-      },
-    };
-    const { firestore, waiverDoc } = createCompatibilityProjectionMock();
-    const store = new PrismaWaiverClaimStore(db as never, firestore as never);
-    const processedAt = new Date('2026-06-24T10:00:00.000Z');
-
-    await store.publishSettlement({
-      leagueId: 'league-1',
-      claim: claim({ id: 'action-1' }),
-      status: 'FAILED',
-      processedAt,
-      reason: 'Insufficient FAAB',
-    });
-
-    expect(waiverDoc.update).toHaveBeenCalledWith({
-      status: 'FAILED',
-      processedAt,
-      reason: 'Insufficient FAAB',
-    });
-  });
-
   it('refuses to cancel a claim settled after the route read it, and releases no FAAB', async () => {
     const db = {
       teamAction: {
@@ -1401,8 +1293,7 @@ describe('PrismaWaiverClaimStore', () => {
       },
       $transaction: vi.fn((work: (client: unknown) => Promise<unknown>) => work(db)),
     };
-    const { firestore, waiverDoc } = createCompatibilityProjectionMock();
-    const store = new PrismaWaiverClaimStore(db as never, firestore as never);
+    const store = new PrismaWaiverClaimStore(db as never);
 
     await expect(
       store.cancelPendingClaim({
@@ -1414,34 +1305,19 @@ describe('PrismaWaiverClaimStore', () => {
     ).rejects.toMatchObject({ code: 'CLAIM_NOT_PENDING' });
 
     expect(db.waiverPriority.updateMany).not.toHaveBeenCalled();
-    expect(waiverDoc.update).not.toHaveBeenCalled();
   });
 
-  it('cancels canonical pending claims and releases reserved FAAB before mirroring cancellation', async () => {
+  it('cancels canonical pending claims and releases reserved FAAB in Prisma', async () => {
     const db = {
-      leagueMember: {
-        findFirst: vi.fn().mockResolvedValue({
-          id: 'member-1',
-          userId: 'user-1',
-          isActive: true,
-          status: 'ACTIVE',
-        }),
-      },
       teamAction: {
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       waiverPriority: {
-        findMany: vi
-          .fn()
-          .mockResolvedValue([
-            { memberId: 'member-1', priority: 1, remainingFAAB: 100, pendingBidTotal: 0 },
-          ]),
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       $transaction: vi.fn((work: (client: unknown) => Promise<unknown>) => work(db)),
     };
-    const { firestore, waiverDoc } = createCompatibilityProjectionMock();
-    const store = new PrismaWaiverClaimStore(db as never, firestore as never);
+    const store = new PrismaWaiverClaimStore(db as never);
 
     await store.cancelPendingClaim({
       leagueId: 'league-1',
@@ -1466,12 +1342,5 @@ describe('PrismaWaiverClaimStore', () => {
       },
       data: { pendingBidTotal: { decrement: 7 } },
     });
-    expect(waiverDoc.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        status: 'CANCELLED',
-        cancelledBy: 'user-1',
-        cancelledAt: expect.any(Date),
-      })
-    );
   });
 });
