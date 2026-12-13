@@ -95,6 +95,7 @@ describe('BiteCommissionerPanel', () => {
 
     fireEvent.change(reason(), { target: { value: '  Scored with the wrong stats.  ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel the bite' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm cancel' }));
 
     expect(await screen.findByRole('button', { name: 'Saving…' })).toBeDisabled();
     expect(screen.queryByText(/^Done\./)).not.toBeInTheDocument();
@@ -141,6 +142,7 @@ describe('BiteCommissionerPanel', () => {
       target: { value: 'b-2' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Redo the bite' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm redo' }));
 
     expect(await screen.findByText(/^Done\. The bite is redone/)).toBeInTheDocument();
     expect(posted()).toEqual({
@@ -166,6 +168,7 @@ describe('BiteCommissionerPanel', () => {
 
     fireEvent.change(reason(), { target: { value: 'A reason.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel the bite' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm cancel' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       `Not saved. ${heading} (${code}). ${error}`
@@ -180,10 +183,23 @@ describe('BiteCommissionerPanel', () => {
 
     fireEvent.change(reason(), { target: { value: 'A reason.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel the bite' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm cancel' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'The server could not be reached (NETWORK_ERROR). Refresh to see whether it saved.'
     );
+  });
+
+  it('does not submit when the confirmation dialog is dismissed', async () => {
+    render(<BiteCommissionerPanel leagueId="league-1" initial={review} />);
+
+    fireEvent.change(reason(), { target: { value: 'Second thoughts.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel the bite' }));
+    expect(await screen.findByText('Cancel this bite?')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByText('Cancel this bite?')).not.toBeInTheDocument());
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('offers only cancel on an open bite', () => {

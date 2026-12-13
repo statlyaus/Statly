@@ -4,6 +4,7 @@ import { useId, useRef, useState } from 'react';
 
 import Link from 'next/link';
 
+import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type { BiteCommissionerAction } from '@/server/leagues/biteCommissionerActions';
@@ -75,6 +76,7 @@ export function BiteCommissionerPanel({
   const [taken, setTaken] = useState('');
   const [returned, setReturned] = useState('');
   const [command, setCommand] = useState<Command>({ status: 'idle' });
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const reasonRef = useRef<HTMLTextAreaElement>(null);
   const takenRef = useRef<HTMLSelectElement>(null);
   const ids = useId();
@@ -99,6 +101,26 @@ export function BiteCommissionerPanel({
       takenRef.current?.focus();
       return;
     }
+    const takenName = review.victimPlayers.find((player) => player.id === taken)?.name;
+    const returnedName = review.returnPlayers.find((player) => player.id === returned)?.name;
+    const confirmed = await confirm(
+      chosen === 'cancel'
+        ? {
+            title: 'Cancel this bite?',
+            description: executed
+              ? `This reverses the round ${review.round} bite between ${review.bloodsucker.teamName} and ${review.victim.teamName} and posts your reason to league activity.`
+              : `This cancels the pending round ${review.round} bite on ${review.victim.teamName} and posts your reason to league activity.`,
+            confirmLabel: 'Confirm cancel',
+            tone: 'danger',
+          }
+        : {
+            title: 'Redo this bite?',
+            description: `This reverses the previous swap and executes a new swap (${takenName ?? 'selected player'} to ${review.bloodsucker.teamName}, ${returnedName ?? 'selected player'} to ${review.victim.teamName}) with your reason posted to league activity.`,
+            confirmLabel: 'Confirm redo',
+            tone: 'danger',
+          }
+    );
+    if (!confirmed) return;
     setCommand({ status: 'saving' });
     try {
       const response = await authenticatedFetch(
@@ -248,6 +270,7 @@ export function BiteCommissionerPanel({
       ) : null}
 
       <CommandOutcome command={command} />
+      {confirmDialog}
     </div>
   );
 }
