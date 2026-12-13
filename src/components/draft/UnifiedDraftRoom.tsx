@@ -409,10 +409,10 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                   </Link>
                   <Link
                     href={historyHref}
-                    className={`rounded-cut border border-brand-bar bg-brand-bar p-4 text-left text-brand-bar-foreground transition-opacity hover:opacity-90 ${focusOutline}`}
+                    className={`rounded-cut border border-brand-bar bg-brand-bar p-4 text-left text-brand-bar-foreground transition-colors hover:border-brand-bar-hover hover:bg-brand-bar-hover ${focusOutline}`}
                   >
                     <span className="block text-sm font-semibold">Review completed draft</span>
-                    <span className="mt-2 block text-xs leading-5 text-brand-bar-foreground/80">
+                    <span className="mt-2 block text-xs leading-5">
                       Open the final pick timeline, round tables, and every team result.
                     </span>
                   </Link>

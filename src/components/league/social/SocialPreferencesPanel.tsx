@@ -101,7 +101,8 @@ export default function SocialPreferencesPanel({
             <input
               id={`${fieldPrefix}-${preference.key}`}
               type="checkbox"
-              aria-label={preference.label}
+              aria-labelledby={`${fieldPrefix}-${preference.key}-label`}
+              aria-describedby={`${fieldPrefix}-${preference.key}-description`}
               checked={draft[preference.key]}
               onChange={(event) => {
                 setSaved(false);
@@ -112,8 +113,16 @@ export default function SocialPreferencesPanel({
               }}
               className="row-span-2 mt-1 size-4 border-border text-brand-bar focus:ring-ring"
             />
-            <span className="block text-sm font-semibold text-foreground">{preference.label}</span>
-            <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">
+            <span
+              id={`${fieldPrefix}-${preference.key}-label`}
+              className="block text-sm font-semibold text-foreground"
+            >
+              {preference.label}
+            </span>
+            <span
+              id={`${fieldPrefix}-${preference.key}-description`}
+              className="mt-0.5 block text-xs leading-5 text-muted-foreground"
+            >
               {preference.description}
             </span>
           </label>

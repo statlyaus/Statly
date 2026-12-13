@@ -1,5 +1,6 @@
 'use client';
 
+import { useId } from 'react';
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headlessui/react';
 import { DraftTeamLogo } from '@/components/draft/DraftHubState';
 import { draftHubSubtlePanelClass } from '@/components/draft/draftHubChrome';
@@ -34,6 +35,7 @@ export function DraftTradesExplorerFilters({ explorer }: { explorer: DraftTrades
     setClub,
     setType,
   } = explorer;
+  const yearSelectId = useId();
 
   return (
     <div className={`${draftHubSubtlePanelClass} mt-4 p-4`}>
@@ -55,8 +57,10 @@ export function DraftTradesExplorerFilters({ explorer }: { explorer: DraftTrades
 
       {/* Every control in this row is 44px tall (Apple, Lockups: same size in a row). */}
       <div className="grid gap-3 md:grid-cols-6 md:items-end">
-        <label className={fieldLabelStyles}>
-          <span className="text-sm font-medium">Year</span>
+        <div className={fieldLabelStyles}>
+          <label htmlFor={yearSelectId} className="text-sm font-medium">
+            Year
+          </label>
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -68,10 +72,10 @@ export function DraftTradesExplorerFilters({ explorer }: { explorer: DraftTrades
               ◀
             </button>
             <select
+              id={yearSelectId}
               className={cn(fieldStyles(), 'w-full')}
               value={String(year)}
               onChange={(event) => setYear(Number.parseInt(event.target.value, 10))}
-              aria-label="Select trade year"
             >
               {yearOptions.map((option) => (
                 <option key={option} value={option}>
@@ -89,7 +93,7 @@ export function DraftTradesExplorerFilters({ explorer }: { explorer: DraftTrades
               ▶
             </button>
           </div>
-        </label>
+        </div>
 
         <div className={fieldLabelStyles}>
           <span className="text-sm font-medium" id="draft-trades-club-filter-label">
@@ -193,7 +197,6 @@ export function DraftTradesExplorerFilters({ explorer }: { explorer: DraftTrades
             className={cn(fieldStyles(), 'w-full')}
             value={selectedType}
             onChange={(event) => setType(event.target.value)}
-            aria-label="Filter by trade type"
           >
             <option value="">All types</option>
             <option value="player">Players</option>
@@ -224,7 +227,7 @@ export function DraftTradesExplorerFilters({ explorer }: { explorer: DraftTrades
             className={cn(buttonStyles({ variant: 'outline' }), 'w-full shrink-0')}
             onClick={clearFilters}
             disabled={!hasClearableFilters}
-            aria-label="Clear club, type, search, and open trade; keep current season"
+            aria-label="Clear filters: club, type, search and open trade. The season stays."
           >
             Clear filters
           </button>

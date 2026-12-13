@@ -664,7 +664,7 @@ describe('UnifiedDraftRoom live shell composition', () => {
     );
     expect(screen.getByRole('region', { name: 'Draft board' })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Try starting again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start draft again' }));
     expect(startDraftSpy).toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss draft start message' }));
@@ -677,7 +677,7 @@ describe('UnifiedDraftRoom live shell composition', () => {
     render(<UnifiedDraftRoom draftId="draft-1" userId="statly-dev-tester" />);
 
     expect(screen.queryByRole('alert', { name: 'Draft start status' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Try starting again' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start draft again' })).not.toBeInTheDocument();
   });
 
   it("tells the pick header it is the manager's turn from the room's on-clock state", () => {

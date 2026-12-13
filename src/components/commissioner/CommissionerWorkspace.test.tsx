@@ -101,7 +101,7 @@ describe('CommissionerWorkspace', () => {
     render(<CommissionerWorkspace leagues={[league()]} selectedLeagueId="league-1" />);
 
     fireEvent.click(
-      within(memberRow('Alpha FC')).getByRole('button', { name: 'Make Alpha FC owner' })
+      within(memberRow('Alpha FC')).getByRole('button', { name: 'Make owner: Alpha FC' })
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Transfer ownership' }));
 

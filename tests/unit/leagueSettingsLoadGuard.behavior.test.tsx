@@ -103,7 +103,7 @@ describe('league settings save waits for a successful load', () => {
 
     expect(await screen.findByText('Settings could not load.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save league settings' })).toBeNull();
-    expect(screen.queryByLabelText('Draft Type')).toBeNull();
+    expect(screen.queryByLabelText('Draft type')).toBeNull();
 
     settingsLoadFails = false;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));

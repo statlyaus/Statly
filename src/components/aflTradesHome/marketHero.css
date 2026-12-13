@@ -382,7 +382,7 @@
   border-bottom: 2px dashed color-mix(in srgb, var(--foreground) 25%, transparent);
   font-size: 0.75rem;
   letter-spacing: 0.2em;
-  color: color-mix(in srgb, var(--foreground) 60%, transparent);
+  color: var(--sc-grey);
 }
 .mh-slip-no {
   font-size: 2.25rem;

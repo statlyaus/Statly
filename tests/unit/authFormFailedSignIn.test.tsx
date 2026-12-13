@@ -86,7 +86,7 @@ describe('AuthForm failed sign-in', () => {
     const user = userEvent.setup();
     await user.type(screen.getByLabelText('Email address'), 'new@example.com');
     await user.type(screen.getByLabelText('Password'), FAKE_PASSWORD);
-    await user.type(screen.getByLabelText('Confirm Password'), FAKE_PASSWORD);
+    await user.type(screen.getByLabelText('Confirm password'), FAKE_PASSWORD);
     await user.click(screen.getByRole('button', { name: 'Create Account' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message);

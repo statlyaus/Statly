@@ -31,7 +31,7 @@ function makePlayers(count: number): Player[] {
   return Array.from({ length: count }, (_, index) => makePlayer(index + 1));
 }
 
-const goalsHeader = () => screen.getByRole('button', { name: 'Goals' }).closest('th');
+const goalsHeader = () => screen.getByRole('button', { name: 'G, Goals' }).closest('th');
 
 const bodyRows = () => within(screen.getByRole('table')).getAllByRole('row').slice(1);
 
@@ -102,12 +102,12 @@ describe('PlayersPageClient', () => {
   it('sorts by a category from its column header, best first', () => {
     render(<PlayersPageClient players={makePlayers(3)} seasons={[2025]} season={2025} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Goals' }));
+    fireEvent.click(screen.getByRole('button', { name: 'G, Goals' }));
 
     expect(goalsHeader()).toHaveAttribute('aria-sort', 'descending');
     expect(bodyRows()[0]).toHaveTextContent('Player 03');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Goals' }));
+    fireEvent.click(screen.getByRole('button', { name: 'G, Goals' }));
 
     expect(goalsHeader()).toHaveAttribute('aria-sort', 'ascending');
     expect(bodyRows()[0]).toHaveTextContent('Player 01');

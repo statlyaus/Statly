@@ -139,7 +139,7 @@ function WatchlistRowActions({
         }
       >
         <Zap className="size-4" aria-hidden="true" />
-        {isArmed ? 'Confirm' : 'Draft'}
+        {isArmed ? 'Confirm pick' : 'Draft'}
       </button>
 
       {isArmed ? (
@@ -202,8 +202,7 @@ export function WatchlistPlayerRow({
     <li
       className={cn(
         ' border border-border bg-card px-3 py-2 text-card-foreground transition-colors',
-        canActOnPlayer && 'hover:bg-muted/60',
-        !canActOnPlayer && 'opacity-75'
+        canActOnPlayer && 'hover:bg-muted/60'
       )}
     >
       <div className="flex items-start gap-2">

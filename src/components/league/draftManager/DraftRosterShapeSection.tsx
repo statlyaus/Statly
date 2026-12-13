@@ -1,6 +1,7 @@
 'use client';
 
 import { useId } from 'react';
+import { POSITION_LIMIT_LABELS } from '@/components/league/settings/leagueSettingsNormalize';
 import { WholeNumberField } from '@/components/ui/WholeNumberField';
 import { maxPositionLimit, POSITION_LIMIT_KEYS } from '@/lib/draftSettings';
 import type { DraftManagerState } from './useDraftManager';
@@ -36,14 +37,14 @@ export function DraftRosterShapeSection({
           <WholeNumberField
             key={key}
             id={`position-${key}`}
-            label={key}
+            label={POSITION_LIMIT_LABELS[key]}
             min={0}
             max={maxPositionLimit(key)}
             value={draftSettings.positionLimits[key]}
             onValueChange={(value) => updatePositionLimit(key, value)}
             onErrorChange={onFieldError}
             className="flex flex-col"
-            labelClassName="block text-xs font-semibold uppercase text-muted-foreground"
+            labelClassName="block text-xs font-semibold text-muted-foreground"
             inputClassName="mt-1 w-full rounded-cut border border-input bg-background px-3 py-2 text-sm text-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring"
           />
         ))}

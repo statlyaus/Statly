@@ -1,13 +1,27 @@
+import { useState } from 'react';
+
 import { buttonStyles } from '@/components/ui/controlStyles';
 import type { LeagueTradeDto, TradeActionName } from '@/server/leagues/trades/tradeContracts';
 
-const ACTION_LABELS: Record<Exclude<TradeActionName, 'counter'>, string> = {
+type OfferAction = Exclude<TradeActionName, 'counter'>;
+
+const ACTION_LABELS: Record<OfferAction, string> = {
   accept: 'Accept',
   decline: 'Decline',
   withdraw: 'Withdraw',
   approve: 'Approve',
   reject: 'Reject',
   veto: 'Veto',
+};
+
+/** Shown only on the button that was pressed, while its command runs. */
+const PENDING_LABELS: Record<OfferAction, string> = {
+  accept: 'Accepting trade…',
+  decline: 'Declining trade…',
+  withdraw: 'Withdrawing trade…',
+  approve: 'Approving trade…',
+  reject: 'Rejecting trade…',
+  veto: 'Vetoing trade…',
 };
 
 /** The decisions a manager can make on an offer, shown in the offer's header. */
@@ -21,9 +35,17 @@ export function TradeOfferActions({
   trade: LeagueTradeDto;
   title: string;
   isPending: boolean;
-  onAction: (trade: LeagueTradeDto, action: Exclude<TradeActionName, 'counter'>) => void;
+  onAction: (trade: LeagueTradeDto, action: OfferAction) => void;
   onCounter: (trade: LeagueTradeDto) => void;
 }): React.JSX.Element | null {
+  // The pressed action, so only its button says what is happening. Cleared when pending ends.
+  const [pressed, setPressed] = useState<OfferAction | null>(null);
+  const [wasPending, setWasPending] = useState(isPending);
+  if (wasPending !== isPending) {
+    setWasPending(isPending);
+    if (!isPending) setPressed(null);
+  }
+
   if (trade.allowedActions.length === 0) return null;
   return (
     <div role="group" aria-label={`Actions for ${title}`} className="flex flex-wrap gap-2">
@@ -43,12 +65,15 @@ export function TradeOfferActions({
             key={action}
             type="button"
             disabled={isPending}
-            onClick={() => onAction(trade, action)}
+            onClick={() => {
+              setPressed(action);
+              onAction(trade, action);
+            }}
             className={buttonStyles({
               variant: action === 'accept' || action === 'approve' ? 'primary' : 'outline',
             })}
           >
-            {isPending ? 'Working…' : ACTION_LABELS[action]}
+            {isPending && pressed === action ? PENDING_LABELS[action] : ACTION_LABELS[action]}
           </button>
         )
       )}

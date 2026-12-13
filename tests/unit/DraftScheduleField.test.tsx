@@ -59,16 +59,12 @@ describe('DraftScheduleField', () => {
     const { container } = render(<ScheduleHarness />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Add draft schedule' }));
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Schedule the draft for tomorrow at 7:00 pm' })
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Tomorrow, 7:00 pm: schedule the draft' }));
 
     expect(screen.getByLabelText('Start time')).toHaveValue('19:00');
     const summary = screen.getByText('Thursday 30 July 2026 at 7:00 pm AEST');
     expect(summary).toBeInTheDocument();
-    expect(summary.closest('[aria-live="polite"]')).toHaveClass(
-      'bg-success-soft'
-    );
+    expect(summary.closest('[aria-live="polite"]')).toHaveClass('bg-success-soft');
 
     const selectedDate = container.querySelector('[data-day="2026-07-30"]');
     expect(selectedDate).toHaveAttribute('aria-selected', 'true');
@@ -118,7 +114,7 @@ describe('DraftScheduleField', () => {
       'Mars/Olympus_Mons'
     );
     expect(
-      screen.queryByRole('button', { name: 'Schedule the draft for tomorrow at 7:00 pm' })
+      screen.queryByRole('button', { name: 'Tomorrow, 7:00 pm: schedule the draft' })
     ).not.toBeInTheDocument();
   });
 });

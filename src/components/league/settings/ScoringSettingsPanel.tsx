@@ -69,6 +69,8 @@ export function ScoringSettingsPanel({
   onFormatChange,
 }: ScoringSettingsPanelProps) {
   const titleId = useId();
+  const bloodsuckerId = useId();
+  const bloodsuckerHintId = `${bloodsuckerId}-hint`;
   const isLocked = Boolean(lockReason ?? value.scoringSettingsLockedAt);
   // No Losers changes scoring, so publication also locks moving into or out of it.
   const isFormatLocked =
@@ -151,9 +153,11 @@ export function ScoringSettingsPanel({
           </p>
         )}
         {format.leagueFormat === 'BLOODSUCKER' && (
-          <label className="flex flex-col gap-2 text-sm font-medium text-foreground sm:col-span-2">
-            Bloodsucker
+          <div className="flex flex-col gap-2 text-sm font-medium text-foreground sm:col-span-2">
+            <label htmlFor={bloodsuckerId}>Bloodsucker</label>
             <select
+              id={bloodsuckerId}
+              aria-describedby={bloodsuckerHintId}
               value={format.bloodsuckerMemberId ?? ''}
               disabled={disabled || isFormatLocked}
               onChange={(event) =>
@@ -168,7 +172,7 @@ export function ScoringSettingsPanel({
                 </option>
               ))}
             </select>
-            <span className="text-xs font-normal text-muted-foreground">
+            <span id={bloodsuckerHintId} className="text-xs font-normal text-muted-foreground">
               {formatLockReason ?? (
                 <>
                   Skips the draft and takes a player from each team it beats. Needs at least 8 teams
@@ -180,28 +184,31 @@ export function ScoringSettingsPanel({
                 </>
               )}
             </span>
-          </label>
+          </div>
         )}
       </div>
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        {(Object.keys(SLOT_LABELS) as Array<keyof LeagueLineupSlotSettings>).map((slot) => (
-          <WholeNumberField
-            key={slot}
-            id={`lineup-slot-${slot}`}
-            label={SLOT_LABELS[slot]}
-            min={1}
-            max={MAX_LINEUP_SLOTS}
-            disabled={disabled || isLocked}
-            value={value.lineupSlots[slot]}
-            onValueChange={(count) =>
-              onChange({ ...value, lineupSlots: { ...value.lineupSlots, [slot]: count } })
-            }
-            onErrorChange={onFieldError}
-            inputClassName="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
-          />
-        ))}
-      </div>
+      <fieldset className="mt-5">
+        <legend className="text-sm font-semibold text-foreground">Lineup slots</legend>
+        <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {(Object.keys(SLOT_LABELS) as Array<keyof LeagueLineupSlotSettings>).map((slot) => (
+            <WholeNumberField
+              key={slot}
+              id={`lineup-slot-${slot}`}
+              label={SLOT_LABELS[slot]}
+              min={1}
+              max={MAX_LINEUP_SLOTS}
+              disabled={disabled || isLocked}
+              value={value.lineupSlots[slot]}
+              onValueChange={(count) =>
+                onChange({ ...value, lineupSlots: { ...value.lineupSlots, [slot]: count } })
+              }
+              onErrorChange={onFieldError}
+              inputClassName="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+            />
+          ))}
+        </div>
+      </fieldset>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {value.categories.map((category) => (

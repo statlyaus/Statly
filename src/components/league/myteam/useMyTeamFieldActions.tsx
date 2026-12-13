@@ -31,7 +31,7 @@ export function useMyTeamFieldActions(lineup: MyTeamLineupState) {
     update,
   } = lineup;
 
-  /** The action cell for a lineup spot, following the ESPN/Yahoo Move → Here/Swap pattern. */
+  /** The action cell for a lineup spot, following the ESPN/Yahoo Move → Move here/Swap pattern. */
   function spotAction(spot: LineupFieldSpot, occupant: SquadPlayer | undefined, locked: boolean) {
     if (!editable) return null;
     if (locked) {
@@ -73,11 +73,11 @@ export function useMyTeamFieldActions(lineup: MyTeamLineupState) {
     return (
       <ActionButton
         tone="target"
-        label={occupant ? 'Swap' : 'Here'}
+        label={occupant ? 'Swap' : 'Move here'}
         ariaLabel={
           occupant
             ? `Swap ${selectionName ?? 'player'} with ${occupant.name}`
-            : `Move ${selectionName ?? 'player'} to ${spot.label}`
+            : `Move here: ${selectionName ?? 'player'} to ${spot.label}`
         }
         onClick={() => update(placePlayer(assignments, movingPlayerId, spot))}
       />
@@ -107,11 +107,11 @@ export function useMyTeamFieldActions(lineup: MyTeamLineupState) {
     return (
       <ActionButton
         tone="target"
-        label={selection.playerId ? 'Swap' : 'Here'}
+        label={selection.playerId ? 'Swap' : 'Add'}
         ariaLabel={
           selection.playerId
             ? `Swap ${selectionName ?? 'player'} with ${player.name}`
-            : `Put ${player.name} in ${selection.spot.label}`
+            : `Add ${player.name} to ${selection.spot.label}`
         }
         onClick={() => update(placePlayer(assignments, player.playerId, selection.spot))}
       />
@@ -129,7 +129,7 @@ export function useMyTeamFieldActions(lineup: MyTeamLineupState) {
     });
   }
 
-  // Field view: the same moves as the list's Move → Here/Swap buttons, driven by taps.
+  // Field view: the same moves as the list's Move → Move here/Swap buttons, driven by taps.
   const movingPlayerId =
     selection?.kind === 'bench' ? selection.playerId : (selection?.playerId ?? null);
 

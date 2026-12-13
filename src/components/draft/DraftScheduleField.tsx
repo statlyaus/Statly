@@ -53,12 +53,12 @@ function buildSchedulePresets(now: Date, timeZone: string): SchedulePreset[] {
   return [
     {
       label: 'Tomorrow · 7:00 pm',
-      ariaLabel: 'Schedule the draft for tomorrow at 7:00 pm',
+      ariaLabel: 'Tomorrow, 7:00 pm: schedule the draft',
       value: { date: offsetDatePart(current.date, 1), time: '19:00', timeZone },
     },
     {
       label: 'Next Saturday · 2:00 pm',
-      ariaLabel: 'Schedule the draft for next Saturday at 2:00 pm',
+      ariaLabel: 'Next Saturday, 2:00 pm: schedule the draft',
       value: { date: getNextSaturdayDatePart(current.date), time: '14:00', timeZone },
     },
   ];

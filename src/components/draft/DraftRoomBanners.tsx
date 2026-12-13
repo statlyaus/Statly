@@ -50,10 +50,10 @@ export function DraftRoomErrorScreen({
           onClick={onRetry}
           className={buttonStyles({ variant: 'primary', className: 'mr-2' })}
         >
-          Retry
+          Reload draft
         </button>
         <button type="button" onClick={onReload} className={buttonStyles()}>
-          Refresh Page
+          Reload page
         </button>
       </div>
     </div>
@@ -98,10 +98,9 @@ export function DraftStartFeedbackBanner({
           type="button"
           onClick={onRetry}
           disabled={isSaving}
-          aria-label="Try starting again"
           className={buttonStyles({ className: 'shrink-0' })}
         >
-          Try again
+          Start draft again
         </button>
         <button
           type="button"
