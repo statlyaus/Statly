@@ -1,12 +1,13 @@
 'use client';
 
-import { MessageCircle, Minus, WifiOff } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { MessageCircle, Minus, WifiOff, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname, useSearchParams } from 'next/navigation';
 
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { useSocket } from '@/contexts/SocketContext';
+import { useVisualViewport } from '@/hooks/useVisualViewport';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { cn } from '@/lib/utils';
 import type { LeagueSocialSummary, SocialMessage, SocialRealtimeEnvelope } from '@/types/social';
@@ -107,6 +108,7 @@ export default function LeagueSocialWidget({
   const totalUnread = unread.chat;
   const displayLeagueName = leagueName ?? resolvedLeagueName;
   const isOpen = mode === 'open';
+  const visualViewport = useVisualViewport(isOpen);
   const searchParams = useSearchParams();
   const socialPageView = searchParams?.get('view');
   // The full chat page replaces the pop-up; the Posts and Activity pages keep it.
@@ -357,7 +359,15 @@ export default function LeagueSocialWidget({
           aria-label="League chat panel"
           aria-hidden={!isOpen}
           inert={!isOpen}
-          className={`fixed inset-0 z-[60] flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden border-0 bg-muted text-foreground sm:shadow-hard transition-[translate,scale,opacity] duration-200 motion-reduce:transition-none sm:inset-auto sm:bottom-6 sm:right-6 sm:origin-bottom-right sm:h-[clamp(36.25rem,76dvh,45rem)] sm:max-h-[calc(100dvh-3rem)] sm:w-[clamp(26.25rem,32vw,30rem)] sm:max-w-[calc(100vw-3rem)] sm:rounded-cut-float sm:border-[2.5px] sm:border-foreground ${
+          style={
+            visualViewport.height !== null
+              ? ({
+                  '--vv-height': `${visualViewport.height}px`,
+                  '--vv-top': `${visualViewport.offsetTop}px`,
+                } as CSSProperties)
+              : undefined
+          }
+          className={`fixed inset-0 max-sm:top-[var(--vv-top,0px)] max-sm:h-[var(--vv-height,100dvh)] z-[60] flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden border-0 bg-muted text-foreground sm:shadow-hard transition-[translate,scale,opacity] duration-200 motion-reduce:transition-none sm:inset-auto sm:bottom-6 sm:right-6 sm:origin-bottom-right sm:h-[clamp(36.25rem,76dvh,45rem)] sm:max-h-[calc(100dvh-3rem)] sm:w-[clamp(26.25rem,32vw,30rem)] sm:max-w-[calc(100vw-3rem)] sm:rounded-cut-float sm:border-[2.5px] sm:border-foreground ${
             isOpen
               ? 'translate-y-0 opacity-100 sm:scale-100'
               : 'pointer-events-none translate-y-full opacity-0 sm:translate-y-4 sm:scale-95'
@@ -393,11 +403,17 @@ export default function LeagueSocialWidget({
                 ref={minimizeButtonRef}
                 type="button"
                 onClick={handleMinimize}
-                className="inline-flex size-10 items-center justify-center rounded-cut text-muted-foreground transition-colors hover:bg-card hover:text-foreground active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                aria-label="Minimise league chat"
-                title="Minimise"
+                className={buttonStyles({
+                  variant: 'ghost',
+                  size: 'md',
+                  className:
+                    'size-11 px-0 text-muted-foreground no-underline hover:bg-card hover:text-foreground',
+                })}
+                aria-label="Close league chat"
+                title="Close"
               >
-                <Minus className="size-5" aria-hidden="true" />
+                <X className="size-5 sm:hidden" aria-hidden="true" />
+                <Minus className="hidden size-5 sm:block" aria-hidden="true" />
               </button>
             </div>
           </div>

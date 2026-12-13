@@ -120,7 +120,7 @@ export default function LeaguePageClient({
               type="button"
               onClick={() => void retryFetch()}
               disabled={loading}
-              className={buttonStyles({ variant: 'primary', size: 'sm', className: 'mt-2' })}
+              className={buttonStyles({ variant: 'primary', className: 'mt-2' })}
             >
               {loading ? 'Retrying…' : 'Retry'}
             </button>
@@ -143,7 +143,7 @@ export default function LeaguePageClient({
               type="button"
               onClick={() => void retryFetch()}
               disabled={loading}
-              className={buttonStyles({ variant: 'primary', size: 'sm', className: 'mt-2' })}
+              className={buttonStyles({ variant: 'primary', className: 'mt-2' })}
             >
               {loading ? 'Retrying…' : 'Retry'}
             </button>

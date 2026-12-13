@@ -40,7 +40,7 @@ export function GeneralManagersPage({ ladder }: { ladder: GeneralManagerLadder }
             How the numbers work
           </Link>
         </p>
-        <ShareButton size="sm" />
+        <ShareButton />
       </header>
 
       <GeneralManagersTable rows={rows} />

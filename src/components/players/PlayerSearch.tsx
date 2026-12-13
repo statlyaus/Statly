@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { Search } from 'lucide-react';
 
 import { floatingStyles, menuItemStyles } from '@/components/ui/controlStyles';
+import { SearchClearButton } from '@/components/ui/SearchClearButton';
 import { useDebounce } from '@/hooks/useDebounce';
 import { fetchApi } from '@/lib/api';
 import { ClubSquare } from '@/components/ui/ClubSquare';
@@ -237,7 +238,8 @@ export default function PlayerSearch({
     <div ref={rootRef} className={`relative ${className}`}>
       <div className="relative">
         <Search
-          className={`absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-field-placeholder`}
+          aria-hidden="true"
+          className={`pointer-events-none absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-field-placeholder`}
         />
         <input
           ref={inputRef}
@@ -255,11 +257,20 @@ export default function PlayerSearch({
           aria-activedescendant={activeOptionId}
           aria-label={ariaLabel}
           className={`
-            w-full pl-10 pr-4 border rounded-cut focus:ring-2 focus:ring-ring focus:border-transparent
-            border-border bg-field text-field-foreground placeholder-field-placeholder
+            w-full pl-10 ${query ? 'pr-11' : 'pr-4'} border rounded-cut focus:ring-2 focus:ring-ring focus:border-transparent
+            border-border bg-field text-field-foreground placeholder-field-placeholder [&::-webkit-search-cancel-button]:appearance-none
             ${sizeClasses[size]} ${inputClassName}
           `}
         />
+        {query ? (
+          <SearchClearButton
+            onClear={() => {
+              setQuery('');
+              setSelectedIndex(-1);
+              inputRef.current?.focus();
+            }}
+          />
+        ) : null}
       </div>
 
       {isOpen && (trimmedQuery.length >= MIN_QUERY_LENGTH || players.length > 0 || isLoading) && (

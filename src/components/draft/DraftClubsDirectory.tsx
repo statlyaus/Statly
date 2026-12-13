@@ -11,7 +11,7 @@ import {
   draftHubSlatePillSmClass,
 } from '@/components/draft/draftHubChrome';
 import type { DraftClubListItem } from '@/lib/draftTrades/contracts';
-import { buttonStyles, tableStyles, textLinkStyles } from '@/components/ui/controlStyles';
+import { chipStyles, tableStyles, textLinkStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 type ViewMode = 'cards' | 'table';
@@ -111,30 +111,28 @@ export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
             <p className="mt-2 text-xs text-muted-foreground">{sortSummaryLine(tableSort)}</p>
           </div>
           <div
-            className="flex shrink-0 flex-wrap gap-2 sm:justify-end"
+            className="grid shrink-0 grid-cols-2 gap-2"
             role="group"
             aria-label="Choose directory layout"
           >
             <button
               type="button"
-              className={buttonStyles({
-                variant: view === 'cards' ? 'primary' : 'outline',
-                size: 'sm',
+              className={chipStyles({
+                picked: view === 'cards',
+                className: 'justify-center',
               })}
               aria-pressed={view === 'cards'}
-              aria-controls={cardsPanelId}
               onClick={() => setView('cards')}
             >
               Cards
             </button>
             <button
               type="button"
-              className={buttonStyles({
-                variant: view === 'table' ? 'primary' : 'outline',
-                size: 'sm',
+              className={chipStyles({
+                picked: view === 'table',
+                className: 'justify-center',
               })}
               aria-pressed={view === 'table'}
-              aria-controls={tablePanelId}
               onClick={() => setView('table')}
             >
               Table

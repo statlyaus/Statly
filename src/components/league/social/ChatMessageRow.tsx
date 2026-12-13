@@ -3,6 +3,7 @@
 import { AtSign, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
 
+import { buttonStyles } from '@/components/ui/controlStyles';
 import type { SocialMessage, SocialReportReason } from '@/types/social';
 
 import DiscussionContextCard from './DiscussionContextCard';
@@ -14,7 +15,7 @@ import SocialRemoveButton from './SocialRemoveButton';
 import SocialReportButton from './SocialReportButton';
 
 const quietButton =
-  'inline-flex min-h-8 items-center gap-1 rounded-cut px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+  'inline-flex min-h-8 max-sm:min-h-11 items-center gap-1 rounded-cut px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 export function containsSocialMention(value: string): boolean {
   return /(^|\s)@[a-z0-9][a-z0-9._-]*/i.test(value);
@@ -177,9 +178,13 @@ export default function ChatMessageRow({
             aria-expanded={optionsOpen}
             aria-controls={optionsId}
             onClick={() => (optionsOpen ? closeOptions() : setOptionsOpen(true))}
-            className={`inline-flex size-9 shrink-0 items-center justify-center rounded-cut text-muted-foreground transition-[opacity,background-color,color] hover:bg-secondary hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100 [@media(hover:none)]:opacity-100 ${
-              optionsOpen ? 'opacity-100' : 'opacity-0'
-            }`}
+            className={buttonStyles({
+              variant: 'ghost',
+              size: 'md',
+              className: `size-11 shrink-0 px-0 text-muted-foreground no-underline hover:bg-secondary hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100 ${
+                optionsOpen ? 'opacity-100' : 'opacity-0'
+              }`,
+            })}
           >
             <MoreHorizontal className="size-4" aria-hidden="true" />
           </button>

@@ -6,6 +6,7 @@ import type React from 'react';
 
 import { TeamMark } from '@/components/scores/MatchupScore';
 import { buttonStyles } from '@/components/ui/controlStyles';
+import { useVisualViewport } from '@/hooks/useVisualViewport';
 import type { TradeRulesDto, TradeTeamDto } from '@/server/leagues/trades/tradeContracts';
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
 
@@ -97,6 +98,7 @@ export function TradeComposer({
   );
   const [validationError, setValidationError] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const visualViewport = useVisualViewport(sheetOpen || state.step === 'review');
   const reviewHeadingRef = useRef<HTMLHeadingElement>(null);
   const reviewButtonRef = useRef<HTMLButtonElement>(null);
   const pendingFocusRef = useRef<'review-heading' | 'review-button' | null>(null);
@@ -376,8 +378,18 @@ export function TradeComposer({
         {/* The trade panel: a sticky side column on wide screens, a bottom sheet on phones. */}
         <aside
           aria-label={reviewing ? 'Confirm trade' : 'Your trade'}
-          className={`fixed inset-x-0 bottom-0 z-30 flex flex-col overflow-hidden border-t-[2.5px] border-foreground bg-card lg:sticky lg:top-20 lg:z-auto lg:max-h-[calc(100dvh-11rem)] lg:border lg:border-border ${
-            reviewing ? 'max-h-[85dvh] overflow-y-auto' : 'max-h-[75dvh]'
+          style={
+            visualViewport.height !== null
+              ? ({
+                  '--vv-bottom': `${visualViewport.bottomInset}px`,
+                  '--vv-max-h': `${Math.round(visualViewport.height * (reviewing ? 0.85 : 0.75))}px`,
+                } as React.CSSProperties)
+              : undefined
+          }
+          className={`fixed inset-x-0 bottom-0 max-lg:bottom-[var(--vv-bottom,0px)] z-30 flex flex-col overflow-hidden border-t-[2.5px] border-foreground bg-card lg:sticky lg:top-20 lg:z-auto lg:max-h-[calc(100dvh-11rem)] lg:border lg:border-border ${
+            reviewing
+              ? 'max-h-[var(--vv-max-h,85dvh)] overflow-y-auto'
+              : 'max-h-[var(--vv-max-h,75dvh)]'
           }`}
         >
           {reviewing && partner ? (

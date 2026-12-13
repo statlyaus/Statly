@@ -5,6 +5,7 @@ import { Bell } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
 import Button from '@/components/ui/Button';
+import { buttonStyles } from '@/components/ui/controlStyles';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type { LeagueNotificationKind, LeagueNotificationList } from '@/types/social';
@@ -105,7 +106,12 @@ export function LeagueNotificationBell({
       <Popover open={open} onOpenChange={handleOpenChange}>
         <PopoverTrigger
           aria-label={label}
-          className="relative inline-flex size-11 items-center justify-center rounded-cut text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={buttonStyles({
+            variant: 'ghost',
+            size: 'md',
+            className:
+              'relative size-11 px-0 text-muted-foreground no-underline hover:bg-secondary hover:text-foreground',
+          })}
         >
           <Bell className="size-5" aria-hidden="true" />
           {unread > 0 ? (

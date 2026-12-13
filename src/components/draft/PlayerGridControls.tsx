@@ -3,6 +3,7 @@
 import React from 'react';
 
 import { buttonStyles } from '@/components/ui/controlStyles';
+import { SearchClearButton } from '@/components/ui/SearchClearButton';
 import { cn } from '@/lib/utils';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 
@@ -81,8 +82,16 @@ export function PlayerGridControls({
               value={searchQuery}
               onChange={(event) => onSearchChange(event.target.value)}
               placeholder="Search players by name, position, or club..."
-              className="block h-12 w-full rounded-cut border border-input bg-field py-2.5 pl-10 pr-3 text-sm leading-5 text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+              className={`block h-12 w-full rounded-cut border border-input bg-field py-2.5 pl-10 ${searchQuery ? 'pr-11' : 'pr-3'} text-sm leading-5 text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring [&::-webkit-search-cancel-button]:appearance-none`}
             />
+            {searchQuery ? (
+              <SearchClearButton
+                onClear={() => {
+                  onSearchChange('');
+                  searchInputRef.current?.focus();
+                }}
+              />
+            ) : null}
           </div>
         </div>
 

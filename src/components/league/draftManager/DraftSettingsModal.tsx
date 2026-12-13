@@ -1,9 +1,11 @@
 'use client';
 
+import type { CSSProperties } from 'react';
 import { motion } from 'framer-motion';
 import { Play } from 'lucide-react';
 import { DraftScheduleField } from '@/components/draft/DraftScheduleField';
 import { buttonStyles, floatingStyles } from '@/components/ui/controlStyles';
+import { useVisualViewport } from '@/hooks/useVisualViewport';
 import { cn } from '@/lib/utils';
 import { Spinner } from '@/components/ui/Spinner';
 import { useFieldErrors } from '@/components/ui/WholeNumberField';
@@ -28,6 +30,7 @@ export function DraftSettingsModal({ manager }: { manager: DraftManagerState }) 
   } = manager;
   // Position limit boxes showing an error; Create Draft waits until they are fixed.
   const { hasFieldErrors, reportFieldError } = useFieldErrors();
+  const visualViewport = useVisualViewport(true);
 
   return (
     <motion.div
@@ -38,9 +41,16 @@ export function DraftSettingsModal({ manager }: { manager: DraftManagerState }) 
       <motion.div
         initial={{ scale: 0.95, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
+        style={
+          visualViewport.height !== null
+            ? ({
+                '--vv-modal-max-h': `${Math.round(visualViewport.height * 0.92)}px`,
+              } as CSSProperties)
+            : undefined
+        }
         className={cn(
           floatingStyles(),
-          'flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden'
+          'flex max-h-[var(--vv-modal-max-h,92dvh)] w-full max-w-5xl flex-col overflow-hidden'
         )}
       >
         <div className="border-b border-border p-6">

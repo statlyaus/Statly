@@ -1,11 +1,12 @@
 'use client';
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Search } from 'lucide-react';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
+import { SearchClearButton } from '@/components/ui/SearchClearButton';
 import { cn } from '@/lib/utils';
 
 import {
@@ -72,6 +73,7 @@ function formatAverage(value: number | null): string {
 
 export default function PlayersPageClient({ players, seasons, season }: PlayersPageClientProps) {
   const router = useRouter();
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [teamFilter, setTeamFilter] = useState('ALL');
   const [sortKey, setSortKey] = useState<SortKey>('name');
@@ -161,6 +163,7 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
           />
           <input
+            ref={searchInputRef}
             type="search"
             enterKeyHint="search"
             value={query}
@@ -169,8 +172,17 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
               setVisibleCount(PAGE_SIZE);
             }}
             placeholder="Search player or club"
-            className="h-11 w-full rounded-md border border-input bg-background pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={`h-11 w-full rounded-md border border-input bg-background pl-10 ${query ? 'pr-11' : 'pr-3'} text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:appearance-none`}
           />
+          {query ? (
+            <SearchClearButton
+              onClear={() => {
+                setQuery('');
+                setVisibleCount(PAGE_SIZE);
+                searchInputRef.current?.focus();
+              }}
+            />
+          ) : null}
         </label>
         <label className="block">
           <span className="sr-only">Filter by club</span>

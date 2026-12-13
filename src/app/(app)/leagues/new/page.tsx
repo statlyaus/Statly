@@ -63,7 +63,7 @@ function getCreateLeagueErrorMessage(err: unknown): string {
 export default function NewLeaguePage() {
   const [leagueName, setLeagueName] = useState('');
   const [teamCount, setTeamCount] = useState(12);
-  const [scoringFormat, setScoringFormat] = useState('nine-category');
+  const scoringFormat = 'nine-category';
   const [draftSchedule, setDraftSchedule] = useState<DraftScheduleValue>({
     date: '',
     time: '',
@@ -250,17 +250,15 @@ export default function NewLeaguePage() {
               </div>
 
               <div>
-                <label htmlFor="scoringFormat" className="text-sm font-semibold text-foreground">
+                <p id="scoringFormat-label" className="text-sm font-semibold text-foreground">
                   Scoring format
-                </label>
-                <select
-                  id="scoringFormat"
-                  value={scoringFormat}
-                  onChange={(e) => setScoringFormat(e.target.value)}
-                  className="mt-2 h-11 w-full rounded-2xl border border-border bg-field px-3 text-sm font-semibold text-foreground outline-none transition focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20"
+                </p>
+                <p
+                  aria-labelledby="scoringFormat-label"
+                  className="mt-2 flex min-h-11 items-center border border-border bg-muted/50 px-3 text-sm font-semibold text-foreground"
                 >
-                  <option value="nine-category">9-category head-to-head</option>
-                </select>
+                  9-category head-to-head
+                </p>
               </div>
             </div>
 

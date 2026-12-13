@@ -5,6 +5,7 @@ import { CheckCircle2, Clock, AlertTriangle, XCircle } from 'lucide-react';
 
 import { clubRecordSrText, formatClubRecord } from '@/components/league/noLosers/noLosersDisplay';
 import { buttonStyles } from '@/components/ui/controlStyles';
+import { SearchClearButton } from '@/components/ui/SearchClearButton';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
 import {
@@ -127,6 +128,7 @@ export function WaiverToolbar({
   onPositionFilterChange: (value: string) => void;
   onSortChange: (value: WaiverSortKey) => void;
 }): React.JSX.Element {
+  const searchInputRef = React.useRef<HTMLInputElement>(null);
   return (
     <div className="border-b border-border bg-muted/50 px-4 py-4 sm:px-5">
       <div className="flex flex-col gap-4 xl:flex-row">
@@ -134,15 +136,26 @@ export function WaiverToolbar({
           <label htmlFor="waiver-player-search" className="sr-only">
             Search waiver players
           </label>
-          <input
-            id="waiver-player-search"
-            type="search"
-            enterKeyHint="search"
-            value={searchTerm}
-            onChange={(event) => onSearchChange(event.target.value)}
-            placeholder="Search players by name, position, or club..."
-            className="block w-full rounded-md border border-input bg-background px-3 py-2.5 text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
-          />
+          <div className="relative">
+            <input
+              ref={searchInputRef}
+              id="waiver-player-search"
+              type="search"
+              enterKeyHint="search"
+              value={searchTerm}
+              onChange={(event) => onSearchChange(event.target.value)}
+              placeholder="Search players by name, position, or club..."
+              className={`block w-full rounded-md border border-input bg-background py-2.5 pl-3 ${searchTerm ? 'pr-11' : 'pr-3'} text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring [&::-webkit-search-cancel-button]:appearance-none`}
+            />
+            {searchTerm ? (
+              <SearchClearButton
+                onClear={() => {
+                  onSearchChange('');
+                  searchInputRef.current?.focus();
+                }}
+              />
+            ) : null}
+          </div>
         </div>
 
         <div className="xl:w-48">
@@ -262,7 +275,7 @@ export function MyClaimsPanel({
                     <button
                       type="button"
                       onClick={() => onCancelClaim(claim.id)}
-                      className={buttonStyles({ size: 'xs' })}
+                      className={buttonStyles({ size: 'xs', className: 'max-sm:min-h-11' })}
                     >
                       Cancel
                     </button>

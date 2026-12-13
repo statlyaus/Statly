@@ -45,14 +45,17 @@ describe('MainNavigation accessibility', () => {
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
   });
 
-  // Player search and the league switcher only sit in the bar from 2xl (1536px); below that the
-  // menu toggle must stay available so laptop widths can still reach them.
-  it('keeps the menu toggle for signed-in managers until the bar shows search and leagues', () => {
+  // Player search and the league switcher only sit in the bar from 2xl (1536px); between lg and
+  // 2xl, signed-in managers get a clearly labelled quick actions trigger instead of a hamburger.
+  it('shows a quick actions trigger for signed-in managers between lg and 2xl', () => {
     render(<MainNavigation />);
 
-    const toggle = screen.getByRole('button', { name: 'Open navigation' });
-    expect(toggle.className).toContain('2xl:hidden');
-    expect(toggle.className).not.toContain('lg:hidden');
+    const quickActions = screen.getByRole('button', { name: 'Open quick actions' });
+    expect(quickActions.className).toContain('lg:inline-flex');
+    expect(quickActions.className).toContain('2xl:hidden');
+    expect(screen.getByRole('button', { name: 'Open navigation' }).className).toContain(
+      'lg:hidden'
+    );
   });
 
   it('hides the menu toggle from lg for visitors, whose bar already has every link', () => {

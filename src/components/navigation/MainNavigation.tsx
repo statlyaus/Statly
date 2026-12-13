@@ -200,14 +200,20 @@ export default function MainNavigation({
                     buttonStyles({ size: 'sm' }),
                     'min-h-11 gap-3 px-2.5 hover:bg-brand-bar-hover'
                   )}
+                  aria-label={`Account menu (${accountLabel})`}
+                  title={accountLabel}
                   aria-expanded={isAccountMenuOpen}
                   aria-controls="account-menu"
                 >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-foreground text-xs font-bold text-background">
+                  <span
+                    aria-hidden="true"
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-foreground text-xs font-bold text-background"
+                  >
                     {accountInitial}
                   </span>
                   <span className="hidden max-w-[160px] truncate 2xl:block">{accountLabel}</span>
                   <svg
+                    aria-hidden="true"
                     className="h-4 w-4 text-muted-foreground"
                     fill="none"
                     stroke="currentColor"
@@ -269,15 +275,53 @@ export default function MainNavigation({
             )}
           </div>
 
+          {user ? (
+            <button
+              type="button"
+              onClick={() => setIsMobileOpen((open) => !open)}
+              // Between lg and 2xl the desktop nav bar is already visible; this button opens only
+              // the Quick actions drawer (player search and league switcher).
+              className={cn(
+                buttonStyles(),
+                'ml-auto hidden px-3 hover:bg-brand-bar-hover lg:inline-flex 2xl:hidden'
+              )}
+              aria-expanded={isMobileOpen}
+              aria-controls="mobile-main-navigation"
+              aria-label={isMobileOpen ? 'Close quick actions' : 'Open quick actions'}
+            >
+              <svg
+                aria-hidden="true"
+                className="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                {isMobileOpen ? (
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                ) : (
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M21 21l-4.35-4.35m1.35-5.65a7 7 0 11-14 0 7 7 0 0114 0z"
+                  />
+                )}
+              </svg>
+              <span>{showLeagueSwitcher ? 'Quick actions' : 'Search'}</span>
+            </button>
+          ) : null}
+
           <button
             type="button"
             onClick={() => setIsMobileOpen((open) => !open)}
-            // Player search and the league switcher join the bar only at 2xl, so signed-in
-            // managers keep this toggle (and its quick actions) until then.
             className={cn(
               buttonStyles(),
-              'ml-auto size-11 px-0 hover:bg-brand-bar-hover',
-              user ? '2xl:hidden' : 'lg:hidden'
+              'ml-auto size-11 px-0 hover:bg-brand-bar-hover lg:hidden'
             )}
             aria-expanded={isMobileOpen}
             aria-controls="mobile-main-navigation"

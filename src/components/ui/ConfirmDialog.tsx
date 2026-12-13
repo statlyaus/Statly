@@ -5,6 +5,7 @@ import type React from 'react';
 import { createPortal } from 'react-dom';
 
 import { buttonStyles, fieldStyles, floatingStyles } from '@/components/ui/controlStyles';
+import { Spinner } from '@/components/ui/Spinner';
 import { useEscapeKey, useFocusTrap } from '@/hooks/useAccessibility';
 import { cn } from '@/lib/utils';
 
@@ -190,7 +191,14 @@ export function ConfirmDialogView({
               disabled={busy}
               className={buttonStyles({ variant: danger ? 'danger' : 'primary' })}
             >
-              {busy ? 'Working…' : options.confirmLabel}
+              {busy ? (
+                <>
+                  <Spinner size="sm" inherit />
+                  Working…
+                </>
+              ) : (
+                options.confirmLabel
+              )}
             </button>
             <button
               type="button"

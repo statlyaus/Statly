@@ -41,7 +41,7 @@ export default function SocialRemoveButton({
         type="button"
         onClick={() => setOpen((visible) => !visible)}
         aria-expanded={open}
-        className="inline-flex min-h-8 items-center gap-1 rounded-cut px-2 text-xs font-medium text-destructive-text transition-colors hover:bg-destructive-soft active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex min-h-8 max-sm:min-h-11 items-center gap-1 rounded-cut px-2 text-xs font-medium text-destructive-text transition-colors hover:bg-destructive-soft active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Trash2 className="size-3.5" aria-hidden="true" />
         Remove
@@ -70,7 +70,11 @@ export default function SocialRemoveButton({
               type="button"
               disabled={submitting}
               onClick={() => void submit()}
-              className={buttonStyles({ variant: 'danger', size: 'sm' })}
+              className={buttonStyles({
+                variant: 'danger',
+                size: 'sm',
+                className: 'max-sm:min-h-11',
+              })}
             >
               {submitting ? 'Removing…' : 'Confirm removal'}
             </button>
@@ -78,7 +82,7 @@ export default function SocialRemoveButton({
               type="button"
               disabled={submitting}
               onClick={() => setOpen(false)}
-              className={buttonStyles({ size: 'sm' })}
+              className={buttonStyles({ size: 'sm', className: 'max-sm:min-h-11' })}
             >
               Cancel
             </button>

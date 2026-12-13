@@ -1,6 +1,6 @@
 'use client';
 
-import type { KeyboardEvent } from 'react';
+import { useRef, type KeyboardEvent } from 'react';
 import { ArrowLeft, ArrowRight, Pause, Play } from 'lucide-react';
 
 import { focusOutline } from '@/components/ui/controlStyles';
@@ -26,6 +26,28 @@ export function WinsDeckControls({
   onChoose,
   onArrowKey,
 }: WinsDeckControlsProps) {
+  const segmentRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const activeCard = cards[open];
+
+  const handleSegmentKeyDown = (event: KeyboardEvent) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      const next = (open - 1 + cards.length) % cards.length;
+      onChoose(next);
+      segmentRefs.current[next]?.focus();
+      return;
+    }
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      const next = (open + 1) % cards.length;
+      onChoose(next);
+      segmentRefs.current[next]?.focus();
+      return;
+    }
+    onArrowKey(event);
+  };
+
   return (
     <div className="mt-5 hidden items-center gap-4 md:flex">
       {still ? null : (
@@ -47,24 +69,32 @@ export function WinsDeckControls({
         aria-live={turning ? 'off' : 'polite'}
       >
         {String(open + 1).padStart(2, '0')} / {String(cards.length).padStart(2, '0')}
+        {activeCard ? (
+          <span className="sr-only">
+            , {activeCard.year} {activeCard.clubName}
+          </span>
+        ) : null}
       </span>
       <div className="flex flex-1 items-center gap-2" role="group" aria-label="Choose a win">
         {cards.map((card, index) => (
           <button
             key={card.tradeId}
+            ref={(element) => {
+              segmentRefs.current[index] = element;
+            }}
             type="button"
             aria-label={`Show win ${index + 1}: ${card.year} ${card.clubName}`}
             aria-pressed={index === open}
             onClick={() => onChoose(index)}
-            onKeyDown={onArrowKey}
-            className={`group/seg flex flex-1 cursor-pointer items-center py-2 ${focusOutline}`}
+            onKeyDown={handleSegmentKeyDown}
+            className={`group/seg flex min-h-11 flex-1 cursor-pointer items-center py-2 ${focusOutline}`}
           >
             <span
               aria-hidden="true"
               className={`block w-full transition-colors ${
                 index === open
                   ? 'h-1 bg-primary'
-                  : 'h-0.5 bg-border group-hover/seg:bg-muted-foreground'
+                  : 'h-0.5 bg-muted-foreground/40 group-hover/seg:bg-muted-foreground'
               }`}
             />
           </button>

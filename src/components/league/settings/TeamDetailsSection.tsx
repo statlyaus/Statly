@@ -42,29 +42,32 @@ export function TeamDetailsSection({
                 className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
               />
             </label>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {(
-                [
-                  ['tradePush', 'Trade offers'],
-                  ['waiverPush', 'Waiver updates'],
-                  ['draftReminder', 'Draft reminders'],
-                  ['scoringAlerts', 'Scoring alerts'],
-                ] satisfies Array<[TeamNotificationToggleKey, string]>
-              ).map(([key, label]) => (
-                <label
-                  key={key}
-                  className="flex min-h-10 items-center gap-3 rounded-md border border-border bg-muted px-3 text-sm font-medium text-foreground"
-                >
-                  <input
-                    type="checkbox"
-                    checked={notificationSettings[key]}
-                    onChange={(event) => updateNotificationSetting(key, event.target.checked)}
-                    className="size-4 rounded border-border text-brand-bar focus:ring-brand-bar"
-                  />
-                  {label}
-                </label>
-              ))}
-            </div>
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium text-foreground">Notifications</legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(
+                  [
+                    ['tradePush', 'Trade offers'],
+                    ['waiverPush', 'Waiver updates'],
+                    ['draftReminder', 'Draft reminders'],
+                    ['scoringAlerts', 'Scoring alerts'],
+                  ] satisfies Array<[TeamNotificationToggleKey, string]>
+                ).map(([key, label]) => (
+                  <label
+                    key={key}
+                    className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-border bg-muted px-3 text-sm font-medium text-foreground"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={notificationSettings[key]}
+                      onChange={(event) => updateNotificationSetting(key, event.target.checked)}
+                      className="size-4 rounded border-border text-brand-bar focus:ring-brand-bar"
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <div>
               <button
                 type="button"

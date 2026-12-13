@@ -62,13 +62,13 @@ export function DraftTradesExplorerHero({ explorer }: { explorer: DraftTradesExp
         <div className="flex flex-wrap items-center gap-2 lg:justify-end">
           <a
             href={`/api/draft-trades/export?${exportParams.toString()}`}
-            className={buttonStyles({ variant: 'primary', size: 'sm' })}
+            className={buttonStyles({ variant: 'primary' })}
           >
             Export CSV
           </a>
           <Link
             href="/draft/clubs"
-            className={cn(buttonStyles({ variant: 'outline', size: 'sm' }), 'bg-background/85')}
+            className={cn(buttonStyles({ variant: 'outline' }), 'bg-background/85')}
           >
             Club directory
           </Link>

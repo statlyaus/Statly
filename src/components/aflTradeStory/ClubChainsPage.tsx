@@ -69,7 +69,7 @@ export function ClubChainsPage({ model }: { model: AflTradeClubChainsModel }) {
             / {club}
           </nav>
           {/* Private pages are not for sharing, as on the trade page. */}
-          {audience === 'public' ? <ShareButton size="sm" /> : null}
+          {audience === 'public' ? <ShareButton /> : null}
         </div>
         <header className="flex items-center gap-3">
           <ClubBadge clubName={club} />

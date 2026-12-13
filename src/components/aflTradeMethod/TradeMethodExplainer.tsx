@@ -121,13 +121,17 @@ function Progress({ step, onPick }: { step: number; onPick: (n: number) => void 
         <span className="font-display text-[0.8125rem] font-semibold">
           {STAGES.find((x) => x.stage === current?.stage)?.label}
         </span>
-        <span className="flex gap-0.5">
-          {STEPS.map((s, i) => (
-            <i
-              key={s.short}
-              className={`h-1.5 flex-1 ${i <= step ? 'bg-background' : 'bg-background/40'}`}
-            />
-          ))}
+        <span className="flex gap-1" aria-hidden="true">
+          {STAGES.map(({ stage }) => {
+            const idx = STEPS.flatMap((s, i) => (s.stage === stage ? [i] : []));
+            const firstIdx = idx[0] ?? 0;
+            return (
+              <i
+                key={stage}
+                className={`h-1.5 flex-1 ${firstIdx <= step ? 'bg-background' : 'bg-background/40'}`}
+              />
+            );
+          })}
         </span>
       </div>
       <nav
@@ -150,7 +154,7 @@ function Progress({ step, onPick }: { step: number; onPick: (n: number) => void 
               type="button"
               onClick={() => onPick(firstIdx)}
               aria-current={active ? 'step' : undefined}
-              className={`grid cursor-pointer gap-1.5 border-r border-border px-3 py-2 text-left last:border-r-0 ${ground}`}
+              className={`grid cursor-pointer gap-1.5 border-r border-border px-3 py-2 text-left last:border-r-0 focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-dashed focus-visible:outline-ring ${ground}`}
             >
               <span className="truncate font-display text-[0.8125rem] font-semibold">{label}</span>
               <span className="flex gap-1">

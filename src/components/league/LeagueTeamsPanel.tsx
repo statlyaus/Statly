@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import type { League, LeagueMember } from '@/types/leagues';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
+import { Spinner } from '@/components/ui/Spinner';
 import { cn } from '@/lib/utils';
 import {
   formatLeagueMemberJoinedAt,
@@ -203,13 +204,21 @@ export function LeagueTeamsPanel({
                               type="button"
                               onClick={() => void handleRemoveMember(member)}
                               disabled={removingUserId === member.userId}
-                              aria-label={`Confirm remove ${member.teamName}`}
+                              aria-label={`Remove ${member.teamName}`}
                               className={buttonStyles({
                                 variant: 'danger',
                                 size: 'sm',
+                                className: 'max-sm:min-h-11',
                               })}
                             >
-                              {removingUserId === member.userId ? 'Removing' : 'Confirm'}
+                              {removingUserId === member.userId ? (
+                                <>
+                                  <Spinner size="sm" inherit />
+                                  Removing…
+                                </>
+                              ) : (
+                                'Remove team'
+                              )}
                             </button>
                             <button
                               type="button"

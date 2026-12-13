@@ -87,9 +87,10 @@ export default function SocialPreferencesPanel({
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         {preferenceLabels.map((preference) => (
-          <div
+          <label
             key={preference.key}
-            className="flex min-h-16 items-start gap-3 border border-border bg-card p-3"
+            htmlFor={`${fieldPrefix}-${preference.key}`}
+            className="flex min-h-16 cursor-pointer items-start gap-3 border border-border bg-card p-3"
           >
             <input
               id={`${fieldPrefix}-${preference.key}`}
@@ -112,7 +113,7 @@ export default function SocialPreferencesPanel({
                 {preference.description}
               </span>
             </span>
-          </div>
+          </label>
         ))}
       </div>
       {error ? (

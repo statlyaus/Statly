@@ -212,21 +212,40 @@ export default function DraftHistoryDetailPage() {
                   role="tablist"
                   aria-label="Draft history views"
                 >
-                  {[
-                    { id: 'rounds' as const, label: 'Rounds', icon: TableProperties },
-                    { id: 'rosters' as const, label: 'Rosters', icon: Users },
-                    { id: 'timeline' as const, label: 'Timeline', icon: Clock3 },
-                  ].map((tab) => {
+                  {(
+                    [
+                      { id: 'rounds', label: 'Rounds', icon: TableProperties },
+                      { id: 'rosters', label: 'Rosters', icon: Users },
+                      { id: 'timeline', label: 'Timeline', icon: Clock3 },
+                    ] as const
+                  ).map((tab, index, tabs) => {
                     const Icon = tab.icon;
+                    const isSelected = activeTab === tab.id;
                     return (
                       <button
                         key={tab.id}
+                        id={`draft-history-tab-${tab.id}`}
                         type="button"
                         role="tab"
-                        aria-selected={activeTab === tab.id}
+                        tabIndex={isSelected ? 0 : -1}
+                        aria-selected={isSelected}
+                        aria-controls={`draft-history-panel-${tab.id}`}
                         onClick={() => setActiveTab(tab.id)}
+                        onKeyDown={(event) => {
+                          let nextIndex: number | null = null;
+                          if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
+                          else if (event.key === 'ArrowLeft')
+                            nextIndex = (index - 1 + tabs.length) % tabs.length;
+                          else if (event.key === 'Home') nextIndex = 0;
+                          else if (event.key === 'End') nextIndex = tabs.length - 1;
+                          if (nextIndex === null) return;
+                          event.preventDefault();
+                          const nextTab = tabs[nextIndex];
+                          setActiveTab(nextTab.id);
+                          document.getElementById(`draft-history-tab-${nextTab.id}`)?.focus();
+                        }}
                         className={chipStyles({
-                          picked: activeTab === tab.id,
+                          picked: isSelected,
                           className: 'justify-center',
                         })}
                       >
@@ -257,9 +276,15 @@ export default function DraftHistoryDetailPage() {
               </div>
             </section>
 
-            {activeTab === 'rounds' && <RoundsView draft={draft} query={query} />}
-            {activeTab === 'rosters' && <RostersView participants={draft.participants} />}
-            {activeTab === 'timeline' && <TimelineView picks={filteredTimeline} />}
+            <div
+              id={`draft-history-panel-${activeTab}`}
+              role="tabpanel"
+              aria-labelledby={`draft-history-tab-${activeTab}`}
+            >
+              {activeTab === 'rounds' && <RoundsView draft={draft} query={query} />}
+              {activeTab === 'rosters' && <RostersView participants={draft.participants} />}
+              {activeTab === 'timeline' && <TimelineView picks={filteredTimeline} />}
+            </div>
           </>
         )}
       </div>
