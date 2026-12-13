@@ -24,7 +24,12 @@ export function WaiverWireHeader({
       </div>
       <div className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
         <div>
-          <div className="text-xs font-medium text-muted-foreground">FAAB remaining</div>
+          <div className="text-xs font-medium text-muted-foreground">
+            <abbr title="Free Agent Acquisition Budget" className="no-underline">
+              FAAB
+            </abbr>{' '}
+            remaining
+          </div>
           <div className="mt-1 font-semibold text-foreground">{balanceLabel}</div>
         </div>
         <div>

@@ -32,7 +32,7 @@ export function LeagueHeader({
   return (
     <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <h1 className="truncate font-display text-3xl font-bold leading-tight text-foreground">
+        <h1 className="break-words font-display text-3xl font-bold leading-tight text-foreground">
           {league.name}
         </h1>
         <p className="mt-0.5 text-sm text-muted-foreground">{meta.join(' · ')}</p>
@@ -45,7 +45,7 @@ export function LeagueHeader({
             logoFraming={teamSymbolFramingOf(viewer)}
           />
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-foreground">{viewer.teamName}</p>
+            <p className="break-words text-sm font-semibold text-foreground">{viewer.teamName}</p>
             <p className="text-xs text-muted-foreground">
               {isCommissioner ? 'Your team · Commissioner' : 'Your team'}
             </p>

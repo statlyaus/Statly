@@ -214,9 +214,7 @@ describe('GiphyPicker', () => {
     const choice = await screen.findByRole('button', { name: 'Choose celebration' });
     await user.click(choice);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Unable to send that GIF. Please try again.'
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('GIF not sent. Try again.');
 
     await user.click(choice);
     await waitFor(() => expect(onSelect).toHaveBeenCalledTimes(2));

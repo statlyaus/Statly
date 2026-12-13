@@ -233,7 +233,7 @@ export function TradeMethodExplainer() {
         style={{ '--fit': fit.scale } as CSSProperties}
       >
         <div className="flex shrink-0 flex-wrap items-end justify-between gap-x-6 gap-y-3">
-          <h1 className="font-display text-[1.875rem] font-extrabold leading-none tracking-[-0.03em] md:text-[2.25rem]">
+          <h1 className="font-display text-[1.875rem] font-extrabold leading-[1.08] tracking-[-0.03em] md:text-[2.25rem]">
             How Statly values trades
           </h1>
           <div className="grid gap-2 max-sm:w-full" role="group" aria-label="Season to follow">

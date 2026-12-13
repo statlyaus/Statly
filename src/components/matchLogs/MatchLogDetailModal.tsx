@@ -80,19 +80,19 @@ export function MatchLogDetailModal({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
             {selectedMatch.venue && (
               <div className="flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-muted-foreground" />
+                <Calendar aria-hidden="true" className="w-4 h-4 text-muted-foreground" />
                 <span>Venue: {selectedMatch.venue}</span>
               </div>
             )}
             {!selectedMatch.venue && (
               <div className="flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-muted-foreground" />
+                <Calendar aria-hidden="true" className="w-4 h-4 text-muted-foreground" />
                 <span>Venue unavailable</span>
               </div>
             )}
             {selectedMatch.matchDate && (
               <div className="flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-muted-foreground" />
+                <Calendar aria-hidden="true" className="w-4 h-4 text-muted-foreground" />
                 <span>Date: {selectedMatch.matchDate}</span>
               </div>
             )}

@@ -31,7 +31,7 @@ export function DraftOrderSection({ manager }: { manager: DraftManagerState }) {
           </p>
         </div>
         <button type="button" onClick={randomizeDraftOrder} className={buttonStyles()}>
-          <RefreshCw className="size-5" />
+          <RefreshCw aria-hidden="true" className="size-5" />
           Randomise
         </button>
       </div>

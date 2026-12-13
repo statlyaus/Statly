@@ -10,6 +10,7 @@ import {
   formatVenue,
   getResultBadge,
   getValueColor,
+  getValueIndicator,
 } from './matchLogFormat';
 import { OpponentCell, SortButton } from './MatchLogTableParts';
 import type { MatchLogTableState } from './useMatchLogTableState';
@@ -69,8 +70,8 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
           <col className="w-24" />
           {!compact && <col className="w-24" />}
         </colgroup>
-        <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 text-sm font-medium text-muted-foreground backdrop-blur print:static">
-          <tr className={tableStyles.headRow}>
+        <thead className="sticky top-0 z-10 border-b border-border bg-muted text-sm font-medium text-muted-foreground print:static">
+          <tr className={cn(tableStyles.headRow, 'bg-transparent')}>
             <th className={headCell}>
               <SortButton {...sortProps} field="season">
                 Season
@@ -226,7 +227,26 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
                     stats ? getValueColor(log.totalValue, stats.avgStatlyValue) : ''
                   )}
                 >
-                  {typeof log.totalValue === 'number' ? log.totalValue.toFixed(2) : '-'}
+                  {typeof log.totalValue === 'number'
+                    ? (() => {
+                        const indicator = stats
+                          ? getValueIndicator(log.totalValue, stats.avgStatlyValue)
+                          : null;
+                        return (
+                          <span className="inline-flex items-center justify-end gap-1">
+                            {indicator ? (
+                              <>
+                                <span aria-hidden="true" className="text-[0.6875rem]">
+                                  {indicator.symbol}
+                                </span>
+                                <span className="sr-only">{indicator.label}</span>
+                              </>
+                            ) : null}
+                            <span>{log.totalValue.toFixed(2)}</span>
+                          </span>
+                        );
+                      })()
+                    : '-'}
                 </td>
                 {showAdvancedStats && !compact && (
                   <>
@@ -248,7 +268,7 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
                       className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 gap-1 px-3 text-xs')}
                       aria-label="View match details"
                     >
-                      <Eye className="size-4" />
+                      <Eye aria-hidden="true" className="size-4" />
                       View
                     </button>
                   </td>

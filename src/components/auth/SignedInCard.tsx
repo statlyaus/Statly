@@ -1,5 +1,7 @@
 'use client';
 
+import { useState } from 'react';
+
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import { LogOut, CheckCircle2, Mail, ShieldCheck, User } from 'lucide-react';
@@ -11,6 +13,8 @@ import type { AuthFormState } from './useAuthForm';
 export function SignedInCard({ form, user }: { form: AuthFormState; user: AuthUser }) {
   const { className, handleLogout, signOutFailed } = form;
   const signInMethod = formatSignInMethod(user.providerIds);
+  const [failedPhotoUrl, setFailedPhotoUrl] = useState<string | null>(null);
+  const showAvatar = Boolean(user.photoURL) && failedPhotoUrl !== user.photoURL;
 
   return (
     <section
@@ -19,8 +23,17 @@ export function SignedInCard({ form, user }: { form: AuthFormState; user: AuthUs
     >
       <div className="flex items-center gap-4">
         <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-bar text-brand-bar-foreground">
-          {user.photoURL ? (
-            <img src={user.photoURL} alt="" className="h-full w-full object-cover" />
+          {showAvatar && user.photoURL ? (
+            // eslint-disable-next-line @next/next/no-img-element -- external OAuth avatar URL with fallback
+            <img
+              src={user.photoURL}
+              alt=""
+              width={56}
+              height={56}
+              referrerPolicy="no-referrer"
+              onError={() => setFailedPhotoUrl(user.photoURL ?? null)}
+              className="h-full w-full object-cover"
+            />
           ) : (
             <User aria-hidden="true" className="h-7 w-7" />
           )}
@@ -72,7 +85,7 @@ export function SignedInCard({ form, user }: { form: AuthFormState; user: AuthUs
           className={cn(buttonStyles({ variant: 'outline' }), 'text-destructive-text')}
         >
           <LogOut aria-hidden="true" className="h-5 w-5" />
-          Sign Out
+          Sign out
         </button>
         {signOutFailed && (
           <p role="alert" className="text-sm text-destructive-text">

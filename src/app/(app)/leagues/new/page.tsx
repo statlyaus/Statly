@@ -57,7 +57,7 @@ function getCreateLeagueErrorMessage(err: unknown): string {
   ) {
     return err.message;
   }
-  return 'Failed to create league. Please try again.';
+  return 'League not created. Try again.';
 }
 
 const SCORING_FORMAT = 'nine-category';

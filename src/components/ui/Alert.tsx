@@ -85,7 +85,7 @@ export default function Alert({
           aria-live={type === 'error' ? undefined : 'polite'}
         >
           <div className="flex-shrink-0">
-            <Icon className={`w-5 h-5 ${tone.iconClasses}`} />
+            <Icon aria-hidden="true" className={`w-5 h-5 ${tone.iconClasses}`} />
           </div>
 
           <div className="flex-1 min-w-0">
@@ -104,7 +104,7 @@ export default function Alert({
                 className={buttonStyles({ variant: 'ghost', size: 'xs' })}
                 aria-label="Dismiss alert"
               >
-                <X className="w-4 h-4" />
+                <X aria-hidden="true" className="w-4 h-4" />
               </button>
             </div>
           )}

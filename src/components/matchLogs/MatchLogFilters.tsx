@@ -72,7 +72,7 @@ export function MatchLogFilters({ table }: { table: MatchLogTableState }) {
 
             <div className="flex items-end">
               <button type="button" onClick={clearFilters} className={buttonStyles({ size: 'sm' })}>
-                <X className="size-4" />
+                <X aria-hidden="true" className="size-4" />
                 Clear Filters
               </button>
             </div>

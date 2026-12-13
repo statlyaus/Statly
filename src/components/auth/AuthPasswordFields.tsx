@@ -31,6 +31,7 @@ export function AuthPasswordFields({ form }: { form: AuthFormState }) {
         <div className="relative group">
           <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
             <Lock
+              aria-hidden="true"
               className={`w-5 h-5 transition-colors ${
                 showPasswordError
                   ? 'text-destructive-text'
@@ -61,7 +62,11 @@ export function AuthPasswordFields({ form }: { form: AuthFormState }) {
             className="absolute inset-y-0 right-0 pr-3 flex items-center text-muted-foreground hover:text-foreground transition-colors"
             aria-label={showPassword ? 'Hide password' : 'Show password'}
           >
-            {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+            {showPassword ? (
+              <EyeOff aria-hidden="true" className="w-5 h-5" />
+            ) : (
+              <Eye aria-hidden="true" className="w-5 h-5" />
+            )}
           </button>
         </div>
 
@@ -106,7 +111,7 @@ export function AuthPasswordFields({ form }: { form: AuthFormState }) {
             id="password-error"
             className="text-sm text-destructive-text flex items-center gap-1 mt-2"
           >
-            <AlertTriangle className="w-4 h-4" />
+            <AlertTriangle aria-hidden="true" className="w-4 h-4" />
             {validation.password.message}
           </p>
         )}
@@ -121,6 +126,7 @@ export function AuthPasswordFields({ form }: { form: AuthFormState }) {
           <div className="relative group">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
               <Lock
+                aria-hidden="true"
                 className={`w-5 h-5 transition-colors ${
                   confirmPassword && password !== confirmPassword
                     ? 'text-destructive-text'
@@ -148,12 +154,16 @@ export function AuthPasswordFields({ form }: { form: AuthFormState }) {
               className="absolute inset-y-0 right-0 pr-3 flex items-center text-muted-foreground hover:text-foreground transition-colors"
               aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
             >
-              {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+              {showConfirmPassword ? (
+                <EyeOff aria-hidden="true" className="w-5 h-5" />
+              ) : (
+                <Eye aria-hidden="true" className="w-5 h-5" />
+              )}
             </button>
           </div>
           {confirmPassword && password !== confirmPassword && (
             <p className="text-sm text-destructive-text flex items-center gap-1">
-              <AlertTriangle className="w-4 h-4" />
+              <AlertTriangle aria-hidden="true" className="w-4 h-4" />
               Passwords do not match
             </p>
           )}

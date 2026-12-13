@@ -160,10 +160,11 @@ export default function HelpPage() {
         </p>
         <ul className="list-disc space-y-1 pl-5">
           <li>
-            <strong className="text-foreground">Bidding (FAAB) leagues:</strong> each manager gets a
-            Free Agent Acquisition Budget set by the commissioner. The highest bid wins, with a
-            minimum bid of 1; a tie goes to waiver priority. You are only charged if you get the
-            player.
+            <strong className="text-foreground">
+              Bidding leagues (FAAB, Free Agent Acquisition Budget):
+            </strong>{' '}
+            each manager has a budget set by the commissioner. The highest bid wins, with a minimum
+            bid of 1; a tie goes to waiver priority. You are only charged if you get the player.
           </li>
           <li>
             <strong className="text-foreground">Priority leagues:</strong> the claim from the

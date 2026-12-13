@@ -309,7 +309,8 @@ export default function SocialComposer({
         {submitOnEnter && finePointer
           ? 'Enter to send. Shift plus Enter inserts a new line. '
           : 'Use the send button to submit. '}
-        {value.length.toLocaleString()} of {maxLength.toLocaleString()} characters used.
+        {value.length.toLocaleString('en-AU')} of {maxLength.toLocaleString('en-AU')} characters
+        used.
       </p>
       <p id={statusId} aria-live="polite" className="sr-only">
         {announcement}
@@ -320,7 +321,7 @@ export default function SocialComposer({
           aria-hidden="true"
           className={`pointer-events-none absolute -top-5 right-1 text-xs tabular-nums ${counterTone}`}
         >
-          {value.length.toLocaleString()} / {maxLength.toLocaleString()}
+          {value.length.toLocaleString('en-AU')} / {maxLength.toLocaleString('en-AU')}
           {value.length >= maxLength ? ' · Limit reached' : ''}
         </p>
       ) : null}

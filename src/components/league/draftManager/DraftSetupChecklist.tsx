@@ -22,9 +22,12 @@ export function DraftSetupChecklist({ manager }: { manager: DraftManagerState })
                   <p className="mt-1 text-sm text-muted-foreground">{item.detail}</p>
                 </div>
                 {item.complete ? (
-                  <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />
+                  <CheckCircle2 aria-hidden="true" className="h-5 w-5 shrink-0 text-primary" />
                 ) : (
-                  <AlertTriangle className="h-5 w-5 shrink-0 text-destructive-text" />
+                  <AlertTriangle
+                    aria-hidden="true"
+                    className="h-5 w-5 shrink-0 text-destructive-text"
+                  />
                 )}
               </div>
               {!item.complete && (
@@ -38,7 +41,7 @@ export function DraftSetupChecklist({ manager }: { manager: DraftManagerState })
 
         <div className="border-t border-border pt-4">
           <div className="flex items-center gap-2">
-            <Settings className="h-5 w-5 text-primary" />
+            <Settings aria-hidden="true" className="h-5 w-5 text-primary" />
             <h3 className="font-semibold text-foreground">Draft setup preview</h3>
           </div>
           <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
@@ -76,7 +79,7 @@ export function DraftSetupChecklist({ manager }: { manager: DraftManagerState })
             onClick={() => setShowDraftSettings(true)}
             className={buttonStyles({ variant: 'primary', className: 'mt-4 w-full' })}
           >
-            <Calendar className="size-5" />
+            <Calendar aria-hidden="true" className="size-5" />
             <span>Prepare draft settings</span>
           </button>
         )}

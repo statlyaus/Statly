@@ -31,7 +31,7 @@ function renderWith(overrides: Record<string, unknown>, initialMode: 'login' | '
 
 async function submit(email = 'manager@example.com', password = 'wrong-password') {
   const user = userEvent.setup();
-  await user.type(screen.getByLabelText('Email Address'), email);
+  await user.type(screen.getByLabelText('Email address'), email);
   await user.type(screen.getByLabelText('Password'), password);
   await user.click(screen.getByRole('button', { name: 'Sign In' }));
   return user;
@@ -46,7 +46,7 @@ describe('AuthForm failed sign-in', () => {
     ['auth/user-not-found', 'Email or password is incorrect.'],
     ['auth/too-many-requests', 'Too many attempts. Try again later or reset your password.'],
     ['auth/network-request-failed', 'Network error. Check your connection and try again.'],
-    ['auth/internal-error', 'Sign-in failed. Please try again.'],
+    ['auth/internal-error', 'Sign-in failed. Try again.'],
   ])('shows one plain alert for %s, never the raw Firebase text', async (code, message) => {
     renderWith({ login: vi.fn().mockRejectedValue(firebaseError(code)) });
     await submit();
@@ -80,11 +80,11 @@ describe('AuthForm failed sign-in', () => {
   it.each([
     ['auth/weak-password', 'That password is too weak. Choose a longer one.'],
     ['auth/operation-not-allowed', 'This sign-in method is not available. Try another one.'],
-    ['auth/internal-error', 'Could not create your account. Please try again.'],
+    ['auth/internal-error', 'Could not create your account. Try again.'],
   ])('creating an account explains %s', async (code, message) => {
     renderWith({ signup: vi.fn().mockRejectedValue(firebaseError(code)) }, 'signup');
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText('Email Address'), 'new@example.com');
+    await user.type(screen.getByLabelText('Email address'), 'new@example.com');
     await user.type(screen.getByLabelText('Password'), FAKE_PASSWORD);
     await user.type(screen.getByLabelText('Confirm Password'), FAKE_PASSWORD);
     await user.click(screen.getByRole('button', { name: 'Create Account' }));
@@ -128,7 +128,7 @@ describe('AuthForm failed sign-in', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Sign In' }));
 
-    expect(screen.getByLabelText('Email Address')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Email address')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByLabelText('Password')).toHaveAttribute('aria-invalid', 'true');
   });
 
