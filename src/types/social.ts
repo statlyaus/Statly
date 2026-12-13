@@ -30,6 +30,12 @@ export type SocialGif = {
   id: string;
 };
 
+/** A league member named in a league chat message, under their team's current name. */
+export type SocialMention = {
+  memberId: string;
+  teamName: string;
+};
+
 export type SocialMessage = {
   id: string;
   leagueId: string;
@@ -45,6 +51,11 @@ export type SocialMessage = {
   deletedAt?: string;
   moderationStatus: SocialModerationStatus;
   isOwn: boolean;
+  /**
+   * The active members a league chat message mentions (`<@memberId>` in `content`). Empty for DMs,
+   * groups, activity and removed messages; absent on a send replayed from before mentions existed.
+   */
+  mentions?: SocialMention[];
 };
 
 export type SocialBoardCategory = {
@@ -119,6 +130,10 @@ export interface LeagueSocialSummary {
   };
   preferences: SocialNotificationPreferences;
   categories: SocialBoardCategory[];
+  /** The signed-in coach's league member id. */
+  memberId: string;
+  /** Active members the coach can mention in league chat (themselves left out), by team name. */
+  mentionableMembers: SocialMention[];
 }
 
 /** What every row of the conversation list carries, league chat and DMs alike. */
@@ -197,14 +212,22 @@ export type SocialNotificationPreferences = {
 };
 
 /** What a league notice is about; each kind has its own switch in chat settings. */
-export type LeagueNotificationKind = 'ANNOUNCEMENT' | 'TRADE_TALK' | 'BOARD_POST' | 'REPLY';
+export type LeagueNotificationKind =
+  | 'ANNOUNCEMENT'
+  | 'TRADE_TALK'
+  | 'BOARD_POST'
+  | 'REPLY'
+  | 'MENTION';
 
 export interface LeagueNotificationItem {
   id: string;
   kind: LeagueNotificationKind;
-  /** The post's title (for a reply, the title of the post replied to). */
+  /**
+   * The post's title (for a reply, the title of the post replied to; for a mention, the start of
+   * the message).
+   */
   title: string;
-  /** The team that posted or replied, or null once that member is gone. */
+  /** The team that posted, replied or mentioned, or null once that member is gone. */
   actorTeamName: string | null;
   /** The view the notice opens. */
   href: string;

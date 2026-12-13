@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { SocialMessage } from '@/types/social';
 
-import LeagueChatPanel from './LeagueChatPanel';
+import LeagueChatPanel, { type LeagueChatPanelProps } from './LeagueChatPanel';
 
 const memberMessage: SocialMessage = {
   id: 'message-1',
@@ -39,9 +39,10 @@ const gifMessage: SocialMessage = {
   gif: { provider: 'giphy', id: 'xT9IgG50Fb7Mi0prBC' },
 };
 
-function renderPanel(messages: SocialMessage[] = []) {
+function renderPanel(messages: SocialMessage[] = [], extra: Partial<LeagueChatPanelProps> = {}) {
   return render(
     <LeagueChatPanel
+      {...extra}
       messages={messages}
       status={{
         hasEarlierMessages: false,
@@ -96,23 +97,46 @@ describe('LeagueChatPanel', () => {
     expect(screen.getByText('One more detail.')).toBeInTheDocument();
   });
 
-  it('uses restrained semantic surfaces for mentions and the current member', () => {
-    renderPanel([
-      { ...memberMessage, content: '@Alex please review this.' },
-      {
-        ...memberMessage,
-        id: 'message-own',
-        content: 'I will take a look.',
-        createdAt: '2026-07-19T10:02:00.000Z',
-        isOwn: true,
-      },
-    ]);
+  it('outlines only messages that mention the viewer, under current team names', () => {
+    renderPanel(
+      [
+        {
+          ...memberMessage,
+          content: '<@member-me> please review, cc <@member-3> and <@gone>.',
+          mentions: [
+            { memberId: 'member-me', teamName: 'My Team' },
+            { memberId: 'member-3', teamName: 'Cats' },
+          ],
+        },
+        {
+          ...memberMessage,
+          id: 'message-typed',
+          content: '@Alex typed by hand',
+          createdAt: '2026-07-19T10:01:00.000Z',
+          mentions: [],
+        },
+        {
+          ...memberMessage,
+          id: 'message-own',
+          content: 'I will take a look.',
+          createdAt: '2026-07-19T10:02:00.000Z',
+          isOwn: true,
+        },
+      ],
+      { viewerMemberId: 'member-me' }
+    );
 
-    const [mention, ownMessage] = screen.getAllByRole('article');
-    expect(mention).toHaveAccessibleName('Message containing a mention from Alex Smith');
+    const [mention, typed, ownMessage] = screen.getAllByRole('article');
+    expect(mention).toHaveAccessibleName('Message mentioning you from Alex Smith');
     expect(mention).toHaveClass('border-primary', 'bg-card');
-    expect(screen.getByText('Mention')).toBeInTheDocument();
-    expect(screen.getByText('@Alex')).toHaveClass('bg-brand-bar');
+    expect(within(mention).getByText('Mentions you')).toBeInTheDocument();
+    expect(within(mention).getByText('@My Team')).toHaveClass('bg-brand-bar');
+    expect(within(mention).getByText('@Cats')).toHaveAttribute('data-mention');
+    expect(within(mention).getByText('@former member')).toHaveAttribute('data-mention');
+    expect(mention).not.toHaveTextContent('<@');
+    // A hand-typed @name is plain text and outlines nothing.
+    expect(typed).toHaveAccessibleName('Message from Alex Smith');
+    expect(typed.querySelector('[data-mention]')).toBeNull();
     expect(ownMessage).toHaveClass('ground-cobalt');
   });
 
@@ -365,6 +389,25 @@ describe('LeagueChatPanel', () => {
 
       expect(onEdit).toHaveBeenCalledWith('own-1', 'Corrected take');
       expect(screen.queryByRole('textbox', { name: 'Edit your message' })).not.toBeInTheDocument();
+    });
+
+    it('edits mentions as team names and saves them back as mentions', async () => {
+      const user = userEvent.setup();
+      const { onEdit } = renderOwn({}, [
+        {
+          ...ownMessage,
+          content: 'Ping <@member-3>',
+          mentions: [{ memberId: 'member-3', teamName: 'Cats' }],
+        },
+      ]);
+
+      await openOptions(user);
+      await user.click(screen.getByRole('button', { name: 'Edit' }));
+      const editor = screen.getByRole('textbox', { name: 'Edit your message' });
+      expect(editor).toHaveValue('Ping @Cats');
+      await user.type(editor, ' again{Enter}');
+
+      expect(onEdit).toHaveBeenCalledWith('own-1', 'Ping <@member-3> again');
     });
 
     it('cancels an edit with Escape and keeps the editor open with the reason when saving fails', async () => {

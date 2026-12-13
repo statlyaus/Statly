@@ -231,4 +231,73 @@ describe('SocialComposer', () => {
     ).toBeDisabled();
     expect(screen.getByRole('textbox', { name: 'League message' })).toHaveValue('Offline draft');
   });
+
+  describe('mention picker', () => {
+    const members = [
+      { memberId: 'member-2', teamName: 'Hawks' },
+      { memberId: 'member-3', teamName: 'Hawks Reserves' },
+      { memberId: 'member-4', teamName: 'Cats' },
+    ];
+
+    it('lists matching teams after @ and sends the picked one as a mention', async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn().mockResolvedValue(undefined);
+      renderComposer({ onSubmit, mentionMembers: members });
+
+      const input = screen.getByRole('textbox', { name: 'League message' });
+      expect(input).toHaveAttribute('aria-autocomplete', 'list');
+      await user.type(input, 'Hi @haw');
+
+      const listbox = screen.getByRole('listbox', { name: 'Teams to mention' });
+      expect(input).toHaveAttribute('aria-controls', listbox.id);
+      const options = screen.getAllByRole('option');
+      expect(options.map((option) => option.textContent)).toEqual(['Hawks', 'Hawks Reserves']);
+      expect(options[0]).toHaveAttribute('aria-selected', 'true');
+      expect(input).toHaveAttribute('aria-activedescendant', options[0].id);
+
+      await user.keyboard('{ArrowDown}');
+      expect(screen.getAllByRole('option')[1]).toHaveAttribute('aria-selected', 'true');
+      // Enter picks the option; it does not send.
+      await user.keyboard('{Enter}');
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(input).toHaveValue('Hi @Hawks Reserves ');
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+
+      await user.type(input, 'and @Hawks are up{Enter}');
+      // Only picked names become mentions; the typed "@Hawks" stays text.
+      expect(onSubmit).toHaveBeenCalledWith(
+        'Hi <@member-3> and @Hawks are up',
+        expect.stringMatching(/^chat:/)
+      );
+    });
+
+    it('picks with a click and closes with Escape', async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn().mockResolvedValue(undefined);
+      renderComposer({ onSubmit, mentionMembers: members });
+
+      const input = screen.getByRole('textbox', { name: 'League message' });
+      await user.type(input, '@ca');
+      await user.click(screen.getByRole('option', { name: 'Cats' }));
+      expect(input).toHaveValue('@Cats ');
+      expect(input).toHaveFocus();
+
+      await user.type(input, '@ha');
+      expect(screen.getByRole('listbox')).toBeInTheDocument();
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+      await user.keyboard('{Enter}');
+      expect(onSubmit).toHaveBeenCalledWith('<@member-4> @ha', expect.any(String));
+    });
+
+    it('never opens without members', async () => {
+      const user = userEvent.setup();
+      renderComposer();
+
+      const input = screen.getByRole('textbox', { name: 'League message' });
+      await user.type(input, '@ha');
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+      expect(input).not.toHaveAttribute('aria-autocomplete');
+    });
+  });
 });
