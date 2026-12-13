@@ -492,7 +492,7 @@ describe('private trade page: the lineage map', () => {
     expect(within(panel).getByRole('heading')).toHaveFocus();
     expect(window.location.hash).toBe('#trade=trade%3A2021-gee-wbd');
     expect(textOf(panel)).toContain(
-      'Pick 32 · 2021 (GWS) · became Paul Curtis (at North Melbourne) 51.6'
+      'Pick 32 · 2021 (GWS) · became Paul Curtis (at North Melbourne) PAV now 51.6'
     );
     expect(
       within(panel).getByRole('link', { name: 'Trade page for Geelong and Western Bulldogs, 2021' })
