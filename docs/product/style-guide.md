@@ -230,7 +230,7 @@ A trade has two sides, not a good side and a bad side: trade charts never use gr
   as a box-shadow ring: forced colours (Windows high contrast) remove box-shadows, so a shadow ring
   leaves no focus at all. Whole-row links and the public tabs, which fill their bar, draw it 3px
   inside their edge instead, through `focusInset`, and so do picture tiles packed in a grid or
-  scroller. Sticky headers set `scroll-padding-top` so focus is never hidden behind them.
+  scroll strip. Sticky headers set `scroll-padding-top` so focus is never hidden behind them.
 - **Targets:** at least 24px; 44px for every phone control, including the app nav.
 
 ### Icons
@@ -301,7 +301,7 @@ One primitive per job, in `src/components/ui/`.
   (owner, 2026-12-13). Grids are for pictures, like club badges, GIFs and guernseys. Text goes in a
   list with hairline rules, one item to a row, so the values line up down one column. A long list
   can flow into columns if it reads down each column, not across. Items keep enough room that a
-  hover lift or the 7px focus ring never covers a neighbour or gets cut off by a scroller. Where
+  hover lift or the 7px focus ring never covers a neighbour or gets cut off by a scroll strip. Where
   they sit tight, the ring goes inside (`focusInset`). A collection keeps its shape while people use
   it: the draft pick train is one sideways row at every width, so it never wraps as picks pass. A
   player moved into a lineup spot is drawn in, so people can see where he went, and nothing moves
