@@ -234,7 +234,7 @@ describe('Wave 3 search fields, searching, and comboboxes', () => {
       />
     );
 
-    const search = screen.getByRole('searchbox', { name: 'Search waiver players' });
+    const search = screen.getByRole('searchbox', { name: 'Search players' });
     await user.type(search, 'zzzz');
 
     expect(

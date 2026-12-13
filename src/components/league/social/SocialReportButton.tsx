@@ -3,7 +3,9 @@
 import { Flag } from 'lucide-react';
 import { useState } from 'react';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
 import type { SocialReportReason } from '@/types/social';
 
 export default function SocialReportButton({
@@ -44,24 +46,23 @@ export default function SocialReportButton({
 
   return (
     <span className="relative inline-flex">
-      <button
-        type="button"
-        onClick={() => setOpen((visible) => !visible)}
-        aria-expanded={open}
-        className="inline-flex min-h-8 items-center gap-1 rounded-cut px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <Flag className="size-3.5" aria-hidden="true" />
-        Report
-      </button>
-      {open ? (
-        <span className="absolute right-0 top-full z-20 mt-1 block w-72 rounded-cut-float border-[2.5px] border-foreground bg-card p-3 text-foreground shadow-hard">
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger className="inline-flex min-h-8 items-center gap-1 rounded-cut px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <Flag className="size-3.5" aria-hidden="true" />
+          Report
+        </PopoverTrigger>
+        <PopoverContent
+          align="end"
+          aria-label={`Report ${label}`}
+          className="w-72 min-w-0 p-3 text-foreground"
+        >
           <span className="block text-sm font-semibold">Report {label}</span>
           <label className="mt-2 block text-xs font-medium">
             Reason
             <select
               value={reason}
               onChange={(event) => setReason(event.target.value as SocialReportReason)}
-              className="mt-1 block h-10 w-full rounded-cut border border-border bg-card px-2 text-sm text-foreground focus-visible:border-brand-bar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn(fieldStyles(), 'mt-1 block')}
             >
               <option value="harassment">Harassment</option>
               <option value="hate">Hateful content</option>
@@ -83,7 +84,7 @@ export default function SocialReportButton({
               onChange={(event) => setDetails(event.target.value)}
               maxLength={2000}
               rows={3}
-              className="mt-1 block w-full resize-y rounded-cut border border-border bg-card px-2 py-1.5 text-sm text-foreground focus-visible:border-brand-bar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn(fieldStyles({ size: 'area' }), 'mt-1 block min-h-20 resize-y')}
             />
           </label>
           <span className="mt-3 flex gap-2">
@@ -104,8 +105,8 @@ export default function SocialReportButton({
               Cancel
             </button>
           </span>
-        </span>
-      ) : null}
+        </PopoverContent>
+      </Popover>
     </span>
   );
 }

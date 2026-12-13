@@ -1,17 +1,18 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
+import { Menu, MenuButton, MenuItem, MenuItems, MenuSeparator } from '@headlessui/react';
 import { AnimatePresence, motion } from 'framer-motion';
 
 import { useAuth } from '@/contexts/AuthContext';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import PlayerSearch from '@/components/players/PlayerSearch';
 import { AlertContainer, useAlert } from '@/components/ui/Alert';
-import { buttonStyles, focusOutlineInset, menuItemStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, floatingStyles, menuItemStyles } from '@/components/ui/controlStyles';
 import { logger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
 
@@ -40,11 +41,7 @@ export default function MainNavigation({
   const isAuthenticated = Boolean(user || (loading && initialUserId));
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const accountMenuRef = useRef<HTMLDivElement | null>(null);
-  const accountButtonRef = useRef<HTMLButtonElement | null>(null);
-  const mobileMenuButtonRef = useRef<HTMLButtonElement | null>(null);
   const { alerts, removeAlert, error: showError } = useAlert();
 
   useEffect(() => {
@@ -61,45 +58,7 @@ export default function MainNavigation({
   }, []);
 
   useEffect(() => {
-    if (!isAccountMenuOpen && !isMobileOpen) return;
-
-    const onClick = (event: MouseEvent) => {
-      if (!isAccountMenuOpen) return;
-      const target = event.target as Node | null;
-      if (
-        accountMenuRef.current &&
-        !accountMenuRef.current.contains(target) &&
-        accountButtonRef.current &&
-        !accountButtonRef.current.contains(target)
-      ) {
-        setIsAccountMenuOpen(false);
-      }
-    };
-
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
-      if (isAccountMenuOpen) {
-        event.preventDefault();
-        setIsAccountMenuOpen(false);
-        accountButtonRef.current?.focus();
-      } else if (isMobileOpen) {
-        event.preventDefault();
-        setIsMobileOpen(false);
-        mobileMenuButtonRef.current?.focus();
-      }
-    };
-
-    document.addEventListener('mousedown', onClick);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onClick);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [isAccountMenuOpen, isMobileOpen]);
-
-  useEffect(() => {
     setIsMobileOpen(false);
-    setIsAccountMenuOpen(false);
   }, [pathname]);
 
   const handleLogout = async () => {
@@ -152,8 +111,11 @@ export default function MainNavigation({
             </Link>
           </div>
 
-          <nav aria-label="Main" className="hidden min-w-0 items-center justify-center lg:flex">
-            <div className="inline-flex min-w-0 max-w-full items-center gap-1">
+          <nav
+            aria-label="Main"
+            className="hidden min-w-0 items-center justify-center gap-1 lg:flex"
+          >
+            <div className="inline-flex min-w-0 max-w-full items-center gap-1 overflow-x-auto [scrollbar-width:none]">
               {desktopNavigationItems.map((item) => {
                 const isActive = isNavActive(pathname, item.href);
                 return (
@@ -161,7 +123,7 @@ export default function MainNavigation({
                     key={item.name}
                     href={item.href}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-none border-b-[3px] px-3 py-2 text-sm transition ${focusOutlineInset} ${
+                    className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-none border-b-[3px] px-3 py-2 text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                       isActive
                         ? 'border-foreground font-bold text-foreground'
                         : 'border-transparent font-semibold text-muted-foreground hover:text-foreground'
@@ -172,10 +134,8 @@ export default function MainNavigation({
                   </Link>
                 );
               })}
-              {isAuthenticated ? (
-                <NavDropdown item={toolsNavigationItem} pathname={pathname} />
-              ) : null}
             </div>
+            {user ? <NavDropdown item={toolsNavigationItem} pathname={pathname} /> : null}
           </nav>
 
           <div className="hidden min-w-0 items-center justify-self-end gap-2 lg:flex">
@@ -197,18 +157,13 @@ export default function MainNavigation({
             ) : null}
 
             {user ? (
-              <div className="relative" ref={accountMenuRef}>
-                <button
-                  type="button"
-                  ref={accountButtonRef}
-                  onClick={() => setIsAccountMenuOpen((open) => !open)}
+              <Menu as="div" className="relative">
+                <MenuButton
+                  aria-label={`Account menu (${accountLabel})`}
                   className={cn(
                     buttonStyles({ size: 'sm' }),
                     'min-h-11 gap-3 px-2.5 hover:bg-brand-bar-hover'
                   )}
-                  aria-label={`Account menu for ${accountLabel}`}
-                  aria-expanded={isAccountMenuOpen}
-                  aria-controls="account-menu"
                 >
                   <span
                     aria-hidden="true"
@@ -219,7 +174,6 @@ export default function MainNavigation({
                   <span className="hidden max-w-[160px] truncate 2xl:block">{accountLabel}</span>
                   <svg
                     aria-hidden="true"
-                    focusable="false"
                     className="h-4 w-4 text-muted-foreground"
                     fill="none"
                     stroke="currentColor"
@@ -232,37 +186,37 @@ export default function MainNavigation({
                       d="M19 9l-7 7-7-7"
                     />
                   </svg>
-                </button>
+                </MenuButton>
 
-                {isAccountMenuOpen ? (
-                  <div
-                    id="account-menu"
-                    className="ground-white absolute right-0 mt-2 w-56 overflow-hidden rounded-md border border-border bg-card shadow-md"
-                  >
-                    <div className="border-b border-border bg-muted px-4 py-3 text-sm">
-                      <p className="font-semibold text-foreground">Signed in</p>
-                      <p className="truncate text-muted-foreground">{accountLabel}</p>
-                    </div>
-                    <div className="p-2">
-                      <Link
-                        href="/dashboard"
-                        className={menuItemStyles()}
-                        onClick={() => setIsAccountMenuOpen(false)}
-                      >
+                <MenuItems
+                  portal
+                  anchor="bottom end"
+                  className={cn(
+                    floatingStyles(),
+                    'z-[120] w-56 origin-top-right overflow-hidden [--anchor-gap:0.5rem] focus:outline-none'
+                  )}
+                >
+                  <div className="border-b border-border bg-muted px-4 py-3 text-sm">
+                    <p className="font-semibold text-foreground">Signed in</p>
+                    <p className="truncate text-muted-foreground">{accountLabel}</p>
+                  </div>
+                  <div className="p-2">
+                    <MenuItem>
+                      <Link href="/dashboard" className={menuItemStyles()}>
                         Dashboard
                       </Link>
-                      <Link
-                        href="/help"
-                        className={menuItemStyles()}
-                        onClick={() => setIsAccountMenuOpen(false)}
-                      >
+                    </MenuItem>
+                    <MenuItem>
+                      <Link href="/help" className={menuItemStyles()}>
                         Help
                       </Link>
+                    </MenuItem>
+                    <MenuSeparator className="my-1 border-t border-border" />
+                    <MenuItem disabled={isLoggingOut || loading}>
                       <button
                         type="button"
                         className={menuItemStyles()}
                         onClick={() => {
-                          setIsAccountMenuOpen(false);
                           void handleLogout();
                         }}
                         disabled={isLoggingOut || loading}
@@ -270,10 +224,10 @@ export default function MainNavigation({
                       >
                         {isLoggingOut ? 'Signing out…' : 'Sign out'}
                       </button>
-                    </div>
+                    </MenuItem>
                   </div>
-                ) : null}
-              </div>
+                </MenuItems>
+              </Menu>
             ) : (
               <Link href="/login" className={buttonStyles({ variant: 'primary' })}>
                 Sign in
@@ -282,7 +236,6 @@ export default function MainNavigation({
           </div>
 
           <button
-            ref={mobileMenuButtonRef}
             type="button"
             onClick={() => setIsMobileOpen((open) => !open)}
             className={cn(
@@ -293,14 +246,7 @@ export default function MainNavigation({
             aria-controls="mobile-main-navigation"
             aria-label={isMobileOpen ? 'Close navigation' : 'Open navigation'}
           >
-            <svg
-              aria-hidden="true"
-              focusable="false"
-              className="h-5 w-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
+            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               {isMobileOpen ? (
                 <path
                   strokeLinecap="round"

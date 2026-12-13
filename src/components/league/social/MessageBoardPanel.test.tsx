@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { SocialBoardCategory, SocialPost } from '@/types/social';
@@ -83,5 +83,23 @@ describe('MessageBoardPanel colour hierarchy', () => {
       'disabled:bg-transparent',
       'disabled:text-muted-foreground'
     );
+  });
+
+  it('defaults the new post category to the general category without an empty placeholder', () => {
+    renderBoard({
+      categories: [
+        { id: 'cat-trades', key: 'trades', name: 'Trades', position: 1 },
+        { id: 'cat-general', key: 'general', name: 'General', position: 2 },
+      ],
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'New post' }));
+
+    const categorySelect = screen.getByLabelText('Category') as HTMLSelectElement;
+    expect(categorySelect.value).toBe('cat-general');
+    expect(Array.from(categorySelect.options).map((option) => option.value)).toEqual([
+      'cat-trades',
+      'cat-general',
+    ]);
   });
 });

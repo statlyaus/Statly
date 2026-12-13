@@ -1,7 +1,7 @@
 'use client';
 
 import { AtSign, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import { focusOutline } from '@/components/ui/controlStyles';
 import type { SocialMessage, SocialReportReason } from '@/types/social';
@@ -15,6 +15,9 @@ import SocialRemoveButton from './SocialRemoveButton';
 import SocialReportButton from './SocialReportButton';
 
 const quietButton = `inline-flex min-h-8 items-center gap-1 rounded-cut px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:bg-accent ${focusOutline}`;
+
+const destructiveQuietButton =
+  'inline-flex min-h-8 items-center gap-1 rounded-cut px-2 text-xs font-medium text-destructive-text transition-colors hover:bg-destructive-soft active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 export function containsSocialMention(value: string): boolean {
   return /(^|\s)@[a-z0-9][a-z0-9._-]*/i.test(value);
@@ -60,6 +63,8 @@ export default function ChatMessageRow({
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [ownAction, setOwnAction] = useState<'edit' | 'delete' | null>(null);
   const optionsId = useId();
+  const optionsTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const optionsPanelRef = useRef<HTMLDivElement | null>(null);
 
   const own = message.isOwn;
   const removed = message.moderationStatus === 'removed' || Boolean(message.deletedAt);
@@ -90,6 +95,38 @@ export default function ChatMessageRow({
     setOptionsOpen(false);
     setOwnAction(null);
   }
+
+  useEffect(() => {
+    if (!optionsOpen || editing) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (
+        optionsPanelRef.current?.contains(target) ||
+        optionsTriggerRef.current?.contains(target) ||
+        (target instanceof Element && target.closest('[role="dialog"]'))
+      ) {
+        return;
+      }
+      setOptionsOpen(false);
+      setOwnAction(null);
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (document.activeElement?.closest('[role="dialog"]')) return;
+      setOptionsOpen(false);
+      setOwnAction(null);
+      optionsTriggerRef.current?.focus();
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [editing, optionsOpen]);
 
   return (
     <li
@@ -172,6 +209,7 @@ export default function ChatMessageRow({
 
         {hasOptions && !editing ? (
           <button
+            ref={optionsTriggerRef}
             type="button"
             aria-label={`Message options for ${own ? 'your message' : `${authorName}’s message`}`}
             aria-expanded={optionsOpen}
@@ -187,7 +225,7 @@ export default function ChatMessageRow({
       </div>
 
       {hasOptions && optionsOpen && !editing ? (
-        <div id={optionsId} className={own ? '' : 'pl-10'}>
+        <div ref={optionsPanelRef} id={optionsId} className={own ? '' : 'pl-10'}>
           {deleting && onDelete ? (
             <MessageDeleteConfirm
               onCancel={() => setOwnAction(null)}
@@ -208,7 +246,7 @@ export default function ChatMessageRow({
                 <button
                   type="button"
                   onClick={() => setOwnAction('delete')}
-                  className={quietButton}
+                  className={destructiveQuietButton}
                 >
                   <Trash2 className="size-3.5" aria-hidden="true" />
                   Delete
