@@ -15,9 +15,14 @@ import { cva, type VariantProps } from 'class-variance-authority';
 export const focusOutline =
   'focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:outline-offset-4';
 
-// Inset dashed outline for full-width rows and bar tabs whose outer edge would clip an offset ring.
-export const focusOutlineInset =
-  'focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-[3px]';
+// The same ring drawn 3px inside the edge, for things that fill their box or sit packed in a grid or
+// scroll strip (whole-row links, card footers, picture tiles), where a ring 7px out would be cut off
+// or cover the next item (Apple, Collections).
+export const focusInset =
+  'focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:outline-offset-[-3px]';
+
+// Alias for inset dashed outline on full-width rows and bar tabs.
+export const focusOutlineInset = focusInset;
 
 // Disabled controls are dashed and muted, with no tilt. `aria-disabled` covers links styled as
 // buttons, which cannot take `disabled`.
