@@ -13,12 +13,22 @@ export function getPositiveInteger(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
 }
 
+function playerEligiblePositions(position: string | null | undefined): string[] {
+  if (!position) return [];
+  return position
+    .toUpperCase()
+    .split(/[^A-Z]+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
 export function filterDraftPlayers(
   players: DraftPlayer[],
   query: string,
   positionFilter: string
 ): DraftPlayer[] {
   const normalizedQuery = query.toLowerCase();
+  const normalizedFilter = positionFilter.toUpperCase();
 
   return players.filter((player) => {
     const matchesQuery =
@@ -26,7 +36,9 @@ export function filterDraftPlayers(
       player.name.toLowerCase().includes(normalizedQuery) ||
       player.club.toLowerCase().includes(normalizedQuery) ||
       player.position.toLowerCase().includes(normalizedQuery);
-    const matchesPosition = positionFilter === 'ALL' || player.position === positionFilter;
+    const matchesPosition =
+      normalizedFilter === 'ALL' ||
+      playerEligiblePositions(player.position).includes(normalizedFilter);
 
     return matchesQuery && matchesPosition;
   });
@@ -103,19 +115,37 @@ export function buildRosterSlots({
     });
   }
 
-  return slots.map((slot, index) => {
-    const player = userPicks[index]?.player;
+  const assignedSlots: DraftLeftRailRosterSlot[] = slots.map((slot) => ({ ...slot }));
 
-    if (!player) return slot;
+  // Place each drafted player by position fit: first matching open starter slot, then any open
+  // bench/generic slot, then any remaining open slot as a last resort so no pick is ever dropped.
+  for (const pick of userPicks) {
+    const player = pick.player;
+    if (!player) continue;
 
-    return {
-      ...slot,
-      player: {
-        id: player.id,
-        name: player.name,
-        club: player.club,
-        position: player.position,
-      },
-    };
-  });
+    const eligible = new Set(playerEligiblePositions(player.position));
+    const starterIndex = assignedSlots.findIndex(
+      (slot) => !slot.player && slot.position && eligible.has(slot.position.toUpperCase())
+    );
+    const fallbackIndex =
+      starterIndex >= 0
+        ? starterIndex
+        : assignedSlots.findIndex((slot) => !slot.player && !slot.position);
+    const targetIndex =
+      fallbackIndex >= 0 ? fallbackIndex : assignedSlots.findIndex((slot) => !slot.player);
+
+    if (targetIndex >= 0) {
+      assignedSlots[targetIndex] = {
+        ...assignedSlots[targetIndex],
+        player: {
+          id: player.id,
+          name: player.name,
+          club: player.club,
+          position: player.position,
+        },
+      };
+    }
+  }
+
+  return assignedSlots;
 }
