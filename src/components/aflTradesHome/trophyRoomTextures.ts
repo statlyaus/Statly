@@ -225,46 +225,46 @@ export function createAlcoveTexture(season: TradeYearSummary): CanvasTexture {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = ink;
-  ctx.font = '800 94px "Geist", system-ui, -apple-system, sans-serif';
-  ctx.fillText(String(season.year), width / 2, 162);
+  ctx.font = '800 108px "Geist", system-ui, -apple-system, sans-serif';
+  ctx.fillText(String(season.year), width / 2, 146);
 
   if (win === null) {
     ctx.fillStyle = quiet;
-    ctx.font = '600 30px "Saira", system-ui, sans-serif';
+    ctx.font = '600 32px "Saira", system-ui, sans-serif';
     ctx.fillText('NO RESULT YET', width / 2, 460);
   } else {
     // Club name
     const clubLabel = win.name.toUpperCase();
-    const clubFont = clubLabel.length > 12 ? 32 : 38;
+    const clubFont = clubLabel.length > 13 ? 36 : clubLabel.length > 10 ? 42 : 48;
     ctx.fillStyle = ink;
-    ctx.font = `700 ${clubFont}px "Geist", system-ui, sans-serif`;
-    ctx.fillText(clubLabel, width / 2, 242);
+    ctx.font = `800 ${clubFont}px "Geist", system-ui, sans-serif`;
+    ctx.fillText(clubLabel, width / 2, 232);
 
     // Subtle hairline divider under club name
     ctx.save();
-    ctx.globalAlpha = 0.32;
+    ctx.globalAlpha = 0.34;
     ctx.fillStyle = ink;
-    ctx.fillRect(width / 2 - 52, 276, 104, 2);
+    ctx.fillRect(width / 2 - 64, 270, 128, 3);
     ctx.restore();
 
     // Engraved club guernsey shield
-    drawClubShield(ctx, win.name, width / 2, 430, 168, 200, isProjected);
+    drawClubShield(ctx, win.name, width / 2, 424, 200, 232, isProjected);
 
     // Net PAV figure
     const signed = `${formatSigned(win.net)}${!isProjected && win.provisional ? '*' : ''}`;
     ctx.fillStyle = ink;
-    ctx.font = '800 84px "Geist", system-ui, sans-serif';
+    ctx.font = '800 96px "Geist", system-ui, sans-serif';
     ctx.fillText(signed, width / 2, 650);
 
     ctx.fillStyle = quiet;
-    ctx.font = '700 24px "Saira", system-ui, sans-serif';
-    ctx.fillText(isProjected ? 'PROJECTED NET PAV' : 'NET PAV', width / 2, 710);
+    ctx.font = '700 28px "Saira", system-ui, sans-serif';
+    ctx.fillText(isProjected ? 'PROJECTED NET PAV' : 'NET PAV', width / 2, 718);
 
     // Brass / etched glass museum plaque at the base of the alcove
-    const plaqueX = 68;
-    const plaqueY = 812;
-    const plaqueW = width - 136;
-    const plaqueH = 98;
+    const plaqueX = 52;
+    const plaqueY = 804;
+    const plaqueW = width - 104;
+    const plaqueH = 112;
 
     const plaqueBg = ctx.createLinearGradient(
       plaqueX,
@@ -289,15 +289,15 @@ export function createAlcoveTexture(season: TradeYearSummary): CanvasTexture {
 
     const tradesWord = `${season.winnerTrades} ${season.winnerTrades === 1 ? 'TRADE' : 'TRADES'}`;
     ctx.fillStyle = style(isProjected ? 0xeaf1ff : 0x1d160d);
-    ctx.font = '700 26px "Geist", system-ui, sans-serif';
-    ctx.fillText(`${tradesWord}  ·  ${win.ahead}–${win.behind}`, width / 2, plaqueY + 38);
+    ctx.font = '800 32px "Geist", system-ui, sans-serif';
+    ctx.fillText(`${tradesWord}  ·  ${win.ahead}–${win.behind}`, width / 2, plaqueY + 42);
 
     ctx.fillStyle = style(isProjected ? 0xaec6ff : 0x45351e);
-    ctx.font = '600 20px "Saira", system-ui, sans-serif';
+    ctx.font = '700 22px "Saira", system-ui, sans-serif';
     ctx.fillText(
       isProjected ? 'NO SEASON PLAYED YET' : 'CLICK TO VIEW TRADES',
       width / 2,
-      plaqueY + 72
+      plaqueY + 82
     );
   }
 

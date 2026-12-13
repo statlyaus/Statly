@@ -62,13 +62,13 @@ interface TrophyRoomOptions {
   readonly onSelectSeason: (index: number) => void;
 }
 
-const ROTUNDA_RADIUS = 6.35;
+const ROTUNDA_RADIUS = 5.25;
 const WALL_HEIGHT = 3.55;
-const ALCOVE_WIDTH = 1.08;
-const ALCOVE_HEIGHT = 2.34;
-const ALCOVE_CENTER_Y = 1.62;
-/** Total concave sweep across all seasons so every year (2019–2026) frames into the rotunda arc. */
-const ARC_SPAN = Math.PI * 0.64;
+const ALCOVE_WIDTH = 1.24;
+const ALCOVE_HEIGHT = 2.44;
+const ALCOVE_CENTER_Y = 1.6;
+/** Total concave sweep across all seasons so the rotunda wraps closely around the viewer. */
+const ARC_SPAN = Math.PI * 0.72;
 /** Statly's signature −14° ball tilt (style guide, "Logo"). */
 const STATLY_TILT = (-14 * Math.PI) / 180;
 
@@ -222,7 +222,7 @@ export function createTrophyRoomScene({
   const height = Math.max(container.clientHeight, 240);
 
   const camera = new PerspectiveCamera(46, width / height, 0.1, 40);
-  camera.position.set(0, 1.78, 5.75);
+  camera.position.set(0, 1.62, 2.55);
 
   const renderer = new WebGLRenderer({
     antialias: true,
@@ -470,45 +470,46 @@ export function createTrophyRoomScene({
 
   // Centerpiece: cylindrical bronze pedestal, glass vitrine, Statly ball trophy, & curved rail
   const centerGroup = new Group();
-  centerGroup.position.set(0, 0, 0.55);
+  centerGroup.position.set(0, 0, -0.45);
 
-  const pedGeo = new CylinderGeometry(0.54, 0.58, 0.68, 48);
-  const pedTopRingGeo = new TorusGeometry(0.54, 0.018, 14, 56);
-  const vitrineGeo = new CylinderGeometry(0.46, 0.46, 1.05, 48, 1, true);
-  const vitrineCapGeo = new CircleGeometry(0.46, 48);
-  const vitrineRingGeo = new TorusGeometry(0.46, 0.012, 12, 56);
+  const pedGeo = new CylinderGeometry(0.46, 0.5, 0.48, 48);
+  const pedTopRingGeo = new TorusGeometry(0.46, 0.016, 14, 56);
+  const vitrineGeo = new CylinderGeometry(0.39, 0.39, 0.9, 48, 1, true);
+  const vitrineCapGeo = new CircleGeometry(0.39, 48);
+  const vitrineRingGeo = new TorusGeometry(0.39, 0.012, 12, 56);
   disposables.geometries.push(pedGeo, pedTopRingGeo, vitrineGeo, vitrineCapGeo, vitrineRingGeo);
 
   const pedMesh = new Mesh(pedGeo, darkWalnutMat);
-  pedMesh.position.y = 0.34;
+  pedMesh.position.y = 0.24;
   centerGroup.add(pedMesh);
 
   const pedRing = new Mesh(pedTopRingGeo, brassMat);
   pedRing.rotation.x = Math.PI / 2;
-  pedRing.position.y = 0.68;
+  pedRing.position.y = 0.48;
   centerGroup.add(pedRing);
 
   const trophy = createStatlyBallTrophy(disposables);
-  trophy.position.y = 0.69;
+  trophy.scale.setScalar(0.88);
+  trophy.position.y = 0.49;
   centerGroup.add(trophy);
 
   const vitrine = new Mesh(vitrineGeo, glassMat);
-  vitrine.position.y = 0.68 + 0.525;
+  vitrine.position.y = 0.48 + 0.45;
   centerGroup.add(vitrine);
 
   const vitrineCap = new Mesh(vitrineCapGeo, glassMat);
   vitrineCap.rotation.x = -Math.PI / 2;
-  vitrineCap.position.y = 0.68 + 1.05;
+  vitrineCap.position.y = 0.48 + 0.9;
   centerGroup.add(vitrineCap);
 
   const vitrineTopRing = new Mesh(vitrineRingGeo, brassMat);
   vitrineTopRing.rotation.x = Math.PI / 2;
-  vitrineTopRing.position.y = 0.68 + 1.05;
+  vitrineTopRing.position.y = 0.48 + 0.9;
   centerGroup.add(vitrineTopRing);
 
   // Low circular glass-and-brass gallery rail around the pedestal
-  const railRadius = 1.44;
-  const railHeight = 0.42;
+  const railRadius = 1.12;
+  const railHeight = 0.34;
   const railGlassGeo = new CylinderGeometry(railRadius, railRadius, railHeight, 64, 1, true);
   const railTopGeo = new TorusGeometry(railRadius, 0.018, 14, 72);
   const postGeo = new CylinderGeometry(0.018, 0.022, railHeight + 0.03, 12);
@@ -548,7 +549,7 @@ export function createTrophyRoomScene({
   let rafId = 0;
   let disposed = false;
 
-  const clampYaw = (v: number) => Math.max(-0.46, Math.min(0.46, v));
+  const clampYaw = (v: number) => Math.max(-0.62, Math.min(0.62, v));
 
   const updateDomeTint = (index: number) => {
     const season = seasons[index];
@@ -655,9 +656,9 @@ export function createTrophyRoomScene({
     const ease = reducedMotion ? 1 : 0.08;
     currentYaw += (targetYaw + (reducedMotion ? 0 : parallaxX) - currentYaw) * ease;
 
-    camera.position.x = Math.sin(currentYaw) * 0.9;
-    camera.position.y = 1.78 + (reducedMotion ? 0 : -parallaxY);
-    camera.lookAt(Math.sin(currentYaw) * 3.8, 1.48, -Math.cos(currentYaw) * 3.8);
+    camera.position.x = Math.sin(currentYaw) * 0.65;
+    camera.position.y = 1.62 + (reducedMotion ? 0 : -parallaxY);
+    camera.lookAt(Math.sin(currentYaw) * 4.4, 1.54, -Math.cos(currentYaw) * 4.4);
 
     // Smoothly brighten the focused/hovered alcove like a gallery spotlight
     for (let i = 0; i < alcoveMaterials.length; i += 1) {
@@ -675,7 +676,7 @@ export function createTrophyRoomScene({
   };
 
   // Render initial frame immediately and start loop
-  camera.lookAt(0, 1.48, -3.8);
+  camera.lookAt(0, 1.54, -4.4);
   renderer.render(scene, camera);
   rafId = window.requestAnimationFrame(renderFrame);
 
@@ -684,7 +685,7 @@ export function createTrophyRoomScene({
       if (index === null || index < 0 || index >= count) return;
       focusedIndex = index;
       const angle = alcoveAngles[index] ?? 0;
-      targetYaw = clampYaw(angle * 0.42);
+      targetYaw = clampYaw(angle * 0.62);
       updateDomeTint(index);
       if (reducedMotion) renderer.render(scene, camera);
     },

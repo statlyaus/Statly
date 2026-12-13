@@ -8,7 +8,7 @@ import { ArrowRight } from 'lucide-react';
 import { ClubBadge, ClubSquare } from '@/components/aflTradeStory/ClubBadge';
 import { formatSigned } from '@/components/aflTradeStory/tradePageModel';
 import { tradesListHref, type TradeYearSummary } from '@/components/aflTradeStory/tradesListQuery';
-import { focusOutline } from '@/components/ui/controlStyles';
+import { buttonStyles, focusInset } from '@/components/ui/controlStyles';
 
 import type { TrophyRoomController } from './trophyRoomScene';
 
@@ -18,9 +18,6 @@ import type { TrophyRoomController } from './trophyRoomScene';
  * Statly ball trophy inside the central glass vitrine. Hovering spotlights an alcove; clicking any
  * alcove or season plaque goes straight to the trades list filtered to that club and year.
  */
-
-const cellFocusOutline =
-  'focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-dashed focus-visible:outline-ring';
 
 function seasonHref(season: TradeYearSummary): string {
   const win = season.biggest ?? season.projectedBiggest;
@@ -145,7 +142,7 @@ export function SeasonTrophyRoom({ seasons }: { seasons: readonly TradeYearSumma
             <Link
               href={seasonHref(active)}
               prefetch={false}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-cut bg-primary px-4 py-2 font-display text-sm font-bold text-primary-foreground transition hover:opacity-90 ${focusOutline}`}
+              className={buttonStyles({ variant: 'primary', size: 'md' })}
             >
               Inspect {active.year} trades
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -165,7 +162,9 @@ export function SeasonTrophyRoom({ seasons }: { seasons: readonly TradeYearSumma
             return (
               <li
                 key={season.year}
-                className="border-r border-b border-border last:border-r-0 lg:border-b-0"
+                className={`border-r border-b border-border last:border-r-0 lg:border-b-0 ${
+                  isActive ? 'bg-foreground/10' : ''
+                }`}
               >
                 <Link
                   href={seasonHref(season)}
@@ -173,9 +172,7 @@ export function SeasonTrophyRoom({ seasons }: { seasons: readonly TradeYearSumma
                   aria-current={isActive ? 'true' : undefined}
                   onMouseEnter={() => focusSeason(index)}
                   onFocus={() => focusSeason(index)}
-                  className={`flex h-full min-h-11 flex-col justify-between gap-2 px-3 py-3 transition ${cellFocusOutline} ${
-                    isActive ? 'bg-foreground/10' : 'hover:bg-foreground/5'
-                  }`}
+                  className={`flex h-full flex-col justify-between gap-2 px-3 py-3 transition hover:bg-foreground/5 ${focusInset}`}
                 >
                   <span className="flex items-baseline justify-between gap-2">
                     <span
