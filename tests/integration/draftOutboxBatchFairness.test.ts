@@ -26,7 +26,6 @@ async function seedDraft(id: string, inviteCode: string): Promise<void> {
       benchSize: 0,
       maxTeams: 12,
       pickSeconds: 120,
-      allowAutoPick: true,
       draftType: DraftType.SNAKE,
     },
   });

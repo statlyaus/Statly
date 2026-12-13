@@ -56,12 +56,6 @@ export function assertDraftIsLive(draft: DraftAggregate): void {
   }
 }
 
-export function assertAutoPickIsAllowed(draft: DraftAggregate): void {
-  if (!draft.settings.allowAutoPick) {
-    throw new Error('bad_request:Auto-pick is not allowed');
-  }
-}
-
 export function assertCurrentPickIsOpen(draft: DraftAggregate): void {
   const expectedTotalPicks = getExpectedTotalPicks(draft);
   if (draft.currentPick > expectedTotalPicks) {

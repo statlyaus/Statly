@@ -10,12 +10,9 @@ import {
   resolveDraftSchedule,
 } from '@/lib/draftSchedule';
 import {
-  DEFAULT_DRAFT_AUTO_PICK_RULES,
   DEFAULT_DRAFT_POSITION_LIMITS,
-  type DraftAutoPickRules,
   getBenchSizeFromPositionLimits,
   getRosterSizeFromPositionLimits,
-  normalizeDraftAutoPickRules,
   normalizeDraftPickOrderMode,
   normalizeDraftPositionLimits,
   type PositionLimitKey,
@@ -81,7 +78,6 @@ export function useDraftManager({
       enableReminders: true,
       pickOrder: normalizeDraftPickOrderMode(league.pickOrder),
       positionLimits: { ...DEFAULT_DRAFT_POSITION_LIMITS },
-      autoPickRules: { ...DEFAULT_DRAFT_AUTO_PICK_RULES },
     };
   });
 
@@ -166,7 +162,6 @@ export function useDraftManager({
           pickOrder?: string | null;
           timePerPick?: number | null;
           positionLimits?: Partial<Record<PositionLimitKey, number>> | null;
-          autoPickRules?: Partial<DraftAutoPickRules> | null;
         };
         setDraftSettings((prev) => {
           const nextTimeZone =
@@ -192,9 +187,6 @@ export function useDraftManager({
             positionLimits: saved.positionLimits
               ? normalizeDraftPositionLimits(saved.positionLimits)
               : prev.positionLimits,
-            autoPickRules: saved.autoPickRules
-              ? normalizeDraftAutoPickRules(saved.autoPickRules)
-              : prev.autoPickRules,
           };
         });
       })
@@ -216,13 +208,6 @@ export function useDraftManager({
     setDraftSettings((prev) => ({
       ...prev,
       positionLimits: { ...prev.positionLimits, [key]: value },
-    }));
-  };
-
-  const updateAutoPickRules = (next: Partial<DraftAutoPickRules>) => {
-    setDraftSettings((prev) => ({
-      ...prev,
-      autoPickRules: normalizeDraftAutoPickRules({ ...prev.autoPickRules, ...next }),
     }));
   };
 
@@ -375,7 +360,6 @@ export function useDraftManager({
     randomizeDraftOrder,
     reorderDraftOrder,
     updatePositionLimit,
-    updateAutoPickRules,
     updateDraftSchedule,
     createDraft,
     joinDraftRoom,

@@ -2,7 +2,6 @@ import type { DraftScheduleValue } from '@/lib/draftSchedule';
 import {
   getBenchSizeFromPositionLimits,
   getRosterSizeFromPositionLimits,
-  type DraftAutoPickRules,
   type DraftPickOrderMode,
   type DraftPositionLimits,
 } from '@/lib/draftSettings';
@@ -32,7 +31,6 @@ export interface DraftSettings {
   enableReminders: boolean;
   pickOrder: DraftPickOrderMode;
   positionLimits: DraftPositionLimits;
-  autoPickRules: DraftAutoPickRules;
 }
 
 export interface ExistingDraft {
@@ -162,7 +160,6 @@ export function buildDraftCreatePayload(input: {
     enableReminders: input.draftSettings.enableReminders,
     pickOrder: input.draftSettings.pickOrder,
     positionLimits: input.draftSettings.positionLimits,
-    autoPickRules: input.draftSettings.autoPickRules,
     rosterSize: getRosterSizeFromPositionLimits(input.draftSettings.positionLimits),
     benchSize: getBenchSizeFromPositionLimits(input.draftSettings.positionLimits),
     leagueData: {

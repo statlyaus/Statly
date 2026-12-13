@@ -223,9 +223,7 @@ model LeagueSettings {
   benchSize               Int
   maxTeams                Int
   pickSeconds             Int
-  allowAutoPick           Boolean                     @default(true)
   positionLimitsJson      Json?
-  autoPickRulesJson       Json?
   draftType               DraftType
   pickOrder               PickOrder                   @default(RANDOM)
   waiverRule              WaiverRule                  @default(ROLLING)

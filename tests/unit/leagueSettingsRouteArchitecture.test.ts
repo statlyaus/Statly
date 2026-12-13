@@ -54,9 +54,7 @@ describe('league settings route architecture', () => {
     const source = readSource();
 
     expect(source).toContain('positionLimitsJson: positionLimits');
-    expect(source).toContain('autoPickRulesJson: autoPickRules');
     expect(source).toContain("pickOrder: pickOrder === 'manual' ? 'MANUAL' : 'RANDOM'");
-    expect(source).toContain('allowAutoPick: autoPickRules.enabled');
     expect(source).toContain('rosterSize: getRosterSizeFromPositionLimits(positionLimits)');
     expect(source).toContain('benchSize: getBenchSizeFromPositionLimits(positionLimits)');
     expect(source).toContain('waiverRule');

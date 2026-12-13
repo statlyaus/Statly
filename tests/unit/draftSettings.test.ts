@@ -5,7 +5,6 @@ import {
   getBenchSizeFromPositionLimits,
   getRosterSizeFromPositionLimits,
   isValidPickSeconds,
-  normalizeDraftAutoPickRules,
   normalizeDraftPickOrderMode,
   normalizeDraftPositionLimits,
   normalizePickSeconds,
@@ -37,8 +36,5 @@ describe('draftSettings', () => {
 
   it('parses persisted JSON metadata safely', () => {
     expect(normalizeDraftPositionLimits('not-json')).toEqual(DEFAULT_DRAFT_POSITION_LIMITS);
-    expect(
-      normalizeDraftAutoPickRules(JSON.stringify({ enabled: false, strategy: 'best-available' }))
-    ).toEqual({ enabled: false });
   });
 });

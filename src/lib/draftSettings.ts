@@ -25,10 +25,6 @@ export function maxPositionLimit(key: PositionLimitKey): number {
   return key === 'BENCH' ? 20 : 30;
 }
 
-export type DraftAutoPickRules = {
-  enabled: boolean;
-};
-
 export const DEFAULT_DRAFT_POSITION_LIMITS: DraftPositionLimits = {
   DEF: 5,
   MID: 7,
@@ -43,10 +39,6 @@ export const LOCAL_TEST_DRAFT_POSITION_LIMITS: DraftPositionLimits = {
   RUC: 1,
   FWD: 1,
   BENCH: 4,
-};
-
-export const DEFAULT_DRAFT_AUTO_PICK_RULES: DraftAutoPickRules = {
-  enabled: true,
 };
 
 export function isValidPickSeconds(value: number): boolean {
@@ -89,24 +81,6 @@ export function normalizeDraftPositionLimits(value: unknown): DraftPositionLimit
         : DEFAULT_DRAFT_POSITION_LIMITS[key];
     return limits;
   }, {} as DraftPositionLimits);
-}
-
-export function normalizeDraftAutoPickRules(value: unknown): DraftAutoPickRules {
-  if (typeof value === 'string' && value.trim()) {
-    try {
-      return normalizeDraftAutoPickRules(JSON.parse(value));
-    } catch {
-      return { ...DEFAULT_DRAFT_AUTO_PICK_RULES };
-    }
-  }
-
-  if (!value || typeof value !== 'object') {
-    return { ...DEFAULT_DRAFT_AUTO_PICK_RULES };
-  }
-
-  const source = value as Partial<DraftAutoPickRules>;
-  // Older settings also stored a `strategy`; auto-pick has one rule now, so it is ignored.
-  return { enabled: source.enabled !== false };
 }
 
 export function getRosterSizeFromPositionLimits(limits: DraftPositionLimits): number {

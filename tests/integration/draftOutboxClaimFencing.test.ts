@@ -32,7 +32,6 @@ async function seedDraft(): Promise<void> {
       benchSize: 0,
       maxTeams: 12,
       pickSeconds: 120,
-      allowAutoPick: true,
       draftType: DraftType.SNAKE,
     },
   });

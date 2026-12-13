@@ -247,7 +247,6 @@ export function normalizeDraftCore(raw: unknown): DraftCore | null {
           : {},
       benchSize: Number(source.settings?.benchSize ?? 0),
       allowTrades: Boolean(source.settings?.allowTrades ?? false),
-      autoPickEnabled: Boolean(source.settings?.autoPickEnabled ?? source.autoPickAllowed ?? true),
       pauseOnDisconnect: Boolean(source.settings?.pauseOnDisconnect ?? false),
       maxPauseDuration: Number(source.settings?.maxPauseDuration ?? 0),
     },
@@ -330,9 +329,6 @@ export function normalizeSnapshot(raw?: DraftSnapshot | null): {
       pausedRemainingSeconds: clock.status === 'PAUSED' ? clock.remainingSeconds : null,
       participants: snapshot.state.participants,
       ...(snapshot.state.managerUserIds ? { managerUserIds: snapshot.state.managerUserIds } : {}),
-      ...(snapshot.state.autoPickAllowed !== undefined
-        ? { autoPickAllowed: snapshot.state.autoPickAllowed }
-        : {}),
       timePerPick: clock.durationSeconds,
     });
 

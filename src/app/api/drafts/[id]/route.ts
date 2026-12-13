@@ -71,7 +71,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
                 name: true,
                 ownerId: true,
                 categoriesJson: true,
-                settings: { select: { draftType: true, pickSeconds: true, allowAutoPick: true } },
+                settings: { select: { draftType: true, pickSeconds: true } },
                 members: { select: LEAGUE_MANAGER_MEMBER_SELECT },
               },
             },
@@ -136,7 +136,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       draftReadiness.playerPool.availableCount,
       draftReadiness.status,
       managerUserIds.join(','),
-      draftTimes.league?.settings?.allowAutoPick ?? '',
     ].join('|');
     const etag = `W/"${createHash('sha256').update(etagBase).digest('hex')}"`;
 
@@ -234,7 +233,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         },
       })),
       managerUserIds,
-      autoPickAllowed: draft.league?.settings?.allowAutoPick ?? true,
       // Summaries instead of heavy arrays
       picksSummary: {
         count: picksCount,

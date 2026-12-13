@@ -13,7 +13,6 @@ import {
   getBenchSizeFromPositionLimits,
   getRosterSizeFromPositionLimits,
   isValidPickSeconds,
-  normalizeDraftAutoPickRules,
   normalizeDraftPickOrderMode,
   normalizeDraftPositionLimits,
 } from '@/lib/draftSettings';
@@ -116,9 +115,7 @@ function toSettingsResponse(
       rosterSize: number;
       benchSize: number;
       pickSeconds: number;
-      allowAutoPick: boolean;
       positionLimitsJson: Prisma.JsonValue;
-      autoPickRulesJson: Prisma.JsonValue;
       draftType: string;
       pickOrder: string;
       waiverRule: string;
@@ -150,7 +147,6 @@ function toSettingsResponse(
     draftStarted,
   });
   const positionLimits = normalizeDraftPositionLimits(league.settings.positionLimitsJson);
-  const autoPickRules = normalizeDraftAutoPickRules(league.settings.autoPickRulesJson);
   const categories = normalizeLeagueCategories(league.categoriesJson);
 
   return {
@@ -192,7 +188,6 @@ function toSettingsResponse(
       timePerPick: league.settings.pickSeconds,
       pickOrder: league.settings.pickOrder.toLowerCase(),
       timeZone: league.settings.timeZone,
-      autoPickRules,
     },
     waiver: {
       waiverRule: league.settings.waiverRule.toLowerCase(),
@@ -471,9 +466,6 @@ export async function PUT(
           body.positionLimits ??
           prismaLeague.settings.positionLimitsJson
       );
-      const autoPickRules = normalizeDraftAutoPickRules(
-        draftInput.autoPickRules ?? body.autoPickRules ?? prismaLeague.settings.autoPickRulesJson
-      );
       const draftType = normalizeDraftType(
         draftInput.draftType ?? body.draftType,
         prismaLeague.settings.draftType
@@ -627,11 +619,9 @@ export async function PUT(
             waiverRule: 'ROLLING',
             ...(faabBudget !== undefined ? { faabBudget: faabBudget as number | null } : {}),
             timeZone,
-            allowAutoPick: autoPickRules.enabled,
             rosterSize: getRosterSizeFromPositionLimits(positionLimits),
             benchSize: getBenchSizeFromPositionLimits(positionLimits),
             positionLimitsJson: positionLimits,
-            autoPickRulesJson: autoPickRules,
             scoringMode,
             fixtureGenerationMode,
             leagueFormat,

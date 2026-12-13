@@ -30,8 +30,6 @@ interface LivePickHeaderProps {
   className?: string;
   /** The room would take a pick from this viewer right now (on the clock, board up to date). */
   canMakePick?: boolean;
-  /** The league lets a manager auto-pick an overdue pick. */
-  autoPickAllowed?: boolean;
   /** Given only to a commissioner: makes the overdue pick; a rejection's message is shown. */
   onMakeOverduePick?: () => Promise<void>;
 }
@@ -44,7 +42,6 @@ export default function LivePickHeader({
   onAudioAlert,
   className = '',
   canMakePick = false,
-  autoPickAllowed = true,
   onMakeOverduePick,
 }: LivePickHeaderProps): ReactElement {
   const [overduePickPending, setOverduePickPending] = useState(false);
@@ -116,7 +113,7 @@ export default function LivePickHeader({
   const statusCopy = getHeaderCopy(
     timerState.phase,
     getStatusCopy(normalizeDraftStatus(draftData?.status), sequence.current, draftData.currentPick),
-    getOverdueDetail({ canPickNow, canForcePick: Boolean(onMakeOverduePick), autoPickAllowed })
+    getOverdueDetail({ canPickNow, canForcePick: Boolean(onMakeOverduePick) })
   );
   const showOverduePickButton =
     timerState.phase === 'OVERDUE' && Boolean(onMakeOverduePick) && !canPickNow;

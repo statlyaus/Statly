@@ -144,9 +144,7 @@ describe('local full stack development architecture', () => {
     expect(source).toContain('userId: DEVELOPMENT_AUTH_USER_ID');
     expect(source).toContain('REAL_DATA_NINE_CATEGORY_PRESET');
     expect(source).toContain('LOCAL_TEST_DRAFT_POSITION_LIMITS');
-    expect(source).toContain('DEFAULT_DRAFT_AUTO_PICK_RULES');
     expect(source).toContain('positionLimitsJson');
-    expect(source).toContain('autoPickRulesJson');
     expect(source).toContain('pickDeadlineAt');
     expect(source).toContain('draft.pickDeadlineAt.getTime() > now.getTime()');
     expect(source).toContain('schedulingVersion: { increment: 1 }');

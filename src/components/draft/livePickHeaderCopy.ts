@@ -94,19 +94,15 @@ export function getStatusCopy(
 export function getOverdueDetail({
   canPickNow,
   canForcePick,
-  autoPickAllowed,
 }: {
   canPickNow: boolean;
   canForcePick: boolean;
-  autoPickAllowed: boolean;
 }): string {
   return canPickNow
     ? 'Your pick is still open. Choose a player now.'
     : canForcePick
       ? 'This pick is overdue.'
-      : autoPickAllowed
-        ? 'This pick is overdue. The commissioner can make it.'
-        : 'This pick is overdue. Waiting for the manager on the clock to pick.';
+      : 'This pick is overdue. The commissioner can make it.';
 }
 
 /** Overdue, finalising and syncing clocks replace the status copy. */

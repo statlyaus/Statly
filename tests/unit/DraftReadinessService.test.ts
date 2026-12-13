@@ -27,7 +27,6 @@ function buildSettings(startAt: Date) {
     benchSize: 4,
     maxTeams: 12,
     pickSeconds: 120,
-    allowAutoPick: true,
     draftType: DraftType.SNAKE,
     pickOrder: PickOrder.RANDOM,
     waiverRule: WaiverRule.ROLLING,

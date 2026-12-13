@@ -86,7 +86,6 @@ export interface DraftSettings {
   startingLineup: Record<string, number>;
   benchSize: number;
   allowTrades: boolean;
-  autoPickEnabled: boolean;
   pauseOnDisconnect: boolean;
   maxPauseDuration: number;
 }

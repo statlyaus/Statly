@@ -95,8 +95,6 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
   // pause and the clock shows as syncing.
   const isBoardStale = useDraftBoardStaleness(draft.connection);
   const canMakePick = draft.canMakePick && !isBoardStale;
-  // A pick nobody made by its deadline is the commissioner's to make, when the league allows it.
-  const autoPickAllowed = draft.draft?.settings?.autoPickEnabled !== false;
 
   // Filter + sort available players (efficient & stable)
   const filteredPlayers = useMemo(() => {
@@ -360,8 +358,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
             isYourTurn={Boolean(draft.isYourTurn)}
             yourSlot={yourSlot}
             canMakePick={canMakePick}
-            autoPickAllowed={autoPickAllowed}
-            onMakeOverduePick={isOwner && autoPickAllowed ? draft.forceAutoPick : undefined}
+            onMakeOverduePick={isOwner ? draft.forceAutoPick : undefined}
           />
         </div>
 

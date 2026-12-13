@@ -90,9 +90,7 @@ const league = {
     rosterSize: 18,
     benchSize: 4,
     pickSeconds: 120,
-    allowAutoPick: true,
     positionLimitsJson: null,
-    autoPickRulesJson: null,
     draftType: 'SNAKE',
     pickOrder: 'RANDOM',
     waiverRule: 'ROLLING',
@@ -290,6 +288,24 @@ describe('league settings route draft scheduling', () => {
       where: { id: 'settings-1' },
       data: expect.objectContaining({ timeZone: 'Australia/Perth' }),
     });
+  });
+
+  it('ignores the auto-pick switch an older client still sends, since the draft always auto-picks', async () => {
+    const response = await PUT(
+      settingsRequest({
+        draft: { timeZone: 'Australia/Perth', autoPickRules: { enabled: false } },
+        autoPickRules: { enabled: false },
+      }),
+      { params: Promise.resolve({ id: 'league-1' }) }
+    );
+
+    expect(response.status).toBe(200);
+    const written = mocks.updateSettings.mock.calls[0]?.[0]?.data;
+    expect(written).toMatchObject({ timeZone: 'Australia/Perth' });
+    expect(written).not.toHaveProperty('allowAutoPick');
+    expect(written).not.toHaveProperty('autoPickRulesJson');
+    const body = await response.json();
+    expect(body.data.draft).not.toHaveProperty('autoPickRules');
   });
 
   it('rejects malformed draft dates without writing settings', async () => {

@@ -178,6 +178,15 @@ describe('describePickFailure', () => {
     });
   });
 
+  it('says the team has no open spot for that player and asks for another, with no retry', () => {
+    expect(
+      describePickFailure(rejection(400, 'No open roster spot for a midfield player'))
+    ).toEqual({
+      message: 'No open roster spot for a midfield player. Choose another player.',
+      recovery: 'choose-another',
+    });
+  });
+
   it('shows the server reason without a futile retry for any other 400', () => {
     expect(describePickFailure(rejection(400, 'Roster is full'))).toEqual({
       message: 'Roster is full',

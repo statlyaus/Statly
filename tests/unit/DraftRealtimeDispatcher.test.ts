@@ -73,13 +73,11 @@ describe('DraftRealtimeDispatcher canonical clock deltas', () => {
           displayName: 'Tester',
           draftOrder: 1,
           isOnline: true,
-          autoPickEnabled: true,
           lastActivity: new Date('2026-06-07T00:01:00.000Z'),
         },
       ],
       timerSettings: {
         durationSeconds: 120,
-        autopickAfterExpiry: true,
         pausedTimeRemaining: 37,
       },
       draftSettings: {

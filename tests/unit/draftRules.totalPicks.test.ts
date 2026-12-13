@@ -31,7 +31,6 @@ function cappedDraft(currentPick: number): DraftAggregate {
       rosterSize: 13,
       benchSize: 4,
       pickSeconds: 120,
-      allowAutoPick: true,
       selectedCategories: [],
       draftType: 'SNAKE',
     },

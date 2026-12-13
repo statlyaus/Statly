@@ -126,6 +126,8 @@ describe('DraftProjectionService', () => {
       'preDraftQueues'
     );
     expect(snapshot?.state.participants[0]).not.toHaveProperty('queue');
+    // The draft always auto-picks on expiry, so the room no longer gets a league switch for it.
+    expect(snapshot?.state).not.toHaveProperty('autoPickAllowed');
   });
 
   it('fails closed without mutating a live room snapshot that lacks persisted clock anchors', async () => {
@@ -211,7 +213,6 @@ describe('DraftProjectionService', () => {
           benchSize: 4,
           maxTeams: 12,
           pickSeconds: 60,
-          allowAutoPick: true,
           draftType: DraftType.SNAKE,
           pickOrder: PickOrder.RANDOM,
           waiverRule: WaiverRule.ROLLING,
@@ -253,6 +254,8 @@ describe('DraftProjectionService', () => {
     expect(state?.status).toBe('PAUSED');
     expect(state?.paused).toBe(true);
     expect(state?.timerSettings.pausedTimeRemaining).toBe(37);
+    expect(state?.timerSettings).not.toHaveProperty('autopickAfterExpiry');
+    expect(state?.participants[0]).not.toHaveProperty('autoPickEnabled');
     expect(state?.clock).toEqual({
       status: 'PAUSED',
       revision: 8,
@@ -296,7 +299,6 @@ describe('DraftProjectionService', () => {
           rosterSize: 18,
           benchSize: 4,
           pickSeconds: 60,
-          allowAutoPick: true,
           draftType: DraftType.SNAKE,
         },
       },

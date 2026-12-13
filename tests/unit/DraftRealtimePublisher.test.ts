@@ -100,7 +100,6 @@ function buildPausedState() {
     participants: [],
     timerSettings: {
       durationSeconds: 120,
-      autopickAfterExpiry: true,
       pausedTimeRemaining: 37,
     },
     draftSettings: {

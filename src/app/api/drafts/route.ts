@@ -28,10 +28,8 @@ import {
   getBenchSizeFromPositionLimits,
   getRosterSizeFromPositionLimits,
   isValidPickSeconds,
-  normalizeDraftAutoPickRules,
   normalizeDraftPickOrderMode,
   normalizeDraftPositionLimits,
-  type DraftAutoPickRules,
   type DraftPickOrderMode,
   type DraftPositionLimits,
 } from '@/lib/draftSettings';
@@ -48,7 +46,6 @@ interface CreateDraftRequest {
   enableReminders?: boolean;
   pickOrder?: DraftPickOrderMode;
   positionLimits?: DraftPositionLimits;
-  autoPickRules?: DraftAutoPickRules;
   rosterSize?: number;
   benchSize?: number;
   // League synchronization data
@@ -240,7 +237,6 @@ export async function POST(request: NextRequest) {
     const { timeZone, scheduledStartTime } = validated;
 
     const positionLimits = normalizeDraftPositionLimits(body.positionLimits);
-    const autoPickRules = normalizeDraftAutoPickRules(body.autoPickRules);
     const pickOrder = normalizeDraftPickOrderMode(body.pickOrder);
     const rosterSize = getRosterSizeFromPositionLimits(positionLimits);
     const benchSize = getBenchSizeFromPositionLimits(positionLimits);
@@ -286,9 +282,7 @@ export async function POST(request: NextRequest) {
       });
       const settingsData = {
         pickSeconds: body.timePerPick,
-        allowAutoPick: autoPickRules.enabled,
         positionLimitsJson: positionLimits,
-        autoPickRulesJson: autoPickRules,
         draftType: body.draftType === 'linear' ? DraftType.LINEAR : DraftType.SNAKE,
         pickOrder: pickOrder === 'manual' ? PickOrder.MANUAL : PickOrder.RANDOM,
         rosterSize,

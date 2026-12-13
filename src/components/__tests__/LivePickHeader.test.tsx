@@ -194,21 +194,6 @@ describe('LivePickHeader', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
-    it('says who can make the pick when auto-pick is off', () => {
-      render(
-        <LivePickHeader
-          draftData={overdueDraft}
-          isYourTurn={false}
-          yourSlot={3}
-          autoPickAllowed={false}
-        />
-      );
-
-      expect(
-        screen.getByText('This pick is overdue. Waiting for the manager on the clock to pick.')
-      ).toBeVisible();
-    });
-
     it('never shows a paused draft as overdue', () => {
       render(
         <LivePickHeader

@@ -289,7 +289,6 @@ function buildSettingsData(
     benchSize: 4,
     maxTeams: normalized.maxTeams,
     pickSeconds: 120,
-    allowAutoPick: true,
     draftType: input.draftType === 'linear' ? DraftType.LINEAR : DraftType.SNAKE,
     pickOrder: input.pickOrder === 'manual' ? PickOrder.MANUAL : PickOrder.RANDOM,
     // Every league starts on rolling priority waivers with no FAAB budget (BR-03 for Bloodsucker).

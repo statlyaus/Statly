@@ -39,7 +39,6 @@ const baseSchedule = {
   lastPickMadeAt: new Date('2026-06-14T12:00:00.000Z'),
   pickSeconds: 120,
   clockDurationSeconds: 120,
-  allowAutoPick: true,
 };
 
 describe('DraftClockConvergenceService', () => {
