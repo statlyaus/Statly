@@ -878,6 +878,11 @@ export class PrismaWaiverClaimStore implements ClaimStore {
     return priority?.remainingFAAB ?? waiverSettings.faabBudget;
   }
 
+  async loadMemberWaiverPriority(leagueId: string, memberId: string): Promise<number | undefined> {
+    const [priority] = await this.loadPriorityRows(this.db, leagueId, memberId);
+    return typeof priority?.priority === 'number' ? priority.priority : undefined;
+  }
+
   async loadClaim(leagueId: string, claimId: string): Promise<WaiverClaim | null> {
     const action = (await this.db.teamAction.findFirst({
       where: {

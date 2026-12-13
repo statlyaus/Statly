@@ -64,7 +64,10 @@ export default function LeagueWaiversContainer(
         budget={{
           currentBalance: waivers.remainingFAAB,
           pendingBids: waivers.pendingBids,
+          pendingClaimsCount: waivers.pendingClaimsCount,
           totalBudget: waivers.totalBudget,
+          waiverSystem: waivers.waiverSystem,
+          waiverPriority: waivers.waiverPriority,
           balanceStatus: waivers.balanceStatus,
           userTeamName: waivers.userTeamName,
           minimumBid: waivers.minimumBid,

@@ -322,9 +322,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       }
     }
 
-    const remainingFAAB = member
-      ? await waiverStore.loadRemainingFaab(leagueId, member.id, waiverSettings)
-      : undefined;
+    const [remainingFAAB, waiverPriority] = member
+      ? await Promise.all([
+          waiverStore.loadRemainingFaab(leagueId, member.id, waiverSettings),
+          waiverStore.loadMemberWaiverPriority(leagueId, member.id),
+        ])
+      : [undefined, undefined];
     const rawClaims = memberClaims.map((claim) => ({
       id: claim.id,
       userId: claim.userId,
@@ -392,6 +395,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         activity,
         selectedCategories,
         remainingFAAB,
+        waiverPriority,
         initialSettings: { waiverSettings },
         availablePlayers: availablePlayersResult.items,
         playersIndex,

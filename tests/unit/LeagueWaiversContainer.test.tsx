@@ -97,6 +97,8 @@ describe('LeagueWaiversContainer', () => {
         },
         activity: [],
         remainingFAAB: 91,
+        waiverPriority: 4,
+        initialSettings: { waiverSettings: { system: 'FAAB', faabBudget: 100 } },
         selectedCategories: ['goals', 'tackles', 'inside50s'],
         availablePlayers: [
           {
@@ -151,7 +153,12 @@ describe('LeagueWaiversContainer', () => {
             hasMorePlayers: true,
           }),
           userClaims: [expect.objectContaining({ id: 'claim-1', playerName: 'Darcy Cameron' })],
-          budget: expect.objectContaining({ currentBalance: 91 }),
+          budget: expect.objectContaining({
+            currentBalance: 91,
+            waiverPriority: 4,
+            waiverSystem: 'FAAB',
+            pendingClaimsCount: 1,
+          }),
         })
       );
     });
@@ -182,6 +189,8 @@ describe('LeagueWaiversContainer', () => {
         },
         activity: [],
         remainingFAAB: 91,
+        waiverPriority: 4,
+        initialSettings: { waiverSettings: { system: 'FAAB', faabBudget: 100 } },
         selectedCategories: ['goals', 'tackles', 'inside50s'],
         availablePlayers: [player],
         playersIndex: {

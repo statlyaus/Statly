@@ -71,7 +71,10 @@ export type ActivityFeedItem = LeagueActivityItem & {
 export interface WaiverBudgetState {
   currentBalance?: number;
   pendingBids?: number;
+  pendingClaimsCount?: number;
   totalBudget?: number;
+  waiverSystem?: string;
+  waiverPriority?: number;
   // 'loading' until the first waiver snapshot answers; 'failed' when it never did.
   balanceStatus?: 'loading' | 'loaded' | 'failed';
   userTeamName?: string;
