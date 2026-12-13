@@ -10,7 +10,7 @@ import type {
   CommissionerLeague,
   CommissionerLeagueMember,
 } from '@/server/leagues/commissionerReadModel';
-import { alertStyles, buttonStyles, tableStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles, fieldStyles, tableStyles } from '@/components/ui/controlStyles';
 import { ShareButton } from '@/components/ui/ShareButton';
 import { INVITE_ACCESS_SUMMARY } from '@/lib/leagues/inviteAccess';
 import { cn } from '@/lib/utils';
@@ -103,7 +103,7 @@ export default function CommissionerWorkspace({
               <select
                 value={league.id}
                 onChange={(event) => router.push(`/commissioner?league=${event.target.value}`)}
-                className="mt-1 block h-11 w-full rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-56"
+                className={cn(fieldStyles(), 'mt-1 block sm:w-56')}
               >
                 {leagues.map((option) => (
                   <option key={option.id} value={option.id}>

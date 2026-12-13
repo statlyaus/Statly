@@ -167,7 +167,10 @@ export default function LeagueSwitcher() {
             className={`h-4 w-4 text-muted-foreground transition-transform ${isOpen ? 'rotate-180' : ''}`}
           />
         </PopoverTrigger>
-        <PopoverContent aria-label="Select league" className="min-w-[20rem] p-0">
+        <PopoverContent
+          aria-label="Select league"
+          className="w-[min(20rem,calc(100vw-2rem))] min-w-0 p-0"
+        >
           <Command>
             <div className="p-2">
               <CommandInput
