@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
-import { isCronRequestAuthorized } from '@/lib/cronAuth';
+import { isCronOrSchedulerAuthorized } from '@/lib/cronAuth';
 import { logger } from '@/lib/logger';
 import { sendDueDraftReminders } from '@/server/draft/draftReminders';
 
@@ -12,7 +12,7 @@ const NO_STORE = { 'Cache-Control': 'no-store' };
 
 // Called hourly by netlify/functions/cron-reminders.mts; posts due draft reminders to league Activity.
 export async function GET(request: NextRequest) {
-  if (!isCronRequestAuthorized(request)) {
+  if (!(await isCronOrSchedulerAuthorized(request))) {
     logger.warn('Unauthorized cron request', { route: '/api/cron/reminders' });
     return NextResponse.json(
       { ok: false, error: 'Unauthorized' },

@@ -9,6 +9,7 @@ AFLW
 cochrane
 CRAN
 CRPS
+DMARC
 dougie
 DPVC
 DTSTAMP
@@ -16,6 +17,7 @@ DTSTART
 FAAB
 IFRS
 OOXML
+PITR
 PRODID
 RMSE
 SQLSTATE
@@ -103,6 +105,7 @@ lockfiles
 logit
 maginness
 matchups
+memorystore
 merrett
 mintable
 misalign

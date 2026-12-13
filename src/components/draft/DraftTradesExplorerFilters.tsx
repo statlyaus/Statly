@@ -11,6 +11,7 @@ import {
   fieldStyles,
   floatingStyles,
   menuItemStyles,
+  noTilt,
 } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import type { DraftTradesExplorerState } from './useDraftTradesExplorerState';
@@ -224,7 +225,7 @@ export function DraftTradesExplorerFilters({ explorer }: { explorer: DraftTrades
           </span>
           <button
             type="button"
-            className={cn(buttonStyles({ variant: 'outline' }), 'w-full shrink-0')}
+            className={cn(buttonStyles({ variant: 'outline' }), noTilt, 'w-full shrink-0')}
             onClick={clearFilters}
             disabled={!hasClearableFilters}
             aria-label="Clear filters: club, type, search and open trade. The season stays."

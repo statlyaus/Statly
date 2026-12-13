@@ -336,8 +336,8 @@ One primitive per job, in `src/components/ui/`.
   row or one stacked group are the same size. Anything that grows or takes a focus ring has room:
   tabs and chips in a scroll strip or a clipped panel draw the ring inside (`focusInset`), controls
   sit at least 8px apart, and the bold current tab keeps its width, so the row never shifts. A
-  full-width button in the phone and tablet menu does not tilt on hover, because its lifted corner
-  would land on the next button. A team shows its own symbol wherever it has one, and a person shows their sign-in picture;
+  button that fills its row in a stack takes `noTilt` from `controlStyles.ts` and does not tilt on
+  hover, because its lifted corner would land on the next button. A team shows its own symbol wherever it has one, and a person shows their sign-in picture;
   initials are only for a team or person without one. `tests/unit/lockups.test.ts` checks these.
 - **Tables (phase 5: `tableStyles` in `controlStyles.ts`; the public draft hub tables since
   2026-11-24, the fantasy tables since 2026-11-29, and the trades site's compact tables on

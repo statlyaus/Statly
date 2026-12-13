@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
-import { isCronRequestAuthorized } from '@/lib/cronAuth';
+import { isCronOrSchedulerAuthorized } from '@/lib/cronAuth';
 import { logger } from '@/lib/logger';
 import { monitorCronRun } from '@/server/cron/cronMonitors';
 import { rescoreCorrectedResultRounds } from '@/server/leagues/noLosersResultCorrections';
@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 // failed; the other leagues and rounds are still scored. The same run re-scores No Losers rounds scored
 // on an AFL result that has since been corrected (#1295); a failed re-score also answers 500.
 export async function GET(request: NextRequest) {
-  if (!isCronRequestAuthorized(request)) {
+  if (!(await isCronOrSchedulerAuthorized(request))) {
     return NextResponse.json(
       { ok: false, error: 'Unauthorized' },
       { status: 401, headers: { 'Cache-Control': 'no-store' } }

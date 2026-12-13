@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
-import { isCronRequestAuthorized } from '@/lib/cronAuth';
+import { isCronOrSchedulerAuthorized } from '@/lib/cronAuth';
 import { logger } from '@/lib/logger';
 import { monitorCronRun } from '@/server/cron/cronMonitors';
 import { sweepBloodsuckerWindows } from '@/server/leagues/bloodsuckerAutoFill';
@@ -15,7 +15,7 @@ const NO_STORE = { 'Cache-Control': 'no-store' };
 // Called every 5 minutes by netlify/functions/cron-bloodsucker.mts (NFR-3, NFR-7): closes due
 // exclusive windows (#1280), then auto-executes due bites and runs bites waiting on a lock (#1284).
 export async function GET(request: NextRequest) {
-  if (!isCronRequestAuthorized(request)) {
+  if (!(await isCronOrSchedulerAuthorized(request))) {
     return NextResponse.json(
       { ok: false, error: 'Unauthorized' },
       { status: 401, headers: NO_STORE }

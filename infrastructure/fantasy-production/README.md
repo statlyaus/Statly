@@ -1,0 +1,55 @@
+# Statly AFL Fantasy — Production GCP Infrastructure (OpenTofu)
+
+This stack provisions the production GCP infrastructure for Statly AFL Fantasy in an Australian
+region (`australia-southeast2` Melbourne by default, or `australia-southeast1` Sydney), designed to
+stay within the **US$40/month Google AI Ultra 5x** developer credit alongside `$0` external tiers
+(Redis Cloud Free Sydney, Resend Free email, Sentry Free, Cloudflare Web Analytics, and Netlify Free
+for the separate public AFL Trades site).
+
+## Architecture
+
+- **Cloud SQL PostgreSQL 16** (`database.tf`): Dedicated `statly_fantasy` database with TLS-only
+  connections (`ENCRYPTED_ONLY`), automated daily backups, 7-day PITR, `deletion_protection = true`,
+  explicit `max_connections = 50`, and separate non-superuser `statly_app` and `statly_migrate`
+  accounts.
+- **Cloud Run Services & Worker Pool** (`compute.tf`):
+  - `statly-fantasy-web` (`Dockerfile --target web`, `min = 0`, hard cap `max_instances = 2`,
+    `PRISMA_CONNECTION_LIMIT = 5`, native Cloud SQL Auth Proxy)
+  - `statly-fantasy-socket` (`Dockerfile --target socket`, `session_affinity = true`, 1h WebSocket
+    timeout, hard cap `max_instances = 2`, `PRISMA_CONNECTION_LIMIT = 5`)
+  - `statly-fantasy-draft-worker` (`Dockerfile --target worker`, manual instance count `1` in
+    season / `0` off-season, `PRISMA_CONNECTION_LIMIT = 5`)
+  - `statly-etl` Cloud Run Job (`etl/Dockerfile`, `1Gi` RAM, 6h bounded window, runs only on AFL
+    match days)
+- **Cloud Scheduler** (`scheduler.tf`): All 9 `/api/cron/*` schedules (authenticated with short-lived
+  Google OIDC ID tokens — no `CRON_SECRET` stored in OpenTofu state) plus the match-day ETL trigger.
+  All schedules deploy **paused** (`enable_schedules = false`) until smoke checks pass.
+- **Redis** (`redis.tf`): Defaults to external Redis Cloud Free/Essentials in Sydney (`noeviction`,
+  TLS) via Secret Manager (`statly-fantasy-redis-url`). Set `use_gcp_memorystore = true` to switch to
+  VPC-private GCP Memorystore without changing application code.
+- **Cost guardrails** (`budget.tf`, `variables.tf`): Hard `max_instances` ceilings on every Cloud Run
+  workload plus a free GCP Billing Budget Alert at 25% ($10), 62.5% ($25), and 95% ($38) of the
+  monthly credit.
+
+## Local validation (no cloud resources created)
+
+```sh
+cd infrastructure/fantasy-production
+tofu fmt -check
+tofu init -backend=false
+tofu validate
+```
+
+## Go-live workflow
+
+Do **not** run `tofu apply` until the owner explicitly authorizes go-live and links billing on
+`statly-4cbed` (see [PostgreSQL Go-Live Checklist](../../docs/runbooks/postgresql-cutover.md)).
+
+1. Claim Google AI Ultra 5x credits and link billing to `statly-4cbed`.
+2. Delete the 10 legacy Firestore-era Firebase Cloud Functions listed in the go-live checklist.
+3. Build and push the four pinned container images (`web`, `socket`, `worker`, `etl`) to Artifact
+   Registry.
+4. Populate the 8 Secret Manager secret versions out of band (`secret_ids_to_populate` output).
+5. Run `npx prisma migrate deploy` against `DIRECT_DATABASE_URL` (`statly_migrate` user).
+6. Run `tofu apply` with `enable_schedules = false`, verify `/api/health` and the smoke checklist,
+   then re-apply with `enable_schedules = true`.

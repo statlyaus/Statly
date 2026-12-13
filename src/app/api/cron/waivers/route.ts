@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
-import { isCronRequestAuthorized } from '@/lib/cronAuth';
+import { isCronOrSchedulerAuthorized } from '@/lib/cronAuth';
 import { logger } from '@/lib/logger';
 import { monitorCronRun } from '@/server/cron/cronMonitors';
 import { processDueLeagueWaivers } from '@/server/waivers/waiverSchedule';
@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 // Called hourly by netlify/functions/cron-waivers.mts. Settles claims due by the latest 6 am Melbourne
 // run; ticks after 6 am retry leagues an earlier tick failed or did not reach.
 export async function GET(request: NextRequest) {
-  if (!isCronRequestAuthorized(request)) {
+  if (!(await isCronOrSchedulerAuthorized(request))) {
     return NextResponse.json(
       { ok: false, error: 'Unauthorized' },
       { status: 401, headers: { 'Cache-Control': 'no-store' } }

@@ -6,6 +6,12 @@ import { type ETLPlayerStats, type ETLMatch, type LegacyPlayerStat } from '@/lib
 import type { LiveMatchData } from '@/app/api/matches/live/route';
 import { isAbortError } from '@/lib/utils';
 
+/**
+ * The ETL reads live stats about every 10 minutes during a game. Nothing new for twice that means
+ * the feed is behind, so the Match Centre stops calling the scores live.
+ */
+export const LIVE_DATA_STALE_MINUTES = 20;
+
 interface LiveDataState {
   playerStats: LegacyPlayerStat[]; // Legacy format for compatibility
   rawPlayerStats: ETLPlayerStats[];
@@ -13,6 +19,8 @@ interface LiveDataState {
   isLive: boolean;
   lastUpdate: string | null;
   minutesSinceUpdate: number | null;
+  /** A game is in progress but the newest stat is older than LIVE_DATA_STALE_MINUTES. */
+  isStale: boolean;
   isLoading: boolean;
   error: string | null;
 }
@@ -37,21 +45,26 @@ export function useLiveData(options: UseLiveDataOptions = {}) {
     isLive: false,
     lastUpdate: null,
     minutesSinceUpdate: null,
+    isStale: false,
     isLoading: true,
     error: null,
   });
 
   const abortRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
+  // Set once the first read settles, success or not, so only that read shows loading.
+  const firstReadSettledRef = useRef(false);
 
   const fetchData = useCallback(async () => {
+    // Abort any in-flight request before starting a new one
+    if (abortRef.current) abortRef.current.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     try {
-      // Abort any in-flight request before starting a new one
-      if (abortRef.current) abortRef.current.abort();
-      const controller = new AbortController();
-      abortRef.current = controller;
-
-      setState((prev) => ({ ...prev, isLoading: true, error: null }));
+      // Only a page with nothing loaded yet shows loading. A background poll keeps the scores and
+      // the status on screen, and an error stays up until a read succeeds, so the live status
+      // does not flicker every 30 seconds.
+      if (!firstReadSettledRef.current) setState((prev) => ({ ...prev, isLoading: true }));
 
       // One authenticated server read. The browser Firestore SDK may not read
       // `player_match_stats`, so reading it here failed for every user.
@@ -67,18 +80,24 @@ export function useLiveData(options: UseLiveDataOptions = {}) {
       const rawStats = data.stats;
       const matches = data.matches;
       const lastUpdate = data.lastUpdate ?? null;
+      const minutesSinceUpdate = lastUpdate
+        ? Math.floor((Date.now() - new Date(lastUpdate).getTime()) / 60000)
+        : null;
       const freshness = {
         isLive: matches.length > 0,
         lastUpdate,
-        minutesSinceUpdate: lastUpdate
-          ? Math.floor((Date.now() - new Date(lastUpdate).getTime()) / 60000)
-          : null,
+        minutesSinceUpdate,
+        isStale:
+          matches.length > 0 &&
+          minutesSinceUpdate !== null &&
+          minutesSinceUpdate >= LIVE_DATA_STALE_MINUTES,
       };
 
       const playerStats = transformToLegacy ? transformToLegacyPlayerStats(rawStats) : [];
 
       if (!mountedRef.current || controller.signal.aborted) return;
 
+      firstReadSettledRef.current = true;
       setState({
         playerStats,
         rawPlayerStats: rawStats,
@@ -86,11 +105,14 @@ export function useLiveData(options: UseLiveDataOptions = {}) {
         isLive: freshness.isLive,
         lastUpdate: freshness.lastUpdate,
         minutesSinceUpdate: freshness.minutesSinceUpdate,
+        isStale: freshness.isStale,
         isLoading: false,
         error: null,
       });
     } catch (error) {
-      if (!mountedRef.current || isAbortError(error)) return;
+      // A superseded request that fails late must not overwrite the newer one's result.
+      if (!mountedRef.current || controller.signal.aborted || isAbortError(error)) return;
+      firstReadSettledRef.current = true;
       setState((prev) => ({
         ...prev,
         isLoading: false,

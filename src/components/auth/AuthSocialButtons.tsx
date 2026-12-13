@@ -1,6 +1,6 @@
 'use client';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, noTilt } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import { Spinner } from '@/components/ui/Spinner';
 import type { AuthFormState } from './useAuthForm';
@@ -23,7 +23,11 @@ export function AuthSocialButtons({ form }: { form: AuthFormState }) {
         type="button"
         onClick={handleAppleSignIn}
         disabled={isAppleLoading}
-        className={cn(buttonStyles({ variant: 'outline', size: 'lg' }), 'w-full font-medium')}
+        className={cn(
+          buttonStyles({ variant: 'outline', size: 'lg' }),
+          noTilt,
+          'w-full font-medium'
+        )}
       >
         {isAppleLoading ? (
           <>
@@ -52,7 +56,11 @@ export function AuthSocialButtons({ form }: { form: AuthFormState }) {
         type="button"
         onClick={handleGoogleSignIn}
         disabled={isGoogleLoading}
-        className={cn(buttonStyles({ variant: 'outline', size: 'lg' }), 'w-full font-medium')}
+        className={cn(
+          buttonStyles({ variant: 'outline', size: 'lg' }),
+          noTilt,
+          'w-full font-medium'
+        )}
       >
         {isGoogleLoading ? (
           <>
@@ -95,7 +103,11 @@ export function AuthSocialButtons({ form }: { form: AuthFormState }) {
         type="button"
         onClick={handleFacebookSignIn}
         disabled={isGithubLoading}
-        className={cn(buttonStyles({ variant: 'outline', size: 'lg' }), 'w-full font-medium')}
+        className={cn(
+          buttonStyles({ variant: 'outline', size: 'lg' }),
+          noTilt,
+          'w-full font-medium'
+        )}
       >
         {isGithubLoading ? (
           <>

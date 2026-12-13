@@ -1,0 +1,111 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+const infraDir = join(process.cwd(), 'infrastructure/fantasy-production');
+
+function readInfra(file: string): string {
+  return readFileSync(join(infraDir, file), 'utf8');
+}
+
+describe('fantasy production GCP infrastructure policy', () => {
+  it('pins OpenTofu 1.12.5 and restricts deployment to Australian GCP regions', () => {
+    const versions = readInfra('versions.tf');
+    const variables = readInfra('variables.tf');
+
+    expect(versions).toContain('required_version = "= 1.12.5"');
+    expect(variables).toContain('default     = "australia-southeast2"');
+    expect(variables).toContain(
+      'contains(["australia-southeast1", "australia-southeast2"], var.gcp_region)'
+    );
+  });
+
+  it('enforces PostgreSQL 16, TLS-only, backups, PITR, deletion protection, and non-superuser roles', () => {
+    const database = readInfra('database.tf');
+
+    expect(database).toContain('database_version    = "POSTGRES_16"');
+    expect(database).toContain('ssl_mode     = "ENCRYPTED_ONLY"');
+    expect(database).toContain('point_in_time_recovery_enabled = true');
+    expect(database).toContain('deletion_protection = var.database_deletion_protection');
+    expect(database).toContain('prevent_destroy = true');
+    expect(database).toContain('name            = "statly_app"');
+    expect(database).toContain('name            = "statly_migrate"');
+    expect(database).not.toMatch(/name\s*=\s*"postgres"/);
+  });
+
+  it('keeps the direct migration secret isolated from every runtime service account and container', () => {
+    const iam = readInfra('iam.tf');
+    const compute = readInfra('compute.tf');
+
+    expect(iam).not.toContain('"direct_database_url"');
+    expect(compute).not.toContain('direct_database_url');
+  });
+
+  it('enforces hard Cloud Run scaling caps, Prisma connection budgets, and free billing alerts', () => {
+    const compute = readInfra('compute.tf');
+    const budget = readInfra('budget.tf');
+    const variables = readInfra('variables.tf');
+
+    expect(variables).toContain('variable "web_max_instances"');
+    expect(variables).toContain('variable "socket_max_instances"');
+    expect(variables).toContain('variable "worker_instance_count"');
+    expect(compute).toContain('max_instance_count = var.web_max_instances');
+    expect(compute).toContain('max_instance_count = var.socket_max_instances');
+    expect(compute).toContain('manual_instance_count = var.worker_instance_count');
+    expect(compute).toContain('name  = "PRISMA_CONNECTION_LIMIT"');
+    expect(compute).toContain('session_affinity = true');
+
+    expect(budget).toContain('resource "google_billing_budget" "fantasy_credit_guard"');
+    expect(budget).toContain('threshold_percent = 0.25');
+    expect(budget).toContain('threshold_percent = 0.625');
+    expect(budget).toContain('threshold_percent = 0.95');
+  });
+
+  it('keeps Redis Memorystore optional with noeviction and TLS when enabled', () => {
+    const variables = readInfra('variables.tf');
+    const redis = readInfra('redis.tf');
+
+    expect(variables).toMatch(/variable "use_gcp_memorystore"[\s\S]*?default\s*=\s*false/);
+    expect(redis).toContain('transit_encryption_mode = "SERVER_AUTHENTICATION"');
+    expect(redis).toContain('maxmemory-policy = "noeviction"');
+  });
+
+  it('deploys all 9 cron schedules and ETL trigger paused by default using OIDC without static secrets', () => {
+    const scheduler = readInfra('scheduler.tf');
+    const variables = readInfra('variables.tf');
+
+    const schedulerWithoutComments = scheduler
+      .split('\n')
+      .filter((line) => !line.trimStart().startsWith('#'))
+      .join('\n');
+
+    expect(variables).toMatch(/variable "enable_schedules"[\s\S]*?default\s*=\s*false/);
+    expect(scheduler).toContain('paused           = !var.enable_schedules');
+    expect(scheduler).toContain('oidc_token {');
+    expect(schedulerWithoutComments).not.toContain('CRON_SECRET');
+    expect(schedulerWithoutComments).not.toMatch(/Authorization/i);
+    for (const path of [
+      '/api/cron/waivers',
+      '/api/cron/scoring',
+      '/api/cron/trades',
+      '/api/cron/bloodsucker',
+      '/api/cron/afl-results',
+      '/api/cron/injuries',
+      '/api/cron/reminders',
+      '/api/cron/daily',
+      '/api/cron/prune-lobby',
+    ]) {
+      expect(scheduler).toContain(`path        = "${path}"`);
+    }
+  });
+
+  it('keeps etl/deploy.sh aligned with Australian region, 1Gi memory, and Cloud SQL support', () => {
+    const deploySh = readFileSync(join(process.cwd(), 'etl/deploy.sh'), 'utf8');
+
+    expect(deploySh).toContain('REGION=${DEPLOY_REGION:-"australia-southeast2"}');
+    expect(deploySh).toContain('ETL_MEMORY=${ETL_MEMORY:-"1Gi"}');
+    expect(deploySh).toContain('--set-cloudsql-instances=');
+    expect(deploySh).not.toContain('us-central1');
+  });
+});

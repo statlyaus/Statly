@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ fetchApi: vi.fn() }));
@@ -21,7 +21,7 @@ vi.mock('firebase/firestore', () => ({
 }));
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn() } }));
 
-import { useLiveData } from '@/hooks/useLiveData';
+import { LIVE_DATA_STALE_MINUTES, useLiveData } from '@/hooks/useLiveData';
 
 const match = {
   match_uid: 'm1',
@@ -90,5 +90,71 @@ describe('useLiveData', () => {
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.error).toBe('Internal server error');
+  });
+
+  // Each test makes at most two reads: a third dynamic import of the mocked module resolves to the
+  // real one in this runner.
+  async function loadedFreshGame() {
+    const fresh = { ...stat, last_seen_at: new Date().toISOString() };
+    mocks.fetchApi.mockResolvedValue({
+      data: { matches: [match], stats: [fresh], lastUpdate: fresh.last_seen_at },
+    });
+    const hook = renderHook(() => useLiveData({ enablePolling: false }));
+    await waitFor(() => expect(hook.result.current.isLoading).toBe(false));
+    return { ...hook, fresh };
+  }
+
+  it('keeps the live status on screen while a background refresh loads', async () => {
+    const { result } = await loadedFreshGame();
+
+    mocks.fetchApi.mockReturnValue(new Promise(() => {}));
+    act(() => result.current.refresh());
+
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.isLive).toBe(true);
+  });
+
+  it('keeps the scores and their time when a background refresh fails', async () => {
+    const { result, fresh } = await loadedFreshGame();
+
+    mocks.fetchApi.mockRejectedValue(new Error('Internal server error'));
+    act(() => result.current.refresh());
+
+    await waitFor(() => expect(result.current.error).toBe('Internal server error'));
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.liveMatches).toEqual([match]);
+    expect(result.current.lastUpdate).toBe(fresh.last_seen_at);
+  });
+
+  it('shows loading only for the first read, so a feed that is down does not flicker', async () => {
+    mocks.fetchApi.mockRejectedValue(new Error('Internal server error'));
+    const { result } = renderHook(() => useLiveData({ enablePolling: false }));
+    await waitFor(() => expect(result.current.error).toBe('Internal server error'));
+
+    mocks.fetchApi.mockReturnValue(new Promise(() => {}));
+    act(() => result.current.refresh());
+
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.error).toBe('Internal server error');
+  });
+
+  it('calls a game in progress delayed once the newest stat is too old', async () => {
+    const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+    mocks.fetchApi.mockResolvedValue({
+      data: {
+        matches: [match],
+        stats: [stat],
+        lastUpdate: minutesAgo(LIVE_DATA_STALE_MINUTES + 5),
+      },
+    });
+    const { result } = renderHook(() => useLiveData({ enablePolling: false }));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.isStale).toBe(true);
+
+    mocks.fetchApi.mockResolvedValue({
+      data: { matches: [match], stats: [stat], lastUpdate: minutesAgo(5) },
+    });
+    act(() => result.current.refresh());
+    await waitFor(() => expect(result.current.isStale).toBe(false));
   });
 });

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { sendPasswordResetEmail } from 'firebase/auth';
-import { alertStyles, buttonStyles, focusOutline } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles, focusOutline, noTilt } from '@/components/ui/controlStyles';
 import { auth } from '@/lib/firebase/clientAuth';
 import { cn } from '@/lib/utils';
 import { Mail, CheckCircle2, AlertTriangle } from 'lucide-react';
@@ -98,7 +98,7 @@ export default function ForgotPasswordForm() {
 
         <button
           type="submit"
-          className={cn(buttonStyles({ variant: 'primary' }), 'w-full')}
+          className={cn(buttonStyles({ variant: 'primary' }), noTilt, 'w-full')}
           disabled={submitting}
         >
           {submitting ? (
