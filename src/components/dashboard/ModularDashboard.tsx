@@ -7,7 +7,8 @@ import Link from 'next/link';
 
 import type { AuthUser } from '@/contexts/AuthContext';
 import { TeamMark } from '@/components/scores/MatchupScore';
-import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { buttonStyles, tableStyles, textLinkStyles } from '@/components/ui/controlStyles';
 import { fetchJson } from '@/lib/api';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { logger } from '@/lib/logger';
@@ -192,10 +193,12 @@ export default function ModularDashboard({
       <div className="mx-auto flex max-w-[var(--app-shell-max-width)] flex-col gap-5 px-4 pb-12 pt-6 sm:px-6 lg:px-8 2xl:px-10">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <h1 className="font-display text-3xl font-bold text-foreground">Your leagues</h1>
-          <div className="flex gap-2">
-            <SecondaryLink href="/leagues/join">Join league</SecondaryLink>
-            <SecondaryLink href="/leagues/new">Create league</SecondaryLink>
-          </div>
+          {state.kind !== 'ready' || leagues.length > 0 ? (
+            <div className="flex gap-2">
+              <SecondaryLink href="/leagues/join">Join league</SecondaryLink>
+              <SecondaryLink href="/leagues/new">Create league</SecondaryLink>
+            </div>
+          ) : null}
         </header>
 
         {state.kind === 'loading' ? (
@@ -238,16 +241,28 @@ export default function ModularDashboard({
         ) : null}
 
         {state.kind === 'ready' && leagues.length === 0 ? (
-          <section
-            aria-labelledby="no-leagues-heading"
-            className="border border-border bg-card px-4 py-6"
-          >
-            <h2 id="no-leagues-heading" className="font-semibold text-foreground">
-              You are not in a league yet
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Join a league with an invite code, or create one and invite your friends.
-            </p>
+          <section aria-labelledby="no-leagues-heading" className="border border-border bg-card">
+            <EmptyState
+              title="You are not in a league yet"
+              headingLevel={2}
+              titleId="no-leagues-heading"
+              message="Join a league with an invite code, or create one and invite your friends."
+              action={
+                <div className="mt-2 flex flex-col items-center gap-3">
+                  <div className="flex flex-wrap items-center justify-center gap-3">
+                    <Link href="/leagues/join" className={buttonStyles({ variant: 'primary' })}>
+                      Join league
+                    </Link>
+                    <Link href="/leagues/new" className={buttonStyles()}>
+                      Create league
+                    </Link>
+                  </div>
+                  <Link href="/help" className={textLinkStyles}>
+                    How Statly works
+                  </Link>
+                </div>
+              }
+            />
           </section>
         ) : null}
 

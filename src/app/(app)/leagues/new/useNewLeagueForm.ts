@@ -12,6 +12,7 @@ import { REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
 import { LEAGUE_CONSTRAINTS, type LeagueFormat } from '@/types/leagues';
 
 export const NEW_LEAGUE_TEAM_COUNTS = [8, 10, 12, 14, 16, 18] as const;
+export const NEW_LEAGUE_SCORING_FORMAT = 'nine-category';
 export const LEAGUE_NAME_MAX_LENGTH = LEAGUE_CONSTRAINTS.name.maxLength;
 
 export function getLeagueNameError(value: string): string | null {
@@ -42,7 +43,6 @@ function getCreateLeagueErrorMessage(err: unknown): string {
 export function useNewLeagueForm() {
   const [leagueName, setLeagueName] = useState('');
   const [teamCount, setTeamCount] = useState(12);
-  const [scoringFormat, setScoringFormat] = useState('nine-category');
   const [draftSchedule, setDraftSchedule] = useState<DraftScheduleValue>({
     date: '',
     time: '',
@@ -126,7 +126,7 @@ export function useNewLeagueForm() {
           name: leagueName.trim(),
           maxTeams: teamCount,
           privacy: 'private',
-          scoringFormat,
+          scoringFormat: NEW_LEAGUE_SCORING_FORMAT,
           categories: [...REAL_DATA_NINE_CATEGORY_PRESET],
           draftDate:
             scheduleResolution.status === 'valid'
@@ -155,8 +155,6 @@ export function useNewLeagueForm() {
     leagueName,
     teamCount,
     setTeamCount,
-    scoringFormat,
-    setScoringFormat,
     draftSchedule,
     draftType,
     setDraftType,

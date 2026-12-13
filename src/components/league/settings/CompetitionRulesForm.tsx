@@ -128,7 +128,7 @@ export function CompetitionRulesForm({
             className="h-10 rounded-md border border-border bg-field px-3"
           >
             <option value="INDIVIDUAL_GAME_START">Each player at AFL game start</option>
-            <option value="THURSDAY_7PM_AEST">Thursday 7:00 pm in league timezone</option>
+            <option value="THURSDAY_7PM_AEST">Thursday 7:00 pm Sydney time</option>
           </select>
         </label>
         <WholeNumberField

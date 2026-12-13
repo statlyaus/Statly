@@ -17,8 +17,10 @@ import {
   getRosterSizeFromPositionLimits,
   normalizeDraftAutoPickRules,
   normalizeDraftPickOrderMode,
+  normalizeDraftPositionLimits,
   type PositionLimitKey,
 } from '@/lib/draftSettings';
+import { isValidTimeZone } from '@/lib/timezone';
 import type { League } from '@/types/leagues';
 import { getConnectivityErrorMessage, isConnectivityError } from '@/utils/errorHandling';
 import {
@@ -43,6 +45,17 @@ function isDraftLinkedToLeague(league: League, createdDraft: DraftResponseShape)
 
 import { useDraftOrder } from './useDraftOrder';
 
+function parseInitialDraftTime(draftDate: string | undefined, timeZone: string): string {
+  if (!draftDate) return '';
+  const parsed = new Date(draftDate);
+  if (Number.isNaN(parsed.getTime())) return '';
+  return toScheduledTime(draftScheduleFromInstant(parsed, timeZone));
+}
+
+function resolveInitialTimeZone(leagueTimeZone?: string): string {
+  return leagueTimeZone && isValidTimeZone(leagueTimeZone) ? leagueTimeZone : 'Australia/Melbourne';
+}
+
 /** Commissioner draft setup: readiness, settings, draft order and creating the league's draft. */
 export function useDraftManager({
   league,
@@ -58,15 +71,18 @@ export function useDraftManager({
   const [existingDraft, setExistingDraft] = useState<ExistingDraft | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const [draftSettings, setDraftSettings] = useState<DraftSettings>({
-    scheduledTime: '',
-    draftType: 'snake',
-    timePerPick: 120,
-    timeZone: 'Australia/Melbourne',
-    enableReminders: true,
-    pickOrder: normalizeDraftPickOrderMode(league.pickOrder),
-    positionLimits: { ...DEFAULT_DRAFT_POSITION_LIMITS },
-    autoPickRules: { ...DEFAULT_DRAFT_AUTO_PICK_RULES },
+  const [draftSettings, setDraftSettings] = useState<DraftSettings>(() => {
+    const initialTimeZone = resolveInitialTimeZone(league.timeZone);
+    return {
+      scheduledTime: parseInitialDraftTime(league.draftDate, initialTimeZone),
+      draftType: league.draftType === 'linear' ? 'linear' : 'snake',
+      timePerPick: 120,
+      timeZone: initialTimeZone,
+      enableReminders: true,
+      pickOrder: normalizeDraftPickOrderMode(league.pickOrder),
+      positionLimits: { ...DEFAULT_DRAFT_POSITION_LIMITS },
+      autoPickRules: { ...DEFAULT_DRAFT_AUTO_PICK_RULES },
+    };
   });
 
   const { draftOrderMembers, draftOrderRandomized, randomizeDraftOrder, reorderDraftOrder } =
@@ -109,18 +125,20 @@ export function useDraftManager({
     }
   }, [league.id]);
 
-  // Initialize schedule defaults on mount.
+  // Seed schedule defaults from saved league settings, falling back to browser time zone and defaults only when unset.
   useEffect(() => {
     setDraftSettings((prev) => {
       let next = prev;
 
-      try {
-        const userTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-        if (userTimeZone && userTimeZone !== next.timeZone) {
-          next = { ...next, timeZone: userTimeZone };
+      if (!league.timeZone) {
+        try {
+          const userTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+          if (userTimeZone && isValidTimeZone(userTimeZone) && userTimeZone !== next.timeZone) {
+            next = { ...next, timeZone: userTimeZone };
+          }
+        } catch {
+          // Ignore if not available
         }
-      } catch {
-        // Ignore if not available
       }
 
       if (!next.scheduledTime) {
@@ -136,7 +154,58 @@ export function useDraftManager({
 
       return next;
     });
-  }, []);
+
+    let cancelled = false;
+    void fetchApi(`leagues/${league.id}/settings`)
+      .then((response) => {
+        if (cancelled || !response?.success || !response.data) return;
+        const saved = response.data as {
+          draftDate?: string | null;
+          timeZone?: string | null;
+          draftType?: string | null;
+          pickOrder?: string | null;
+          timePerPick?: number | null;
+          positionLimits?: Partial<Record<PositionLimitKey, number>> | null;
+          autoPickRules?: Partial<DraftAutoPickRules> | null;
+        };
+        setDraftSettings((prev) => {
+          const nextTimeZone =
+            saved.timeZone && isValidTimeZone(saved.timeZone) ? saved.timeZone : prev.timeZone;
+          const savedScheduled = saved.draftDate
+            ? parseInitialDraftTime(saved.draftDate, nextTimeZone)
+            : '';
+          return {
+            ...prev,
+            timeZone: nextTimeZone,
+            scheduledTime: savedScheduled || prev.scheduledTime,
+            draftType:
+              saved.draftType === 'linear' || saved.draftType === 'snake'
+                ? saved.draftType
+                : prev.draftType,
+            pickOrder: saved.pickOrder
+              ? normalizeDraftPickOrderMode(saved.pickOrder)
+              : prev.pickOrder,
+            timePerPick:
+              typeof saved.timePerPick === 'number' && saved.timePerPick > 0
+                ? saved.timePerPick
+                : prev.timePerPick,
+            positionLimits: saved.positionLimits
+              ? normalizeDraftPositionLimits(saved.positionLimits)
+              : prev.positionLimits,
+            autoPickRules: saved.autoPickRules
+              ? normalizeDraftAutoPickRules(saved.autoPickRules)
+              : prev.autoPickRules,
+          };
+        });
+      })
+      .catch(() => {
+        // Keep league/default seed if settings endpoint is unavailable.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [league.id, league.timeZone]);
 
   useEffect(() => {
     void refreshDraftState();

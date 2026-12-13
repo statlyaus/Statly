@@ -1,0 +1,91 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+import DataDeletionPage from '@/app/(public)/data-deletion/page';
+import PrivacyPolicyPage from '@/app/(public)/privacy/page';
+import { SignedInCard } from '@/components/auth/SignedInCard';
+import type { AuthFormState } from '@/components/auth/useAuthForm';
+import DraftStatusBanner from '@/components/draft/DraftStatusBanner';
+import { getLeagueTabFromSearch, getTabOptionLabel } from '@/components/league/leagueTabModel';
+import Alert from '@/components/ui/Alert';
+import { WaiverOverview } from '@/components/waivers/WaiverPanels';
+import { formatSignInMethod } from '@/contexts/AuthContext';
+
+describe('HIG Wave 9 regressions', () => {
+  it('formats active sign-in methods and shows email + method in SignedInCard', () => {
+    expect(formatSignInMethod(['apple.com'])).toBe('Using Sign in with Apple');
+    expect(formatSignInMethod(['google.com'])).toBe('Using Google');
+    expect(formatSignInMethod([])).toBeNull();
+
+    const form = {
+      className: '',
+      handleLogout: vi.fn(),
+      signOutFailed: false,
+    } as unknown as AuthFormState;
+
+    render(
+      <SignedInCard
+        form={form}
+        user={{
+          uid: 'apple-1',
+          displayName: 'Alex Smith',
+          email: 'abc123@privaterelay.appleid.com',
+          photoURL: null,
+          emailVerified: true,
+          providerIds: ['apple.com'],
+          metadata: {},
+        }}
+      />
+    );
+
+    expect(screen.getByText(/Using Sign in with Apple/)).toBeInTheDocument();
+    expect(screen.getByText('abc123@privaterelay.appleid.com')).toBeInTheDocument();
+    expect(screen.getByText('Email verified')).toBeInTheDocument();
+  });
+
+  it('uses distinct ARIA roles for error vs status Alerts', () => {
+    const { rerender } = render(<Alert type="error">Sign out failed</Alert>);
+    expect(screen.getByRole('alert')).toHaveTextContent('Sign out failed');
+
+    rerender(<Alert type="success">Saved</Alert>);
+    expect(screen.getByRole('status')).toHaveTextContent('Saved');
+  });
+
+  it('shows league-aware, dismissible waiver guidance with a link to /help#waivers', () => {
+    render(<WaiverOverview isFaab />);
+    expect(screen.getByText(/FAAB bidding league/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'How waivers work' })).toHaveAttribute(
+      'href',
+      '/help#waivers'
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide waiver note' }));
+    expect(screen.queryByText(/FAAB bidding league/i)).not.toBeInTheDocument();
+  });
+
+  it('announces pending trades and keeps league-settings gated for non-admins', () => {
+    expect(
+      getTabOptionLabel({ id: 'trades', name: 'Trades', badge: 2, badgeLabel: 'pending' })
+    ).toBe('Trades (2 pending)');
+    expect(getTabOptionLabel({ id: 'social', name: 'Chat', badge: 3 })).toBe('Chat (3 unread)');
+    expect(getLeagueTabFromSearch('league-settings', false)).toBe('team-settings');
+    expect(getLeagueTabFromSearch('league-settings', true)).toBe('league-settings');
+  });
+
+  it('includes a contextual tip and help link in DraftStatusBanner', () => {
+    render(<DraftStatusBanner status="SCHEDULED" />);
+    expect(screen.getByText(/queue players for auto-pick/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'How the draft works' })).toHaveAttribute(
+      'href',
+      '/help#draft'
+    );
+  });
+
+  it('states deletion timeframe and discloses first-party Web Vitals', () => {
+    render(<DataDeletionPage />);
+    expect(screen.getByText(/within 30 days/i)).toBeInTheDocument();
+
+    render(<PrivacyPolicyPage />);
+    expect(screen.getByText(/Web Vitals/i)).toBeInTheDocument();
+  });
+});

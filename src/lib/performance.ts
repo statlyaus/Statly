@@ -102,7 +102,7 @@ class PerformanceMonitor {
         JSON.stringify({
           ...metric,
           timestamp: Date.now(),
-          url: window.location.href,
+          url: `${window.location.origin}${window.location.pathname}`,
           userAgent: navigator.userAgent,
         })
       );
@@ -143,7 +143,7 @@ class PerformanceMonitor {
           ...metric,
           sessionId: this.sessionId,
           timestamp: Date.now(),
-          url: window.location.href,
+          url: `${window.location.origin}${window.location.pathname}`,
           userAgent: navigator.userAgent,
         }),
       });

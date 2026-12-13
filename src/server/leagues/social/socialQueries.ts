@@ -20,7 +20,7 @@ import {
   toSocialPost,
   toSocialReply,
 } from './socialDto';
-import { parseSocialPreferences } from './socialNotifications';
+import { markPostNotificationsRead, parseSocialPreferences } from './socialNotifications';
 import {
   LEAGUE_CHAT_EVENTS,
   LEAGUE_CHAT_MESSAGES,
@@ -135,6 +135,8 @@ export async function getLeagueSocialSummary(
     }),
   ]);
 
+  const preferences = parseSocialPreferences(member?.notificationSettingsJson);
+
   return {
     leagueId,
     seasonId: access.seasonId,
@@ -144,17 +146,17 @@ export async function getLeagueSocialSummary(
     mutedUntil: access.mutedUntil?.toISOString() ?? null,
     leagueConversationId: leagueConversation?.id ?? null,
     unread: {
-      chat: unreadChat,
-      conversations: unreadPrivate,
+      chat: preferences.chatInApp ? unreadChat : 0,
+      conversations: preferences.chatInApp ? unreadPrivate : 0,
       board: unreadBoard,
-      activity: unreadActivity,
+      activity: preferences.systemActivityInApp ? unreadActivity : 0,
     },
     latestSequence: {
       chat: latestChat._max.sequence ?? 0,
       board: latestBoard._max.sequence ?? 0,
       activity: latestActivity._max.sequence ?? 0,
     },
-    preferences: parseSocialPreferences(member?.notificationSettingsJson),
+    preferences,
     categories: categories.map(toSocialCategory),
   };
 }
@@ -407,6 +409,7 @@ export async function getSocialPostThread(
   });
   if (!post) throw new SocialError('NOT_FOUND', 'Discussion not found');
 
+  await markPostNotificationsRead(access, postId);
   const replies = await listSocialReplies(leagueId, userId, postId, options, access.seasonId);
   return {
     post: toSocialPost(post, userId),

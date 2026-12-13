@@ -40,22 +40,29 @@ export function LeagueDraftSettingsSection({ form }: { form: LeagueSettingsForm 
             className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
           />
         </label>
-        <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-          Draft Type
-          <select
-            value={settings.draft.draftType}
-            disabled={Boolean(draftStructureLock)}
-            onChange={(event) =>
-              updateDraftSettings({
-                draftType: event.target.value as LeagueSettingsDraftType,
-              })
-            }
-            className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
-          >
-            <option value="snake">Snake</option>
-            <option value="linear">Linear</option>
-          </select>
-        </label>
+        <div className="flex flex-col gap-2">
+          <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
+            Draft Type
+            <select
+              value={settings.draft.draftType}
+              disabled={Boolean(draftStructureLock)}
+              onChange={(event) =>
+                updateDraftSettings({
+                  draftType: event.target.value as LeagueSettingsDraftType,
+                })
+              }
+              className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+            >
+              <option value="snake">Snake</option>
+              <option value="linear">Linear</option>
+            </select>
+          </label>
+          <p className="text-xs font-normal leading-5 text-muted-foreground">
+            {settings.draft.draftType === 'linear'
+              ? 'Pick order stays the same in every round.'
+              : 'Pick order reverses each round.'}
+          </p>
+        </div>
         <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
           Pick Order
           <select

@@ -165,6 +165,8 @@ export default function LeagueTabs({
                   leagueId={league.id}
                   currentUserId={currentUserId}
                   timeZone={league.timeZone}
+                  draftCompleted={draftReadiness?.status === 'completed'}
+                  onNavigate={handleTabChange}
                 />
               )}
 

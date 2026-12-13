@@ -46,7 +46,7 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
       aria-label={`${playerName ?? 'Player'} match logs`}
       className={cn(
         tableStyles.frame,
-        'max-w-full overflow-x-auto focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-[3px] lg:max-h-[680px] lg:overflow-auto'
+        'max-w-full overflow-x-auto focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-[3px] lg:max-h-[680px] lg:overflow-auto print:max-h-none print:overflow-visible'
       )}
     >
       <table
@@ -72,7 +72,7 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
           <col className="w-24" />
           {!compact && <col className="w-24" />}
         </colgroup>
-        <thead className="sticky top-0 z-10 border-b border-border bg-muted text-sm font-medium text-muted-foreground">
+        <thead className="sticky top-0 z-10 border-b border-border bg-muted text-sm font-medium text-muted-foreground print:static">
           <tr className={cn(tableStyles.headRow, 'bg-transparent')}>
             <th scope="col" aria-sort={ariaSort('season')} className={headCell}>
               <SortButton {...sortProps} field="season" label="season">

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Bell } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
-import Button from '@/components/ui/Button';
+import { buttonStyles, textLinkStyles } from '@/components/ui/controlStyles';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type { LeagueNotificationKind, LeagueNotificationList } from '@/types/social';
@@ -125,22 +125,30 @@ export function LeagueNotificationBell({
           <div className="flex items-center justify-between gap-2 pb-2">
             <h2 className="text-base font-semibold">Notifications</h2>
             {unread > 0 ? (
-              <Button variant="ghost" size="sm" onClick={() => void markRead({ all: true })}>
+              <button
+                type="button"
+                className={buttonStyles({ variant: 'ghost', size: 'sm' })}
+                onClick={() => void markRead({ all: true })}
+              >
                 Mark all read
-              </Button>
+              </button>
             ) : null}
           </div>
           {failed && !list ? (
-            <div className="space-y-2 py-2 text-sm text-muted-foreground">
+            <div role="alert" className="space-y-2 py-2 text-sm text-muted-foreground">
               <p>Notifications could not load.</p>
-              <Button variant="secondary" size="sm" onClick={() => void load()}>
+              <button
+                type="button"
+                className={buttonStyles({ size: 'sm' })}
+                onClick={() => void load()}
+              >
                 Try again
-              </Button>
+              </button>
             </div>
           ) : list && list.items.length === 0 ? (
             <p className="py-2 text-sm text-muted-foreground">
               Nothing yet. Announcements show up here, and so do new discussions you switch on in
-              social notifications.
+              notification settings.
             </p>
           ) : list ? (
             <ul className="-mx-1 max-h-80 overflow-y-auto">
@@ -165,15 +173,26 @@ export function LeagueNotificationBell({
                         {item.actorTeamName ? ` from ${item.actorTeamName}` : ''} ·{' '}
                         {formatWhen(item.createdAt)}
                       </span>
-                      <span className="block truncate text-sm font-medium">{item.title}</span>
+                      <span className="block line-clamp-2 text-sm font-medium">{item.title}</span>
                     </span>
                   </Link>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="py-2 text-sm text-muted-foreground">Loading…</p>
+            <p role="status" className="py-2 text-sm text-muted-foreground">
+              Loading…
+            </p>
           )}
+          <div className="mt-2 border-t border-border pt-2">
+            <Link
+              href={`/leagues/${encodeURIComponent(leagueId)}?tab=team-settings`}
+              onClick={() => setOpen(false)}
+              className={`${textLinkStyles} text-xs`}
+            >
+              Notification settings
+            </Link>
+          </div>
         </PopoverContent>
       </Popover>
     </div>

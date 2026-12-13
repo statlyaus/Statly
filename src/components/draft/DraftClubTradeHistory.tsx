@@ -283,7 +283,7 @@ export function DraftClubTradeHistory({
             <p className="text-xs font-semibold text-muted-foreground">Trade index</p>
             <h3 className="text-xl font-semibold text-foreground">Scan this club</h3>
             <p className="text-sm text-muted-foreground">
-              Newest season first. Click a trade title for the full page.
+              Newest season first. Select a trade title for the full page.
             </p>
           </div>
           <div className="border border-border bg-background px-3 py-1 text-sm text-muted-foreground">

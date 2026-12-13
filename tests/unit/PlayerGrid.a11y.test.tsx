@@ -127,16 +127,19 @@ describe('PlayerGrid accessibility', () => {
     const statlyZInfo = screen.getByRole('button', { name: 'About Statly Z' });
     expect(statlyZSort).not.toHaveAttribute('title');
 
-    act(() => statlyZInfo.focus());
-    const statlyZTooltip = await screen.findByRole('tooltip');
-    expect(statlyZTooltip).toHaveTextContent(
+    fireEvent.click(statlyZInfo);
+    const statlyZDialog = await screen.findByRole('dialog', { name: 'About Statly Z' });
+    expect(statlyZDialog).toHaveTextContent(
       "Statly Z combines a player's results across your league's scoring categories. Higher is better."
     );
-    expect(statlyZInfo).toHaveAttribute('aria-describedby', statlyZTooltip.id);
+    expect(within(statlyZDialog).getByRole('link', { name: 'How Statly Z works' })).toHaveAttribute(
+      'href',
+      '/help#draft'
+    );
     expect(statlyZSort).not.toHaveAttribute('aria-describedby');
 
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'About Statly Z' })).not.toBeInTheDocument();
     expect(statlyZInfo).toHaveFocus();
 
     fireEvent.click(statlyZSort);

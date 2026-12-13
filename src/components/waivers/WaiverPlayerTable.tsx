@@ -4,6 +4,7 @@ import React from 'react';
 
 import { ClubSquare } from '@/components/ui/ClubSquare';
 import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
+import { StatlyZInfoPopover } from '@/components/ui/StatlyZInfoPopover';
 import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 import {
@@ -65,7 +66,7 @@ export function WaiverPlayerTable({
         tabIndex={0}
         role="region"
         aria-label="Available waiver players"
-        className="overflow-x-auto focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-[3px] lg:max-h-[680px] lg:overflow-auto"
+        className="overflow-x-auto focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-[3px] lg:max-h-[680px] lg:overflow-auto print:max-h-none print:overflow-visible"
       >
         <table
           className={cn(tableStyles.table, 'table-fixed')}
@@ -87,7 +88,7 @@ export function WaiverPlayerTable({
             )}
             <col style={{ width: ACTIONS_COLUMN_WIDTH }} />
           </colgroup>
-          <thead className="sticky top-0 z-10 border-b border-border bg-muted text-sm font-medium text-muted-foreground">
+          <thead className="sticky top-0 z-10 border-b border-border bg-muted text-sm font-medium text-muted-foreground print:static">
             <tr className={cn(tableStyles.headRow, 'bg-transparent')}>
               <th
                 scope="col"
@@ -178,8 +179,9 @@ export function WaiverPlayerTable({
                   <td className={tableStyles.td}>
                     <div className="space-y-2">
                       <div>
-                        <div className="text-[0.6875rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-                          Statly Z
+                        <div className="inline-flex items-center gap-1 text-[0.6875rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                          <span>Statly Z</span>
+                          <StatlyZInfoPopover align="start" />
                         </div>
                         <div className="mt-1 text-lg font-semibold leading-none text-foreground">
                           {statlyZ === null ? 'Pending' : statlyZ.toFixed(2)}

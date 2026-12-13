@@ -293,3 +293,15 @@ section.tt svg text {
     display: none;
   }
 }
+@media print {
+  .tt-replay {
+    display: none;
+  }
+  .tt-reveal-rect {
+    width: 100% !important;
+  }
+  .tt-chart-tree .tt-player {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

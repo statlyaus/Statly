@@ -22,9 +22,12 @@ export default async function AppRouteLayout({ children }: { readonly children: 
   const userId = await getAuthenticatedUserIdFromServerContext();
   if (!userId) {
     const requestPath = (await headers()).get('x-statly-request-path');
-    const safeRequestPath =
-      requestPath?.startsWith('/') && !requestPath.startsWith('//') ? requestPath : '/';
-    redirect(`/login?next=${encodeURIComponent(safeRequestPath)}`);
+    const isPublicAppPage = requestPath === '/help';
+    if (!isPublicAppPage) {
+      const safeRequestPath =
+        requestPath?.startsWith('/') && !requestPath.startsWith('//') ? requestPath : '/';
+      redirect(`/login?next=${encodeURIComponent(safeRequestPath)}`);
+    }
   }
 
   return (
@@ -32,7 +35,9 @@ export default async function AppRouteLayout({ children }: { readonly children: 
       <PerformanceMonitor />
       <AuthProvider initialUserId={userId}>
         <LeagueSocialAppProvider>
-          <AppLayout showBasketball={canUseBasketball(userId)}>{children}</AppLayout>
+          <AppLayout showBasketball={userId ? canUseBasketball(userId) : false}>
+            {children}
+          </AppLayout>
         </LeagueSocialAppProvider>
       </AuthProvider>
     </PageErrorBoundary>
