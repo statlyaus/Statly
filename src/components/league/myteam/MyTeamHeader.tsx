@@ -34,7 +34,8 @@ export function MyTeamHeader({ team }: { team: MyTeamPanelState }) {
         </p>
       </div>
       {rounds.length > 0 && round !== null ? (
-        <div className="flex items-center gap-1">
+        // 8px apart, so a focus ring (7px out) never lands on the round menu (Apple, Lockups).
+        <div className="flex items-center gap-2">
           <button
             type="button"
             aria-label="Previous round"

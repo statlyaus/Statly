@@ -3,7 +3,7 @@
 import type { KeyboardEvent, ReactElement, ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 
-import { chipStyles } from '@/components/ui/controlStyles';
+import { chipStyles, focusInset } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 export type DraftLeftRailMode = 'roster' | 'queue' | 'watchlist';
@@ -225,6 +225,9 @@ export default function DraftLeftRail({
               onKeyDown={handleTabKeyDown}
               className={cn(
                 chipStyles({ picked: isActive }),
+                // The rail clips anything past its edge, so the ring sits inside the tab (Apple,
+                // Lockups: room to grow).
+                focusInset,
                 'min-w-0 justify-center gap-1 px-2 text-xs'
               )}
             >

@@ -6,7 +6,7 @@ import { StandingsLadder } from '@/components/league/standings/StandingsLadder';
 import { StandingsRace } from '@/components/league/standings/StandingsRace';
 import { StandingsResults } from '@/components/league/standings/StandingsResults';
 import type { StandingsData } from '@/components/league/standings/standingsFormat';
-import { focusOutline } from '@/components/ui/controlStyles';
+import { focusInset } from '@/components/ui/controlStyles';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 
 interface LeagueStandingsPanelProps {
@@ -126,7 +126,8 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
               setView(next.id);
               document.getElementById(`standings-tab-${next.id}`)?.focus();
             }}
-            className={`-mb-px min-h-11 border-b-[3px] px-3 text-sm font-semibold ${focusOutline} ${
+            // Bar tabs draw the ring inside, so it never covers the next tab (Apple, Lockups).
+            className={`-mb-px min-h-11 border-b-[3px] px-3 text-sm font-semibold ${focusInset} ${
               view === entry.id
                 ? 'border-brand-bar text-foreground'
                 : 'border-transparent text-muted-foreground hover:text-foreground'
