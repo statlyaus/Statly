@@ -46,11 +46,11 @@ export const draftHubSubtlePanelClass = 'border border-border bg-card';
 
 /** Season / headline chips (e.g. `Season 2025`, trade counts, year span). */
 export const draftHubSkyPillClass =
-  'inline-flex shrink-0 items-center border border-primary/20 bg-background/90 px-3 py-1 text-sm font-semibold text-primary';
+  'inline-flex shrink-0 items-center border border-primary/20 bg-background px-3 py-1 text-sm font-semibold text-primary';
 
 /** Compact chip for dense tables (trades count, years). */
 export const draftHubSkyPillSmClass =
-  'inline-flex shrink-0 items-center justify-center border border-primary/20 bg-background/90 px-2.5 py-0.5 text-xs font-semibold text-primary tabular-nums';
+  'inline-flex shrink-0 items-center justify-center border border-primary/20 bg-background px-2.5 py-0.5 text-xs font-semibold text-primary tabular-nums';
 
 /** Neutral metric chip for dense layouts (e.g. assets count in tables). */
 export const draftHubSlatePillSmClass =

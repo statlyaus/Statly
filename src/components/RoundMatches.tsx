@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 import { fetchApi } from '@/lib/api';
 import { Spinner } from './ui/Spinner';
-import { getTeamLogo } from '@/lib/teamLogos';
-import Image from 'next/image';
+import { ClubSquare } from './ui/ClubSquare';
+import { formatLeagueTime } from '@/lib/leagueTime';
 import { isAbortError } from '@/lib/utils';
 
 type RoundMatchesProps = {
@@ -105,22 +105,22 @@ export const RoundMatches = ({ round, season, initialMatches }: RoundMatchesProp
             className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-4 gap-y-1 py-3"
           >
             <span className="flex min-w-0 items-center justify-end gap-2 text-right font-semibold">
-              {match.homeTeam}
-              <Image src={getTeamLogo(match.homeTeam)} alt="" width={24} height={24} />
+              <ClubSquare club={match.homeTeam} />
             </span>
             <span className="text-center font-semibold tabular-nums">
               {hasScores ? `${match.scoreHome} – ${match.scoreAway}` : 'v'}
             </span>
             <span className="flex min-w-0 items-center gap-2 font-semibold">
-              <Image src={getTeamLogo(match.awayTeam)} alt="" width={24} height={24} />
-              {match.awayTeam}
+              <ClubSquare club={match.awayTeam} />
             </span>
             <p className="col-span-3 text-center text-sm text-muted-foreground">
               {hasScores ? null : (
                 <span>{STATUS_LABELS[match.status ?? 'scheduled'] ?? 'Scheduled'}</span>
               )}
               {hasScores || !match.matchDate ? null : ' · '}
-              {match.matchDate ? <span>{new Date(match.matchDate).toLocaleString()}</span> : null}
+              {match.matchDate ? (
+                <span>{formatLeagueTime(match.matchDate, 'Australia/Melbourne')}</span>
+              ) : null}
             </p>
           </li>
         );

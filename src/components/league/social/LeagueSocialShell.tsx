@@ -134,7 +134,7 @@ export default function LeagueSocialShell({
         {showHeader ? (
           <div className="flex items-start justify-between gap-3 px-1 pb-3">
             <div>
-              <h1 className="font-display text-3xl font-bold leading-none text-foreground">
+              <h1 className="font-display text-3xl font-bold leading-[1.08] text-foreground">
                 {title}
               </h1>
               <p className="mt-1 text-sm text-muted-foreground">{VIEW_DESCRIPTIONS[activeView]}</p>

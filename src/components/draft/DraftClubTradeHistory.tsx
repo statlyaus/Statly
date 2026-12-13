@@ -114,7 +114,7 @@ export function DraftClubTradeHistory({
             </div>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground md:text-base">
               Every recorded draft trade involving {clubName}. Search by title, year, pick text, or
-              trade id—then open a row for the full breakdown on the trade page.
+              trade id, then open a row for the full breakdown on the trade page.
             </p>
             <nav
               className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground"

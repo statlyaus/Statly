@@ -1,9 +1,8 @@
 // src/components/players/PlayerSummaryCard.tsx
 'use client';
 
-import Image from 'next/image';
 import React from 'react';
-import { getTeamLogo } from '@/lib/teamLogos';
+import { ClubSquare } from '@/components/ui/ClubSquare';
 import { capitalizeWords } from '@/lib/utils';
 import type { Player } from '@/types/players';
 import { badgeStyles } from '@/components/ui/controlStyles';
@@ -35,24 +34,12 @@ const PlayerSummaryCard: React.FC<Props> = ({ player }) => {
   const summaryStats = summary as Record<string, number>;
   const displayName = capitalizeWords(name) || 'Unknown player';
   const displayPosition = position ? String(position) : '-';
-  const teamLogo = getTeamLogo(team || '');
 
   return (
     <section className="overflow-hidden border border-border bg-card">
       <div className="ground-ink px-5 py-6 sm:px-7">
         <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
           <div className="flex min-w-0 gap-4">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center border border-border bg-card p-2">
-              <Image
-                src={teamLogo}
-                alt={`${team || 'AFL'} logo`}
-                width={48}
-                height={48}
-                className="h-12 w-12 object-contain"
-                style={{ width: 'auto', height: 'auto' }}
-                unoptimized={teamLogo.endsWith('.svg')}
-              />
-            </div>
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 Player profile
@@ -60,8 +47,12 @@ const PlayerSummaryCard: React.FC<Props> = ({ player }) => {
               <h1 className="mt-2 break-words text-3xl font-bold leading-tight sm:text-4xl">
                 {displayName}
               </h1>
-              <div className="mt-4 flex flex-wrap gap-2">
-                {team && <span className={badgeStyles({ size: 'md', caps: false })}>{team}</span>}
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                {team && (
+                  <span className={badgeStyles({ size: 'md', caps: false })}>
+                    <ClubSquare club={team} />
+                  </span>
+                )}
                 {position && (
                   <span className={badgeStyles({ size: 'md', caps: false })}>{position}</span>
                 )}

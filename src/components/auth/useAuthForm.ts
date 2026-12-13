@@ -105,7 +105,7 @@ export function useAuthForm({
     const passwordValidation = validatePassword(password, isSignup);
 
     if (!emailValidation.isValid || !passwordValidation.isValid) {
-      setError('Please fix the validation errors above');
+      setError('Fix the validation errors above.');
       setIsSubmitting(false);
       return;
     }
@@ -119,10 +119,10 @@ export function useAuthForm({
     try {
       if (isSignup) {
         await signup(email, password);
-        showNotification('success', 'Account created successfully! Welcome to Statly!');
+        showNotification('success', 'Account created.');
       } else {
         await login(email, password);
-        showNotification('success', 'Welcome back! You are now signed in.');
+        showNotification('success', 'Signed in.');
       }
       redirectAfterAuthentication();
     } catch (err: unknown) {
@@ -137,7 +137,7 @@ export function useAuthForm({
     setIsGoogleLoading(true);
     try {
       await loginWithGoogle();
-      showNotification('success', 'Successfully signed in with Google!');
+      showNotification('success', 'Signed in with Google.');
       redirectAfterAuthentication();
     } catch (err: unknown) {
       setError(authErrorMessage(err, isSignup));
@@ -151,7 +151,7 @@ export function useAuthForm({
     setIsGithubLoading(true);
     try {
       await loginWithFacebook();
-      showNotification('success', 'Successfully signed in with Facebook!');
+      showNotification('success', 'Signed in with Facebook.');
       redirectAfterAuthentication();
     } catch (err: unknown) {
       setError(authErrorMessage(err, isSignup));
@@ -165,7 +165,7 @@ export function useAuthForm({
     setIsAppleLoading(true);
     try {
       await loginWithApple();
-      showNotification('success', 'Successfully signed in with Apple!');
+      showNotification('success', 'Signed in with Apple.');
       redirectAfterAuthentication();
     } catch (err: unknown) {
       setError(authErrorMessage(err, isSignup));
@@ -240,7 +240,7 @@ export function useAuthForm({
     setSignOutFailed(false);
     try {
       await logout();
-      showNotification('success', 'Successfully signed out');
+      showNotification('success', 'Signed out.');
     } catch {
       // Shown beside the Sign Out button: the toast only renders once the user is signed out.
       setSignOutFailed(true);

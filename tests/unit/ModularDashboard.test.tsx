@@ -331,7 +331,9 @@ describe('ModularDashboard', () => {
 
     render(<ModularDashboard user={user} />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('We could not load your leagues.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Leagues could not be loaded. Try again in a moment.'
+    );
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 });

@@ -45,7 +45,7 @@ const rowFocusOutline =
   'focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-dashed focus-visible:outline-ring';
 // The hero's edges (`.mh-edge` in marketHero.css), so every section lines up with its words.
 const container = 'mh-edge';
-const sectionTitle = 'font-display text-5xl font-extrabold leading-none sm:text-6xl';
+const sectionTitle = 'font-display text-5xl font-extrabold leading-[1.08] sm:text-6xl';
 export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
   const { stories } = list;
   const ladderYears = tradeLadderByYear(stories);

@@ -104,13 +104,13 @@ export function TradeOfferCard({
         <div className="flex min-w-0 items-start gap-3">
           <TeamMark teamName={opponentParty.teamName} logoUrl={null} />
           <div className="min-w-0">
-            <p className="truncate text-xs font-semibold text-muted-foreground">
+            <p className="break-words text-xs font-semibold text-muted-foreground">
               {`${opponentParty.teamName} · Offer ${offer.sequence}`}
             </p>
-            <h3 className="truncate font-display text-lg font-bold leading-tight text-foreground">
+            <h3 className="break-words font-display text-lg font-bold leading-tight text-foreground">
               {displayTitle}
             </h3>
-            <p className="truncate text-xs text-muted-foreground">
+            <p className="break-words text-xs text-muted-foreground">
               {sendingHeading}{' '}
               <span className="font-semibold text-foreground">
                 {formatPackageSummary(sendingPlayers)}

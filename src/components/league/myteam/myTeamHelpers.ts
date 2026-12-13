@@ -1,5 +1,6 @@
 import type { ClubRecord } from '@/components/league/noLosers/noLosersDisplay';
 import { formatLeagueTime } from '@/lib/leagueTime';
+import { preferredScrollBehavior } from '@/lib/motionPreference';
 import type { LineupSlotSettings } from '@/server/leagues/scoringTypes';
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
 
@@ -171,7 +172,9 @@ export function roundStateLabel(summary: RoundSummary, now: Date): string {
 export function revealRow(selector: string) {
   if (typeof window === 'undefined' || !window.matchMedia?.('(min-width: 1024px)').matches) return;
   window.requestAnimationFrame(() => {
-    document.querySelector(selector)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    document
+      .querySelector(selector)
+      ?.scrollIntoView({ block: 'nearest', behavior: preferredScrollBehavior() });
   });
 }
 

@@ -15,6 +15,7 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { buttonStyles } from '@/components/ui/controlStyles';
+import { formatLeagueTime } from '@/lib/leagueTime';
 import type { SocialMessage } from '@/types/social';
 
 import SafeSocialText from './SafeSocialText';
@@ -296,7 +297,7 @@ export default function ActivityPanel({
                             dateTime={item.createdAt}
                             className="mt-1 block text-xs text-muted-foreground"
                           >
-                            {new Date(item.createdAt).toLocaleString()}
+                            {formatLeagueTime(item.createdAt, undefined)}
                           </time>
                         </div>
                         {onDiscuss ? (
