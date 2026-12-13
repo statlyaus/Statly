@@ -293,14 +293,20 @@ describe('LeagueTradeCentrePanel', () => {
       counts: { ...snapshot.counts, inbox: 2 },
     });
 
+    const toggles = () => screen.getAllByRole('button', { name: 'Offer details: Alpha ↔ Beta' });
     expect(screen.getAllByRole('heading', { name: 'Verdict' })).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Collapse Alpha ↔ Beta' })).toBeInTheDocument();
+    expect(toggles().map((toggle) => toggle.getAttribute('aria-expanded'))).toEqual([
+      'true',
+      'false',
+    ]);
 
-    await user.click(screen.getByRole('button', { name: 'Expand Alpha ↔ Beta' }));
+    await user.click(toggles()[1]);
 
     expect(screen.getAllByRole('heading', { name: 'Verdict' })).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Collapse Alpha ↔ Beta' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Expand Alpha ↔ Beta' })).toBeInTheDocument();
+    expect(toggles().map((toggle) => toggle.getAttribute('aria-expanded'))).toEqual([
+      'false',
+      'true',
+    ]);
   });
 
   it('keeps the unavailable state title and warning surface in the approved hierarchy', () => {

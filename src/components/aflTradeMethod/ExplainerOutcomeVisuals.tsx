@@ -11,6 +11,7 @@ import {
   SEASON_BARS_TITLE,
   seasonBars,
 } from './ExplainerIntroVisuals';
+import { disclosureSummary } from '@/components/ui/Disclosure';
 
 export function Stint() {
   const produced = lastOf(DAWSON_TRADE.dawsonLine).produced;
@@ -70,7 +71,7 @@ export function ValueLine() {
           </span>
         </div>
         <details>
-          <summary className="cursor-pointer text-[0.8125rem] text-muted-foreground">
+          <summary className={cn(disclosureSummary, 'text-[0.8125rem] text-muted-foreground')}>
             Show the values
           </summary>
           <table className={cn(tableStyles.compactTable, 'mt-2 text-[0.8125rem]')}>

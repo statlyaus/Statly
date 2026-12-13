@@ -5,6 +5,8 @@ import { AflTradeValueSummaryCard } from '@/components/draft/AflTradeValueSummar
 import { DraftTeamLogo } from '@/components/draft/DraftHubState';
 import { DraftTradeDetail } from './DraftTradeDetail';
 import { badgeStyles, buttonStyles, textLinkStyles } from '@/components/ui/controlStyles';
+import { DisclosureChevron } from '@/components/ui/Disclosure';
+import { cn } from '@/lib/utils';
 import {
   fallbackClubSlug,
   summarizeClubReceives,
@@ -87,33 +89,23 @@ export function DraftTradesMobileList({ explorer }: { explorer: DraftTradesExplo
               </div>
               <button
                 type="button"
-                className={buttonStyles({
-                  variant: isExpanded ? 'primary' : 'ghost',
-                  size: 'xs',
-                })}
+                className={cn(
+                  buttonStyles({
+                    variant: isExpanded ? 'primary' : 'ghost',
+                    size: 'xs',
+                  }),
+                  'min-h-11'
+                )}
                 onClick={() => toggleExpanded(trade.tradeId)}
                 onMouseEnter={() => prefetchTradeDetail(trade.tradeId)}
                 onFocus={() => prefetchTradeDetail(trade.tradeId)}
                 aria-expanded={isExpanded}
-                aria-controls={`mobile-trade-panel-${trade.tradeId}`}
+                aria-controls={isExpanded ? `mobile-trade-panel-${trade.tradeId}` : undefined}
+                aria-label={`Trade details: ${trade.title}`}
                 data-no-row-toggle
               >
-                <span className="text-xs font-semibold">
-                  {isLoadingDetail
-                    ? 'Loading details'
-                    : isExpanded
-                      ? 'Hide details'
-                      : 'Show details'}
-                  <span className="sr-only">: {trade.title}</span>
-                </span>
-                <span
-                  aria-hidden="true"
-                  className={`text-xs leading-none transition-transform motion-safe:duration-200 ${
-                    isExpanded ? 'rotate-180' : ''
-                  }`}
-                >
-                  v
-                </span>
+                <span className="text-xs font-semibold">Trade details</span>
+                <DisclosureChevron open={isExpanded} />
               </button>
             </div>
             {showPerTradeValuations && (atTradeValue || currentValue) ? (

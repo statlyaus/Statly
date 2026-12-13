@@ -3,6 +3,8 @@ import Link from 'next/link';
 import type { AflTradeStorySampleSummary } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
 
 import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
+import { disclosureSummary } from '@/components/ui/Disclosure';
+import { cn } from '@/lib/utils';
 
 import { ClubSquare } from './ClubBadge';
 import { ApplyOnChangeForm } from './ApplyOnChangeForm';
@@ -15,6 +17,9 @@ import {
 } from './tradesListQuery';
 import { clubCounts, yearCounts } from './tradesPreviewModel';
 
+// The rail shows only from xl (desktop), so its group rows stay 24px, the style guide's floor away from
+// phones; twMerge lets this replace the recipe's 44px.
+const railSummarySize = 'min-h-6 px-2 py-1';
 const label = 'font-display ts-small font-bold tracking-[0.1em] text-muted-foreground uppercase';
 /** Group headings in the filter rail: Apple's Labels and the style guide keep these out of capitals. */
 const groupHeading = 'font-display ts-small font-bold text-muted-foreground';
@@ -119,7 +124,7 @@ export function TradesRail({ stories, query, choices }: FilterProps) {
         </ul>
       </div>
       <details open className="rail-group">
-        <summary className={`${groupHeading} min-h-6 cursor-pointer px-2 py-1`}>Year</summary>
+        <summary className={cn(disclosureSummary, groupHeading, railSummarySize)}>Year</summary>
         <ul>
           <RailLink
             href={tradesListHref({ ...atYear, year: null })}
@@ -141,7 +146,7 @@ export function TradesRail({ stories, query, choices }: FilterProps) {
         </ul>
       </details>
       <details open className="rail-group">
-        <summary className={`${groupHeading} min-h-6 cursor-pointer px-2 py-1`}>Club</summary>
+        <summary className={cn(disclosureSummary, groupHeading, railSummarySize)}>Club</summary>
         {query.club === null ? null : (
           <div className="px-2 pb-1">
             <Link

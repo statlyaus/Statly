@@ -1,9 +1,12 @@
 'use client';
 
-import { ChevronDown, ChevronRight, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import { useId, useState } from 'react';
 
 import { LeagueSocialDiscussButton } from '@/components/league/LeagueSocialDiscussButton';
+import { DisclosureChevron, disclosureSummary } from '@/components/ui/Disclosure';
+import { focusOutline } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import type {
   LeagueTradeDto,
   TradeOfferPlayerDto,
@@ -124,13 +127,12 @@ export function TradeOfferDetails({
           aria-expanded={showBreakdown}
           aria-controls={breakdownId}
           onClick={() => setShowBreakdown((current) => !current)}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-cut px-2 text-sm font-semibold text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {showBreakdown ? (
-            <ChevronDown aria-hidden="true" className="size-4" />
-          ) : (
-            <ChevronRight aria-hidden="true" className="size-4" />
+          className={cn(
+            'inline-flex min-h-11 items-center gap-1.5 rounded-cut px-2 text-sm font-semibold text-foreground hover:bg-accent',
+            focusOutline
           )}
+        >
+          <DisclosureChevron open={showBreakdown} />
           All categories
         </button>
         {showBreakdown ? (
@@ -200,8 +202,8 @@ function TradeHistory({ trade }: { trade: LeagueTradeDto }): React.JSX.Element {
   const offers = [...trade.offerHistory].sort((left, right) => left.sequence - right.sequence);
 
   return (
-    <details className="border-t border-border px-4 py-3 sm:px-5">
-      <summary className="cursor-pointer text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <details className="border-t border-border px-4 pb-2 sm:px-5">
+      <summary className={cn(disclosureSummary, 'text-sm font-semibold text-foreground')}>
         Trade history
       </summary>
       {offers.length > 1 && (

@@ -11,7 +11,7 @@ export function socketMetricsAccess(
 ): 'allowed' | 'unauthorized' | 'unconfigured' {
   const expected = (env.METRICS_BEARER_TOKEN ?? '').trim();
   if (!expected) return env.NODE_ENV === 'production' ? 'unconfigured' : 'allowed';
-  const supplied = /^Bearer\s+(.+)$/iu.exec((authorization ?? '').trim())?.[1]?.trim() ?? '';
+  const supplied = /^Bearer\s+(\S.*)$/iu.exec((authorization ?? '').trim())?.[1]?.trim() ?? '';
   const a = Buffer.from(supplied);
   const b = Buffer.from(expected);
   return a.length === b.length && timingSafeEqual(a, b) ? 'allowed' : 'unauthorized';

@@ -1,9 +1,10 @@
 'use client';
 
 import { Settings } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import type {
   SocialChannel,
   SocialDiscussionContext,
@@ -66,6 +67,7 @@ export default function LeagueSocialShell({
   const activeView = view;
   const [selectedPostId, setSelectedPostId] = useState<string | null>(initialPostId ?? null);
   const [showPreferences, setShowPreferences] = useState(false);
+  const preferencesId = useId();
   const [acceptingStandards, setAcceptingStandards] = useState(false);
   const [standardsError, setStandardsError] = useState<string | null>(null);
   const [documentVisible, setDocumentVisible] = useState(
@@ -76,6 +78,8 @@ export default function LeagueSocialShell({
     board: false,
     activity: false,
   });
+  // The panel needs the member's saved preferences, so it opens only once they have loaded.
+  const preferencesOpen = showPreferences && controller.summary !== null;
   const selectedPost = controller.posts.find((post) => post.id === selectedPostId) ?? null;
   const selectedThread = selectedPostId ? controller.threads[selectedPostId] : undefined;
 
@@ -115,8 +119,12 @@ export default function LeagueSocialShell({
     <button
       type="button"
       onClick={() => setShowPreferences((preferencesVisible) => !preferencesVisible)}
-      aria-expanded={showPreferences}
-      className="inline-flex size-10 shrink-0 items-center justify-center rounded-cut text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      aria-expanded={preferencesOpen}
+      aria-controls={preferencesOpen ? preferencesId : undefined}
+      className={cn(
+        'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-cut text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:bg-accent',
+        focusOutline
+      )}
     >
       <Settings className="size-4" aria-hidden="true" />
       <span className="sr-only">Social notification preferences</span>
@@ -142,8 +150,8 @@ export default function LeagueSocialShell({
             {settingsButton}
           </div>
         ) : null}
-        {showPreferences && controller.summary ? (
-          <div className={compact ? 'px-3 pt-3' : undefined}>
+        {preferencesOpen && controller.summary ? (
+          <div id={preferencesId} className={compact ? 'px-3 pt-3' : undefined}>
             <SocialPreferencesPanel
               preferences={controller.summary.preferences}
               onSave={async (preferences) => {

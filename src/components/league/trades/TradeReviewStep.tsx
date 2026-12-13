@@ -1,9 +1,11 @@
 'use client';
 
-import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useId, useState } from 'react';
 import type React from 'react';
 
+import { DisclosureChevron } from '@/components/ui/Disclosure';
+import { focusOutline } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import type {
   TradePlayerDto,
   TradeRulesDto,
@@ -33,7 +35,6 @@ export interface TradeReviewStepProps {
   onMessageChange(message: string): void;
   onBack(): void;
   onSubmit(): void;
-  onCancelCounter?(): void;
 }
 
 /**
@@ -57,7 +58,6 @@ export function TradeReviewStep({
   onMessageChange,
   onBack,
   onSubmit,
-  onCancelCounter,
 }: TradeReviewStepProps): React.JSX.Element {
   const messageId = useId();
   const breakdownId = useId();
@@ -79,7 +79,6 @@ export function TradeReviewStep({
         headingRef={headingRef}
         onBack={onBack}
         onSubmit={onSubmit}
-        onCancelCounter={onCancelCounter}
       >
         <TradeVerdictHeadline verdict={verdict} />
         <TradeSquadImpact
@@ -119,13 +118,12 @@ export function TradeReviewStep({
           aria-expanded={showBreakdown}
           aria-controls={breakdownId}
           onClick={() => setShowBreakdown((current) => !current)}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-cut px-1 text-sm font-semibold text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {showBreakdown ? (
-            <ChevronDown aria-hidden="true" className="size-4" />
-          ) : (
-            <ChevronRight aria-hidden="true" className="size-4" />
+          className={cn(
+            'inline-flex min-h-11 items-center gap-1.5 rounded-cut px-1 text-sm font-semibold text-foreground hover:bg-accent',
+            focusOutline
           )}
+        >
+          <DisclosureChevron open={showBreakdown} />
           All categories
         </button>
         {showBreakdown ? (

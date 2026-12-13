@@ -11,12 +11,6 @@
   shape-rendering: geometricPrecision;
 }
 
-.soft {
-  /* Inner detail: full-strength colour at a finer weight so it reads crisp at 16px. */
-  opacity: 0.9;
-  stroke-width: 1.5;
-}
-
 .part {
   transform-box: fill-box;
   transform-origin: center;

@@ -1,4 +1,5 @@
 import { chipStyles } from '@/components/ui/controlStyles';
+import { DisclosureChevron } from '@/components/ui/Disclosure';
 import type { AflTradeStoryLineageAsset } from '@/server/aflTradeIntelligence/valuation/realizedTradeStory';
 
 import { bidShareAnchor } from './BidMatchShareCard';
@@ -38,7 +39,10 @@ export function TradeButton({
       className={chipStyles({ picked: open })}
     >
       <span>{label}</span>
-      <span className="sr-only">: {name} trade</span>
+      <span className="sr-only">
+        : {open ? 'hide' : 'show'} the {name} trade
+      </span>
+      <DisclosureChevron open={open} className="size-3.5" />
     </button>
   );
 }

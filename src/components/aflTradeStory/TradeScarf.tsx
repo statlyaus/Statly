@@ -17,6 +17,8 @@ import {
 import { calloutText, scarfPlayers, scarfSteps } from './scarfTimeline';
 import { clubStyle, formatPav, netText } from './tradePageModel';
 import { clubList } from './tradeTitle';
+import { disclosureSummary } from '@/components/ui/Disclosure';
+import { cn } from '@/lib/utils';
 
 /**
  * The scarf timeline hero: the biggest values, as club-coloured panels in the order they
@@ -182,7 +184,7 @@ export function TradeScarf({
         </div>
         {cut.length > 0 ? (
           <details className="px-4 pb-3">
-            <summary className="cursor-pointer py-2 ts-small text-muted-foreground">
+            <summary className={cn(disclosureSummary, 'ts-small text-muted-foreground')}>
               Show the shortened notes in full
             </summary>
             <ul className="max-w-[80ch] space-y-2 ts-small">
