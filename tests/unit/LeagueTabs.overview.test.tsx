@@ -211,11 +211,10 @@ describe('LeagueTabs overview snapshot', () => {
     expect(
       within(sectionSelect).queryByRole('option', { name: 'My Roster' })
     ).not.toBeInTheDocument();
-    for (const groupName of ['Play', 'League', 'Social', 'Settings']) {
-      expect(
-        within(leagueNavigation).getByRole('group', { name: `${groupName} sections` })
-      ).toBeInTheDocument();
+    for (const tabName of ['Overview', 'My Team', 'Matchups', 'Standings', 'Waivers', 'Trades']) {
+      expect(within(leagueNavigation).getByRole('button', { name: tabName })).toBeInTheDocument();
     }
+    expect(within(leagueNavigation).getByRole('button', { name: 'More' })).toBeInTheDocument();
     expect(within(leagueNavigation).getByRole('button', { name: 'Overview' })).toHaveAttribute(
       'aria-current',
       'page'
