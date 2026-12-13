@@ -69,3 +69,7 @@ taken-over pull request whose original is still open: there, never enable it. Fr
 
 Do not post a follow-up pull request comment unless it serves the user's request. When a comment is
 needed, use the `leaving-pr-comments` skill.
+
+After pull requests merge (or before starting a new batch of work), run `npm run -s pr:sync` to
+fast-forward local `main`, remove clean merged worktrees and local branches, and catch any
+uncommitted worktrees left behind.
