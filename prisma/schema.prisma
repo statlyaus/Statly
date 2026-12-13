@@ -571,6 +571,7 @@ model Player {
   tradePlayers       LeagueTradePlayer[]
   injuryListEntries  InjuryListEntry[]
   seasonStats        PlayerSeasonStat[]
+  matchStats         PlayerMatchStat[]
 
   // Lobby relations
   watchlists     DraftWatchlist[]
@@ -758,6 +759,66 @@ model AflMatchResult {
 enum AflMatchResultStatus {
   FINAL
   ABANDONED
+}
+
+enum AflMatchStatus {
+  scheduled
+  in_progress
+  final
+}
+
+/// AFL match fixture ingested from Footywire (`etl/processFixtureData.ts`).
+/// Source of truth for round lock timing, live scoring windows, and `/matches`.
+model AflMatch {
+  matchUid              String            @id
+  season                Int
+  roundNumber           Int
+  homeTeam              String
+  awayTeam              String
+  venue                 String
+  startTimeUtc          DateTime
+  status                AflMatchStatus
+  confirmedByeTeamsJson Json
+  dataSource            String            @default("footywire_fitzroy")
+  lastUpdatedAt         DateTime          @default(now()) @updatedAt
+  playerStats           PlayerMatchStat[]
+
+  @@index([season, roundNumber])
+  @@index([status, startTimeUtc])
+  @@index([startTimeUtc])
+}
+
+/// Per-player match stat row ingested from Footywire (`etl/processFootywireData.ts`).
+/// Keyed by `(matchUid, footywirePlayerUid)` with optional canonical `playerId` populated only
+/// from reviewed `PlayerExternalIdentity` (`provider = 'footywire'`, `verifiedAt IS NOT NULL`).
+model PlayerMatchStat {
+  id                 String   @id @default(cuid())
+  matchUid           String
+  footywirePlayerUid String
+  playerId           String?
+  season             Int
+  roundNumber        Int
+  team               String
+  teamAbbr           String
+  opposition         String
+  oppositionAbbr     String
+  playerName         String
+  statsJson          Json
+  rawRowJson         Json?
+  disposals          Int?
+  togPct             Float?
+  sourceChecksum     String
+  dataSource         String   @default("footywire_fitzroy")
+  lastUpdatedAt      DateTime @default(now()) @updatedAt
+
+  match  AflMatch @relation(fields: [matchUid], references: [matchUid], onDelete: Cascade)
+  player Player?  @relation(fields: [playerId], references: [id], onDelete: SetNull)
+
+  @@unique([matchUid, footywirePlayerUid])
+  @@index([season, roundNumber])
+  @@index([season, footywirePlayerUid])
+  @@index([playerId, season, roundNumber])
+  @@index([matchUid])
 }
 
 model Pick {

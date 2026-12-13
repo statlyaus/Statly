@@ -1,8 +1,9 @@
 import 'dotenv/config';
-import { cert, getApps, initializeApp } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
+import { Pool } from 'pg';
+
 import { runFetchPipeline, runFixturePipeline, runResultPipeline } from './fetchPipeline';
-import { FINAL_STATS_WINDOW_MS, statsWindowOpen, type FixtureMatch } from './fixtureIngest';
+import { FINAL_STATS_WINDOW_MS, statsWindowOpen } from './fixtureIngest';
+import { pgFixtureStore, type FixtureStore } from './fixtureStore';
 import {
   dueResultRefresh,
   fullSweepTimerDue,
@@ -11,35 +12,27 @@ import {
   RESULTS_SWEEP_WINDOW_MS,
 } from './resultRefresh';
 
-// Initialize Firebase Admin using same pattern as main project
-if (getApps().length === 0) {
-  try {
-    const serviceAccountBase64 = process.env.FIREBASE_SERVICE_ACCOUNT_JSON_BASE64;
+let sharedPool: Pool | null = null;
+let sharedFixtureStore: FixtureStore | null = null;
 
-    if (!serviceAccountBase64) {
-      throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON_BASE64 environment variable is required');
-    }
-
-    const serviceAccountJson = Buffer.from(serviceAccountBase64, 'base64').toString('utf-8');
-    const serviceAccount = JSON.parse(serviceAccountJson);
-
-    initializeApp({
-      credential: cert({
-        projectId: serviceAccount.project_id,
-        clientEmail: serviceAccount.client_email,
-        privateKey: serviceAccount.private_key,
-      }),
-      projectId: serviceAccount.project_id,
-    });
-
-    console.log(`🔥 Firebase Admin initialized for project: ${serviceAccount.project_id}`);
-  } catch (error) {
-    console.error('Failed to initialize Firebase Admin:', error);
-    process.exit(1);
+function getFixtureStore(): FixtureStore {
+  if (sharedFixtureStore) return sharedFixtureStore;
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
+    throw new Error('DATABASE_URL environment variable is required');
   }
+  sharedPool = new Pool({ connectionString, max: 2 });
+  sharedFixtureStore = pgFixtureStore(sharedPool);
+  return sharedFixtureStore;
 }
 
-const db = getFirestore();
+async function closePool(): Promise<void> {
+  if (sharedPool) {
+    await sharedPool.end().catch(() => undefined);
+    sharedPool = null;
+    sharedFixtureStore = null;
+  }
+}
 
 /**
  * Whether the stats pipeline should run: a game is in progress, or a game that started recently has
@@ -48,17 +41,7 @@ const db = getFirestore();
 async function isLiveWindow(now = new Date()): Promise<boolean> {
   try {
     const since = new Date(now.getTime() - FINAL_STATS_WINDOW_MS).toISOString();
-    const [inProgress, recent] = await Promise.all([
-      db.collection('matches').where('status', '==', 'in_progress').limit(1).get(),
-      db
-        .collection('matches')
-        .where('start_time_utc', '>=', since)
-        .where('start_time_utc', '<=', now.toISOString())
-        .get(),
-    ]);
-    const matches = [...inProgress.docs, ...recent.docs].map(
-      (doc) => doc.data() as Pick<FixtureMatch, 'status' | 'start_time_utc'>
-    );
+    const matches = await getFixtureStore().readLiveWindowMatches(since, now.toISOString());
     const open = statsWindowOpen(matches, now);
     console.log(
       `Live window check: ${open ? 'ACTIVE' : 'INACTIVE'} (${matches.length} recent matches)`
@@ -107,7 +90,7 @@ async function refreshResultsIfDue({
     live,
     lastRecentAt: lastResultsRefreshAt,
     lastFullSweepAt: lastResultsFullSweepAt,
-    // Off live, the Firestore window check runs only once the sweep timer is due.
+    // Off live, the fixture window check runs only once the sweep timer is due.
     gameStartedWithinWindow:
       live ||
       (fullSweepTimerDue({ now, lastFullSweepAt: lastResultsFullSweepAt }) &&
@@ -129,13 +112,10 @@ async function refreshResultsIfDue({
 
 /** Whether any fixture game started between `sinceMs` and `nowMs`. */
 async function gameStartedSince(sinceMs: number, nowMs: number): Promise<boolean> {
-  const recent = await db
-    .collection('matches')
-    .where('start_time_utc', '>=', new Date(sinceMs).toISOString())
-    .where('start_time_utc', '<=', new Date(nowMs).toISOString())
-    .limit(1)
-    .get();
-  return !recent.empty;
+  return getFixtureStore().hasGameStartedSince(
+    new Date(sinceMs).toISOString(),
+    new Date(nowMs).toISOString()
+  );
 }
 
 /**
@@ -151,7 +131,7 @@ const FIXTURE_REFRESH_MS = Number(process.env.FIXTURE_REFRESH_MS) || 15 * 60 * 1
 let lastFixtureRefreshAt = 0;
 
 /**
- * Refresh Firestore `matches` from the Footywire fixture when it is older than
+ * Refresh PostgreSQL `AflMatch` from the Footywire fixture when it is older than
  * FIXTURE_REFRESH_MS. Match status (scheduled, in_progress, final) comes from this refresh, so a
  * failure is thrown: the caller skips the stats cycle rather than gating on stale statuses.
  */
@@ -165,7 +145,8 @@ async function refreshFixtureIfDue(now = Date.now()): Promise<void> {
  * Main guard loop
  */
 async function runGuardLoop(): Promise<void> {
-  console.log('🚀 Starting Live Guard...');
+  console.log('🚀 Starting Live Guard (PostgreSQL)...');
+  getFixtureStore();
 
   while (true) {
     try {
@@ -215,18 +196,18 @@ async function runGuardLoop(): Promise<void> {
 // Handle graceful shutdown
 process.on('SIGINT', () => {
   console.log('\n🛑 Received SIGINT, shutting down gracefully...');
-  process.exit(0);
+  void closePool().finally(() => process.exit(0));
 });
 
 process.on('SIGTERM', () => {
   console.log('\n🛑 Received SIGTERM, shutting down gracefully...');
-  process.exit(0);
+  void closePool().finally(() => process.exit(0));
 });
 
 if (require.main === module) {
   runGuardLoop().catch((error) => {
     console.error('Fatal error in guard loop:', error);
-    process.exit(1);
+    void closePool().finally(() => process.exit(1));
   });
 }
 
