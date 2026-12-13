@@ -228,6 +228,65 @@ describe('No Losers edge cases (#1315)', () => {
       });
     }
   );
+
+  it('awards DE% to the opponent when a team is zeroed to 0 disposals, and draws when both are zeroed', () => {
+    const ctx = context([GEE_HAW]);
+    const categories: FantasyCategoryKey[] = ['disposalEffPct'];
+    const counted = (playerId: string, totals: Record<string, number>) =>
+      aggregateLineupCategoryTotals({
+        categories,
+        players: scoreNoLosersLineup([{ playerId, slot: 'MID', totals }], ctx).players,
+      });
+
+    // Hawthorn lost by 30 (zeroed -> 0 disposals -> DE% unavailable); Geelong won (16/20 = 80%).
+    const zeroedTotals = counted('haw', {
+      effectiveDisposals: 18,
+      disposals: 20,
+      disposalEffPct: 90,
+    });
+    const winningTotals = counted('gee', {
+      effectiveDisposals: 16,
+      disposals: 20,
+      disposalEffPct: 80,
+    });
+
+    expect(zeroedTotals.disposalEffPct).toBeUndefined();
+    expect(winningTotals.disposalEffPct).toBe(80);
+
+    const againstWinner = scoreHeadToHeadCategories({
+      categories,
+      categoryDirections: normalizeCategoryDirections(categories),
+      homeTotals: zeroedTotals,
+      awayTotals: winningTotals,
+      scoringMode: 'H2H_EACH_CATEGORY',
+    });
+    expect(againstWinner.categories[0]).toMatchObject({
+      category: 'disposalEffPct',
+      homeValue: null,
+      awayValue: 80,
+      winner: 'away',
+    });
+    expect(againstWinner).toMatchObject({
+      homeCategoryWins: 0,
+      awayCategoryWins: 1,
+      drawnCategories: 0,
+      awayMatchupWin: true,
+    });
+
+    const bothZeroed = scoreHeadToHeadCategories({
+      categories,
+      categoryDirections: normalizeCategoryDirections(categories),
+      homeTotals: zeroedTotals,
+      awayTotals: zeroedTotals,
+      scoringMode: 'H2H_EACH_CATEGORY',
+    });
+    expect(bothZeroed.categories[0]).toMatchObject({
+      category: 'disposalEffPct',
+      homeValue: null,
+      awayValue: null,
+      winner: 'draw',
+    });
+  });
 });
 
 describe('No Losers waiting and provisional totals (BR-08, BR-20)', () => {
