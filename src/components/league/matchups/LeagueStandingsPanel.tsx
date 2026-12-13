@@ -111,7 +111,6 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
             tabIndex={view === entry.id ? 0 : -1}
             aria-selected={view === entry.id}
             aria-controls="standings-view"
-            tabIndex={view === entry.id ? 0 : -1}
             onClick={() => setView(entry.id)}
             onKeyDown={(event) => {
               let nextIndex = -1;
