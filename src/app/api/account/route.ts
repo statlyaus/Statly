@@ -1,10 +1,57 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { SESSION_COOKIE_NAME } from '@/lib/authConstants';
 import { DEVELOPMENT_AUTH_COOKIE } from '@/lib/devAuth';
+import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { deleteAccountForUser } from '@/server/account/deleteAccount';
 
 const isProduction = process.env.NODE_ENV === 'production';
+const MIN_DISPLAY_NAME_LENGTH = 2;
+const MAX_DISPLAY_NAME_LENGTH = 60;
+
+/**
+ * Updates the authenticated caller's profile display name.
+ * Identity is always derived from the verified request credential.
+ */
+export async function PATCH(request: NextRequest): Promise<NextResponse> {
+  try {
+    const userId = await getAuthenticatedUserId(request);
+    if (!userId) {
+      return NextResponse.json(
+        { error: 'Sign in to update your account.' },
+        { status: 401, headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
+
+    const body = (await request.json().catch(() => null)) as { displayName?: unknown } | null;
+    const rawName = typeof body?.displayName === 'string' ? body.displayName.trim() : '';
+    if (rawName.length < MIN_DISPLAY_NAME_LENGTH || rawName.length > MAX_DISPLAY_NAME_LENGTH) {
+      return NextResponse.json(
+        {
+          error: `Display name must be between ${MIN_DISPLAY_NAME_LENGTH} and ${MAX_DISPLAY_NAME_LENGTH} characters.`,
+        },
+        { status: 400, headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
+
+    const updated = await prisma.user.update({
+      where: { id: userId },
+      data: { displayName: rawName },
+      select: { displayName: true },
+    });
+
+    return NextResponse.json(
+      { ok: true, displayName: updated.displayName },
+      { status: 200, headers: { 'Cache-Control': 'no-store' } }
+    );
+  } catch (error) {
+    console.error('Account profile update failed:', error);
+    return NextResponse.json(
+      { error: 'Display name could not be updated. Try again.' },
+      { status: 500, headers: { 'Cache-Control': 'no-store' } }
+    );
+  }
+}
 
 /**
  * Deletes the authenticated caller's Statly account.

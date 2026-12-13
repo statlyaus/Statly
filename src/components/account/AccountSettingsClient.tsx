@@ -5,7 +5,10 @@ import {
   linkWithPopup,
   multiFactor,
   OAuthProvider,
+  sendEmailVerification,
+  sendPasswordResetEmail,
   TotpMultiFactorGenerator,
+  updateProfile,
   type MultiFactorInfo,
   type TotpSecret,
 } from 'firebase/auth';
@@ -39,6 +42,21 @@ export default function AccountSettingsClient(): ReactElement {
   const { user, loading, logout } = useAuth();
   const { confirm, requestText, dialog } = useConfirmDialog();
   const totpInputId = useId();
+  const displayNameInputId = useId();
+
+  const [displayNameDraft, setDisplayNameDraft] = useState('');
+  const [savedDisplayName, setSavedDisplayName] = useState<string | null>(null);
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [profileMessage, setProfileMessage] = useState<{
+    tone: 'success' | 'error' | 'info';
+    text: string;
+  } | null>(null);
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const [passwordResetBusy, setPasswordResetBusy] = useState(false);
+  const [securityMessage, setSecurityMessage] = useState<{
+    tone: 'success' | 'error' | 'info';
+    text: string;
+  } | null>(null);
 
   const [linkedProviderIds, setLinkedProviderIds] = useState<string[]>([]);
   const [appleBusy, setAppleBusy] = useState(false);
@@ -91,6 +109,119 @@ export default function AccountSettingsClient(): ReactElement {
   useEffect(() => {
     refreshFirebaseAccountState();
   }, [refreshFirebaseAccountState]);
+
+  useEffect(() => {
+    const initial = user?.displayName ?? '';
+    setDisplayNameDraft((current) => (current ? current : initial));
+  }, [user?.displayName]);
+
+  const hasPasswordProvider = linkedProviderIds.includes('password');
+
+  const handleSaveDisplayName = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmed = displayNameDraft.trim();
+    if (trimmed.length < 2 || trimmed.length > 60) {
+      setProfileMessage({
+        tone: 'error',
+        text: 'Display name must be between 2 and 60 characters.',
+      });
+      return;
+    }
+
+    setProfileBusy(true);
+    setProfileMessage(null);
+    try {
+      const response = await authenticatedFetch(
+        '/api/account',
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ displayName: trimmed }),
+        },
+        user?.uid
+      );
+      const body = (await response.json().catch(() => null)) as {
+        displayName?: string;
+        error?: string;
+      } | null;
+      if (!response.ok) {
+        setProfileMessage({
+          tone: 'error',
+          text: body?.error || 'Display name could not be updated. Try again.',
+        });
+        return;
+      }
+
+      const nextName = body?.displayName ?? trimmed;
+      if (auth?.currentUser) {
+        await updateProfile(auth.currentUser, { displayName: nextName }).catch(() => undefined);
+      }
+      setSavedDisplayName(nextName);
+      setDisplayNameDraft(nextName);
+      setProfileMessage({ tone: 'success', text: 'Display name updated.' });
+    } catch {
+      setProfileMessage({
+        tone: 'error',
+        text: 'Display name could not be updated. Check your connection and try again.',
+      });
+    } finally {
+      setProfileBusy(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    setSecurityMessage(null);
+    const currentUser = auth?.currentUser;
+    if (!currentUser) {
+      setSecurityMessage({
+        tone: 'info',
+        text: 'Email verification is unavailable in local development mode.',
+      });
+      return;
+    }
+    setVerifyBusy(true);
+    try {
+      await sendEmailVerification(currentUser);
+      setSecurityMessage({
+        tone: 'success',
+        text: `Verification email sent to ${currentUser.email ?? user?.email ?? 'your email'}.`,
+      });
+    } catch {
+      setSecurityMessage({
+        tone: 'error',
+        text: 'Could not send a verification email right now. Try again shortly.',
+      });
+    } finally {
+      setVerifyBusy(false);
+    }
+  };
+
+  const handleSendPasswordReset = async () => {
+    setSecurityMessage(null);
+    const email = auth?.currentUser?.email ?? user?.email;
+    if (!auth || !email) {
+      setSecurityMessage({
+        tone: 'info',
+        text: 'Password reset emails are unavailable in local development mode.',
+      });
+      return;
+    }
+    setPasswordResetBusy(true);
+    try {
+      await sendPasswordResetEmail(auth, email);
+      setSecurityMessage({
+        tone: 'success',
+        text: `Password reset link sent to ${email}.`,
+      });
+    } catch {
+      setSecurityMessage({
+        tone: 'error',
+        text: 'Could not send a password reset email right now. Try again shortly.',
+      });
+    } finally {
+      setPasswordResetBusy(false);
+    }
+  };
 
   const isAppleLinked = linkedProviderIds.some((providerId) => providerId === 'apple.com');
   const totpFactors = enrolledFactors.filter(
@@ -298,9 +429,51 @@ export default function AccountSettingsClient(): ReactElement {
           Account details
         </h2>
         <dl className="mt-4 divide-y divide-border text-sm">
-          <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
             <dt className="font-medium text-muted-foreground">Display name</dt>
-            <dd className="font-semibold text-foreground">{user?.displayName || 'Not set'}</dd>
+            <dd className="flex flex-col gap-2 sm:items-end">
+              <span className="font-semibold text-foreground">
+                {savedDisplayName ?? user?.displayName ?? 'Not set'}
+              </span>
+              <form
+                onSubmit={(event) => void handleSaveDisplayName(event)}
+                className="flex flex-wrap items-center gap-2"
+                noValidate
+              >
+                <label htmlFor={displayNameInputId} className="sr-only">
+                  Edit display name
+                </label>
+                <input
+                  id={displayNameInputId}
+                  type="text"
+                  value={displayNameDraft}
+                  onChange={(event) => setDisplayNameDraft(event.target.value)}
+                  placeholder="Your display name"
+                  maxLength={60}
+                  className={cn(fieldStyles(), 'w-48 sm:w-56')}
+                />
+                <button
+                  type="submit"
+                  disabled={profileBusy}
+                  className={buttonStyles({ variant: 'outline', size: 'sm' })}
+                >
+                  {profileBusy ? 'Saving…' : 'Save name'}
+                </button>
+              </form>
+              {profileMessage ? (
+                <p
+                  role={profileMessage.tone === 'error' ? 'alert' : 'status'}
+                  className={cn(
+                    'text-xs font-medium',
+                    profileMessage.tone === 'error'
+                      ? 'text-destructive-text'
+                      : 'text-muted-foreground'
+                  )}
+                >
+                  {profileMessage.text}
+                </p>
+              ) : null}
+            </dd>
           </div>
           <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">
             <dt className="font-medium text-muted-foreground">Email</dt>
@@ -311,8 +484,33 @@ export default function AccountSettingsClient(): ReactElement {
                   {user.emailVerified ? 'Verified' : 'Unverified'}
                 </span>
               ) : null}
+              {user?.email && !user.emailVerified ? (
+                <button
+                  type="button"
+                  onClick={() => void handleResendVerification()}
+                  disabled={verifyBusy}
+                  className={buttonStyles({ variant: 'outline', size: 'sm' })}
+                >
+                  {verifyBusy ? 'Sending…' : 'Resend verification'}
+                </button>
+              ) : null}
             </dd>
           </div>
+          {hasPasswordProvider && user?.email ? (
+            <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <dt className="font-medium text-muted-foreground">Password</dt>
+              <dd className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleSendPasswordReset()}
+                  disabled={passwordResetBusy}
+                  className={buttonStyles({ variant: 'outline', size: 'sm' })}
+                >
+                  {passwordResetBusy ? 'Sending reset link…' : 'Send password reset email'}
+                </button>
+              </dd>
+            </div>
+          ) : null}
           <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">
             <dt className="font-medium text-muted-foreground">Linked sign-in methods</dt>
             <dd className="flex flex-wrap gap-2">
@@ -334,6 +532,17 @@ export default function AccountSettingsClient(): ReactElement {
             </div>
           ) : null}
         </dl>
+        {securityMessage ? (
+          <div
+            role={securityMessage.tone === 'error' ? 'alert' : 'status'}
+            className={cn(
+              'mt-4 p-3 text-sm font-medium',
+              alertStyles({ tone: securityMessage.tone })
+            )}
+          >
+            {securityMessage.text}
+          </div>
+        ) : null}
       </section>
 
       <section

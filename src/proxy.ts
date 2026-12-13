@@ -66,9 +66,12 @@ export function proxy(request: NextRequest): NextResponse {
   }
 
   const protectedPrefixes = ['/dashboard', '/app', '/league', '/leagues', '/basketball'];
-  const isProtected = protectedPrefixes.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
-  );
+  // `/leagues/join` renders a public invite welcome card for signed-out invitees and forwards
+  // `?code=` / `?team=` through login or registration; mutations remain protected on `/api/leagues/join`.
+  const isPublicAppEntry = pathname === '/leagues/join';
+  const isProtected =
+    !isPublicAppEntry &&
+    protectedPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-statly-request-path', `${pathname}${request.nextUrl.search}`);
