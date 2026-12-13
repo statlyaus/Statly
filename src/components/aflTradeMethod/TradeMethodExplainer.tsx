@@ -198,9 +198,47 @@ const LAYOUT = {
   },
 } as const;
 
+/** The step an address names (`#step-7` is the seventh), or null when it names none. */
+function stepFromHash(hash: string): number | null {
+  const match = /^#step-(\d+)$/u.exec(hash);
+  const n = match ? Number(match[1]) : 0;
+  return n >= 1 && n <= STEPS.length ? n - 1 : null;
+}
+
+/**
+ * Keeps the open step in the address (`#step-7`), so a reload, Back from another page or a shared
+ * link opens the story where the reader was (Apple HIG, "Launching"). The first step has no hash, and
+ * a hash that names no step (a reference, `#ref-2`) is left alone until the step changes.
+ */
+function useStepInAddress(step: number, setStep: (step: number) => void) {
+  useEffect(() => {
+    const fromHash = () => {
+      // No hash is the first step, e.g. after Back to the bare address.
+      const { hash } = window.location;
+      const named = hash === '' ? 0 : stepFromHash(hash);
+      if (named !== null) setStep(named);
+    };
+    fromHash();
+    window.addEventListener('hashchange', fromHash);
+    return () => window.removeEventListener('hashchange', fromHash);
+  }, [setStep]);
+  // Starts at the step the page drew, so only a later change writes the address (and React's
+  // development double run of effects sees no change).
+  const written = useRef(step);
+  useEffect(() => {
+    if (step === written.current) return;
+    written.current = step;
+    if ((stepFromHash(window.location.hash) ?? 0) === step) return;
+    const { pathname, search } = window.location;
+    const hash = step === 0 ? '' : `#step-${step + 1}`;
+    window.history.replaceState(window.history.state, '', `${pathname}${search}${hash}`);
+  }, [step]);
+}
+
 export function TradeMethodExplainer() {
   const [season, setSeason] = useState(2025);
   const [step, setStep] = useState(0);
+  useStepInAddress(step, setStep);
   const fit = useFitToScreen();
   const sectionRef = useRef<HTMLElement>(null);
   const layout = LAYOUT[fit.stacked === null ? 'unmeasured' : fit.stacked ? 'stacked' : 'slide'];
