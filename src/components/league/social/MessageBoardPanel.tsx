@@ -3,8 +3,9 @@
 import { Lock, Megaphone, MessageSquare, Pin } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
+import { cn } from '@/lib/utils';
 import type { CreateSocialPostInput, SocialBoardCategory, SocialPost } from '@/types/social';
 
 import SocialAuthor from './SocialAuthor';
@@ -60,7 +61,9 @@ export default function MessageBoardPanel({
   const [showForm, setShowForm] = useState(false);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
-  const [selectedCategoryId, setSelectedCategoryId] = useState(categories[0]?.id ?? '');
+  const defaultCategoryId =
+    categories.find((category) => category.key === 'general')?.id ?? categories[0]?.id ?? '';
+  const [selectedCategoryId, setSelectedCategoryId] = useState(defaultCategoryId);
   const [isAnnouncement, setIsAnnouncement] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const muted = Boolean(mutedUntil && new Date(mutedUntil).getTime() > Date.now());
@@ -79,10 +82,10 @@ export default function MessageBoardPanel({
     Boolean(selectedCategoryId);
 
   useEffect(() => {
-    if (!selectedCategoryId && categories[0]) {
-      setSelectedCategoryId(categories[0].id);
+    if (!selectedCategoryId && defaultCategoryId) {
+      setSelectedCategoryId(defaultCategoryId);
     }
-  }, [categories, selectedCategoryId]);
+  }, [defaultCategoryId, selectedCategoryId]);
 
   useLayoutEffect(() => {
     const element = scrollRef.current;
@@ -190,9 +193,9 @@ export default function MessageBoardPanel({
                 value={selectedCategoryId}
                 onChange={(event) => setSelectedCategoryId(event.target.value)}
                 required
-                className="mt-1 block h-11 w-full rounded-cut border border-border bg-card px-3 text-sm text-foreground outline-none focus-visible:border-brand-bar focus-visible:ring-2 focus-visible:ring-ring"
+                className={cn(fieldStyles(), 'mt-1 block')}
               >
-                <option value="">Choose category</option>
+                {categories.length === 0 ? <option value="">Choose category</option> : null}
                 {categories.map((category) => (
                   <option key={category.id} value={category.id}>
                     {category.name}

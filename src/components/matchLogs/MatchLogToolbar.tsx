@@ -1,7 +1,8 @@
 'use client';
 
 import { RefreshCw, ArrowUpDown, Filter, Search } from 'lucide-react';
-import { badgeStyles, buttonStyles, chipStyles } from '@/components/ui/controlStyles';
+import { badgeStyles, buttonStyles, chipStyles, fieldStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import type { QuickFilter, SortField } from './matchLogTableTypes';
 import type { MatchLogTableState } from './useMatchLogTableState';
 
@@ -95,7 +96,7 @@ export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
                 setSortField(event.target.value as SortField);
                 setSortDirection('desc');
               }}
-              className="h-10 rounded-md border border-input bg-background px-3 text-sm font-medium text-foreground outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/20"
+              className={cn(fieldStyles(), 'w-auto font-medium')}
             >
               {sortOptions.map((option) => (
                 <option key={option.field} value={option.field}>

@@ -1,7 +1,8 @@
 import Link from 'next/link';
 
 import { SearchField } from '@/components/ui/SearchField';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import type { AflDraftTradeOutcomeListResponse } from '@/types/aflDraftTradeOutcomes';
 
 import { statusLabel, type OutcomeQuery } from './outcomesExplorerModel';
@@ -60,7 +61,7 @@ export function OutcomeFilterForm({
         <select
           name="metric"
           defaultValue={query.metric ?? ''}
-          className="mt-2 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={cn(fieldStyles(), 'mt-2')}
         >
           <option value="">All metrics</option>
           {metricDefinitions.map((definition) => (
@@ -75,7 +76,7 @@ export function OutcomeFilterForm({
         <select
           name="status"
           defaultValue={query.status ?? ''}
-          className="mt-2 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={cn(fieldStyles(), 'mt-2')}
         >
           <option value="">All statuses</option>
           {Object.entries(statusLabel).map(([value, label]) => (

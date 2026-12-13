@@ -249,9 +249,10 @@ export default function GiphyPicker({
         </PopoverTrigger>
         <PopoverContent
           align="start"
+          side="top"
           aria-label="Choose a GIF"
           aria-busy={selectionPending}
-          className="bottom-full top-auto mb-2 mt-0 w-[min(24rem,calc(100vw-2rem))] bg-card p-3 text-foreground"
+          className="w-[min(24rem,calc(100vw-2rem))] min-w-0 bg-card p-3 text-foreground"
         >
           <div className="flex items-center gap-2" role="search">
             <label htmlFor={searchId} className="sr-only">
