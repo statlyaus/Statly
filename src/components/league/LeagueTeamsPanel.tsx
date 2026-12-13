@@ -154,11 +154,21 @@ export function LeagueTeamsPanel({
           </colgroup>
           <thead>
             <tr className={tableStyles.headRow}>
-              <th className={tableStyles.th}>Team</th>
-              <th className={tableStyles.th}>Access</th>
-              <th className={tableStyles.th}>Status</th>
-              <th className={tableStyles.th}>Joined</th>
-              <th className={cn(tableStyles.th, 'text-right')}>Actions</th>
+              <th scope="col" className={tableStyles.th}>
+                Team
+              </th>
+              <th scope="col" className={tableStyles.th}>
+                Access
+              </th>
+              <th scope="col" className={tableStyles.th}>
+                Status
+              </th>
+              <th scope="col" className={tableStyles.th}>
+                Joined
+              </th>
+              <th scope="col" className={cn(tableStyles.th, 'text-right')}>
+                Actions
+              </th>
             </tr>
           </thead>
           <tbody>

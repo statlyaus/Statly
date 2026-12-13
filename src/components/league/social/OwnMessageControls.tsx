@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 
 /** Inline editor for the member's own message. Enter saves, Shift+Enter breaks, Escape cancels. */
 export function MessageEditForm({
@@ -68,13 +68,14 @@ export function MessageEditForm({
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
             event.preventDefault();
+            event.stopPropagation();
             onCancel();
           } else if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
             event.preventDefault();
             void save();
           }
         }}
-        className="block w-full resize-y rounded-cut border border-border bg-card px-2 py-1.5 text-sm text-foreground focus-visible:border-brand-bar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className={`block w-full resize-y rounded-cut border border-border bg-card px-2 py-1.5 text-sm text-foreground focus-visible:border-brand-bar ${focusOutline}`}
       />
       {error ? (
         <p role="alert" className="mt-1 text-xs font-medium text-destructive-text">
@@ -118,7 +119,11 @@ export function MessageDeleteConfirm({
 
   // Focus starts on Cancel and stays on these two buttons, so Escape is handled on them.
   const cancelOnEscape = (event: React.KeyboardEvent) => {
-    if (event.key === 'Escape') onCancel();
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      onCancel();
+    }
   };
 
   async function confirm(): Promise<void> {

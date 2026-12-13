@@ -43,7 +43,7 @@ describe('Match Centre players tab', () => {
     render(<RealTimeMatchCenter />);
     fireEvent.click(screen.getByRole('tab', { name: /Players/ }));
 
-    const card = (await screen.findByText('Nick Daicos')).closest('div.rounded-lg') as HTMLElement;
+    const card = (await screen.findByText('Nick Daicos')).closest('button') as HTMLElement;
     expect(within(card).getByText('I50').previousSibling?.textContent).toBe('4');
     expect(within(card).getByText('T').previousSibling?.textContent).toBe('-');
     expect(within(card).getByText('CP').previousSibling?.textContent).toBe('12');
