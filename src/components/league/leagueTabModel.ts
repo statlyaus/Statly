@@ -53,6 +53,44 @@ void allLeagueTabsAreGrouped;
 
 const TAB_IDS: readonly TabType[] = LEAGUE_TAB_GROUPS.flatMap((group) => group.tabIds);
 
+export const PRIMARY_LEAGUE_TAB_IDS = [
+  'overview',
+  'lineup',
+  'matchups',
+  'standings',
+  'waivers',
+  'trades',
+] as const satisfies readonly TabType[];
+
+const PRIMARY_LEAGUE_TAB_SET = new Set<TabType>(PRIMARY_LEAGUE_TAB_IDS);
+
+export interface PartitionedLeagueTabs {
+  primaryTabs: Tab[];
+  overflowGroups: TabGroup[];
+}
+
+export function partitionLeagueTabs(tabGroups: readonly TabGroup[]): PartitionedLeagueTabs {
+  const tabsById = new Map<TabType, Tab>();
+  for (const group of tabGroups) {
+    for (const tab of group.tabs) {
+      tabsById.set(tab.id, tab);
+    }
+  }
+
+  const primaryTabs = PRIMARY_LEAGUE_TAB_IDS.map((tabId) => tabsById.get(tabId)).filter(
+    (tab): tab is Tab => Boolean(tab)
+  );
+
+  const overflowGroups = tabGroups
+    .map((group) => ({
+      ...group,
+      tabs: group.tabs.filter((tab) => !PRIMARY_LEAGUE_TAB_SET.has(tab.id)),
+    }))
+    .filter((group) => group.tabs.length > 0);
+
+  return { primaryTabs, overflowGroups };
+}
+
 export function groupLeagueTabs(tabs: readonly Tab[]): TabGroup[] {
   const tabsById = new Map(tabs.map((tab) => [tab.id, tab]));
 

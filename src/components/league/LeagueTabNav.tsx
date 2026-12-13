@@ -1,11 +1,24 @@
 'use client';
 
+import { Fragment } from 'react';
 import Link from 'next/link';
-import { fieldStyles } from '@/components/ui/controlStyles';
+import { Menu, MenuButton, MenuItem, MenuItems, MenuSeparator } from '@headlessui/react';
+import {
+  fieldStyles,
+  floatingStyles,
+  focusInset,
+  menuItemStyles,
+} from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 import { preloadLeagueTab } from './leagueTabPanels';
-import { getTabOptionLabel, type TabGroup, type TabType } from './leagueTabModel';
+import {
+  getTabOptionLabel,
+  partitionLeagueTabs,
+  type Tab,
+  type TabGroup,
+  type TabType,
+} from './leagueTabModel';
 
 interface LeagueTabNavProps {
   activeTab: TabType;
@@ -13,8 +26,29 @@ interface LeagueTabNavProps {
   onTabChange: (tabId: TabType) => void;
 }
 
-/** League section menu: a select on small screens, grouped tab buttons from md up. */
+function TabBadge({ count, label = 'unread' }: { count: number; label?: string }) {
+  return (
+    <span className="min-w-5 rounded-sm bg-primary px-1.5 text-center text-xs font-bold leading-5 text-primary-foreground">
+      <span aria-hidden="true">{count}</span>
+      <span className="sr-only">
+        {' '}
+        {count} {label}
+      </span>
+    </span>
+  );
+}
+
+/** League section menu: a select on small screens, primary tabs plus a More menu from md up. */
 export function LeagueTabNav({ activeTab, tabGroups, onTabChange }: LeagueTabNavProps) {
+  const { primaryTabs, overflowGroups } = partitionLeagueTabs(tabGroups);
+  const activeOverflowTab: Tab | undefined = overflowGroups
+    .flatMap((group) => group.tabs)
+    .find((tab) => tab.id === activeTab);
+  const overflowBadgeTotal = overflowGroups.reduce(
+    (sum, group) => sum + group.tabs.reduce((groupSum, tab) => groupSum + (tab.badge ?? 0), 0),
+    0
+  );
+
   return (
     <div className="border border-border bg-card">
       <nav className="max-w-full" aria-label="League sections">
@@ -46,85 +80,169 @@ export function LeagueTabNav({ activeTab, tabGroups, onTabChange }: LeagueTabNav
           </select>
         </div>
 
-        <div className="hidden max-w-full overflow-x-auto overscroll-x-contain px-2 md:flex [scrollbar-width:thin]">
-          {tabGroups.map((group, groupIndex) => (
-            <div
-              key={group.id}
-              role="group"
-              aria-label={`${group.name} sections`}
-              className="flex shrink-0"
-            >
-              {groupIndex > 0 && (
-                <span aria-hidden="true" className="mx-2 my-3.5 w-px shrink-0 bg-border" />
-              )}
-              {group.tabs.map((tab) => {
-                const isActive = activeTab === tab.id;
-                const tabClassName = `scroll-mx-3 inline-flex h-12 shrink-0 items-center justify-center border-b-2 px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-bar ${
-                  isActive
-                    ? 'border-brand-bar text-foreground'
-                    : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
-                }`;
-                const tabContent = (
-                  <span className="flex items-center gap-1.5">
-                    <span>{tab.name}</span>
-                    {tab.badge ? (
-                      <span className="min-w-5 rounded-sm bg-primary px-1.5 text-center text-xs font-bold leading-5 text-primary-foreground">
-                        <span aria-hidden="true">{tab.badge}</span>
-                        <span className="sr-only">
-                          {' '}
-                          {tab.badge} {tab.badgeLabel ?? 'unread'}
-                        </span>
-                      </span>
-                    ) : null}
-                  </span>
-                );
+        <div className="hidden max-w-full items-center gap-1 overflow-x-auto overscroll-x-contain px-2 md:flex [scrollbar-width:thin]">
+          {primaryTabs.map((tab) => {
+            const isActive = activeTab === tab.id;
+            const tabClassName = cn(
+              'scroll-mx-3 inline-flex min-h-12 shrink-0 cursor-pointer items-center justify-center border-b-[3px] px-3 text-sm font-semibold transition-colors',
+              focusInset,
+              isActive
+                ? 'border-brand-bar text-foreground'
+                : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
+            );
+            const tabContent = (
+              <span className="flex items-center gap-1.5">
+                <span>{tab.name}</span>
+                {tab.badge ? <TabBadge count={tab.badge} label={tab.badgeLabel} /> : null}
+              </span>
+            );
 
-                if (tab.href) {
-                  return (
-                    <Link
-                      key={tab.id}
-                      href={tab.href}
-                      onFocus={(event) => {
-                        event.currentTarget.scrollIntoView({
-                          block: 'nearest',
-                          inline: 'nearest',
-                        });
-                      }}
-                      aria-current={isActive ? 'page' : undefined}
-                      className={tabClassName}
-                    >
-                      {tabContent}
-                    </Link>
-                  );
-                }
+            if (tab.href) {
+              return (
+                <Link
+                  key={tab.id}
+                  href={tab.href}
+                  onFocus={(event) => {
+                    event.currentTarget.scrollIntoView({
+                      block: 'nearest',
+                      inline: 'nearest',
+                    });
+                  }}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={tabClassName}
+                >
+                  {tabContent}
+                </Link>
+              );
+            }
 
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => onTabChange(tab.id)}
-                    onPointerEnter={() => void preloadLeagueTab(tab.id)}
-                    onPointerDown={() => void preloadLeagueTab(tab.id)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        void preloadLeagueTab(tab.id);
-                      }
-                    }}
-                    onFocus={(event) => {
-                      event.currentTarget.scrollIntoView({
-                        block: 'nearest',
-                        inline: 'nearest',
-                      });
-                    }}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={tabClassName}
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => onTabChange(tab.id)}
+                onPointerEnter={() => void preloadLeagueTab(tab.id)}
+                onPointerDown={() => void preloadLeagueTab(tab.id)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    void preloadLeagueTab(tab.id);
+                  }
+                }}
+                onFocus={(event) => {
+                  event.currentTarget.scrollIntoView({
+                    block: 'nearest',
+                    inline: 'nearest',
+                  });
+                }}
+                aria-current={isActive ? 'page' : undefined}
+                className={tabClassName}
+              >
+                {tabContent}
+              </button>
+            );
+          })}
+
+          {overflowGroups.length > 0 && (
+            <Menu as="div" className="relative shrink-0">
+              {({ open }) => (
+                <>
+                  <MenuButton
+                    aria-current={activeOverflowTab ? 'page' : undefined}
+                    className={cn(
+                      'scroll-mx-3 inline-flex min-h-12 shrink-0 cursor-pointer items-center justify-center gap-1.5 border-b-[3px] px-3 text-sm font-semibold transition-colors',
+                      focusInset,
+                      activeOverflowTab
+                        ? 'border-brand-bar text-foreground'
+                        : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
+                    )}
                   >
-                    {tabContent}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
+                    <span>{activeOverflowTab ? `More: ${activeOverflowTab.name}` : 'More'}</span>
+                    {overflowBadgeTotal > 0 ? <TabBadge count={overflowBadgeTotal} /> : null}
+                    <svg
+                      aria-hidden="true"
+                      className={cn('size-4 transition-transform', open && 'rotate-180')}
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M19 9l-7 7-7-7"
+                      />
+                    </svg>
+                  </MenuButton>
+
+                  <MenuItems
+                    portal
+                    anchor="bottom end"
+                    className={cn(
+                      floatingStyles(),
+                      'z-[120] w-64 max-w-[calc(100vw-1rem)] origin-top-right overflow-hidden p-2 [--anchor-gap:0.5rem] focus:outline-none'
+                    )}
+                  >
+                    {overflowGroups.map((group, groupIndex) => (
+                      <Fragment key={group.id}>
+                        {groupIndex > 0 && <MenuSeparator className="my-1.5 h-px bg-border" />}
+                        <div
+                          role="presentation"
+                          className="px-3 pb-1 pt-1.5 font-display text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-muted-foreground"
+                        >
+                          {group.name}
+                        </div>
+                        {group.tabs.map((tab) => {
+                          const isActive = activeTab === tab.id;
+                          const itemClassName = cn(
+                            menuItemStyles(),
+                            'justify-between',
+                            isActive && 'highlighter'
+                          );
+                          const itemContent = (
+                            <>
+                              <span>{tab.name}</span>
+                              {tab.badge ? (
+                                <TabBadge count={tab.badge} label={tab.badgeLabel} />
+                              ) : null}
+                            </>
+                          );
+
+                          if (tab.href) {
+                            return (
+                              <MenuItem key={tab.id}>
+                                <Link
+                                  href={tab.href}
+                                  aria-current={isActive ? 'page' : undefined}
+                                  className={itemClassName}
+                                >
+                                  {itemContent}
+                                </Link>
+                              </MenuItem>
+                            );
+                          }
+
+                          return (
+                            <MenuItem key={tab.id}>
+                              <button
+                                type="button"
+                                onClick={() => onTabChange(tab.id)}
+                                onPointerEnter={() => void preloadLeagueTab(tab.id)}
+                                onPointerDown={() => void preloadLeagueTab(tab.id)}
+                                aria-current={isActive ? 'page' : undefined}
+                                className={itemClassName}
+                              >
+                                {itemContent}
+                              </button>
+                            </MenuItem>
+                          );
+                        })}
+                      </Fragment>
+                    ))}
+                  </MenuItems>
+                </>
+              )}
+            </Menu>
+          )}
         </div>
       </nav>
     </div>

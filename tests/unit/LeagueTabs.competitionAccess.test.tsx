@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import LeagueTabs from '@/components/league/LeagueTabs';
@@ -63,6 +64,13 @@ const ordinaryMember: LeagueMember = {
 
 describe('LeagueTabs co-commissioner competition access', () => {
   beforeAll(async () => {
+    if (typeof globalThis.ResizeObserver === 'undefined') {
+      globalThis.ResizeObserver = class ResizeObserver {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      };
+    }
     // The settings tab is a next/dynamic panel. Load its module graph once up front, so the first
     // test does not race a cold import against findBy's one-second wait on a slow CI runner.
     await import('@/components/league/LeagueSettingsPanels');
@@ -96,7 +104,7 @@ describe('LeagueTabs co-commissioner competition access', () => {
     render(<LeagueTabs league={league} members={[coCommissioner]} currentUserId="co-user" />);
 
     expect(await screen.findByTestId('competition-settings-panel')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Competition rules' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'More: Competition rules' })).toHaveAttribute(
       'aria-current',
       'page'
     );
@@ -117,20 +125,24 @@ describe('LeagueTabs co-commissioner competition access', () => {
     render(<LeagueTabs league={league} members={[]} currentUserId="owner-user" />);
 
     expect(await screen.findByTestId('competition-settings-panel')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'League settings' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'More: League settings' })).toHaveAttribute(
       'aria-current',
       'page'
     );
   });
 
   it('maps a direct protected league-settings URL to team settings for ordinary members', async () => {
+    const user = userEvent.setup();
     render(<LeagueTabs league={league} members={[ordinaryMember]} currentUserId="member-user" />);
 
-    expect(await screen.findByRole('button', { name: 'Team settings' })).toHaveAttribute(
+    const moreButton = await screen.findByRole('button', { name: 'More: Team settings' });
+    expect(moreButton).toHaveAttribute('aria-current', 'page');
+    await user.click(moreButton);
+    expect(screen.getByRole('menuitem', { name: 'Team settings' })).toHaveAttribute(
       'aria-current',
       'page'
     );
-    expect(screen.queryByRole('button', { name: 'League settings' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'League settings' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('competition-settings-panel')).not.toBeInTheDocument();
   });
 

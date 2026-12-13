@@ -35,7 +35,7 @@ for (const viewport of [
     const leagueNavigation = page.getByRole('navigation', { name: 'League sections' });
     const sectionSelect = leagueNavigation.getByRole('combobox', { name: 'League section' });
     const overview = leagueNavigation.getByRole('button', { name: 'Overview' });
-    const leagueSettings = leagueNavigation.getByRole('button', { name: 'League settings' });
+    const moreButton = leagueNavigation.getByRole('button', { name: /^More/ });
 
     await expect(leagueNavigation).toBeVisible();
     await expectNoPageLevelHorizontalOverflow(page);
@@ -51,22 +51,19 @@ for (const viewport of [
       await expect(overview).toBeVisible();
       await expect(overview).toHaveAttribute('aria-current', 'page');
 
-      for (const groupName of ['Play', 'League', 'Social', 'Settings']) {
-        await expect(
-          leagueNavigation.getByRole('group', { name: `${groupName} sections` })
-        ).toBeVisible();
-      }
-
       const navigationItems = leagueNavigation
         .getByRole('button')
         .or(leagueNavigation.getByRole('link'));
-      await overview.focus();
       const itemCount = await navigationItems.count();
+      // At most 6 primary tabs plus the More menu trigger.
+      expect(itemCount).toBeLessThanOrEqual(7);
+
+      await overview.focus();
       for (let index = 1; index < itemCount; index += 1) {
         await page.keyboard.press('Tab');
       }
 
-      await expect(leagueSettings).toBeFocused();
+      await expect(moreButton).toBeFocused();
       await expect
         .poll(() =>
           leagueNavigation.evaluate((element) => {
@@ -84,19 +81,24 @@ for (const viewport of [
         )
         .toBe(true);
 
-      const focusBoxShadow = await leagueSettings.evaluate(
-        (element) => window.getComputedStyle(element).boxShadow
+      const focusOutlineStyle = await moreButton.evaluate(
+        (element) => window.getComputedStyle(element).outlineStyle
       );
-      expect(focusBoxShadow).not.toBe('none');
+      expect(focusOutlineStyle).not.toBe('none');
 
       await page.keyboard.press('Enter');
+      const leagueSettingsItem = page.getByRole('menuitem', { name: 'League settings' });
+      await expect(leagueSettingsItem).toBeVisible();
+      await leagueSettingsItem.click();
     }
 
     await expect(page).toHaveURL(new RegExp(`/leagues/${leagueId}\\?tab=league-settings$`));
     if (viewport.width < 768) {
       await expect(sectionSelect).toHaveValue('league-settings');
     } else {
-      await expect(leagueSettings).toHaveAttribute('aria-current', 'page');
+      await expect(
+        leagueNavigation.getByRole('button', { name: /More: League settings/ })
+      ).toHaveAttribute('aria-current', 'page');
     }
     await expect(page.getByRole('heading', { name: 'League settings' })).toBeVisible();
     await expectNoPageLevelHorizontalOverflow(page);
