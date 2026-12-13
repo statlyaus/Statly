@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
+import { StandingsFinalsBracket } from '@/components/league/standings/StandingsFinalsBracket';
 import { StandingsLadder } from '@/components/league/standings/StandingsLadder';
 import { StandingsRace } from '@/components/league/standings/StandingsRace';
 import { StandingsResults } from '@/components/league/standings/StandingsResults';
@@ -14,12 +15,13 @@ interface LeagueStandingsPanelProps {
   currentUserId?: string;
 }
 
-type View = 'ladder' | 'race' | 'results';
+type View = 'ladder' | 'race' | 'results' | 'finals';
 
 const VIEWS: Array<{ id: View; label: string }> = [
   { id: 'ladder', label: 'Ladder' },
   { id: 'race', label: 'Race' },
   { id: 'results', label: 'Results' },
+  { id: 'finals', label: 'Finals' },
 ];
 
 export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStandingsPanelProps) {
@@ -163,6 +165,8 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
             <StandingsLadder data={data} leagueId={leagueId} />
           ) : view === 'race' ? (
             <StandingsRace data={data} />
+          ) : view === 'finals' ? (
+            <StandingsFinalsBracket data={data} leagueId={leagueId} />
           ) : (
             <StandingsResults data={data} leagueId={leagueId} />
           )
@@ -178,12 +182,20 @@ function ordinal(value: number): string {
   return `${value}${['th', 'st', 'nd', 'rd'][value % 10] ?? 'th'}`;
 }
 
-/** Games behind the last finals place, e.g. "1.5 games". */
+/** Games or categories behind the last finals place, e.g. "1.5 games". */
 function gamesToFinals(data: StandingsData, rank: number): string {
   const cutoff = data.teams[data.finalsTeams - 1];
   const team = data.teams[rank - 1];
   if (!cutoff || !team) return '';
   const games = (cutoff.wins - team.wins + (team.losses - cutoff.losses)) / 2;
   if (games <= 0) return 'level on wins but';
-  return `${Number.isInteger(games) ? games : games.toFixed(1)} ${games === 1 ? 'game' : 'games'}`;
+  const isEachCategory = data.scoringMode === 'H2H_EACH_CATEGORY';
+  const unit = isEachCategory
+    ? games === 1
+      ? 'category'
+      : 'categories'
+    : games === 1
+      ? 'game'
+      : 'games';
+  return `${Number.isInteger(games) ? games : games.toFixed(1)} ${unit}`;
 }

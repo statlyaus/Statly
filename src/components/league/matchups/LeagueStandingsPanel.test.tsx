@@ -171,4 +171,57 @@ describe('LeagueStandingsPanel', () => {
       screen.getByRole('link', { name: 'Round 1: Robbo Rockers lost 3–6 v Alpha FC' })
     ).toHaveAttribute('href', '/leagues/league-1?tab=matchups&round=1');
   });
+
+  it('shows projected finals qualifiers before finals start and the bracket + Premier once finals are played', async () => {
+    render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
+    await screen.findByText('Finals', { selector: 'span' });
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Finals' }));
+    expect(
+      screen.getByRole('heading', { name: 'Projected top 2 finals qualifiers' })
+    ).toBeInTheDocument();
+    expect(screen.getByText('#1 Alpha FC')).toBeInTheDocument();
+    expect(screen.getByText('#2 Robbo Rockers')).toBeInTheDocument();
+
+    authenticatedFetchMock.mockImplementationOnce(() =>
+      Promise.resolve({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: {
+            ...history,
+            regularSeasonRounds: 11,
+            viewerMemberId: 'you',
+            finalsMatchups: [
+              {
+                id: 'gf-1',
+                round: 12,
+                bracketKey: 'GF',
+                status: 'FINAL',
+                homeMemberId: 'alpha',
+                awayMemberId: 'you',
+                homeTeamName: 'Alpha FC',
+                awayTeamName: 'Robbo Rockers',
+                homeCategoryWins: 5,
+                awayCategoryWins: 4,
+                drawnCategories: 0,
+                winnerMemberId: 'alpha',
+              },
+            ],
+          },
+        }),
+      })
+    );
+
+    render(<LeagueStandingsPanel leagueId="league-2" currentUserId="user-1" />);
+    const finalsTabs = await screen.findAllByRole('tab', { name: 'Finals' });
+    fireEvent.click(finalsTabs[1]!);
+
+    expect(screen.getByText('League Premier')).toBeInTheDocument();
+    expect(screen.getByText('Grand Final')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open round' })).toHaveAttribute(
+      'href',
+      '/leagues/league-2?tab=matchups&round=12'
+    );
+  });
 });
