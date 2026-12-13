@@ -29,7 +29,7 @@ import {
   validateLeagueCategories,
   validateLeagueName,
 } from '@/server/leagues/createLeagueContract';
-import { normalizeLineupSlots } from '@/server/leagues/lineupSettings';
+import { lineupSlotsInputError, normalizeLineupSlots } from '@/server/leagues/lineupSettings';
 import type { CategoryDirection, LeagueScoringMode, TradeReview } from '@/types/leagues';
 import {
   MAX_LEAGUE_TEAMS,
@@ -544,6 +544,17 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
           body.fixtureGenerationMode ??
           prismaLeague.settings.fixtureGenerationMode
       );
+      const lineupSlotsInput = scoringInput.lineupSlots ?? body.lineupSlots;
+      const lineupSlotsError =
+        lineupSlotsInput === undefined
+          ? null
+          : lineupSlotsInputError(
+              lineupSlotsInput,
+              normalizeLineupSlots(prismaLeague.settings.lineupSlotsJson)
+            );
+      if (lineupSlotsError) {
+        return NextResponse.json({ error: lineupSlotsError }, { status: 400 });
+      }
       const lineupSlots =
         scoringInput.lineupSlots === undefined && body.lineupSlots === undefined
           ? normalizeLineupSlots(prismaLeague.settings.lineupSlotsJson)

@@ -25,6 +25,7 @@ const AuthForm = (props: AuthFormProps) => {
     sessionCheck,
     user,
     notification,
+    hideNotification,
     errorRef,
     handleSubmit,
     checkSessionAndRedirect,
@@ -62,7 +63,7 @@ const AuthForm = (props: AuthFormProps) => {
 
   return (
     <>
-      <NotificationToast notification={notification} />
+      <NotificationToast notification={notification} onDismiss={hideNotification} />
 
       <motion.div
         initial={{ opacity: 0, y: 20 }}

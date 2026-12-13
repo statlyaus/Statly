@@ -45,14 +45,14 @@ describe('MainNavigation accessibility', () => {
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
   });
 
-  // Player search and the league switcher only sit in the bar from 2xl (1536px); below that the
-  // menu toggle must stay available so laptop widths can still reach them.
-  it('keeps the menu toggle for signed-in managers until the bar shows search and leagues', () => {
+  // Player search and the league switcher now sit in the bar from lg (1024px) up, so the
+  // mobile menu toggle stays hidden from lg for signed-in managers as well as visitors.
+  it('hides the menu toggle from lg for signed-in managers once search and leagues are in the bar', () => {
     render(<MainNavigation />);
 
     const toggle = screen.getByRole('button', { name: 'Open navigation' });
-    expect(toggle.className).toContain('2xl:hidden');
-    expect(toggle.className).not.toContain('lg:hidden');
+    expect(toggle.className).toContain('lg:hidden');
+    expect(toggle.className).not.toContain('2xl:hidden');
   });
 
   it('hides the menu toggle from lg for visitors, whose bar already has every link', () => {
