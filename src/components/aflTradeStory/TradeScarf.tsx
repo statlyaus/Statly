@@ -141,6 +141,9 @@ export function TradeScarf({
             ? 'Panels are the biggest values in the order they arrived, all the same width whatever their PAV. '
             : null}
           Pins mark each trade, draft and event, and the end block shows where the trade stands now.
+          {steps.some(({ kind }) => kind === 'major')
+            ? ' A solid diamond pin marks a major event.'
+            : null}
         </p>
         <p className="px-4 pt-1 ts-small text-muted-foreground print:hidden lg:hidden">
           Swipe sideways to follow the timeline.

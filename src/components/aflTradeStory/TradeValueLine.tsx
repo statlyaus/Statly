@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -68,6 +69,9 @@ export function TradeValueLine(
   // 5px. The chart stays hidden until it has been measured and redrawn at its real width.
   const [measured, setMeasured] = useState(false);
   const [active, setActive] = useState(latest);
+  // The slider is the chart to a keyboard or screen reader, so it is described by the takeaway and
+  // what the chart shows.
+  const ids = useId();
 
   useEffect(() => {
     const element = frame.current;
@@ -121,8 +125,10 @@ export function TradeValueLine(
       <h2 id="value-line-title" className="ts-head font-semibold">
         This trade over time
       </h2>
-      <p className="mt-1 max-w-[68ch] font-semibold text-foreground">{valueLineTakeaway(nets)}</p>
-      <p className="mt-1 max-w-[68ch] text-muted-foreground">
+      <p id={`${ids}-takeaway`} className="mt-1 max-w-[68ch] font-semibold text-foreground">
+        {valueLineTakeaway(nets)}
+      </p>
+      <p id={`${ids}-about`} className="mt-1 max-w-[68ch] text-muted-foreground">
         Each club’s net PAV on this trade at the trade, at each draft and at the end of each season.
         Above the middle line, the club is ahead.
         {anyPending ? ' A hollow point leaves out values not in yet.' : null}
@@ -160,6 +166,7 @@ export function TradeValueLine(
           aria-valuemax={latest}
           aria-valuenow={active}
           aria-valuetext={readout(active)}
+          aria-describedby={`${ids}-takeaway ${ids}-about`}
           onKeyDown={step}
           className={cn('mt-3', focusOutline)}
         >

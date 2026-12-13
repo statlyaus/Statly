@@ -64,9 +64,12 @@ export function valueLineTakeaway(nets: readonly AflTradeStoryTradeNet[]): strin
   return `${first.clubName} ${ahead} ${when}, with a net of ${netText(first.point)} PAV.`;
 }
 
-/** The x-axis label: "Trade", "Draft" or the season. */
+/**
+ * The x-axis label: "Trade", the season, or the draft with its year ("2020 draft"), so a trade that
+ * spans several drafts never shows two labels that read the same.
+ */
 const axisLabel = ({ kind, season }: Checkpoint) =>
-  kind === 'trade' ? 'Trade' : kind === 'draft' ? 'Draft' : String(season);
+  kind === 'trade' ? 'Trade' : kind === 'draft' ? `${season} draft` : String(season);
 
 /**
  * A club's line colour on one surface: its guernsey's main colour, else its trim, else the page ink

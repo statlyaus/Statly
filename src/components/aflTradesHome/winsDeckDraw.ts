@@ -15,7 +15,8 @@ const X0 = 44;
 const X1 = CHART_WIDTH - 28;
 /** The y the ribbon is drawn about: no height there is level. */
 export const MIDLINE = 98;
-const HALF_MAX = 66;
+/** The ribbon's half-height at the scale's top: the biggest net on the deck. */
+export const HALF_MAX = 66;
 const STRANDS = 38;
 
 export interface WinsDeckPaint {
@@ -44,9 +45,41 @@ export function seasonUnder(x: number, n: number): number {
   return Math.round(want) + (want - Math.round(want)) * 0.6;
 }
 
-/** The net that fills the ribbon's half-height: the biggest on the card, never under 180.5. */
-const scaleTop = (points: readonly WinsDeckPoint[]) =>
-  Math.max(180.5, ...points.map(({ net }) => Math.abs(net)));
+/** Season marks are 11px, the site's smallest text; "Trade" and a year need about this much room. */
+const MARK_ROOM = 34;
+
+/**
+ * Which season marks to write: all of them while each has room, else every second (or third) one,
+ * always keeping the trade and the latest season. The reading above the chart names any season.
+ */
+export function shownMarks(n: number): boolean[] {
+  const spacing = n > 1 ? (X1 - X0) / (n - 1) : Infinity;
+  const every = Math.ceil(MARK_ROOM / spacing);
+  return Array.from(
+    { length: n },
+    (_, k) => k === n - 1 || (k % every === 0 && n - 1 - k >= every)
+  );
+}
+
+/**
+ * The ribbon's half-height at `x` for a net scale topping out at `top`. Before the trade the lines
+ * come in at the scale's full height and ease down to meet the first point; after it, the height
+ * follows the net between season ends and is nothing below zero.
+ */
+export function ribbonHalf(points: readonly WinsDeckPoint[], top: number, x: number): number {
+  const n = points.length;
+  const first = (Math.max(0, points[0]?.net ?? 0) / top) * HALF_MAX;
+  if (x <= X0 || n < 2) {
+    const t = Math.max(0, Math.min(1, x / X0));
+    const e = t * t * (3 - 2 * t);
+    return HALF_MAX * (1 - e) + first * e;
+  }
+  const f = Math.min(n - 1, ((Math.min(x, X1) - X0) / (X1 - X0)) * (n - 1));
+  const k = Math.min(n - 2, Math.floor(f));
+  const e = (1 - Math.cos((f - k) * Math.PI)) / 2;
+  const value = (points[k]?.net ?? 0) * (1 - e) + (points[k + 1]?.net ?? 0) * e;
+  return (Math.max(0, value) / top) * HALF_MAX;
+}
 
 /**
  * Where to mark each season the winner was behind: a hollow ring hung below the midline as far as the
@@ -54,7 +87,7 @@ const scaleTop = (points: readonly WinsDeckPoint[]) =>
  */
 export function behindMarks(
   points: readonly WinsDeckPoint[],
-  top = scaleTop(points)
+  top: number
 ): { readonly x: number; readonly y: number }[] {
   return points.flatMap(({ net, standing }, k) =>
     standing === 'behind'
@@ -67,26 +100,15 @@ export function drawDeal(
   ctx: CanvasRenderingContext2D,
   points: readonly WinsDeckPoint[],
   colours: { readonly from: string; readonly to: string },
+  /** The net at the ribbon's full height, shared by every card on the deck. */
+  top: number,
   scale: number,
   clock: number,
   pointer: WinsDeckPointer,
   paint: WinsDeckPaint
 ): void {
   const n = points.length;
-  const top = scaleTop(points);
-  const half = (x: number) => {
-    const first = (Math.max(0, points[0]?.net ?? 0) / top) * HALF_MAX;
-    if (x <= X0 || n < 2) {
-      const t = Math.max(0, Math.min(1, x / X0));
-      const e = t * t * (3 - 2 * t);
-      return 84 * (1 - e) + first * e;
-    }
-    const f = Math.min(n - 1, ((Math.min(x, X1) - X0) / (X1 - X0)) * (n - 1));
-    const k = Math.min(n - 2, Math.floor(f));
-    const e = (1 - Math.cos((f - k) * Math.PI)) / 2;
-    const value = (points[k]?.net ?? 0) * (1 - e) + (points[k + 1]?.net ?? 0) * e;
-    return (Math.max(0, value) / top) * HALF_MAX;
-  };
+  const half = (x: number) => ribbonHalf(points, top, x);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.fillStyle = paint.ground;
   ctx.fillRect(0, 0, CHART_WIDTH, CHART_HEIGHT);
@@ -144,9 +166,11 @@ export function drawDeal(
   const activeIndex = hasSeason ? Math.max(0, Math.min(n - 1, Math.round(pointer.season!))) : -1;
   const isHovering = pointer.strength > 0.03;
   ctx.textAlign = 'center';
+  const shown = shownMarks(n);
   points.forEach(({ mark }, k) => {
     const isActive = k === activeIndex;
-    ctx.font = `${isActive ? '600' : '500'} 10px ${paint.font}`;
+    if (!shown[k]) return;
+    ctx.font = `${isActive ? '600' : '500'} 11px ${paint.font}`;
     ctx.fillStyle = isActive ? paint.ink : paint.quiet;
     ctx.globalAlpha = isActive && !isHovering ? 0.78 : 1;
     ctx.fillText(mark, seasonX(k, n), CHART_HEIGHT - 6);
