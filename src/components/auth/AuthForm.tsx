@@ -86,7 +86,10 @@ const AuthForm = (props: AuthFormProps) => {
               animate={{ opacity: 1, scale: 1 }}
               className={`flex items-center gap-3 p-4 ${alertStyles({ tone: 'error' })}`}
             >
-              <AlertTriangle className="w-5 h-5 text-destructive-text flex-shrink-0" />
+              <AlertTriangle
+                aria-hidden="true"
+                className="w-5 h-5 text-destructive-text flex-shrink-0"
+              />
               <span className="text-sm font-medium">{error}</span>
             </motion.div>
           )}
@@ -104,7 +107,11 @@ const AuthForm = (props: AuthFormProps) => {
               </>
             ) : (
               <>
-                {isSignup ? <UserPlus className="w-5 h-5" /> : <LogIn className="w-5 h-5" />}
+                {isSignup ? (
+                  <UserPlus aria-hidden="true" className="w-5 h-5" />
+                ) : (
+                  <LogIn aria-hidden="true" className="w-5 h-5" />
+                )}
                 <span>{isSignup ? 'Create Account' : 'Sign In'}</span>
               </>
             )}

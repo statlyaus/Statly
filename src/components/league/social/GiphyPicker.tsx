@@ -14,6 +14,7 @@ import {
 import { buttonStyles, focusInset } from '@/components/ui/controlStyles';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useDebounce } from '@/hooks/useDebounce';
+import { usePrefersReducedMotion } from '@/lib/motionPreference';
 import { cn } from '@/lib/utils';
 import type { SocialGif } from '@/types/social';
 
@@ -29,8 +30,13 @@ interface GiphyPickerProps {
 
 const PICKER_RESULT_LIMIT = 20;
 
-function getGifPreview(gif: GiphyGif): { url: string; width: number; height: number } | null {
-  const image = gif.images.fixed_width ?? gif.images.downsized_medium ?? gif.images.original;
+function getGifPreview(
+  gif: GiphyGif,
+  preferStill: boolean
+): { url: string; width: number; height: number } | null {
+  const still = gif.images.fixed_width_still ?? gif.images.original_still;
+  const animated = gif.images.fixed_width ?? gif.images.downsized_medium ?? gif.images.original;
+  const image = preferStill ? (still ?? animated) : (animated ?? still);
   if (!image?.url) return null;
 
   return {
@@ -47,6 +53,7 @@ export default function GiphyPicker({
   compact = false,
 }: GiphyPickerProps): React.JSX.Element | null {
   const client = useMemo(() => getGiphyClient(apiKey), [apiKey]);
+  const reducedMotion = usePrefersReducedMotion();
   const searchId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -184,7 +191,7 @@ export default function GiphyPicker({
         selectionAttemptRef.current = null;
         handleOpenChange(false);
       } catch {
-        setError('Unable to send that GIF. Please try again.');
+        setError('GIF not sent. Try again.');
       } finally {
         setSelectionPending(false);
       }
@@ -300,7 +307,7 @@ export default function GiphyPicker({
               // 8px edge leaves the Load more button's ring whole.
               <div className="grid grid-cols-2 gap-1.5 p-2 sm:grid-cols-3">
                 {initialGifs.map((gif) => {
-                  const preview = getGifPreview(gif);
+                  const preview = getGifPreview(gif, reducedMotion);
                   if (!preview) return null;
 
                   const label = gif.title?.trim() || 'GIF';

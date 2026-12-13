@@ -191,7 +191,10 @@ export default function Badge({
 
       {/* Icon */}
       {IconComponent && (
-        <IconComponent className={`${sizeConfig.icon} ${children ? 'mr-1' : ''}`} />
+        <IconComponent
+          aria-hidden="true"
+          className={`${sizeConfig.icon} ${children ? 'mr-1' : ''}`}
+        />
       )}
 
       {/* Text content */}
@@ -205,7 +208,7 @@ export default function Badge({
           className={`${sizeConfig.remove} text-current hover:text-opacity-70 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background`}
           aria-label={accessibleRemoveLabel}
         >
-          <X className="w-full h-full" />
+          <X aria-hidden="true" className="w-full h-full" />
         </button>
       )}
     </>
@@ -275,10 +278,10 @@ export function StatusBadge({
   className = '',
 }: StatusBadgeProps) {
   const statusConfig = {
-    online: { variant: 'success' as const, text: 'Online', dot: '#10B981' },
-    offline: { variant: 'default' as const, text: 'Offline', dot: '#6B7280' },
-    away: { variant: 'warning' as const, text: 'Away', dot: '#F59E0B' },
-    busy: { variant: 'danger' as const, text: 'Busy', dot: '#EF4444' },
+    online: { variant: 'success' as const, text: 'Online', dotClass: 'bg-success' },
+    offline: { variant: 'default' as const, text: 'Offline', dotClass: 'bg-muted-foreground' },
+    away: { variant: 'warning' as const, text: 'Away', dotClass: 'bg-warning-text' },
+    busy: { variant: 'danger' as const, text: 'Busy', dotClass: 'bg-destructive' },
   };
 
   const config = statusConfig[status];
@@ -296,7 +299,7 @@ export function StatusBadge({
       <span className="sr-only">{config.text}</span>
       <span
         aria-hidden="true"
-        className={`block rounded-full ${
+        className={`block rounded-full ${config.dotClass} ${
           size === 'xs'
             ? 'w-2 h-2'
             : size === 'sm'
@@ -305,7 +308,6 @@ export function StatusBadge({
                 ? 'w-3 h-3'
                 : 'w-4 h-4'
         }`}
-        style={{ backgroundColor: config.dot }}
       />
     </span>
   );

@@ -119,11 +119,11 @@ describe('public AFL draft trade routing', () => {
 
     const footer = screen.getByRole('contentinfo');
     expect(within(footer).queryByRole('link', { name: 'Outcomes methodology' })).toBeNull();
-    expect(within(footer).getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute(
+    expect(within(footer).getByRole('link', { name: 'Privacy policy' })).toHaveAttribute(
       'href',
       '/privacy'
     );
-    expect(within(footer).getByRole('link', { name: 'Terms of Service' })).toHaveAttribute(
+    expect(within(footer).getByRole('link', { name: 'Terms of service' })).toHaveAttribute(
       'href',
       '/terms'
     );

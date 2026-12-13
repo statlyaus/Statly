@@ -235,7 +235,9 @@ export default function LeagueSwitcher() {
                         }}
                       >
                         <span className="truncate">{league.name}</span>
-                        {isActive ? <Check className="ml-auto h-4 w-4 shrink-0" /> : null}
+                        {isActive ? (
+                          <Check aria-hidden="true" className="ml-auto h-4 w-4 shrink-0" />
+                        ) : null}
                       </CommandItem>
                     );
                   })}

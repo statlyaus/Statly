@@ -34,7 +34,7 @@ export default async function RoundMatchesPage({
     return (
       <div className="mx-auto max-w-5xl p-4">
         <h1 className="mb-4 text-2xl font-semibold text-destructive-text">
-          Invalid round parameter.
+          Round not found. Choose a round from the fixture list.
         </h1>
       </div>
     );
@@ -46,7 +46,7 @@ export default async function RoundMatchesPage({
     return (
       <div className="mx-auto max-w-5xl p-4">
         <h1 className="mb-4 text-2xl font-semibold text-destructive-text">
-          Invalid season parameter.
+          Season not found. Choose a season from the fixture list.
         </h1>
       </div>
     );

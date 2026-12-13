@@ -1,13 +1,12 @@
 'use client';
 
 import React from 'react';
-import Image from 'next/image';
 import { CheckCircle2, ListPlus, Star, X } from 'lucide-react';
 
+import { ClubSquare } from '@/components/ui/ClubSquare';
 import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
 import { getStatlyZPresentation } from '@/lib/statlyZPresentation';
 import { cn } from '@/lib/utils';
-import { getTeamAbbreviation, getTeamLogo } from '@/lib/teamLogos';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { DraftPlayer } from '@/types/draft';
 
@@ -49,16 +48,12 @@ export interface PickControls {
 
 interface PlayerIdentityCellProps {
   player: DraftPlayer;
-  teamLogo: string;
-  teamAbbreviation: string;
   isQueued: boolean;
   isWatched: boolean;
 }
 
 function PlayerIdentityCell({
   player,
-  teamLogo,
-  teamAbbreviation,
   isQueued,
   isWatched,
 }: PlayerIdentityCellProps): React.JSX.Element {
@@ -73,28 +68,13 @@ function PlayerIdentityCell({
       )}
     >
       <div className="flex min-w-0 items-center gap-3">
-        <span className="hidden h-11 w-11 flex-shrink-0 items-center justify-center border border-border bg-muted p-1.5 sm:flex">
-          <Image
-            src={teamLogo}
-            alt=""
-            aria-hidden="true"
-            width={32}
-            height={32}
-            unoptimized={teamLogo.endsWith('.svg')}
-            className="h-8 max-w-8 object-contain"
-            style={{ width: 'auto' }}
-          />
-        </span>
         <div className="min-w-0">
           <div className="truncate text-base font-semibold text-foreground">{player.name}</div>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             <span className="border border-border bg-field px-2 py-0.5 font-semibold text-foreground">
               {player.position}
             </span>
-            <span className="border border-border bg-field px-2 py-0.5 font-medium text-foreground">
-              {teamAbbreviation}
-            </span>
-            <span>{player.club}</span>
+            <ClubSquare club={player.club} />
             {player.adp && <span className="bg-muted px-2 py-0.5">ADP {player.adp}</span>}
             {isQueued && (
               <span className="border border-primary/30 bg-primary/15 px-2 py-0.5 font-medium text-primary">
@@ -343,8 +323,6 @@ export function PlayerTableRow({
   onToggleWatchlist,
   registerRow,
 }: PlayerTableRowProps): React.JSX.Element {
-  const teamLogo = getTeamLogo(player.club);
-  const teamAbbreviation = getTeamAbbreviation(player.club);
   const rowClassName = cn(
     tableStyles.linkRow,
     'group cursor-pointer bg-card [content-visibility:auto] hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
@@ -367,13 +345,7 @@ export function PlayerTableRow({
       data-selected={isSelected ? 'true' : undefined}
       data-player-row="true"
     >
-      <PlayerIdentityCell
-        player={player}
-        teamLogo={teamLogo}
-        teamAbbreviation={teamAbbreviation}
-        isQueued={isQueued}
-        isWatched={isWatched}
-      />
+      <PlayerIdentityCell player={player} isQueued={isQueued} isWatched={isWatched} />
       <PlayerStatlyZCell player={player} />
       <PlayerStatCells player={player} visibleCategories={visibleCategories} />
       <PlayerRowActions

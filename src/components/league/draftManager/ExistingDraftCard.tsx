@@ -23,7 +23,7 @@ export function ExistingDraftCard({
       <div className="flex items-center justify-between">
         <div>
           <div className="mb-2 flex items-center space-x-3">
-            <CheckCircle2 className="h-5 w-5 text-primary" />
+            <CheckCircle2 aria-hidden="true" className="h-5 w-5 text-primary" />
             <h3 className="font-semibold text-foreground">Draft created</h3>
             {getStatusBadge(existingDraft.status)}
           </div>
@@ -39,7 +39,7 @@ export function ExistingDraftCard({
           onClick={joinDraftRoom}
           className={buttonStyles({ variant: 'primary' })}
         >
-          <Play className="size-5" />
+          <Play aria-hidden="true" className="size-5" />
           <span>Join Draft Room</span>
         </button>
       </div>

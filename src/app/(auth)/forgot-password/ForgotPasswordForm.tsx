@@ -11,7 +11,7 @@ import { Spinner } from '@/components/ui/Spinner';
 function toResetErrorMessage(err: unknown): string {
   const code = typeof err === 'object' && err && 'code' in err ? String(err.code) : '';
   if (code === 'auth/invalid-email') return 'Enter a valid email address.';
-  return "We couldn't send the reset link. Check your connection and try again.";
+  return 'Reset link not sent. Check your connection and try again.';
 }
 
 export default function ForgotPasswordForm() {
@@ -50,7 +50,7 @@ export default function ForgotPasswordForm() {
       <form onSubmit={onSubmit} className="space-y-6">
         <div className="space-y-2">
           <label htmlFor="email" className="block text-sm font-semibold text-foreground">
-            Email Address
+            Email address
           </label>
           <div className="relative">
             <input

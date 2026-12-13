@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useLayoutEffect, useRef, useState } from 'react';
 
 import { buttonStyles } from '@/components/ui/controlStyles';
+import { formatLeagueTime } from '@/lib/leagueTime';
 import type { SocialPost, SocialReply, SocialReportReason } from '@/types/social';
 
 import SafeSocialText from './SafeSocialText';
@@ -323,7 +324,7 @@ export default function PostThread({
           <p role="status" className="py-2 text-center text-sm font-medium text-muted-foreground">
             You can read this discussion, but cannot reply until{' '}
             <time dateTime={mutedUntil ?? undefined}>
-              {mutedUntil ? new Date(mutedUntil).toLocaleString() : 'the mute ends'}
+              {mutedUntil ? formatLeagueTime(mutedUntil, undefined) : 'the mute ends'}
             </time>
             .
           </p>
