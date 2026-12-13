@@ -216,17 +216,14 @@ export default function LeagueSocialShell({
             type="button"
             aria-pressed={chatMode === 'league'}
             onClick={() => setChatMode('league')}
-            className={cn(
-              'inline-flex min-h-9 items-center gap-1.5 rounded-cut px-3 text-xs font-semibold transition-colors',
-              chatMode === 'league'
-                ? 'bg-primary text-primary-foreground'
-                : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
-              focusOutline
-            )}
+            className={buttonStyles({
+              variant: chatMode === 'league' ? 'primary' : 'ghost',
+              size: 'sm',
+            })}
           >
             <span>League chat</span>
             {(controller.summary?.unread.chat ?? 0) > 0 && chatMode !== 'league' ? (
-              <span className="inline-flex min-h-4 min-w-4 items-center justify-center rounded-cut bg-brand-bar px-1 text-[11px] font-bold text-brand-bar-foreground">
+              <span className="inline-flex min-h-4 min-w-4 items-center justify-center rounded-cut bg-brand-bar px-1 text-xs font-bold text-brand-bar-foreground">
                 {controller.summary?.unread.chat}
               </span>
             ) : null}
@@ -235,17 +232,14 @@ export default function LeagueSocialShell({
             type="button"
             aria-pressed={chatMode === 'dm'}
             onClick={() => setChatMode('dm')}
-            className={cn(
-              'inline-flex min-h-9 items-center gap-1.5 rounded-cut px-3 text-xs font-semibold transition-colors',
-              chatMode === 'dm'
-                ? 'bg-primary text-primary-foreground'
-                : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
-              focusOutline
-            )}
+            className={buttonStyles({
+              variant: chatMode === 'dm' ? 'primary' : 'ghost',
+              size: 'sm',
+            })}
           >
             <span>Direct messages</span>
             {(controller.summary?.unread.conversations ?? 0) > 0 ? (
-              <span className="inline-flex min-h-4 min-w-4 items-center justify-center rounded-cut bg-brand-bar px-1 text-[11px] font-bold text-brand-bar-foreground">
+              <span className="inline-flex min-h-4 min-w-4 items-center justify-center rounded-cut bg-brand-bar px-1 text-xs font-bold text-brand-bar-foreground">
                 <span className="sr-only">
                   {controller.summary?.unread.conversations} unread direct messages
                 </span>

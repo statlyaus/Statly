@@ -14,6 +14,11 @@ import { useDirectMessages, type DirectConversationSummary } from './useDirectMe
 
 const MESSAGE_GROUP_WINDOW_MS = 5 * 60 * 1000;
 const MAX_DM_LENGTH = 2000;
+const BOTTOM_THRESHOLD_PX = 72;
+
+function isNearBottom(element: HTMLElement): boolean {
+  return element.scrollHeight - element.scrollTop - element.clientHeight <= BOTTOM_THRESHOLD_PX;
+}
 
 function messageDay(value: string): string {
   const parsed = new Date(value);
@@ -85,6 +90,7 @@ export default function DirectMessagesPanel({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [coachQuery, setCoachQuery] = useState('');
   const scrollRef = useRef<HTMLDivElement>(null);
+  const previousCountRef = useRef(0);
 
   const inThread = Boolean(dm.activeConversationId || dm.draftRecipient);
   const isFormerMember = dm.activeConversation?.isFormerMember ?? false;
@@ -113,9 +119,18 @@ export default function DirectMessagesPanel({
   );
 
   useEffect(() => {
-    if (!inThread || !scrollRef.current) return;
-    scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-  }, [dm.messages.length, inThread]);
+    const element = scrollRef.current;
+    if (!inThread || !element) {
+      previousCountRef.current = 0;
+      return;
+    }
+    const isInitialLoad = previousCountRef.current === 0 && dm.messages.length > 0;
+    const latestMessage = dm.messages.at(-1);
+    previousCountRef.current = dm.messages.length;
+    if (isInitialLoad || latestMessage?.isOwn || isNearBottom(element)) {
+      element.scrollTop = element.scrollHeight;
+    }
+  }, [dm.messages, inThread]);
 
   if (inThread) {
     return (
@@ -311,7 +326,7 @@ export default function DirectMessagesPanel({
                 setPickerOpen(false);
                 setCoachQuery('');
               }}
-              className="text-xs font-medium text-muted-foreground hover:text-foreground"
+              className={buttonStyles({ variant: 'ghost', size: 'sm' })}
             >
               Cancel
             </button>
@@ -324,6 +339,7 @@ export default function DirectMessagesPanel({
             <input
               id={`dm-coach-search-${leagueId}`}
               type="search"
+              enterKeyHint="search"
               value={coachQuery}
               onChange={(event) => setCoachQuery(event.target.value)}
               placeholder="Filter coaches by team name…"
@@ -350,10 +366,11 @@ export default function DirectMessagesPanel({
                         teamName: coach.teamName,
                       });
                     }}
-                    className={cn(
-                      'flex w-full items-center justify-between rounded-cut bg-card px-3 py-2 text-left text-sm font-medium text-foreground transition hover:bg-accent',
-                      focusOutline
-                    )}
+                    className={buttonStyles({
+                      variant: 'ghost',
+                      size: 'sm',
+                      className: 'w-full justify-between bg-card px-3 text-left font-medium',
+                    })}
                   >
                     <span className="truncate">{coach.teamName}</span>
                     <span className="text-xs text-muted-foreground">Message</span>
@@ -418,7 +435,7 @@ export default function DirectMessagesPanel({
                           {name}
                         </span>
                         {conversation.isFormerMember ? (
-                          <span className="shrink-0 rounded-cut bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                          <span className="shrink-0 rounded-cut bg-secondary px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
                             Former member
                           </span>
                         ) : null}
@@ -427,7 +444,7 @@ export default function DirectMessagesPanel({
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
                       {timestamp ? (
-                        <span className="text-[11px] text-muted-foreground">{timestamp}</span>
+                        <span className="text-xs text-muted-foreground">{timestamp}</span>
                       ) : null}
                       {conversation.unread > 0 ? (
                         <span className="inline-flex min-h-5 min-w-5 items-center justify-center rounded-cut bg-brand-bar px-1.5 text-xs font-bold text-brand-bar-foreground">
