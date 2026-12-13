@@ -62,20 +62,20 @@ export function renderStatlyEmail(input: {
   const paragraphs = input.bodyLines
     .map(
       (line) =>
-        `<p style="margin:0 0 12px;color:#1f2937;font-size:15px;line-height:1.5;">${escapeHtml(line)}</p>`
+        `<p style="margin:0 0 12px;color:darkslategray;font-size:15px;line-height:1.5;">${escapeHtml(line)}</p>`
     )
     .join('');
 
   const ctaBlock =
     input.ctaLabel && input.ctaUrl
-      ? `<p style="margin:20px 0 0;"><a href="${escapeHtml(input.ctaUrl)}" style="display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:600;font-size:14px;">${escapeHtml(input.ctaLabel)}</a></p>`
+      ? `<p style="margin:20px 0 0;"><a href="${escapeHtml(input.ctaUrl)}" style="display:inline-block;background:midnightblue;color:white;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:600;font-size:14px;">${escapeHtml(input.ctaLabel)}</a></p>`
       : '';
 
   const footerBlock = input.unsubscribeUrl
-    ? `<p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #e5e7eb;color:#6b7280;font-size:12px;">Don&apos;t want these emails? <a href="${escapeHtml(input.unsubscribeUrl)}" style="color:#4b5563;text-decoration:underline;">Unsubscribe in one click</a>.</p>`
+    ? `<p style="margin:24px 0 0;padding-top:16px;border-top:1px solid gainsboro;color:dimgray;font-size:12px;">Don&apos;t want these emails? <a href="${escapeHtml(input.unsubscribeUrl)}" style="color:dimgray;text-decoration:underline;">Unsubscribe in one click</a>.</p>`
     : '';
 
-  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;"><div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:8px;padding:24px;"><p style="margin:0 0 8px;color:#2563eb;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;">Statly AFL Fantasy</p><h1 style="margin:0 0 16px;color:#0f172a;font-size:20px;line-height:1.3;">${escapeHtml(input.heading)}</h1>${paragraphs}${ctaBlock}${footerBlock}</div></body></html>`;
+  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:whitesmoke;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;"><div style="max-width:560px;margin:0 auto;background:white;border:1px solid gainsboro;border-radius:8px;padding:24px;"><p style="margin:0 0 8px;color:royalblue;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;">Statly AFL Fantasy</p><h1 style="margin:0 0 16px;color:midnightblue;font-size:20px;line-height:1.3;">${escapeHtml(input.heading)}</h1>${paragraphs}${ctaBlock}${footerBlock}</div></body></html>`;
 
   return {
     text: textParts.join('\n'),
