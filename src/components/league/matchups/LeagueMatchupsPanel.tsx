@@ -133,7 +133,7 @@ export function LeagueMatchupsPanel({
               <select
                 value={data.round}
                 onChange={(event) => setSelectedRound(Number(event.target.value))}
-                className={fieldStyles({ className: 'w-auto font-medium' })}
+                className={cn(fieldStyles(), 'w-auto font-medium')}
               >
                 {data.availableRounds.map((round) => (
                   <option key={round} value={round}>

@@ -1,15 +1,13 @@
 'use client';
 
-import { useRef } from 'react';
 import { RefreshCw, ArrowUpDown, Filter, Search } from 'lucide-react';
 import { badgeStyles, buttonStyles, chipStyles, fieldStyles } from '@/components/ui/controlStyles';
-import { SearchClearButton } from '@/components/ui/SearchClearButton';
+import { cn } from '@/lib/utils';
 import type { QuickFilter, SortField } from './matchLogTableTypes';
 import type { MatchLogTableState } from './useMatchLogTableState';
 
 /** Title, summary figures, refresh and the sort and quick-filter bar. */
 export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
-  const searchInputRef = useRef<HTMLInputElement>(null);
   const {
     playerName,
     onRefresh,
@@ -59,8 +57,8 @@ export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
             Filters
           </button>
           {onRefresh && (
-            <button type="button" onClick={onRefresh} className={buttonStyles()}>
-              <RefreshCw className="size-4" aria-hidden="true" />
+            <button type="button" onClick={onRefresh} className={buttonStyles({ size: 'sm' })}>
+              <RefreshCw className="size-4" />
               Refresh
             </button>
           )}
@@ -78,84 +76,62 @@ export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
               aria-hidden="true"
             />
             <input
-              ref={searchInputRef}
               id="match-log-search"
               type="search"
               enterKeyHint="search"
               placeholder="Search season, round, opponent, or ground"
               value={filters.searchTerm}
               onChange={(event) => handleFilterChange('searchTerm', event.target.value)}
-              className={`h-11 w-full rounded-md border border-border bg-background pl-9 ${filters.searchTerm ? 'pr-11' : 'pr-3'} text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/20 [&::-webkit-search-cancel-button]:appearance-none`}
+              className="h-10 w-full rounded-md border border-border bg-background pl-9 pr-3 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/20"
             />
-            {filters.searchTerm ? (
-              <SearchClearButton
-                onClear={() => {
-                  handleFilterChange('searchTerm', '');
-                  searchInputRef.current?.focus();
-                }}
-              />
-            ) : null}
           </div>
-          <div className="flex flex-wrap items-center gap-4">
-            <div
-              role="group"
-              aria-label="Sort match logs"
-              className="flex flex-wrap items-center gap-2"
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="match-log-sort-field" className="sr-only">
+              Sort match logs
+            </label>
+            <select
+              id="match-log-sort-field"
+              value={sortField}
+              onChange={(event) => {
+                setSortField(event.target.value as SortField);
+                setSortDirection('desc');
+              }}
+              className={cn(fieldStyles(), 'w-auto font-medium')}
             >
-              <label htmlFor="match-log-sort-field" className="sr-only">
-                Sort match logs
-              </label>
-              <select
-                id="match-log-sort-field"
-                value={sortField}
-                onChange={(event) => {
-                  setSortField(event.target.value as SortField);
-                  setSortDirection('desc');
-                }}
-                className={fieldStyles({ className: 'w-auto font-medium' })}
-              >
-                {sortOptions.map((option) => (
-                  <option key={option.field} value={option.field}>
-                    Sort by {option.label}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc')}
-                className={buttonStyles()}
-                aria-label={`Sort ${sortDirection === 'desc' ? 'low to high' : 'high to low'}`}
-              >
-                <ArrowUpDown className="size-5" aria-hidden="true" />
-                {sortDirection === 'desc' ? 'High first' : 'Low first'}
-              </button>
-            </div>
-            <div
-              role="group"
-              aria-label="Quick filters"
-              className="flex flex-wrap items-center gap-2 sm:border-l sm:border-border sm:pl-4"
-            >
-              {(Object.keys(quickFilterLabels) as QuickFilter[]).map((filter) => (
-                <button
-                  key={filter}
-                  type="button"
-                  aria-pressed={quickFilter === filter}
-                  onClick={() => setQuickFilter(filter)}
-                  className={chipStyles({ picked: quickFilter === filter })}
-                >
-                  {quickFilterLabels[filter]}
-                  <span
-                    className={
-                      quickFilter === filter
-                        ? 'ml-2 text-warning-foreground/80'
-                        : 'ml-2 text-muted-foreground'
-                    }
-                  >
-                    {quickFilterCounts[filter]}
-                  </span>
-                </button>
+              {sortOptions.map((option) => (
+                <option key={option.field} value={option.field}>
+                  Sort by {option.label}
+                </option>
               ))}
-            </div>
+            </select>
+            <button
+              type="button"
+              onClick={() => setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc')}
+              className={buttonStyles()}
+              aria-label={`Sort ${sortDirection === 'desc' ? 'low to high' : 'high to low'}`}
+            >
+              <ArrowUpDown className="size-5" aria-hidden="true" />
+              {sortDirection === 'desc' ? 'High first' : 'Low first'}
+            </button>
+            {(Object.keys(quickFilterLabels) as QuickFilter[]).map((filter) => (
+              <button
+                key={filter}
+                type="button"
+                onClick={() => setQuickFilter(filter)}
+                className={chipStyles({ picked: quickFilter === filter })}
+              >
+                {quickFilterLabels[filter]}
+                <span
+                  className={
+                    quickFilter === filter
+                      ? 'ml-2 text-warning-foreground/80'
+                      : 'ml-2 text-muted-foreground'
+                  }
+                >
+                  {quickFilterCounts[filter]}
+                </span>
+              </button>
+            ))}
           </div>
         </div>
         <div className="mt-2 text-sm text-muted-foreground">

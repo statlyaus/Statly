@@ -2,8 +2,7 @@
 
 import React from 'react';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
-import { SearchClearButton } from '@/components/ui/SearchClearButton';
+import { buttonStyles, fieldLabelStyles, fieldStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 
@@ -52,13 +51,13 @@ export function PlayerGridControls({
 }: PlayerGridControlsProps): React.JSX.Element {
   return (
     <div className="border-b border-border bg-card px-4 py-4 sm:px-5">
-      <div className="flex flex-col gap-3 xl:flex-row">
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-end">
         <div className="flex-1">
-          <label htmlFor="player-search" className="sr-only">
+          <label htmlFor="player-search" className={fieldLabelStyles}>
             Search players
           </label>
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+          <div className="relative mt-1">
+            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
               <svg
                 className="h-5 w-5 text-muted-foreground"
                 fill="none"
@@ -82,21 +81,13 @@ export function PlayerGridControls({
               value={searchQuery}
               onChange={(event) => onSearchChange(event.target.value)}
               placeholder="Search players by name, position, or club..."
-              className={`block h-12 w-full rounded-cut border border-input bg-field py-2.5 pl-10 ${searchQuery ? 'pr-11' : 'pr-3'} text-sm leading-5 text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring [&::-webkit-search-cancel-button]:appearance-none`}
+              className={cn(fieldStyles(), 'pl-10')}
             />
-            {searchQuery ? (
-              <SearchClearButton
-                onClear={() => {
-                  onSearchChange('');
-                  searchInputRef.current?.focus();
-                }}
-              />
-            ) : null}
           </div>
         </div>
 
         <div className="xl:w-44">
-          <label htmlFor="stats-season" className="sr-only">
+          <label htmlFor="stats-season" className={fieldLabelStyles}>
             Stats season
           </label>
           <select
@@ -104,7 +95,7 @@ export function PlayerGridControls({
             value={statSeason ?? ''}
             onChange={(event) => onStatSeasonChange?.(Number(event.target.value))}
             disabled={!onStatSeasonChange || statSeasons.length === 0}
-            className="block h-12 w-full rounded-cut border border-input bg-field px-3 py-2.5 text-sm leading-5 text-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+            className={cn(fieldStyles(), 'mt-1 block')}
           >
             {statSeasons.length === 0 ? (
               <option value="">Stats season</option>
@@ -119,38 +110,38 @@ export function PlayerGridControls({
         </div>
 
         <div className="xl:w-48">
-          <label htmlFor="position-filter" className="sr-only">
-            Filter by position
+          <label htmlFor="position-filter" className={fieldLabelStyles}>
+            Position
           </label>
           <select
             id="position-filter"
             value={positionFilter}
             onChange={(event) => onPositionFilterChange(event.target.value)}
-            className="block h-12 w-full rounded-cut border border-input bg-field px-3 py-2.5 text-sm leading-5 text-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+            className={cn(fieldStyles(), 'mt-1 block')}
           >
             {availablePositions.map((position) => (
               <option key={position} value={position}>
-                {position === 'ALL' ? 'All Positions' : position}
+                {position === 'ALL' ? 'All positions' : position}
               </option>
             ))}
           </select>
         </div>
 
         <div className="xl:w-48">
-          <label htmlFor="sort-by" className="sr-only">
+          <label htmlFor="sort-by" className={fieldLabelStyles}>
             Sort by
           </label>
           <select
             id="sort-by"
             value={sortBy}
             onChange={(event) => onSortChange(event.target.value as PlayerGridSortKey)}
-            className="block h-12 w-full rounded-cut border border-input bg-field px-3 py-2.5 text-sm leading-5 text-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+            className={cn(fieldStyles(), 'mt-1 block')}
           >
             <option value="statlyZ">Sort by Statly Z</option>
             <option value="adp">Sort by ADP</option>
-            <option value="name">Sort by Name</option>
-            <option value="position">Sort by Position</option>
-            <option value="club">Sort by Club</option>
+            <option value="name">Sort by name</option>
+            <option value="position">Sort by position</option>
+            <option value="club">Sort by club</option>
           </select>
         </div>
       </div>

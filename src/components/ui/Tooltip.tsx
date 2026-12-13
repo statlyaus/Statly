@@ -190,9 +190,12 @@ export default function Tooltip({
     setIsVisible(false);
   }, []);
 
-  // Update position when visible
+  // Update position when visible and keep it anchored while scrolling or resizing
   useEffect(() => {
-    if (isVisible && triggerRef.current && tooltipRef.current) {
+    if (!isVisible) return;
+
+    const updatePosition = () => {
+      if (!triggerRef.current || !tooltipRef.current) return;
       const triggerRect = triggerRef.current.getBoundingClientRect();
       const tooltipRect = tooltipRef.current.getBoundingClientRect();
       const newPosition = calculatePosition(triggerRect, tooltipRect, placement, offset);
@@ -207,18 +210,26 @@ export default function Tooltip({
       if (newPosition.left < 0) {
         newPosition.left = 8;
       } else if (newPosition.left + tooltipRect.width > viewport.width) {
-        newPosition.left = viewport.width - tooltipRect.width - 8;
+        newPosition.left = Math.max(8, viewport.width - tooltipRect.width - 8);
       }
 
       // Adjust vertical position
       if (newPosition.top < 0) {
         newPosition.top = 8;
       } else if (newPosition.top + tooltipRect.height > viewport.height) {
-        newPosition.top = viewport.height - tooltipRect.height - 8;
+        newPosition.top = Math.max(8, viewport.height - tooltipRect.height - 8);
       }
 
       setPosition(newPosition);
-    }
+    };
+
+    updatePosition();
+    window.addEventListener('scroll', updatePosition, { capture: true, passive: true });
+    window.addEventListener('resize', updatePosition);
+    return () => {
+      window.removeEventListener('scroll', updatePosition, true);
+      window.removeEventListener('resize', updatePosition);
+    };
   }, [isVisible, placement, offset]);
 
   // Event handlers based on trigger type
@@ -281,7 +292,7 @@ export default function Tooltip({
       // purpose: the hand-cut edge has no straight side for it to sit on.
       className={cn(
         floatingStyles({ tone: 'ink' }),
-        'absolute z-50 max-w-[260px]',
+        'fixed z-50 max-w-[260px]',
         sizeConfig,
         maxWidth,
         contentClassName

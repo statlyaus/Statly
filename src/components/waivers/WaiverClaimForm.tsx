@@ -84,7 +84,7 @@ export function WaiverClaimForm({
             id={`waiver-drop-${player.id}`}
             value={dropPlayerId}
             onChange={(event) => onDropChange(event.target.value)}
-            className={fieldStyles({ className: 'mt-1' })}
+            className={cn(fieldStyles(), 'mt-1')}
           >
             <option value="">None</option>
             {rosterDropOptions.map((option) => (
