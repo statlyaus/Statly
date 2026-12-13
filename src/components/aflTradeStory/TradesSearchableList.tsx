@@ -1,7 +1,8 @@
 'use client';
 
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 
 import type { AflTradeStorySampleSummary } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
 
@@ -24,17 +25,19 @@ import { rowSides } from './tradesPreviewModel';
 function TradeRow({
   story,
   query,
+  search,
   selected,
 }: {
   story: AflTradeStorySampleSummary;
   query: TradesListQuery;
+  search: string;
   selected: boolean;
 }) {
   const sides = rowSides(story, query.club);
   return (
     <li>
       <Link
-        href={tradesListHref({ ...query, trade: story.tradeId })}
+        href={tradesListHref({ ...query, trade: story.tradeId, search })}
         prefetch={false}
         aria-current={selected ? 'true' : undefined}
         className="trade-row group ts-inset-focus grid min-h-11 gap-1 px-4 py-3 hover:bg-muted lg:aria-[current=true]:bg-warning lg:aria-[current=true]:text-warning-foreground"
@@ -95,6 +98,38 @@ export function matchesTradeSearch(story: AflTradeStorySampleSummary, rawSearch:
   return haystack.includes(normalized);
 }
 
+/** How long typing rests before the address follows; Safari refuses a flood of history changes. */
+const ADDRESS_SETTLE_MS = 300;
+
+/**
+ * Keeps `q` in the address in step with the search box, without a new history entry or a server
+ * request, so a reload, a shared link or Back to the list shows it as it was searched (Apple HIG,
+ * "Launching"). After a filter link (which does not know the search), it puts `q` back.
+ */
+function useSearchInAddress(search: string, address: string) {
+  useEffect(() => {
+    const listPath = window.location.pathname;
+    const timer = window.setTimeout(() => {
+      const { pathname, hash } = window.location;
+      // A link to another page may have changed the address before this list unmounts.
+      if (pathname !== listPath) return;
+      const params = new URLSearchParams(window.location.search);
+      if ((params.get('q') ?? '') === search) return;
+      if (search) params.set('q', search);
+      else params.delete('q');
+      const query = params.toString();
+      // Passing the router's own history state changes the address without telling the router,
+      // which would otherwise cancel a link someone has just pressed.
+      window.history.replaceState(
+        window.history.state,
+        '',
+        `${pathname}${query ? `?${query}` : ''}${hash}`
+      );
+    }, ADDRESS_SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [search, address]);
+}
+
 export function TradesSearchableList({
   shown,
   query,
@@ -110,9 +145,13 @@ export function TradesSearchableList({
   clubName: string | null;
   yearsShown: string | number | null;
 }) {
-  const [searchQuery, setSearchQuery] = useState('');
+  const searchParams = useSearchParams();
+  // Starts from the address: the request's on the server, the restored entry's on Back. Later
+  // filter links keep what is typed, because the list stays mounted.
+  const [searchQuery, setSearchQuery] = useState(() => searchParams?.get('q')?.trim() ?? '');
   const searchId = useId();
   const trimmedSearch = searchQuery.trim();
+  useSearchInAddress(trimmedSearch, searchParams?.toString() ?? '');
 
   const visibleTrades = useMemo(
     () =>
@@ -146,7 +185,13 @@ export function TradesSearchableList({
           message={`No trades match. ${clubName ?? 'No club'} made no trade in ${yearsShown ?? ''}.`}
           action={
             <Link
-              href={tradesListHref({ ...query, year: null, years: undefined, trade: null })}
+              href={tradesListHref({
+                ...query,
+                year: null,
+                years: undefined,
+                trade: null,
+                search: trimmedSearch,
+              })}
               prefetch={false}
               className={textLinkStyles}
             >
@@ -177,6 +222,7 @@ export function TradesSearchableList({
               key={story.tradeId}
               story={story}
               query={query}
+              search={trimmedSearch}
               selected={story.tradeId === selectedId}
             />
           ))}

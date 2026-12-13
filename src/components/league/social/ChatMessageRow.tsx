@@ -4,6 +4,7 @@ import { AtSign, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { focusOutline } from '@/components/ui/controlStyles';
+import { mentionsToText, textToMentions } from '@/lib/socialMentions';
 import type { SocialMessage, SocialReportReason } from '@/types/social';
 
 import DiscussionContextCard from './DiscussionContextCard';
@@ -19,10 +20,6 @@ const quietButton = `inline-flex min-h-8 items-center gap-1 rounded-cut px-2 tex
 const destructiveQuietButton =
   'inline-flex min-h-8 items-center gap-1 rounded-cut px-2 text-xs font-medium text-destructive-text transition-colors hover:bg-destructive-soft active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
-export function containsSocialMention(value: string): boolean {
-  return /(^|\s)@[a-z0-9][a-z0-9._-]*/i.test(value);
-}
-
 interface ChatMessageRowProps {
   message: SocialMessage;
   /** The day heading to print above this message; null when it shares the previous one's day. */
@@ -31,6 +28,8 @@ interface ChatMessageRowProps {
   continuation: boolean;
   /** This author's colour in the conversation (see `assignMemberColours`). */
   colourIndex: number;
+  /** The viewer's league member id: a message that mentions it gets the mention outline. */
+  viewerMemberId?: string | null;
   canManage: boolean;
   /** The viewer may publish right now (standards accepted, not muted). */
   canEdit: boolean;
@@ -53,6 +52,7 @@ export default function ChatMessageRow({
   day,
   continuation,
   colourIndex,
+  viewerMemberId,
   canManage,
   canEdit,
   onReport,
@@ -68,7 +68,11 @@ export default function ChatMessageRow({
 
   const own = message.isOwn;
   const removed = message.moderationStatus === 'removed' || Boolean(message.deletedAt);
-  const containsMention = !removed && containsSocialMention(message.content);
+  const mentions = message.mentions ?? [];
+  const mentionsViewer =
+    !removed &&
+    Boolean(viewerMemberId) &&
+    mentions.some((mention) => mention.memberId === viewerMemberId);
   const authorName = message.author?.displayName ?? 'former member';
   const canEditOwn = Boolean(own && onEdit && canEdit && message.content);
   const canDeleteOwn = Boolean(own && onDelete);
@@ -78,8 +82,8 @@ export default function ChatMessageRow({
 
   // The editor is a form: it sits on a plain surface, not on the filled bubble.
   const filled = own && !removed && !editing;
-  // Another member's message that names someone: blue outline (your own stays filled cobalt).
-  const mentionOutline = containsMention && !own && !editing;
+  // Another member's message that mentions you: blue outline (your own stays filled cobalt).
+  const mentionOutline = mentionsViewer && !own && !editing;
 
   const tone = removed
     ? 'border-dashed border-border bg-transparent'
@@ -149,7 +153,7 @@ export default function ChatMessageRow({
         )}
 
         <article
-          aria-label={`${containsMention ? 'Message containing a mention' : 'Message'} from ${authorName}`}
+          aria-label={`${mentionsViewer ? 'Message mentioning you' : 'Message'} from ${authorName}`}
           className={`min-w-0 border px-3.5 py-2 ${editing ? 'flex-1' : 'max-w-[75%]'} ${tone}`}
         >
           {removed ? (
@@ -171,24 +175,25 @@ export default function ChatMessageRow({
               {mentionOutline ? (
                 <span className="mb-0.5 inline-flex items-center gap-1 text-xs font-bold text-primary">
                   <AtSign className="size-3" aria-hidden="true" />
-                  Mention
+                  Mentions you
                 </span>
               ) : null}
               {message.context ? <DiscussionContextCard context={message.context} /> : null}
               {editing && onEdit ? (
                 <MessageEditForm
-                  initialContent={message.content}
+                  // Mentions edit as `@Team Name` and go back to tokens on save.
+                  initialContent={mentionsToText(message.content, mentions)}
                   maxLength={1000}
                   onCancel={closeOptions}
                   onSave={async (content) => {
-                    await onEdit(message.id, content);
+                    await onEdit(message.id, textToMentions(content, mentions));
                     closeOptions();
                   }}
                 />
               ) : message.content ? (
                 <SafeSocialText
                   value={message.content}
-                  highlightMentions
+                  mentions={mentions}
                   className={
                     filled
                       ? '!text-brand-bar-foreground [&_a]:!text-brand-bar-foreground [&_a]:!decoration-brand-bar-foreground [&_a]:focus-visible:!ring-brand-bar-foreground [&_[data-mention]]:!bg-brand-bar-foreground [&_[data-mention]]:!text-brand-bar'

@@ -56,6 +56,8 @@ const summary: LeagueSocialSummary = {
     systemActivityInApp: true,
   },
   categories: [],
+  memberId: 'member-1',
+  mentionableMembers: [],
 };
 
 const memberMessage: SocialMessage = {
