@@ -240,7 +240,7 @@ export default function ChatMessageRow({
               }}
             />
           ) : (
-            <div className="mt-1 flex flex-wrap justify-end gap-1">
+            <div className="mt-1 flex flex-wrap justify-end gap-2">
               {canEditOwn ? (
                 <button type="button" onClick={() => setOwnAction('edit')} className={quietButton}>
                   <Pencil className="size-3.5" aria-hidden="true" />
