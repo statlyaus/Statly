@@ -94,6 +94,8 @@ export class DraftRealtimePublisher {
       case 'draft:completed':
         await draftRealtimeDispatcher.publishDraftEvent(draftId, event);
         return;
+      // A lobby opening reaches v1 rooms as the authoritative state its publishState intent sends.
+      case 'draft:lobby-opened':
       case 'draft:started':
       case 'draft:clock-repaired':
       case 'draft:queue-updated':

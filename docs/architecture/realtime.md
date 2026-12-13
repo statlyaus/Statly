@@ -259,6 +259,19 @@ leaves before the events behind it. The Socket.IO server waits for its draft pub
 for up to 10 seconds, before it accepts connections; if the subscription fails or is slow it logs,
 listens anyway and keeps retrying.
 
+Once a member's removal (or their own leave) commits, the members route publishes
+`draft:member-removed` on the league draft's pub/sub channel. Every Socket.IO instance takes that
+user's sockets out of the draft's two rooms and the league's social rooms, leaves their other
+leagues alone, and sends each socket `league:membership-removed` with the league and draft ids, so
+the draft room shows a plain message and stops rejoining. The eviction is best-effort: a failure is
+logged and the removal still succeeds, because joins, reads and commands check membership on their
+own. A league with no draft has no draft channel; its social room drops the member at the next
+broadcast, which the removal's own activity line triggers. Opening a scheduled lobby writes a
+sequenced `draft:lobby-opened` outbox event in the same transaction, carrying the unchanged
+scheduling version as its revision. The lobby job flushes it like any command, so the outbox sweep
+redelivers a failed publish and v2 rooms receive it in sequence; reopening an open lobby writes
+nothing.
+
 Draft room reads tolerate a Redis outage. The draft and picks routes and both socket joins still
 converge the clock in Prisma, but if BullMQ cannot take the expiry job they return the persisted
 state instead of failing, so members can keep picking. After one failure, reads in that process skip

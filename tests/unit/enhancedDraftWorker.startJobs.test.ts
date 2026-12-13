@@ -211,16 +211,18 @@ describe('EnhancedDraftWorker draft start jobs', () => {
     expect(draftApplicationService.startDraft).not.toHaveBeenCalled();
   });
 
-  it('adds the start job before publishing the lobby, and keeps it when the publish fails', async () => {
+  it('adds the start job before flushing the lobby outbox event, and keeps it when the flush fails', async () => {
     const scheduledStartAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
     draftRepository.findDraftScheduleById.mockResolvedValue(
       scheduledDraft(new Date(scheduledStartAt))
     );
-    draftApplicationService.openScheduledLobby.mockResolvedValue({
+    const lobbyResult = {
       draftId: 'draft-2026',
+      outboxEventIds: ['event-lobby'],
       data: { scheduledStartAt },
-    });
-    draftRealtimePublisher.publishDraftState.mockRejectedValue(new Error('redis down'));
+    };
+    draftApplicationService.openScheduledLobby.mockResolvedValue(lobbyResult);
+    draftRealtimePublisher.publishCommandResult.mockRejectedValue(new Error('redis down'));
 
     await expect(processJob(LOBBY_JOB)).resolves.toBeUndefined();
 
@@ -230,8 +232,30 @@ describe('EnhancedDraftWorker draft start jobs', () => {
       expect.objectContaining({ jobId: 'start-job:draft-2026' })
     );
     expect(draftQueue.add.mock.invocationCallOrder[0]).toBeLessThan(
-      draftRealtimePublisher.publishDraftState.mock.invocationCallOrder[0]
+      draftRealtimePublisher.publishCommandResult.mock.invocationCallOrder[0]
     );
+    expect(logger.warn).toHaveBeenCalledWith(
+      'Failed to publish opened draft lobby',
+      expect.objectContaining({ draftId: 'draft-2026' })
+    );
+  });
+
+  it('flushes the opened lobby through the draft outbox, which the sweep redelivers on failure', async () => {
+    const scheduledStartAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+    draftRepository.findDraftScheduleById.mockResolvedValue(
+      scheduledDraft(new Date(scheduledStartAt))
+    );
+    const lobbyResult = {
+      draftId: 'draft-2026',
+      outboxEventIds: ['event-lobby'],
+      data: { scheduledStartAt },
+    };
+    draftApplicationService.openScheduledLobby.mockResolvedValue(lobbyResult);
+
+    await processJob(LOBBY_JOB);
+
+    expect(draftRealtimePublisher.publishCommandResult).toHaveBeenCalledWith(lobbyResult);
+    expect(draftRealtimePublisher.publishDraftState).not.toHaveBeenCalled();
   });
 
   it.each([
