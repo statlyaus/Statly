@@ -36,7 +36,7 @@ export async function GET(
     }
 
     const authorization = await authorizeTeamActionRequest(request, leagueId, userId);
-    if ('response' in authorization) {
+    if (authorization.response) {
       return authorization.response;
     }
 
@@ -99,7 +99,7 @@ export async function POST(
     }
 
     const authorization = await authorizeTeamActionRequest(request, leagueId, userId);
-    if ('response' in authorization) {
+    if (authorization.response) {
       return authorization.response;
     }
 

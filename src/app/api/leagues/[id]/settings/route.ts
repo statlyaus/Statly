@@ -29,7 +29,7 @@ import {
   validateLeagueName,
 } from '@/server/leagues/createLeagueContract';
 import { lineupSlotsInputError, normalizeLineupSlots } from '@/server/leagues/lineupSettings';
-import type { CategoryDirection } from '@/types/leagues';
+import type { CategoryDirection, LeagueScoringMode } from '@/types/leagues';
 import {
   BLOODSUCKER_CANDIDATES,
   firstDefinedValue,
