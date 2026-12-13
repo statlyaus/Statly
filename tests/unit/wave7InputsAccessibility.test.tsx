@@ -74,6 +74,13 @@ describe('Wave 7 inputs and accessibility', () => {
             categories: {
               goals: { perGame: 1.5, zScore: 2.2 },
               tackles: { perGame: 6.1, zScore: -1.5 },
+              inside50s: { perGame: null, zScore: null },
+              rebound50s: { perGame: null, zScore: null },
+              contestedPossessions: { perGame: null, zScore: null },
+              intercepts: { perGame: null, zScore: null },
+              contestedMarks: { perGame: null, zScore: null },
+              effectiveDisposals: { perGame: null, zScore: null },
+              scoreInvolvements: { perGame: null, zScore: null },
             },
           },
         ]}
