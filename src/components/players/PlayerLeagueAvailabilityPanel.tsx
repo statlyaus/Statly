@@ -1,95 +1,22 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useId } from 'react';
 
-import { useAuth } from '@/contexts/AuthContext';
-import { authenticatedFetch } from '@/lib/authenticatedFetch';
+import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { cn } from '@/lib/utils';
+
 import { Spinner } from '../ui/Spinner';
-import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
-
-type AvailabilityStatus = 'owned' | 'your-roster' | 'waiver' | 'free-agent';
-type AvailabilityActionType = 'trade' | 'waiver' | 'add' | 'roster';
-
-interface PlayerLeagueAvailability {
-  leagueId: string;
-  leagueName: string;
-  teamName: string;
-  timeZone?: string;
-  status: AvailabilityStatus;
-  statusLabel: string;
-  statusDetail?: string;
-  owner?: {
-    memberId: string;
-    userId: string;
-    teamName: string;
-    isCurrentUser: boolean;
-  };
-  waiver?: {
-    processingAt?: string;
-    pendingClaims: number;
-  };
-  action: {
-    type: AvailabilityActionType;
-    label: string;
-    href: string;
-  };
-}
-
-interface AvailabilityResponse {
-  success: true;
-  data: {
-    playerId: string;
-    leagues: PlayerLeagueAvailability[];
-    generatedAt: string;
-  };
-}
-
-/** A player the add route says the manager could drop to make room (ROSTER_FULL). */
-interface DropCandidate {
-  playerId: string;
-  name: string;
-  position: string | null;
-  club: string | null;
-}
-
-interface DropChoice {
-  leagueId: string;
-  candidates: DropCandidate[];
-  selectedPlayerId: string | null;
-}
-
-function readDropCandidates(error: unknown): DropCandidate[] | null {
-  const candidates = (error as { details?: { dropCandidates?: unknown } } | undefined)?.details
-    ?.dropCandidates;
-  if (!Array.isArray(candidates)) return null;
-  return candidates.filter(
-    (candidate): candidate is DropCandidate =>
-      typeof candidate === 'object' &&
-      candidate !== null &&
-      typeof (candidate as { playerId?: unknown }).playerId === 'string' &&
-      typeof (candidate as { name?: unknown }).name === 'string'
-  );
-}
-
-function myTeamHref(leagueId: string): string {
-  return `/leagues/${encodeURIComponent(leagueId)}?tab=lineup`;
-}
+import { AvailabilityDropPicker } from './AvailabilityDropPicker';
+import {
+  usePlayerLeagueAvailability,
+  type AvailabilityActionType,
+  type AvailabilityStatus,
+} from './usePlayerLeagueAvailability';
 
 interface PlayerLeagueAvailabilityPanelProps {
   playerId: string;
-}
-
-function isAvailabilityResponse(value: unknown): value is AvailabilityResponse {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    (value as { success?: unknown }).success === true &&
-    typeof (value as { data?: unknown }).data === 'object' &&
-    Array.isArray((value as { data: { leagues?: unknown } }).data.leagues)
-  );
 }
 
 function formatProcessingAt(value?: string, timeZone?: string): string | null {
@@ -128,139 +55,20 @@ function getActionLabel(type: AvailabilityActionType, fallback: string): string 
 export function PlayerLeagueAvailabilityPanel({
   playerId,
 }: PlayerLeagueAvailabilityPanelProps): React.JSX.Element {
-  const { user, loading: authLoading } = useAuth();
   const titleId = useId();
-  const [rows, setRows] = useState<PlayerLeagueAvailability[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [pendingActionLeagueId, setPendingActionLeagueId] = useState<string | null>(null);
-  const [actionMessage, setActionMessage] = useState<string | null>(null);
-  const [dropChoice, setDropChoice] = useState<DropChoice | null>(null);
-  const isSignedOut = !authLoading && !user?.uid;
-
-  useEffect(() => {
-    let mounted = true;
-    const controller = new AbortController();
-
-    async function loadAvailability() {
-      if (authLoading) return;
-
-      if (!user?.uid) {
-        setLoading(false);
-        setRows([]);
-        return;
-      }
-
-      try {
-        setLoading(true);
-        setError(null);
-        const response = await authenticatedFetch(
-          `/api/players/${encodeURIComponent(playerId)}/availability`,
-          { signal: controller.signal },
-          user.uid
-        );
-        const body = (await response.json()) as unknown;
-
-        if (!response.ok) {
-          const message =
-            typeof (body as { error?: unknown })?.error === 'string'
-              ? ((body as { error: string }).error as string)
-              : 'Failed to load league availability.';
-          throw new Error(message);
-        }
-
-        if (!isAvailabilityResponse(body)) {
-          throw new Error('Unexpected availability response.');
-        }
-
-        if (mounted) setRows(body.data.leagues);
-      } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
-        if (mounted) setError(err instanceof Error ? err.message : 'Failed to load availability.');
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    }
-
-    void loadAvailability();
-
-    return () => {
-      mounted = false;
-      controller.abort();
-    };
-  }, [authLoading, playerId, user?.uid]);
-
-  const refreshAvailability = async () => {
-    if (!user?.uid) return;
-    const response = await authenticatedFetch(
-      `/api/players/${encodeURIComponent(playerId)}/availability`,
-      {},
-      user.uid
-    );
-    const body = (await response.json()) as unknown;
-    if (!response.ok || !isAvailabilityResponse(body)) {
-      throw new Error('Failed to refresh availability.');
-    }
-    setRows(body.data.leagues);
-  };
-
-  /** Adds the player; with `drop`, the server drops that player in the same transaction. */
-  const handleAddPlayer = async (row: PlayerLeagueAvailability, drop?: DropCandidate) => {
-    if (!user?.uid) return;
-
-    try {
-      setPendingActionLeagueId(row.leagueId);
-      setActionMessage(null);
-      const response = await authenticatedFetch(
-        `/api/leagues/${encodeURIComponent(row.leagueId)}/roster/add`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(drop ? { playerId, dropPlayerId: drop.playerId } : { playerId }),
-        },
-        user.uid
-      );
-      const body = (await response.json().catch(() => ({}))) as unknown;
-
-      if (!response.ok) {
-        // The add route answers { error: { message, code } }; show its reason, not a generic one.
-        const error = (body as { error?: unknown })?.error;
-        const reason =
-          typeof error === 'string' ? error : (error as { message?: unknown } | undefined)?.message;
-        // A full roster comes with the players the manager could drop: let him choose one.
-        const candidates =
-          (error as { code?: unknown } | undefined)?.code === 'ROSTER_FULL'
-            ? readDropCandidates(error)
-            : null;
-        if (candidates) {
-          setDropChoice({ leagueId: row.leagueId, candidates, selectedPlayerId: null });
-        }
-        throw new Error(typeof reason === 'string' && reason ? reason : 'Failed to add player.');
-      }
-
-      setDropChoice(null);
-      // Say only what the server reports it committed.
-      const dropped = (body as { data?: { dropped?: { playerId?: unknown } | null } })?.data
-        ?.dropped;
-      await refreshAvailability().catch(() => undefined);
-      setActionMessage(
-        drop && dropped?.playerId
-          ? `Added to ${row.teamName}. ${drop.name} dropped to waivers.`
-          : `Added to ${row.teamName}.`
-      );
-    } catch (err) {
-      setActionMessage(err instanceof Error ? err.message : 'Failed to add player.');
-    } finally {
-      setPendingActionLeagueId(null);
-    }
-  };
-
-  const summary = useMemo(() => {
-    const addable = rows.filter((row) => row.status === 'free-agent').length;
-    const waiver = rows.filter((row) => row.status === 'waiver').length;
-    const owned = rows.length - addable - waiver;
-    return { addable, waiver, owned, total: rows.length };
-  }, [rows]);
+  const {
+    authLoading,
+    rows,
+    loading,
+    error,
+    pendingActionLeagueId,
+    actionMessage,
+    dropChoice,
+    setDropChoice,
+    isSignedOut,
+    summary,
+    handleAddPlayer,
+  } = usePlayerLeagueAvailability(playerId);
 
   return (
     <section
@@ -402,14 +210,15 @@ export function PlayerLeagueAvailabilityPanel({
                       </Link>
                     )}
                   </div>
-                  {dropChoice?.leagueId === row.leagueId &&
-                    renderDropPicker(
-                      row,
-                      dropChoice,
-                      setDropChoice,
-                      pendingActionLeagueId,
-                      (drop) => void handleAddPlayer(row, drop)
-                    )}
+                  {dropChoice?.leagueId === row.leagueId && (
+                    <AvailabilityDropPicker
+                      row={row}
+                      choice={dropChoice}
+                      onChoiceChange={setDropChoice}
+                      pendingLeagueId={pendingActionLeagueId}
+                      onConfirm={(drop) => void handleAddPlayer(row, drop)}
+                    />
+                  )}
                 </article>
               );
             })}
@@ -417,82 +226,5 @@ export function PlayerLeagueAvailabilityPanel({
         </div>
       )}
     </section>
-  );
-}
-
-function renderDropPicker(
-  row: PlayerLeagueAvailability,
-  choice: DropChoice,
-  setChoice: (choice: DropChoice | null) => void,
-  pendingLeagueId: string | null,
-  onConfirm: (drop: DropCandidate) => void
-): React.JSX.Element {
-  const selected = choice.candidates.find(
-    (candidate) => candidate.playerId === choice.selectedPlayerId
-  );
-  const pending = pendingLeagueId === row.leagueId;
-  const myTeamLink = (
-    <Link href={myTeamHref(row.leagueId)} className="font-semibold text-primary underline">
-      My Team
-    </Link>
-  );
-
-  if (choice.candidates.length === 0) {
-    return (
-      <p className="mt-3 text-xs leading-5 text-muted-foreground">
-        No player on your roster can be dropped right now. Manage your roster in {myTeamLink}.
-      </p>
-    );
-  }
-
-  return (
-    <fieldset className="mt-3 border border-border p-3">
-      <legend className="px-1 text-xs font-semibold text-foreground">
-        Choose a player to drop
-      </legend>
-      <div className="space-y-1">
-        {choice.candidates.map((candidate) => (
-          <label
-            key={candidate.playerId}
-            className="flex cursor-pointer items-center gap-2 text-sm text-foreground"
-          >
-            <input
-              type="radio"
-              name={`drop-${row.leagueId}`}
-              value={candidate.playerId}
-              checked={choice.selectedPlayerId === candidate.playerId}
-              onChange={() => setChoice({ ...choice, selectedPlayerId: candidate.playerId })}
-            />
-            <span className="truncate">{candidate.name}</span>
-            {(candidate.position || candidate.club) && (
-              <span className="shrink-0 text-xs text-muted-foreground">
-                {[candidate.position, candidate.club].filter(Boolean).join(', ')}
-              </span>
-            )}
-          </label>
-        ))}
-      </div>
-      <p className="mt-2 text-xs leading-5 text-muted-foreground">
-        The dropped player goes on waivers. You can also drop from {myTeamLink}.
-      </p>
-      <div className="mt-2 flex gap-2">
-        <button
-          type="button"
-          disabled={!selected || pending}
-          onClick={() => selected && onConfirm(selected)}
-          className={buttonStyles({ variant: 'primary', size: 'sm' })}
-        >
-          {pending ? 'Adding' : selected ? `Add and drop ${selected.name}` : 'Add and drop'}
-        </button>
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() => setChoice(null)}
-          className={buttonStyles({ size: 'sm' })}
-        >
-          Cancel
-        </button>
-      </div>
-    </fieldset>
   );
 }
