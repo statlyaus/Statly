@@ -174,9 +174,11 @@ export function TeamCard({ league, now }: { league: ManagerHomeLeague; now: Date
         { label: 'Teams', href: `${base}?tab=teams` },
       ];
 
+  // Cards side by side stretch to one height, with the shortcuts pinned to the bottom, so the two
+  // shortcut bars in a row line up (Apple, Lockups: one size in a row).
   return (
     <article
-      className="overflow-hidden border border-border bg-card"
+      className="flex h-full flex-col overflow-hidden border border-border bg-card"
       aria-labelledby={`team-${league.leagueId}`}
     >
       <header className="flex items-center gap-3 px-4 py-3 sm:px-5">
@@ -232,7 +234,7 @@ export function TeamCard({ league, now }: { league: ManagerHomeLeague; now: Date
 
       <nav
         aria-label={`${league.teamName} shortcuts`}
-        className="grid auto-cols-fr grid-flow-col border-t border-border bg-muted"
+        className="mt-auto grid auto-cols-fr grid-flow-col border-t border-border bg-muted"
       >
         {links.map((link) => (
           <Link
