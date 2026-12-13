@@ -34,7 +34,7 @@ export default function LeagueSwitcher() {
   return (
     <div className="relative inline-flex items-center gap-2">
       <Popover open={isOpen} onOpenChange={handleOpenChange}>
-        <PopoverTrigger className="ground-stone flex items-center gap-2 rounded-full border border-border bg-muted px-3 py-2 text-sm font-semibold text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar-foreground">
+        <PopoverTrigger className="ground-stone flex min-h-11 items-center gap-2 rounded-full border border-border bg-muted px-3 py-2 text-sm font-semibold text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar-foreground">
           <span className="max-w-[140px] truncate xl:max-w-[180px] 2xl:max-w-[240px]">
             {buttonLabel}
           </span>

@@ -37,10 +37,16 @@ describe('lockups: room to grow', () => {
     );
   });
 
-  it('the public tabs hold their bold width, so the current tab never shifts the row', () => {
-    expect(read('src/components/navigation/PublicNavigation.tsx')).toContain(
+  it('nav tabs hold their bold width, so the current tab never shifts the row', () => {
+    expect(read('src/components/navigation/TabText.tsx')).toContain(
       'after:content-[attr(data-text)]'
     );
+    for (const path of [
+      'src/components/navigation/PublicNavigation.tsx',
+      'src/components/navigation/NavDropdown.tsx',
+    ]) {
+      expect(read(path)).toContain('<TabText');
+    }
   });
 
   it('the lineup action column fits Bench and Cancel without sliding under the player column', () => {

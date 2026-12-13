@@ -3,10 +3,11 @@
 import Link from 'next/link';
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 
-import { floatingStyles, menuItemStyles } from '@/components/ui/controlStyles';
+import { floatingStyles, focusInset, menuItemStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 import { isNavActive, type NavigationItem } from './navigationConfig';
+import { TabText } from './TabText';
 
 export function NavDropdown({
   item,
@@ -24,7 +25,7 @@ export function NavDropdown({
       {({ open }) => (
         <>
           <MenuButton
-            className={`inline-flex min-h-10 items-center gap-2 rounded-none border-b-[3px] px-3 py-2 text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            className={`inline-flex min-h-10 items-center gap-2 rounded-none border-b-[3px] px-3 py-2 text-sm transition ${focusInset} ${
               isActive
                 ? 'border-foreground font-bold text-foreground'
                 : 'border-transparent font-semibold text-muted-foreground hover:text-foreground'
@@ -33,7 +34,7 @@ export function NavDropdown({
             <span className="hidden text-current sm:block" aria-hidden="true">
               {item.icon}
             </span>
-            <span>{item.name}</span>
+            <TabText text={item.name} />
             <svg
               aria-hidden="true"
               className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`}
