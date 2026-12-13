@@ -23,7 +23,7 @@ export function SortHeader({
 }) {
   const active = sort.key === sortKey;
   const highFirst = SORTS[sortKey].highFirst !== sort.flipped;
-  const state = active ? (highFirst ? 'descending' : 'ascending') : 'none';
+  const state = active ? (highFirst ? 'descending' : 'ascending') : undefined;
   return (
     <th
       scope="col"

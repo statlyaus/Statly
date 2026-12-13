@@ -61,7 +61,9 @@ function LadderRail({ league }: { league: ManagerHomeLeague }) {
         <thead>
           <tr className={tableStyles.headRow}>
             <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'px-3 py-2')}>
-              Pos
+              <abbr title="Ladder position" className="no-underline">
+                Pos
+              </abbr>
             </th>
             <th scope="col" className={cn(tableStyles.th, 'px-2 py-2')}>
               Team
@@ -74,10 +76,14 @@ function LadderRail({ league }: { league: ManagerHomeLeague }) {
                 'bg-muted px-2 py-2 text-foreground'
               )}
             >
-              W–L
+              <abbr title="Wins, losses, draws" className="no-underline">
+                W–L
+              </abbr>
             </th>
             <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'px-3 py-2')}>
-              Cats
+              <abbr title="Category record, won–lost" className="no-underline">
+                Cats
+              </abbr>
             </th>
           </tr>
         </thead>
@@ -105,7 +111,7 @@ function LadderRail({ league }: { league: ManagerHomeLeague }) {
                       logoFraming={row.logoFraming}
                       size="sm"
                     />
-                    <span className="min-w-0 truncate">
+                    <span className="min-w-0 break-words py-1 leading-snug">
                       {row.teamName}
                       {row.isYou ? <span className="sr-only"> (your team)</span> : null}
                     </span>

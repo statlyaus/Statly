@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { biggestWins } from '@/components/aflTradeStory/tradesListQuery';
-import { clubLineColour, winsDeckCards } from '@/components/aflTradesHome/winsDeckModel';
+import {
+  clubLineColour,
+  winsDeckCards,
+  winsDeckSummary,
+} from '@/components/aflTradesHome/winsDeckModel';
 import { createAflTradeStoryBundleSource } from '@/server/aflTradeIntelligence/development/tradeStoryBundle';
 import type { AflTradeStoryListResult } from '@/server/aflTradeIntelligence/development/tradeStoryListResults';
 import type { AflTradeStorySampleSummary } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
@@ -121,8 +125,8 @@ describe('the deck of the biggest wins', () => {
   it('draws the net at the trade and at each season end, read as words', () => {
     expect(stk?.points).toEqual([
       { mark: 'Trade', reading: 'At the trade', net: 35.4, value: '+35.4', standing: 'ahead' },
-      { mark: "'20", reading: 'After 2020', net: 112.4, value: '+112.4', standing: 'ahead' },
-      { mark: "'21", reading: 'After 2021', net: 149.3, value: '+149.3', standing: 'ahead' },
+      { mark: '2020', reading: 'After 2020', net: 112.4, value: '+112.4', standing: 'ahead' },
+      { mark: '2021', reading: 'After 2021', net: 149.3, value: '+149.3', standing: 'ahead' },
     ]);
   });
 
@@ -149,6 +153,42 @@ describe('the deck of the biggest wins', () => {
       ['0.0', 'level'],
       ['+60.2', 'ahead'],
     ]);
+  });
+
+  it('draws every card on one scale: the biggest net on the deck', () => {
+    expect(stk?.scaleTop).toBe(149.3);
+    expect(ade?.scaleTop).toBe(149.3);
+  });
+
+  it('sums up what the chart shows before reading its values', () => {
+    expect(winsDeckSummary(stk!)).toBe(
+      'The band shows St Kilda’s net PAV from the 2019 trade: +35.4 at the trade, rising to +149.3 after 2021. ' +
+        'At the trade +35.4, after 2020 +112.4, after 2021 +149.3.'
+    );
+    expect(winsDeckSummary(ade!)).toBe(
+      'The band shows Adelaide’s net PAV from the 2022 trade: +22.7 at the trade.'
+    );
+  });
+
+  it('says how many seasons the winner was behind', () => {
+    const slow = story('gws-18', 2018, [
+      result(
+        'Greater Western Sydney',
+        60.2,
+        [['Tim Taranto', 120.4]],
+        [
+          [null, 0],
+          [2019, -12.34],
+          [2020, 60.2],
+        ]
+      ),
+      result('Sydney', -60.2, [['2018 pick 2', 60.2]], [[null, 0]]),
+    ]);
+    const [gws] = winsDeckCards(biggestWins([slow], 6));
+    expect(winsDeckSummary(gws!)).toContain(
+      'from the 2018 trade: 0.0 at the trade, rising to +60.2 after 2020. ' +
+        'Greater Western Sydney were behind at the end of one season.'
+    );
   });
 
   it('draws the lines from the other club in to the winner, black clubs by their second colour', () => {

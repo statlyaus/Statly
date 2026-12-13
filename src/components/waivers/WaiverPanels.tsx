@@ -253,7 +253,7 @@ export function MyClaimsPanel({
                 <div className="flex min-w-0 items-start gap-3">
                   <ClaimStatusIcon status={claim.status} />
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-foreground">
+                    <div className="break-words text-sm font-semibold text-foreground">
                       Add {claim.playerName}
                     </div>
                     <div className="mt-1 text-xs text-muted-foreground">

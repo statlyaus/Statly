@@ -70,7 +70,7 @@ export function DraftOrderSection({ manager }: { manager: DraftManagerState }) {
                 {index + 1}
               </span>
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-foreground">{member.teamName}</p>
+                <p className="break-words text-sm font-medium text-foreground">{member.teamName}</p>
                 <p className="text-xs text-muted-foreground">{member.role}</p>
               </div>
             </div>

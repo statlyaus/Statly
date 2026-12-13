@@ -223,7 +223,9 @@ export default function PlayerSearch({
         <div className="flex items-center space-x-3">
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between">
-              <h4 className="font-semibold text-foreground truncate">{player.name}</h4>
+              <span className="min-w-0 break-words font-semibold text-foreground">
+                {player.name}
+              </span>
               {variant === 'detailed' && (
                 <span className="text-sm font-medium text-primary">{player.averageScore} avg</span>
               )}
@@ -303,7 +305,7 @@ export default function PlayerSearch({
           {/* The padding keeps square rows off the cut corners and their focus outline inside the
               scroll area. */}
           <div className="max-h-96 overflow-y-auto p-2">
-            <div id={listboxId} role="listbox">
+            <div id={listboxId} role="listbox" aria-label="Player results">
               {isLoading ? (
                 <div className="px-4 py-3 text-center text-muted-foreground" role="status">
                   <Spinner size="sm" />

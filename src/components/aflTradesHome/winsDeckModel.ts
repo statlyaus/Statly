@@ -9,7 +9,7 @@ import { clubSquare } from '@/lib/clubGuernseys';
  */
 
 export interface WinsDeckPoint {
-  /** The axis mark: "Trade" for the trade itself, then '20, '21 and so on. */
+  /** The axis mark: "Trade" for the trade itself, then 2020, 2021 and so on, as the trade page writes seasons. */
   readonly mark: string;
   /** What the pointer reads: "At the trade" or "After 2020". */
   readonly reading: string;
@@ -45,6 +45,11 @@ export interface WinsDeckCard {
   /** True when the displayed 1-decimal row values do not sum exactly to the rounded headline net. */
   readonly roundedSumDiffers?: boolean;
   readonly points: readonly WinsDeckPoint[];
+  /**
+   * The net that fills the ribbon's full height: the biggest on the whole deck, so every card is drawn
+   * on the same scale and a bigger win always draws a wider band.
+   */
+  readonly scaleTop: number;
   /** The colour the lines arrive in (the other side) and grow in (the winner). */
   readonly fromColour: string;
   readonly toColour: string;
@@ -90,7 +95,34 @@ const summariseOtherReceived = (received: readonly string[], winnerClub: string)
   return received.length === 1 ? first : `${first} + ${received.length - 1} more`;
 };
 
+/**
+ * A card's chart in words for a screen reader: what the band shows and where it went, then each value
+ * (Apple HIG, Charting data: the main point first, then the details).
+ */
+export function winsDeckSummary({ clubName, year, points }: WinsDeckCard): string {
+  const first = points[0];
+  const last = points.at(-1);
+  if (!first || !last) return '';
+  const shows = `The band shows ${clubName}’s net PAV from the ${year} trade: ${first.value} at the trade`;
+  if (points.length === 1) return `${shows}.`;
+  const way =
+    last.value === first.value ? 'and' : last.net > first.net ? 'rising to' : 'falling to';
+  const behind = points.filter(({ standing }) => standing === 'behind').length;
+  const behindText =
+    behind === 0
+      ? ''
+      : ` ${clubName} were behind at the end of ${behind === 1 ? 'one season' : `${behind} seasons`}.`;
+  const values = points.map(({ reading, value }, at) =>
+    at === 0 ? `${reading} ${value}` : `${reading.toLowerCase()} ${value}`
+  );
+  return `${shows}, ${way} ${last.value} ${last.reading.toLowerCase()}.${behindText} ${values.join(', ')}.`;
+}
+
 export function winsDeckCards(wins: readonly TradeWin[]): WinsDeckCard[] {
+  const scaleTop = Math.max(
+    1,
+    ...wins.flatMap(({ result }) => result.line.map(({ net }) => Math.abs(net)))
+  );
   return wins.map(({ story, clubName, net, result }) => {
     const others = (story.results ?? []).filter((other) => other.clubName !== clubName);
     const otherNames = others.map((other) => other.clubName);
@@ -130,7 +162,7 @@ export function winsDeckCards(wins: readonly TradeWin[]): WinsDeckCard[] {
     const otherDetail =
       others.length === 1 ? summariseOtherReceived(others[0]?.received ?? [], clubName) : undefined;
     const points = result.line.map(({ season, net: value }) => ({
-      mark: season === null ? 'Trade' : `'${String(season).slice(2)}`,
+      mark: season === null ? 'Trade' : String(season),
       reading: season === null ? 'At the trade' : `After ${season}`,
       net: value,
       value: signed(value),
@@ -147,6 +179,7 @@ export function winsDeckCards(wins: readonly TradeWin[]): WinsDeckCard[] {
       ...(otherDetail ? { otherDetail } : {}),
       ...(roundedSumDiffers ? { roundedSumDiffers } : {}),
       points,
+      scaleTop,
       fromColour: clubLineColour(otherNames[0] ?? clubName),
       toColour: clubLineColour(clubName),
     };

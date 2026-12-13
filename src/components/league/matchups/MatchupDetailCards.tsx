@@ -89,11 +89,16 @@ export function CategoryTotalsGrid({ matchup }: { matchup: MatchupModel }) {
         'relative overflow-x-auto focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-dashed focus-visible:outline-ring'
       )}
     >
-      <table className={cn(tableStyles.table, 'min-w-full table-fixed')}>
+      {/* Auto layout sizes each category to its value, and Team stays pinned on sideways scroll,
+          so the categories never shrink to nothing on a phone. */}
+      <table className={cn(tableStyles.table, 'min-w-full')}>
         <caption className="sr-only">Match-up totals by scoring category.</caption>
         <thead>
           <tr className={tableStyles.headRow}>
-            <th scope="col" className={cn(tableStyles.th, 'w-64 px-3 py-2')}>
+            <th
+              scope="col"
+              className={cn(tableStyles.th, 'sticky left-0 z-10 w-40 bg-muted px-3 py-2 sm:w-64')}
+            >
               Team
             </th>
             {categoryRows.map((row) => (
@@ -159,7 +164,10 @@ export function CategoryTotalsRow({
     <tr className={cn(tableStyles.row, 'bg-card')}>
       <th
         scope="row"
-        className={cn(tableStyles.td, 'px-3 text-left font-semibold text-foreground')}
+        className={cn(
+          tableStyles.td,
+          'sticky left-0 z-10 bg-card px-3 text-left font-semibold text-foreground shadow-[1px_0_0_0_var(--border)]'
+        )}
       >
         {team?.teamName ?? (side === 'home' ? 'Home' : 'Away')}
       </th>

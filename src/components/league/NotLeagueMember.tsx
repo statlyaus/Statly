@@ -1,6 +1,7 @@
 import Link from 'next/link';
 
 import { buttonStyles } from '@/components/ui/controlStyles';
+import { RowChevron } from '@/components/ui/RowChevron';
 import type { MemberLeagueOption } from '@/server/leagues/memberLeagueOptions';
 
 /**
@@ -29,9 +30,10 @@ export function NotLeagueMember({ leagues }: { leagues: MemberLeagueOption[] }) 
                 <li key={league.id}>
                   <Link
                     href={`/leagues/${encodeURIComponent(league.id)}`}
-                    className="flex min-h-11 items-center px-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    className="flex min-h-11 items-center justify-between gap-3 px-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   >
-                    {league.name}
+                    <span className="min-w-0 break-words">{league.name}</span>
+                    <RowChevron />
                   </Link>
                 </li>
               ))}
