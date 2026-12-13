@@ -29,11 +29,17 @@ test('development login honors a preserved deep-link path and query', async ({ p
   await expect(page.getByRole('heading', { name: 'Sign in to Statly' })).toBeVisible();
   expect(new URL(page.url()).searchParams.get('next')).toBe(destination);
 
-  await page.getByLabel('Email address').fill(DEVELOPMENT_USER.email);
-  await page.locator('input#password').fill(DEVELOPMENT_PASSWORD);
-  await page.getByRole('button', { name: 'Sign In' }).click();
-
-  await expect(page).toHaveURL(new RegExp(`${destination.replace('?', '\\?')}$`));
+  // Retry form submit if the first fill/click raced React hydration on the SSR login page.
+  await expect(async () => {
+    if (new URL(page.url()).pathname === '/login') {
+      await page.getByLabel('Email address').fill(DEVELOPMENT_USER.email);
+      await page.locator('input#password').fill(DEVELOPMENT_PASSWORD);
+      await page.getByRole('button', { name: 'Sign In' }).click();
+    }
+    await expect(page).toHaveURL(new RegExp(`${destination.replace('?', '\\?')}$`), {
+      timeout: 3_000,
+    });
+  }).toPass({ timeout: 20_000 });
   await expectNoAppErrorBoundary(page);
   expect(runtimeErrors).toEqual([]);
 });

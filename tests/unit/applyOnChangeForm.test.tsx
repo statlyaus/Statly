@@ -105,4 +105,35 @@ describe('ApplyOnChangeForm', () => {
     expect(screen.getByRole('combobox', { name: 'Year' })).toHaveValue('all');
     expect(screen.getByRole('combobox', { name: 'Club' })).toHaveValue('');
   });
+
+  it('honours a select choice made before hydration instead of resetting it', () => {
+    render(
+      <ApplyOnChangeForm
+        action="/afl/trades"
+        values={{ year: 'all', club: '' }}
+        aria-label="Filter the trades"
+      >
+        <label>
+          Year
+          <select name="year" defaultValue="2024">
+            <option value="all">All years</option>
+            <option value="2024">2024</option>
+          </select>
+        </label>
+        <label>
+          Club
+          <select name="club" defaultValue="">
+            <option value="">All clubs</option>
+          </select>
+        </label>
+        <input type="hidden" name="sort" value="biggest" />
+      </ApplyOnChangeForm>
+    );
+
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith('/afl/trades?year=2024&club=&sort=biggest', {
+      scroll: false,
+    });
+    expect(screen.getByRole('combobox', { name: 'Year' })).toHaveValue('2024');
+  });
 });
