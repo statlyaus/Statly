@@ -148,8 +148,10 @@ export function evaluateBranchMergeSafety({
  *   }>,
  *   primaryPath: string,
  *   currentWorktreePath: string,
+ *   originMainHead?: string,
  *   openBranches: ReadonlySet<string>,
  *   mergedByBranch: ReadonlyMap<string, { number: number, mergedAtMs: number }>,
+ *   nowMs?: number,
  * }} input
  */
 export function classifyWorktrees({
@@ -245,10 +247,12 @@ export function classifyWorktrees({
  * Classify local branches for safe deletion after removable worktrees are cleared.
  *
  * @param {{
- *   branches: Array<{ name: string, committerUnixSeconds: number, isAncestorOfMain: boolean }>,
+ *   branches: Array<{ name: string, head?: string, committerUnixSeconds: number, isAncestorOfMain: boolean }>,
  *   keptCheckedOutBranches: ReadonlySet<string>,
+ *   originMainHead?: string,
  *   openBranches: ReadonlySet<string>,
  *   mergedByBranch: ReadonlyMap<string, { number: number, mergedAtMs: number }>,
+ *   nowMs?: number,
  * }} input
  */
 export function classifyBranches({
