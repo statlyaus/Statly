@@ -243,6 +243,35 @@ describe('LeagueMatchupsPanel live refresh', () => {
     expect(screen.getByRole('table', { name: /totals by scoring category/i })).toBeInTheDocument();
   });
 
+  it('says how old the scores are when a refresh fails, and clears it once one works', async () => {
+    const setIntervalSpy = vi.spyOn(window, 'setInterval');
+    authenticatedFetchMock.mockImplementation(respond('LIVE'));
+    render(
+      <LeagueMatchupsPanel leagueId="league-1" currentUserId="user-1" timeZone="Australia/Perth" />
+    );
+    await totalsTable();
+    await livePollingStarted(setIntervalSpy);
+    expect(screen.queryByText(/couldn’t refresh the scores/i)).not.toBeInTheDocument();
+
+    authenticatedFetchMock.mockImplementation(() => Promise.reject(new Error('offline')));
+    await act(async () => {
+      vi.advanceTimersByTime(LIVE_SCORING_REFRESH_MS);
+    });
+
+    const notice = await screen.findByText(/couldn’t refresh the scores/i);
+    expect(notice).toHaveAttribute('role', 'status');
+    expect(notice).toHaveTextContent(/These are from \d{1,2}:\d{2}\s?[ap]m AWST\. Trying again/i);
+    expect(screen.getByRole('table', { name: /totals by scoring category/i })).toBeInTheDocument();
+
+    authenticatedFetchMock.mockImplementation(respond('LIVE'));
+    await act(async () => {
+      vi.advanceTimersByTime(LIVE_SCORING_REFRESH_MS);
+    });
+    await waitFor(() =>
+      expect(screen.queryByText(/couldn’t refresh the scores/i)).not.toBeInTheDocument()
+    );
+  });
+
   it('pauses while the tab is hidden and catches up when it is shown again', async () => {
     const setIntervalSpy = vi.spyOn(window, 'setInterval');
     authenticatedFetchMock.mockImplementation(respond('LIVE'));

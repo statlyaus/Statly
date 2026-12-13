@@ -38,10 +38,11 @@ export default function RealTimeMatchCenter({
   const [activeTab, setActiveTab] = useState<'matches' | 'live-players'>('matches');
 
   // Live data from ETL (polling)
-  const { playerStats, liveMatches, isLive, lastUpdate, isLoading, error, refresh } = useLiveData({
-    enablePolling: true,
-    transformToLegacy: true,
-  });
+  const { playerStats, liveMatches, isLive, isStale, lastUpdate, isLoading, error, refresh } =
+    useLiveData({
+      enablePolling: true,
+      transformToLegacy: true,
+    });
 
   // Determine and memoize the user's timezone for consistent date formatting
   const timeZone = useMemo(() => getBrowserTimeZone(), []);
@@ -173,26 +174,10 @@ export default function RealTimeMatchCenter({
           <h2 className="text-3xl font-bold text-foreground">Live Match Centre</h2>
           <p className="text-muted-foreground mt-1">Real-time scores and fantasy updates</p>
         </div>
-        <div className="text-sm text-muted-foreground">
-          {isLoading ? (
-            'Loading…'
-          ) : error ? (
-            <>
-              Error loading live data
-              <button
-                onClick={refresh}
-                className="ml-2 text-primary hover:underline disabled:opacity-60"
-                disabled={isLoading}
-              >
-                Retry
-              </button>
-            </>
-          ) : isLive ? (
-            <>Live • Updated {formattedLastUpdate}</>
-          ) : (
-            'Not live'
-          )}
-        </div>
+        <LiveStatusLine
+          {...liveStatusCopy({ isLoading, error, isLive, isStale, updatedAt: formattedLastUpdate })}
+          onRetry={error && !isLoading ? refresh : undefined}
+        />
       </div>
 
       {/* 8px of padding and gap hold a chip's 7px focus ring inside the scroll strip and off its
@@ -236,6 +221,73 @@ export default function RealTimeMatchCenter({
         {activeTab === 'live-players' && topPerformersSection}
       </AnimatePresence>
     </div>
+  );
+}
+
+interface LiveStatusCopy {
+  /** Read out when it changes; the time is left out so an update is not announced every poll. */
+  label: string;
+  detail?: string;
+  live?: boolean;
+}
+
+/**
+ * The Match Centre's status, kept honest (Apple HIG, Live-viewing apps: live content looks live).
+ * "Live" only while stats keep arriving; a feed that has gone quiet or a read that failed says so,
+ * with the time of the newest data still on screen.
+ */
+export function liveStatusCopy({
+  isLoading,
+  error,
+  isLive,
+  isStale,
+  updatedAt,
+}: {
+  isLoading: boolean;
+  error: string | null;
+  isLive: boolean;
+  isStale?: boolean;
+  /** The newest stat's time, formatted; empty before the first stat arrives. */
+  updatedAt: string;
+}): LiveStatusCopy {
+  if (isLoading) return { label: 'Loading…' };
+  if (error) {
+    return updatedAt
+      ? { label: 'Couldn’t refresh live data', detail: `showing data from ${updatedAt}` }
+      : { label: 'Couldn’t load live data' };
+  }
+  if (!isLive) return { label: 'Not live' };
+  if (isStale) return { label: 'Live data delayed', detail: `last update ${updatedAt}` };
+  return {
+    label: 'Live',
+    detail: updatedAt ? `updated ${updatedAt}` : 'no stats yet',
+    live: true,
+  };
+}
+
+function LiveStatusLine({
+  label,
+  detail,
+  live,
+  onRetry,
+}: LiveStatusCopy & { onRetry?: () => void }) {
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+      {live ? <span aria-hidden="true" className="size-2 rounded-full bg-status-live" /> : null}
+      <span
+        role="status"
+        aria-atomic="true"
+        className={live ? 'font-semibold text-status-live' : 'font-medium text-foreground'}
+      >
+        {label}
+      </span>
+      {detail ? <span>· {detail}</span> : null}
+      {onRetry ? (
+        <button type="button" onClick={onRetry} className={textLinkStyles}>
+          Retry
+        </button>
+      ) : null}
+    </p>
   );
 }
 

@@ -11,6 +11,7 @@ import {
   shouldWarnOfBloodsucker,
 } from '@/components/league/bloodsucker/BloodsuckerMatchupWarning';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
+import { formatLeagueTime } from '@/lib/leagueTime';
 import { cn } from '@/lib/utils';
 import { formatCategoryValue } from '@/types/fantasyCategories';
 
@@ -40,6 +41,10 @@ export function LeagueMatchupsPanel({
   const [data, setData] = useState<MatchupReadModel | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [message, setMessage] = useState<string | null>(null);
+  // When the scores on screen were read, and whether a background refresh has failed since, so a
+  // feed that is down says how old the scores are instead of passing them off as live.
+  const [loadedAt, setLoadedAt] = useState<Date | null>(null);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   // Links such as Standings results open the Match Centre on a given round (?round=N).
   const [selectedRound, setSelectedRound] = useState<number | null>(() => {
     if (typeof window === 'undefined') return null;
@@ -56,6 +61,7 @@ export function LeagueMatchupsPanel({
     if (!background) {
       setStatus('loading');
       setMessage(null);
+      setRefreshFailed(false);
     }
     try {
       const roundQuery = selectedRound ? `?round=${selectedRound}` : '';
@@ -70,11 +76,18 @@ export function LeagueMatchupsPanel({
       }
       if (requestId !== latestRequestRef.current) return;
       setData(payload.data);
+      setLoadedAt(new Date());
+      setRefreshFailed(false);
       setStatus('ready');
       setMessage(null);
     } catch (error) {
-      // A failed background refresh leaves the last scores up; the next tick retries.
-      if (background || requestId !== latestRequestRef.current) return;
+      if (requestId !== latestRequestRef.current) return;
+      // A failed background refresh leaves the last scores up, says how old they are, and the
+      // next tick retries.
+      if (background) {
+        setRefreshFailed(true);
+        return;
+      }
       setMessage(error instanceof Error ? error.message : 'Failed to load matchups.');
       setStatus('error');
     }
@@ -146,6 +159,18 @@ export function LeagueMatchupsPanel({
         </div>
       </div>
 
+      {refreshFailed && anyMatchupLive && loadedAt ? (
+        <p
+          role="status"
+          className="rounded-md border border-border bg-muted p-3 text-sm text-foreground"
+        >
+          Couldn’t refresh the scores. These are from{' '}
+          <time dateTime={loadedAt.toISOString()}>
+            {formatLeagueTime(loadedAt, timeZone, 'time')}
+          </time>
+          . Trying again every minute.
+        </p>
+      ) : null}
       {message && (
         <div className="rounded-md border border-destructive-text/30 bg-destructive-soft p-3 text-sm text-destructive-text">
           {message}

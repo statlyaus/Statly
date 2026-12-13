@@ -518,8 +518,9 @@ describe('UnifiedDraftRoom live shell composition', () => {
     expect(retryingButton).toBe(retryButton);
     expect(retryingButton).toHaveAttribute('aria-disabled', 'true');
     expect(retryingButton).toHaveFocus();
-    expect(screen.getByRole('status')).toHaveTextContent('Retrying queue update…');
-    expect(screen.getByRole('status')).not.toContainElement(retryingButton);
+    const queueStatus = screen.getByText('Retrying queue update…');
+    expect(queueStatus).toHaveAttribute('role', 'status');
+    expect(queueStatus).not.toContainElement(retryingButton);
     expect(playerGridSpy.mock.calls.at(-1)?.[0].selection.isLoading).toBe(false);
     expect(playerGridSpy.mock.calls.at(-1)?.[0].selection.isQueueMutationPending).toBe(true);
     expect(draftWatchlistSpy.mock.calls.at(-1)?.[0].isLoading).toBe(false);
@@ -535,7 +536,7 @@ describe('UnifiedDraftRoom live shell composition', () => {
     const dismissButton = await screen.findByRole('button', { name: 'Dismiss' });
     expect(dismissButton).toBe(retryButton);
     expect(dismissButton).toHaveFocus();
-    expect(screen.getByRole('status')).toHaveTextContent('Queue saved.');
+    expect(screen.getByText('Queue saved.')).toHaveAttribute('role', 'status');
     expect(playerGridSpy.mock.calls.at(-1)?.[0].selection.isQueueMutationPending).toBe(false);
     expect(draftWatchlistSpy.mock.calls.at(-1)?.[0].isQueueMutationPending).toBe(false);
   });

@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useMemo, useEffect, useId } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { Clock3, Sparkles, User, Star } from 'lucide-react';
 
 import { ClubSquare } from '@/components/ui/ClubSquare';
-import { chipStyles, focusOutline } from '@/components/ui/controlStyles';
+import { buttonStyles, chipStyles } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { cn } from '@/lib/utils';
 
@@ -53,6 +53,13 @@ interface PickFeedProps {
 
 type FilterType = 'all' | 'my-picks' | 'watchlist';
 
+/** Within this many pixels of the top, the reader is watching the newest picks. */
+const NEAR_TOP_PX = 48;
+
+function isNearTop(element: HTMLElement): boolean {
+  return element.scrollTop <= NEAR_TOP_PX;
+}
+
 export default function PickFeed({
   picks,
   participants,
@@ -63,7 +70,8 @@ export default function PickFeed({
   timeZone,
 }: PickFeedProps) {
   const [filter, setFilter] = useState<FilterType>('all');
-  const [autoScroll, setAutoScroll] = useState(true);
+  const [newPickCount, setNewPickCount] = useState(0);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   // Filter picks based on selected filter
   const filteredPicks = useMemo(() => {
@@ -117,26 +125,36 @@ export default function PickFeed({
     return pickTime.toLocaleDateString('en-AU');
   };
 
-  // Auto-scroll to top when new picks come in (if enabled)
-  useEffect(() => {
-    if (!autoScroll || picks.length === 0) {
-      return undefined;
+  // Newest picks are at the top. A reader there sees each pick arrive; a reader scrolled down to
+  // older picks keeps their place and gets a button back to the newest (Apple HIG, Live-viewing
+  // apps: easy to return to the current moment). The feed opts out of browser scroll anchoring so
+  // this is the only thing that moves it.
+  const newestOverall = picks.reduce((newest, pick) => Math.max(newest, pick.overall), 0);
+  const seenNewestRef = useRef(newestOverall);
+  const lastScrollHeightRef = useRef(0);
+  useLayoutEffect(() => {
+    const element = scrollRef.current;
+    const seenNewest = seenNewestRef.current;
+    seenNewestRef.current = newestOverall;
+    if (!element) return;
+    const previousHeight = lastScrollHeightRef.current;
+    lastScrollHeightRef.current = element.scrollHeight;
+
+    const arrived = filteredPicks.filter((pick) => pick.overall > seenNewest).length;
+    if (arrived === 0) return;
+    if (isNearTop(element)) {
+      element.scrollTop = 0;
+    } else {
+      element.scrollTop += element.scrollHeight - previousHeight;
+      setNewPickCount((count) => count + arrived);
     }
+  });
 
-    // Small delay to ensure DOM is updated before moving the live feed back to the newest pick.
-    const timeoutId = window.setTimeout(() => {
-      if (typeof document === 'undefined') return;
+  function showNewestPicks(): void {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    setNewPickCount(0);
+  }
 
-      const feedElement = document.getElementById(contentId);
-      if (feedElement) {
-        feedElement.scrollTop = 0;
-      }
-    }, 100);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [picks.length, autoScroll, contentId]);
-
-  const autoScrollId = useId();
   const filterOptions = [
     { key: 'all' as FilterType, label: 'All', count: picks.length },
     {
@@ -197,119 +215,115 @@ export default function PickFeed({
             );
           })}
         </div>
-
-        <label
-          htmlFor={autoScrollId}
-          className="mt-4 flex min-h-11 cursor-pointer items-center justify-between border border-border bg-card px-3 py-2"
-        >
-          <span className="text-xs font-medium text-card-foreground">Auto-scroll on new picks</span>
-          <button
-            id={autoScrollId}
-            type="button"
-            onClick={() => setAutoScroll((value) => !value)}
-            className={cn(
-              'inline-flex h-7 w-12 items-center rounded-cut border-2 border-foreground px-0.5 transition-colors',
-              focusOutline,
-              autoScroll ? 'bg-primary' : 'bg-muted'
-            )}
-            role="switch"
-            aria-checked={autoScroll}
-          >
-            <span
-              className={cn(
-                'size-5 border-2 border-foreground bg-background transition-transform',
-                autoScroll ? 'translate-x-5' : 'translate-x-0'
-              )}
-            />
-          </button>
-        </label>
       </div>
 
-      <div id={contentId} className="min-h-0 flex-1 overflow-y-auto">
-        {filteredPicks.length === 0 ? (
-          <div className="flex min-h-full flex-col items-center justify-center px-6 py-14 text-center text-muted-foreground">
-            <div className="mx-auto mb-4 flex size-14 items-center justify-center bg-muted text-muted-foreground">
-              <Sparkles aria-hidden="true" className="size-7" />
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          id={contentId}
+          ref={scrollRef}
+          className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]"
+          onScroll={(event) => {
+            if (isNearTop(event.currentTarget)) setNewPickCount(0);
+          }}
+        >
+          {filteredPicks.length === 0 ? (
+            <div className="flex min-h-full flex-col items-center justify-center px-6 py-14 text-center text-muted-foreground">
+              <div className="mx-auto mb-4 flex size-14 items-center justify-center bg-muted text-muted-foreground">
+                <Sparkles aria-hidden="true" className="size-7" />
+              </div>
+              <p className="mb-1 text-lg font-semibold text-foreground">No picks yet</p>
+              <p className="text-sm leading-6">
+                {filter === 'all'
+                  ? 'Draft selections will appear here as they happen'
+                  : filter === 'my-picks'
+                    ? 'Your picks will be shown here'
+                    : 'Picks from your watchlist will appear here'}
+              </p>
             </div>
-            <p className="mb-1 text-lg font-semibold text-foreground">No picks yet</p>
-            <p className="text-sm leading-6">
-              {filter === 'all'
-                ? 'Draft selections will appear here as they happen'
-                : filter === 'my-picks'
-                  ? 'Your picks will be shown here'
-                  : 'Picks from your watchlist will appear here'}
-            </p>
-          </div>
-        ) : (
-          <ol aria-label="Picks, newest first" className="flex flex-col gap-3 p-3">
-            {filteredPicks.map((pick) => (
-              <li
-                key={pick.id}
-                data-pick-state={
-                  isMyPick(pick) ? 'mine' : isWatchlistPick(pick) ? 'watchlist' : 'standard'
-                }
-                className={cn(' border p-4 transition-colors', getPickCardClasses(pick))}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <div className="flex size-10 flex-shrink-0 items-center justify-center bg-primary text-sm font-semibold text-primary-foreground">
-                      <span className="sr-only">Pick </span>
-                      {pick.overall}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <h4 className="break-words text-sm font-semibold text-foreground">
-                            {pick.player.name}
-                          </h4>
-                          <span className="shrink-0 text-xs text-muted-foreground">
-                            <ClubSquare club={pick.player.club} />
+          ) : (
+            <ol aria-label="Picks, newest first" className="flex flex-col gap-3 p-3">
+              {filteredPicks.map((pick) => (
+                <li
+                  key={pick.id}
+                  data-pick-state={
+                    isMyPick(pick) ? 'mine' : isWatchlistPick(pick) ? 'watchlist' : 'standard'
+                  }
+                  className={cn(' border p-4 transition-colors', getPickCardClasses(pick))}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <div className="flex size-10 flex-shrink-0 items-center justify-center bg-primary text-sm font-semibold text-primary-foreground">
+                        <span className="sr-only">Pick </span>
+                        {pick.overall}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <h4 className="break-words text-sm font-semibold text-foreground">
+                              {pick.player.name}
+                            </h4>
+                            <span className="shrink-0 text-xs text-muted-foreground">
+                              <ClubSquare club={pick.player.club} />
+                            </span>
+                          </div>
+                          <span className="bg-muted px-2 py-0.5 text-[0.6875rem] font-medium text-muted-foreground">
+                            {pick.player.position}
                           </span>
+                          {pick.auto && (
+                            <span className="border border-border bg-card px-2 py-0.5 text-[0.6875rem] font-medium text-muted-foreground">
+                              Auto
+                            </span>
+                          )}
+                          {isMyPick(pick) && (
+                            <span className="inline-flex items-center gap-1 rounded-cut bg-primary px-2 py-0.5 text-[0.6875rem] font-medium text-primary-foreground">
+                              <User className="size-3" aria-hidden="true" />
+                              Mine
+                            </span>
+                          )}
+                          {isWatchlistPick(pick) && !isMyPick(pick) && (
+                            <span className="inline-flex items-center gap-1 rounded-cut border border-primary bg-accent px-2 py-0.5 text-[0.6875rem] font-medium text-secondary-foreground">
+                              <Star className="size-3" aria-hidden="true" />
+                              Watchlist
+                            </span>
+                          )}
                         </div>
-                        <span className="bg-muted px-2 py-0.5 text-[0.6875rem] font-medium text-muted-foreground">
-                          {pick.player.position}
-                        </span>
-                        {pick.auto && (
-                          <span className="border border-border bg-card px-2 py-0.5 text-[0.6875rem] font-medium text-muted-foreground">
-                            Auto
+                        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                          <span className="font-medium text-foreground">
+                            {getTeamName(pick.slot)}
                           </span>
-                        )}
-                        {isMyPick(pick) && (
-                          <span className="inline-flex items-center gap-1 rounded-cut bg-primary px-2 py-0.5 text-[0.6875rem] font-medium text-primary-foreground">
-                            <User className="size-3" aria-hidden="true" />
-                            Mine
-                          </span>
-                        )}
-                        {isWatchlistPick(pick) && !isMyPick(pick) && (
-                          <span className="inline-flex items-center gap-1 rounded-cut border border-primary bg-accent px-2 py-0.5 text-[0.6875rem] font-medium text-secondary-foreground">
-                            <Star className="size-3" aria-hidden="true" />
-                            Watchlist
-                          </span>
-                        )}
+                          <span>Round {pick.round}</span>
+                          <span>Slot {pick.slot}</span>
+                          <span>{pick.player.club}</span>
+                        </div>
                       </div>
-                      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                        <span className="font-medium text-foreground">
-                          {getTeamName(pick.slot)}
-                        </span>
-                        <span>Round {pick.round}</span>
-                        <span>Slot {pick.slot}</span>
-                        <span>{pick.player.club}</span>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-xs font-medium text-muted-foreground">
+                        {formatTimeAgo(pick.madeAt)}
+                      </div>
+                      <div className="mt-1 text-[0.6875rem] text-muted-foreground">
+                        {formatLeagueTime(pick.madeAt, timeZone, 'time')}
                       </div>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <div className="text-xs font-medium text-muted-foreground">
-                      {formatTimeAgo(pick.madeAt)}
-                    </div>
-                    <div className="mt-1 text-[0.6875rem] text-muted-foreground">
-                      {formatLeagueTime(pick.madeAt, timeZone, 'time')}
-                    </div>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ol>
-        )}
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+        {newPickCount > 0 ? (
+          <button
+            type="button"
+            onClick={showNewestPicks}
+            className={buttonStyles({
+              variant: 'primary',
+              size: 'sm',
+              className: 'absolute left-1/2 top-3 z-10 -translate-x-1/2 shadow-hard',
+            })}
+          >
+            {newPickCount === 1 ? 'Show 1 new pick' : `Show ${newPickCount} new picks`}
+          </button>
+        ) : null}
       </div>
 
       {filteredPicks.length > 0 && (
