@@ -82,6 +82,7 @@ describe('BitePicker', () => {
     render(<BitePicker leagueId="league-1" initial={picker} />);
 
     choose();
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm bite' }));
 
     expect(await screen.findByRole('button', { name: 'Saving the bite…' })).toBeDisabled();
     expect(screen.queryByText(/^Done\./)).not.toBeInTheDocument();
@@ -105,6 +106,7 @@ describe('BitePicker', () => {
     render(<BitePicker leagueId="league-1" initial={picker} />);
 
     choose();
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm bite' }));
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(

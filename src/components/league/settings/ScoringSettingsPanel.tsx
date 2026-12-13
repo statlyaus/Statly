@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { WholeNumberField } from '@/components/ui/WholeNumberField';
-import { MAX_LINEUP_SLOTS } from '@/server/leagues/lineupSettings';
+import { MAX_LINEUP_SLOTS } from '@/lib/leagues/lineupConstants';
 import {
   selectableLeagueFormatOptions,
   NO_LOSERS_EXPLANATION,

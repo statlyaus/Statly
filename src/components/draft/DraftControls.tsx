@@ -81,10 +81,10 @@ const DraftControls = memo(function DraftControls({
 
   const handlePauseDraft = useCallback(async () => {
     const confirmed = await confirm({
-      title: 'Pause Draft',
-      description:
-        'Are you sure you want to pause the draft? This will stop all picks until resumed.',
+      title: 'Pause this draft?',
+      description: 'All picks stop until a commissioner resumes the draft.',
       confirmLabel: 'Pause draft',
+      tone: 'danger',
     });
     if (!confirmed) return;
 
@@ -123,9 +123,8 @@ const DraftControls = memo(function DraftControls({
 
   const handleResumeDraft = useCallback(async () => {
     const confirmed = await confirm({
-      title: 'Resume Draft',
-      description:
-        'Are you sure you want to resume the draft? Picks will continue from where they left off.',
+      title: 'Resume this draft?',
+      description: 'Picks continue from where they left off.',
       confirmLabel: 'Resume draft',
       tone: 'default',
     });

@@ -34,7 +34,8 @@ describe('draft command routes', () => {
   });
 
   it('supports the client POST path used by DraftContext.makePick', () => {
-    const draftContext = read('src/contexts/DraftContext.tsx');
+    const draftContext =
+      read('src/contexts/DraftContext.tsx') + '\n' + read('src/contexts/draft/useDraftCommands.ts');
     const picksRoute = read('src/app/api/drafts/[id]/picks/route.ts');
 
     expect(draftContext).toContain('drafts/${draftId}/picks');
@@ -74,7 +75,8 @@ describe('draft command routes', () => {
   });
 
   it('supports the authenticated client POST path used by DraftContext.startDraft', () => {
-    const draftContext = read('src/contexts/DraftContext.tsx');
+    const draftContext =
+      read('src/contexts/DraftContext.tsx') + '\n' + read('src/contexts/draft/useDraftCommands.ts');
     const startRoute = read('src/app/api/drafts/[id]/start/route.ts');
 
     expect(draftContext).toContain('startDraft');

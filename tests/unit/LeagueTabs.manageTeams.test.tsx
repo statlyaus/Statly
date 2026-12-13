@@ -97,9 +97,7 @@ describe('LeagueTabs manage teams tab', () => {
     expect(screen.getByRole('heading', { name: 'League Teams' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove Fixture Bot 11' }));
-    const confirmButton = screen.getByRole('button', { name: 'Remove Fixture Bot 11' });
-    expect(confirmButton).toHaveTextContent('Remove team');
-    fireEvent.click(confirmButton);
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove manager' }));
 
     await waitFor(() => {
       expect(authenticatedFetchMock).toHaveBeenCalledWith(

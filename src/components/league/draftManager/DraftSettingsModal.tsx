@@ -1,10 +1,12 @@
 'use client';
 
-import type { CSSProperties } from 'react';
+import { useEffect, useId, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
-import { Play } from 'lucide-react';
+import { Play, X } from 'lucide-react';
 import { DraftScheduleField } from '@/components/draft/DraftScheduleField';
 import { buttonStyles, floatingStyles } from '@/components/ui/controlStyles';
+import { useEscapeKey, useFocusTrap } from '@/hooks/useAccessibility';
 import { useVisualViewport } from '@/hooks/useVisualViewport';
 import { cn } from '@/lib/utils';
 import { Spinner } from '@/components/ui/Spinner';
@@ -31,14 +33,36 @@ export function DraftSettingsModal({ manager }: { manager: DraftManagerState }) 
   // Position limit boxes showing an error; Create Draft waits until they are fixed.
   const { hasFieldErrors, reportFieldError } = useFieldErrors();
   const visualViewport = useVisualViewport(true);
+  const titleId = useId();
+  const descriptionId = useId();
+  const dialogRef = useFocusTrap<HTMLDivElement>(true);
 
-  return (
+  useEscapeKey(() => {
+    if (!savingDraft) {
+      setShowDraftSettings(false);
+    }
+  }, true);
+
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, []);
+
+  const modalContent = (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
     >
       <motion.div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={descriptionId}
         initial={{ scale: 0.95, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         style={
@@ -59,15 +83,34 @@ export function DraftSettingsModal({ manager }: { manager: DraftManagerState }) 
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                 Draft setup
               </p>
-              <h3 className="mt-2 text-2xl font-semibold text-foreground">Draft settings</h3>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+              <h3 id={titleId} className="mt-2 text-2xl font-semibold text-foreground">
+                Draft settings
+              </h3>
+              <p
+                id={descriptionId}
+                className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground"
+              >
                 Configure the launch time, order, roster shape, and automation before the draft room
                 opens.
               </p>
             </div>
-            <div className="text-sm sm:text-right">
-              <p className="font-medium text-foreground">{members.length} teams</p>
-              <p className="text-muted-foreground">{totalDraftPicks} total picks</p>
+            <div className="flex items-start justify-between gap-4 sm:justify-end">
+              <div className="text-sm sm:text-right">
+                <p className="font-medium text-foreground">{members.length} teams</p>
+                <p className="text-muted-foreground">{totalDraftPicks} total picks</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDraftSettings(false)}
+                disabled={savingDraft}
+                aria-label="Close draft settings"
+                className={cn(
+                  buttonStyles({ variant: 'ghost', size: 'md' }),
+                  'size-11 shrink-0 px-0'
+                )}
+              >
+                <X className="size-5" aria-hidden="true" />
+              </button>
             </div>
           </div>
         </div>
@@ -122,4 +165,10 @@ export function DraftSettingsModal({ manager }: { manager: DraftManagerState }) 
       </motion.div>
     </motion.div>
   );
+
+  if (typeof document !== 'undefined') {
+    return createPortal(modalContent, document.body);
+  }
+
+  return modalContent;
 }

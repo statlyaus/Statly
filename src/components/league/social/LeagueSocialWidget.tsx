@@ -1,12 +1,13 @@
 'use client';
 
-import { MessageCircle, Minus, WifiOff, X } from 'lucide-react';
+import { MessageCircle, WifiOff, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname, useSearchParams } from 'next/navigation';
 
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { useSocket } from '@/contexts/SocketContext';
+import { useFocusTrap } from '@/hooks/useAccessibility';
 import { useVisualViewport } from '@/hooks/useVisualViewport';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { cn } from '@/lib/utils';
@@ -97,9 +98,9 @@ export default function LeagueSocialWidget({
   const [resolvedLeagueName, setResolvedLeagueName] = useState<string | undefined>(leagueName);
   const [connectionNotice, setConnectionNotice] = useState<ConnectionNotice>('hidden');
   const [badgeLive, setBadgeLive] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
   const unreadRequestRef = useRef<AbortController | null>(null);
   const launcherRef = useRef<HTMLButtonElement | null>(null);
-  const panelRef = useRef<HTMLElement | null>(null);
   const minimizeButtonRef = useRef<HTMLButtonElement | null>(null);
   const lastPanelFocusRef = useRef<HTMLElement | null>(null);
   const wasOpenRef = useRef(false);
@@ -109,6 +110,8 @@ export default function LeagueSocialWidget({
   const displayLeagueName = leagueName ?? resolvedLeagueName;
   const isOpen = mode === 'open';
   const visualViewport = useVisualViewport(isOpen);
+  const isMobileModal = isOpen && isMobileViewport;
+  const panelRef = useFocusTrap<HTMLElement>(isMobileModal);
   const searchParams = useSearchParams();
   const socialPageView = searchParams?.get('view');
   // The full chat page replaces the pop-up; the Posts and Activity pages keep it.
@@ -130,7 +133,7 @@ export default function LeagueSocialWidget({
       lastPanelFocusRef.current = activeElement;
     }
     minimize();
-  }, [minimize]);
+  }, [minimize, panelRef]);
 
   const refreshUnread = useCallback(async () => {
     unreadRequestRef.current?.abort();
@@ -320,16 +323,39 @@ export default function LeagueSocialWidget({
     return () => {
       if (refreshTimeout !== undefined) window.clearTimeout(refreshTimeout);
     };
-  }, [isOpen, refreshUnread]);
+  }, [isOpen, panelRef, refreshUnread]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mediaQuery = window.matchMedia('(max-width: 639px)');
+    const syncViewport = () => setIsMobileViewport(mediaQuery.matches);
+    syncViewport();
+    mediaQuery.addEventListener('change', syncViewport);
+    return () => mediaQuery.removeEventListener('change', syncViewport);
+  }, []);
+
+  useEffect(() => {
+    if (!isMobileModal) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [isMobileModal]);
 
   useEffect(() => {
     if (!isOpen) return;
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') handleMinimize();
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      const openModal = document.querySelector(
+        'dialog[open], [role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]'
+      );
+      if (openModal && openModal !== panelRef.current) return;
+      handleMinimize();
     };
     window.addEventListener('keydown', handleEscape);
     return () => window.removeEventListener('keydown', handleEscape);
-  }, [handleMinimize, isOpen]);
+  }, [handleMinimize, isOpen, panelRef]);
 
   if (!leagueId || isDedicatedSocialPage) return null;
 
@@ -347,7 +373,7 @@ export default function LeagueSocialWidget({
           title="League chat"
           className={cn(
             buttonStyles({ variant: 'primary' }),
-            'fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-[calc(1.5rem+env(safe-area-inset-right))] z-[55] size-14 rounded-cut-float px-0 shadow-hard'
+            'fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-[calc(1.5rem+env(safe-area-inset-right))] z-40 size-14 rounded-cut-float px-0 shadow-hard'
           )}
         >
           <MessageCircle className="size-7" aria-hidden="true" />
@@ -363,7 +389,9 @@ export default function LeagueSocialWidget({
       {hasOpened ? (
         <aside
           ref={panelRef}
-          aria-label="League chat panel"
+          role={isMobileModal ? 'dialog' : undefined}
+          aria-modal={isMobileModal ? 'true' : undefined}
+          aria-label="League chat"
           aria-hidden={!isOpen}
           inert={!isOpen}
           style={
@@ -374,7 +402,7 @@ export default function LeagueSocialWidget({
                 } as CSSProperties)
               : undefined
           }
-          className={`fixed inset-0 max-sm:top-[var(--vv-top,0px)] max-sm:h-[var(--vv-height,100dvh)] z-[60] flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden border-0 bg-muted text-foreground sm:shadow-hard transition-[translate,scale,opacity] duration-200 motion-reduce:transition-none sm:inset-auto sm:bottom-6 sm:right-6 sm:origin-bottom-right sm:h-[clamp(36.25rem,76dvh,45rem)] sm:max-h-[calc(100dvh-3rem)] sm:w-[clamp(26.25rem,32vw,30rem)] sm:max-w-[calc(100vw-3rem)] sm:rounded-cut-float sm:border-[2.5px] sm:border-foreground ${
+          className={`fixed inset-0 max-sm:top-[var(--vv-top,0px)] max-sm:h-[var(--vv-height,100dvh)] z-[45] flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden border-0 bg-muted text-foreground sm:shadow-hard transition-[translate,scale,opacity] duration-200 motion-reduce:transition-none sm:inset-auto sm:bottom-6 sm:right-6 sm:origin-bottom-right sm:h-[clamp(36.25rem,76dvh,45rem)] sm:max-h-[calc(100dvh-3rem)] sm:w-[clamp(26.25rem,32vw,30rem)] sm:max-w-[calc(100vw-3rem)] sm:rounded-cut-float sm:border-[2.5px] sm:border-foreground ${
             isOpen
               ? 'translate-y-0 opacity-100 sm:scale-100'
               : 'pointer-events-none translate-y-full opacity-0 sm:translate-y-4 sm:scale-95'
@@ -412,17 +440,11 @@ export default function LeagueSocialWidget({
                 ref={minimizeButtonRef}
                 type="button"
                 onClick={handleMinimize}
-                className={buttonStyles({
-                  variant: 'ghost',
-                  size: 'md',
-                  className:
-                    'size-11 px-0 text-muted-foreground no-underline hover:bg-card hover:text-foreground',
-                })}
+                className={cn(buttonStyles({ variant: 'ghost', size: 'md' }), 'size-11 px-0')}
                 aria-label="Close league chat"
                 title="Close"
               >
-                <X className="size-5 sm:hidden" aria-hidden="true" />
-                <Minus className="hidden size-5 sm:block" aria-hidden="true" />
+                <X className="size-5" aria-hidden="true" />
               </button>
             </div>
           </div>

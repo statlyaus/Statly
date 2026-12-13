@@ -1,4 +1,8 @@
+import { MAX_LINEUP_SLOTS } from '@/lib/leagues/lineupConstants';
+
 import type { ActiveLineupSlot, LineupSlotSettings } from './scoringTypes';
+
+export { MAX_LINEUP_SLOTS };
 
 export const ACTIVE_LINEUP_SLOTS = [
   'FWD',
@@ -15,9 +19,6 @@ export const DEFAULT_ACTIVE_LINEUP_SLOTS: LineupSlotSettings = {
   RUC: 1,
   UTIL: 3,
 };
-
-/** The most slots one lineup position can have; the settings form uses the same cap. */
-export const MAX_LINEUP_SLOTS = 20;
 
 function isPositiveInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value > 0;
