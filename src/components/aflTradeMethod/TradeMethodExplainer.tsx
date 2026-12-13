@@ -341,7 +341,7 @@ export function TradeMethodExplainer() {
                 className="break-inside-avoid border border-border bg-card p-5"
               >
                 <p className="font-display text-xs font-extrabold tracking-[0.04em] text-primary">
-                  Step {index + 1} of {STEPS.length} · {stepItem.kicker}
+                  {index + 1} / {STEPS.length} · {stepItem.kicker}
                 </p>
                 <h2 className="mt-1 font-display text-xl font-bold leading-tight">{stepTitle}</h2>
                 <div className="mt-2 space-y-2">
