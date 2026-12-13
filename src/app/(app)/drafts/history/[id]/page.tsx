@@ -212,19 +212,38 @@ export default function DraftHistoryDetailPage() {
                   role="tablist"
                   aria-label="Draft history views"
                 >
-                  {[
-                    { id: 'rounds' as const, label: 'Rounds', icon: TableProperties },
-                    { id: 'rosters' as const, label: 'Rosters', icon: Users },
-                    { id: 'timeline' as const, label: 'Timeline', icon: Clock3 },
-                  ].map((tab) => {
+                  {(
+                    [
+                      { id: 'rounds', label: 'Rounds', icon: TableProperties },
+                      { id: 'rosters', label: 'Rosters', icon: Users },
+                      { id: 'timeline', label: 'Timeline', icon: Clock3 },
+                    ] as const
+                  ).map((tab, index, tabs) => {
                     const Icon = tab.icon;
                     return (
                       <button
                         key={tab.id}
+                        id={`draft-history-tab-${tab.id}`}
                         type="button"
                         role="tab"
                         aria-selected={activeTab === tab.id}
+                        aria-controls={`draft-history-panel-${tab.id}`}
+                        tabIndex={activeTab === tab.id ? 0 : -1}
                         onClick={() => setActiveTab(tab.id)}
+                        onKeyDown={(event) => {
+                          let nextIndex = -1;
+                          if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
+                          else if (event.key === 'ArrowLeft')
+                            nextIndex = (index - 1 + tabs.length) % tabs.length;
+                          else if (event.key === 'Home') nextIndex = 0;
+                          else if (event.key === 'End') nextIndex = tabs.length - 1;
+                          if (nextIndex === -1) return;
+                          event.preventDefault();
+                          const next = tabs[nextIndex];
+                          if (!next) return;
+                          setActiveTab(next.id);
+                          document.getElementById(`draft-history-tab-${next.id}`)?.focus();
+                        }}
                         className={chipStyles({
                           picked: activeTab === tab.id,
                           className: 'justify-center',
@@ -257,9 +276,17 @@ export default function DraftHistoryDetailPage() {
               </div>
             </section>
 
-            {activeTab === 'rounds' && <RoundsView draft={draft} query={query} />}
-            {activeTab === 'rosters' && <RostersView participants={draft.participants} />}
-            {activeTab === 'timeline' && <TimelineView picks={filteredTimeline} />}
+            <div
+              id={`draft-history-panel-${activeTab}`}
+              role="tabpanel"
+              aria-labelledby={`draft-history-tab-${activeTab}`}
+            >
+              {activeTab === 'rounds' && <RoundsView draft={draft} query={query} />}
+              {activeTab === 'rosters' && (
+                <RostersView participants={draft.participants} query={query} />
+              )}
+              {activeTab === 'timeline' && <TimelineView picks={filteredTimeline} />}
+            </div>
           </>
         )}
       </div>
@@ -367,10 +394,49 @@ function RoundsView({ draft, query }: { draft: DraftHistoryDetail; query: string
   );
 }
 
-function RostersView({ participants }: { participants: DraftHistoryParticipant[] }) {
+function RostersView({
+  participants,
+  query,
+}: {
+  participants: DraftHistoryParticipant[];
+  query: string;
+}) {
+  const needle = query.trim().toLowerCase();
+  const filteredParticipants = participants
+    .map((participant) => {
+      if (!needle) return participant;
+      const teamMatches =
+        participant.teamName.toLowerCase().includes(needle) ||
+        participant.displayName.toLowerCase().includes(needle);
+      const matchingPicks = teamMatches
+        ? participant.picks
+        : participant.picks.filter((pick) =>
+            [
+              pick.player.name,
+              pick.player.position,
+              pick.player.club,
+              `round ${pick.round}`,
+              `#${pick.overall}`,
+            ]
+              .join(' ')
+              .toLowerCase()
+              .includes(needle)
+          );
+      return { ...participant, picks: matchingPicks };
+    })
+    .filter((participant) => participant.picks.length > 0 || !needle);
+
+  if (filteredParticipants.length === 0) {
+    return (
+      <section className="border border-border bg-card p-6 text-sm text-muted-foreground">
+        No roster picks match “{query}”.
+      </section>
+    );
+  }
+
   return (
     <section className="grid gap-4 xl:grid-cols-2">
-      {participants.map((participant) => (
+      {filteredParticipants.map((participant) => (
         <article key={participant.id} className="border border-border bg-card">
           <div className="flex items-start justify-between gap-4 border-b border-border p-5">
             <div className="flex min-w-0 items-center gap-3">

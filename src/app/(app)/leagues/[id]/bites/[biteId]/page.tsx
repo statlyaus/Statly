@@ -1,4 +1,7 @@
+import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
+
+export const metadata: Metadata = { title: 'Bloodsucker bite' };
 
 import { BiteCommissionerPanel } from '@/components/league/bloodsucker/BiteCommissionerPanel';
 import { BitePicker } from '@/components/league/bloodsucker/BitePicker';

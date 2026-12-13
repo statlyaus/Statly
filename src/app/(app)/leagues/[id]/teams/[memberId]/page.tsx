@@ -1,4 +1,7 @@
+import type { Metadata } from 'next';
 import type React from 'react';
+
+export const metadata: Metadata = { title: 'Team' };
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 

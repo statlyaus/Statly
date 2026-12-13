@@ -51,7 +51,9 @@ describe('GiphyPicker', () => {
     const trigger = screen.getByRole('button', { name: 'Add a GIF' });
     await user.click(trigger);
     expect(screen.getByRole('dialog', { name: 'Choose a GIF' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Powered by GIPHY' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Powered by GIPHY (opens in a new tab)' })
+    ).toBeInTheDocument();
 
     await user.type(screen.getByRole('searchbox', { name: 'Search GIPHY' }), 'celebration');
     await user.click(screen.getByRole('button', { name: 'Search GIFs' }));

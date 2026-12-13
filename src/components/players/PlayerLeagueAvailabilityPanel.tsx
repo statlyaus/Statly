@@ -450,7 +450,7 @@ function renderDropPicker(
       <legend className="px-1 text-xs font-semibold text-foreground">
         Choose a player to drop
       </legend>
-      <div className="max-h-56 space-y-1 overflow-y-auto">
+      <div className="space-y-1">
         {choice.candidates.map((candidate) => (
           <label
             key={candidate.playerId}

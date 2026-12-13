@@ -288,7 +288,7 @@ export function BitePicker({
             />
           </div>
 
-          <div className="sticky bottom-0 -mx-4 border-t border-border bg-muted px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0">
+          <div className="sticky bottom-0 -mx-4 border-t border-border bg-muted pl-4 pr-20 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-3">
             <button
               type="submit"
               disabled={disabled}

@@ -338,7 +338,7 @@ export default function LeagueSocialWidget({
           title="League chat"
           className={cn(
             buttonStyles({ variant: 'primary' }),
-            'fixed bottom-6 right-6 z-[55] size-14 rounded-cut-float px-0 shadow-hard'
+            'fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-[calc(1.5rem+env(safe-area-inset-right))] z-[55] size-14 rounded-cut-float px-0 shadow-hard'
           )}
         >
           <MessageCircle className="size-7" aria-hidden="true" />

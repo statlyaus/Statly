@@ -326,6 +326,7 @@ export default function GiphyPicker({
             className="mt-3 block text-right text-xs font-bold tracking-wide text-foreground underline-offset-4 hover:text-brand-bar hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Powered by GIPHY
+            <span className="sr-only"> (opens in a new tab)</span>
           </a>
         </PopoverContent>
       </Popover>

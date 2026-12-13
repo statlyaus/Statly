@@ -8,7 +8,7 @@ import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { loadCommissionerLeagues } from '@/server/leagues/commissionerReadModel';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Commissioner | Statly' };
+export const metadata: Metadata = { title: 'Commissioner' };
 
 export default async function CommissionerPage({
   searchParams,
