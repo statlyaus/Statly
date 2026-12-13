@@ -45,6 +45,9 @@ export interface PlayerOption {
   statlyZMissingCategories?: FantasyCategoryKey[];
   /** No Losers leagues only: club season record and this round's game (BR-42). */
   noLosersClub?: WaiverNoLosersClub;
+  /** True when the player is held on waivers; false when eligible for immediate Free-Agent Add. */
+  waiverOnly?: boolean;
+  waiverOnlyReason?: 'PENDING_CLAIM' | 'RECENT_DROP';
 }
 
 export interface WaiverNoLosersClub {
@@ -95,6 +98,12 @@ export interface WaiverPlayerPool {
 
 export interface WaiverClaimActions {
   onSubmitClaim?: (claim: Partial<WaiverClaim>) => Promise<WaiverClaimSubmitResult>;
+  onAddFreeAgent?: (input: {
+    playerId: string;
+    playerName: string;
+    dropPlayerId?: string;
+    dropPlayerName?: string;
+  }) => Promise<WaiverClaimSubmitResult>;
   onCancelClaim?: (id: string) => void;
 }
 

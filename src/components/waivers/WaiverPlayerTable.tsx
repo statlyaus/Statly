@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 
 import { ClubSquare } from '@/components/ui/ClubSquare';
 import { buttonStyles, noTilt, tableStyles } from '@/components/ui/controlStyles';
@@ -38,6 +39,7 @@ export function WaiverPlayerTable({
   onBidChange,
   onDropChange,
   onSubmitClaim,
+  onAddFreeAgent,
 }: {
   players: PlayerOption[];
   visibleCategories: FantasyCategoryKey[];
@@ -54,6 +56,7 @@ export function WaiverPlayerTable({
   onBidChange: (value: number) => void;
   onDropChange: (value: string) => void;
   onSubmitClaim?: (player: PlayerOption) => void;
+  onAddFreeAgent?: (player: PlayerOption) => void;
 }): React.JSX.Element {
   const statColumnCount = Math.max(visibleCategories.length, 1);
   const tableMinWidth =
@@ -186,12 +189,26 @@ export function WaiverPlayerTable({
                     <div className="flex min-w-0 items-center gap-3">
                       <div className="min-w-0">
                         <div className="break-words text-base font-semibold leading-snug text-foreground">
-                          {player.name}
+                          <Link
+                            href={`/players/${encodeURIComponent(player.id)}`}
+                            className="underline-offset-2 hover:underline"
+                          >
+                            {player.name}
+                          </Link>
                         </div>
                         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                           <span className="rounded-md border border-border bg-muted px-2 py-0.5 font-semibold text-foreground">
                             {player.position || 'UNK'}
                           </span>
+                          {player.waiverOnly === false ? (
+                            <span className="rounded-md border border-success bg-success-soft px-2 py-0.5 font-semibold text-success">
+                              Free agent
+                            </span>
+                          ) : player.waiverOnly === true ? (
+                            <span className="rounded-md border border-warning-text bg-warning-soft px-2 py-0.5 font-semibold text-warning-text">
+                              Waivers
+                            </span>
+                          ) : null}
                           {team ? <ClubSquare club={team} /> : <span>Club pending</span>}
                           {player.noLosersClub ? (
                             <NoLosersClubLine club={player.noLosersClub} />
@@ -248,6 +265,7 @@ export function WaiverPlayerTable({
                         onBidChange={onBidChange}
                         onDropChange={onDropChange}
                         onSubmitClaim={onSubmitClaim}
+                        onAddFreeAgent={onAddFreeAgent}
                       />
                     ) : (
                       <button

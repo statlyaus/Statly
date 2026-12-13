@@ -28,6 +28,7 @@ import {
   parseWaiverActivityCursor,
 } from '@/server/waivers/waiverActivity';
 import { pageAvailablePlayers } from '@/server/waivers/availablePlayerPage';
+import { loadWaiverOnlyHolds } from '@/server/waivers/waiverOnlyPlayers';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -56,8 +57,11 @@ interface PlayerLite {
   statlyZScore?: number;
   statlyZBreakdown?: Array<{ category: FantasyCategoryKey; value: number; zScore: number }>;
   statlyZMissingCategories?: FantasyCategoryKey[];
-  /** No Losers leagues only: club season record and this round's opponent (BR-42). */
+  /** No Losers leagues only: club season record and this round's game (BR-42). */
   noLosersClub?: NoLosersClubFact;
+  /** True when the player has a pending claim or recent drop hold and must go through waivers. */
+  waiverOnly?: boolean;
+  waiverOnlyReason?: 'PENDING_CLAIM' | 'RECENT_DROP';
 }
 
 interface RosterLite {
@@ -174,9 +178,15 @@ async function loadAvailablePlayers(input: {
     input.selectedCategories,
     input.categoryDirections
   );
+  const waiverHolds = await loadWaiverOnlyHolds(prisma, {
+    leagueIds: [input.leagueId],
+    playerIds: players.map((player) => player.id),
+  }).catch(() => []);
+  const holdByPlayerId = new Map(waiverHolds.map((hold) => [hold.playerId, hold]));
   const items = players.map((player) => {
     const draftPlayer = buildAvailableDraftPlayer(player, input.statsLookup);
     const statlyZScore = statlyZScores.get(player.id);
+    const hold = holdByPlayerId.get(player.id);
 
     return {
       id: draftPlayer.id,
@@ -194,6 +204,8 @@ async function loadAvailablePlayers(input: {
       statlyZScore: statlyZScore?.score ?? 0,
       statlyZBreakdown: statlyZScore?.breakdown ?? [],
       statlyZMissingCategories: statlyZScore?.missingCategories ?? input.selectedCategories,
+      waiverOnly: Boolean(hold),
+      ...(hold ? { waiverOnlyReason: hold.reason } : {}),
     };
   });
   const last = items[items.length - 1];

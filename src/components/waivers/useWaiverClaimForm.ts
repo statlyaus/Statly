@@ -24,7 +24,7 @@ type UseWaiverClaimFormOptions = Required<Pick<WaiverFAABSystemProps, 'userClaim
     'currentBalance' | 'totalBudget' | 'waiverSystem' | 'waiverPriority' | 'balanceStatus'
   > &
   Pick<WaiverPlayerPool, 'initialPlayerId' | 'onSearchPlayers'> &
-  Pick<WaiverClaimActions, 'onSubmitClaim' | 'onCancelClaim'>;
+  Pick<WaiverClaimActions, 'onSubmitClaim' | 'onAddFreeAgent' | 'onCancelClaim'>;
 
 /**
  * Waiver wire state: search, position filter and sort over the pool, the FAAB balance shown and
@@ -37,6 +37,7 @@ export function useWaiverClaimForm({
   selectedCategories,
   minimumBid,
   onSubmitClaim,
+  onAddFreeAgent,
   onCancelClaim,
   currentBalance,
   totalBudget,
@@ -207,6 +208,47 @@ export function useWaiverClaimForm({
     handleSelectPlayer(null);
   };
 
+  const handleAddFreeAgent = async (player: PlayerOption) => {
+    if (!onAddFreeAgent) return;
+    const dropPlayerName = rosterDropOptions.find((option) => option.id === dropPlayerId)?.name;
+    const confirmed = await confirm({
+      title: `Add ${player.name} as a free agent?`,
+      description: dropPlayerName
+        ? `${player.name} will be added immediately and ${dropPlayerName} will be dropped.`
+        : `${player.name} will be added to your roster immediately.`,
+      confirmLabel: 'Add player',
+    });
+    if (!confirmed) return;
+
+    setSubmitting(true);
+    setSubmitError(null);
+    setConfirmation(null);
+    let result: WaiverClaimSubmitResult;
+    try {
+      result = await onAddFreeAgent({
+        playerId: player.id,
+        playerName: player.name,
+        dropPlayerId: dropPlayerId || undefined,
+        dropPlayerName,
+      });
+    } catch {
+      result = { ok: false, error: 'Failed to add free agent' };
+    } finally {
+      setSubmitting(false);
+    }
+
+    if (!result.ok) {
+      setSubmitError(result.error);
+      return;
+    }
+    setConfirmation(
+      dropPlayerName
+        ? `Added ${player.name} and dropped ${dropPlayerName}.`
+        : `Added ${player.name} to your roster.`
+    );
+    handleSelectPlayer(null);
+  };
+
   const handleCancelClaim = async (claimId: string) => {
     if (!onCancelClaim) return;
     const claim = userClaims.find((candidate) => candidate.id === claimId);
@@ -252,5 +294,6 @@ export function useWaiverClaimForm({
     bidBlockedReason,
     handleSelectPlayer,
     handleSubmitClaim,
+    handleAddFreeAgent,
   };
 }

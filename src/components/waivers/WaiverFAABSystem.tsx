@@ -51,7 +51,7 @@ export default function WaiverFAABSystem({
     initialPlayerId,
     onSearchPlayers,
   } = playerPool ?? {};
-  const { onSubmitClaim, onCancelClaim } = actions ?? {};
+  const { onSubmitClaim, onAddFreeAgent, onCancelClaim } = actions ?? {};
   const {
     confirmDialog,
     searchTerm,
@@ -76,6 +76,7 @@ export default function WaiverFAABSystem({
     bidBlockedReason,
     handleSelectPlayer,
     handleSubmitClaim,
+    handleAddFreeAgent,
     handleCancelClaim,
   } = useWaiverClaimForm({
     userClaims,
@@ -84,6 +85,7 @@ export default function WaiverFAABSystem({
     selectedCategories,
     minimumBid,
     onSubmitClaim,
+    onAddFreeAgent,
     onCancelClaim,
     currentBalance,
     totalBudget,
@@ -164,6 +166,9 @@ export default function WaiverFAABSystem({
             onBidChange={setBidAmount}
             onDropChange={setDropPlayerId}
             onSubmitClaim={onSubmitClaim ? (player) => void handleSubmitClaim(player) : undefined}
+            onAddFreeAgent={
+              onAddFreeAgent ? (player) => void handleAddFreeAgent(player) : undefined
+            }
           />
         )}
 
