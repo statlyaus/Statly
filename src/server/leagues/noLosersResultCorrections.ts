@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 
 import type { ResultCorrection } from './finalRoundRescoreAudit';
 import { recalculateLeagueRoundMatchups } from './matchupReadModel';
+import { withRoundEtlDataCache } from './roundEtlDataCache';
 import { correctionIsOverdue } from './noLosersResultCorrectionGrace';
 
 /**
@@ -122,52 +123,59 @@ export async function rescoreCorrectedResultRounds(
   now: Date = new Date()
 ): Promise<CorrectedResultRun> {
   const run: CorrectedResultRun = { rounds: [], pending: [], failedLeagueIds: [] };
-  for (const {
-    leagueId,
-    round,
-    corrections,
-    correctedAt,
-  } of await findRoundsScoredOnCorrectedResults()) {
-    if (run.failedLeagueIds.includes(leagueId)) continue;
-    const resultCorrections = [...corrections.values()];
-    try {
-      const result = await recalculate({ leagueId, round, finalize: false, resultCorrections });
-      if (!result) continue; // The league was deleted after the rounds were read.
-      if ('blocked' in result) throw new Error(result.blocked);
-      const correctedResultIds = resultCorrections.map(
-        (correction) => correction.supersededResultId
-      );
-      if (result.recalculated === 0) {
-        run.pending.push({
+  await withRoundEtlDataCache(async () => {
+    for (const {
+      leagueId,
+      round,
+      corrections,
+      correctedAt,
+    } of await findRoundsScoredOnCorrectedResults()) {
+      if (run.failedLeagueIds.includes(leagueId)) continue;
+      const resultCorrections = [...corrections.values()];
+      try {
+        const result = await recalculate({
           leagueId,
           round,
-          correctedResultIds,
-          correctedAt: correctedAt.toISOString(),
-          overdue: correctionIsOverdue(correctedAt, now),
+          finalize: false,
+          resultCorrections,
         });
-        continue;
+        if (!result) continue; // The league was deleted after the rounds were read.
+        if ('blocked' in result) throw new Error(result.blocked);
+        const correctedResultIds = resultCorrections.map(
+          (correction) => correction.supersededResultId
+        );
+        if (result.recalculated === 0) {
+          run.pending.push({
+            leagueId,
+            round,
+            correctedResultIds,
+            correctedAt: correctedAt.toISOString(),
+            overdue: correctionIsOverdue(correctedAt, now),
+          });
+          continue;
+        }
+        run.rounds.push({
+          leagueId,
+          round,
+          status: result.status,
+          recalculated: result.recalculated,
+          correctedResultIds,
+        });
+        logger.info('Re-scored a No Losers round after an AFL result correction', {
+          leagueId,
+          round,
+          status: result.status,
+          correctedResultIds,
+        });
+      } catch (error) {
+        run.failedLeagueIds.push(leagueId);
+        logger.error('Failed to re-score a No Losers round after an AFL result correction', {
+          leagueId,
+          round,
+          error: error instanceof Error ? error.message : String(error),
+        });
       }
-      run.rounds.push({
-        leagueId,
-        round,
-        status: result.status,
-        recalculated: result.recalculated,
-        correctedResultIds,
-      });
-      logger.info('Re-scored a No Losers round after an AFL result correction', {
-        leagueId,
-        round,
-        status: result.status,
-        correctedResultIds,
-      });
-    } catch (error) {
-      run.failedLeagueIds.push(leagueId);
-      logger.error('Failed to re-score a No Losers round after an AFL result correction', {
-        leagueId,
-        round,
-        error: error instanceof Error ? error.message : String(error),
-      });
     }
-  }
+  });
   return run;
 }

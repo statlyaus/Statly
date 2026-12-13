@@ -73,22 +73,12 @@ export async function flushSocialOutboxBatch(io: SocketIOServer, batchSize = 50)
     orderBy: { sequence: 'asc' },
   });
 
-  let published = 0;
+  const publishedSequences: number[] = [];
   for (const event of claimed) {
     try {
       const envelope = buildEnvelope(event);
       await publishLeagueSocialRealtimeEvent(io, envelope);
-      await prisma.socialOutboxEvent.update({
-        where: { sequence: event.sequence },
-        data: {
-          status: 'PUBLISHED',
-          publishedAt: new Date(),
-          lockedAt: null,
-          lockedBy: null,
-          lastError: null,
-        },
-      });
-      published += 1;
+      publishedSequences.push(event.sequence);
     } catch (error) {
       const retryDelayMs = Math.min(60_000, 1_000 * 2 ** Math.max(0, event.attempts));
       await prisma.socialOutboxEvent.update({
@@ -111,7 +101,24 @@ export async function flushSocialOutboxBatch(io: SocketIOServer, batchSize = 50)
     }
   }
 
-  return published;
+  if (publishedSequences.length > 0) {
+    await prisma.socialOutboxEvent.updateMany({
+      where: {
+        sequence: { in: publishedSequences },
+        lockedBy: claimToken,
+        status: 'PROCESSING',
+      },
+      data: {
+        status: 'PUBLISHED',
+        publishedAt: new Date(),
+        lockedAt: null,
+        lockedBy: null,
+        lastError: null,
+      },
+    });
+  }
+
+  return publishedSequences.length;
 }
 
 function buildEnvelope(event: SocialOutboxEvent): SocialRealtimeEnvelope {

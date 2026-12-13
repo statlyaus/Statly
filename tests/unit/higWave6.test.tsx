@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { LeagueTabNav } from '@/components/league/LeagueTabNav';
 import {
@@ -13,6 +13,16 @@ import { StandingsRace } from '@/components/league/standings/StandingsRace';
 import type { StandingsData } from '@/components/league/standings/standingsFormat';
 
 describe('Wave 6 HIG regressions', () => {
+  beforeAll(() => {
+    if (typeof globalThis.ResizeObserver === 'undefined') {
+      globalThis.ResizeObserver = class ResizeObserver {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      };
+    }
+  });
+
   describe('LeagueTabNav and leagueTabModel', () => {
     it('formats badge labels accurately for pending trades and unread social tabs', () => {
       expect(
@@ -23,7 +33,8 @@ describe('Wave 6 HIG regressions', () => {
       ).toBe('Chat (3 unread)');
     });
 
-    it('renders social destinations as links and exposes sr-only badge labels', () => {
+    it('renders social destinations as links in the More menu and exposes sr-only badge labels', async () => {
+      const user = userEvent.setup();
       const tabGroups = groupLeagueTabs([
         { id: 'overview', name: 'Overview' },
         { id: 'trades', name: 'Trades', badge: 2, badgeLabel: 'pending' },
@@ -38,12 +49,16 @@ describe('Wave 6 HIG regressions', () => {
 
       render(<LeagueTabNav activeTab="overview" tabGroups={tabGroups} onTabChange={vi.fn()} />);
 
-      const chatLink = screen.getByRole('link', { name: /Chat/i });
-      expect(chatLink).toHaveAttribute('href', '/leagues/league-1/social');
-      expect(chatLink).toHaveTextContent('4 unread');
-
       const tradesButton = screen.getByRole('button', { name: /Trades/i });
       expect(tradesButton).toHaveTextContent('2 pending');
+
+      const moreButton = screen.getByRole('button', { name: /More/i });
+      expect(moreButton).toHaveTextContent('4 unread');
+      await user.click(moreButton);
+
+      const chatLink = screen.getByRole('menuitem', { name: /Chat/i });
+      expect(chatLink).toHaveAttribute('href', '/leagues/league-1/social');
+      expect(chatLink).toHaveTextContent('4 unread');
     });
   });
 

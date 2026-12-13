@@ -53,6 +53,7 @@ import {
   safeAcknowledge,
   safeSocketHandler,
 } from '@/server/realtime/socketHandlerGuards';
+import { BoundedRateLimitFallback } from '@/server/realtime/socketRateLimitFallback';
 import { draftRoomStore } from '@/server/roomStore';
 import { DraftSocketV2Session } from '@/server/realtime/DraftSocketV2Session';
 import {
@@ -76,8 +77,10 @@ try {
   process.exit(1);
 }
 
-const socketRateLimitFallback = new Map<string, number[]>();
+const socketRateLimitFallback = new BoundedRateLimitFallback();
 let draftOutboxDrainInFlight = false;
+let socialOutboxDrainInFlight = false;
+let shuttingDown = false;
 let socketRedisAdapterLifecycle: SocketRedisAdapterLifecycle | null = null;
 
 type SocketRequestDecision = {
@@ -125,10 +128,8 @@ async function evaluateSocketRequest(req: IncomingMessage): Promise<SocketReques
 
     const now = Date.now();
     const windowMs = windowSec * 1000;
-    const recent = (socketRateLimitFallback.get(ip) || []).filter((time) => now - time < windowMs);
-    recent.push(now);
-    socketRateLimitFallback.set(ip, recent);
-    if (recent.length > maxReq) {
+    const recentCount = socketRateLimitFallback.record(ip, now, windowMs);
+    if (recentCount > maxReq) {
       incCounter(METRICS.rateLimitRejections);
       observeHistogram('socketio_allow_request_duration_seconds', (Date.now() - start) / 1000, {
         outcome: 'ratelimited',
@@ -144,7 +145,7 @@ async function evaluateSocketRequest(req: IncomingMessage): Promise<SocketReques
 }
 
 async function flushDraftOutboxBatch(): Promise<void> {
-  if (draftOutboxDrainInFlight) {
+  if (draftOutboxDrainInFlight || shuttingDown) {
     return;
   }
 
@@ -198,6 +199,9 @@ async function getDeltasSince(draftId: string, since: number): Promise<DraftReal
 
 // Express app to serve health and potential aux endpoints
 const app = express();
+const getActiveConnectionsCount = (): number =>
+  typeof io !== 'undefined' ? (io.engine?.clientsCount ?? 0) : 0;
+
 app.get('/health', async (_req, res) => {
   try {
     const draftRoomCount = await draftRoomStore.getRoomsCount();
@@ -206,7 +210,7 @@ app.get('/health', async (_req, res) => {
       timestamp: new Date().toISOString(),
       uptime: process.uptime(),
       // io initialized below; safe to reference after server start too
-      activeConnections: (io as any)?.engine?.clientsCount ?? 0,
+      activeConnections: getActiveConnectionsCount(),
       draftRooms: draftRoomCount,
       memory: process.memoryUsage(),
     });
@@ -216,7 +220,7 @@ app.get('/health', async (_req, res) => {
       status: 'unhealthy',
       timestamp: new Date().toISOString(),
       uptime: process.uptime(),
-      activeConnections: (io as any)?.engine?.clientsCount ?? 0,
+      activeConnections: getActiveConnectionsCount(),
       draftRooms: null,
       memory: process.memoryUsage(),
     });
@@ -231,7 +235,7 @@ app.get('/metrics', async (req, res) => {
     return;
   }
   try {
-    const activeConnections = (io as any)?.engine?.clientsCount ?? 0;
+    const activeConnections = getActiveConnectionsCount();
     const roomsCount = await draftRoomStore.getRoomsCount();
     const body =
       renderPrometheus([
@@ -390,12 +394,19 @@ const drainDraftOutbox = async (): Promise<void> => {
   }
 };
 void ensureDraftRealtimeSubscription();
-setInterval(() => void ensureDraftRealtimeSubscription(), draftOutboxDrainIntervalMs);
+const draftSubscriptionInterval = setInterval(
+  () => void ensureDraftRealtimeSubscription(),
+  draftOutboxDrainIntervalMs
+);
 void drainDraftOutbox();
-setInterval(() => void drainDraftOutbox(), draftOutboxDrainIntervalMs);
+const draftOutboxInterval = setInterval(() => void drainDraftOutbox(), draftOutboxDrainIntervalMs);
 
 const socialRealtimeReady = startLeagueSocialRealtime(io);
 const drainSocialOutbox = async (): Promise<void> => {
+  if (socialOutboxDrainInFlight || shuttingDown) {
+    return;
+  }
+  socialOutboxDrainInFlight = true;
   try {
     await socialRealtimeReady;
     await flushSocialOutboxBatch(io);
@@ -405,10 +416,12 @@ const drainSocialOutbox = async (): Promise<void> => {
     logger.error('Failed to drain league social outbox', {
       error: error instanceof Error ? error.message : String(error),
     });
+  } finally {
+    socialOutboxDrainInFlight = false;
   }
 };
 void drainSocialOutbox();
-setInterval(
+const socialOutboxInterval = setInterval(
   () => {
     void drainSocialOutbox();
   },
@@ -999,17 +1012,30 @@ const closeRedisConnections = async (): Promise<void> => {
 
 // A crash exits non-zero so an on-failure supervisor restarts the process; signals exit 0.
 const gracefulShutdown = (signal: string, exitCode = 0) => {
+  if (shuttingDown) {
+    return;
+  }
+  shuttingDown = true;
   logger.info(`🔄 ${signal} received, shutting down gracefully`);
+
+  clearInterval(draftSubscriptionInterval);
+  clearInterval(draftOutboxInterval);
+  clearInterval(socialOutboxInterval);
+  socketRateLimitFallback.clear();
 
   // Close all Socket.IO connections
   void io.close(() => {
     logger.info('📡 Socket.IO server closed');
 
-    void closeRedisConnections()
-      .catch((error) => {
-        logger.warn('Failed to close Redis connections cleanly', {
-          error: error instanceof Error ? error.message : String(error),
-        });
+    void Promise.allSettled([closeRedisConnections(), prisma.$disconnect()])
+      .then((results) => {
+        for (const result of results) {
+          if (result.status === 'rejected') {
+            logger.warn('Failed to close backend connections cleanly', {
+              error: result.reason instanceof Error ? result.reason.message : String(result.reason),
+            });
+          }
+        }
       })
       .finally(() => {
         if (!httpServer.listening) {
@@ -1029,7 +1055,7 @@ const gracefulShutdown = (signal: string, exitCode = 0) => {
   setTimeout(() => {
     logger.error('⏰ Forced shutdown after timeout');
     process.exit(1);
-  }, 10000);
+  }, 10000).unref();
 };
 
 // Handle various shutdown signals
