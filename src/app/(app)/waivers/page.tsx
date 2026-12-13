@@ -23,10 +23,15 @@ export default async function WaiversPage({
   const userId = await getAuthenticatedUserIdFromServerContext();
   if (!userId) redirect(`/login?next=${encodeURIComponent('/waivers')}`);
 
-  const [leagues, cookieStore] = await Promise.all([loadMemberLeagueOptions(userId), cookies()]);
+  const [leagues, cookieStore] = await Promise.all([
+    loadMemberLeagueOptions(userId),
+    Promise.resolve()
+      .then(() => cookies())
+      .catch(() => null),
+  ]);
   const preferredLeagueId =
     parseLeaguePreference(requestedLeagueId) ??
-    parseLeaguePreference(cookieStore.get(LAST_LEAGUE_ID_COOKIE)?.value);
+    parseLeaguePreference(cookieStore?.get(LAST_LEAGUE_ID_COOKIE)?.value);
   const league = leagues.find((option) => option.id === preferredLeagueId) ?? leagues[0];
 
   redirect(league ? `/leagues/${encodeURIComponent(league.id)}?tab=waivers` : '/dashboard');

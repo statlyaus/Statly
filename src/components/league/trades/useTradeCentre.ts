@@ -12,7 +12,7 @@ import type {
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 
 import type { TradeComposerSubmission } from './TradeComposer';
-import { clearTradeComposerDraft, readTradeComposerDraft } from './tradeComposerState';
+import { clearTradeComposerDraft } from './tradeComposerState';
 import { useTradeCentreLiveRefresh } from './useTradeCentreLiveRefresh';
 import { getTradeAcceptanceSummary } from './tradeRulePresentation';
 import { createIdempotencyKey, describeTradeOutcome } from './tradeCentreCommands';
@@ -44,9 +44,7 @@ export function useTradeCentre({
   const [isComposerSubmitting, setIsComposerSubmitting] = useState(false);
   const [counterTrade, setCounterTrade] = useState<LeagueTradeDto | null>(null);
   const [workspaceMode, setWorkspaceMode] = useState<'offers' | 'compose'>(() =>
-    requestedPlayerId || ownerMemberId || Boolean(readTradeComposerDraft(leagueId))
-      ? 'compose'
-      : 'offers'
+    requestedPlayerId || ownerMemberId ? 'compose' : 'offers'
   );
   const [composerFocusRequest, setComposerFocusRequest] = useState(0);
   const [composerError, setComposerError] = useState<string | null>(null);

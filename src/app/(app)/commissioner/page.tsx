@@ -23,7 +23,9 @@ export default async function CommissionerPage({
   const [leagues, query, cookieStore] = await Promise.all([
     loadCommissionerLeagues(userId),
     searchParams ?? Promise.resolve({ league: undefined }),
-    cookies(),
+    Promise.resolve()
+      .then(() => cookies())
+      .catch(() => null),
   ]);
 
   if (leagues.length === 0) {
@@ -46,7 +48,7 @@ export default async function CommissionerPage({
 
   const preferredLeagueId =
     parseLeaguePreference(query.league) ??
-    parseLeaguePreference(cookieStore.get(LAST_LEAGUE_ID_COOKIE)?.value);
+    parseLeaguePreference(cookieStore?.get(LAST_LEAGUE_ID_COOKIE)?.value);
   const selectedLeagueId =
     leagues.find((league) => league.id === preferredLeagueId)?.id ?? leagues[0].id;
 
