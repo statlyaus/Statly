@@ -202,10 +202,15 @@
 .sc-more:hover {
   background: var(--sc-red);
 }
-.sc-more:focus-visible,
-.sc-slip:focus-visible {
+.sc-more:focus-visible {
   outline: 3px solid var(--sc-red);
   outline-offset: 3px;
+}
+/* A slip's torn edge (clip-path, up to 3.5% deep) cuts away anything drawn outside it, so its ring
+   sits inside the tear and above the text padding (Apple, Lockups: room to grow). */
+.sc-slip:focus-visible {
+  outline: 3px solid var(--sc-red);
+  outline-offset: -10px;
 }
 .sc-slip {
   display: flex;
@@ -805,9 +810,22 @@
   font-size: 1.15rem;
   letter-spacing: 0.1em;
 }
-a.sc-line-slot:focus-visible {
+/* A stop is one link down its whole column: the words, the year on the band and the sketch share
+   the band's three rows through subgrid. The band scrolls sideways, which clips a ring drawn outside
+   the stop, so the ring sits inside the column (Apple, Lockups: one unit, room to grow). */
+.sc-line-stop {
+  position: relative;
+  z-index: 3;
+  grid-row: 1 / -1;
+  display: grid;
+  /* One column no wider than the stop, so a long chapter tag overflows centred as before. */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: subgrid;
+  text-decoration: none;
+}
+a.sc-line-stop:focus-visible {
   outline: 3px solid var(--sc-red);
-  outline-offset: 3px;
+  outline-offset: -6px;
 }
 
 /* The collage at the top of every public trade page: drawn from the trade's own values. */

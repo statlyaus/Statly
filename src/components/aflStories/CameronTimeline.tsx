@@ -1,4 +1,4 @@
-import { Fragment, useId, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 
 import { Sketch } from './collageParts';
 
@@ -155,15 +155,18 @@ export function CameronTimeline({
             const artSide = stop.wordsSide === 'top' ? 'bottom' : 'top';
             const wordsId = `${id}-words-${index}`;
             return (
-              <Fragment key={stop.year}>
-                <a
-                  href={`${base}#ch${stop.chapter}`}
-                  className={`sc-line-slot sc-line-slot-${stop.wordsSide}`}
-                  style={{ gridColumn: column }}
-                  aria-label={`${stop.name}, ${stop.spoken}`}
-                  aria-describedby={wordsId}
-                  onClick={onOpen ? () => onOpen(stop.chapter - 1) : undefined}
-                >
+              // One link per stop holds its words, its year on the band and its sketch, so the whole
+              // column clicks, lights up and takes the focus ring together (Apple, Lockups).
+              <a
+                key={stop.year}
+                href={`${base}#ch${stop.chapter}`}
+                className="sc-line-stop"
+                style={{ gridColumn: column }}
+                aria-label={`${stop.name}, ${stop.spoken}`}
+                aria-describedby={wordsId}
+                onClick={onOpen ? () => onOpen(stop.chapter - 1) : undefined}
+              >
+                <span className={`sc-line-slot sc-line-slot-${stop.wordsSide}`}>
                   <span aria-hidden="true" className="sc-line-chapter">
                     {stop.label}
                   </span>
@@ -174,18 +177,16 @@ export function CameronTimeline({
                   <span aria-hidden="true" className="sc-label sc-line-read">
                     Read →
                   </span>
-                </a>
+                </span>
                 <b
                   aria-hidden="true"
                   className={`sc-label sc-line-year${stop.boxed ? ' sc-line-year-boxed' : ''}`}
-                  style={{ gridColumn: column }}
                 >
                   {stop.year}
                 </b>
                 <span
                   aria-hidden="true"
                   className={`sc-line-slot sc-line-art sc-line-slot-${artSide}`}
-                  style={{ gridColumn: column }}
                 >
                   <Sketch
                     lazy
@@ -193,7 +194,7 @@ export function CameronTimeline({
                     style={{ position: 'static', width: stop.sketchWidth }}
                   />
                 </span>
-              </Fragment>
+              </a>
             );
           })}
           <span

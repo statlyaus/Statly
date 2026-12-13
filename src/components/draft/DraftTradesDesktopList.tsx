@@ -87,7 +87,9 @@ export function DraftTradesDesktopList({ explorer }: { explorer: DraftTradesExpl
                 className={`border bg-card p-4 transition duration-200 ${
                   isExpanded
                     ? 'border-foreground border-l-[6px] border-l-warning'
-                    : 'border-border hover:border-primary/40 hover:bg-muted/60'
+                    : // No hover here: only Open detail opens a trade, so the card must not light
+                      // up as if it all did (Apple, Lockups: one unit).
+                      'border-border'
                 }`}
                 onMouseEnter={() => {
                   prefetchTradeDetail(trade.tradeId);

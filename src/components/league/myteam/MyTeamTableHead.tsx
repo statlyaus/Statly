@@ -22,7 +22,7 @@ export function TableHead({ statColumns }: { statColumns: LeaguePlayerStatDatase
         >
           Player
         </th>
-        <th scope="col" className={cn(tableStyles.th, 'w-32 px-2 py-2 sm:w-40')}>
+        <th scope="col" className={cn(tableStyles.th, 'w-44 px-2 py-2')}>
           <span className="sr-only">Action</span>
         </th>
         <th
