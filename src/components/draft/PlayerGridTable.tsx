@@ -195,7 +195,7 @@ export function PlayerGridTable({
                         type="button"
                         onClick={() => onSortChange('statlyZ')}
                         className={`inline-flex items-center justify-center rounded-cut px-2 py-1 text-xs font-semibold uppercase text-foreground transition-colors hover:bg-background ${focusOutline}`}
-                        aria-label="Sort by Statly Z"
+                        aria-label="Statly Z, sort by Statly Z"
                       >
                         Statly Z
                       </button>
@@ -245,7 +245,7 @@ export function PlayerGridTable({
                             type="button"
                             onClick={() => onSortChange(getCategorySortKey(category))}
                             className={`ml-auto inline-flex min-h-7 min-w-10 items-center justify-center rounded-cut px-2 text-[0.6875rem] font-semibold uppercase text-muted-foreground transition-colors hover:bg-background hover:text-foreground ${focusOutline}`}
-                            aria-label={`Sort by ${categoryData.label}`}
+                            aria-label={`${categoryData.abbrev}, sort by ${categoryData.label.toLowerCase()}`}
                           >
                             {categoryData.abbrev}
                           </button>

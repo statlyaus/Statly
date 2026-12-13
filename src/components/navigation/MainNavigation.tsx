@@ -331,7 +331,7 @@ export default function MainNavigation({
                               <span className="mt-0.5">{item.icon}</span>
                               <span className="min-w-0">
                                 <span className="block text-sm font-medium">{item.name}</span>
-                                <span className="mt-1 block text-xs leading-5 opacity-80">
+                                <span className="mt-1 block text-xs leading-5 text-muted-foreground">
                                   {item.description}
                                 </span>
                               </span>
@@ -361,7 +361,7 @@ export default function MainNavigation({
                               <span className="mt-0.5">{item.icon}</span>
                               <span className="min-w-0">
                                 <span className="block text-sm font-medium">{item.name}</span>
-                                <span className="mt-1 block text-xs leading-5 opacity-80">
+                                <span className="mt-1 block text-xs leading-5 text-muted-foreground">
                                   {item.description}
                                 </span>
                               </span>
@@ -450,7 +450,7 @@ export default function MainNavigation({
                           <span className="mt-0.5">{item.icon}</span>
                           <span className="min-w-0">
                             <span className="block text-sm font-medium">{item.name}</span>
-                            <span className="mt-1 block text-xs leading-5 opacity-80">
+                            <span className="mt-1 block text-xs leading-5 text-muted-foreground">
                               {item.description}
                             </span>
                           </span>

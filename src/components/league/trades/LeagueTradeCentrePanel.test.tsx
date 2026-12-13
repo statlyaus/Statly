@@ -599,8 +599,8 @@ describe('LeagueTradeCentrePanel', () => {
 
     await user.click(screen.getByRole('button', { name: 'Counter' }));
     expect(screen.getByRole('heading', { name: 'Counteroffer' })).toBeInTheDocument();
-    expect(partnerSelect()).toBeDisabled();
-    expect(selectedPartner()).toBe('member-2');
+    expect(screen.queryByRole('combobox', { name: 'Trade with' })).not.toBeInTheDocument();
+    expect(screen.getByText('with').closest('p')).toHaveTextContent(/^with\s.*Beta FC$/u);
     expect(screen.getByRole('button', { name: 'Cancel counter' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Review trade' })).toBeDisabled();
 
@@ -625,7 +625,7 @@ describe('LeagueTradeCentrePanel', () => {
     const rendered = renderOffersPanel(snapshotWithThirdTeam);
 
     await user.click(screen.getByRole('button', { name: 'Counter' }));
-    expect(selectedPartner()).toBe('member-2');
+    expect(screen.getByText('with').closest('p')).toHaveTextContent(/^with\s.*Beta FC$/u);
 
     rendered.rerender(
       createPanel({
@@ -661,7 +661,7 @@ describe('LeagueTradeCentrePanel', () => {
       })
     );
 
-    expect(selectedPartner()).toBe('member-2');
+    expect(screen.getByText('with').closest('p')).toHaveTextContent(/^with\s.*Beta FC$/u);
     expect(screen.getByRole('checkbox', { name: /Alex Alpha/ })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: /Bailey Beta/ })).toBeChecked();
     expect(screen.queryByRole('heading', { name: 'Gamma FC sends' })).not.toBeInTheDocument();
@@ -692,7 +692,7 @@ describe('LeagueTradeCentrePanel', () => {
     await user.click(screen.getByRole('button', { name: 'Counter' }));
 
     expect(screen.getByRole('heading', { name: 'Counteroffer' })).toBeInTheDocument();
-    expect(partnerSelect()).toBeDisabled();
+    expect(screen.queryByRole('combobox', { name: 'Trade with' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Offers' })).not.toBeInTheDocument();
   });

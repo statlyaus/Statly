@@ -16,6 +16,8 @@ import {
 import { clubCounts, yearCounts } from './tradesPreviewModel';
 
 const label = 'font-display ts-small font-bold tracking-[0.1em] text-muted-foreground uppercase';
+/** Group headings in the filter rail: Apple's Labels and the style guide keep these out of capitals. */
+const groupHeading = 'font-display ts-small font-bold text-muted-foreground';
 // `rail-item` and `rail-label` carry the hover underline and the pending mark (tradeStory.css).
 const item =
   'rail-item flex min-h-6 items-center justify-between gap-2 px-2 font-display ts-small font-medium transition-colors duration-100 hover:bg-card active:bg-border aria-[current=true]:font-extrabold';
@@ -97,7 +99,7 @@ export function TradesRail({ stories, query, choices }: FilterProps) {
       className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto border-r border-border bg-muted px-3 py-4"
     >
       <div className="rail-group">
-        <h2 className={`${label} px-2 pb-1`}>Order</h2>
+        <h2 className={`${groupHeading} px-2 pb-1`}>Order</h2>
         <ul>
           {(['newest', 'biggest'] as const).map((sort) => (
             <li key={sort}>
@@ -117,7 +119,7 @@ export function TradesRail({ stories, query, choices }: FilterProps) {
         </ul>
       </div>
       <details open className="rail-group">
-        <summary className={`${label} min-h-6 cursor-pointer px-2 py-1`}>Year</summary>
+        <summary className={`${groupHeading} min-h-6 cursor-pointer px-2 py-1`}>Year</summary>
         <ul>
           <RailLink
             href={tradesListHref({ ...atYear, year: null })}
@@ -139,7 +141,7 @@ export function TradesRail({ stories, query, choices }: FilterProps) {
         </ul>
       </details>
       <details open className="rail-group">
-        <summary className={`${label} min-h-6 cursor-pointer px-2 py-1`}>Club</summary>
+        <summary className={`${groupHeading} min-h-6 cursor-pointer px-2 py-1`}>Club</summary>
         {query.club === null ? null : (
           <div className="px-2 pb-1">
             <Link

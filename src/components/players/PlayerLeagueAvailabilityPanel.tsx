@@ -48,7 +48,7 @@ function getActionLabel(type: AvailabilityActionType, fallback: string): string 
   if (type === 'trade') return 'Trade';
   if (type === 'waiver') return 'Claim';
   if (type === 'add') return 'Add';
-  if (type === 'roster') return 'Roster';
+  if (type === 'roster') return 'View roster';
   return fallback;
 }
 
@@ -194,7 +194,7 @@ export function PlayerLeagueAvailabilityPanel({
                         onClick={() => void handleAddPlayer(row)}
                         disabled={pendingActionLeagueId === row.leagueId}
                         className={ACTION_CLASS}
-                        aria-label={`${row.action.label} in ${row.leagueName}`}
+                        aria-label={`${getActionLabel(row.action.type, row.action.label)} in ${row.leagueName}`}
                       >
                         {pendingActionLeagueId === row.leagueId
                           ? 'Adding'
@@ -204,7 +204,7 @@ export function PlayerLeagueAvailabilityPanel({
                       <Link
                         href={row.action.href}
                         className={ACTION_CLASS}
-                        aria-label={`${row.action.label} in ${row.leagueName}`}
+                        aria-label={`${getActionLabel(row.action.type, row.action.label)} in ${row.leagueName}`}
                       >
                         {getActionLabel(row.action.type, row.action.label)}
                       </Link>

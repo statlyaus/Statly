@@ -206,6 +206,7 @@ export function useWaiverClaimForm({
         ? `Your pending claim for ${claim.playerName}${bidText} will be removed and cannot be undone.`
         : 'This pending waiver claim will be removed and cannot be undone.',
       confirmLabel: 'Cancel claim',
+      cancelLabel: 'Keep claim',
       tone: 'danger',
     });
     if (!confirmed) return;

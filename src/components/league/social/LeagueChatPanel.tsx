@@ -292,7 +292,7 @@ export default function LeagueChatPanel({
               className: 'absolute bottom-3 left-1/2 z-10 -translate-x-1/2 shadow-hard',
             })}
           >
-            {newMessageCount === 1 ? '1 new message' : `${newMessageCount} new messages`}
+            {newMessageCount === 1 ? 'Show 1 new message' : `Show ${newMessageCount} new messages`}
           </button>
         ) : null}
       </div>

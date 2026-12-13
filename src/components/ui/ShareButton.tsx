@@ -48,13 +48,15 @@ export function ShareButton({
 }: ShareButtonProps) {
   const [outcome, setOutcome] = useState<Outcome>({ kind: 'idle' });
   const sharingRef = useRef(false);
-  const manualRef = useRef<HTMLInputElement>(null);
+  const manualRef = useRef<HTMLParagraphElement>(null);
   const manualId = useId();
 
   useEffect(() => {
     if (outcome.kind !== 'manual') return;
-    manualRef.current?.focus();
-    manualRef.current?.select();
+    const link = manualRef.current;
+    if (!link) return;
+    link.focus();
+    window.getSelection()?.selectAllChildren(link);
   }, [outcome]);
 
   useEffect(() => {
@@ -112,18 +114,18 @@ export function ShareButton({
       </p>
       {outcome.kind === 'manual' ? (
         <div className="w-full min-w-64">
-          <label htmlFor={manualId} className="text-sm text-destructive-text">
+          <p id={manualId} className="text-sm text-destructive-text">
             {MANUAL_COPY}
-          </label>
-          <input
-            id={manualId}
+          </p>
+          {/* The link is text to copy, not a field to edit (Apple's Labels guidance). */}
+          <p
             ref={manualRef}
-            type="text"
-            readOnly
-            value={outcome.url}
-            onFocus={(event) => event.currentTarget.select()}
-            className="mt-1 min-h-11 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
-          />
+            tabIndex={-1}
+            aria-describedby={manualId}
+            className="mt-1 select-all break-all rounded-md bg-muted px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+          >
+            {outcome.url}
+          </p>
         </div>
       ) : null}
     </div>

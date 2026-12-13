@@ -105,7 +105,7 @@ describe('AflDraftHistoryExplorer', () => {
     expect(screen.getByRole('table')).toHaveAccessibleName(
       'Released AFL draft selections for 2025'
     );
-    expect(screen.getByRole('button', { name: 'Apply' })).toHaveClass('min-h-11');
+    expect(screen.getByRole('button', { name: 'Apply filters' })).toHaveClass('min-h-11');
   });
 
   it('shows an honest release-gated empty state', () => {
@@ -114,6 +114,6 @@ describe('AflDraftHistoryExplorer', () => {
     expect(screen.getByText('No active release')).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Draft history is not activated' })).toBeVisible();
     expect(screen.queryByRole('table')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Apply filters' })).toBeNull();
   });
 });

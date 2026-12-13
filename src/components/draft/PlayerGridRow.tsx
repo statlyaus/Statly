@@ -229,14 +229,15 @@ function PlayerRowActions({
             }}
             disabled={watchlistDisabled}
             className={ROW_ACTION_OUTLINE_CLASS}
-            aria-label={`${isWatched ? 'Remove' : 'Add'} ${player.name} ${isWatched ? 'from' : 'to'} watchlist`}
+            aria-pressed={isWatched}
+            aria-label={`Watch ${player.name}`}
           >
             <Star
               className="h-4 w-4"
               aria-hidden="true"
               fill={isWatched ? 'currentColor' : 'none'}
             />
-            <span className="sr-only sm:not-sr-only">{isWatched ? 'Watched' : 'Watch'}</span>
+            <span className="sr-only sm:not-sr-only">Watch</span>
           </button>
         )}
         <button
@@ -247,10 +248,11 @@ function PlayerRowActions({
           }}
           disabled={queueDisabled}
           className={ROW_ACTION_OUTLINE_CLASS}
-          aria-label={isQueued ? `${player.name} already in queue` : `Add ${player.name} to queue`}
+          aria-pressed={isQueued}
+          aria-label={`Queue ${player.name}`}
         >
           <ListPlus className="h-4 w-4" aria-hidden="true" />
-          <span className="sr-only sm:not-sr-only">{isQueued ? 'Queued' : 'Queue'}</span>
+          <span className="sr-only sm:not-sr-only">Queue</span>
         </button>
         <button
           type="button"
@@ -271,7 +273,7 @@ function PlayerRowActions({
             {isLoading || pendingSelectionId === player.id
               ? 'Selecting'
               : isArmed
-                ? 'Confirm'
+                ? 'Confirm pick'
                 : 'Select'}
           </span>
         </button>

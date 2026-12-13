@@ -235,7 +235,7 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
                     aria-sort={ariaSort('games')}
                     className={cn(tableStyles.th, tableStyles.number, 'px-2 py-0 align-middle')}
                   >
-                    {sortButton('games', 'Games played', <abbr title="Games played">GP</abbr>)}
+                    {sortButton('games', 'GP, Games played', <abbr title="Games played">GP</abbr>)}
                   </th>
                   {PLAYERS_CATEGORY_COLUMNS.map((column) => (
                     <th
@@ -246,7 +246,7 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
                     >
                       {sortButton(
                         column.key,
-                        column.label,
+                        `${column.shortLabel}, ${column.label}`,
                         <abbr title={column.label} className="no-underline">
                           {column.shortLabel}
                         </abbr>

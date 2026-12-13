@@ -330,8 +330,8 @@ export default function ActivityPanel({
             })}
           >
             {newActivityCount === 1
-              ? '1 new activity item'
-              : `${newActivityCount} new activity items`}
+              ? 'Show 1 new activity item'
+              : `Show ${newActivityCount} new activity items`}
           </button>
         ) : null}
       </div>

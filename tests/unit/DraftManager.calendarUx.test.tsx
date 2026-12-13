@@ -85,11 +85,11 @@ describe('DraftManager calendar UX', () => {
     expect(screen.getByLabelText('Start time')).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'League time zone' })).toBeInTheDocument();
     const tomorrowChoice = screen.getByRole('button', {
-      name: 'Schedule the draft for tomorrow at 7:00 pm',
+      name: 'Tomorrow, 7:00 pm: schedule the draft',
     });
     expect(tomorrowChoice).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Schedule the draft for next Saturday at 2:00 pm' })
+      screen.getByRole('button', { name: 'Next Saturday, 2:00 pm: schedule the draft' })
     ).toBeInTheDocument();
     fireEvent.click(tomorrowChoice);
     expect(screen.getByLabelText('Start time')).toHaveValue('19:00');

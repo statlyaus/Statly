@@ -132,7 +132,7 @@ export default function PostThread({
           className="inline-flex min-h-10 items-center gap-2 rounded-cut px-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <LinkIcon className="size-4" aria-hidden="true" />
-          Link
+          Open discussion page
         </Link>
       </header>
 

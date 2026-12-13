@@ -47,7 +47,7 @@ export default function SocialRemoveButton({
         className="inline-flex min-h-8 items-center gap-1 rounded-cut px-2 text-xs font-medium text-destructive-text transition-colors hover:bg-destructive-soft active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
       >
         <Trash2 className="size-3.5" aria-hidden="true" />
-        {submitting ? 'Removing…' : 'Remove'}
+        {submitting ? 'Removing…' : `Remove ${label}`}
       </button>
       {error ? (
         <span role="alert" className="text-xs font-medium text-destructive-text">

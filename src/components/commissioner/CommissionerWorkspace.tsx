@@ -199,7 +199,7 @@ export default function CommissionerWorkspace({
                           type="button"
                           disabled={pendingUserId !== null}
                           onClick={() => void transferOwnership(member)}
-                          aria-label={`Make ${member.teamName} owner`}
+                          aria-label={`Make owner: ${member.teamName}`}
                           className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 px-3 text-xs')}
                         >
                           Make owner

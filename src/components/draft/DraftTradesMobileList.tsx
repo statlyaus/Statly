@@ -96,11 +96,15 @@ export function DraftTradesMobileList({ explorer }: { explorer: DraftTradesExplo
                 onFocus={() => prefetchTradeDetail(trade.tradeId)}
                 aria-expanded={isExpanded}
                 aria-controls={`mobile-trade-panel-${trade.tradeId}`}
-                aria-label={isExpanded ? `Collapse ${trade.title}` : `Expand ${trade.title}`}
                 data-no-row-toggle
               >
                 <span className="text-xs font-semibold">
-                  {isLoadingDetail ? 'Loading' : isExpanded ? 'Hide' : 'Details'}
+                  {isLoadingDetail
+                    ? 'Loading details'
+                    : isExpanded
+                      ? 'Hide details'
+                      : 'Show details'}
+                  <span className="sr-only">: {trade.title}</span>
                 </span>
                 <span
                   aria-hidden="true"

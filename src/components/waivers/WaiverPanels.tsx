@@ -278,9 +278,10 @@ export function MyClaimsPanel({
                     <button
                       type="button"
                       onClick={() => onCancelClaim(claim.id)}
+                      aria-label={`Cancel claim for ${claim.playerName}`}
                       className={buttonStyles({ size: 'xs', className: 'max-sm:min-h-11' })}
                     >
-                      Cancel
+                      Cancel claim
                     </button>
                   )}
                 </div>

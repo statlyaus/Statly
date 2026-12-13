@@ -323,7 +323,7 @@ describe('draft manager position limits', () => {
       await Promise.resolve();
     });
     fireEvent.click(screen.getByRole('button', { name: 'Prepare draft settings' }));
-    const def = screen.getByLabelText('DEF');
+    const def = screen.getByLabelText('Defenders');
     const create = screen.getByRole('button', { name: 'Create Draft' });
     expect(create).toBeEnabled();
 

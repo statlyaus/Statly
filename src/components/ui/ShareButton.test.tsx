@@ -80,10 +80,10 @@ describe('ShareButton', () => {
     mocks.copyText.mockResolvedValue(false);
     fireEvent.click(renderButton());
 
-    const field = await screen.findByRole('textbox', {
-      name: 'Copy failed. Select the link and copy it.',
-    });
-    expect(field).toHaveValue(`${window.location.origin}/afl/trades/7`);
-    expect(field).toHaveFocus();
+    const link = await screen.findByText(`${window.location.origin}/afl/trades/7`);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(link).toHaveAccessibleDescription('Copy failed. Select the link and copy it.');
+    expect(link).toHaveFocus();
+    expect(window.getSelection()?.toString()).toBe(`${window.location.origin}/afl/trades/7`);
   });
 });

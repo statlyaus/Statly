@@ -139,7 +139,7 @@ function WatchlistRowActions({
         }
       >
         <Zap className="size-4" aria-hidden="true" />
-        {isArmed ? 'Confirm' : 'Draft'}
+        {isArmed ? 'Confirm pick' : 'Draft'}
       </button>
 
       {isArmed ? (

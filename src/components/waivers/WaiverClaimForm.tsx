@@ -106,7 +106,7 @@ export function WaiverClaimForm({
           aria-label={`Submit claim for ${player.name}`}
           className={cn(buttonStyles({ variant: 'primary', size: 'sm' }), 'min-h-11 px-3 text-xs')}
         >
-          {submitting ? 'Submitting...' : 'Submit'}
+          {submitting ? 'Submitting claim…' : 'Submit claim'}
         </button>
         <button
           type="button"

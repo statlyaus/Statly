@@ -151,7 +151,7 @@ describe('league settings save result', () => {
       expect(screen.getByRole('status')).toHaveTextContent('League settings saved.')
     );
 
-    fireEvent.change(screen.getByLabelText('Max Teams'), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText('Max teams'), { target: { value: '10' } });
 
     expect(screen.getByRole('status')).not.toHaveTextContent('League settings saved.');
   });

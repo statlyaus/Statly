@@ -62,7 +62,7 @@ export default function NewLeaguePage() {
             className={buttonStyles({ size: 'sm' })}
           >
             <ChevronLeft className="size-4" aria-hidden="true" />
-            Dashboard leagues
+            Back to dashboard
           </button>
 
           <header className="mt-6">
@@ -274,7 +274,11 @@ export default function NewLeaguePage() {
           </h2>
           {[
             { icon: Trophy, label: 'League size', value: `${teamCount} teams` },
-            { icon: Settings2, label: 'Scoring', value: NEW_LEAGUE_SCORING_FORMAT.replace('-', ' ') },
+            {
+              icon: Settings2,
+              label: 'Scoring',
+              value: NEW_LEAGUE_SCORING_FORMAT.replace('-', ' '),
+            },
             {
               icon: CalendarClock,
               label: 'Draft',

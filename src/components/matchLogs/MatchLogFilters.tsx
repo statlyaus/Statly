@@ -21,7 +21,9 @@ export function MatchLogFilters({ table }: { table: MatchLogTableState }) {
           <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[minmax(180px,1fr)_140px_auto]">
             <div className="grid grid-cols-2 gap-2">
               <label htmlFor="min-points-input" className={fieldLabelStyles}>
-                <span className="text-xs font-semibold text-muted-foreground">Min value</span>
+                <span className="text-xs font-semibold text-muted-foreground">
+                  Min Statly value
+                </span>
                 <input
                   id="min-points-input"
                   type="number"
@@ -29,11 +31,12 @@ export function MatchLogFilters({ table }: { table: MatchLogTableState }) {
                   className={fieldStyles({ size: 'sm', className: 'max-sm:h-11' })}
                   value={filters.minStatlyValue}
                   onChange={(e) => handleFilterChange('minStatlyValue', e.target.value)}
-                  aria-label="Minimum Statly value"
                 />
               </label>
               <label htmlFor="max-points-input" className={fieldLabelStyles}>
-                <span className="text-xs font-semibold text-muted-foreground">Max value</span>
+                <span className="text-xs font-semibold text-muted-foreground">
+                  Max Statly value
+                </span>
                 <input
                   id="max-points-input"
                   type="number"
@@ -41,7 +44,6 @@ export function MatchLogFilters({ table }: { table: MatchLogTableState }) {
                   className={fieldStyles({ size: 'sm', className: 'max-sm:h-11' })}
                   value={filters.maxStatlyValue}
                   onChange={(e) => handleFilterChange('maxStatlyValue', e.target.value)}
-                  aria-label="Maximum Statly value"
                 />
               </label>
             </div>
