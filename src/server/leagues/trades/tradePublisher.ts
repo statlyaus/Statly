@@ -59,21 +59,11 @@ export async function flushTradeOutboxBatch(io: SocketIOServer, batchSize = 50):
     orderBy: { sequence: 'asc' },
   });
 
-  let published = 0;
+  const publishedSequences: number[] = [];
   for (const event of claimed) {
     try {
       await publishLeagueSocialRealtimeEvent(io, buildEnvelope(event));
-      await prisma.leagueTradeOutboxEvent.update({
-        where: { sequence: event.sequence },
-        data: {
-          status: 'PUBLISHED',
-          publishedAt: new Date(),
-          lockedAt: null,
-          lockedBy: null,
-          lastError: null,
-        },
-      });
-      published += 1;
+      publishedSequences.push(event.sequence);
     } catch (error) {
       const retryDelayMs = Math.min(60_000, 1_000 * 2 ** Math.max(0, event.attempts));
       await prisma.leagueTradeOutboxEvent.update({
@@ -96,7 +86,24 @@ export async function flushTradeOutboxBatch(io: SocketIOServer, batchSize = 50):
     }
   }
 
-  return published;
+  if (publishedSequences.length > 0) {
+    await prisma.leagueTradeOutboxEvent.updateMany({
+      where: {
+        sequence: { in: publishedSequences },
+        lockedBy: claimToken,
+        status: 'PROCESSING',
+      },
+      data: {
+        status: 'PUBLISHED',
+        publishedAt: new Date(),
+        lockedAt: null,
+        lockedBy: null,
+        lastError: null,
+      },
+    });
+  }
+
+  return publishedSequences.length;
 }
 
 export function buildTradeRealtimeEnvelope(event: LeagueTradeOutboxEvent): SocialRealtimeEnvelope {
