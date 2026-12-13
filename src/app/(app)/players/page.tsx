@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import PlayersPageServer from './PlayersPageServer';
 import type { JSX } from 'react';
 
-export const metadata: Metadata = { title: 'Players | Statly' };
+export const metadata: Metadata = { title: 'Players' };
 
 export default async function PlayersPage({
   searchParams,

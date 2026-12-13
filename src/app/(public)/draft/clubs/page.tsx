@@ -1,3 +1,5 @@
+import type { Metadata } from 'next';
+
 import { DraftArchiveUnavailableState } from '@/components/draft/DraftArchiveUnavailableState';
 import { DraftHubState } from '@/components/draft/DraftHubState';
 import { DraftClubsDirectory } from '@/components/draft/DraftClubsDirectory';
@@ -5,6 +7,9 @@ import { getDraftTradeReleaseAvailability, listDraftClubs } from '@/lib/draftTra
 import { logger } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
+export const metadata: Metadata = {
+  title: 'AFL club trade records | Statly',
+};
 
 export default async function DraftClubsPage() {
   try {

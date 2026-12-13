@@ -47,7 +47,7 @@ export function PublicNavigation({ markCurrentPage = true }: { markCurrentPage?:
   const current = markCurrentPage ? currentSection(pathname) : undefined;
 
   return (
-    <div className="-mx-2 -my-1 flex basis-[calc(100%+1rem)] gap-6 overflow-x-auto px-2 py-1 [scrollbar-width:none] sm:mx-0 sm:my-0 sm:basis-auto sm:gap-7 sm:self-stretch sm:overflow-visible sm:px-0 sm:py-0">
+    <div className="-mx-2 -my-1 flex basis-[calc(100%+1rem)] gap-6 overflow-x-auto px-2 py-1 [scrollbar-width:thin] sm:mx-0 sm:my-0 sm:basis-auto sm:gap-7 sm:self-stretch sm:overflow-visible sm:px-0 sm:py-0">
       {publicLinks.map((link) => {
         const { href, label, section } = link;
         const phoneLabel = 'phoneLabel' in link ? link.phoneLabel : null;

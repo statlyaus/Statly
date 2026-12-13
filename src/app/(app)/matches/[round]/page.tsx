@@ -15,10 +15,8 @@ export async function generateMetadata({
   params: Promise<{ round: string }>;
 }): Promise<Metadata> {
   const { round } = await params;
-  const roundNumber = parseFixtureRound(round);
-  return {
-    title: roundNumber === null ? 'Matches | Statly' : `Round ${roundNumber} matches | Statly`,
-  };
+  const parsed = parseFixtureRound(round);
+  return { title: parsed !== null ? `Round ${parsed} matches` : 'Matches' };
 }
 
 export default async function RoundMatchesPage({

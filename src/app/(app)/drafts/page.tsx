@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+
+export const metadata: Metadata = { title: 'Drafts' };
 import { redirect } from 'next/navigation';
 import type { DraftStatus } from '@prisma/client';
 import { History, Trophy } from 'lucide-react';

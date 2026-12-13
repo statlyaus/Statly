@@ -11,7 +11,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   const player = await getPlayerDetail(id);
-  return { title: player ? `${player.name} | Statly` : 'Player | Statly' };
+  return { title: player?.name ?? 'Player' };
 }
 
 export default async function PlayerPage({ params }: { params: Promise<{ id: string }> }) {

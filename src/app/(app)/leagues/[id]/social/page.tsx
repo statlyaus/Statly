@@ -12,6 +12,20 @@ import SocialPageClient from './SocialPageClient';
 
 export const dynamic = 'force-dynamic';
 
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const userId = await getAuthenticatedUserIdFromServerContext();
+  if (!userId) return { title: 'League social' };
+  const result = await loadAuthorizedLeagueDetail(id, userId);
+  return {
+    title: result.ok && result.league?.name ? `${result.league.name} social` : 'League social',
+  };
+}
+
 export default async function LeagueSocialPage({
   params,
   searchParams,

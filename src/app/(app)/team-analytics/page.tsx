@@ -6,7 +6,7 @@ import { TeamCategoryProfileTable } from '@/components/league/tools/TeamCategory
 import { loadTeamCategoryProfile } from '@/server/leagues/teamCategoryProfile';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Team Analytics | Statly' };
+export const metadata: Metadata = { title: 'Team analytics' };
 
 async function TeamCategoryProfileSection({
   leagueId,

@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { Line } from 'react-chartjs-2';
 import {
   Chart as ChartJS,
@@ -30,6 +30,17 @@ type Props = {
   hasAggregateStats?: boolean;
 };
 
+function withAlpha(color: string, alpha: number): string {
+  const hex = color.trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(hex)) {
+    const r = Number.parseInt(hex.slice(1, 3), 16);
+    const g = Number.parseInt(hex.slice(3, 5), 16);
+    const b = Number.parseInt(hex.slice(5, 7), 16);
+    return `rgb(${r} ${g} ${b} / ${alpha})`;
+  }
+  return 'transparent';
+}
+
 const PlayerChart: React.FC<Props> = ({
   playerName,
   matchData,
@@ -37,6 +48,22 @@ const PlayerChart: React.FC<Props> = ({
   hasAggregateStats = false,
 }) => {
   const titleId = useId();
+  const [chartColors, setChartColors] = useState({
+    primary: 'currentColor',
+    fill: 'transparent',
+    card: 'transparent',
+  });
+
+  useEffect(() => {
+    const styles = window.getComputedStyle(document.documentElement);
+    const primary = styles.getPropertyValue('--primary').trim() || 'currentColor';
+    const card = styles.getPropertyValue('--card').trim() || 'transparent';
+    setChartColors({
+      primary,
+      fill: withAlpha(primary, 0.12),
+      card,
+    });
+  }, []);
   // Sort by round and create chart data
   const sortedMatches = [...matchData].sort(
     (a, b) => (a.season ?? 0) - (b.season ?? 0) || a.round - b.round
@@ -56,7 +83,7 @@ const PlayerChart: React.FC<Props> = ({
         ? `${seasons[0]} season`
         : `${Math.min(...seasons)}-${Math.max(...seasons)}`;
   const getShortRoundLabel = (round: number) => (round > 0 ? `R${round}` : 'TBC');
-  const getFullRoundLabel = (round: number) => (round > 0 ? `R${round}` : 'Round TBC');
+  const getFullRoundLabel = (round: number) => (round > 0 ? `Round ${round}` : 'Round TBC');
   const labels = sortedMatches.map((match) => {
     const roundLabel = getShortRoundLabel(match.round);
     return hasMultipleSeasons && match.season
@@ -127,12 +154,12 @@ const PlayerChart: React.FC<Props> = ({
                 {
                   label: 'Statly Value',
                   data: values,
-                  borderColor: '#2563eb',
-                  backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                  borderColor: chartColors.primary,
+                  backgroundColor: chartColors.fill,
                   fill: true,
                   tension: 0,
-                  pointBackgroundColor: '#2563eb',
-                  pointBorderColor: '#ffffff',
+                  pointBackgroundColor: chartColors.primary,
+                  pointBorderColor: chartColors.card,
                   pointBorderWidth: 2,
                   pointRadius: 4,
                 },

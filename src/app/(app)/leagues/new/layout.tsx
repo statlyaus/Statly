@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
-export const metadata: Metadata = { title: 'Create a league | Statly' };
+export const metadata: Metadata = {
+  title: 'Create a league',
+};
 
 export default function NewLeagueLayout({ children }: { readonly children: ReactNode }) {
   return children;

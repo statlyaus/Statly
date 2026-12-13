@@ -60,6 +60,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
   const [positionFilter, setPositionFilter] = useState<string>('ALL');
   const [sortBy, setSortBy] = useState<PlayerSortKey>('statlyZ');
   const [isPickFeedOpen, setIsPickFeedOpen] = useState(false);
+  const [isMobileRailOpen, setIsMobileRailOpen] = useState(false);
 
   // The trap moves focus into the mobile pick feed and returns it to the trigger on close.
   const pickFeedDialogRef = useFocusTrap<HTMLDivElement>(isPickFeedOpen);
@@ -502,16 +503,40 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
               aria-label="Draft board"
               className="mt-6 grid min-h-[calc(100vh-24rem)] items-stretch gap-4 lg:grid-cols-[minmax(17rem,19rem)_minmax(0,1fr)] xl:min-h-[calc(100vh-20rem)] xl:grid-cols-[minmax(18rem,20rem)_minmax(0,1fr)_minmax(20rem,22rem)] 2xl:grid-cols-[20rem_minmax(0,1fr)_22rem]"
             >
-              <DraftLeftRail
-                draftStatus={activeDraft.status}
-                storageKey={`draft-left-rail:${activeDraft.id}:${userMemberId || userId}`}
-                rosterSlots={rosterSlots}
-                queueCount={queuePlayerIds.length}
-                watchlistCount={watchlistItems.length}
-                queuePanel={queuePanel}
-                watchlistPanel={watchlistPanel}
-                className="ground-white h-full min-h-[30rem] border-border bg-card text-foreground lg:sticky lg:top-[calc(var(--draft-room-bar)+1rem)] lg:max-h-[calc(100vh-var(--draft-room-bar)-2rem)]"
-              />
+              <div className="lg:hidden">
+                <button
+                  type="button"
+                  onClick={() => setIsMobileRailOpen((open) => !open)}
+                  aria-expanded={isMobileRailOpen}
+                  aria-controls="mobile-draft-left-rail"
+                  className={cn(
+                    buttonStyles({ variant: 'outline', size: 'sm' }),
+                    'w-full justify-between'
+                  )}
+                >
+                  <span>
+                    {isMobileRailOpen ? 'Hide' : 'Show'} roster, queue ({queuePlayerIds.length})
+                    &amp; watchlist ({watchlistItems.length})
+                  </span>
+                  <span aria-hidden="true">{isMobileRailOpen ? '−' : '+'}</span>
+                </button>
+              </div>
+
+              <div
+                id="mobile-draft-left-rail"
+                className={isMobileRailOpen ? 'block min-h-0' : 'hidden min-h-0 lg:block'}
+              >
+                <DraftLeftRail
+                  draftStatus={activeDraft.status}
+                  storageKey={`draft-left-rail:${activeDraft.id}:${userMemberId || userId}`}
+                  rosterSlots={rosterSlots}
+                  queueCount={queuePlayerIds.length}
+                  watchlistCount={watchlistItems.length}
+                  queuePanel={queuePanel}
+                  watchlistPanel={watchlistPanel}
+                  className="ground-white h-full min-h-[30rem] border-border bg-card text-foreground lg:sticky lg:top-[calc(var(--draft-room-bar)+1rem)] lg:max-h-[calc(100vh-var(--draft-room-bar)-2rem)]"
+                />
+              </div>
 
               <div className="flex min-h-0 min-w-0 overflow-x-auto">
                 <PlayerGrid
@@ -551,7 +576,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                 />
               </div>
 
-              <aside className="hidden min-h-0 lg:block" aria-label="Desktop pick feed">
+              <aside className="hidden min-h-0 xl:block" aria-label="Desktop pick feed">
                 <div className="ground-white sticky top-[calc(var(--draft-room-bar)+1rem)] flex h-full min-h-[30rem] max-h-[calc(100vh-var(--draft-room-bar)-2rem)] flex-col overflow-hidden border border-border bg-card p-3 text-foreground">
                   {desktopPickFeed}
                 </div>
@@ -566,7 +591,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
           onClick={() => setIsPickFeedOpen(true)}
           className={cn(
             buttonStyles({ variant: 'primary' }),
-            'fixed bottom-6 left-6 z-40 size-14 rounded-cut-float px-0 shadow-hard lg:hidden'
+            'fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-[calc(1.5rem+env(safe-area-inset-left))] z-40 size-14 rounded-cut-float px-0 shadow-hard xl:hidden'
           )}
           aria-label="Open pick feed"
         >
@@ -590,7 +615,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
         {/* Mobile Pick Feed Modal */}
         {isPickFeedOpen && (
           <div
-            className="fixed inset-0 z-50 bg-overlay lg:hidden"
+            className="fixed inset-0 z-50 bg-overlay xl:hidden"
             role="presentation"
             onClick={(e) => {
               if (e.target === e.currentTarget) {

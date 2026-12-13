@@ -19,6 +19,18 @@ import {
 
 export const dynamic = 'force-dynamic';
 
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const userId = await getAuthenticatedUserIdFromServerContext();
+  if (!userId) return { title: 'League' };
+  const result = await loadAuthorizedLeagueDetail(id, userId);
+  return { title: result.ok && result.league?.name ? result.league.name : 'League' };
+}
+
 export default async function LeaguePage({
   params,
   searchParams,

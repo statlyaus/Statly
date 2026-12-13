@@ -3,6 +3,7 @@
 import { useState } from 'react';
 
 import { TeamMark } from '@/components/scores/MatchupScore';
+import { focusOutline } from '@/components/ui/controlStyles';
 
 import { RaceReadout } from './RaceReadout';
 import { FinalsChance, FinalsDivider } from './StandingsBits';
@@ -36,7 +37,7 @@ export function StandingsRace({ data }: { data: StandingsData }): React.JSX.Elem
     ...data.teams.map((team) => team.finals?.winsHigh ?? winsOf(team)),
     1
   );
-  const step = Math.max(1, Math.ceil(scaleMax / 8));
+  const step = scaleMax <= 8 ? 2 : scaleMax <= 25 ? 5 : 10;
   const ticks = Array.from({ length: Math.floor(scaleMax / step) + 1 }, (_, index) => index * step);
   const position = (value: number) => `${(value / scaleMax) * 100}%`;
   const cutoffTeam = data.finalsTeams > 0 ? data.teams[data.finalsTeams - 1] : null;
@@ -130,7 +131,7 @@ export function StandingsRace({ data }: { data: StandingsData }): React.JSX.Elem
                   aria-label={`${team.rank}. ${team.teamName}${isYou ? ' (your team)' : ''}, ${winsLabel(wins)}, ${record}${finals ? `, finals chance ${chance}` : ''}`}
                   onClick={() => setActiveId(team.memberId)}
                   onFocus={() => setActiveId(team.memberId)}
-                  className={`${GRID} min-h-12 w-full items-center rounded-md text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar ${
+                  className={`${GRID} min-h-12 w-full items-center rounded-md text-left hover:bg-muted ${focusOutline} ${
                     isActive ? 'bg-accent hover:bg-accent' : ''
                   }`}
                 >
@@ -203,7 +204,11 @@ export function StandingsRace({ data }: { data: StandingsData }): React.JSX.Elem
                       </>
                     ) : null}
                     <span
-                      className={`absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-card ${dotColour}`}
+                      className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 ${
+                        isYou
+                          ? 'size-3.5 rotate-45 border-2 border-foreground bg-primary ring-2 ring-card'
+                          : `size-4 rounded-full ring-2 ring-card ${dotColour}`
+                      }`}
                       style={{ left: position(wins) }}
                     />
                   </span>
@@ -224,7 +229,10 @@ export function StandingsRace({ data }: { data: StandingsData }): React.JSX.Elem
       <footer className="space-y-1.5 border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className="inline-flex items-center gap-1.5">
-            <span aria-hidden="true" className="size-2.5 rounded-full bg-primary" />
+            <span
+              aria-hidden="true"
+              className="size-2.5 rotate-45 border border-foreground bg-primary"
+            />
             Your team
           </span>
           <span className="inline-flex items-center gap-1.5">

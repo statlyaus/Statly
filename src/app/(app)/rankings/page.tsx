@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { unstable_cache } from 'next/cache';
 
+export const metadata: Metadata = { title: 'Rankings' };
+
 import NineCategoryRankingsTable from '@/components/rankings/NineCategoryRankingsTable';
 import { resolveCurrentStatsSeason } from '@/server/players/currentStatsSeason';
 import { getCategoryRankings } from '@/server/rankings/getCategoryRankings';

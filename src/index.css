@@ -278,10 +278,16 @@
 }
 
 @layer base {
-  /* Sticky bars set scroll padding, so focus never lands behind the site header or draft room bar. */
-  html:has(header.sticky) {
+  /* Sticky headers set scroll padding so keyboard focus and #anchor links never land behind them. */
+  html {
     scroll-padding-top: 5rem;
   }
+  @media (max-width: 639px) {
+    html:has([data-sticky-header='public']) {
+      scroll-padding-top: 7.5rem;
+    }
+  }
+  /* Sticky bars set scroll padding, so focus never lands behind the draft room bar. */
   html:has([data-draft-room-bar]) {
     scroll-padding-top: calc(var(--draft-room-bar) + 1rem);
   }
@@ -404,13 +410,5 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     transition-delay: 0ms !important;
-  }
-}
-
-/* Windows High Contrast / Forced Colors drops box-shadow focus rings, so keep a system outline. */
-@media (forced-colors: active) {
-  :is(a, button, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])):focus-visible {
-    outline: 3px dashed Highlight !important;
-    outline-offset: 2px !important;
   }
 }

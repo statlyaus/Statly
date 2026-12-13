@@ -50,7 +50,13 @@ export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
           </p>
         ) : null}
       </header>
-      <div className="relative overflow-x-auto">
+      <div
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Scrollable table needs a keyboard-scroll target.
+        tabIndex={0}
+        role="region"
+        aria-label={`Round ${round} lineup table`}
+        className="relative overflow-x-auto focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-[3px]"
+      >
         <table
           className={cn(
             tableStyles.table,
