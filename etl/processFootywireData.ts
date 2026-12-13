@@ -259,8 +259,9 @@ async function main(): Promise<void> {
       if (prepared) {
         pendingByDocId.set(prepared.docId, prepared);
         if (pendingByDocId.size >= FIRESTORE_BATCH_LIMIT) {
-          await flushPreparedBatch(Array.from(pendingByDocId.values()));
+          const batch = Array.from(pendingByDocId.values());
           pendingByDocId.clear();
+          await flushPreparedBatch(batch);
         }
       }
       processedCount++;
@@ -282,15 +283,15 @@ async function main(): Promise<void> {
   }
 }
 
-// Handle graceful shutdown
+// Handle termination signals with non-zero exit codes so callers never treat an interrupted run as success
 process.on('SIGINT', () => {
-  console.log('\nReceived SIGINT, shutting down gracefully...');
-  process.exit(0);
+  console.error('\nReceived SIGINT before ETL completion; exiting with failure.');
+  process.exit(130);
 });
 
 process.on('SIGTERM', () => {
-  console.log('\nReceived SIGTERM, shutting down gracefully...');
-  process.exit(0);
+  console.error('\nReceived SIGTERM before ETL completion; exiting with failure.');
+  process.exit(143);
 });
 
 if (require.main === module) {
