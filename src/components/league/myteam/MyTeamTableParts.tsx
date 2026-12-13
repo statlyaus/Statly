@@ -50,7 +50,7 @@ export function SlotBadge({ spot }: { spot: LineupFieldSpot }) {
           : 'bg-brand-bar text-brand-bar-foreground'
       }`}
     >
-      {interchange ? 'INT' : spot.slot}
+      {interchange ? `INT ${spot.slotIndex}` : spot.slot}
     </span>
   );
 }

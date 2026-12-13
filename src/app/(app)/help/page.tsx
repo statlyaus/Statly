@@ -138,7 +138,7 @@ export default function HelpPage() {
         <p>
           Active slots are defenders, midfielders, rucks, forwards and, if your league has one, a
           utility. Only active players score. Interchange players score only if an autosub brings
-          them on. Lineup changes save automatically.
+          them on. Select Confirm lineup to save your changes before lock.
         </p>
         <p>
           By default each player locks when their AFL match starts. Some leagues lock the whole
@@ -152,6 +152,15 @@ export default function HelpPage() {
           interchange player, in your interchange order, who played and fits that slot. If nobody
           qualifies, the slot scores nothing. Reordering your unlocked interchange players changes
           who comes on first.
+        </p>
+      </Section>
+
+      <Section id="bloodsucker" title="Bloodsucker format">
+        <p>
+          In Bloodsucker leagues, the winner of a head-to-head matchup earns a bite: a time-limited
+          window to claim a player from the defeated opponent&apos;s roster in exchange for a player
+          from their own squad. While a bite window is open, affected rosters stay frozen from
+          waiver drops and trades until the bite is completed or auto-resolved at deadline.
         </p>
       </Section>
 
