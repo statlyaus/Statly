@@ -117,16 +117,34 @@ export async function readMissingAflResults(deps: {
   };
 }
 
-/** Firestore `matches` by start time, through the Admin SDK (loaded on first use). */
+/** PostgreSQL `AflMatch` rows by start time. */
 export async function readFixtureGamesStartedBetween(
   fromIso: string,
   toIso: string
 ): Promise<FixtureGame[]> {
-  const { adminDb } = await import('@/lib/firebaseAdmin');
-  const snapshot = await adminDb
-    .collection('matches')
-    .where('start_time_utc', '>=', fromIso)
-    .where('start_time_utc', '<=', toIso)
-    .get();
-  return snapshot.docs.map((doc) => doc.data() as FixtureGame);
+  const { prisma } = await import('@/lib/prisma');
+  const rows = await prisma.aflMatch.findMany({
+    where: {
+      startTimeUtc: {
+        gte: new Date(fromIso),
+        lte: new Date(toIso),
+      },
+    },
+    select: {
+      matchUid: true,
+      season: true,
+      roundNumber: true,
+      homeTeam: true,
+      awayTeam: true,
+      startTimeUtc: true,
+    },
+  });
+  return rows.map((row) => ({
+    match_uid: row.matchUid,
+    season: row.season,
+    round_number: row.roundNumber,
+    home_team: row.homeTeam,
+    away_team: row.awayTeam,
+    start_time_utc: row.startTimeUtc.toISOString(),
+  }));
 }

@@ -1,27 +1,35 @@
 import 'server-only';
 
-import { adminDb } from '@/lib/firebaseAdmin';
 import { logger } from '@/lib/logger';
+import { prisma } from '@/lib/prisma';
 
 const CACHE_MS = 60 * 60 * 1000;
 let cached: { season: number; at: number } | null = null;
 
 /**
- * The current AFL stats season: the latest season in the ingested match stats, read again at most
- * hourly. Rankings, player detail and match logs all default to it. When the stats cannot be read
- * or hold nothing yet, it is the calendar year, not cached, so the next call reads again.
+ * The current AFL stats season: the latest season in PostgreSQL `PlayerMatchStat` (falling back
+ * to `PlayerSeasonStat`), read again at most hourly. Rankings, player detail and match logs all
+ * default to it. When the stats cannot be read or hold nothing yet, it is the calendar year, not
+ * cached, so the next call reads again.
  */
 export async function resolveCurrentStatsSeason(now = Date.now()): Promise<number> {
   if (cached && now - cached.at < CACHE_MS) return cached.season;
   const calendarYear = new Date(now).getUTCFullYear();
   try {
-    const snapshot = await adminDb
-      .collection('player_match_stats')
-      .orderBy('season', 'desc')
-      .limit(1)
-      .get();
-    const latest = Number(snapshot.docs[0]?.data().season);
-    if (!Number.isInteger(latest) || latest <= 0) return calendarYear;
+    const latestMatchStat = await prisma.playerMatchStat.findFirst({
+      orderBy: { season: 'desc' },
+      select: { season: true },
+    });
+    const latest =
+      latestMatchStat?.season ??
+      (
+        await prisma.playerSeasonStat.findFirst({
+          orderBy: { season: 'desc' },
+          select: { season: true },
+        })
+      )?.season;
+
+    if (!Number.isInteger(latest) || !latest || latest <= 0) return calendarYear;
     cached = { season: latest, at: now };
     return latest;
   } catch (error) {
