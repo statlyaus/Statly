@@ -64,7 +64,7 @@ describe('Wave 4 menus, popovers, and pull-down controls', () => {
     const trigger = screen.getByRole('button', { name: 'Open popover' });
     await user.click(trigger);
 
-    const input = screen.getByRole('textbox', { name: 'Filter items' });
+    const input = screen.getByRole('searchbox', { name: 'Filter items' });
     expect(input).toHaveFocus();
 
     await user.keyboard('{ArrowDown}');
