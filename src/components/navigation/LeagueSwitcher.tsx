@@ -181,7 +181,6 @@ export default function LeagueSwitcher() {
             {buttonLabel}
           </span>
           <ChevronDown
-            aria-hidden="true"
             className={`h-4 w-4 text-muted-foreground transition-transform ${isOpen ? 'rotate-180' : ''}`}
             aria-hidden="true"
           />
