@@ -330,7 +330,8 @@ describe('LeagueChatPanel', () => {
         screen.getByRole('button', { name: 'Message options for Alex Smith’s message' })
       );
       expect(screen.getByRole('button', { name: /report/i })).toBeInTheDocument();
-      expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(1);
+      expect(own).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
     });
 
     it('puts the member’s own messages on the right and labels them "You"', () => {

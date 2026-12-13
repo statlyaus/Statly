@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { fieldStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 
 import { preloadLeagueTab } from './leagueTabPanels';
 import { getTabOptionLabel, type TabGroup, type TabType } from './leagueTabModel';
@@ -30,7 +32,7 @@ export function LeagueTabNav({ activeTab, tabGroups, onTabChange }: LeagueTabNav
               const tabId = event.target.value as TabType;
               onTabChange(tabId);
             }}
-            className="block h-11 w-full rounded-md border border-border bg-card px-3 text-sm font-semibold text-foreground focus:border-brand-bar focus:outline-none focus:ring-2 focus:ring-brand-bar/25"
+            className={cn(fieldStyles(), 'block font-semibold')}
           >
             {tabGroups.map((group) => (
               <optgroup key={group.id} label={group.name}>

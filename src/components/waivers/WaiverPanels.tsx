@@ -7,7 +7,13 @@ import { CheckCircle2, Clock, AlertTriangle, X, XCircle } from 'lucide-react';
 import { clubRecordSrText, formatClubRecord } from '@/components/league/noLosers/noLosersDisplay';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SearchField } from '@/components/ui/SearchField';
-import { buttonStyles, textLinkStyles } from '@/components/ui/controlStyles';
+import {
+  buttonStyles,
+  fieldLabelStyles,
+  fieldStyles,
+  textLinkStyles,
+} from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
 import {
@@ -118,10 +124,10 @@ export function WaiverToolbar({
 }): React.JSX.Element {
   return (
     <div className="border-b border-border bg-muted/50 px-4 py-4 sm:px-5">
-      <div className="flex flex-col gap-4 xl:flex-row">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-end">
         <div className="flex-1">
-          <label htmlFor="waiver-player-search" className="sr-only">
-            Search waiver players
+          <label htmlFor="waiver-player-search" className={fieldLabelStyles}>
+            Search players
           </label>
           <SearchField
             id="waiver-player-search"
@@ -132,37 +138,37 @@ export function WaiverToolbar({
         </div>
 
         <div className="xl:w-48">
-          <label htmlFor="waiver-position-filter" className="sr-only">
-            Filter waiver players by position
+          <label htmlFor="waiver-position-filter" className={fieldLabelStyles}>
+            Position
           </label>
           <select
             id="waiver-position-filter"
             value={positionFilter}
             onChange={(event) => onPositionFilterChange(event.target.value)}
-            className="block w-full rounded-md border border-input bg-background px-3 py-2.5 text-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+            className={cn(fieldStyles(), 'mt-1 block')}
           >
             {availablePositions.map((position) => (
               <option key={position} value={position}>
-                {position === 'ALL' ? 'All Positions' : position}
+                {position === 'ALL' ? 'All positions' : position}
               </option>
             ))}
           </select>
         </div>
 
         <div className="xl:w-48">
-          <label htmlFor="waiver-sort-by" className="sr-only">
-            Sort waiver players
+          <label htmlFor="waiver-sort-by" className={fieldLabelStyles}>
+            Sort by
           </label>
           <select
             id="waiver-sort-by"
             value={sortBy}
             onChange={(event) => onSortChange(event.target.value as WaiverSortKey)}
-            className="block w-full rounded-md border border-input bg-background px-3 py-2.5 text-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+            className={cn(fieldStyles(), 'mt-1 block')}
           >
             <option value="statlyZ">Sort by Statly Z</option>
-            <option value="name">Sort by Name</option>
-            <option value="position">Sort by Position</option>
-            <option value="club">Sort by Club</option>
+            <option value="name">Sort by name</option>
+            <option value="position">Sort by position</option>
+            <option value="club">Sort by club</option>
           </select>
         </div>
       </div>
