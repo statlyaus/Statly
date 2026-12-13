@@ -359,7 +359,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto w-full max-w-[2100px] px-4 pb-6 outline-none sm:px-6 lg:px-8"
+          className="mx-auto w-full max-w-[2100px] px-4 pb-6 sm:px-6 lg:px-8 outline-none"
         >
           {isCompletedDraft ? (
             <section

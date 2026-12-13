@@ -89,13 +89,13 @@ describe('trade tree key', () => {
     expect(second).not.toHaveAttribute('data-on');
   });
 
-  it('reads each icon with its meaning, and no pressed state or pointing instruction', () => {
+  it('reads each icon with its meaning and unpressed state, with no pointing instruction', () => {
     const story = aflTradeStorySamples.load(trades[0]!)!.story;
     const { container } = render(<TradeTree story={story} />);
     const buttons = within(screen.getByRole('group', { name: 'Key' })).getAllByRole('button');
     expect(buttons.length).toBeGreaterThan(0);
     for (const button of buttons) {
-      expect(button).not.toHaveAttribute('aria-pressed');
+      expect(button).toHaveAttribute('aria-pressed', 'false');
       expect(button).toHaveAccessibleDescription(/\./u);
     }
     expect(container.querySelector('.ttk-says')).toHaveAttribute('aria-hidden', 'true');
