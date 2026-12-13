@@ -1,35 +1,16 @@
 'use client';
 
-import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ClubSquare } from '@/components/ui/ClubSquare';
 import { focusOutline } from '@/components/ui/controlStyles';
-import { getTeamAbbreviation, getTeamLogo } from '@/lib/teamLogos';
 import type { SortDirection, SortField } from './matchLogTableTypes';
 
 export const OpponentCell = ({ opponent }: { opponent: string }) => {
-  const logo = getTeamLogo(opponent);
-  const abbreviation = getTeamAbbreviation(opponent);
-
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-background p-1">
-        <Image
-          src={logo}
-          alt=""
-          aria-hidden="true"
-          width={24}
-          height={24}
-          className="h-6 w-6 object-contain"
-          unoptimized={logo.endsWith('.svg')}
-        />
-      </span>
-      <span className="min-w-0">
-        <span className="block truncate font-semibold text-foreground">{opponent}</span>
-        <span className="block text-xs font-medium uppercase text-muted-foreground">
-          {abbreviation}
-        </span>
-      </span>
+      <ClubSquare club={opponent} />
+      <span className="min-w-0 truncate font-semibold text-foreground">{opponent}</span>
     </div>
   );
 };

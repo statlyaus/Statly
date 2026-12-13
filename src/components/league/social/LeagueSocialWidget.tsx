@@ -375,7 +375,9 @@ export default function LeagueSocialWidget({
               aria-hidden="true"
               className="flex size-11 shrink-0 items-center justify-center bg-brand-bar text-sm font-bold tracking-wide text-brand-bar-foreground"
             >
-              {leagueInitials(displayLeagueName) || <MessageCircle className="size-5" />}
+              {leagueInitials(displayLeagueName) || (
+                <MessageCircle aria-hidden="true" className="size-5" />
+              )}
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-xl font-semibold leading-tight text-foreground">

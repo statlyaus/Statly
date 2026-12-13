@@ -1,8 +1,7 @@
-import Image from 'next/image';
 import type { ReactElement } from 'react';
 import { CheckCircle, Circle, Clock } from 'lucide-react';
 
-import { getTeamLogo } from '@/lib/teamLogos';
+import { ClubSquare } from '@/components/ui/ClubSquare';
 import { cn } from '@/lib/utils';
 import type { DraftPickTrainState, DraftPickTrainSlot } from '@/lib/mappers/draftUiMappers';
 
@@ -187,18 +186,12 @@ export default function DraftPickTrain({
                     getResultPanelClasses(slot)
                   )}
                 >
-                  <Image
-                    src={getTeamLogo(slot.player.club)}
-                    alt=""
-                    width={32}
-                    height={32}
-                    aria-hidden="true"
-                    className="size-8 shrink-0"
-                  />
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold">{slot.player.name}</p>
-                    <p className="mt-0.5 truncate text-xs opacity-75">
-                      {slot.player.position} / {slot.player.club}
+                    <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs opacity-75">
+                      <span>{slot.player.position}</span>
+                      <span aria-hidden="true">/</span>
+                      <ClubSquare club={slot.player.club} />
                     </p>
                   </div>
                 </div>

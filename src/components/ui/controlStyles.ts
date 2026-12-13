@@ -102,6 +102,8 @@ export const badgeStyles = cva(
         loss: `min-w-7 justify-center ${resultTone.loss}`,
         draw: `min-w-7 justify-center ${resultTone.draw}`,
         warning: 'bg-warning text-warning-foreground',
+        danger: 'bg-destructive text-destructive-foreground',
+        live: 'bg-status-live text-status-live-foreground',
       },
       size: {
         xs: 'px-1.5 leading-5',

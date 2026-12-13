@@ -59,7 +59,7 @@ for (const viewport of [
       expect(names).toContain('a "Trades"');
       // The trade front page rendered, not the plain fallback.
       expect(names).toContain('a "Every trade"');
-      expect(names).toContain('a "Privacy Policy"');
+      expect(names).toContain('a "Privacy policy"');
 
       const missing = stops
         .filter((stop) =>

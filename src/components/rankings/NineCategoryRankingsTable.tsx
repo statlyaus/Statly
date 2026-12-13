@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { ArrowDown, Flame, Minus, Star, TrendingDown, TrendingUp } from 'lucide-react';
 
 import { tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
@@ -44,16 +45,33 @@ function NineCategoryRankingsTable({ players }: Props): React.JSX.Element {
     if (zScore >= 0.5) return 'text-secondary-foreground bg-secondary';
     if (zScore >= -0.5) return 'text-foreground bg-muted';
     if (zScore >= -1) return 'text-warning-text bg-warning-soft';
-    return 'text-destructive-text bg-destructive-soft';
+    return 'border border-foreground bg-card text-foreground';
   };
 
-  const getStatTier = (zScore: number): { icon: string; label: string } => {
-    if (zScore >= 2) return { icon: '🔥', label: 'Elite' };
-    if (zScore >= 1) return { icon: '⭐', label: 'Excellent' };
-    if (zScore >= 0.5) return { icon: '📈', label: 'Above average' };
-    if (zScore >= -0.5) return { icon: '➖', label: 'Average' };
-    if (zScore >= -1) return { icon: '📉', label: 'Below average' };
-    return { icon: '❌', label: 'Poor' };
+  const getStatTier = (zScore: number): { icon: React.JSX.Element; label: string } => {
+    const className = 'mx-auto size-3.5';
+    if (zScore >= 2) {
+      return { icon: <Flame aria-hidden="true" className={className} />, label: 'Elite' };
+    }
+    if (zScore >= 1) {
+      return { icon: <Star aria-hidden="true" className={className} />, label: 'Excellent' };
+    }
+    if (zScore >= 0.5) {
+      return {
+        icon: <TrendingUp aria-hidden="true" className={className} />,
+        label: 'Above average',
+      };
+    }
+    if (zScore >= -0.5) {
+      return { icon: <Minus aria-hidden="true" className={className} />, label: 'Average' };
+    }
+    if (zScore >= -1) {
+      return {
+        icon: <TrendingDown aria-hidden="true" className={className} />,
+        label: 'Below average',
+      };
+    }
+    return { icon: <ArrowDown aria-hidden="true" className={className} />, label: 'Poor' };
   };
 
   return (
@@ -131,7 +149,7 @@ function NineCategoryRankingsTable({ players }: Props): React.JSX.Element {
                   <span className="text-sm font-medium text-foreground">{player.games}</span>
                 </td>
                 <td className={cn(tableStyles.td, tableStyles.number, 'whitespace-nowrap px-3')}>
-                  <span className="text-sm font-mono font-bold text-foreground">
+                  <span className="text-sm font-bold text-foreground">
                     {Number.isFinite(player.overall) ? player.overall.toFixed(1) : '0.0'}
                   </span>
                 </td>
@@ -160,9 +178,9 @@ function NineCategoryRankingsTable({ players }: Props): React.JSX.Element {
                       className={cn(tableStyles.td, tableStyles.number, 'whitespace-nowrap px-2')}
                     >
                       <div className={`text-xs px-1 py-1 rounded ${getStatColor(z)}`}>
-                        <div className="font-mono font-bold">{perGame.toFixed(1)}</div>
-                        <div className="text-xs opacity-75">
-                          <span aria-hidden="true">{tier.icon}</span>
+                        <div className="font-bold">{perGame.toFixed(1)}</div>
+                        <div className="mt-0.5 opacity-80">
+                          {tier.icon}
                           <span className="sr-only"> {tier.label}</span>
                         </div>
                       </div>

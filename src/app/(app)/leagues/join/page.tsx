@@ -73,7 +73,7 @@ export default function JoinLeaguePage() {
     }
 
     if (!code.trim()) {
-      setError('Please enter a league code.');
+      setError('Enter a league code.');
       return;
     }
 

@@ -202,7 +202,7 @@ export function PlayerGridTable({
                     colSpan={visibleCategories.length > 0 ? visibleCategories.length : 1}
                     className={cn(tableStyles.th, 'border-x border-border/70')}
                   >
-                    League Stats
+                    League stats
                   </th>
                   <th
                     scope="col"

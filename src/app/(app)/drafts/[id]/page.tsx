@@ -75,8 +75,8 @@ export default function DraftPage() {
   if (!params?.id || Array.isArray(params.id)) {
     return (
       <DraftAccessState
-        title="Invalid draft"
-        description="The draft room could not be found. Return to the draft center and choose an active room."
+        title="Draft room not found"
+        description="The draft room could not be found. Return to the draft centre and choose an active room."
         icon={AlertTriangle}
       />
     );

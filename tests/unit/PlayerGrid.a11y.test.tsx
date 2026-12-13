@@ -108,7 +108,7 @@ describe('PlayerGrid accessibility', () => {
     ).toEqual([
       'Player',
       'Statly Z',
-      'League Stats',
+      'League stats',
       'Actions',
       'G',
       'T',
@@ -152,9 +152,9 @@ describe('PlayerGrid accessibility', () => {
     expect(screen.queryByText('Fantasy avg')).not.toBeInTheDocument();
     expect(screen.queryByText('Fantasy average')).not.toBeInTheDocument();
     expect(screen.queryByText(/\+\d+ more/)).not.toBeInTheDocument();
-    const logo = playerRow.querySelector('img');
-    expect(logo).toHaveAttribute('src', '/logos/Western Bulldogs.svg');
-    expect(logo).toHaveAttribute('alt', '');
+    const clubSquare = playerRow.querySelector('[data-club-square]');
+    expect(clubSquare).toBeInTheDocument();
+    expect(within(playerRow).getByText('WBD')).toBeInTheDocument();
 
     fireEvent.keyDown(playerRow, { key: 'Enter' });
     expect(onPlayerSelect).not.toHaveBeenCalled();

@@ -2,12 +2,11 @@
 
 /* eslint-disable jsx-a11y/no-noninteractive-tabindex -- Wide data tables need a named keyboard-scroll target. */
 
-import Image from 'next/image';
 import { useId, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Search } from 'lucide-react';
 
+import { ClubSquare } from '@/components/ui/ClubSquare';
 import { focusOutline, focusOutlineInset, tableStyles } from '@/components/ui/controlStyles';
-import { getTeamAbbreviation, getTeamLogo, getTeamName } from '@/lib/teamLogos';
 import type { TradeTeamDto } from '@/server/leagues/trades/tradeContracts';
 import { FANTASY_CATEGORIES, formatStatValue } from '@/types/fantasyCategories';
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
@@ -184,9 +183,6 @@ export function TradeRosterTable({
           <tbody>
             {visiblePlayers.map((player) => {
               const selected = selectedIds.includes(player.id);
-              const teamLogo = getTeamLogo(player.club);
-              const teamAbbreviation = getTeamAbbreviation(player.club);
-              const teamName = getTeamName(player.club);
 
               return (
                 <tr
@@ -228,27 +224,17 @@ export function TradeRosterTable({
                       />
                       <label
                         htmlFor={`${id}-player-${player.id}`}
-                        className={`flex min-w-0 flex-1 items-center gap-2.5 ${
+                        className={`flex min-w-0 flex-1 flex-col ${
                           disabled ? 'cursor-default' : 'cursor-pointer'
                         }`}
                       >
-                        <Image
-                          src={teamLogo}
-                          alt={`${teamName} logo`}
-                          width={24}
-                          height={24}
-                          unoptimized={teamLogo.endsWith('.svg')}
-                          className="size-6 shrink-0 object-contain"
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-semibold text-foreground">
-                            {player.name}
-                          </span>
-                          <span className="block truncate text-xs text-muted-foreground">
-                            <span className="font-semibold">{player.position}</span>
-                            <span aria-hidden="true"> · </span>
-                            <span>{teamAbbreviation}</span>
-                          </span>
+                        <span className="block truncate text-sm font-semibold text-foreground">
+                          {player.name}
+                        </span>
+                        <span className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+                          <span className="font-semibold">{player.position}</span>
+                          <span aria-hidden="true">·</span>
+                          <ClubSquare club={player.club} />
                         </span>
                       </label>
                     </div>

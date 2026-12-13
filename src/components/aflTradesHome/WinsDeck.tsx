@@ -73,7 +73,7 @@ export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
             >
               <span
                 aria-hidden="true"
-                className="absolute inset-x-0 top-6 text-center font-display text-3xl font-light leading-none text-muted-foreground opacity-[var(--hidden)] lg:text-5xl"
+                className="absolute inset-x-0 top-6 text-center font-display text-3xl font-semibold leading-none text-muted-foreground opacity-[var(--hidden)] lg:text-5xl"
               >
                 {String(index + 1).padStart(2, '0')}.
               </span>

@@ -13,11 +13,11 @@ export default function LegalLinks({ prefix, className = '' }: LegalLinksProps) 
       <p className="text-sm text-muted-foreground">
         {prefix}{' '}
         <Link href="/terms" className={textLinkStyles}>
-          Terms of Service
+          Terms of service
         </Link>{' '}
         and{' '}
         <Link href="/privacy" className={textLinkStyles}>
-          Privacy Policy
+          Privacy policy
         </Link>
       </p>
     </div>

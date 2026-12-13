@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Badge from '@/components/ui/Badge';
-import { chipStyles, focusOutline } from '@/components/ui/controlStyles';
+import { badgeStyles, chipStyles, focusOutline } from '@/components/ui/controlStyles';
 import { useLiveData } from '@/hooks/useLiveData';
 import { formatInTimezone, getBrowserTimeZone } from '@/lib/timezone';
 import type { LegacyPlayerStat } from '@/lib/etlIntegration';
@@ -165,7 +165,7 @@ export default function RealTimeMatchCenter({
     >
       {liveMatches.length > 0 ? (
         <div>
-          <h2 className="text-xl font-semibold text-foreground mb-4">Live Now</h2>
+          <h2 className="text-xl font-semibold text-foreground mb-4">Live now</h2>
           <div className="grid gap-4 md:grid-cols-2">
             {liveMatches.map((m) => (
               <motion.div
@@ -175,9 +175,7 @@ export default function RealTimeMatchCenter({
               >
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2">
-                    <Badge variant="success" className="animate-pulse">
-                      LIVE
-                    </Badge>
+                    <span className={badgeStyles({ tone: 'live' })}>Live</span>
                     <span className="text-sm text-muted-foreground">
                       {formatInTimezone(new Date(m.start_time_utc), timeZone)}
                     </span>

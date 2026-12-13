@@ -118,7 +118,8 @@ describe('PickFeed', () => {
     expect(latestPick).toHaveTextContent('Slot 3');
     expect(latestPick).toHaveTextContent('Pick 3');
     expect(latestPick).not.toHaveTextContent('View context');
-    expect(screen.getByAltText('Sydney logo')).toHaveAttribute('src', '/logos/Sydney.svg');
+    expect(within(latestPick!).getByTitle('Sydney')).toHaveTextContent('SYD');
+    expect(latestPick!.querySelector('[data-club-square]')).not.toBeNull();
     expect(screen.queryByText('View context')).not.toBeInTheDocument();
   });
 
