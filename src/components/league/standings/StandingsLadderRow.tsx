@@ -1,6 +1,6 @@
 import { TeamMark } from '@/components/scores/MatchupScore';
 import { DisclosureChevron } from '@/components/ui/Disclosure';
-import { tableStyles } from '@/components/ui/controlStyles';
+import { focusInset, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 import {
@@ -59,7 +59,10 @@ export function StandingsLadderRow({
           aria-expanded={isOpen}
           aria-controls={`standings-detail-${team.memberId}`}
           onClick={onToggle}
-          className="flex min-h-11 w-full min-w-0 items-center gap-1.5 rounded-sm sm:gap-2.5 text-left focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-3"
+          className={cn(
+            'flex min-h-11 w-full min-w-0 items-center gap-1.5 rounded-sm text-left sm:gap-2.5',
+            focusInset
+          )}
         >
           <TeamMark
             teamName={team.teamName}
