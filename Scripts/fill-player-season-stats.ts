@@ -1,5 +1,5 @@
 /**
- * Fills Prisma `PlayerSeasonStat` for one season from the ETL's Footywire match stats
+ * Fills Prisma `PlayerSeasonStat` for one season from PostgreSQL `PlayerMatchStat`
  * (docs/runbooks/player-identity.md, "Player season stat totals").
  *
  *   --season <year>            print what the fill would write, the rows it would replace, and
@@ -14,7 +14,6 @@ import { PrismaClient } from '@prisma/client';
 import { resolveFootywirePlayerIds } from '@/server/players/footywireIdentity';
 import {
   validateDisposablePlayerIdentityDatabase,
-  validatePlayerIdentityFirestoreProject,
   validateProductionPlayerIdentityDatabase,
 } from '@/server/players/playerIdentityConsolidationCli';
 import {
@@ -32,17 +31,30 @@ function argValue(argv: readonly string[], flag: string): string | undefined {
   return value;
 }
 
-async function readEtlSeasonRows(season: number): Promise<EtlSeasonStatRow[]> {
-  const { adminDb } = await import('@/lib/firebaseAdmin');
-  validatePlayerIdentityFirestoreProject({
-    expectedProjectId: process.env.STATLY_PLAYER_IDENTITY_FIRESTORE_PROJECT ?? '',
-    actualProjectId: (adminDb as unknown as { projectId?: string }).projectId,
+async function readEtlSeasonRows(
+  prisma: PrismaClient,
+  season: number
+): Promise<EtlSeasonStatRow[]> {
+  const rows = await prisma.playerMatchStat.findMany({
+    where: { season },
+    select: {
+      id: true,
+      matchUid: true,
+      footywirePlayerUid: true,
+      playerName: true,
+      team: true,
+      statsJson: true,
+    },
   });
-  const snapshot = await adminDb
-    .collection('player_match_stats')
-    .where('season', '==', season)
-    .get();
-  return snapshot.docs.map((doc) => toEtlSeasonStatRow(doc.id, doc.data()));
+  return rows.map((row) =>
+    toEtlSeasonStatRow(row.id, {
+      match_uid: row.matchUid,
+      player_uid: row.footywirePlayerUid,
+      player_name: row.playerName,
+      team: row.team,
+      stats: row.statsJson,
+    })
+  );
 }
 
 async function main() {
@@ -63,7 +75,7 @@ async function main() {
   const prisma = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
 
   try {
-    const etlRows = await readEtlSeasonRows(season);
+    const etlRows = await readEtlSeasonRows(prisma, season);
     const [links, stored] = await Promise.all([
       resolveFootywirePlayerIds(
         etlRows.map((row) => row.playerUid),

@@ -1,7 +1,6 @@
 export const runtime = 'nodejs';
 
 import { type NextRequest, NextResponse } from 'next/server';
-import { adminDb, firebaseAdminIsDisabled } from '@/lib/firebaseAdmin';
 import { logger } from '@/lib/logger';
 import { commonErrors, successResponse } from '@/lib/apiResponse';
 import { prisma } from '@/lib/prisma';
@@ -9,6 +8,7 @@ import { resolveCurrentStatsSeason } from '@/server/players/currentStatsSeason';
 import { calculateTotalValue, type PlayerStats } from '@/types/fantasyCategories';
 import { rateLimitConfigs, withRateLimit } from '@/lib/rateLimit';
 import { getTeamAbbreviation, getTeamName } from '@/lib/teamLogos';
+import { FOOTYWIRE_STATS_PROVIDER } from '@/server/players/footywireIdentity';
 
 type MatchRecord = {
   round: number;
@@ -44,28 +44,26 @@ function buildNameCandidates(id: string): string[] {
   return Array.from(candidates).filter(Boolean);
 }
 
-function readNumber(value: unknown, fallback = 0): number {
-  const numberValue = Number(value);
-  return Number.isFinite(numberValue) ? numberValue : fallback;
-}
-
-/** ETL rows (etl/processFootywireData.ts) nest stats under `stats`; older rows keep them at the root. */
-function readStat(data: FirebaseFirestore.DocumentData, keys: string[]): number {
-  for (const source of [data.stats, data]) {
-    if (!source || typeof source !== 'object') continue;
-    for (const key of keys) {
-      const value = source[key];
-      if (value !== null && value !== undefined && Number.isFinite(Number(value))) {
-        return Number(value);
-      }
+function readStat(statsJson: unknown, keys: string[]): number {
+  if (!statsJson || typeof statsJson !== 'object' || Array.isArray(statsJson)) return 0;
+  const source = statsJson as Record<string, unknown>;
+  for (const key of keys) {
+    const value = source[key];
+    if (value !== null && value !== undefined && Number.isFinite(Number(value))) {
+      return Number(value);
     }
   }
   return 0;
 }
 
-async function resolvePlayerMatchNames(id: string): Promise<string[]> {
+async function resolvePlayerLookup(id: string): Promise<{
+  canonicalPlayerIds: string[];
+  verifiedFootywireUids: string[];
+  playerNames: string[];
+}> {
   const decodedId = decodeURIComponent(id).trim();
   const candidates = buildNameCandidates(decodedId);
+
   const dbPlayers = await prisma.player.findMany({
     where: {
       OR: [
@@ -74,11 +72,29 @@ async function resolvePlayerMatchNames(id: string): Promise<string[]> {
         { name: { startsWith: candidates[candidates.length - 1] ?? decodedId } },
       ],
     },
-    select: { name: true },
+    select: {
+      id: true,
+      name: true,
+      externalIdentities: {
+        where: { provider: FOOTYWIRE_STATS_PROVIDER, verifiedAt: { not: null } },
+        select: { externalId: true },
+      },
+    },
     take: 5,
   });
 
-  return Array.from(new Set([...dbPlayers.map((player) => player.name), ...candidates]));
+  const exactIdPlayer = dbPlayers.find((player) => player.id === decodedId);
+  const matchedPlayers = exactIdPlayer ? [exactIdPlayer] : dbPlayers;
+
+  const canonicalPlayerIds = matchedPlayers.map((player) => player.id);
+  const verifiedFootywireUids = matchedPlayers.flatMap((player) =>
+    (player.externalIdentities ?? []).map((identity) => identity.externalId)
+  );
+  const playerNames = Array.from(
+    new Set([...matchedPlayers.map((player) => player.name), ...candidates])
+  );
+
+  return { canonicalPlayerIds, verifiedFootywireUids, playerNames };
 }
 
 function normalizeOpponentKey(opponent: string): string {
@@ -170,56 +186,51 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   try {
     const { id } = await params;
-    const playerNames = await resolvePlayerMatchNames(id);
+    const { canonicalPlayerIds, verifiedFootywireUids, playerNames } =
+      await resolvePlayerLookup(id);
 
-    console.log(`🔍 Fetching matches for player: ${id}`, { playerNames });
+    const whereConditions: Array<Record<string, unknown>> = [];
+    if (canonicalPlayerIds.length > 0) {
+      whereConditions.push({ playerId: { in: canonicalPlayerIds } });
+    }
+    if (verifiedFootywireUids.length > 0) {
+      whereConditions.push({ footywirePlayerUid: { in: verifiedFootywireUids } });
+    }
+    if (whereConditions.length === 0 && playerNames.length > 0) {
+      whereConditions.push({ playerName: { in: playerNames } });
+    }
 
-    let snapshots: FirebaseFirestore.QuerySnapshot[];
-    try {
-      snapshots = await Promise.all(
-        playerNames.map((name) =>
-          adminDb.collection('player_match_stats').where('player_name', '==', name).get()
-        )
-      );
-    } catch (error) {
-      if (!firebaseAdminIsDisabled()) {
-        throw error;
-      }
-
-      logger.warn('Failed to load optional player match history; returning empty history', {
-        playerId: id,
-        error: error instanceof Error ? error.message : String(error),
-      });
+    if (whereConditions.length === 0) {
       return successResponse([]);
     }
-    const docsById = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>();
-    snapshots.forEach((snapshot) => {
-      snapshot.docs.forEach((doc) => {
-        docsById.set(doc.id, doc);
-      });
+
+    const rows = await prisma.playerMatchStat.findMany({
+      where: { OR: whereConditions },
+      include: {
+        match: {
+          select: {
+            startTimeUtc: true,
+            venue: true,
+          },
+        },
+      },
+      orderBy: [{ season: 'desc' }, { roundNumber: 'desc' }],
     });
-    const docs = Array.from(docsById.values());
 
-    console.log(`📊 Found ${docs.length} match records for ${id}`);
-
-    if (docs.length === 0) {
+    if (rows.length === 0) {
       return successResponse([]);
     }
 
-    // A stored row with no season is labelled with the current stats season, never a fixed year.
     const currentSeason = await resolveCurrentStatsSeason();
-    const rawMatches = docs.map((doc) => {
-      const data = doc.data();
-      const opponent = getTeamName(data.opposition || 'Unknown') || 'Unknown';
-      const round = readNumber(data.round);
-      const season = readNumber(data.season, currentSeason);
-      console.log(`📋 Processing match: Round ${data.round} vs ${data.opposition}`);
+    const rawMatches: MatchRecord[] = rows.map((row) => {
+      const opponent = getTeamName(row.opposition || 'Unknown') || 'Unknown';
+      const round = Number.isFinite(row.roundNumber) ? row.roundNumber : 0;
+      const season = Number.isFinite(row.season) && row.season > 0 ? row.season : currentSeason;
 
-      const stat = (...keys: string[]) => readStat(data, keys);
+      const stat = (...keys: string[]) => readStat(row.statsJson, keys);
 
-      // Create PlayerStats object for custom scoring calculation
       const playerStats: PlayerStats = {
-        games: 1, // This is a single match
+        games: 1,
         kicks: stat('kicks'),
         handballs: stat('handballs'),
         marks: stat('marks'),
@@ -246,15 +257,14 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         scoreInvolvements: stat('score_involvements'),
       };
 
-      // Calculate custom fantasy score using your algorithm
       const customFantasyScore = calculateTotalValue(playerStats);
 
       return {
         round,
         opposition: opponent,
-        opponent, // Frontend expects both fields
-        fantasyScore: customFantasyScore, // Using custom scoring instead of SuperCoach
-        totalValue: customFantasyScore, // Use same value for consistency
+        opponent,
+        fantasyScore: customFantasyScore,
+        totalValue: customFantasyScore,
         stats: {
           disposals: stat('disposals'),
           kicks: stat('kicks'),
@@ -284,20 +294,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           time_on_ground_percentage: stat('time_on_ground_percentage', 'tog_pct'),
         },
         season,
-        matchDate: data.date || null,
-        venue: data.venue || null,
-        team: data.team || 'Unknown', // Player's team
+        matchDate: row.match?.startTimeUtc ? row.match.startTimeUtc.toISOString() : null,
+        venue: row.match?.venue ?? null,
+        team: row.team || 'Unknown',
       };
     });
 
     const mergedMatches = mergeDuplicateMatches(rawMatches);
     const matches = mergedMatches.filter(hasMatchLogPayload);
 
-    console.log(`✅ Returning ${matches.length} matches for ${id}`, {
-      rawMatches: rawMatches.length,
-      mergedDuplicates: rawMatches.length - mergedMatches.length,
-      filteredEmptyRows: mergedMatches.length - matches.length,
-    });
     return successResponse(matches);
   } catch (error) {
     const { id } = await params;

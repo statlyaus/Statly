@@ -53,6 +53,7 @@ export interface ETLMatch {
   round_number: number;
   home_team: string;
   away_team: string;
+  venue?: string;
   start_time_utc: string;
   status: 'scheduled' | 'in_progress' | 'final';
   confirmed_bye_teams?: string[];

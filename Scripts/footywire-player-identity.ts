@@ -1,7 +1,7 @@
 /**
  * Reviewed Footywire identity links (docs/runbooks/player-identity.md, "Footywire stats identity").
  *
- *   --propose --season <year>   print a proposal from the season's ETL stats and Statly players
+ *   --propose --season <year>   print a proposal from PostgreSQL `PlayerMatchStat` and `Player`
  *   --manifest <file>           show what a reviewed manifest would create, keep and refuse
  *   --manifest <file> --apply   write the reviewed links (refused if anything conflicts)
  *
@@ -22,7 +22,6 @@ import {
 } from '@/server/players/footywireIdentity';
 import {
   validateDisposablePlayerIdentityDatabase,
-  validatePlayerIdentityFirestoreProject,
   validateProductionPlayerIdentityDatabase,
 } from '@/server/players/playerIdentityConsolidationCli';
 
@@ -34,33 +33,31 @@ function argValue(argv: readonly string[], flag: string): string | undefined {
   return value;
 }
 
-async function readEtlPlayers(season: number): Promise<FootywireEtlPlayer[]> {
-  const { adminDb } = await import('@/lib/firebaseAdmin');
-  validatePlayerIdentityFirestoreProject({
-    expectedProjectId: process.env.STATLY_PLAYER_IDENTITY_FIRESTORE_PROJECT ?? '',
-    actualProjectId: (adminDb as unknown as { projectId?: string }).projectId,
+async function readEtlPlayers(prisma: PrismaClient, season: number): Promise<FootywireEtlPlayer[]> {
+  const rows = await prisma.playerMatchStat.findMany({
+    where: { season },
+    select: {
+      footywirePlayerUid: true,
+      playerName: true,
+      team: true,
+      roundNumber: true,
+    },
   });
-  const snapshot = await adminDb
-    .collection('player_match_stats')
-    .where('season', '==', season)
-    .get();
 
   // One row per ETL id and club, from that pair's latest round: an id seen at two clubs is two
   // namesakes, which the proposal reports as AMBIGUOUS.
   const latest = new Map<string, FootywireEtlPlayer & { round: number }>();
-  for (const doc of snapshot.docs) {
-    const data = doc.data();
-    const externalId = String(data.player_uid ?? '');
-    const round = Number(data.round ?? data.round_number ?? 0);
+  for (const row of rows) {
+    const externalId = row.footywirePlayerUid;
     if (!externalId) continue;
-    const key = `${externalId}|${String(data.team ?? '')}`;
+    const key = `${externalId}|${row.team}`;
     const current = latest.get(key);
-    if (!current || round >= current.round) {
+    if (!current || row.roundNumber >= current.round) {
       latest.set(key, {
         externalId,
-        name: String(data.player_name ?? ''),
-        club: String(data.team ?? ''),
-        round,
+        name: row.playerName,
+        club: row.team,
+        round: row.roundNumber,
       });
     }
   }
@@ -91,12 +88,11 @@ async function main() {
   const prisma = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
 
   try {
-    // The guard above makes --propose and --manifest exclusive, so no manifest means a proposal.
     if (!manifestPath) {
       const season = Number(seasonValue);
       if (!Number.isInteger(season)) throw new Error('--propose needs --season <year>');
       const [etlPlayers, players, existingIdentities] = await Promise.all([
-        readEtlPlayers(season),
+        readEtlPlayers(prisma, season),
         prisma.player.findMany({ select: { id: true, name: true, club: true } }),
         prisma.playerExternalIdentity.findMany({
           where: { provider: FOOTYWIRE_STATS_PROVIDER },

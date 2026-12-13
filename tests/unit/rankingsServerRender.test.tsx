@@ -4,21 +4,31 @@ import { render, screen } from '@testing-library/react';
 import { REQUIRED_CATEGORY_FIELDS } from '../../etl/normalizePlayerRow';
 import { REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
 
+type StatRow = {
+  id: string;
+  playerId: string | null;
+  playerName: string;
+  team: string;
+  roundNumber: number;
+  statsJson: Record<string, unknown> | null;
+  player: { id: string; name: string; club: string; position: string } | null;
+};
+
 const mocks = vi.hoisted(() => ({
-  firebaseAdminIsDisabled: vi.fn(() => false),
-  docs: [] as Array<{ id: string; data: () => Record<string, unknown> }>,
+  rows: [] as StatRow[],
 }));
 
-vi.mock('@/lib/firebaseAdmin', () => {
-  const query = {
-    where: () => query,
-    get: async () => ({ docs: mocks.docs }),
-  };
-  return {
-    adminDb: { collection: () => query },
-    firebaseAdminIsDisabled: mocks.firebaseAdminIsDisabled,
-  };
-});
+vi.mock('@/lib/prisma', () => ({
+  prisma: {
+    playerMatchStat: {
+      findMany: async () => mocks.rows,
+      findFirst: async () => ({ season: 2025 }),
+    },
+    playerSeasonStat: {
+      findFirst: async () => null,
+    },
+  },
+}));
 vi.mock('next/cache', () => ({
   unstable_cache: (fn: () => unknown) => fn,
 }));
@@ -26,40 +36,79 @@ vi.mock('next/cache', () => ({
 import { getCategoryRankings, RANKING_ETL_KEY } from '@/server/rankings/getCategoryRankings';
 import RankingsPage from '@/app/(app)/rankings/page';
 
-type Doc = { id: string; data: () => Record<string, unknown> };
-
-/** A player_match_stats document as etl/processFootywireData.ts writes it. */
-function matchDoc(
+function matchRow(
   id: string,
   playerName: string,
   team: string,
-  stats: Record<string, number | null> | undefined,
-  extra: Record<string, unknown> = {}
-): Doc {
+  stats: Record<string, number | null> | null,
+  options: { roundNumber?: number; playerId?: string; position?: string } = {}
+): StatRow {
   return {
     id,
-    data: () => ({ player_name: playerName, team, ...(stats ? { stats } : {}), ...extra }),
+    playerId: options.playerId ?? null,
+    playerName,
+    team,
+    roundNumber: options.roundNumber ?? 1,
+    statsJson: stats,
+    player: options.playerId
+      ? {
+          id: options.playerId,
+          name: playerName,
+          club: team,
+          position: options.position ?? 'MID',
+        }
+      : null,
   };
 }
 
 describe('getCategoryRankings', () => {
   beforeEach(() => {
-    mocks.firebaseAdminIsDisabled.mockReturnValue(false);
-    mocks.docs = [
-      matchDoc('a1', 'High Scorer', 'Geelong', { goals: 4, tackles: 2 }),
-      matchDoc('a2', 'High Scorer', 'Geelong', { goals: 3, tackles: 3 }),
-      matchDoc('b1', 'Low Scorer', 'Sydney', { goals: 0, tackles: 1 }),
+    mocks.rows = [
+      matchRow(
+        'a2',
+        'High Scorer',
+        'Geelong',
+        { goals: 3, tackles: 3 },
+        { roundNumber: 2, playerId: 'p-high', position: 'FWD' }
+      ),
+      matchRow(
+        'a1',
+        'High Scorer',
+        'Geelong',
+        { goals: 4, tackles: 2 },
+        { roundNumber: 1, playerId: 'p-high', position: 'FWD' }
+      ),
+      matchRow(
+        'b1',
+        'Low Scorer',
+        'Sydney',
+        { goals: 0, tackles: 1 },
+        { roundNumber: 1, playerId: 'p-low', position: 'MID' }
+      ),
     ];
   });
 
-  it('aggregates match rows per player and ranks by overall z-score', async () => {
+  it('aggregates match rows per canonical player and ranks by overall z-score', async () => {
     const result = await getCategoryRankings({ season: 2025 });
 
-    expect(result.players.map((p) => [p.playerName, p.games, p.rank])).toEqual([
-      ['High Scorer', 2, 1],
-      ['Low Scorer', 1, 2],
+    expect(result.players.map((p) => [p.playerId, p.playerName, p.games, p.rank])).toEqual([
+      ['p-high', 'High Scorer', 2, 1],
+      ['p-low', 'Low Scorer', 1, 2],
     ]);
     expect(result.meta.totalPlayers).toBe(2);
+  });
+
+  it('slices true last-N games per player in descending round order', async () => {
+    mocks.rows = [
+      matchRow('a4', 'Streaky', 'Geelong', { goals: 5 }, { roundNumber: 4, playerId: 'p-streaky' }),
+      matchRow('a3', 'Streaky', 'Geelong', { goals: 3 }, { roundNumber: 3, playerId: 'p-streaky' }),
+      matchRow('a2', 'Streaky', 'Geelong', { goals: 1 }, { roundNumber: 2, playerId: 'p-streaky' }),
+      matchRow('a1', 'Streaky', 'Geelong', { goals: 0 }, { roundNumber: 1, playerId: 'p-streaky' }),
+    ];
+
+    const result = await getCategoryRankings({ season: 2025, period: 'last2' });
+    expect(result.players[0].games).toBe(2);
+    expect(result.players[0].categories.goals.perGame).toBe(4);
   });
 
   it('makes no ownership claim: rankings rows are not league roster entries', async () => {
@@ -81,31 +130,11 @@ describe('getCategoryRankings', () => {
     expect(Object.values(RANKING_ETL_KEY)).toEqual([...REQUIRED_CATEGORY_FIELDS]);
   });
 
-  it('reads only stats.<etl key>: no top-level, raw_row or proxy value', async () => {
-    mocks.docs = [
-      matchDoc(
-        'a1',
-        'Only Possessions',
-        'Geelong',
-        { goals: 1, contested_possessions: 10, goal_assists: 3, clearances: 5 },
-        { inside_50s: 6, raw_row: { tackles: 4, score_involvements: 7 } }
-      ),
-    ];
-
-    const [player] = (await getCategoryRankings({ season: 2025 })).players;
-
-    expect(player.categories.goals.perGame).toBe(1);
-    expect(player.categories.contestedPossessions.perGame).toBe(10);
-    expect(player.categories.inside50s).toEqual({ perGame: null, zScore: null });
-    expect(player.categories.tackles).toEqual({ perGame: null, zScore: null });
-    expect(player.categories.scoreInvolvements).toEqual({ perGame: null, zScore: null });
-  });
-
   it('leaves an unreported stat missing and out of the league average', async () => {
-    mocks.docs = [
-      matchDoc('a1', 'Reported', 'Geelong', { tackles: 6 }),
-      matchDoc('a2', 'Reported', 'Geelong', { tackles: 4 }),
-      matchDoc('b1', 'Unreported', 'Sydney', { goals: 1, tackles: null }),
+    mocks.rows = [
+      matchRow('a1', 'Reported', 'Geelong', { tackles: 6 }),
+      matchRow('a2', 'Reported', 'Geelong', { tackles: 4 }),
+      matchRow('b1', 'Unreported', 'Sydney', { goals: 1, tackles: null }),
     ];
 
     const result = await getCategoryRankings({ season: 2025 });
@@ -116,15 +145,14 @@ describe('getCategoryRankings', () => {
     expect(result.meta.averages.tackles).toBe(5);
     expect(result.meta.averages.intercepts).toBeNull();
     expect(result.meta.stdDevs.intercepts).toBeNull();
-    // A single reporter has no spread: z-score 0, not an invented one.
     expect(reported.categories.tackles.zScore).toBe(0);
   });
 
   it('shows the real per-game average, not the shrunk figure', async () => {
-    mocks.docs = [
-      matchDoc('a1', 'One Game', 'Geelong', { goals: 5 }),
-      matchDoc('b1', 'Other', 'Sydney', { goals: 1 }),
-      matchDoc('b2', 'Other', 'Sydney', { goals: 1 }),
+    mocks.rows = [
+      matchRow('a1', 'One Game', 'Geelong', { goals: 5 }),
+      matchRow('b1', 'Other', 'Sydney', { goals: 1 }),
+      matchRow('b2', 'Other', 'Sydney', { goals: 1 }),
     ];
 
     const result = await getCategoryRankings({ season: 2025 });
@@ -134,12 +162,12 @@ describe('getCategoryRankings', () => {
     );
   });
 
-  it('skips a document without a stats object and a player with no reported category', async () => {
-    mocks.docs = [
-      matchDoc('a1', 'Legacy', 'Geelong', undefined, { goals: 9, tackles: 9 }),
-      matchDoc('a2', 'Half Legacy', 'Sydney', undefined, { goals: 9 }),
-      matchDoc('a3', 'Half Legacy', 'Sydney', { goals: 2 }),
-      matchDoc('a4', 'All Null', 'Carlton', { goals: null }),
+  it('skips rows without a statsJson object and players with no reported category', async () => {
+    mocks.rows = [
+      matchRow('a1', 'Legacy', 'Geelong', null),
+      matchRow('a2', 'Half Legacy', 'Sydney', null),
+      matchRow('a3', 'Half Legacy', 'Sydney', { goals: 2 }),
+      matchRow('a4', 'All Null', 'Carlton', { goals: null }),
     ];
 
     const result = await getCategoryRankings({ season: 2025 });
@@ -163,10 +191,10 @@ describe('getCategoryRankings', () => {
   });
 
   it('sorts a player missing the category last in either direction', async () => {
-    mocks.docs = [
-      matchDoc('a1', 'Big', 'Geelong', { goals: 3, tackles: 1 }),
-      matchDoc('b1', 'Small', 'Sydney', { goals: 1, tackles: 1 }),
-      matchDoc('c1', 'Missing', 'Carlton', { tackles: 1 }),
+    mocks.rows = [
+      matchRow('a1', 'Big', 'Geelong', { goals: 3, tackles: 1 }),
+      matchRow('b1', 'Small', 'Sydney', { goals: 1, tackles: 1 }),
+      matchRow('c1', 'Missing', 'Carlton', { tackles: 1 }),
     ];
 
     const desc = await getCategoryRankings({ season: 2025, sortBy: 'goals' });
@@ -175,44 +203,13 @@ describe('getCategoryRankings', () => {
     expect(desc.players.map((p) => p.playerName)).toEqual(['Big', 'Small', 'Missing']);
     expect(asc.players.map((p) => p.playerName)).toEqual(['Small', 'Big', 'Missing']);
   });
-
-  it('derives player names from any 4-digit season document ID when player_name is missing', async () => {
-    mocks.docs = [
-      {
-        id: 'nick_daicos_2026_R1',
-        data: () => ({
-          team: 'Collingwood',
-          position: 'MID',
-          stats: { goals: 2, tackles: 6 },
-        }),
-      },
-    ];
-
-    const result = await getCategoryRankings({ season: 2026 });
-
-    expect(result.players).toHaveLength(1);
-    expect(result.players[0]).toMatchObject({
-      playerName: 'Nick Daicos',
-      team: 'Collingwood',
-      position: 'MID',
-    });
-  });
-
-  it('returns an empty ranking when Firebase Admin is disabled', async () => {
-    mocks.firebaseAdminIsDisabled.mockReturnValue(true);
-
-    const result = await getCategoryRankings({ season: 2025 });
-
-    expect(result.players).toEqual([]);
-    expect(result.meta.totalPlayers).toBe(0);
-    expect(result.meta.averages.goals).toBeNull();
-  });
 });
 
 describe('rankings page', () => {
   it('renders the ranked players in the first response', async () => {
-    mocks.firebaseAdminIsDisabled.mockReturnValue(false);
-    mocks.docs = [matchDoc('a1', 'High Scorer', 'Geelong', { goals: 4, tackles: 2 })];
+    mocks.rows = [
+      matchRow('a1', 'High Scorer', 'Geelong', { goals: 4, tackles: 2 }, { playerId: 'p-high' }),
+    ];
 
     render(await RankingsPage());
 

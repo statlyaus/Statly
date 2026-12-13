@@ -1,7 +1,7 @@
 import 'server-only';
 
-import { adminDb, firebaseAdminIsDisabled } from '@/lib/firebaseAdmin';
 import { getPlayerPosition } from '@/lib/playerPositionMapping';
+import { prisma } from '@/lib/prisma';
 import { normalizeCategoryDirections } from '@/server/leagues/categoryDirections';
 import type { CategoryDirection } from '@/server/leagues/scoringTypes';
 import { REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
@@ -12,9 +12,9 @@ export type RankingCategory = (typeof REAL_DATA_NINE_CATEGORY_PRESET)[number];
 const RANKING_CATEGORIES: readonly RankingCategory[] = REAL_DATA_NINE_CATEGORY_PRESET;
 
 /**
- * Each category's key under `stats` in a `player_match_stats` document (written by
- * etl/processFootywireData.ts with the keys of etl/normalizePlayerRow.ts).
- * Only this key is read: a stat the document does not report is missing, never estimated.
+ * Each category's key under `statsJson` in a PostgreSQL `PlayerMatchStat` row (written by
+ * `etl/processFootywireData.ts` with the keys of `etl/normalizePlayerRow.ts`).
+ * Only this key is read: a stat the row does not report is missing, never estimated.
  */
 export const RANKING_ETL_KEY: Record<RankingCategory, string> = {
   goals: 'goals',
@@ -61,13 +61,11 @@ export interface RankingsResponse {
   };
 }
 
-// Shrinkage function to handle small sample sizes
 function shrinkToLeagueAverage(observed: number, games: number, leagueAvg: number, k = 3): number {
   const weight = games / (games + k);
   return weight * observed + (1 - weight) * leagueAvg;
 }
 
-// Calculate Z-score
 function calculateZScore(value: number, mean: number, stdDev: number): number {
   if (stdDev === 0) return 0;
   return (value - mean) / stdDev;
@@ -98,7 +96,7 @@ export interface RankingsOptions {
   categoryDirections?: Partial<Record<RankingCategory, CategoryDirection>>;
 }
 
-/** Nine-category z-score rankings from player_match_stats. Shared by the API route and the page. */
+/** Nine-category z-score rankings from PostgreSQL `PlayerMatchStat`. Shared by the API route and page. */
 export async function getCategoryRankings({
   season,
   period = 'season',
@@ -109,49 +107,50 @@ export async function getCategoryRankings({
   search = null,
   categoryDirections,
 }: RankingsOptions): Promise<RankingsResponse> {
-  if (firebaseAdminIsDisabled()) {
-    const emptyCategoryValues = perCategory<number | null>(() => null);
-
-    return {
-      players: [],
-      meta: {
-        period,
-        position: position || undefined,
-        sortBy,
-        totalPlayers: 0,
-        averages: emptyCategoryValues,
-        stdDevs: emptyCategoryValues,
-      },
-    };
-  }
-
-  const db = adminDb;
   const directions = normalizeCategoryDirections(RANKING_CATEGORIES, categoryDirections);
 
-  console.log(
-    `[Rankings API] Querying for season=${season}, period=${period}, position=${position}`
-  );
+  const where: {
+    season: number;
+    roundNumber?: number;
+    lastUpdatedAt?: { gte: Date };
+  } = { season };
 
-  // Build base query for player_match_stats
-  let query = db.collection('player_match_stats').where('season', '==', season);
-
-  // Apply period filters
   if (period.startsWith('round=')) {
-    const roundNum = parseInt(period.split('=')[1]);
-    query = query.where('round', '==', roundNum);
+    const roundNum = Number.parseInt(period.split('=')[1] ?? '', 10);
+    if (Number.isFinite(roundNum)) where.roundNumber = roundNum;
   } else if (period.startsWith('since=')) {
-    const sinceDate = new Date(period.split('=')[1]);
-    query = query.where('last_updated', '>=', sinceDate);
+    const sinceDate = new Date(period.split('=')[1] ?? '');
+    if (Number.isFinite(sinceDate.getTime())) where.lastUpdatedAt = { gte: sinceDate };
   }
 
-  // Get all matching documents
-  const snapshot = await query.get();
-  console.log(`[Rankings API] Found ${snapshot.docs.length} player match records`);
+  const lastN = period.startsWith('last') ? Number.parseInt(period.substring(4), 10) : null;
+  const maxGamesPerPlayer = lastN && Number.isFinite(lastN) && lastN > 0 ? lastN : null;
 
-  // Aggregate data by player: per category, the total and the games that reported it.
+  const rows = await prisma.playerMatchStat.findMany({
+    where,
+    select: {
+      id: true,
+      playerId: true,
+      playerName: true,
+      team: true,
+      roundNumber: true,
+      statsJson: true,
+      player: {
+        select: {
+          id: true,
+          name: true,
+          club: true,
+          position: true,
+        },
+      },
+    },
+    orderBy: [{ roundNumber: 'desc' }, { id: 'asc' }],
+  });
+
   const playerAggregates = new Map<
     string,
     {
+      playerId: string;
       playerName: string;
       team: string;
       position: string;
@@ -161,54 +160,35 @@ export async function getCategoryRankings({
     }
   >();
 
-  snapshot.docs.forEach((doc) => {
-    const data = doc.data() as FirebaseFirestore.DocumentData;
-    let playerName = data.player_name;
+  for (const row of rows) {
+    const playerName = (row.player?.name ?? row.playerName ?? '').trim();
+    if (!playerName || playerName.includes('____')) continue;
 
-    // If player_name is missing or empty, try extracting it from a `<name>_<YYYY>_...` document ID
-    if (!playerName || playerName.trim() === '') {
-      const seasonMatch = /_\d{4}_/.exec(doc.id);
-      if (seasonMatch && seasonMatch.index > 0) {
-        const parts = doc.id.slice(0, seasonMatch.index);
-        playerName = parts.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase());
-      }
-    }
-
-    // Skip if we still don't have a valid player name
-    if (!playerName || playerName.trim() === '' || playerName.includes('____')) {
-      console.warn(`Skipping document with invalid player name: ${doc.id}, name: '${playerName}'`);
-      return;
-    }
-
-    // The ETL writes the stats under `stats`; a document without them is not a counted game.
-    const stats: unknown = data.stats;
-    if (!stats || typeof stats !== 'object') {
-      console.warn(`Skipping player_match_stats/${doc.id}: no stats object`);
-      return;
-    }
+    const stats = row.statsJson;
+    if (!stats || typeof stats !== 'object' || Array.isArray(stats)) continue;
     const statValues = stats as Record<string, unknown>;
 
-    // Clean up player name
-    playerName = playerName.trim();
-
-    // Use a combination of player name and team as the key to handle duplicates better
-    const playerKey = `${playerName}_${data.team || 'Unknown'}`;
+    const team = row.player?.club || row.team || 'Unknown';
+    const playerKey = row.player?.id ?? row.playerId ?? `${playerName}_${team}`;
 
     const rawPosition =
-      typeof data.position === 'string'
-        ? data.position
-        : typeof statValues.position === 'string'
-          ? statValues.position
-          : undefined;
+      row.player?.position ??
+      (typeof statValues.position === 'string' ? statValues.position : undefined);
 
     const aggregate = playerAggregates.get(playerKey) ?? {
+      playerId: playerKey,
       playerName,
-      team: data.team || 'Unknown',
+      team,
       position: getPlayerPosition(rawPosition),
       games: 0,
       totals: perCategory(() => 0),
       gamesReported: perCategory(() => 0),
     };
+
+    if (maxGamesPerPlayer !== null && aggregate.games >= maxGamesPerPlayer) {
+      continue;
+    }
+
     aggregate.games += 1;
     for (const category of RANKING_CATEGORIES) {
       const value = finiteOrNull(statValues[RANKING_ETL_KEY[category]]);
@@ -217,13 +197,11 @@ export async function getCategoryRankings({
       aggregate.gamesReported[category] += 1;
     }
     playerAggregates.set(playerKey, aggregate);
-  });
+  }
 
-  // A player who reported none of the nine categories has nothing to rank.
-  let filteredPlayers = Array.from(playerAggregates.entries())
-    .filter(([, data]) => RANKING_CATEGORIES.some((category) => data.gamesReported[category] > 0))
-    .map(([playerKey, data]) => ({
-      playerId: playerKey, // Use the combined key as ID
+  let filteredPlayers = Array.from(playerAggregates.values())
+    .filter((data) => RANKING_CATEGORIES.some((category) => data.gamesReported[category] > 0))
+    .map((data) => ({
       ...data,
       perGameStats: perCategory((category) =>
         data.gamesReported[category] > 0
@@ -232,18 +210,13 @@ export async function getCategoryRankings({
       ),
     }));
 
-  // Apply last N games filter if needed
-  if (period.startsWith('last')) {
-    const lastN = parseInt(period.substring(4));
-    filteredPlayers = filteredPlayers.filter((p) => p.games >= Math.min(lastN, 3)); // Minimum sample size
-  }
-
-  // Filter by position
   if (position && position !== 'ALL') {
-    filteredPlayers = filteredPlayers.filter((p) => p.position === position);
+    const requested = position.toUpperCase();
+    filteredPlayers = filteredPlayers.filter((p) =>
+      p.position.toUpperCase().split('/').includes(requested)
+    );
   }
 
-  // League average and spread per category, over the players who reported it.
   const categories = RANKING_CATEGORIES;
   const leagueAverages = perCategory<number | null>(() => null);
   const stdDevs = perCategory<number | null>(() => null);
@@ -259,7 +232,6 @@ export async function getCategoryRankings({
     stdDevs[cat] = Math.sqrt(variance);
   });
 
-  // Apply shrinkage and calculate Z-scores
   const rankedPlayers: Omit<PlayerRanking, 'rank'>[] = filteredPlayers.map((player) => {
     let overallScore = 0;
     const categoryScores = perCategory<CategoryRanking>((cat) => {
@@ -270,7 +242,6 @@ export async function getCategoryRankings({
         return { perGame: null, zScore: null };
       }
 
-      // Shrink toward the league average for the z-score only; the shown figure stays real.
       const adjustedRate = shrinkToLeagueAverage(perGame, player.gamesReported[cat], mean, 3);
       const sign = directions[cat] === 'LOW_WINS' ? -1 : 1;
       const zScore = sign * calculateZScore(adjustedRate, mean, stdDev);
@@ -292,16 +263,13 @@ export async function getCategoryRankings({
 
   let finalPlayers = rankedPlayers;
 
-  // Apply search filter
   if (search) {
+    const query = search.toLowerCase();
     finalPlayers = finalPlayers.filter(
-      (p) =>
-        p.playerName.toLowerCase().includes(search.toLowerCase()) ||
-        p.team.toLowerCase().includes(search.toLowerCase())
+      (p) => p.playerName.toLowerCase().includes(query) || p.team.toLowerCase().includes(query)
     );
   }
 
-  // Sort by requested field
   if (sortBy === 'overall') {
     finalPlayers.sort((a, b) =>
       sortDirection === 'asc' ? a.overall - b.overall : b.overall - a.overall
@@ -314,7 +282,6 @@ export async function getCategoryRankings({
     );
   } else if (categories.includes(sortBy as RankingCategory)) {
     const cat = sortBy as RankingCategory;
-    // A player missing the category sorts last whichever way the column is sorted.
     finalPlayers.sort((a, b) => {
       const za = a.categories[cat].zScore;
       const zb = b.categories[cat].zScore;
@@ -323,16 +290,14 @@ export async function getCategoryRankings({
     });
   }
 
-  // Assign ranks
   const playersWithRanks: PlayerRanking[] = finalPlayers.map((player, index) => ({
     ...player,
     rank: index + 1,
   }));
 
-  // Apply limit only if specified
   const limitedPlayers = limit > 0 ? playersWithRanks.slice(0, limit) : playersWithRanks;
 
-  const response: RankingsResponse = {
+  return {
     players: limitedPlayers,
     meta: {
       period,
@@ -343,6 +308,4 @@ export async function getCategoryRankings({
       stdDevs,
     },
   };
-
-  return response;
 }
