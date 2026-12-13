@@ -252,22 +252,23 @@ export default function DraftHistoryDetailPage() {
                         id={`draft-history-tab-${tab.id}`}
                         type="button"
                         role="tab"
-                        tabIndex={isSelected ? 0 : -1}
-                        aria-selected={isSelected}
+                        aria-selected={activeTab === tab.id}
                         aria-controls={`draft-history-panel-${tab.id}`}
+                        tabIndex={activeTab === tab.id ? 0 : -1}
                         onClick={() => setActiveTab(tab.id)}
                         onKeyDown={(event) => {
-                          let nextIndex: number | null = null;
+                          let nextIndex = -1;
                           if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
                           else if (event.key === 'ArrowLeft')
                             nextIndex = (index - 1 + tabs.length) % tabs.length;
                           else if (event.key === 'Home') nextIndex = 0;
                           else if (event.key === 'End') nextIndex = tabs.length - 1;
-                          if (nextIndex === null) return;
+                          if (nextIndex === -1) return;
                           event.preventDefault();
-                          const nextTab = tabs[nextIndex];
-                          setActiveTab(nextTab.id);
-                          document.getElementById(`draft-history-tab-${nextTab.id}`)?.focus();
+                          const next = tabs[nextIndex];
+                          if (!next) return;
+                          setActiveTab(next.id);
+                          document.getElementById(`draft-history-tab-${next.id}`)?.focus();
                         }}
                         className={chipStyles({
                           picked: isSelected,

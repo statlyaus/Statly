@@ -49,7 +49,13 @@ export function StandingsResults({
       >
         {readout}
       </p>
-      <div className="relative overflow-x-auto">
+      <div
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Scrollable table needs a keyboard-scroll target.
+        tabIndex={0}
+        role="region"
+        aria-label="Results by round table"
+        className="relative overflow-x-auto focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-[3px]"
+      >
         <table className={cn(tableStyles.table, 'table-fixed')} style={{ minWidth }}>
           <caption className="sr-only">Results by round for every team, in ladder order</caption>
           <thead>

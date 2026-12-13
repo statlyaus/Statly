@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
 import {
@@ -11,6 +12,23 @@ import { getPublicAflTradeReadRuntime } from '@/server/aflTradeIntelligence/runt
 import { readPublicValuationOrUnavailable } from '@/server/aflTradeIntelligence/runtime/publicValuationRead';
 
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ clubSlug: string }>;
+}): Promise<Metadata> {
+  const { clubSlug } = await params;
+  const normalizedClubSlug = clubSlug.trim().toLowerCase();
+  if (!normalizedClubSlug) {
+    return { title: 'AFL club trade history | Statly' };
+  }
+  const refs = await listDraftTradeRefsByClub(normalizedClubSlug);
+  const clubName = refs[0]?.clubName;
+  return {
+    title: clubName ? `${clubName} trade history | Statly` : 'AFL club trade history | Statly',
+  };
+}
 
 export default async function DraftClubDetailPage({
   params,

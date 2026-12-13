@@ -111,21 +111,23 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
             tabIndex={view === entry.id ? 0 : -1}
             aria-selected={view === entry.id}
             aria-controls="standings-view"
+            tabIndex={view === entry.id ? 0 : -1}
             onClick={() => setView(entry.id)}
             onKeyDown={(event) => {
-              let nextIndex: number | null = null;
+              let nextIndex = -1;
               if (event.key === 'ArrowRight') nextIndex = (index + 1) % VIEWS.length;
               else if (event.key === 'ArrowLeft')
                 nextIndex = (index - 1 + VIEWS.length) % VIEWS.length;
               else if (event.key === 'Home') nextIndex = 0;
               else if (event.key === 'End') nextIndex = VIEWS.length - 1;
-              if (nextIndex === null) return;
+              if (nextIndex === -1) return;
               event.preventDefault();
-              const nextView = VIEWS[nextIndex];
-              setView(nextView.id);
-              document.getElementById(`standings-tab-${nextView.id}`)?.focus();
+              const next = VIEWS[nextIndex];
+              if (!next) return;
+              setView(next.id);
+              document.getElementById(`standings-tab-${next.id}`)?.focus();
             }}
-            className={`-mb-px min-h-11 border-b-2 px-3 text-sm font-semibold ${focusOutline} ${
+            className={`-mb-px min-h-11 border-b-[3px] px-3 text-sm font-semibold ${focusOutline} ${
               view === entry.id
                 ? 'border-brand-bar text-foreground'
                 : 'border-transparent text-muted-foreground hover:text-foreground'

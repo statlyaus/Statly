@@ -448,7 +448,7 @@ export function TradeComposer({
           }`}
         >
           {reviewing && partner ? (
-            <div className="min-h-0 overflow-y-auto pb-20 lg:pb-0">
+            <div className="min-h-0 flex-1 overflow-y-auto pb-20 lg:pb-0">
               <TradeReviewStep
                 viewerTeam={viewerTeam}
                 partnerTeam={partner}

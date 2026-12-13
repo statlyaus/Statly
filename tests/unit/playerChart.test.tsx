@@ -51,7 +51,7 @@ describe('PlayerChart', () => {
 
     expect(
       screen.getByRole('img', {
-        name: 'Sam Example’s Statly value over 3 rounds. Latest 10.00 in R3 against Sydney. Best 12.50 in R2 against Geelong.',
+        name: 'Sam Example’s Statly value over 3 rounds. Latest 10.00 in Round 3 against Sydney. Best 12.50 in Round 2 against Geelong.',
       })
     ).toBeInTheDocument();
   });
@@ -64,9 +64,9 @@ describe('PlayerChart', () => {
     const rows = within(table).getAllByRole('row');
     expect(rows.map((row) => row.textContent)).toEqual([
       'RoundOpponentValue',
-      'R1Carlton8.25',
-      'R2Geelong12.50',
-      'R3Sydney10.00',
+      'Round 1Carlton8.25',
+      'Round 2Geelong12.50',
+      'Round 3Sydney10.00',
     ]);
   });
 

@@ -31,6 +31,9 @@ const caveat = Caveat({
 
 export const viewport: Viewport = {
   interactiveWidget: 'resizes-content',
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
 };
 
 export const metadata: Metadata = {
