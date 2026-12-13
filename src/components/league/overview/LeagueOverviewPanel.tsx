@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import { StandingsLadderCompact } from '@/components/league/standings/StandingsLadderCompact';
 import type { StandingsData } from '@/components/league/standings/standingsFormat';
 import { CategoryPreviewScore } from '@/components/scores/CategoryPreviewScore';
-import { tableStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
 import type { LeagueMember } from '@/types/leagues';
 
 import {
@@ -20,6 +20,7 @@ import {
   ThisRoundCard,
 } from './OverviewCards';
 import {
+  formatLeagueDateTime,
   parseRoundSnapshot,
   type LeagueOverviewPanelProps,
   type OverviewTarget,
@@ -122,6 +123,39 @@ export function LeagueOverviewPanel({
               noFixturesYet={Boolean(snapshot && !snapshot.matchup && !hasResults)}
               onNavigate={onNavigate}
             />
+          ) : null}
+
+          {!isCommissioner && !hasResults && league.draftReadiness?.status !== 'completed' ? (
+            <OverviewCard id="overview-draft-status-heading" title="Before the draft">
+              <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-sm font-semibold text-foreground">
+                    {league.draftDate
+                      ? (formatLeagueDateTime(league.draftDate, league.timeZone) ??
+                        draftStatusLabel)
+                      : draftStatusLabel}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    {league.draftReadiness?.status === 'live'
+                      ? 'The draft room is live. Join now to make your picks.'
+                      : league.draftDate || league.draftReadiness?.status === 'scheduled'
+                        ? 'Open the draft room to queue players or star your watchlist targets.'
+                        : 'Your commissioner will set the draft time once teams are ready.'}
+                  </p>
+                </div>
+                {league.draftReadiness?.status === 'live' ||
+                league.draftReadiness?.status === 'scheduled' ||
+                Boolean(league.draftDate) ? (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('draft')}
+                    className={buttonStyles({ variant: 'primary', className: 'shrink-0' })}
+                  >
+                    Open draft
+                  </button>
+                ) : null}
+              </div>
+            </OverviewCard>
           ) : null}
 
           {snapshot && (snapshot.matchup || hasResults) ? (

@@ -232,7 +232,7 @@ export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
                     onClick={toggleTradesSort}
                     aria-label={
                       tableSort.key === 'trades'
-                        ? `Trades column, sorted ${tableSort.dir === 'desc' ? 'high to low' : 'low to high'}. Click to reverse.`
+                        ? `Trades column, sorted ${tableSort.dir === 'desc' ? 'high to low' : 'low to high'}. Select to reverse.`
                         : 'Sort by trades, highest first'
                     }
                   >
@@ -261,7 +261,7 @@ export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
                     onClick={toggleAssetsSort}
                     aria-label={
                       tableSort.key === 'assets'
-                        ? `Assets column, sorted ${tableSort.dir === 'desc' ? 'high to low' : 'low to high'}. Click to reverse.`
+                        ? `Assets column, sorted ${tableSort.dir === 'desc' ? 'high to low' : 'low to high'}. Select to reverse.`
                         : 'Sort by assets, highest first'
                     }
                   >

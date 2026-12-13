@@ -97,7 +97,7 @@ export function ShareButton({
   }
 
   return (
-    <div className={cn('flex flex-col items-start gap-1', className)}>
+    <div className={cn('flex flex-col items-start gap-1 print:hidden', className)}>
       <button
         type="button"
         onClick={() => void share()}

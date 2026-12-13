@@ -19,7 +19,10 @@ export function LeagueMyTeamPanel(props: {
   currentUserId?: string;
   /** The league's IANA timezone; the lineup lock time is shown in it. */
   timeZone?: string;
+  draftCompleted?: boolean;
+  onNavigate?: (tab: 'draft' | 'waivers') => void;
 }): React.JSX.Element {
+  const { draftCompleted = false, onNavigate } = props;
   const lineup = useMyTeamLineup(props);
   const actions = useMyTeamFieldActions(lineup);
   const team: MyTeamPanelState = { ...lineup, ...actions };
@@ -118,9 +121,20 @@ export function LeagueMyTeamPanel(props: {
           ) : null}
 
           {data.rosterPlayers.length === 0 ? (
-            <p className="border border-border bg-card px-4 py-4 text-sm text-muted-foreground">
-              Your squad is empty. Players arrive through the draft, waivers and trades.
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-3 border border-border bg-card px-4 py-4">
+              <p className="text-sm text-muted-foreground">
+                Your squad is empty. Players arrive through the draft, waivers and trades.
+              </p>
+              {onNavigate ? (
+                <button
+                  type="button"
+                  onClick={() => onNavigate(draftCompleted ? 'waivers' : 'draft')}
+                  className={buttonStyles({ variant: 'primary', className: 'shrink-0' })}
+                >
+                  {draftCompleted ? 'Open waivers' : 'Open draft'}
+                </button>
+              ) : null}
+            </div>
           ) : (
             <>
               <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,27rem)_minmax(0,1fr)]">

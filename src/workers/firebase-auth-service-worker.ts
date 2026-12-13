@@ -66,11 +66,14 @@ async function fetchWithCurrentIdentity(request: Request): Promise<Response> {
   const headers = new Headers(request.headers);
   headers.set('Authorization', `Bearer ${idToken}`);
 
+  let authenticatedRequest: Request;
   try {
-    return await fetch(new Request(request, { headers }));
+    authenticatedRequest = new Request(request, { headers });
   } catch {
     return fetch(request);
   }
+
+  return await fetch(authenticatedRequest);
 }
 
 worker.addEventListener('install', (event) => {

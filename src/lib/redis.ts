@@ -1,6 +1,6 @@
 import { Redis } from 'ioredis';
 import { logger } from './logger';
-import { shouldDisableRedisClients } from './redisConfig';
+import { isRedisConfigured, shouldDisableRedisClients } from './redisConfig';
 
 interface RedisConfig {
   host: string;
@@ -30,12 +30,15 @@ class RedisClient {
       maxRetriesPerRequest: parseInt(process.env.REDIS_MAX_RETRIES || '3'),
     };
 
-    if (isNextProductionBuild()) {
+    if (isNextProductionBuild() || process.env.NODE_ENV === 'test' || !isRedisConfigured()) {
       return;
     }
 
+    this.initializeClient();
+  }
+
+  private initializeClient() {
     if (process.env.REDIS_URL) {
-      // Parse Redis URL if provided
       this.initializeFromUrl(process.env.REDIS_URL);
     } else {
       this.initialize();
@@ -44,7 +47,10 @@ class RedisClient {
 
   private initializeFromUrl(url: string) {
     try {
-      this.client = new Redis(url);
+      this.client = new Redis(url, {
+        enableReadyCheck: this.config.enableReadyCheck,
+        maxRetriesPerRequest: this.config.maxRetriesPerRequest,
+      });
       this.setupEventListeners();
     } catch (error) {
       logger.error('Failed to initialize Redis from URL', error as Error);
@@ -103,7 +109,7 @@ class RedisClient {
     this.isConnecting = true;
     try {
       if (!this.client) {
-        this.initialize();
+        this.initializeClient();
       }
       await this.client?.ping();
       logger.info('Redis connection established');
@@ -233,8 +239,8 @@ class RedisClient {
 // Singleton instance
 export const redisClient = new RedisClient();
 
-// Initialize connection in development/production
-if (process.env.NODE_ENV !== 'test' && !isNextProductionBuild()) {
+// Initialize connection when Redis is explicitly configured outside tests/builds
+if (process.env.NODE_ENV !== 'test' && isRedisConfigured()) {
   redisClient.connect().catch((error) => {
     logger.error('Failed to initialize Redis connection', error);
   });

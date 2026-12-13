@@ -309,7 +309,11 @@ function SortButton({
   return (
     <button
       type="button"
-      title={`${completeLabel}. ${accessibleState}.`}
+      title={
+        active
+          ? `Reverse ${completeLabel.toLowerCase()} sort order`
+          : `Sort by ${completeLabel.toLowerCase()}`
+      }
       onClick={onClick}
       aria-label={actionLabel}
       className={`inline-flex h-10 w-full items-center gap-1 rounded-cut p-0 text-xs font-semibold text-muted-foreground hover:text-foreground ${focusOutline} ${

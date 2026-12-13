@@ -90,6 +90,11 @@ export function SeasonYearControl({
           </option>
         ))}
       </select>
+      {year !== null && inSetup && (
+        <span className="text-xs font-normal text-muted-foreground">
+          Saves automatically when changed.
+        </span>
+      )}
       {year !== null && !inSetup && (
         <span className="text-xs font-normal text-muted-foreground">
           {SEASON_CHANGE_LOCKED_MESSAGE}

@@ -422,3 +422,21 @@
     transition-delay: 0ms !important;
   }
 }
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: var(--brand-ink) !important;
+  }
+
+  body .ground-ink,
+  body .ground-cobalt {
+    background-color: #ffffff !important;
+    color: var(--brand-ink) !important;
+  }
+
+  figure {
+    break-inside: avoid;
+  }
+}

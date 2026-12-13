@@ -1,12 +1,9 @@
 'use client';
 import React from 'react';
 
-import { Info } from 'lucide-react';
-
 import { focusOutline, tableStyles } from '@/components/ui/controlStyles';
-import Tooltip from '@/components/ui/Tooltip';
 import { Spinner } from '@/components/ui/Spinner';
-import { STATLY_Z_DESCRIPTION } from '@/lib/statlyZPresentation';
+import { StatlyZInfoPopover } from '@/components/ui/StatlyZInfoPopover';
 import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { DraftPlayer } from '@/types/draft';
@@ -180,21 +177,7 @@ export function PlayerGridTable({
                       >
                         Statly Z
                       </button>
-                      <Tooltip
-                        content={STATLY_Z_DESCRIPTION}
-                        placement="bottom"
-                        size="sm"
-                        delay={150}
-                        contentClassName="leading-5"
-                      >
-                        <button
-                          type="button"
-                          className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-cut text-muted-foreground transition-colors hover:bg-background hover:text-foreground sm:size-8 ${focusOutline}`}
-                          aria-label="About Statly Z"
-                        >
-                          <Info className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      </Tooltip>
+                      <StatlyZInfoPopover align="end" />
                     </div>
                   </th>
                   <th

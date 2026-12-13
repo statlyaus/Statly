@@ -236,9 +236,12 @@ export function TradeMethodExplainer() {
   const next = STEPS[step + 1];
 
   return (
-    <div ref={fit.ref} className={`ground-stone relative w-full font-sans ${layout.outer}`}>
+    <div
+      ref={fit.ref}
+      className={`ground-stone relative w-full font-sans ${layout.outer} print:h-auto print:overflow-visible`}
+    >
       <div
-        className={`flex flex-col gap-3 ${layout.inner}`}
+        className={`flex flex-col gap-3 ${layout.inner} print:static print:h-auto print:w-full print:transform-none`}
         style={{ '--fit': fit.scale } as CSSProperties}
       >
         <div className="flex shrink-0 flex-wrap items-end justify-between gap-x-6 gap-y-3">
@@ -272,7 +275,7 @@ export function TradeMethodExplainer() {
 
         <section
           ref={sectionRef}
-          className="ground-white flex min-h-0 flex-1 scroll-mt-28 flex-col border-2 border-foreground"
+          className="ground-white flex min-h-0 flex-1 scroll-mt-28 flex-col border-2 border-foreground print:hidden"
           aria-label="How PAV is calculated, step by step"
         >
           <Progress step={step} onPick={go} />
@@ -332,6 +335,37 @@ export function TradeMethodExplainer() {
               )}
             </button>
           </div>
+        </section>
+
+        <section
+          aria-label="All steps for printing"
+          aria-hidden="true"
+          className="hidden space-y-6 print:block"
+        >
+          {STEPS.map((stepItem, index) => {
+            const stepTitle =
+              typeof stepItem.title === 'function' ? stepItem.title(d) : stepItem.title;
+            const paragraphs =
+              typeof stepItem.copy === 'function' ? stepItem.copy(d) : stepItem.copy;
+            return (
+              <article
+                key={stepItem.id ?? index}
+                className="break-inside-avoid border border-border bg-card p-5"
+              >
+                <p className="font-display text-xs font-extrabold tracking-[0.04em] text-primary">
+                  {index + 1} / {STEPS.length} · {stepItem.kicker}
+                </p>
+                <h2 className="mt-1 font-display text-xl font-bold leading-tight">{stepTitle}</h2>
+                <div className="mt-2 space-y-2">
+                  {paragraphs.map((paragraph) => (
+                    <p key={paragraph} className="max-w-[65ch] text-sm leading-relaxed">
+                      {cite(paragraph)}
+                    </p>
+                  ))}
+                </div>
+              </article>
+            );
+          })}
         </section>
 
         <References />

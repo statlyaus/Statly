@@ -43,7 +43,7 @@ const preferenceLabels: Array<{
   {
     key: 'systemActivityInApp',
     label: 'League activity',
-    description: 'Show draft, transaction, and scoring events in chat.',
+    description: 'Show draft, transaction, and scoring events in the Activity view.',
   },
 ];
 
@@ -54,19 +54,25 @@ export default function SocialPreferencesPanel({
 }: {
   preferences: SocialNotificationPreferences;
   onSave: (preferences: SocialNotificationPreferences) => Promise<void>;
-  onClose: () => void;
+  onClose?: () => void;
 }): React.JSX.Element {
   const [draft, setDraft] = useState(preferences);
   const fieldPrefix = useId();
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function save(): Promise<void> {
     setSaving(true);
     setError(null);
+    setSaved(false);
     try {
       await onSave(draft);
-      onClose();
+      if (onClose) {
+        onClose();
+      } else {
+        setSaved(true);
+      }
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Failed to save preferences.');
     } finally {
@@ -90,28 +96,25 @@ export default function SocialPreferencesPanel({
           <label
             key={preference.key}
             htmlFor={`${fieldPrefix}-${preference.key}`}
-            className="flex min-h-16 cursor-pointer items-start gap-3 border border-border bg-card p-3"
+            className="grid min-h-16 cursor-pointer grid-cols-[auto_1fr] items-start gap-x-3 border border-border bg-card p-3"
           >
             <input
               id={`${fieldPrefix}-${preference.key}`}
               type="checkbox"
               aria-label={preference.label}
               checked={draft[preference.key]}
-              onChange={(event) =>
+              onChange={(event) => {
+                setSaved(false);
                 setDraft((current) => ({
                   ...current,
                   [preference.key]: event.target.checked,
-                }))
-              }
-              className="mt-1 size-4 border-border text-brand-bar focus:ring-ring"
+                }));
+              }}
+              className="row-span-2 mt-1 size-4 border-border text-brand-bar focus:ring-ring"
             />
-            <span>
-              <span className="block text-sm font-semibold text-foreground">
-                {preference.label}
-              </span>
-              <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">
-                {preference.description}
-              </span>
+            <span className="block text-sm font-semibold text-foreground">{preference.label}</span>
+            <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">
+              {preference.description}
             </span>
           </label>
         ))}
@@ -119,6 +122,11 @@ export default function SocialPreferencesPanel({
       {error ? (
         <p role="alert" className="mt-3 text-sm font-medium text-destructive-text">
           {error}
+        </p>
+      ) : null}
+      {saved ? (
+        <p role="status" className="mt-3 text-sm text-muted-foreground">
+          Social notification preferences saved.
         </p>
       ) : null}
       <div className="mt-4 flex gap-3">
@@ -130,9 +138,11 @@ export default function SocialPreferencesPanel({
         >
           {saving ? 'Saving…' : 'Save preferences'}
         </button>
-        <button type="button" onClick={onClose} disabled={saving} className={buttonStyles()}>
-          Cancel
-        </button>
+        {onClose ? (
+          <button type="button" onClick={onClose} disabled={saving} className={buttonStyles()}>
+            Cancel
+          </button>
+        ) : null}
       </div>
     </section>
   );

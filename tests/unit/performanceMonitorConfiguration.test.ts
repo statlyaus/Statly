@@ -41,6 +41,11 @@ describe('performance monitoring environment boundary', () => {
     expect(shouldSendPerformanceAnalytics()).toBe(false);
   });
 
+  it('disables unbounded localStorage perf_* persistence while keeping analytics reporting', () => {
+    expect(performanceMonitorSource).toContain('enableLocalStorage: false');
+    expect(performanceMonitorSource).not.toContain('enableLocalStorage: true');
+  });
+
   it('loads no Firebase Analytics: the privacy policy names no analytics provider', () => {
     expect(rootLayoutSource).not.toContain('FirebaseAnalytics');
     expect(performanceMonitorSource).not.toContain('firebase/analytics');

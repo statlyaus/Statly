@@ -44,7 +44,7 @@ describe('WaiverFAABSystem table view', () => {
       />
     );
 
-    expect(screen.getByRole('heading', { name: 'Waivers overview' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'How waivers work' })).toBeInTheDocument();
 
     const table = screen.getByRole('table', { name: 'Available waiver players' });
     expect(within(table).getByRole('columnheader', { name: 'Player' })).toBeInTheDocument();
