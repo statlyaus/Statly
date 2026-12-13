@@ -44,7 +44,9 @@ request you did not open.
 
 End the turn only when the pull request is bound with auto-merge on and nothing is left for you to
 fix. A pending check is not a reason to stay; a wake is. There is no merge commit when the turn
-ends; the app archives the session once the pull request merges.
+ends; the app archives the session once the pull request merges. When a session stays past merge
+(via `Scripts/ci/await-pr.sh`) or starts the next task, run `npm run -s pr:sync` to fast-forward
+`main` and clear merged local branches and clean worktrees.
 
 ## Proof
 

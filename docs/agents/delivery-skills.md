@@ -47,7 +47,10 @@ longer requires an up-to-date branch (see "Missing CI runs" in `docs/development
 
 **Scripts for pull requests.** `npm run -s pr:status` lists every open pull request with what it
 waits on (CI running or failed, behind main, conflicts, green) and the local worktree holding its
-branch, in one call; use it to answer "where are we?". `Scripts/ci/pr-failures.sh <n>` prints a pull request's merge
+branch, in one call; use it to answer "where are we?". `npm run -s pr:sync` (with optional
+`--dry-run`) fetches and prunes `origin`, fast-forwards local `main`, removes clean worktrees and
+local branches whose squash-merged pull requests have landed on `main`, and lists any dirty or
+unmerged worktrees that still need to be committed or filed. `Scripts/ci/pr-failures.sh <n>` prints a pull request's merge
 state, each failing check with the first error lines of its log, and its unresolved review threads,
 in one call; `pr-findings` runs it first on every wake instead of `gh pr checks` and `gh run view`.
 `Scripts/ci/await-pr.sh <n> [--timeout-min N]` is how a session waits for its own pull request to

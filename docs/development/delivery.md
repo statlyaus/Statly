@@ -210,8 +210,14 @@ After GitHub merges:
 6. Inspect deployment checks/API records tied to that exact SHA.
 7. If a deployment occurred, run the documented non-destructive health/smoke checks against its
    canonical URL.
-8. Fast-forward a clean local `main`, remove the completed worktree/branch, and prune remote-tracking
-   references.
+8. Run `npm run -s pr:sync` (or `npm run -s pr:sync -- --dry-run` to preview first). Because
+   Statly uses squash-only merges, `git branch -d` cannot tell that a local feature branch landed;
+   `pr:sync` fetches and prunes `origin`, fast-forwards local `main` when safe, removes clean
+   worktrees and local branches whose pull requests merged onto `main`, and flags any dirty or
+   unmerged worktrees that still need to be committed or opened as a pull request. It never deletes
+   `main`, `local/*`, `rescue/*`, `release/*`, open PR branches, dirty worktrees, or branches with
+   local commits newer than their merged pull request. Enable `git config fetch.prune true` locally
+   so every `git fetch` also prunes deleted remote-tracking branches automatically.
 
 A successful build is not deployment evidence. If no deployment integration reports a deployment for
 the merge SHA, record that no automatic deployment was observed; do not invent a production URL or run
