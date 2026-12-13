@@ -182,7 +182,7 @@ describe('Wave 5 controls and inputs', () => {
 
       render(<TeamDetailsSection form={form} currentMember={member} />);
 
-      expect(screen.getByRole('group', { name: 'Notifications' })).toBeInTheDocument();
+      expect(screen.getByRole('group', { name: 'League notifications' })).toBeInTheDocument();
     });
 
     it('toggles SocialPreferencesPanel checkbox when clicking its label text', () => {
