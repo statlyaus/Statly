@@ -53,14 +53,18 @@ export function SherrinMark({
   className = '',
   style,
   solid = false,
+  accentLaces = false,
 }: {
   className?: string;
   style?: CSSProperties;
   /** Fill the ball with the page ground under the outline (the board's white `sherrin-solid`), for light grounds. */
   solid?: boolean;
+  /** Colour the laces and stitching dots with `--primary` (sun on a cobalt ground). */
+  accentLaces?: boolean;
 }) {
   // One filter id per drawing, so a hidden copy (a `md:hidden` twin) never takes the others' filter.
   const filterId = `statly-sherrin-rough-${useId().replace(/[^\w-]/gu, '')}`;
+  const laceColour = accentLaces ? 'var(--primary)' : 'currentColor';
   return (
     <svg
       viewBox="0 0 120 80"
@@ -90,10 +94,14 @@ export function SherrinMark({
           />
         ) : null}
         <path strokeWidth="3" d="M10 42 C 22 14, 92 6, 110 36 C 98 66, 30 72, 10 42 Z" />
-        <path strokeWidth="2" d="M48 24 L 74 22 M52 19 l2 9 M58 18 l1 9 M64 18 l1 9 M70 18 l0 8" />
+        <path
+          stroke={laceColour}
+          strokeWidth="2"
+          d="M48 24 L 74 22 M52 19 l2 9 M58 18 l1 9 M64 18 l1 9 M70 18 l0 8"
+        />
         <path strokeWidth="2" d="M24 46 C 46 52, 76 50, 98 40" />
-        <circle cx="46" cy="38" r="2.6" fill="currentColor" stroke="none" />
-        <circle cx="58" cy="37" r="2.6" fill="currentColor" stroke="none" />
+        <circle cx="46" cy="38" r="2.6" fill={laceColour} stroke="none" />
+        <circle cx="58" cy="37" r="2.6" fill={laceColour} stroke="none" />
       </g>
     </svg>
   );
