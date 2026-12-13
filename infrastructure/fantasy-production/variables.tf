@@ -10,13 +10,24 @@ variable "gcp_project_id" {
 }
 
 variable "gcp_region" {
-  description = "Australian Google Cloud region for Cloud Run, Cloud SQL, Artifact Registry, and Scheduler."
+  description = "Australian Google Cloud region for Cloud Run, Cloud SQL, and Artifact Registry."
   type        = string
   default     = "australia-southeast2"
 
   validation {
     condition     = contains(["australia-southeast1", "australia-southeast2"], var.gcp_region)
     error_message = "Production fantasy workloads must stay in australia-southeast1 (Sydney) or australia-southeast2 (Melbourne)."
+  }
+}
+
+variable "scheduler_region" {
+  description = "Google Cloud Scheduler region (Cloud Scheduler is hosted in australia-southeast1 in Australia; australia-southeast2 is not a supported Scheduler location)."
+  type        = string
+  default     = "australia-southeast1"
+
+  validation {
+    condition     = var.scheduler_region == "australia-southeast1"
+    error_message = "Cloud Scheduler in Australia must use australia-southeast1 (Sydney)."
   }
 }
 

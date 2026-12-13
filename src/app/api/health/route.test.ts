@@ -1,3 +1,4 @@
+import v8 from 'node:v8';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET, HEAD, PATCH } from './route';
@@ -177,6 +178,10 @@ describe('Health API', () => {
         heapUsed: 95,
         external: 0,
         arrayBuffers: 0,
+      });
+      vi.spyOn(v8, 'getHeapStatistics').mockReturnValue({
+        ...v8.getHeapStatistics(),
+        heap_size_limit: 100,
       });
 
       const response = await GET(mockRequest);

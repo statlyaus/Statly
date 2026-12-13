@@ -1,3 +1,4 @@
+import v8 from 'node:v8';
 import { type NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
 import { commonErrors } from '@/lib/apiResponse';
@@ -166,9 +167,10 @@ async function checkMetrics(): Promise<ServiceStatus> {
 
 function checkMemory(): ServiceStatus {
   const memUsage = process.memoryUsage();
-  const totalMemoryMB = memUsage.heapTotal / 1024 / 1024;
-  const usedMemoryMB = memUsage.heapUsed / 1024 / 1024;
-  const memoryUsagePercent = (usedMemoryMB / totalMemoryMB) * 100;
+  // Compare heapUsed against the V8 heap ceiling rather than heapTotal: V8 dynamically sizes
+  // heapTotal just above heapUsed on idle/cold containers (often >90% at ~50 MB RSS).
+  const heapLimitBytes = v8.getHeapStatistics().heap_size_limit || memUsage.heapTotal;
+  const memoryUsagePercent = (memUsage.heapUsed / heapLimitBytes) * 100;
 
   let status: ServiceStatus['status'];
   let error: string | undefined;

@@ -66,7 +66,7 @@ resource "google_cloud_scheduler_job" "cron" {
   for_each = local.cron_jobs
 
   project          = var.gcp_project_id
-  region           = var.gcp_region
+  region           = var.scheduler_region
   name             = "${local.name_prefix}-cron-${replace(each.key, "_", "-")}"
   description      = each.value.description
   schedule         = each.value.schedule
@@ -98,7 +98,7 @@ resource "google_cloud_scheduler_job" "cron" {
 # running a container 24/7. Each execution runs up to 6 hours and exits cleanly.
 resource "google_cloud_scheduler_job" "etl_match_windows" {
   project          = var.gcp_project_id
-  region           = var.gcp_region
+  region           = var.scheduler_region
   name             = "statly-etl-match-windows"
   description      = "Triggers statly-etl every 6 hours on AFL match days (Thu-Mon Melbourne)."
   schedule         = "0 12,18 * * 4,5,6,0"
