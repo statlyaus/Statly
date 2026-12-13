@@ -12,6 +12,7 @@ import type { MyTeamPanelState } from './LeagueMyTeamPanel';
 export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
   const {
     assignments,
+    data,
     selection,
     squadById,
     editable,
@@ -27,6 +28,23 @@ export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
     tapSpot,
     handleRowClick,
   } = team;
+
+  const autosubTagByPlayerId = new Map<
+    string,
+    { tone: 'warn' | 'bad'; label: string; title: string }
+  >();
+  for (const sub of data?.autosubs ?? []) {
+    autosubTagByPlayerId.set(sub.replacementPlayerId, {
+      tone: 'warn',
+      label: sub.outgoingPlayerName ? `Autosub for ${sub.outgoingPlayerName}` : 'Autosub',
+      title: `Stepped in from INT ${sub.interchangeSlotIndex} for ${sub.outgoingPlayerName ?? 'starter'}`,
+    });
+    autosubTagByPlayerId.set(sub.outgoingPlayerId, {
+      tone: 'bad',
+      label: sub.replacementPlayerName ? `Subbed → ${sub.replacementPlayerName}` : 'Subbed off',
+      title: `Replaced by ${sub.replacementPlayerName ?? 'interchange'} (INT ${sub.interchangeSlotIndex})`,
+    });
+  }
 
   return (
     <section
@@ -119,6 +137,7 @@ export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
                           outOfPosition={
                             positionSuitsSlot(player.position, spot.slot) ? null : spot.slot
                           }
+                          autosubTag={autosubTagByPlayerId.get(player.playerId) ?? null}
                         />
                       ) : assignment ? (
                         <span className="text-sm text-muted-foreground">

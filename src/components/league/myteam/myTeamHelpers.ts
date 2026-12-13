@@ -47,6 +47,19 @@ export interface TeamSummary {
   teams: number | null;
 }
 
+export interface LineupAutosubEntry {
+  id: string;
+  outgoingPlayerId: string;
+  outgoingPlayerName: string | null;
+  replacementPlayerId: string;
+  replacementPlayerName: string | null;
+  outgoingSlot: string;
+  outgoingSlotIndex: number;
+  interchangeSlotIndex: number;
+  reason: string;
+  resolvedAt: string;
+}
+
 export interface MyTeamData {
   requestedRound: number;
   savedRound: number | null;
@@ -54,6 +67,7 @@ export interface MyTeamData {
   /** Set when no lineup is saved: where the default lineup in `players` came from. */
   defaultSource?: 'CARRIED' | 'AUTO' | null;
   players: Array<{ playerId: string; slot: string; slotIndex: number; lockedAt: string | null }>;
+  autosubs?: LineupAutosubEntry[];
   rosterPlayers: SquadPlayer[];
   rounds: RoundSummary[];
   playerStats: LeaguePlayerStatDatasetDto | null;
