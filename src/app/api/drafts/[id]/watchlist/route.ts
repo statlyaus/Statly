@@ -7,6 +7,8 @@ import { logger } from '@/lib/logger';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import {
   DraftPrivateStateAccessError,
+  DraftPrivateStateNotFoundError,
+  DraftPrivateStateValidationError,
   draftPrivateStateService,
 } from '@/server/draft/services/DraftPrivateStateService';
 
@@ -33,6 +35,12 @@ function privateResponse(data: unknown, status = 200): Response {
 function privateStateErrorResponse(error: unknown, operation: string, draftId: string): Response {
   if (error instanceof DraftPrivateStateAccessError) {
     return commonErrors.forbidden(error.message);
+  }
+  if (error instanceof DraftPrivateStateNotFoundError) {
+    return commonErrors.notFound(error.message);
+  }
+  if (error instanceof DraftPrivateStateValidationError) {
+    return commonErrors.badRequest(error.message);
   }
 
   logger.error(`Failed to ${operation}`, {

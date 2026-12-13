@@ -40,6 +40,15 @@ export class DraftPrivateStateConflictError extends Error {
   }
 }
 
+export class DraftPrivateStateNotFoundError extends Error {
+  readonly kind = 'not_found' as const;
+
+  constructor(message: string) {
+    super(message);
+    this.name = 'DraftPrivateStateNotFoundError';
+  }
+}
+
 interface ActorDraftInput {
   draftId: string;
   actorUserId: string;
@@ -236,12 +245,27 @@ export class DraftPrivateStateService {
 
   async addToWatchlist(input: AddWatchlistItemInput): Promise<WatchlistItem> {
     const memberId = await resolveActiveMemberId(input);
+    const requestedId = String(input.playerId ?? '').trim();
+    if (!requestedId) {
+      throw new DraftPrivateStateValidationError('Player is required');
+    }
+
+    const resolvedIds = await resolveCanonicalPlayerIds(
+      [requestedId],
+      STATLY_LEGACY_PLAYER_PROVIDER,
+      prisma
+    );
+    const canonicalPlayerId = resolvedIds.get(requestedId);
+    if (!canonicalPlayerId) {
+      throw new DraftPrivateStateNotFoundError('Player not found');
+    }
+
     const watchlistItem = await prisma.draftWatchlist.upsert({
       where: {
         draftId_memberId_playerId: {
           draftId: input.draftId,
           memberId,
-          playerId: input.playerId,
+          playerId: canonicalPlayerId,
         },
       },
       update: {
@@ -251,7 +275,7 @@ export class DraftPrivateStateService {
       create: {
         draftId: input.draftId,
         memberId,
-        playerId: input.playerId,
+        playerId: canonicalPlayerId,
         priority: input.priority ?? 1,
         notes: input.notes,
       },
@@ -263,7 +287,7 @@ export class DraftPrivateStateService {
       memberId,
       action: 'watchlist_updated',
       details: {
-        playerId: input.playerId,
+        playerId: canonicalPlayerId,
         action: 'added',
         priority: input.priority ?? 1,
       },
@@ -277,11 +301,19 @@ export class DraftPrivateStateService {
 
   async removeFromWatchlist(input: RemoveWatchlistItemInput): Promise<void> {
     const memberId = await resolveActiveMemberId(input);
+    const requestedId = String(input.playerId ?? '').trim();
+    const resolvedIds = await resolveCanonicalPlayerIds(
+      requestedId ? [requestedId] : [],
+      STATLY_LEGACY_PLAYER_PROVIDER,
+      prisma
+    );
+    const canonicalPlayerId = resolvedIds.get(requestedId) ?? requestedId;
+
     const deleted = await prisma.draftWatchlist.deleteMany({
       where: {
         draftId: input.draftId,
         memberId,
-        playerId: input.playerId,
+        playerId: canonicalPlayerId,
       },
     });
 
