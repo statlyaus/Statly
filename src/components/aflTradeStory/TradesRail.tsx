@@ -117,7 +117,7 @@ export function TradesRail({ stories, query, choices }: FilterProps) {
         </ul>
       </div>
       <details open className="rail-group">
-        <summary className={`${label} cursor-pointer px-2 pb-1`}>Year</summary>
+        <summary className={`${label} min-h-6 cursor-pointer px-2 py-1`}>Year</summary>
         <ul>
           <RailLink
             href={tradesListHref({ ...atYear, year: null })}
@@ -139,19 +139,19 @@ export function TradesRail({ stories, query, choices }: FilterProps) {
         </ul>
       </details>
       <details open className="rail-group">
-        <summary className="flex cursor-pointer items-baseline justify-between px-2 pb-1">
-          <span className={label}>Club</span>
-          {query.club === null ? null : (
+        <summary className={`${label} min-h-6 cursor-pointer px-2 py-1`}>Club</summary>
+        {query.club === null ? null : (
+          <div className="px-2 pb-1">
             <Link
               href={tradesListHref({ ...at, club: null })}
               prefetch={false}
-              className="font-display ts-small font-semibold text-primary underline underline-offset-2"
+              className="inline-flex min-h-6 items-center font-display ts-small font-semibold text-primary underline underline-offset-2"
             >
               Clear
               <FilterPending />
             </Link>
-          )}
-        </summary>
+          </div>
+        )}
         <ul>
           <RailLink
             href={tradesListHref({ ...at, club: null })}
