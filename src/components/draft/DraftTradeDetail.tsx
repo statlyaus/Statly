@@ -131,6 +131,7 @@ export function DraftTradeDetail({
               <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
                 <a
                   href={`/api/draft-trades/${detail.trade.tradeId}/export`}
+                  download
                   className={buttonStyles({ variant: 'outline', size: isInline ? 'xs' : 'sm' })}
                 >
                   Export CSV

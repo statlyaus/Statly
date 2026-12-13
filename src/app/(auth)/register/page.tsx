@@ -1,7 +1,9 @@
+import Link from 'next/link';
 import AuthForm from '@/components/auth/AuthForm';
 import Button from '@/components/ui/Button';
 import LegalLinks from '@/components/LegalLinks';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
+import { focusOutline } from '@/components/ui/controlStyles';
 import { toSafeRedirect, withSafeNext } from '@/lib/safeRedirect';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
@@ -30,7 +32,9 @@ export default async function RegisterPage({
           <div className="mx-auto w-full max-w-xl">
             <div className="mb-10 text-center">
               <p className="mb-8 pr-[0.9em] text-[clamp(4.2rem,11vw,8.5rem)] leading-none">
-                <StatlyWordmark size="lockup" className="text-foreground" />
+                <Link href="/" aria-label="Statly home" className={`inline-block ${focusOutline}`}>
+                  <StatlyWordmark size="lockup" className="text-foreground" />
+                </Link>
               </p>
               <h1 className="text-3xl font-semibold tracking-normal text-foreground">
                 Create your Statly account
