@@ -1,8 +1,9 @@
 'use client';
 
-import type { HTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 
-import { fieldStyles, menuItemStyles } from '@/components/ui/controlStyles';
+import { menuItemStyles } from '@/components/ui/controlStyles';
+import { SearchField, type SearchFieldProps } from '@/components/ui/SearchField';
 import { cn } from '@/lib/utils';
 
 export function Command({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -11,8 +12,8 @@ export function Command({ className, ...props }: HTMLAttributes<HTMLDivElement>)
   );
 }
 
-export function CommandInput({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cn(fieldStyles({ size: 'sm' }), className)} {...props} />;
+export function CommandInput({ className, size = 'sm', ...props }: SearchFieldProps) {
+  return <SearchField size={size} className={className} {...props} />;
 }
 
 export function CommandList({ className, ...props }: HTMLAttributes<HTMLDivElement>) {

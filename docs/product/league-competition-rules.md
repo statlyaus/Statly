@@ -8,6 +8,9 @@ tests, and this document together.
 
 - Competition state is scoped to a league and `LeagueSeason`.
 - Commissioners configure scoring, fixtures, lineup slots, locks, and finals before publication.
+- Each lineup position (forwards, defenders, midfielders, rucks, utility) has 1 to 20 slots. The
+  server refuses a changed count outside that range (400). A count saved before the limit existed
+  stays until the commissioner changes it.
 - Publication records the rules/version used to calculate the competition.
 - Publication happens once, from setup. Published rules are read-only: the server refuses another
   save or publish (409), so a live season's scores, standings, and lineups are never reset. Later

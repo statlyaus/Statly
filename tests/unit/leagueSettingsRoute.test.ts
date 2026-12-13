@@ -235,6 +235,18 @@ describe('league settings route draft scheduling', () => {
     ['a league name under 3 characters', { league: { name: 'AB' } }],
     ['an unknown time zone', { draft: { timeZone: 'Mars/Base' } }],
     ['an empty time zone', { draft: { timeZone: '' } }],
+    [
+      'more than 20 slots in one lineup position',
+      { scoring: { lineupSlots: { FWD: 21, DEF: 5, MID: 5, RUC: 1, UTIL: 3 } } },
+    ],
+    [
+      'a lineup position with no slots',
+      { scoring: { lineupSlots: { FWD: 0, DEF: 5, MID: 5, RUC: 1, UTIL: 3 } } },
+    ],
+    [
+      'a part slot in a lineup position',
+      { scoring: { lineupSlots: { FWD: 2.5, DEF: 5, MID: 5, RUC: 1, UTIL: 3 } } },
+    ],
   ])('rejects %s without writing settings', async (_label, body) => {
     const response = await PUT(settingsRequest(body), {
       params: Promise.resolve({ id: 'league-1' }),
@@ -243,6 +255,20 @@ describe('league settings route draft scheduling', () => {
     expect(response.status).toBe(400);
     expect(mocks.updateLeague).not.toHaveBeenCalled();
     expect(mocks.updateSettings).not.toHaveBeenCalled();
+  });
+
+  it('saves a stored lineup above 20 slots when the request leaves it unchanged', async () => {
+    const storedSlots = { FWD: 25, DEF: 5, MID: 5, RUC: 1, UTIL: 3 };
+    mocks.findLeague.mockResolvedValue({
+      ...league,
+      settings: { ...league.settings, lineupSlotsJson: storedSlots },
+    });
+
+    const response = await PUT(settingsRequest({ scoring: { lineupSlots: storedSlots } }), {
+      params: Promise.resolve({ id: 'league-1' }),
+    });
+
+    expect(response.status).toBe(200);
   });
 
   it('saves valid categories, name and time zone', async () => {
