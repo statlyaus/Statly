@@ -4,7 +4,7 @@ import { buttonStyles } from '@/components/ui/controlStyles';
 import { useFieldErrors, WholeNumberField } from '@/components/ui/WholeNumberField';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { LeagueFixtureGenerationMode } from '@/types/leagues';
-import { MAX_AFL_SEASON_ROUND } from '@/server/leagues/competitionRules';
+import { MAX_AFL_SEASON_ROUND } from '@/lib/leagues/competitionRuleConstants';
 import {
   invalidExcludedRounds,
   type CompetitionRules,

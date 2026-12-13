@@ -5,10 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 describe('draft history route architecture', () => {
   it('uses the shared authenticated user boundary instead of Firebase-only session auth', () => {
-    const source = readFileSync(
-      join(process.cwd(), 'src/app/api/drafts/history/route.ts'),
-      'utf8'
-    );
+    const source = readFileSync(join(process.cwd(), 'src/app/api/drafts/history/route.ts'), 'utf8');
 
     expect(source).toContain("import type { NextRequest } from 'next/server'");
     expect(source).toContain("import { getAuthenticatedUserId } from '@/lib/serverAuth'");
@@ -43,14 +40,20 @@ describe('draft history route architecture', () => {
   });
 
   it('exposes real archive and detail UI instead of preview-only roster cards', () => {
-    const summaryPage = readFileSync(
-      join(process.cwd(), 'src/app/(app)/drafts/history/page.tsx'),
-      'utf8'
-    );
-    const detailPage = readFileSync(
-      join(process.cwd(), 'src/app/(app)/drafts/history/[id]/page.tsx'),
-      'utf8'
-    );
+    const summaryPage =
+      readFileSync(join(process.cwd(), 'src/app/(app)/drafts/history/page.tsx'), 'utf8') +
+      '\n' +
+      readFileSync(
+        join(process.cwd(), 'src/app/(app)/drafts/history/DraftHistoryCard.tsx'),
+        'utf8'
+      );
+    const detailPage =
+      readFileSync(join(process.cwd(), 'src/app/(app)/drafts/history/[id]/page.tsx'), 'utf8') +
+      '\n' +
+      readFileSync(
+        join(process.cwd(), 'src/app/(app)/drafts/history/[id]/DraftHistoryDetailViews.tsx'),
+        'utf8'
+      );
 
     expect(summaryPage).toContain('Open full history');
     expect(summaryPage).toContain('Search leagues, teams, managers, or players');
