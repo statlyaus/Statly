@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 import Link from 'next/link';
 
+import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { formatLeagueTime } from '@/lib/leagueTime';
@@ -148,6 +149,7 @@ export function BitePicker({
   timeZone?: string;
   initial: BitePickerView;
 }) {
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const [picker, setPicker] = useState(initial);
   const [taken, setTaken] = useState<string | null>(null);
   const [returned, setReturned] = useState<string | null>(null);
@@ -202,6 +204,15 @@ export function BitePicker({
       });
       return;
     }
+    const takenName = nameOf(taken);
+    const returnedName = nameOf(returned);
+    const confirmed = await confirm({
+      title: `Take ${takenName} and send back ${returnedName}?`,
+      description: `You will take ${takenName} from ${picker.victim.teamName} and send back ${returnedName}. Only a commissioner can reverse a submitted bite.`,
+      confirmLabel: 'Confirm bite',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
     setCommand({ status: 'saving' });
     try {
       const response = await authenticatedFetch(
@@ -321,6 +332,7 @@ export function BitePicker({
       ) : null}
 
       <BiteFeedback command={command} />
+      {confirmDialog}
     </div>
   );
 }

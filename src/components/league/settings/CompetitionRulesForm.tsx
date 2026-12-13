@@ -1,5 +1,6 @@
 'use client';
 
+import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { useFieldErrors, WholeNumberField } from '@/components/ui/WholeNumberField';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
@@ -43,7 +44,19 @@ export function CompetitionRulesForm({
       ? `${badRounds.map((entry) => `"${entry}"`).join(', ')} ${badRounds.length === 1 ? 'is not an AFL round' : 'are not AFL rounds'}. Use rounds 1 to ${MAX_AFL_SEASON_ROUND}, separated by commas.`
       : null;
   const { hasFieldErrors, reportFieldError } = useFieldErrors();
+  const { confirm, dialog } = useConfirmDialog();
   const holdSave = isSaving || Boolean(roundsError) || hasFieldErrors;
+
+  async function handlePublish(): Promise<void> {
+    const confirmed = await confirm({
+      title: 'Publish competition?',
+      description:
+        'Publishing generates the schedule and permanently locks competition and scoring rules. This cannot be undone.',
+      confirmLabel: 'Publish competition',
+    });
+    if (!confirmed) return;
+    await publish();
+  }
 
   return (
     <>
@@ -181,7 +194,7 @@ export function CompetitionRulesForm({
         {canManage && !isPublished ? (
           <button
             type="button"
-            onClick={() => void publish()}
+            onClick={() => void handlePublish()}
             disabled={holdSave}
             className={buttonStyles({ variant: 'primary' })}
           >
@@ -189,6 +202,7 @@ export function CompetitionRulesForm({
           </button>
         ) : null}
       </div>
+      {dialog}
     </>
   );
 }

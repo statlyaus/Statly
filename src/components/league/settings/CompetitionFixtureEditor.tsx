@@ -1,6 +1,7 @@
 'use client';
 
 import { Plus, Trash2 } from 'lucide-react';
+import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import type { CompetitionSnapshot } from './competitionSettingsModel';
@@ -16,6 +17,22 @@ export function CompetitionFixtureEditor({
 }) {
   const { isSaving, fixtureDrafts, setFixtureDrafts, canManage, saveFixture, deleteFixture } =
     settings;
+  const { confirm, dialog } = useConfirmDialog();
+
+  async function handleDeleteFixture(
+    round: number,
+    matchupId: string,
+    fixtureLabel: string
+  ): Promise<void> {
+    const confirmed = await confirm({
+      title: `Delete ${fixtureLabel.toLowerCase()} from Round ${round}?`,
+      description: `This removes the ${fixtureLabel.toLowerCase()} from Round ${round} and cannot be undone.`,
+      confirmLabel: 'Delete fixture',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
+    await deleteFixture(round, matchupId);
+  }
 
   return (
     <div className="border-t border-border pt-4">
@@ -191,7 +208,9 @@ export function CompetitionFixtureEditor({
                               type="button"
                               aria-label={`Delete ${label} from round ${competitionRound.round}`}
                               title="Delete fixture"
-                              onClick={() => void deleteFixture(competitionRound.round, matchup.id)}
+                              onClick={() =>
+                                void handleDeleteFixture(competitionRound.round, matchup.id, label)
+                              }
                               disabled={isSaving || isRoundReadOnly}
                               className={cn(buttonStyles(), 'size-11 px-0')}
                             >
@@ -208,6 +227,7 @@ export function CompetitionFixtureEditor({
           );
         })}
       </div>
+      {dialog}
     </div>
   );
 }
