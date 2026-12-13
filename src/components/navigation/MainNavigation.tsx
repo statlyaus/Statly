@@ -214,6 +214,11 @@ export default function MainNavigation({
                       </Link>
                     </MenuItem>
                     <MenuItem>
+                      <Link href="/account" className={menuItemStyles()}>
+                        Account settings
+                      </Link>
+                    </MenuItem>
+                    <MenuItem>
                       <Link href="/help" className={menuItemStyles()}>
                         Help
                       </Link>
@@ -395,6 +400,13 @@ export default function MainNavigation({
                           className={buttonStyles()}
                         >
                           Dashboard
+                        </Link>
+                        <Link
+                          href="/account"
+                          onClick={() => setIsMobileOpen(false)}
+                          className={buttonStyles()}
+                        >
+                          Account settings
                         </Link>
                         <Link
                           href="/privacy"

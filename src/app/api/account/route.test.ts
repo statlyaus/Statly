@@ -1,0 +1,133 @@
+import { NextRequest } from 'next/server';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+  getAuthenticatedUserId: vi.fn(),
+  deleteUser: vi.fn(),
+  firebaseAdminIsDisabled: vi.fn(() => false),
+  isServerDevelopmentAuthEnabled: vi.fn(() => false),
+  tx: {
+    session: { deleteMany: vi.fn() },
+    user: {
+      findUnique: vi.fn(),
+      delete: vi.fn(),
+      update: vi.fn(),
+    },
+    leagueMember: { updateMany: vi.fn() },
+  },
+}));
+
+vi.mock('@/lib/serverAuth', () => ({
+  getAuthenticatedUserId: mocks.getAuthenticatedUserId,
+}));
+
+vi.mock('@/lib/firebaseAdmin', () => ({
+  adminAuth: { deleteUser: mocks.deleteUser },
+  firebaseAdminIsDisabled: mocks.firebaseAdminIsDisabled,
+}));
+
+vi.mock('@/lib/devAuth', () => ({
+  DEVELOPMENT_AUTH_COOKIE: 'statly_dev_auth',
+  DEVELOPMENT_AUTH_USER_ID: 'dev-user-1',
+  isServerDevelopmentAuthEnabled: mocks.isServerDevelopmentAuthEnabled,
+}));
+
+vi.mock('@/lib/prisma', () => ({
+  prisma: {
+    $transaction: async <T>(fn: (tx: typeof mocks.tx) => Promise<T>) => fn(mocks.tx),
+  },
+}));
+
+import { DELETE } from './route';
+
+describe('DELETE /api/account', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.firebaseAdminIsDisabled.mockReturnValue(false);
+    mocks.isServerDevelopmentAuthEnabled.mockReturnValue(false);
+  });
+
+  it('returns 401 when the caller is not authenticated', async () => {
+    mocks.getAuthenticatedUserId.mockResolvedValue(null);
+
+    const request = new NextRequest('http://localhost/api/account?userId=spoofed-id', {
+      method: 'DELETE',
+    });
+    const response = await DELETE(request);
+
+    expect(response.status).toBe(401);
+    expect(mocks.tx.session.deleteMany).not.toHaveBeenCalled();
+    expect(mocks.deleteUser).not.toHaveBeenCalled();
+  });
+
+  it('hard-deletes a user without league history, deletes Firebase Auth user, and clears session cookie', async () => {
+    mocks.getAuthenticatedUserId.mockResolvedValue('user-clean-1');
+    mocks.tx.user.findUnique.mockResolvedValue({
+      id: 'user-clean-1',
+      _count: { leagues: 0, ownedLeagues: 0 },
+    });
+
+    const request = new NextRequest('http://localhost/api/account?userId=other-user', {
+      method: 'DELETE',
+    });
+    const response = await DELETE(request);
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body).toEqual({ ok: true });
+    expect(mocks.tx.session.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'user-clean-1' },
+    });
+    expect(mocks.tx.user.delete).toHaveBeenCalledWith({
+      where: { id: 'user-clean-1' },
+    });
+    expect(mocks.tx.user.update).not.toHaveBeenCalled();
+    expect(mocks.deleteUser).toHaveBeenCalledWith('user-clean-1');
+    expect(response.headers.get('set-cookie')).toContain('Max-Age=0');
+  });
+
+  it('anonymises user and removes league memberships when league history exists', async () => {
+    mocks.getAuthenticatedUserId.mockResolvedValue('user-member-1');
+    mocks.tx.user.findUnique.mockResolvedValue({
+      id: 'user-member-1',
+      _count: { leagues: 2, ownedLeagues: 1 },
+    });
+
+    const request = new NextRequest('http://localhost/api/account', { method: 'DELETE' });
+    const response = await DELETE(request);
+
+    expect(response.status).toBe(200);
+    expect(mocks.tx.user.delete).not.toHaveBeenCalled();
+    expect(mocks.tx.leagueMember.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'user-member-1' },
+      data: expect.objectContaining({
+        isActive: false,
+        status: 'REMOVED',
+        teamName: 'Deleted team',
+        teamLogoUrl: null,
+      }),
+    });
+    expect(mocks.tx.user.update).toHaveBeenCalledWith({
+      where: { id: 'user-member-1' },
+      data: {
+        email: 'deleted+user-member-1@deleted.statly.invalid',
+        displayName: 'Deleted user',
+        passwordHash: '',
+        timeZone: 'UTC',
+      },
+    });
+    expect(mocks.deleteUser).toHaveBeenCalledWith('user-member-1');
+  });
+
+  it('succeeds idempotently when Firebase Auth reports auth/user-not-found', async () => {
+    mocks.getAuthenticatedUserId.mockResolvedValue('user-missing-fb');
+    mocks.tx.user.findUnique.mockResolvedValue(null);
+    mocks.deleteUser.mockRejectedValue({ code: 'auth/user-not-found' });
+
+    const request = new NextRequest('http://localhost/api/account', { method: 'DELETE' });
+    const response = await DELETE(request);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
+  });
+});

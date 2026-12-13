@@ -50,9 +50,12 @@ describe('MainNavigation accessibility', () => {
 
     expect(accountButton).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('menu')).toBeInTheDocument();
-    expect(screen.getAllByRole('menuitem')).toHaveLength(6);
+    expect(screen.getAllByRole('menuitem')).toHaveLength(7);
     expect(screen.getByRole('separator')).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Dashboard' })).toBeInTheDocument();
+    const accountSettingsItem = screen.getByRole('menuitem', { name: 'Account settings' });
+    expect(accountSettingsItem).toBeInTheDocument();
+    expect(accountSettingsItem).toHaveAttribute('href', '/account');
     expect(screen.getByRole('menuitem', { name: 'Help' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Sign out' })).toBeInTheDocument();
 
@@ -100,6 +103,16 @@ describe('MainNavigation accessibility', () => {
     const toggle = screen.getByRole('button', { name: 'Open navigation' });
     expect(toggle.className).toContain('lg:hidden');
     expect(toggle.className).not.toContain('2xl:hidden');
+  });
+
+  it('links to /account from the mobile account section', async () => {
+    const user = userEvent.setup();
+    render(<MainNavigation />);
+
+    await user.click(screen.getByRole('button', { name: 'Open navigation' }));
+
+    const accountLink = screen.getByRole('link', { name: 'Account settings' });
+    expect(accountLink).toHaveAttribute('href', '/account');
   });
 
   it('hides the menu toggle from lg for visitors, whose bar already has every link', () => {

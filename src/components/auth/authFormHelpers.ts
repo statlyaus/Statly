@@ -23,6 +23,10 @@ export const AUTH_ERROR_MESSAGES: Record<string, string | null> = {
   'auth/operation-not-allowed': 'This sign-in method is not available. Try another one.',
   'auth/account-exists-with-different-credential':
     'An account already exists for this email with a different sign-in method. Use that method instead.',
+  'auth/invalid-verification-code':
+    'That code did not match. Check your authenticator app and try again.',
+  'auth/code-expired': 'That code expired. Enter the current code from your authenticator app.',
+  'auth/multi-factor-auth-required': 'Enter the 6-digit code from your authenticator app.',
   'auth/popup-closed-by-user': null,
   'auth/cancelled-popup-request': null,
 };
