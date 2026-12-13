@@ -1,27 +1,19 @@
 'use client';
 
 import { MessageCircle, WifiOff, X } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname, useSearchParams } from 'next/navigation';
 
 import { buttonStyles } from '@/components/ui/controlStyles';
-import { useSocket } from '@/contexts/SocketContext';
-import { useFocusTrap } from '@/hooks/useAccessibility';
-import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { cn } from '@/lib/utils';
-import type { LeagueSocialSummary, SocialMessage, SocialRealtimeEnvelope } from '@/types/social';
+import type { SocialMessage } from '@/types/social';
 
-import { subscribeLeagueSocialRoom } from './leagueSocialRoom';
 import { activityDiscussionContext, useLeagueSocialWidget } from './LeagueSocialWidgetProvider';
+import { useSocialWidgetModal } from './useSocialWidgetModal';
+import { UNREAD_POLL_INTERVAL_MS, useSocialWidgetUnread } from './useSocialWidgetUnread';
 
-type ConnectionNotice = 'hidden' | 'offline' | 'reconnecting';
-type UnreadCounts = { chat: number; board: number; activity: number };
-
-const leagueNameCache = new Map<string, string>();
-const EMPTY_UNREAD: UnreadCounts = { chat: 0, board: 0, activity: 0 };
-/** Badge refresh cadence while no live room is delivering events. */
-export const UNREAD_POLL_INTERVAL_MS = 30_000;
+export { UNREAD_POLL_INTERVAL_MS };
 
 function LeagueSocialShellLoading(): React.JSX.Element {
   return (
@@ -54,11 +46,6 @@ export function getDraftIdFromPathname(pathname: string | null): string | null {
   }
 }
 
-function isLeagueEvent(value: unknown, leagueId: string): boolean {
-  if (!value || typeof value !== 'object' || !('leagueId' in value)) return false;
-  return (value as Pick<SocialRealtimeEnvelope, 'leagueId'>).leagueId === leagueId;
-}
-
 /** Up to two initials for the league crest in the pop-up header. */
 function leagueInitials(name: string | undefined): string {
   return (name ?? '')
@@ -79,7 +66,7 @@ export default function LeagueSocialWidget({
   currentUserId: string;
 }): React.JSX.Element | null {
   const pathname = usePathname();
-  const socket = useSocket();
+  const searchParams = useSearchParams();
   const {
     leagueId,
     leagueName,
@@ -90,27 +77,8 @@ export default function LeagueSocialWidget({
     minimize,
     clearComposerContext,
   } = useLeagueSocialWidget();
-  const [unreadState, setUnreadState] = useState<{
-    leagueId: string | null;
-    counts: UnreadCounts;
-  }>({ leagueId: null, counts: EMPTY_UNREAD });
-  const [resolvedLeagueName, setResolvedLeagueName] = useState<string | undefined>(leagueName);
-  const [connectionNotice, setConnectionNotice] = useState<ConnectionNotice>('hidden');
-  const [badgeLive, setBadgeLive] = useState(false);
-  const [isMobileViewport, setIsMobileViewport] = useState(false);
-  const unreadRequestRef = useRef<AbortController | null>(null);
-  const launcherRef = useRef<HTMLButtonElement | null>(null);
-  const minimizeButtonRef = useRef<HTMLButtonElement | null>(null);
-  const lastPanelFocusRef = useRef<HTMLElement | null>(null);
-  const wasOpenRef = useRef(false);
-  const unread = unreadState.leagueId === leagueId ? unreadState.counts : EMPTY_UNREAD;
-  // Posts and Activity have their own league menu items and badges; the chat button counts chat.
-  const totalUnread = unread.chat;
-  const displayLeagueName = leagueName ?? resolvedLeagueName;
+
   const isOpen = mode === 'open';
-  const isMobileModal = isOpen && isMobileViewport;
-  const panelRef = useFocusTrap<HTMLElement>(isMobileModal);
-  const searchParams = useSearchParams();
   const socialPageView = searchParams?.get('view');
   // The full chat page replaces the pop-up; the Posts and Activity pages keep it.
   const isDedicatedSocialPage =
@@ -118,245 +86,20 @@ export default function LeagueSocialWidget({
     socialPageView !== 'board' &&
     socialPageView !== 'activity';
   const draftId = getDraftIdFromPathname(pathname);
+
   const discussActivity = useCallback(
     (activity: SocialMessage) => {
       open({ view: 'chat', context: activityDiscussionContext(activity) });
     },
     [open]
   );
-  const handleMinimize = useCallback(() => {
-    const activeElement =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    if (activeElement && panelRef.current?.contains(activeElement)) {
-      lastPanelFocusRef.current = activeElement;
-    }
-    minimize();
-  }, [minimize, panelRef]);
 
-  const refreshUnread = useCallback(async () => {
-    unreadRequestRef.current?.abort();
-    if (!leagueId) {
-      unreadRequestRef.current = null;
-      setUnreadState({ leagueId: null, counts: EMPTY_UNREAD });
-      return;
-    }
+  const { totalUnread, displayLeagueName, connectionNotice, refreshUnread } = useSocialWidgetUnread(
+    { leagueId, leagueName, currentUserId }
+  );
 
-    const requestedLeagueId = leagueId;
-    const controller = new AbortController();
-    unreadRequestRef.current = controller;
-    try {
-      const response = await authenticatedFetch(
-        `/api/leagues/${encodeURIComponent(requestedLeagueId)}/social/summary`,
-        { cache: 'no-store', signal: controller.signal },
-        currentUserId
-      );
-      const payload = (await response.json().catch(() => null)) as {
-        success?: boolean;
-        data?: LeagueSocialSummary;
-      } | null;
-      if (controller.signal.aborted || unreadRequestRef.current !== controller) return;
-      if (!response.ok || payload?.success !== true || !payload.data) return;
-      setUnreadState({
-        leagueId: requestedLeagueId,
-        counts: {
-          // The chat button counts league chat plus the coach's DMs and groups.
-          chat: (payload.data.unread.chat ?? 0) + (payload.data.unread.conversations ?? 0),
-          board: payload.data.unread.board ?? 0,
-          activity: payload.data.unread.activity ?? 0,
-        },
-      });
-      window.dispatchEvent(
-        new CustomEvent('statly:social-read', { detail: { leagueId: requestedLeagueId } })
-      );
-    } catch {
-      // The social shell owns retry UI. A badge refresh failure should stay unobtrusive.
-    } finally {
-      if (unreadRequestRef.current === controller) unreadRequestRef.current = null;
-    }
-  }, [currentUserId, leagueId]);
-
-  useEffect(() => {
-    void refreshUnread();
-    return () => unreadRequestRef.current?.abort();
-  }, [refreshUnread]);
-
-  useEffect(() => {
-    if (!leagueId) {
-      setResolvedLeagueName(undefined);
-      return;
-    }
-    if (leagueName) {
-      leagueNameCache.set(leagueId, leagueName);
-      setResolvedLeagueName(leagueName);
-      return;
-    }
-
-    const cachedName = leagueNameCache.get(leagueId);
-    if (cachedName) {
-      setResolvedLeagueName(cachedName);
-      return;
-    }
-
-    let cancelled = false;
-    setResolvedLeagueName(undefined);
-    void authenticatedFetch(
-      `/api/leagues/${encodeURIComponent(leagueId)}`,
-      { cache: 'no-store' },
-      currentUserId
-    )
-      .then(async (response) => {
-        if (!response.ok) return;
-        const payload = (await response.json().catch(() => null)) as {
-          name?: string;
-          league?: { name?: string };
-          data?: { name?: string; league?: { name?: string } };
-        } | null;
-        const name =
-          payload?.data?.league?.name ??
-          payload?.data?.name ??
-          payload?.league?.name ??
-          payload?.name;
-        if (!cancelled && name) {
-          leagueNameCache.set(leagueId, name);
-          setResolvedLeagueName(name);
-        }
-      })
-      .catch(() => {
-        // Keep the generic accessible label if league metadata is temporarily unavailable.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [currentUserId, leagueId, leagueName]);
-
-  useEffect(() => {
-    if (!socket || !leagueId) return;
-    const refreshForLeague = (event: unknown) => {
-      if (isLeagueEvent(event, leagueId)) void refreshUnread();
-    };
-    const events = [
-      'social:message',
-      'social:activity',
-      'social:post',
-      'social:reply',
-      'social:moderation',
-      'social:read-state',
-    ] as const;
-    events.forEach((event) => socket.on(event, refreshForLeague));
-    // The badge joins the league room itself (shared with chat and the Trade Centre), so it is
-    // live before chat has ever been opened. Each `live` follows a join or a reconnect.
-    const leaveRoom = subscribeLeagueSocialRoom(socket, leagueId, (status) => {
-      setBadgeLive(status === 'live');
-      if (status === 'live') void refreshUnread();
-    });
-    return () => {
-      events.forEach((event) => socket.off(event, refreshForLeague));
-      leaveRoom();
-      setBadgeLive(false);
-    };
-  }, [leagueId, refreshUnread, socket]);
-
-  useEffect(() => {
-    // Without a live room (no Socket.IO process, or a dropped connection) the badge polls.
-    if (!leagueId || badgeLive) return;
-    const intervalId = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void refreshUnread();
-    }, UNREAD_POLL_INTERVAL_MS);
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') void refreshUnread();
-    };
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    return () => {
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      window.clearInterval(intervalId);
-    };
-  }, [badgeLive, leagueId, refreshUnread]);
-
-  useEffect(() => {
-    const updateForNetwork = () => {
-      setConnectionNotice(navigator.onLine ? 'reconnecting' : 'offline');
-    };
-    const markOffline = () => setConnectionNotice('offline');
-    window.addEventListener('online', updateForNetwork);
-    window.addEventListener('offline', markOffline);
-    if (!navigator.onLine) markOffline();
-    return () => {
-      window.removeEventListener('online', updateForNetwork);
-      window.removeEventListener('offline', markOffline);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!socket) return;
-    const markConnected = () => setConnectionNotice('hidden');
-    const markReconnecting = () =>
-      setConnectionNotice(navigator.onLine ? 'reconnecting' : 'offline');
-    socket.on('connect', markConnected);
-    socket.on('disconnect', markReconnecting);
-    socket.on('connect_error', markReconnecting);
-    socket.io.on('reconnect_attempt', markReconnecting);
-    if (socket.connected) markConnected();
-    return () => {
-      socket.off('connect', markConnected);
-      socket.off('disconnect', markReconnecting);
-      socket.off('connect_error', markReconnecting);
-      socket.io.off('reconnect_attempt', markReconnecting);
-    };
-  }, [socket]);
-
-  useEffect(() => {
-    const wasOpen = wasOpenRef.current;
-    let refreshTimeout: number | undefined;
-    if (isOpen && !wasOpen) {
-      window.requestAnimationFrame(() => {
-        const priorPanelFocus = lastPanelFocusRef.current;
-        if (priorPanelFocus?.isConnected && panelRef.current?.contains(priorPanelFocus)) {
-          priorPanelFocus.focus();
-        } else {
-          minimizeButtonRef.current?.focus();
-        }
-      });
-      refreshTimeout = window.setTimeout(() => void refreshUnread(), 400);
-    } else if (!isOpen && wasOpen) {
-      window.requestAnimationFrame(() => launcherRef.current?.focus());
-    }
-    wasOpenRef.current = isOpen;
-    return () => {
-      if (refreshTimeout !== undefined) window.clearTimeout(refreshTimeout);
-    };
-  }, [isOpen, panelRef, refreshUnread]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mediaQuery = window.matchMedia('(max-width: 639px)');
-    const syncViewport = () => setIsMobileViewport(mediaQuery.matches);
-    syncViewport();
-    mediaQuery.addEventListener('change', syncViewport);
-    return () => mediaQuery.removeEventListener('change', syncViewport);
-  }, []);
-
-  useEffect(() => {
-    if (!isMobileModal) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = previous;
-    };
-  }, [isMobileModal]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
-      const openModal = document.querySelector(
-        'dialog[open], [role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]'
-      );
-      if (openModal && openModal !== panelRef.current) return;
-      handleMinimize();
-    };
-    window.addEventListener('keydown', handleEscape);
-    return () => window.removeEventListener('keydown', handleEscape);
-  }, [handleMinimize, isOpen, panelRef]);
+  const { isMobileModal, panelRef, launcherRef, minimizeButtonRef, handleMinimize } =
+    useSocialWidgetModal({ isOpen, minimize, refreshUnread });
 
   if (!leagueId || isDedicatedSocialPage) return null;
 
