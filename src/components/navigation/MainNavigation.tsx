@@ -24,6 +24,7 @@ import { logger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
 
 import { AccountAvatar } from './AccountAvatar';
+import { GlobalNotificationBell } from './GlobalNotificationBell';
 import LeagueSwitcher from './LeagueSwitcher';
 
 import { NavDropdown } from './NavDropdown';
@@ -167,6 +168,8 @@ export default function MainNavigation({
                 <LeagueSwitcher />
               </div>
             ) : null}
+
+            {user ? <GlobalNotificationBell currentUserId={user.uid} /> : null}
 
             {user ? (
               <Menu as="div" className="relative">
