@@ -18,6 +18,7 @@ import {
   floatingStyles,
   focusInset,
   menuItemStyles,
+  noTilt,
 } from '@/components/ui/controlStyles';
 import { logger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
@@ -35,11 +36,6 @@ import {
   shouldShowLeagueSwitcher,
   toolsNavigationItem,
 } from './navigationConfig';
-
-// A full-width button in the phone and tablet menu does not tilt on hover: across a 900px-wide
-// button the tilt lifts a corner past the 8px gap onto the next button (Apple, Lockups).
-const wideButton =
-  'motion-safe:not-disabled:not-aria-disabled:hover:rotate-0 motion-safe:not-disabled:not-aria-disabled:hover:scale-100';
 
 export { publicNavigationItems };
 
@@ -410,35 +406,35 @@ export default function MainNavigation({
                         <Link
                           href="/dashboard"
                           onClick={() => setIsMobileOpen(false)}
-                          className={cn(buttonStyles(), wideButton)}
+                          className={cn(buttonStyles(), noTilt)}
                         >
                           Dashboard
                         </Link>
                         <Link
                           href="/account"
                           onClick={() => setIsMobileOpen(false)}
-                          className={cn(buttonStyles(), wideButton)}
+                          className={cn(buttonStyles(), noTilt)}
                         >
                           Account settings
                         </Link>
                         <Link
                           href="/privacy"
                           onClick={() => setIsMobileOpen(false)}
-                          className={cn(buttonStyles(), wideButton)}
+                          className={cn(buttonStyles(), noTilt)}
                         >
                           Privacy
                         </Link>
                         <Link
                           href="/terms"
                           onClick={() => setIsMobileOpen(false)}
-                          className={cn(buttonStyles(), wideButton)}
+                          className={cn(buttonStyles(), noTilt)}
                         >
                           Terms
                         </Link>
                         <Link
                           href="/data-deletion"
                           onClick={() => setIsMobileOpen(false)}
-                          className={cn(buttonStyles(), wideButton)}
+                          className={cn(buttonStyles(), noTilt)}
                         >
                           Delete account
                         </Link>
@@ -449,7 +445,7 @@ export default function MainNavigation({
                             void handleLogout();
                           }}
                           disabled={isLoggingOut || loading}
-                          className={cn(buttonStyles(), wideButton)}
+                          className={cn(buttonStyles(), noTilt)}
                         >
                           {isLoggingOut ? 'Signing out…' : 'Sign out'}
                         </button>
@@ -486,18 +482,14 @@ export default function MainNavigation({
                       <Link
                         href="/dashboard"
                         onClick={() => setIsMobileOpen(false)}
-                        className={cn(buttonStyles(), wideButton, 'mb-2 flex w-full')}
+                        className={cn(buttonStyles(), noTilt, 'mb-2 flex w-full')}
                       >
                         Open Fantasy
                       </Link>
                       <Link
                         href="/login"
                         onClick={() => setIsMobileOpen(false)}
-                        className={cn(
-                          buttonStyles({ variant: 'primary' }),
-                          wideButton,
-                          'flex w-full'
-                        )}
+                        className={cn(buttonStyles({ variant: 'primary' }), noTilt, 'flex w-full')}
                       >
                         Sign in
                       </Link>

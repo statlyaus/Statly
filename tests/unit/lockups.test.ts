@@ -2,6 +2,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { buttonStyles, noTilt } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
+
 // Style guide, "Lockups" (Apple HIG, Lockups, 2026-12-13): a picture, title and caption make one
 // target; items in one row are one size; a focus ring always has room.
 const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8');
@@ -56,11 +59,25 @@ describe('lockups: room to grow', () => {
     expect(source).not.toContain('focus-visible:ring-2');
   });
 
-  it('full-width buttons in the phone and tablet menu do not tilt onto the next button', () => {
-    const source = read('src/components/navigation/MainNavigation.tsx');
-    expect(source).toContain(
-      "hover:rotate-0 motion-safe:not-disabled:not-aria-disabled:hover:scale-100'"
-    );
+  it('noTilt cancels the hover tilt and grow, and keeps the press', () => {
+    for (const variant of ['primary', 'outline', 'danger'] as const) {
+      const merged = cn(buttonStyles({ variant }), noTilt);
+      expect(merged).not.toContain('-rotate-[1.5deg]');
+      expect(merged).not.toContain('scale-[1.03]');
+      expect(merged).toContain('active:scale-95');
+    }
+  });
+
+  it.each([
+    ['src/components/navigation/MainNavigation.tsx', 8],
+    ['src/components/auth/AuthSocialButtons.tsx', 3],
+    ['src/components/auth/AuthForm.tsx', 1],
+    ['src/app/(auth)/forgot-password/ForgotPasswordForm.tsx', 1],
+    ['src/components/draft/DraftTradesExplorerFilters.tsx', 1],
+    ['src/components/waivers/WaiverPlayerTable.tsx', 1],
+  ])('%s full-width buttons do not tilt onto their neighbour', (path, count) => {
+    const source = read(path);
+    expect(source.match(/buttonStyles\([^)]*\),\s*noTilt/g)?.length).toBe(count);
     expect(source).not.toContain('className={buttonStyles()}');
   });
 

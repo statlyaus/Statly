@@ -34,6 +34,10 @@ const buttonDisabled =
 const pressable = 'motion-safe:not-disabled:not-aria-disabled:active:scale-95';
 const tilt =
   'motion-safe:not-disabled:not-aria-disabled:hover:-rotate-[1.5deg] motion-safe:not-disabled:not-aria-disabled:hover:scale-[1.03]';
+// Cancels the tilt on a full-width button: across a wide button the tilted corner lifts past the
+// 8px gap onto its neighbour (Apple, Lockups). Merge it after `buttonStyles()` with `cn`.
+export const noTilt =
+  'motion-safe:not-disabled:not-aria-disabled:hover:rotate-0 motion-safe:not-disabled:not-aria-disabled:hover:scale-100';
 
 export const buttonStyles = cva(
   `inline-flex cursor-pointer items-center justify-center gap-2 rounded-cut font-display font-extrabold transition ${focusOutline} ${pressable} ${buttonDisabled}`,
