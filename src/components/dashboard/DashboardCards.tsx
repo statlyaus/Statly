@@ -12,6 +12,7 @@ import {
   resultStyle,
   TeamMark,
 } from '@/components/scores/MatchupScore';
+import { DisclosureChevron } from '@/components/ui/Disclosure';
 import { buttonStyles, focusInset, focusOutline } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import type {
@@ -324,9 +325,10 @@ export function NeedsYouRail({ items }: { items: NeedsYouItem[] }) {
           aria-expanded={expanded}
           aria-controls="needs-you-list"
           onClick={() => setExpanded((value) => !value)}
-          className={`flex min-h-11 w-full items-center justify-center border-t border-border text-sm font-semibold text-foreground hover:bg-muted ${focusRing}`}
+          className={`flex min-h-11 w-full items-center justify-center gap-1.5 border-t border-border text-sm font-semibold text-foreground hover:bg-muted ${focusRing}`}
         >
-          {expanded ? 'Show fewer' : `Show ${hidden} more`}
+          <DisclosureChevron open={expanded} />
+          {expanded ? 'Show fewer tasks' : `Show ${hidden} more tasks`}
         </button>
       ) : null}
     </RailSection>

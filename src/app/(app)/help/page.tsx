@@ -3,7 +3,9 @@ import type { ReactNode } from 'react';
 
 export const metadata: Metadata = { title: 'Help' };
 
+import { disclosureSummary } from '@/components/ui/Disclosure';
 import { NO_LOSERS_EXPLANATION } from '@/lib/leagueFormatOptions';
+import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
 
 // The rules here restate docs/product/league-competition-rules.md and docs/domain/. Change them together.
@@ -74,7 +76,7 @@ export default function HelpPage() {
           the league is published. Your league settings show the ones in play.
         </p>
         <details className="pt-1">
-          <summary className="cursor-pointer font-medium text-foreground">
+          <summary className={cn(disclosureSummary, 'font-medium text-foreground')}>
             All selectable category abbreviations
           </summary>
           <ul className="mt-2 grid grid-cols-1 gap-1 sm:grid-cols-2">

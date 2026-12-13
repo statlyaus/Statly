@@ -197,11 +197,11 @@ describe('ModularDashboard', () => {
 
     const rail = await screen.findByRole('region', { name: /Needs you now/ });
     expect(within(rail).getAllByRole('link')).toHaveLength(4);
-    const toggle = within(rail).getByRole('button', { name: 'Show 2 more' });
+    const toggle = within(rail).getByRole('button', { name: 'Show 2 more tasks' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(toggle);
     expect(within(rail).getAllByRole('link')).toHaveLength(6);
-    expect(within(rail).getByRole('button', { name: 'Show fewer' })).toHaveAttribute(
+    expect(within(rail).getByRole('button', { name: 'Show fewer tasks' })).toHaveAttribute(
       'aria-expanded',
       'true'
     );
