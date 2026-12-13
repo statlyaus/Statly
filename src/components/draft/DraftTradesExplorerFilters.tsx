@@ -97,10 +97,13 @@ export function DraftTradesExplorerFilters({ explorer }: { explorer: DraftTrades
           <Listbox value={selectedClub} onChange={setClub}>
             <div className="relative">
               <ListboxButton
-                aria-labelledby="draft-trades-club-filter-label"
-                className="flex h-8 w-full items-center justify-between gap-2 rounded-cut border border-border bg-background px-2.5 text-left text-sm transition hover:border-foreground/25 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25 data-[open]:border-primary/60 data-[open]:ring-2 data-[open]:ring-primary/20"
+                aria-labelledby="draft-trades-club-filter-label draft-trades-club-filter-value"
+                className={cn(fieldStyles(), 'flex items-center justify-between gap-2 text-left')}
               >
-                <span className="flex min-w-0 flex-1 items-center gap-2">
+                <span
+                  id="draft-trades-club-filter-value"
+                  className="flex min-w-0 flex-1 items-center gap-2"
+                >
                   {selectedClub ? (
                     <>
                       <DraftTeamLogo
@@ -113,7 +116,7 @@ export function DraftTradesExplorerFilters({ explorer }: { explorer: DraftTrades
                       <span className="truncate">{selectedClubLabel}</span>
                     </>
                   ) : (
-                    <span className="truncate text-foreground/80">All clubs</span>
+                    <span className="truncate text-field-foreground/80">All clubs</span>
                   )}
                 </span>
                 <span className="shrink-0 text-xs text-muted-foreground" aria-hidden>
