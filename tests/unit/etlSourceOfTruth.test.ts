@@ -67,7 +67,8 @@ describe('ETL source-of-truth architecture', () => {
 
     expect(fixtureFetcher).toContain('fetch_fixture(season = season, source = "footywire")');
     expect(fixtureProcessor).toContain("from './fixtureIngest'");
-    expect(fixtureProcessor).toContain("collection('matches')");
+    expect(fixtureProcessor).toContain("from './fixtureStore'");
+    expect(fixtureProcessor).toContain('pgFixtureStore');
     expect(fixtureProcessor).toContain('process.exitCode = 1');
     expect(liveGuard).toContain('await refreshFixtureIfDue()');
     expect(liveGuard).toContain('skipping this cycle');
