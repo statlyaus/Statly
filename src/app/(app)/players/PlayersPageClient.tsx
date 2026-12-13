@@ -12,14 +12,20 @@ import {
   tableStyles,
 } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
+import type { Player } from '@/types/players';
 
 import {
-  FANTASY_CATEGORIES,
-  REAL_DATA_NINE_CATEGORY_PRESET,
-  type FantasyCategoryKey,
-} from '@/types/fantasyCategories';
-import { readPerGameValue } from '@/lib/players/readPerGameValue';
-import type { Player, PlayerSeasonStatSource } from '@/types/players';
+  filterAndSortPlayers,
+  formatPlayerAverage,
+  getPlayerGamesPlayed,
+  getPlayerPerGame,
+  parsePlayersSortDir,
+  parsePlayersSortKey,
+  PLAYERS_CATEGORY_COLUMNS,
+  PLAYERS_PAGE_SIZE,
+  type PlayersSortDir,
+  type PlayersSortKey,
+} from './playersPageHelpers';
 
 interface PlayersPageClientProps {
   players: Player[];
@@ -29,86 +35,26 @@ interface PlayersPageClientProps {
   season: number | null;
 }
 
-type SortKey = 'name' | 'games' | FantasyCategoryKey;
-type SortDir = 'asc' | 'desc';
-
-const PAGE_SIZE = 50;
-
-const CATEGORY_COLUMNS = REAL_DATA_NINE_CATEGORY_PRESET.map((key) => ({
-  key,
-  label: FANTASY_CATEGORIES[key].label,
-  shortLabel: FANTASY_CATEGORIES[key].shortLabel ?? FANTASY_CATEGORIES[key].label,
-}));
-
-const VALID_SORT_KEYS = new Set<string>(['name', 'games', ...REAL_DATA_NINE_CATEGORY_PRESET]);
-
-function parseSortKey(value: string | null): SortKey {
-  if (value && VALID_SORT_KEYS.has(value)) {
-    return value as SortKey;
-  }
-  return 'name';
-}
-
-function parseSortDir(value: string | null, sortKey: SortKey): SortDir {
-  if (value === 'asc' || value === 'desc') return value;
-  return sortKey === 'name' ? 'asc' : 'desc';
-}
-
-function gamesPlayed(player: Player): number {
-  const games = (player as Player & { games?: unknown }).games;
-  return typeof games === 'number' && games > 0 ? games : 0;
-}
-
-/** The season source the stats came from; older records without one are season totals. */
-function seasonSource(player: Player): PlayerSeasonStatSource {
-  const recorded = player.statsSeason
-    ? player.statsBySeason?.[String(player.statsSeason)]
-    : undefined;
-  if (recorded) return recorded;
-  const stats = player.stats ?? {};
-  return {
-    games: gamesPlayed(player),
-    dataThrough: null,
-    stats,
-    basisByStat: Object.fromEntries(Object.keys(stats).map((key) => [key, 'TOTAL' as const])),
-  };
-}
-
-function perGame(player: Player, key: FantasyCategoryKey): number | null {
-  return readPerGameValue(seasonSource(player), key);
-}
-
-function sortValue(player: Player, key: SortKey): string | number | null {
-  if (key === 'name') return player.name;
-  if (key === 'games') return gamesPlayed(player) || null;
-  return perGame(player, key);
-}
-
-function formatAverage(value: number | null): string {
-  if (value === null) return '–';
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
-}
-
 export default function PlayersPageClient({ players, seasons, season }: PlayersPageClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialQuery = searchParams?.get('q') ?? '';
   const initialTeamFilter = searchParams?.get('club') || 'ALL';
-  const initialSortKey = parseSortKey(searchParams?.get('sort') ?? null);
-  const initialSortDir = parseSortDir(searchParams?.get('dir') ?? null, initialSortKey);
+  const initialSortKey = parsePlayersSortKey(searchParams?.get('sort') ?? null);
+  const initialSortDir = parsePlayersSortDir(searchParams?.get('dir') ?? null, initialSortKey);
 
   const [query, setQuery] = useState(initialQuery);
   const [teamFilter, setTeamFilter] = useState(initialTeamFilter);
-  const [sortKey, setSortKey] = useState<SortKey>(initialSortKey);
-  const [sortDir, setSortDir] = useState<SortDir>(initialSortDir);
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [sortKey, setSortKey] = useState<PlayersSortKey>(initialSortKey);
+  const [sortDir, setSortDir] = useState<PlayersSortDir>(initialSortDir);
+  const [visibleCount, setVisibleCount] = useState(PLAYERS_PAGE_SIZE);
 
   const buildPlayersUrl = useCallback(
     (next: {
       q?: string;
       club?: string;
-      sort?: SortKey;
-      dir?: SortDir;
+      sort?: PlayersSortKey;
+      dir?: PlayersSortDir;
       seasonValue?: string | number | null;
     }) => {
       const params = new URLSearchParams();
@@ -134,7 +80,7 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
   );
 
   const syncUrl = useCallback(
-    (next: { q?: string; club?: string; sort?: SortKey; dir?: SortDir }) => {
+    (next: { q?: string; club?: string; sort?: PlayersSortKey; dir?: PlayersSortDir }) => {
       router.replace?.(buildPlayersUrl(next), { scroll: false });
     },
     [buildPlayersUrl, router]
@@ -150,47 +96,27 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
     [players]
   );
 
-  const visiblePlayers = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
-    const direction = sortDir === 'asc' ? 1 : -1;
-
-    return players
-      .filter(
-        (player) =>
-          (teamFilter === 'ALL' || player.team === teamFilter) &&
-          (normalizedQuery.length === 0 ||
-            player.name.toLowerCase().includes(normalizedQuery) ||
-            player.team?.toLowerCase().includes(normalizedQuery))
-      )
-      .sort((a, b) => {
-        const aValue = sortValue(a, sortKey);
-        const bValue = sortValue(b, sortKey);
-        if (aValue === null && bValue === null) return a.name.localeCompare(b.name);
-        if (aValue === null) return 1;
-        if (bValue === null) return -1;
-        if (typeof aValue === 'number' && typeof bValue === 'number') {
-          return (aValue - bValue) * direction || a.name.localeCompare(b.name);
-        }
-        return String(aValue).localeCompare(String(bValue)) * direction;
-      });
-  }, [players, teamFilter, query, sortDir, sortKey]);
+  const visiblePlayers = useMemo(
+    () => filterAndSortPlayers(players, { query, teamFilter, sortKey, sortDir }),
+    [players, teamFilter, query, sortDir, sortKey]
+  );
 
   const shownPlayers = visiblePlayers.slice(0, visibleCount);
-  const nextPageCount = Math.min(PAGE_SIZE, visiblePlayers.length - shownPlayers.length);
+  const nextPageCount = Math.min(PLAYERS_PAGE_SIZE, visiblePlayers.length - shownPlayers.length);
 
-  const sortBy = (key: SortKey) => {
-    const nextDir: SortDir =
+  const sortBy = (key: PlayersSortKey) => {
+    const nextDir: PlayersSortDir =
       key === sortKey ? (sortDir === 'asc' ? 'desc' : 'asc') : key === 'name' ? 'asc' : 'desc';
     setSortKey(key);
     setSortDir(nextDir);
-    setVisibleCount(PAGE_SIZE);
+    setVisibleCount(PLAYERS_PAGE_SIZE);
     syncUrl({ sort: key, dir: nextDir });
   };
 
-  const ariaSort = (key: SortKey) =>
+  const ariaSort = (key: PlayersSortKey) =>
     key === sortKey ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none';
 
-  const sortButton = (key: SortKey, label: string, content: ReactNode) => (
+  const sortButton = (key: PlayersSortKey, label: string, content: ReactNode) => (
     <button
       type="button"
       onClick={() => sortBy(key)}
@@ -228,7 +154,7 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
               onChange={(event) => {
                 const nextQuery = event.target.value;
                 setQuery(nextQuery);
-                setVisibleCount(PAGE_SIZE);
+                setVisibleCount(PLAYERS_PAGE_SIZE);
                 syncUrl({ q: nextQuery });
               }}
               placeholder="Search player or club"
@@ -243,7 +169,7 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
             onChange={(event) => {
               const nextClub = event.target.value;
               setTeamFilter(nextClub);
-              setVisibleCount(PAGE_SIZE);
+              setVisibleCount(PLAYERS_PAGE_SIZE);
               syncUrl({ club: nextClub });
             }}
             className={fieldStyles()}
@@ -311,7 +237,7 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
                   >
                     {sortButton('games', 'Games played', <abbr title="Games played">GP</abbr>)}
                   </th>
-                  {CATEGORY_COLUMNS.map((column) => (
+                  {PLAYERS_CATEGORY_COLUMNS.map((column) => (
                     <th
                       key={column.key}
                       scope="col"
@@ -356,9 +282,9 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
                         'px-2 py-2 text-muted-foreground'
                       )}
                     >
-                      {gamesPlayed(player) || '–'}
+                      {getPlayerGamesPlayed(player) || '–'}
                     </td>
-                    {CATEGORY_COLUMNS.map((column) => (
+                    {PLAYERS_CATEGORY_COLUMNS.map((column) => (
                       <td
                         key={column.key}
                         className={cn(
@@ -368,7 +294,7 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
                           column.key === sortKey && 'font-semibold'
                         )}
                       >
-                        {formatAverage(perGame(player, column.key))}
+                        {formatPlayerAverage(getPlayerPerGame(player, column.key))}
                       </td>
                     ))}
                   </tr>
@@ -377,7 +303,7 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
             </table>
           </div>
           <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            {CATEGORY_COLUMNS.map((column) => (
+            {PLAYERS_CATEGORY_COLUMNS.map((column) => (
               <li key={column.key}>
                 <span className="font-semibold text-foreground">{column.shortLabel}</span>{' '}
                 {column.label}
@@ -387,7 +313,7 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
           {nextPageCount > 0 ? (
             <button
               type="button"
-              onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
+              onClick={() => setVisibleCount((count) => count + PLAYERS_PAGE_SIZE)}
               className={buttonStyles({ className: 'mx-auto' })}
             >
               Show {nextPageCount} more {nextPageCount === 1 ? 'player' : 'players'}

@@ -36,7 +36,7 @@ describe('public tables', () => {
 // columns keep their own overrides through `cn`, so only the table itself and the no-stripes rule
 // are pinned here.
 const fantasyTables = [
-  'src/app/(app)/drafts/history/[id]/page.tsx',
+  'src/app/(app)/drafts/history/[id]/DraftHistoryDetailViews.tsx',
   'src/app/(app)/leagues/[id]/teams/[memberId]/page.tsx',
   'src/app/(app)/players/PlayersPageClient.tsx',
   'src/components/matchLogs/MatchLogGrid.tsx',
