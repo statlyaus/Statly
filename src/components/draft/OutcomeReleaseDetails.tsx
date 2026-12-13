@@ -1,6 +1,8 @@
 import type { AflDraftTradeOutcomeListResponse } from '@/types/aflDraftTradeOutcomes';
 
 import { formatDate } from './outcomesExplorerModel';
+import { disclosureSummary } from '@/components/ui/Disclosure';
+import { cn } from '@/lib/utils';
 
 type Consistency = AflDraftTradeOutcomeListResponse['consistency'];
 
@@ -69,7 +71,7 @@ export function OutcomeReleaseDetails({
       ) : null}
       {consistency.supportedScope.length > 0 || consistency.excludedScope.length > 0 ? (
         <details className="mt-4 border-t border-border pt-2 text-sm">
-          <summary className="min-h-11 cursor-pointer py-3 font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <summary className={cn(disclosureSummary, 'font-semibold text-foreground')}>
             Coverage and limitations
           </summary>
           <div className="grid gap-4 pb-2 text-muted-foreground sm:grid-cols-2">

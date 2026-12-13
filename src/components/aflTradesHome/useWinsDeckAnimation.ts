@@ -166,6 +166,7 @@ export function useWinsDeckAnimation(cards: readonly WinsDeckCard[]): WinsDeckAn
           context,
           card.points,
           { from: card.fromColour, to: card.toColour },
+          card.scaleTop,
           scale,
           clock,
           {
@@ -276,6 +277,7 @@ export function useWinsDeckAnimation(cards: readonly WinsDeckCard[]): WinsDeckAn
           context,
           card.points,
           { from: card.fromColour, to: card.toColour },
+          card.scaleTop,
           scale,
           0,
           { x: -999, strength: 0, season: card.points.length > 0 ? card.points.length - 1 : null },

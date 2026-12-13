@@ -107,6 +107,18 @@ export function LineageTradePanel({
                   </span>
                 ) : null}
               </p>
+              <p
+                aria-hidden="true"
+                className="mt-1 flex justify-between gap-3 ts-small text-muted-foreground"
+              >
+                <span>Asset</span>
+                <span>
+                  <abbr title="Player Approximate Value" className="no-underline">
+                    PAV
+                  </abbr>{' '}
+                  now
+                </span>
+              </p>
               <ul className="mt-1">
                 {got.map((asset) => (
                   <li
@@ -120,6 +132,7 @@ export function LineageTradePanel({
                       </span>
                     </span>
                     <span className="font-semibold whitespace-nowrap tabular-nums">
+                      <span className="sr-only">PAV now </span>
                       <AssetValue asset={asset} />
                     </span>
                   </li>

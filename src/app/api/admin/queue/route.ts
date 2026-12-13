@@ -59,28 +59,105 @@ export async function GET(request: NextRequest) {
   }
 }
 
+const MAX_JOBS_LIMIT = 200;
+const DEFAULT_JOBS_LIMIT = 50;
+const MIN_FAILED_FOR_RATE_ALERT = 5;
+
+async function readQueueStats(): Promise<{ stats: QueueStats; totalJobs: number }> {
+  const counts = await draftQueue.getJobCounts(
+    'waiting',
+    'active',
+    'completed',
+    'failed',
+    'delayed',
+    'paused'
+  );
+
+  const stats: QueueStats = {
+    waiting: counts.waiting ?? 0,
+    active: counts.active ?? 0,
+    completed: counts.completed ?? 0,
+    failed: counts.failed ?? 0,
+    delayed: counts.delayed ?? 0,
+    paused: counts.paused ?? 0,
+  };
+
+  return {
+    stats,
+    totalJobs: Object.values(stats).reduce((sum, count) => sum + count, 0),
+  };
+}
+
+async function readQueueHealth(existingStats?: QueueStats): Promise<{
+  health: QueueHealth;
+  counts: { waiting: number; active: number; failed: number; delayed: number };
+}> {
+  const [stats, activeJobs] = await Promise.all([
+    existingStats ? Promise.resolve(existingStats) : readQueueStats().then((r) => r.stats),
+    draftQueue.getActive(0, 199),
+  ]);
+
+  const health: QueueHealth = {
+    isHealthy: true,
+    issues: [],
+    recommendations: [],
+  };
+
+  // Check for high failure rate only when enough failed jobs exist to avoid false alerts on idle queues
+  const volume = stats.waiting + stats.active + stats.completed + stats.failed;
+  const failureRate = volume > 0 ? (stats.failed / volume) * 100 : 0;
+
+  if (stats.failed >= MIN_FAILED_FOR_RATE_ALERT && failureRate > 10) {
+    health.isHealthy = false;
+    health.issues.push(`High failure rate: ${failureRate.toFixed(1)}%`);
+    health.recommendations.push('Review failed jobs and implement better error handling');
+  }
+
+  // Check for stuck jobs
+  const now = Date.now();
+  const stuckJobs = activeJobs.filter((job) => {
+    const processedOn = job.processedOn ?? job.timestamp;
+    return processedOn && now - processedOn > 5 * 60 * 1000;
+  });
+
+  if (stuckJobs.length > 0) {
+    health.isHealthy = false;
+    health.issues.push(`${stuckJobs.length} potentially stuck jobs detected`);
+    health.recommendations.push('Review active jobs for stalled processing');
+  }
+
+  // Check for large backlog
+  if (stats.waiting > 100) {
+    health.issues.push(`Large job backlog: ${stats.waiting} waiting jobs`);
+    health.recommendations.push(
+      'Consider scaling up workers or reviewing job processing efficiency'
+    );
+  }
+
+  // Check for too many delayed jobs
+  if (stats.delayed > 50) {
+    health.issues.push(`Many delayed jobs: ${stats.delayed} delayed jobs`);
+    health.recommendations.push('Review job scheduling and delay patterns');
+  }
+
+  return {
+    health,
+    counts: {
+      waiting: stats.waiting,
+      active: stats.active,
+      failed: stats.failed,
+      delayed: stats.delayed,
+    },
+  };
+}
+
 async function getQueueStats() {
   try {
-    const [waiting, active, completed, failed, delayed] = await Promise.all([
-      draftQueue.getWaiting(),
-      draftQueue.getActive(),
-      draftQueue.getCompleted(),
-      draftQueue.getFailed(),
-      draftQueue.getDelayed(),
-    ]);
-
-    const stats: QueueStats = {
-      waiting: waiting.length,
-      active: active.length,
-      completed: completed.length,
-      failed: failed.length,
-      delayed: delayed.length,
-      paused: 0, // BullMQ doesn't have a paused state in the same way
-    };
+    const { stats, totalJobs } = await readQueueStats();
 
     return successResponse({
       stats,
-      totalJobs: Object.values(stats).reduce((sum, count) => sum + count, 0),
+      totalJobs,
       timestamp: new Date().toISOString(),
     });
   } catch (error) {
@@ -94,26 +171,32 @@ async function getQueueStats() {
 async function getJobsList(searchParams: URLSearchParams) {
   try {
     const status = searchParams.get('status') || 'active';
-    const limit = Number(searchParams.get('limit')) || 50;
-    const offset = Number(searchParams.get('offset')) || 0;
+    const rawLimit = Number(searchParams.get('limit'));
+    const rawOffset = Number(searchParams.get('offset'));
+    const limit =
+      Number.isInteger(rawLimit) && rawLimit > 0
+        ? Math.min(rawLimit, MAX_JOBS_LIMIT)
+        : DEFAULT_JOBS_LIMIT;
+    const offset = Number.isInteger(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
+    const end = offset + limit - 1;
 
     let jobs: unknown[] = [];
 
     switch (status) {
       case 'waiting':
-        jobs = await draftQueue.getWaiting(offset, offset + limit);
+        jobs = await draftQueue.getWaiting(offset, end);
         break;
       case 'active':
-        jobs = await draftQueue.getActive(offset, offset + limit);
+        jobs = await draftQueue.getActive(offset, end);
         break;
       case 'completed':
-        jobs = await draftQueue.getCompleted(offset, offset + limit);
+        jobs = await draftQueue.getCompleted(offset, end);
         break;
       case 'failed':
-        jobs = await draftQueue.getFailed(offset, offset + limit);
+        jobs = await draftQueue.getFailed(offset, end);
         break;
       case 'delayed':
-        jobs = await draftQueue.getDelayed(offset, offset + limit);
+        jobs = await draftQueue.getDelayed(offset, end);
         break;
       default:
         return errorResponse('Invalid status parameter', 400);
@@ -165,64 +248,11 @@ async function getJobsList(searchParams: URLSearchParams) {
 
 async function getQueueHealth() {
   try {
-    const [waiting, active, failed, delayed] = await Promise.all([
-      draftQueue.getWaiting(),
-      draftQueue.getActive(),
-      draftQueue.getFailed(),
-      draftQueue.getDelayed(),
-    ]);
-
-    const health: QueueHealth = {
-      isHealthy: true,
-      issues: [],
-      recommendations: [],
-    };
-
-    // Check for high failure rate
-    const totalJobs = waiting.length + active.length + failed.length;
-    const failureRate = totalJobs > 0 ? (failed.length / totalJobs) * 100 : 0;
-
-    if (failureRate > 10) {
-      health.isHealthy = false;
-      health.issues.push(`High failure rate: ${failureRate.toFixed(1)}%`);
-      health.recommendations.push('Review failed jobs and implement better error handling');
-    }
-
-    // Check for stuck jobs
-    const now = Date.now();
-    const stuckJobs = active.filter((job) => {
-      const processedOn = job.processedOn ?? job.timestamp;
-      return processedOn && now - processedOn > 5 * 60 * 1000;
-    });
-
-    if (stuckJobs.length > 0) {
-      health.isHealthy = false;
-      health.issues.push(`${stuckJobs.length} potentially stuck jobs detected`);
-      health.recommendations.push('Review active jobs for stalled processing');
-    }
-
-    // Check for large backlog
-    if (waiting.length > 100) {
-      health.issues.push(`Large job backlog: ${waiting.length} waiting jobs`);
-      health.recommendations.push(
-        'Consider scaling up workers or reviewing job processing efficiency'
-      );
-    }
-
-    // Check for too many delayed jobs
-    if (delayed.length > 50) {
-      health.issues.push(`Many delayed jobs: ${delayed.length} delayed jobs`);
-      health.recommendations.push('Review job scheduling and delay patterns');
-    }
+    const { health, counts } = await readQueueHealth();
 
     return successResponse({
       health,
-      counts: {
-        waiting: waiting.length,
-        active: active.length,
-        failed: failed.length,
-        delayed: delayed.length,
-      },
+      counts,
       timestamp: new Date().toISOString(),
     });
   } catch (error) {
@@ -291,8 +321,8 @@ async function getQueueMetrics() {
       })),
       processingMetrics: {
         averageProcessingTime: avgProcessingTime,
-        minProcessingTime: Math.min(...processingTimes) || 0,
-        maxProcessingTime: Math.max(...processingTimes) || 0,
+        minProcessingTime: processingTimes.length > 0 ? Math.min(...processingTimes) : 0,
+        maxProcessingTime: processingTimes.length > 0 ? Math.max(...processingTimes) : 0,
         sampleSize: processingTimes.length,
       },
       timestamp: new Date().toISOString(),
@@ -307,25 +337,18 @@ async function getQueueMetrics() {
 
 async function getQueueOverview() {
   try {
-    // Get basic queue information
-    const [statsResponse, healthResponse] = await Promise.all([getQueueStats(), getQueueHealth()]);
-
-    if (!statsResponse.ok || !healthResponse.ok) {
-      return errorResponse('Failed to get queue overview', 500);
-    }
-
-    const stats = await statsResponse.json();
-    const health = await healthResponse.json();
+    const { stats, totalJobs } = await readQueueStats();
+    const { health } = await readQueueHealth(stats);
 
     return successResponse({
       overview: {
         queueName: 'draftQueue',
-        isHealthy: health.data.health.isHealthy,
-        totalJobs: stats.data.totalJobs,
-        activeJobs: stats.data.stats.active,
-        waitingJobs: stats.data.stats.waiting,
-        failedJobs: stats.data.stats.failed,
-        issues: health.data.health.issues,
+        isHealthy: health.isHealthy,
+        totalJobs,
+        activeJobs: stats.active,
+        waitingJobs: stats.waiting,
+        failedJobs: stats.failed,
+        issues: health.issues,
       },
       lastUpdated: new Date().toISOString(),
     });

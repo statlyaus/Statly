@@ -9,6 +9,7 @@ import type { AflTradeStory } from '@/server/aflTradeIntelligence/valuation/real
 import { TradeName } from './ReadAs';
 import {
   clubStyle,
+  formatPav,
   formatSigned,
   inSentence,
   isProjection,
@@ -16,6 +17,7 @@ import {
   tradeLeader,
   verdictTail,
 } from './tradePageModel';
+import { checkpointName } from './valueLineChart';
 
 /**
  * The top of a public trade page (owner, 2026-11-16: every trade gets a collage). It is drawn from
@@ -75,6 +77,8 @@ function LeadBand({ story }: { story: AflTradeStory }) {
       boxed: checkpoint.kind === 'trade',
       draft: checkpoint.kind === 'draft',
       text: tied ? 'Level' : `${leader.clubName} ${formatSigned(net)}`,
+      // Read as when, then who led and by how much: the picture puts the year last and drops PAV.
+      spoken: `${checkpointName(checkpoint)}: ${tied ? 'level' : `${leader.clubName} ahead by ${formatPav(net)} PAV`}`,
       style: tied ? null : clubStyle(leader.clubName),
     };
   });
@@ -94,11 +98,13 @@ function LeadBand({ story }: { story: AflTradeStory }) {
       >
         {stops.map((stop, index) => (
           <li key={stop.key} className={index % 2 === 0 ? 'tc-stop tc-stop-up' : 'tc-stop'}>
-            <span className="tc-stop-words">
+            <span className="sr-only">{stop.spoken}</span>
+            <span aria-hidden="true" className="tc-stop-words">
               <span className="sc-line-chapter">{stop.kind}</span>
               <span className="sc-hand tc-stop-lead">{stop.text}</span>
             </span>
             <span
+              aria-hidden="true"
               className="tc-stop-year sc-label"
               style={{
                 background: stop.style?.fill ?? 'var(--sc-grey)',

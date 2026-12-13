@@ -1,6 +1,8 @@
 import type { AflDraftTradeOutcomeMetricCheck } from '@/types/aflDraftTradeOutcomes';
 
 import { formatDate, formatMetricValue, statusClass, statusLabel } from './outcomesExplorerModel';
+import { disclosureSummary } from '@/components/ui/Disclosure';
+import { cn } from '@/lib/utils';
 
 /** One metric's recorded and observed values, its check status and the evidence used. */
 export function OutcomeMetricCheck({
@@ -59,7 +61,7 @@ export function OutcomeMetricCheck({
       ) : null}
       {check.sources.length > 0 ? (
         <details className="mt-3 border-t border-border pt-3 text-xs text-muted-foreground">
-          <summary className="min-h-11 cursor-pointer py-3 font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <summary className={cn(disclosureSummary, 'font-semibold text-foreground')}>
             Evidence used ({check.sources.length})
           </summary>
           <ul className="space-y-2 pb-1">

@@ -6,7 +6,6 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Spinner } from '@/components/ui/Spinner';
 import type { MatchLogTableProps } from './matchLogTableTypes';
 import { MatchLogDetailModal } from './MatchLogDetailModal';
-import { MatchLogFilters } from './MatchLogFilters';
 import { MatchLogGrid } from './MatchLogGrid';
 import { MatchLogToolbar } from './MatchLogToolbar';
 import { useMatchLogTableState } from './useMatchLogTableState';
@@ -77,8 +76,6 @@ const MatchLogTable = (props: MatchLogTableProps) => {
       <div className="min-w-0 border border-border bg-card p-4">
         <div className="min-w-0">
           <MatchLogToolbar table={table} />
-
-          <MatchLogFilters table={table} />
 
           <MatchLogGrid table={table} />
 

@@ -26,22 +26,21 @@ async function backfillData(options: BackfillOptions): Promise<void> {
       failures.push(`${season} fixture`);
     }
 
-    for (let round = startRound; round <= endRound; round++) {
-      console.log(`Processing Season ${season}, Round ${round}...`);
+    const roundRange = `${startRound}-${endRound}`;
+    console.log(`Processing Season ${season}, Rounds ${roundRange} in a single fetch...`);
 
-      try {
-        await runFetchPipeline({ season, round, backfillMode: true });
-        console.log(`✓ Completed Season ${season}, Round ${round}`);
+    try {
+      await runFetchPipeline({ season, round: roundRange, backfillMode: true });
+      console.log(`✓ Completed Season ${season}, Rounds ${roundRange}`);
 
-        // Rate limiting delay
-        if (delay > 0) {
-          await new Promise((resolve) => setTimeout(resolve, delay));
-        }
-      } catch (error) {
-        console.error(`✗ Error processing Season ${season}, Round ${round}:`, error);
-        failures.push(`${season}R${round}`);
-        // Continue with next round/season
+      // Rate limiting delay between seasons
+      if (delay > 0 && season < endSeason) {
+        await new Promise((resolve) => setTimeout(resolve, delay));
       }
+    } catch (error) {
+      console.error(`✗ Error processing Season ${season}, Rounds ${roundRange}:`, error);
+      failures.push(`${season}R${roundRange}`);
+      // Continue with next season
     }
   }
 

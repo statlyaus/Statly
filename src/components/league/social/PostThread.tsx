@@ -8,24 +8,21 @@ import { buttonStyles } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import type { SocialPost, SocialReply, SocialReportReason } from '@/types/social';
 
+import type { SocialMemberPermissions } from './LeagueChatPanel';
 import SafeSocialText from './SafeSocialText';
 import SocialAuthor from './SocialAuthor';
 import SocialComposer from './SocialComposer';
 import SocialReportButton from './SocialReportButton';
 import SocialRemoveButton from './SocialRemoveButton';
 
-interface PostThreadProps {
-  post: SocialPost;
-  replies: SocialReply[];
+export interface PostThreadStatus {
   loading: boolean;
   hasMore: boolean;
-  mutedUntil?: string | null;
-  canManage: boolean;
-  canPublish: boolean;
   error?: string | null;
   submitError?: string | null;
-  visible?: boolean;
-  compact?: boolean;
+}
+
+export interface PostThreadActions {
   onDismissSubmitError?: () => void;
   onBack: () => void;
   onRetry: () => Promise<void> | void;
@@ -43,6 +40,16 @@ interface PostThreadProps {
   onLatestVisibleChange?: (visible: boolean) => void;
 }
 
+export interface PostThreadProps {
+  post: SocialPost;
+  replies: SocialReply[];
+  status: PostThreadStatus;
+  permissions: SocialMemberPermissions;
+  actions: PostThreadActions;
+  visible?: boolean;
+  compact?: boolean;
+}
+
 const BOTTOM_THRESHOLD_PX = 72;
 
 function isNearBottom(element: HTMLElement): boolean {
@@ -52,26 +59,26 @@ function isNearBottom(element: HTMLElement): boolean {
 export default function PostThread({
   post,
   replies,
-  loading,
-  hasMore,
-  mutedUntil,
-  canManage,
-  canPublish,
-  error,
-  submitError,
+  status,
+  permissions,
+  actions,
   visible = true,
   compact = false,
-  onDismissSubmitError,
-  onBack,
-  onRetry,
-  onLoadMore,
-  onReply,
-  onUpdatePost,
-  onRemovePost,
-  onRemoveReply,
-  onReport,
-  onLatestVisibleChange,
 }: PostThreadProps): React.JSX.Element {
+  const { loading, hasMore, error, submitError } = status;
+  const { mutedUntil, canManage, canPublish } = permissions;
+  const {
+    onDismissSubmitError,
+    onBack,
+    onRetry,
+    onLoadMore,
+    onReply,
+    onUpdatePost,
+    onRemovePost,
+    onRemoveReply,
+    onReport,
+    onLatestVisibleChange,
+  } = actions;
   const [replying, setReplying] = useState(false);
   const [moderating, setModerating] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);

@@ -15,7 +15,7 @@ export function LeagueAutoPickWaiverSection({ form }: { form: LeagueSettingsForm
         Auto-pick and waivers
       </h3>
       <div className="mt-4 grid gap-4 md:grid-cols-3">
-        <label className="flex min-h-10 items-center gap-3 text-sm font-medium text-foreground">
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium text-foreground">
           <input
             type="checkbox"
             checked={settings.draft.autoPickRules.enabled}

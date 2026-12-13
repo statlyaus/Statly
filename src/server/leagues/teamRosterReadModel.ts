@@ -2,7 +2,7 @@ import 'server-only';
 
 import { prisma } from '@/lib/prisma';
 
-import { getLeagueMembershipAccess } from './membership';
+import { getLeagueMembershipAccess, isActivePrismaMembership } from './membership';
 
 export interface LeagueTeamRosterPlayer {
   id: string;
@@ -42,6 +42,8 @@ export async function loadAuthorizedLeagueTeamRoster({
       id: true,
       teamName: true,
       teamLogoUrl: true,
+      isActive: true,
+      status: true,
       rosterPlayers: {
         select: {
           player: { select: { id: true, name: true, club: true, position: true } },
@@ -50,7 +52,7 @@ export async function loadAuthorizedLeagueTeamRoster({
       },
     },
   });
-  if (!member) return { ok: false, status: 'not-found' };
+  if (!member || !isActivePrismaMembership(member)) return { ok: false, status: 'not-found' };
 
   const players = member.rosterPlayers.map(({ player }) => player);
 

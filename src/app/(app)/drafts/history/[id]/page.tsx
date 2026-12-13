@@ -19,7 +19,8 @@ import { withSafeNext } from '@/lib/safeRedirect';
 import { buildPreferenceCookie, LAST_LEAGUE_ID_COOKIE } from '@/lib/uiPreferences';
 import type { DraftHistoryDetail } from '@/server/draft/readModels/draftHistoryReadModel';
 import { SearchField } from '@/components/ui/SearchField';
-import { alertStyles, buttonStyles, chipStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles, chipStyles, focusInset } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import { Spinner } from '@/components/ui/Spinner';
 
 import {
@@ -210,7 +211,8 @@ export default function DraftHistoryDetailPage() {
 
         {!isLoading && !error && draft && (
           <>
-            <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+            {/* One row, two matching cards (Apple, Lockups: same size in a row). */}
+            <section className="grid gap-4 lg:grid-cols-2">
               <DraftHistoryPickFeature label="First pick" pick={draft.firstPick} />
               <DraftHistoryPickFeature label="Final pick" pick={draft.lastPick} />
             </section>
@@ -230,6 +232,7 @@ export default function DraftHistoryDetailPage() {
                     ] as const
                   ).map((tab, index, tabs) => {
                     const Icon = tab.icon;
+                    const isSelected = activeTab === tab.id;
                     return (
                       <button
                         key={tab.id}
@@ -254,10 +257,12 @@ export default function DraftHistoryDetailPage() {
                           setActiveTab(next.id);
                           document.getElementById(`draft-history-tab-${next.id}`)?.focus();
                         }}
-                        className={chipStyles({
-                          picked: activeTab === tab.id,
-                          className: 'justify-center',
-                        })}
+                        className={cn(
+                          chipStyles({ picked: isSelected }),
+                          // Packed 4px apart, so the ring sits inside the tab, not over the next one.
+                          focusInset,
+                          'justify-center'
+                        )}
                       >
                         <Icon className="h-4 w-4" aria-hidden="true" />
                         {tab.label}

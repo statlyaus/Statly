@@ -160,6 +160,12 @@ async function claimDuplicateKey(key: string): Promise<DuplicateClaim> {
   // Fast-path: local cache hit
   if (dedupManager.isDuplicateLocal(key)) return { duplicate: true, token: null };
 
+  // Avoid opening a Redis connection on no-Redis deployments (e.g. Netlify).
+  if (!isRedisConfigured()) {
+    dedupManager.markLocal(key);
+    return { duplicate: false, token: null };
+  }
+
   try {
     const rawClient = getPublisherClient();
     if (!isRedisKVClient(rawClient)) {
@@ -299,11 +305,11 @@ export async function POST(request: NextRequest) {
     .digest('hex')
     .slice(0, 12);
 
-  // Rate limit per trusted client IP (UA when no trusted IP): 60 per minute on the shared Redis
-  // counter, counted in this process while Redis is unavailable. Not per sessionId: the client
-  // writes that, so a fresh one would buy a fresh budget.
+  // Rate limit per trusted client IP (shared 'unknown' bucket when no trusted IP): 60 per minute
+  // on the shared Redis counter, counted in this process while Redis is unavailable. Never key on
+  // client-controlled headers (sessionId or User-Agent), which callers could rotate for fresh quota.
   const ua = request.headers.get('user-agent') ?? 'unknown';
-  const identifier = getTrustedClientIp(request.headers) ?? ua;
+  const identifier = getTrustedClientIp(request.headers) ?? 'unknown';
   const idHash = crypto.createHash('sha256').update(identifier).digest('hex').slice(0, 16);
   const { count } = await countRateLimitHit({
     key: `rate-limit:web-vitals:${idHash}`,

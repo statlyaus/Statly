@@ -50,4 +50,22 @@ describe('metrics exposition', () => {
     expect(output).toContain('exposition_histogram_seconds_bucket{r="a|b=c",le="1"} 1');
     expect(output).toContain('exposition_histogram_seconds_count{r="a|b=c"} 1');
   });
+
+  it('escapes backslashes, quotes and line feeds in label values', () => {
+    incCounter('exposition_escape_total', 1, { path: 'C:\\x "q"\nnext' });
+
+    expect(renderPrometheus([])).toContain(
+      'exposition_escape_total{path="C:\\\\x \\"q\\"\\nnext"} 1'
+    );
+  });
+
+  it('puts the le label after the last label when a label value contains a closing brace', () => {
+    registerHistogram('exposition_brace_seconds', [1]);
+    observeHistogram('exposition_brace_seconds', 0.5, { a: 'x}y', b: 'z' });
+
+    const output = renderHistograms();
+
+    expect(output).toContain('exposition_brace_seconds_bucket{a="x}y",b="z",le="1"} 1');
+    expect(output).toContain('exposition_brace_seconds_bucket{a="x}y",b="z",le="+Inf"} 1');
+  });
 });

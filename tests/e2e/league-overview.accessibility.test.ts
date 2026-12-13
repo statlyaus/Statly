@@ -81,10 +81,11 @@ for (const viewport of [
         )
         .toBe(true);
 
-      const focusOutlineStyle = await moreButton.evaluate(
-        (element) => window.getComputedStyle(element).outlineStyle
-      );
-      expect(focusOutlineStyle).not.toBe('none');
+      const hasVisibleFocusIndicator = await moreButton.evaluate((element) => {
+        const style = window.getComputedStyle(element);
+        return style.outlineStyle !== 'none' || style.boxShadow !== 'none';
+      });
+      expect(hasVisibleFocusIndicator).toBe(true);
 
       await page.keyboard.press('Enter');
       const leagueSettingsItem = page.getByRole('menuitem', { name: 'League settings' });

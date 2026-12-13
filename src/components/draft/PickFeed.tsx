@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useId } from 'react';
 
 import { Clock3, Sparkles, User, Star } from 'lucide-react';
 
 import { ClubSquare } from '@/components/ui/ClubSquare';
-import { chipStyles } from '@/components/ui/controlStyles';
+import { chipStyles, focusOutline } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { cn } from '@/lib/utils';
 
@@ -136,6 +136,7 @@ export default function PickFeed({
     return () => window.clearTimeout(timeoutId);
   }, [picks.length, autoScroll, contentId]);
 
+  const autoScrollId = useId();
   const filterOptions = [
     { key: 'all' as FilterType, label: 'All', count: picks.length },
     {
@@ -176,7 +177,7 @@ export default function PickFeed({
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-3 gap-2">
+        <div role="group" aria-label="Filter picks" className="mt-4 grid grid-cols-3 gap-2">
           {filterOptions.map(({ key, label, count }) => {
             const selected = filter === key;
             return (
@@ -197,18 +198,22 @@ export default function PickFeed({
           })}
         </div>
 
-        <div className="mt-4 flex items-center justify-between border border-border bg-card px-3 py-2">
+        <label
+          htmlFor={autoScrollId}
+          className="mt-4 flex min-h-11 cursor-pointer items-center justify-between border border-border bg-card px-3 py-2"
+        >
           <span className="text-xs font-medium text-card-foreground">Auto-scroll on new picks</span>
           <button
+            id={autoScrollId}
             type="button"
             onClick={() => setAutoScroll((value) => !value)}
             className={cn(
-              'inline-flex h-7 w-12 items-center rounded-cut px-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+              'inline-flex h-7 w-12 items-center rounded-cut border-2 border-foreground px-0.5 transition-colors',
+              focusOutline,
               autoScroll ? 'bg-primary' : 'bg-muted'
             )}
             role="switch"
             aria-checked={autoScroll}
-            aria-label="Auto-scroll on new picks"
           >
             <span
               className={cn(
@@ -217,7 +222,7 @@ export default function PickFeed({
               )}
             />
           </button>
-        </div>
+        </label>
       </div>
 
       <div id={contentId} className="min-h-0 flex-1 overflow-y-auto">
@@ -236,9 +241,9 @@ export default function PickFeed({
             </p>
           </div>
         ) : (
-          <div className="flex flex-col gap-3 p-3">
+          <ol aria-label="Picks, newest first" className="flex flex-col gap-3 p-3">
             {filteredPicks.map((pick) => (
-              <div
+              <li
                 key={pick.id}
                 data-pick-state={
                   isMyPick(pick) ? 'mine' : isWatchlistPick(pick) ? 'watchlist' : 'standard'
@@ -248,12 +253,13 @@ export default function PickFeed({
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-start gap-3">
                     <div className="flex size-10 flex-shrink-0 items-center justify-center bg-primary text-sm font-semibold text-primary-foreground">
+                      <span className="sr-only">Pick </span>
                       {pick.overall}
                     </div>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <div className="flex min-w-0 items-center gap-2">
-                          <h4 className="truncate text-sm font-semibold text-foreground">
+                          <h4 className="break-words text-sm font-semibold text-foreground">
                             {pick.player.name}
                           </h4>
                           <span className="shrink-0 text-xs text-muted-foreground">
@@ -286,6 +292,7 @@ export default function PickFeed({
                           {getTeamName(pick.slot)}
                         </span>
                         <span>Round {pick.round}</span>
+                        <span>Slot {pick.slot}</span>
                         <span>{pick.player.club}</span>
                       </div>
                     </div>
@@ -299,16 +306,9 @@ export default function PickFeed({
                     </div>
                   </div>
                 </div>
-                <div className="mt-3 bg-muted px-3 py-2 text-xs text-muted-foreground">
-                  <span>
-                    Slot {pick.slot}
-                    <span className="mx-1.5 text-muted-foreground">/</span>
-                    Pick {pick.overall}
-                  </span>
-                </div>
-              </div>
+              </li>
             ))}
-          </div>
+          </ol>
         )}
       </div>
 

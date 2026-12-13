@@ -68,6 +68,20 @@ describe('trade tree margin rail', () => {
     unmount();
   });
 
+  it.each(trades)('names the unit, PAV, on the rail and strip scales in %s', (tradeId) => {
+    const story = aflTradeStorySamples.load(tradeId)!.story;
+    if (!tradeTree(story).margin) return;
+    const { container, unmount } = render(<TradeTree story={story} />);
+    const rail = container.querySelector('.tt-rail svg')!;
+    expect(rail.querySelector('[data-unit]')!.textContent).toBe('PAV');
+    for (const strip of container.querySelectorAll('svg.tt-strip')) {
+      const ends = [...strip.querySelectorAll('[data-tick]')].map(({ textContent }) => textContent);
+      expect(ends[0], strip.getAttribute('class')!).toMatch(/ PAV$/u);
+      expect(ends.at(-1), strip.getAttribute('class')!).toMatch(/ PAV$/u);
+    }
+    unmount();
+  });
+
   it.each(trades)('reads the margin history to screen readers in %s', (tradeId) => {
     const story = aflTradeStorySamples.load(tradeId)!.story;
     const margin = tradeTree(story).margin;

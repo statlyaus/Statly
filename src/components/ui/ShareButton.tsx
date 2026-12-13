@@ -47,6 +47,7 @@ export function ShareButton({
   className,
 }: ShareButtonProps) {
   const [outcome, setOutcome] = useState<Outcome>({ kind: 'idle' });
+  const sharingRef = useRef(false);
   const manualRef = useRef<HTMLInputElement>(null);
   const manualId = useId();
 
@@ -63,6 +64,7 @@ export function ShareButton({
   }, [outcome]);
 
   async function share() {
+    if (sharingRef.current) return;
     // Read at the click, so a page that changes its address or title as it is used shares what is
     // on screen.
     const absolute = new URL(url ?? window.location.href, window.location.origin).toString();
@@ -73,13 +75,21 @@ export function ShareButton({
       ...(body ? { text: body } : {}),
     };
     if (typeof navigator.share === 'function') {
+      sharingRef.current = true;
       try {
         await navigator.share(data);
         return;
       } catch (error) {
-        // Closing the sheet is a choice, not a failure.
-        if (error instanceof DOMException && error.name === 'AbortError') return;
+        // Closing the sheet or tapping Share while it is already open is not a failure.
+        if (
+          error instanceof DOMException &&
+          (error.name === 'AbortError' || error.name === 'InvalidStateError')
+        ) {
+          return;
+        }
         // Anything else (a denied permission): copy the link instead.
+      } finally {
+        sharingRef.current = false;
       }
     }
     const copied = await copyText(absolute);
@@ -87,7 +97,7 @@ export function ShareButton({
   }
 
   return (
-    <div className={cn('flex flex-col items-start gap-1', className)}>
+    <div className={cn('flex flex-col items-start gap-1 print:hidden', className)}>
       <button
         type="button"
         onClick={() => void share()}

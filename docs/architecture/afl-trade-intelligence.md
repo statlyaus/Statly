@@ -4422,13 +4422,16 @@ code change. Top to bottom:
   names clubs in full where the picture abbreviates them, lists every asset and pick a callout
   shortens to "and N more", and keeps a surname of more than one word whole ("van Rooyen"). One line
   above the band says how to read it (panels in arrival order, all one width whatever their PAV; pins
-  for each trade, draft and event; the end block for where the trade stands), and a "Show the
+  for each trade, draft and event; the end block for where the trade stands; a solid diamond pin and
+  a heavier box for a major event, so it differs by shape as well as colour), and a "Show the
   shortened notes in full" disclosure under it lists each callout that is cut short (2026-12-12 chart
   review). Its events slot shows the story's sourced events, which are empty for now.
 - **This trade over time** (value-line method step 7): each club's line on this trade as a chart, at the
   trade, each draft and each season end, symmetric about zero so above the middle line is ahead. It
   leads with one line naming the club ahead at the latest checkpoint and its net in PAV. The y-axis
-  steps by 1, 2, 2.5 or 5 times a power of ten (at least 5), two or three steps each side of zero. A
+  steps by 1, 2, 2.5 or 5 times a power of ten (at least 5), two or three steps each side of zero.
+  Each draft's x-axis label carries its year ("2020 draft"), and the chart's slider is described by
+  the takeaway and the line under it (2026-12-13 chart polish). A
   point whose net leaves out a pending value is hollow. A readout above the chart is its legend: it
   rests on the latest checkpoint and follows the pointer, or the arrow keys on the chart's slider.
   The slider's value text reads each point out, so the readout is not a live region as well.

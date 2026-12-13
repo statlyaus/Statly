@@ -66,7 +66,6 @@ export function AflTradeStoryPage({ model }: { model: AflTradePageModel }) {
               title={tradePageTitle(story)}
               text={`${headline(model)}.`}
               url={tradeStoryHref(story.trade.id, 'public')}
-              size="sm"
             />
           ) : null}
         </div>

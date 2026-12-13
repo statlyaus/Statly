@@ -107,7 +107,9 @@ export interface WaiverFAABSystemProps {
 export type WaiverSortKey = 'statlyZ' | 'name' | 'position' | 'club';
 
 export const PLAYER_COLUMN_WIDTH = 340;
-export const PROFILE_COLUMN_WIDTH = 180;
+// Phones get a narrower pinned Player column, as the draft board does; long names wrap in it.
+export const MOBILE_PLAYER_COLUMN_WIDTH = 160;
+export const PROFILE_COLUMN_WIDTH = 112;
 export const STAT_COLUMN_WIDTH = 88;
 export const ACTIONS_COLUMN_WIDTH = 280;
 

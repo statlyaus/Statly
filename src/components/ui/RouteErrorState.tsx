@@ -62,7 +62,8 @@ export function RouteErrorState({
         {error.digest && (
           <p className="mb-4 font-mono text-xs text-muted-foreground">Reference: {error.digest}</p>
         )}
-        <div className="flex flex-col items-center gap-2 sm:flex-row sm:justify-center">
+        {/* Stacked on a phone, both actions are one width (Apple, Lockups: same size in a group). */}
+        <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:justify-center">
           <button type="button" onClick={retry} className={buttonStyles({ variant: 'primary' })}>
             <RefreshCw aria-hidden="true" className="size-5" />
             Try again

@@ -32,8 +32,8 @@ export default function DataDeletionPage() {
             <em>Account Deletion Request</em>.
           </li>
           <li>
-            We will verify your request and confirm deletion. You will receive a confirmation email
-            when the process is complete.
+            We will verify your request and finish deleting your account within 30 days. You will
+            receive a confirmation email once deletion is complete.
           </li>
         </ol>
 

@@ -4,11 +4,13 @@ import React from 'react';
 
 import { ClubSquare } from '@/components/ui/ClubSquare';
 import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
+import { StatlyZInfoPopover } from '@/components/ui/StatlyZInfoPopover';
 import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 import {
   ACTIONS_COLUMN_WIDTH,
   formatCategoryAverage,
+  MOBILE_PLAYER_COLUMN_WIDTH,
   PLAYER_COLUMN_WIDTH,
   PROFILE_COLUMN_WIDTH,
   readCategoryAverage,
@@ -53,7 +55,7 @@ export function WaiverPlayerTable({
 }): React.JSX.Element {
   const statColumnCount = Math.max(visibleCategories.length, 1);
   const tableMinWidth =
-    PLAYER_COLUMN_WIDTH +
+    MOBILE_PLAYER_COLUMN_WIDTH +
     PROFILE_COLUMN_WIDTH +
     statColumnCount * STAT_COLUMN_WIDTH +
     ACTIONS_COLUMN_WIDTH;
@@ -65,7 +67,7 @@ export function WaiverPlayerTable({
         tabIndex={0}
         role="region"
         aria-label="Available waiver players"
-        className="overflow-x-auto focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-[3px] lg:max-h-[680px] lg:overflow-auto"
+        className="overflow-x-auto focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-[3px] lg:max-h-[680px] lg:overflow-auto print:max-h-none print:overflow-visible"
       >
         <table
           className={cn(tableStyles.table, 'table-fixed')}
@@ -73,10 +75,18 @@ export function WaiverPlayerTable({
           aria-label="Available waiver players"
         >
           <caption className="sr-only">
-            Available waiver players with profile, league stats, and waiver claim actions.
+            Available waiver players with Statly Z, league stats, and waiver claim actions.
           </caption>
           <colgroup>
-            <col style={{ width: PLAYER_COLUMN_WIDTH }} />
+            <col
+              className="w-[var(--waiver-player-col)] sm:w-[var(--waiver-player-col-sm)]"
+              style={
+                {
+                  '--waiver-player-col': `${MOBILE_PLAYER_COLUMN_WIDTH}px`,
+                  '--waiver-player-col-sm': `${PLAYER_COLUMN_WIDTH}px`,
+                } as React.CSSProperties
+              }
+            />
             <col style={{ width: PROFILE_COLUMN_WIDTH }} />
             {visibleCategories.length > 0 ? (
               visibleCategories.map((category) => (
@@ -87,21 +97,24 @@ export function WaiverPlayerTable({
             )}
             <col style={{ width: ACTIONS_COLUMN_WIDTH }} />
           </colgroup>
-          <thead className="sticky top-0 z-10 border-b border-border bg-muted text-sm font-medium text-muted-foreground">
+          <thead className="sticky top-0 z-10 border-b border-border bg-muted text-sm font-medium text-muted-foreground print:static">
             <tr className={cn(tableStyles.headRow, 'bg-transparent')}>
               <th
                 scope="col"
                 rowSpan={visibleCategories.length > 0 ? 2 : 1}
-                className={cn(tableStyles.th, 'sm:px-5')}
+                className={cn(tableStyles.th, 'sticky left-0 z-20 bg-muted sm:px-5')}
               >
                 Player
               </th>
               <th
                 scope="col"
                 rowSpan={visibleCategories.length > 0 ? 2 : 1}
-                className={tableStyles.th}
+                className={cn(tableStyles.th, tableStyles.number)}
               >
-                Profile
+                <span className="inline-flex items-center justify-end gap-1">
+                  Statly Z
+                  <StatlyZInfoPopover align="start" />
+                </span>
               </th>
               <th
                 scope={visibleCategories.length > 0 ? 'colgroup' : 'col'}
@@ -153,14 +166,24 @@ export function WaiverPlayerTable({
                   key={player.id}
                   className={cn(
                     tableStyles.row,
-                    'transition-colors hover:bg-muted/50',
+                    'group transition-colors hover:bg-muted/50',
                     isSelected && 'bg-primary/5'
                   )}
                 >
-                  <th scope="row" className={cn(tableStyles.td, 'font-normal sm:px-5')}>
+                  <th
+                    scope="row"
+                    className={cn(
+                      tableStyles.td,
+                      // Pinned, so it must stay opaque: mix the row's selected and hover tints into the card.
+                      'sticky left-0 z-[1] font-normal shadow-[1px_0_0_0_var(--border)] transition-colors group-hover:bg-[color-mix(in_srgb,var(--muted)_50%,var(--card))] sm:px-5',
+                      isSelected
+                        ? 'bg-[color-mix(in_srgb,var(--primary)_5%,var(--card))]'
+                        : 'bg-card'
+                    )}
+                  >
                     <div className="flex min-w-0 items-center gap-3">
                       <div className="min-w-0">
-                        <div className="truncate text-base font-semibold text-foreground">
+                        <div className="break-words text-base font-semibold leading-snug text-foreground">
                           {player.name}
                         </div>
                         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
@@ -175,20 +198,8 @@ export function WaiverPlayerTable({
                       </div>
                     </div>
                   </th>
-                  <td className={tableStyles.td}>
-                    <div className="space-y-2">
-                      <div>
-                        <div className="text-[0.6875rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-                          Statly Z
-                        </div>
-                        <div className="mt-1 text-lg font-semibold leading-none text-foreground">
-                          {statlyZ === null ? 'Pending' : statlyZ.toFixed(2)}
-                        </div>
-                      </div>
-                      <span className="inline-flex rounded-md border border-border bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
-                        On waivers
-                      </span>
-                    </div>
+                  <td className={cn(tableStyles.td, tableStyles.number, 'font-semibold')}>
+                    {statlyZ === null ? 'Pending' : statlyZ.toFixed(2)}
                   </td>
                   {visibleCategories.length > 0 ? (
                     visibleCategories.map((category) => (

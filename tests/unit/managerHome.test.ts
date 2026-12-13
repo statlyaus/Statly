@@ -73,11 +73,15 @@ function buildClient(input: {
     leagueTradeOffer: { findMany: vi.fn().mockResolvedValue(input.offers ?? []) },
     teamAction: { findMany: vi.fn().mockResolvedValue(input.claims ?? []) },
     leagueStanding: { findMany: vi.fn().mockResolvedValue(input.standings ?? []) },
-    leagueMatchup: { findFirst: vi.fn().mockResolvedValue(input.matchup ?? null) },
-    leagueLineup: { findUnique: vi.fn().mockResolvedValue(input.lineup ?? null) },
+    leagueMatchup: {
+      findMany: vi.fn().mockResolvedValue(input.matchup ? [input.matchup] : []),
+    },
+    leagueLineup: {
+      findMany: vi.fn().mockResolvedValue(input.lineup ? [input.lineup] : []),
+    },
     leagueMatchupScore: { findMany: vi.fn().mockResolvedValue(input.recentScores ?? []) },
     league: {},
-    leagueCompetitionRound: {},
+    leagueCompetitionRound: { findMany: vi.fn().mockResolvedValue([]) },
   };
 }
 
@@ -200,11 +204,12 @@ describe('loadManagerHome', () => {
 
     expect(client.leagueTradeOffer.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: {
+        where: expect.objectContaining({
           recipientMemberId: { in: ['member-1'] },
+          thread: expect.objectContaining({ season: expect.any(Object) }),
           status: 'PROPOSED',
           expiresAt: { gt: now },
-        },
+        }),
       })
     );
     expect(home.leagues[0].tradeOffersAwaitingYou).toEqual({
@@ -223,12 +228,15 @@ describe('loadManagerHome', () => {
       ],
       standings: [standing('member-1', 2, 1), standing('member-2', 3, 0)],
       matchup: {
+        competitionRoundId: 'round-2',
         homeMemberId: 'member-2',
         awayMemberId: 'member-1',
+        byeMemberId: null,
         homeCategoryWins: 1,
         awayCategoryWins: 1,
         scores: [
           {
+            memberId: 'member-1',
             categoriesJson: [
               { category: 'goals', homeValue: 9, awayValue: 12, winner: 'away' },
               { category: 'tackles', homeValue: 60, awayValue: 50, winner: 'home' },
@@ -236,11 +244,16 @@ describe('loadManagerHome', () => {
           },
         ],
       },
-      lineup: { players: Array.from({ length: 15 }, (_, index) => ({ id: `p${index}` })) },
+      lineup: {
+        leagueId: 'league-1',
+        memberId: 'member-1',
+        round: 3,
+        players: Array.from({ length: 15 }, (_, index) => ({ id: `p${index}` })),
+      },
       recentScores: [
-        { matchupWin: true, matchupLoss: false },
-        { matchupWin: false, matchupLoss: true },
-        { matchupWin: false, matchupLoss: false },
+        { leagueId: 'league-1', memberId: 'member-1', matchupWin: true, matchupLoss: false },
+        { leagueId: 'league-1', memberId: 'member-1', matchupWin: false, matchupLoss: true },
+        { leagueId: 'league-1', memberId: 'member-1', matchupWin: false, matchupLoss: false },
       ],
     });
     const loadSeasonState = vi.fn().mockResolvedValue(
@@ -264,29 +277,31 @@ describe('loadManagerHome', () => {
     expect(client.leagueMatchupScore.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
-          leagueId: 'league-1',
-          seasonId: 'season-1',
-          memberId: 'member-1',
-          status: 'FINAL',
+          OR: [{ leagueId: 'league-1', seasonId: 'season-1', status: 'FINAL' }],
         },
-        take: 5,
       })
     );
     expect(client.leagueStanding.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { leagueId: 'league-1', seasonId: 'season-1' } })
+      expect.objectContaining({
+        where: { OR: [{ leagueId: 'league-1', seasonId: 'season-1' }] },
+      })
     );
     expect(league.ladder?.map((row) => [row.position, row.teamName, row.isYou])).toEqual([
       [1, 'Hard Ball Gets', false],
       [2, 'Ball Magnets', true],
     ]);
-    expect(client.leagueMatchup.findFirst).toHaveBeenCalledWith(
+    expect(client.leagueMatchup.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
-          competitionRoundId: 'round-2',
           OR: [
-            { homeMemberId: 'member-1' },
-            { awayMemberId: 'member-1' },
-            { byeMemberId: 'member-1' },
+            {
+              competitionRoundId: 'round-2',
+              OR: [
+                { homeMemberId: 'member-1' },
+                { awayMemberId: 'member-1' },
+                { byeMemberId: 'member-1' },
+              ],
+            },
           ],
         },
       })

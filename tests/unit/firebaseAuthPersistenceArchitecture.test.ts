@@ -63,8 +63,9 @@ describe('Firebase auth persistence architecture', () => {
     expect(authWorker).toMatch(/unsubscribe\?\.\(\)/);
     expect(authWorker).toMatch(/setTimeout\(\(\)\s*=>\s*finish\(null\),\s*AUTH_TOKEN_TIMEOUT_MS\)/);
     expect(authWorker).toMatch(
-      /return\s+await\s+fetch\(new Request\(request,\s*{\s*headers\s*}\)\)/
+      /authenticatedRequest\s*=\s*new Request\(request,\s*{\s*headers\s*}\)/
     );
+    expect(authWorker).toMatch(/return\s+await\s+fetch\(authenticatedRequest\)/);
   });
 
   it('fails production worker builds with incomplete Firebase configuration', () => {

@@ -48,65 +48,75 @@ function NineCategoryRankingsTable({ players }: Props): React.JSX.Element {
     return 'border border-foreground bg-card text-foreground';
   };
 
-  const renderStatIcon = (zScore: number) => {
+  const getStatTier = (zScore: number): { icon: React.JSX.Element; label: string } => {
     const className = 'mx-auto size-3.5';
-    if (zScore >= 2) return <Flame aria-hidden="true" className={className} />;
-    if (zScore >= 1) return <Star aria-hidden="true" className={className} />;
-    if (zScore >= 0.5) return <TrendingUp aria-hidden="true" className={className} />;
-    if (zScore >= -0.5) return <Minus aria-hidden="true" className={className} />;
-    if (zScore >= -1) return <TrendingDown aria-hidden="true" className={className} />;
-    return <ArrowDown aria-hidden="true" className={className} />;
+    if (zScore >= 2) {
+      return { icon: <Flame aria-hidden="true" className={className} />, label: 'Elite' };
+    }
+    if (zScore >= 1) {
+      return { icon: <Star aria-hidden="true" className={className} />, label: 'Excellent' };
+    }
+    if (zScore >= 0.5) {
+      return {
+        icon: <TrendingUp aria-hidden="true" className={className} />,
+        label: 'Above average',
+      };
+    }
+    if (zScore >= -0.5) {
+      return { icon: <Minus aria-hidden="true" className={className} />, label: 'Average' };
+    }
+    if (zScore >= -1) {
+      return {
+        icon: <TrendingDown aria-hidden="true" className={className} />,
+        label: 'Below average',
+      };
+    }
+    return { icon: <ArrowDown aria-hidden="true" className={className} />, label: 'Poor' };
   };
 
   return (
-    <div className={cn(tableStyles.frame, 'relative overflow-hidden')}>
+    <div className={cn(tableStyles.frame, 'relative overflow-hidden print:overflow-visible')}>
       <div
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Scrollable table needs a keyboard-scroll target.
         tabIndex={0}
         role="region"
         aria-label="Nine category player rankings"
-        className="overflow-x-auto focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-[3px] lg:max-h-[80vh] lg:overflow-auto"
+        className="overflow-x-auto focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-[3px] lg:max-h-[80vh] lg:overflow-auto print:max-h-none print:overflow-visible"
       >
         <table className={cn(tableStyles.table, 'min-w-full')}>
           <caption className="sr-only">Nine category player rankings table</caption>
-          <thead className="bg-muted sticky top-0 z-50 border-b-[1.5px] border-foreground">
+          <thead className="sticky top-0 z-50 border-b-[1.5px] border-foreground bg-muted print:static">
             <tr className={cn(tableStyles.headRow, 'border-b-[1.5px] border-foreground bg-muted')}>
-              <th scope="col" className={cn(tableStyles.th, 'sticky top-0 bg-muted px-3')}>
+              <th scope="col" className={cn(tableStyles.th, 'bg-muted px-3')}>
                 Rank
               </th>
-              <th scope="col" className={cn(tableStyles.th, 'sticky top-0 bg-muted')}>
+              {/* Player stays pinned on sideways scroll; Rank scrolls under it. */}
+              <th scope="col" className={cn(tableStyles.th, 'sticky left-0 z-10 bg-muted')}>
                 Player
               </th>
-              <th scope="col" className={cn(tableStyles.th, 'sticky top-0 bg-muted px-3')}>
+              <th scope="col" className={cn(tableStyles.th, 'bg-muted px-3')}>
                 Team
               </th>
-              <th scope="col" className={cn(tableStyles.th, 'sticky top-0 bg-muted px-3')}>
-                Pos
+              <th scope="col" className={cn(tableStyles.th, 'bg-muted px-3')}>
+                <abbr title="Position" className="no-underline">
+                  Pos
+                </abbr>
               </th>
-              <th
-                scope="col"
-                className={cn(tableStyles.th, tableStyles.number, 'sticky top-0 bg-muted px-3')}
-              >
+              <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'bg-muted px-3')}>
                 Games
               </th>
-              <th
-                scope="col"
-                className={cn(tableStyles.th, tableStyles.number, 'sticky top-0 bg-muted px-3')}
-              >
+              <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'bg-muted px-3')}>
                 Overall
               </th>
               {CATEGORY_COLUMNS.map(({ key, label, shortLabel }) => (
                 <th
                   key={key}
                   scope="col"
-                  className={cn(tableStyles.th, tableStyles.number, 'sticky top-0 bg-muted px-2')}
+                  className={cn(tableStyles.th, tableStyles.number, 'bg-muted px-2')}
                 >
-                  <div>
-                    <abbr title={label} className="no-underline">
-                      {shortLabel}
-                    </abbr>
-                  </div>
-                  <div className="text-xs opacity-75">avg/z</div>
+                  <abbr title={label} className="no-underline">
+                    {shortLabel}
+                  </abbr>
                 </th>
               ))}
             </tr>
@@ -120,7 +130,12 @@ function NineCategoryRankingsTable({ players }: Props): React.JSX.Element {
                     {player.rank}
                   </span>
                 </td>
-                <td className={cn(tableStyles.td, 'whitespace-nowrap')}>
+                <td
+                  className={cn(
+                    tableStyles.td,
+                    'sticky left-0 z-[1] whitespace-nowrap bg-card shadow-[1px_0_0_0_var(--border)]'
+                  )}
+                >
                   <div className="text-sm font-medium text-foreground">{player.playerName}</div>
                 </td>
                 <td className={cn(tableStyles.td, 'whitespace-nowrap px-3')}>
@@ -155,6 +170,7 @@ function NineCategoryRankingsTable({ players }: Props): React.JSX.Element {
                       </td>
                     );
                   }
+                  const tier = getStatTier(z);
                   return (
                     <td
                       key={cat}
@@ -162,7 +178,10 @@ function NineCategoryRankingsTable({ players }: Props): React.JSX.Element {
                     >
                       <div className={`text-xs px-1 py-1 rounded ${getStatColor(z)}`}>
                         <div className="font-bold">{perGame.toFixed(1)}</div>
-                        <div className="mt-0.5 opacity-80">{renderStatIcon(z)}</div>
+                        <div className="mt-0.5 opacity-80">
+                          {tier.icon}
+                          <span className="sr-only"> {tier.label}</span>
+                        </div>
                       </div>
                     </td>
                   );

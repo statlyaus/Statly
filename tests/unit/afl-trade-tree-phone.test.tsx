@@ -84,7 +84,7 @@ describe('the note under a phone lane', () => {
     ({
       label: '2021 pick 1',
       via: null,
-      onward: onward ? { beforeColumn: 0, clubNames: onward } : null,
+      onward: onward ? { beforeColumn: 0, clubNames: onward, years: onward.map(() => 2021) } : null,
       drafted: { column: 0, selection: 1 },
       endReason: 'closed',
       player: { name, clubName, away: true },
@@ -98,7 +98,7 @@ describe('the note under a phone lane', () => {
 
   it('leaves the club out when the path already says it was traded there', () => {
     expect(laneNote(away('Alexander Ugle-Hagan', 'Western Bulldogs', ['Western Bulldogs']))).toBe(
-      '2021 pick 1 · traded to Western Bulldogs · drafted at 1 · stint ended'
+      '2021 pick 1 · traded to Western Bulldogs in 2021 · drafted at 1 · stint ended'
     );
   });
 

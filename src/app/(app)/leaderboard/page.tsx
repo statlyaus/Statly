@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
@@ -6,6 +7,7 @@ import { LAST_LEAGUE_ID_COOKIE, parseLeaguePreference } from '@/lib/uiPreference
 import { loadMemberLeagueOptions } from '@/server/leagues/memberLeagueOptions';
 
 export const dynamic = 'force-dynamic';
+export const metadata: Metadata = { title: 'Standings | Statly' };
 
 /**
  * Retired route: the Ladder tool showed the same panel as a league's Standings tab. Old bookmarks

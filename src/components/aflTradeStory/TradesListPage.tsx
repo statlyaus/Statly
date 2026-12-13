@@ -79,7 +79,7 @@ export function TradesListPage({
 
   return (
     <div
-      className="afl-trade-story grid min-h-screen lg:h-[calc(100dvh-4rem)] lg:min-h-0 lg:grid-cols-[20rem_minmax(0,1fr)] lg:grid-rows-[auto_minmax(0,1fr)] xl:grid-cols-[14rem_20rem_minmax(0,1fr)] xl:grid-rows-[minmax(0,1fr)]"
+      className="afl-trade-story grid min-h-screen print:h-auto lg:h-[calc(100dvh-4rem)] lg:min-h-0 lg:grid-cols-[20rem_minmax(0,1fr)] lg:grid-rows-[auto_minmax(0,1fr)] xl:grid-cols-[14rem_20rem_minmax(0,1fr)] xl:grid-rows-[minmax(0,1fr)]"
       data-surface="paper"
     >
       <div className="lg:col-span-2 xl:hidden">
@@ -90,7 +90,7 @@ export function TradesListPage({
           heading is read first (WCAG 1.3.2). */}
       <section
         aria-labelledby="results-heading"
-        className={`relative bg-card lg:min-h-0 lg:overflow-y-auto lg:border-r lg:border-border xl:col-start-2 xl:row-start-1 ${previewing ? 'max-lg:hidden' : ''}`}
+        className={`relative bg-card print:overflow-visible lg:min-h-0 lg:overflow-y-auto lg:border-r lg:border-border xl:col-start-2 xl:row-start-1 ${previewing ? 'max-lg:hidden' : ''}`}
       >
         <div className="px-4 pt-4 pb-3">
           {/* Shares the list as filtered, without an open trade: a link titled for the list should
@@ -99,7 +99,7 @@ export function TradesListPage({
             <h1 className="font-display ts-head font-extrabold tracking-tight">
               AFL trades, valued
             </h1>
-            <ShareButton size="sm" url={tradesListHref({ ...query, trade: null })} />
+            <ShareButton url={tradesListHref({ ...query, trade: null })} />
           </div>
           <p className="mt-1 ts-small text-muted-foreground">
             Each club’s result so far, in PAV. {source.label}.{' '}

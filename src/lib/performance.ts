@@ -44,7 +44,8 @@ class PerformanceMonitor {
   }
 
   private generateSessionId(): string {
-    return `perf_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    const random = crypto.getRandomValues(new Uint8Array(6));
+    return `perf_${Date.now()}_${Array.from(random, (b) => b.toString(16).padStart(2, '0')).join('')}`;
   }
 
   private shouldSample(): boolean {
@@ -102,7 +103,7 @@ class PerformanceMonitor {
         JSON.stringify({
           ...metric,
           timestamp: Date.now(),
-          url: window.location.href,
+          url: `${window.location.origin}${window.location.pathname}`,
           userAgent: navigator.userAgent,
         })
       );
@@ -143,7 +144,7 @@ class PerformanceMonitor {
           ...metric,
           sessionId: this.sessionId,
           timestamp: Date.now(),
-          url: window.location.href,
+          url: `${window.location.origin}${window.location.pathname}`,
           userAgent: navigator.userAgent,
         }),
       });

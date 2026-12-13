@@ -114,22 +114,20 @@ export function AflDraftTradeOutcomesExplorer({ response, query, filterNotice = 
             undocumented scope cannot silently become an AFL career or receiving-club total.
           </p>
         </div>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Definitions are text people read in turn, so they sit in a list, not a card grid. */}
+        <dl className="mt-5 divide-y divide-border border-y border-border">
           {response.metricDefinitions.map((definition) => (
-            <article
-              key={definition.metric}
-              className="rounded-xl border border-border bg-card p-5 text-card-foreground shadow-sm"
-            >
-              <h3 className="text-base font-semibold text-foreground">{definition.label}</h3>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            <div key={definition.metric} className="py-4">
+              <dt className="text-base font-semibold text-foreground">{definition.label}</dt>
+              <dd className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">
                 {definition.description}
-              </p>
-              <p className="mt-3 border-t border-border pt-3 text-xs leading-5 text-muted-foreground">
+              </dd>
+              <dd className="mt-2 max-w-3xl text-xs leading-5 text-muted-foreground">
                 {definition.comparisonBasis}
-              </p>
-            </article>
+              </dd>
+            </div>
           ))}
-        </div>
+        </dl>
       </section>
 
       {response.items.length > 0 ? (

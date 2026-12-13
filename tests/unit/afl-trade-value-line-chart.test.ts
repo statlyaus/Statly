@@ -249,6 +249,14 @@ describe('value line chart: geometry', () => {
     expect(valueLineChart(pair('Geelong', 'GWS', RISING), 300).xLabels.length).toBeLessThan(10);
   });
 
+  it('names the year on every draft label, so no two x-axis labels read the same', () => {
+    const labels = valueLineChart(pair('Geelong', 'GWS', RISING), 1100).xLabels.map(
+      ({ label }) => label
+    );
+    expect(labels.filter((label) => label.includes('draft'))).toEqual(['2019 draft', '2020 draft']);
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+
   it('keeps every end label, nudged apart so none overlap', () => {
     const level = valueLineChart(pair('Geelong', 'GWS', [...RISING.slice(0, -1), 0.2]), 720);
     expect(level.endLabels.map(({ text }) => text)).toEqual(['GEE +0.2', 'GWS −0.2']);

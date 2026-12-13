@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   SOCIAL_COMPOSER_DRAFT_TTL_MS,
+  clearSocialComposerDraft,
   createSocialComposerAttemptKey,
   getSocialComposerDraftKey,
   readSocialComposerDraft,
@@ -68,5 +69,25 @@ describe('socialComposerDraft', () => {
     vi.stubGlobal('crypto', { randomUUID: () => 'attempt-uuid' });
     expect(createSocialComposerAttemptKey('chat')).toBe('chat:attempt-uuid');
     vi.unstubAllGlobals();
+  });
+
+  it('swallows storage quota and security errors on read, write, and clear', () => {
+    const failingStorage = {
+      getItem: () => {
+        throw new DOMException('Blocked', 'SecurityError');
+      },
+      setItem: () => {
+        throw new DOMException('Quota exceeded', 'QuotaExceededError');
+      },
+      removeItem: () => {
+        throw new DOMException('Blocked', 'SecurityError');
+      },
+    };
+
+    expect(readSocialComposerDraft(failingStorage, 'k')).toBeNull();
+    expect(() =>
+      writeSocialComposerDraft(failingStorage, 'k', { value: 'hello', attemptKey: 'chat:1' })
+    ).not.toThrow();
+    expect(() => clearSocialComposerDraft(failingStorage, 'k')).not.toThrow();
   });
 });

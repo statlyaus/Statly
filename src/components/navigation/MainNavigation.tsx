@@ -9,6 +9,7 @@ import { Menu, MenuButton, MenuItem, MenuItems, MenuSeparator } from '@headlessu
 import { AnimatePresence, motion } from 'framer-motion';
 
 import { useAuth } from '@/contexts/AuthContext';
+import { formatSignInMethod } from '@/lib/authSignInMethod';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import PlayerSearch from '@/components/players/PlayerSearch';
 import { AlertContainer, useAlert } from '@/components/ui/Alert';
@@ -75,7 +76,7 @@ export default function MainNavigation({
           : typeof error === 'string'
             ? error
             : 'An unexpected error occurred';
-      showError('Sign out failed', message, { autoHideDuration: 7000 });
+      showError('Sign out failed', message);
     } finally {
       setIsLoggingOut(false);
     }
@@ -83,6 +84,9 @@ export default function MainNavigation({
 
   const brandHref = isAuthenticated ? '/dashboard' : '/';
   const accountLabel = user?.displayName || user?.email || 'Account';
+  const accountEmail =
+    user?.displayName && user?.email && user.displayName !== user.email ? user.email : null;
+  const signInMethod = formatSignInMethod(user?.providerIds);
   const accountInitial = accountLabel.charAt(0).toUpperCase() || 'S';
   const showLeagueSwitcher = Boolean(user) && shouldShowLeagueSwitcher(pathname);
   const signedInNavigationItems = showBasketball
@@ -99,7 +103,7 @@ export default function MainNavigation({
 
       <header
         data-sticky-header="app"
-        className={`ground-cobalt sticky top-0 z-50 border-b border-transparent ${
+        className={`ground-cobalt sticky top-0 z-50 border-b border-transparent print:hidden ${
           scrolled ? 'shadow-md' : ''
         }`}
         role="banner"
@@ -197,8 +201,11 @@ export default function MainNavigation({
                   )}
                 >
                   <div className="border-b border-border bg-muted px-4 py-3 text-sm">
-                    <p className="font-semibold text-foreground">Signed in</p>
+                    <p className="font-semibold text-foreground">{signInMethod ?? 'Signed in'}</p>
                     <p className="truncate text-muted-foreground">{accountLabel}</p>
+                    {accountEmail ? (
+                      <p className="truncate text-xs text-muted-foreground">{accountEmail}</p>
+                    ) : null}
                   </div>
                   <div className="p-2">
                     <MenuItem>
@@ -209,6 +216,21 @@ export default function MainNavigation({
                     <MenuItem>
                       <Link href="/help" className={menuItemStyles()}>
                         Help
+                      </Link>
+                    </MenuItem>
+                    <MenuItem>
+                      <Link href="/privacy" className={menuItemStyles()}>
+                        Privacy
+                      </Link>
+                    </MenuItem>
+                    <MenuItem>
+                      <Link href="/terms" className={menuItemStyles()}>
+                        Terms
+                      </Link>
+                    </MenuItem>
+                    <MenuItem>
+                      <Link href="/data-deletion" className={menuItemStyles()}>
+                        Delete account
                       </Link>
                     </MenuItem>
                     <MenuSeparator className="my-1 border-t border-border" />
@@ -358,7 +380,12 @@ export default function MainNavigation({
                           <p className="truncate text-sm font-semibold text-foreground">
                             {accountLabel}
                           </p>
-                          <p className="text-xs text-muted-foreground">Signed in</p>
+                          {accountEmail ? (
+                            <p className="truncate text-xs text-muted-foreground">{accountEmail}</p>
+                          ) : null}
+                          <p className="text-xs text-muted-foreground">
+                            {signInMethod ?? 'Signed in'}
+                          </p>
                         </div>
                       </div>
                       <div className="mt-4 grid gap-2">
@@ -368,6 +395,27 @@ export default function MainNavigation({
                           className={buttonStyles()}
                         >
                           Dashboard
+                        </Link>
+                        <Link
+                          href="/privacy"
+                          onClick={() => setIsMobileOpen(false)}
+                          className={buttonStyles()}
+                        >
+                          Privacy
+                        </Link>
+                        <Link
+                          href="/terms"
+                          onClick={() => setIsMobileOpen(false)}
+                          className={buttonStyles()}
+                        >
+                          Terms
+                        </Link>
+                        <Link
+                          href="/data-deletion"
+                          onClick={() => setIsMobileOpen(false)}
+                          className={buttonStyles()}
+                        >
+                          Delete account
                         </Link>
                         <button
                           type="button"

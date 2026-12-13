@@ -153,12 +153,27 @@ export function DraftHistoryRoundsView({
             <table className={cn(tableStyles.table, 'min-w-[920px]')}>
               <thead>
                 <tr className={tableStyles.headRow}>
-                  <th className={cn(tableStyles.th, tableStyles.number, 'px-5')}>Pick</th>
-                  <th className={cn(tableStyles.th, 'px-5')}>Player</th>
-                  <th className={cn(tableStyles.th, 'px-5')}>Team</th>
-                  <th className={cn(tableStyles.th, tableStyles.number, 'px-5')}>Slot</th>
-                  <th className={cn(tableStyles.th, 'px-5')}>Mode</th>
-                  <th className={cn(tableStyles.th, 'px-5')}>Time</th>
+                  <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'px-5')}>
+                    Pick
+                  </th>
+                  <th
+                    scope="col"
+                    className={cn(tableStyles.th, 'sticky left-0 z-10 bg-muted px-5')}
+                  >
+                    Player
+                  </th>
+                  <th scope="col" className={cn(tableStyles.th, 'px-5')}>
+                    Team
+                  </th>
+                  <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'px-5')}>
+                    Slot
+                  </th>
+                  <th scope="col" className={cn(tableStyles.th, 'px-5')}>
+                    Mode
+                  </th>
+                  <th scope="col" className={cn(tableStyles.th, 'px-5')}>
+                    Time
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -260,10 +275,21 @@ export function DraftHistoryRostersView({
             <table className={cn(tableStyles.table, 'min-w-[640px]')}>
               <thead>
                 <tr className={tableStyles.headRow}>
-                  <th className={cn(tableStyles.th, tableStyles.number, 'px-5')}>Pick</th>
-                  <th className={cn(tableStyles.th, 'px-5')}>Player</th>
-                  <th className={cn(tableStyles.th, 'px-5')}>Position</th>
-                  <th className={cn(tableStyles.th, 'px-5')}>Club</th>
+                  <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'px-5')}>
+                    Pick
+                  </th>
+                  <th
+                    scope="col"
+                    className={cn(tableStyles.th, 'sticky left-0 z-10 bg-muted px-5')}
+                  >
+                    Player
+                  </th>
+                  <th scope="col" className={cn(tableStyles.th, 'px-5')}>
+                    Position
+                  </th>
+                  <th scope="col" className={cn(tableStyles.th, 'px-5')}>
+                    Club
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -272,7 +298,14 @@ export function DraftHistoryRostersView({
                     <td className={cn(tableStyles.td, tableStyles.number, 'px-5 font-semibold')}>
                       #{pick.overall}
                     </td>
-                    <td className={cn(tableStyles.td, 'px-5')}>{pick.player.name}</td>
+                    <td
+                      className={cn(
+                        tableStyles.td,
+                        'sticky left-0 z-[1] bg-card px-5 shadow-[1px_0_0_0_var(--border)]'
+                      )}
+                    >
+                      {pick.player.name}
+                    </td>
                     <td className={cn(tableStyles.td, 'px-5 text-muted-foreground')}>
                       {pick.player.position}
                     </td>
@@ -357,7 +390,12 @@ function PickRow({ pick }: { pick: DraftHistoryPick }) {
       <td className={cn(tableStyles.td, tableStyles.number, 'px-5 font-semibold')}>
         #{pick.overall}
       </td>
-      <td className={cn(tableStyles.td, 'px-5')}>
+      <td
+        className={cn(
+          tableStyles.td,
+          'sticky left-0 z-[1] bg-card px-5 shadow-[1px_0_0_0_var(--border)]'
+        )}
+      >
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-semibold text-muted-foreground">
             {getInitials(pick.player.club)}

@@ -28,7 +28,7 @@ export function PerformanceMonitor({
     initializePerformanceMonitoring({
       enableAnalytics,
       enableConsoleLogging,
-      enableLocalStorage: true,
+      enableLocalStorage: false,
       sampleRate,
     });
   }, [enableAnalytics, enableConsoleLogging, sampleRate]);

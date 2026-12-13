@@ -2,6 +2,7 @@
 
 import { X } from 'lucide-react';
 
+import { buttonStyles } from '@/components/ui/controlStyles';
 import type { SocialDiscussionContext } from '@/types/social';
 
 export default function DiscussionContextCard({
@@ -34,7 +35,12 @@ export default function DiscussionContextCard({
           <button
             type="button"
             onClick={onRemove}
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-cut text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={buttonStyles({
+              variant: 'ghost',
+              size: 'md',
+              className:
+                'size-11 shrink-0 px-0 text-muted-foreground no-underline hover:bg-secondary hover:text-foreground',
+            })}
             aria-label="Remove discussion context"
           >
             <X className="size-4" aria-hidden="true" />

@@ -1,7 +1,7 @@
-import type { NextRequest } from 'next/server';
+import type { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
-import { commonErrors, successResponse } from '@/lib/apiResponse';
+import { commonErrors, PUBLIC_CACHE_HEADERS, successResponse } from '@/lib/apiResponse';
 import { searchDraftTrades } from '@/lib/draftTrades/search';
 import { logger } from '@/lib/logger';
 import { limitPublicTradeRequest } from '@/server/aflTradeIntelligence/runtime/publicTradeRateLimit';
@@ -14,7 +14,7 @@ const querySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).optional(),
 });
 
-export async function GET(request: NextRequest) {
+export async function GET(request: NextRequest): Promise<NextResponse> {
   const limited = await limitPublicTradeRequest(request);
   if (limited) return limited;
   try {
@@ -34,7 +34,8 @@ export async function GET(request: NextRequest) {
         hits,
       },
       200,
-      { total: hits.length }
+      { total: hits.length },
+      PUBLIC_CACHE_HEADERS
     );
   } catch (error) {
     logger.error('Failed to search draft trades', error);

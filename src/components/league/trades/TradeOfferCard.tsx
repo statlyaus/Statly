@@ -1,9 +1,11 @@
 'use client';
 
-import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useId } from 'react';
 
 import { TeamMark } from '@/components/scores/MatchupScore';
+import { DisclosureChevron } from '@/components/ui/Disclosure';
+import { focusOutline } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import type {
   LeagueTradeDto,
   TradeActionName,
@@ -90,15 +92,14 @@ export function TradeOfferCard({
           type="button"
           aria-expanded={isExpanded}
           aria-controls={detailsId}
-          aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${displayTitle}`}
+          aria-label={`Offer details: ${displayTitle}`}
           onClick={onExpandedChange}
-          className="inline-flex size-11 items-center justify-center self-start rounded-cut text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:self-auto"
-        >
-          {isExpanded ? (
-            <ChevronDown aria-hidden="true" className="size-5" />
-          ) : (
-            <ChevronRight aria-hidden="true" className="size-5" />
+          className={cn(
+            'inline-flex size-11 items-center justify-center self-start rounded-cut text-muted-foreground transition-colors hover:bg-accent hover:text-foreground lg:self-auto',
+            focusOutline
           )}
+        >
+          <DisclosureChevron open={isExpanded} className="size-5" />
         </button>
 
         <div className="flex min-w-0 items-start gap-3">

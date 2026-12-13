@@ -127,16 +127,19 @@ describe('PlayerGrid accessibility', () => {
     const statlyZInfo = screen.getByRole('button', { name: 'About Statly Z' });
     expect(statlyZSort).not.toHaveAttribute('title');
 
-    act(() => statlyZInfo.focus());
-    const statlyZTooltip = await screen.findByRole('tooltip');
-    expect(statlyZTooltip).toHaveTextContent(
+    fireEvent.click(statlyZInfo);
+    const statlyZDialog = await screen.findByRole('dialog', { name: 'About Statly Z' });
+    expect(statlyZDialog).toHaveTextContent(
       "Statly Z combines a player's results across your league's scoring categories. Higher is better."
     );
-    expect(statlyZInfo).toHaveAttribute('aria-describedby', statlyZTooltip.id);
+    expect(within(statlyZDialog).getByRole('link', { name: 'How Statly Z works' })).toHaveAttribute(
+      'href',
+      '/help#draft'
+    );
     expect(statlyZSort).not.toHaveAttribute('aria-describedby');
 
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'About Statly Z' })).not.toBeInTheDocument();
     expect(statlyZInfo).toHaveFocus();
 
     fireEvent.click(statlyZSort);
@@ -405,10 +408,7 @@ describe('PlayerGrid accessibility', () => {
       'aria-sort',
       'ascending'
     );
-    expect(screen.getByRole('columnheader', { name: 'Goals' })).toHaveAttribute(
-      'aria-sort',
-      'none'
-    );
+    expect(screen.getByRole('columnheader', { name: 'Goals' })).not.toHaveAttribute('aria-sort');
   });
 
   it('keeps Select on screen at phone width by pinning the actions column', () => {
@@ -445,6 +445,27 @@ describe('PlayerGrid accessibility', () => {
     expect(within(row).getByText('Watch')).toHaveClass('sr-only', 'sm:not-sr-only');
   });
 
+  it('uses roving tabIndex and moves DOM focus to the next row on ArrowDown', () => {
+    const twoPlayers = [buildPlayer(1), buildPlayer(2)];
+    render(<PlayerGrid {...defaultProps} players={twoPlayers} totalPlayers={2} />);
+
+    const playerRows = screen
+      .getAllByRole('row')
+      .filter((r) => r.getAttribute('data-player-row') === 'true');
+    expect(playerRows.length).toBeGreaterThanOrEqual(2);
+    expect(playerRows[0]).toHaveAttribute('tabindex', '0');
+    expect(playerRows[1]).toHaveAttribute('tabindex', '-1');
+
+    act(() => {
+      playerRows[0].focus();
+    });
+    fireEvent.keyDown(playerRows[0], { key: 'ArrowDown' });
+
+    expect(document.activeElement).toBe(playerRows[1]);
+    expect(playerRows[1]).toHaveAttribute('tabindex', '0');
+    expect(playerRows[0]).toHaveAttribute('tabindex', '-1');
+  });
+
   it('keeps the draft player table aligned to semantic tokens with square panels', () => {
     const source = [
       'src/components/draft/PlayerGrid.tsx',
@@ -459,7 +480,8 @@ describe('PlayerGrid accessibility', () => {
     expect(source).toContain('border border-border bg-card text-card-foreground');
     expect(source).toContain('bg-card');
     expect(source).toContain('text-muted-foreground');
-    expect(source).toContain('focus-visible:ring-ring');
+    expect(source).toContain('focusOutline');
+    expect(source).toContain('focusOutlineInset');
     expect(source).toContain('const PLAYER_COLUMN_WIDTH = 340');
     expect(source).toContain('const Z_SCORE_COLUMN_WIDTH = 144');
     expect(source).toContain('const STAT_COLUMN_WIDTH = 88');

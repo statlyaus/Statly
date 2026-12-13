@@ -6,6 +6,7 @@ import Link from 'next/link';
 import type { AflTradeStorySampleSummary } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
 
 import { EmptyState } from '@/components/ui/EmptyState';
+import { RowChevron } from '@/components/ui/RowChevron';
 import { SearchField } from '@/components/ui/SearchField';
 import { buttonStyles, textLinkStyles } from '@/components/ui/controlStyles';
 
@@ -51,15 +52,20 @@ function TradeRow({
                   <ClubBadge clubName={clubName} />
                 </span>
               ))}
-              <b className="ml-auto text-right font-semibold tabular-nums">
-                {formatSigned(sides.lead.net)}
-                {sides.lead.provisional ? (
-                  <>
-                    <span aria-hidden="true">*</span>
-                    <span className="sr-only">, part not valued yet</span>
-                  </>
-                ) : null}
-              </b>
+              {/* Below 1024px the row opens the trade page, so it shows a chevron; from 1024px it
+                  opens the preview beside the list and is marked as current instead. */}
+              <span className="ml-auto flex items-center gap-1">
+                <b className="text-right font-semibold tabular-nums">
+                  {formatSigned(sides.lead.net)}
+                  {sides.lead.provisional ? (
+                    <>
+                      <span aria-hidden="true">*</span>
+                      <span className="sr-only">, part not valued yet</span>
+                    </>
+                  ) : null}
+                </b>
+                <RowChevron className="lg:hidden" />
+              </span>
             </span>
             <span className="ts-small text-pretty text-muted-foreground lg:group-aria-[current=true]:text-foreground">
               {sides.lead.clubName} got{' '}

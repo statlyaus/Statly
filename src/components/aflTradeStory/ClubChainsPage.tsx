@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { RowChevron } from '@/components/ui/RowChevron';
 import { ShareButton } from '@/components/ui/ShareButton';
 
 import type { AflTradeClubChainsModel } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
@@ -39,8 +40,11 @@ function TradeRow({
           <span className="text-muted-foreground">{trade.year}</span>{' '}
           <span className="font-medium">with {trade.withClubs.join(', ')}</span>
         </span>
-        <span className="font-semibold tabular-nums text-foreground">
-          {signed(trade.net, trade.provisional, trade.projected)}
+        <span className="flex items-center gap-2">
+          <span className="font-semibold tabular-nums text-foreground">
+            {signed(trade.net, trade.provisional, trade.projected)}
+          </span>
+          <RowChevron />
         </span>
       </Link>
     </li>
@@ -69,7 +73,7 @@ export function ClubChainsPage({ model }: { model: AflTradeClubChainsModel }) {
             / {club}
           </nav>
           {/* Private pages are not for sharing, as on the trade page. */}
-          {audience === 'public' ? <ShareButton size="sm" /> : null}
+          {audience === 'public' ? <ShareButton /> : null}
         </div>
         <header className="flex items-center gap-3">
           <ClubBadge clubName={club} />

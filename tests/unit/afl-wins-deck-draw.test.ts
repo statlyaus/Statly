@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { MIDLINE, behindMarks, seasonX } from '@/components/aflTradesHome/winsDeckDraw';
+import {
+  HALF_MAX,
+  MIDLINE,
+  behindMarks,
+  ribbonHalf,
+  seasonX,
+  shownMarks,
+} from '@/components/aflTradesHome/winsDeckDraw';
 import type { WinsDeckPoint } from '@/components/aflTradesHome/winsDeckModel';
 
 /** The deck's chart: a season the winner was behind gets its own mark below the midline. */
@@ -36,5 +43,37 @@ describe('the marks for seasons behind', () => {
   it('keeps a small deficit visible', () => {
     const [tiny] = behindMarks([point(-0.1, 'behind')], 180.5);
     expect(tiny!.y - MIDLINE).toBeGreaterThanOrEqual(6);
+  });
+});
+
+describe('the lead-in before the trade', () => {
+  it('never reaches above the biggest net the chart can draw', () => {
+    const points = [point(10, 'ahead'), point(40, 'ahead')];
+    for (let x = 0; x <= 44; x += 2)
+      expect(ribbonHalf(points, 180.5, x)).toBeLessThanOrEqual(HALF_MAX);
+  });
+
+  it('meets the first season at the trade', () => {
+    const points = [point(90.25, 'ahead'), point(40, 'ahead')];
+    expect(ribbonHalf(points, 180.5, seasonX(0, 2))).toBeCloseTo(HALF_MAX / 2);
+  });
+});
+
+describe('the season marks', () => {
+  it('shows every mark while there is room for each', () => {
+    expect(shownMarks(8).every(Boolean)).toBe(true);
+  });
+
+  it('thins sooner when a phone draws the marks larger', () => {
+    expect(shownMarks(8, 60).filter(Boolean).length).toBeLessThan(8);
+  });
+
+  it('thins the marks on a long timeline, keeping the trade and the latest season', () => {
+    const shown = shownMarks(16);
+    expect(shown[0]).toBe(true);
+    expect(shown.at(-1)).toBe(true);
+    expect(shown.filter(Boolean).length).toBeLessThan(16);
+    const at = shown.flatMap((on, k) => (on ? [seasonX(k, 16)] : []));
+    at.slice(1).forEach((x, k) => expect(x - at[k]!).toBeGreaterThanOrEqual(34));
   });
 });

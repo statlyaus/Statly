@@ -12,6 +12,7 @@ import {
 } from 'chart.js';
 import { badgeStyles, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
+import { disclosureSummary } from '@/components/ui/Disclosure';
 
 ChartJS.register(LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Legend, Filler);
 
@@ -236,7 +237,7 @@ const PlayerChart: React.FC<Props> = ({
 
       {sortedMatches.length > 0 && hasValueTrend && (
         <details className="mt-3">
-          <summary className="cursor-pointer text-sm text-muted-foreground">
+          <summary className={cn(disclosureSummary, 'text-sm text-muted-foreground')}>
             Show the values
           </summary>
           <table className={cn(tableStyles.compactTable, 'mt-2 text-sm tabular-nums')}>
