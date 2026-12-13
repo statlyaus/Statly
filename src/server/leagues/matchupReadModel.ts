@@ -144,6 +144,8 @@ export interface LeagueMatchupPlayerContribution {
 export interface LeagueMatchupCard {
   id: string;
   round: number;
+  phase?: 'REGULAR' | 'FINALS';
+  bracketKey?: string | null;
   status: 'SCHEDULED' | 'LIVE' | 'FINAL';
   /** True when the totals come from live stats and the matchup is not final yet. */
   provisional: boolean;
@@ -579,6 +581,8 @@ export function buildMatchupCard({
   return {
     id: matchup.id,
     round: matchup.round,
+    phase: matchup.phase,
+    bracketKey: matchup.bracketKey ?? null,
     status: provisionalResult ? (liveRound.started ? 'LIVE' : 'SCHEDULED') : matchup.status,
     provisional: provisionalResult !== null && liveRound.started,
     startsAt: toIsoString(matchup.startsAt),
