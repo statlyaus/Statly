@@ -29,7 +29,6 @@ interface TradeSendCheckpointProps {
   headingRef: React.RefObject<HTMLHeadingElement | null>;
   onBack(): void;
   onSubmit(): void;
-  onCancelCounter?(): void;
   /** Extra review content (verdict, squad impact, message) shown between the facts and the send. */
   children?: React.ReactNode;
 }
@@ -46,7 +45,6 @@ export function TradeSendCheckpoint({
   headingRef,
   onBack,
   onSubmit,
-  onCancelCounter,
   children,
 }: TradeSendCheckpointProps): React.JSX.Element {
   const headingId = useId();
@@ -133,16 +131,6 @@ export function TradeSendCheckpoint({
           >
             {actionLabel}
           </button>
-          {isCounteroffer && onCancelCounter && (
-            <button
-              type="button"
-              disabled={isSubmitting}
-              onClick={onCancelCounter}
-              className={buttonStyles({ className: 'min-w-0 text-center' })}
-            >
-              Cancel counter
-            </button>
-          )}
         </div>
       </div>
     </section>

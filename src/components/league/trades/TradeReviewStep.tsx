@@ -33,7 +33,6 @@ export interface TradeReviewStepProps {
   onMessageChange(message: string): void;
   onBack(): void;
   onSubmit(): void;
-  onCancelCounter?(): void;
 }
 
 /**
@@ -57,7 +56,6 @@ export function TradeReviewStep({
   onMessageChange,
   onBack,
   onSubmit,
-  onCancelCounter,
 }: TradeReviewStepProps): React.JSX.Element {
   const messageId = useId();
   const breakdownId = useId();
@@ -79,7 +77,6 @@ export function TradeReviewStep({
         headingRef={headingRef}
         onBack={onBack}
         onSubmit={onSubmit}
-        onCancelCounter={onCancelCounter}
       >
         <TradeVerdictHeadline verdict={verdict} />
         <TradeSquadImpact
