@@ -125,7 +125,7 @@ export function LeagueOverviewPanel({
             />
           ) : null}
 
-          {!isCommissioner && !hasResults && league.draftReadiness?.status !== 'COMPLETED' ? (
+          {!isCommissioner && !hasResults && league.draftReadiness?.status !== 'completed' ? (
             <OverviewCard id="overview-draft-status-heading" title="Before the draft">
               <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0 space-y-0.5">
@@ -136,15 +136,15 @@ export function LeagueOverviewPanel({
                       : draftStatusLabel}
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    {league.draftReadiness?.status === 'LIVE'
+                    {league.draftReadiness?.status === 'live'
                       ? 'The draft room is live. Join now to make your picks.'
-                      : league.draftDate || league.draftReadiness?.status === 'SCHEDULED'
+                      : league.draftDate || league.draftReadiness?.status === 'scheduled'
                         ? 'Open the draft room to queue players or star your watchlist targets.'
                         : 'Your commissioner will set the draft time once teams are ready.'}
                   </p>
                 </div>
-                {league.draftReadiness?.status === 'LIVE' ||
-                league.draftReadiness?.status === 'SCHEDULED' ||
+                {league.draftReadiness?.status === 'live' ||
+                league.draftReadiness?.status === 'scheduled' ||
                 Boolean(league.draftDate) ? (
                   <button
                     type="button"
