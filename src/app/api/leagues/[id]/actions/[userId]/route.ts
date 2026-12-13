@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { successResponse, errorResponse } from '@/lib/apiResponse';
+import { successResponse, errorResponse, PRIVATE_NO_STORE_HEADERS } from '@/lib/apiResponse';
 import { logger } from '@/lib/logger';
 import { inActiveSeason } from '@/server/leagues/activeSeason';
 import {
@@ -27,7 +27,7 @@ import { dropRosterPlayerInTransaction } from '@/server/rosters/rosterDrop';
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string; userId: string }> }
-) {
+): Promise<NextResponse> {
   try {
     const { id: leagueId, userId } = await params;
 
@@ -70,9 +70,14 @@ export async function GET(
       updatedAt: action.updatedAt,
     }));
 
-    return successResponse({
-      actions: formattedActions,
-    });
+    return successResponse(
+      {
+        actions: formattedActions,
+      },
+      200,
+      undefined,
+      PRIVATE_NO_STORE_HEADERS
+    );
   } catch (error) {
     logger.error('Failed to get team actions', {
       error: error instanceof Error ? error.message : String(error),
@@ -85,7 +90,7 @@ export async function GET(
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string; userId: string }> }
-) {
+): Promise<NextResponse> {
   try {
     const { id: leagueId, userId } = await params;
 
@@ -154,8 +159,13 @@ export async function POST(
     const dropped = await prisma.$transaction(async (tx) => {
       // BR-30, E12: a member with a Bloodsucker bite waiting, or whose matchup against the
       // Bloodsucker has ended and is not final, cannot drop. Checked under the League row lock the
-      // grant and the bite take, so a drop never races a bite on the same roster.
+      // grant and the bite take, so a drop never races a bite or a newly opened Bloodsucker window
+      // on the same roster.
       await lockLeagueRowOrBusy(tx, leagueId, INTERACTIVE_LEAGUE_LOCK.waitMs);
+      const lockedWindow = await getTransactionWindow(leagueId, tx, { memberId: member.id });
+      if (!lockedWindow.open && lockedWindow.code !== 'DRAFT_NOT_COMPLETE') {
+        return { closedWindow: lockedWindow } as const;
+      }
       const freeze = await findBiteFreeze(tx, leagueId, member.id);
       if (freeze) return freeze;
       // A Bloodsucker with a bite to make keeps one player to send back (#1343).
@@ -180,6 +190,9 @@ export async function POST(
     }
     if (!dropped) {
       return errorResponse('Player is no longer in your roster', 409);
+    }
+    if ('closedWindow' in dropped) {
+      return transactionsClosedResponse(dropped.closedWindow);
     }
     if (!('actionId' in dropped)) {
       // Same flat shape as the window refusal, so clients read one `code` field.

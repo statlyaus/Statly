@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
+import { PRIVATE_NO_STORE_HEADERS } from '@/lib/apiResponse';
 import { logger } from '@/lib/logger';
 import { inActiveSeason } from '@/server/leagues/activeSeason';
 import { prisma } from '@/lib/prisma';
@@ -28,7 +29,21 @@ import {
   validateLeagueName,
 } from '@/server/leagues/createLeagueContract';
 import { lineupSlotsInputError, normalizeLineupSlots } from '@/server/leagues/lineupSettings';
-import type { CategoryDirection, LeagueScoringMode, TradeReview } from '@/types/leagues';
+import type { CategoryDirection } from '@/types/leagues';
+import {
+  BLOODSUCKER_CANDIDATES,
+  firstDefinedValue,
+  getNestedValue,
+  normalizeDraftType,
+  normalizeFixtureGenerationMode,
+  normalizeLeagueScoringMode,
+  normalizeTradeReview,
+  parseOptionalDate,
+  parseOptionalInteger,
+  parseTradeSettingsUpdate,
+  sameValue,
+  toPrismaTradeReview,
+} from '@/server/leagues/leagueSettingsHelpers';
 import {
   MAX_LEAGUE_TEAMS,
   MIN_LEAGUE_TEAMS,
@@ -53,8 +68,6 @@ import {
   BLOODSUCKER_UNAVAILABLE_MESSAGE,
   isBloodsuckerSelectable,
 } from '@/lib/leagueFormatOptions';
-
-type DraftTypeValue = 'SNAKE' | 'LINEAR';
 
 async function authorizeLeagueSettingsRead(request: NextRequest, leagueId: string) {
   const userId = await getAuthenticatedUserId(request);
@@ -87,146 +100,9 @@ async function authorizeLeagueSettingsWrite(
   return { actorMemberId: access.memberId ?? null };
 }
 
-function getNestedValue(source: Record<string, unknown>, keys: string[]): unknown {
-  for (const key of keys) {
-    if (key in source) return source[key];
-  }
-
-  return undefined;
-}
-
 function normalizeLeagueCategories(value: unknown): FantasyCategoryKey[] {
   return normalizeFantasyCategoryKeys(value, REAL_DATA_NINE_CATEGORY_PRESET);
 }
-
-function normalizeLeagueScoringMode(
-  value: unknown,
-  fallback: LeagueScoringMode
-): LeagueScoringMode {
-  return value === 'H2H_MOST_CATEGORIES' ? 'H2H_MOST_CATEGORIES' : fallback;
-}
-
-function normalizeFixtureGenerationMode(value: unknown): 'AUTOMATIC' | 'MANUAL' {
-  return value === 'MANUAL' ? 'MANUAL' : 'AUTOMATIC';
-}
-
-function normalizeDraftType(value: unknown, fallback: DraftTypeValue): DraftTypeValue {
-  return String(value ?? fallback)
-    .trim()
-    .toUpperCase() === 'LINEAR'
-    ? 'LINEAR'
-    : 'SNAKE';
-}
-
-function normalizeTradeReview(value: unknown, fallback: TradeReview = 'none'): TradeReview {
-  const normalized = String(value ?? fallback)
-    .trim()
-    .toLowerCase();
-  if (normalized === 'admin' || normalized === 'veto') return normalized;
-  return 'none';
-}
-
-function toPrismaTradeReview(value: TradeReview): 'NONE' | 'ADMIN' | 'VETO' {
-  return value.toUpperCase() as 'NONE' | 'ADMIN' | 'VETO';
-}
-
-function parseOptionalDate(value: unknown): Date | undefined | null {
-  if (value === undefined) return undefined;
-  if (typeof value !== 'string' || value.trim().length === 0) return null;
-
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
-}
-
-function firstDefinedValue(...values: unknown[]): unknown {
-  return values.find((value) => value !== undefined);
-}
-
-function parseOptionalInteger(value: unknown): number | undefined {
-  if (value === undefined) return undefined;
-  const parsed = typeof value === 'number' ? value : Number.parseInt(String(value), 10);
-  return Number.isFinite(parsed) ? Math.floor(parsed) : undefined;
-}
-
-interface ParsedTradeSettingsUpdate {
-  tradeLimit?: number;
-  tradeReview?: TradeReview;
-  tradeDeadline?: Date | null;
-  offerExpiryHours?: number;
-  reviewHours?: number;
-  vetoThreshold?: number;
-}
-
-type TradeSettingsParseResult =
-  { ok: true; data: ParsedTradeSettingsUpdate } | { ok: false; error: string };
-
-function parseTradeSettingsUpdate(tradeInput: Record<string, unknown>): TradeSettingsParseResult {
-  const ranges = [
-    ['tradeLimit', 0, 100, 'Trade limit must be between 0 and 100'],
-    ['offerExpiryHours', 1, 336, 'Trade offer expiry must be between 1 and 336 hours'],
-    ['reviewHours', 1, 336, 'Trade review window must be between 1 and 336 hours'],
-    ['vetoThreshold', 1, 20, 'Trade veto threshold must be between 1 and 20'],
-  ] as const;
-  const parsedIntegers: Partial<
-    Record<'tradeLimit' | 'offerExpiryHours' | 'reviewHours' | 'vetoThreshold', number>
-  > = {};
-
-  for (const [key, minimum, maximum, error] of ranges) {
-    const input = tradeInput[key];
-    if (input === undefined) continue;
-
-    const isIntegerInput =
-      (typeof input === 'number' && Number.isInteger(input)) ||
-      (typeof input === 'string' && /^-?\d+$/.test(input.trim()));
-    const parsed = parseOptionalInteger(input);
-    if (!isIntegerInput || parsed === undefined || parsed < minimum || parsed > maximum) {
-      return { ok: false, error };
-    }
-    parsedIntegers[key] = parsed;
-  }
-
-  let tradeReview: TradeReview | undefined;
-  if (tradeInput.tradeReview !== undefined) {
-    const normalized = String(tradeInput.tradeReview).trim().toLowerCase();
-    if (!['none', 'admin', 'veto'].includes(normalized)) {
-      return { ok: false, error: 'Trade review must be none, admin, or veto' };
-    }
-    tradeReview = normalized as TradeReview;
-  }
-
-  let tradeDeadline: Date | null | undefined;
-  if (
-    tradeInput.tradeDeadline === null ||
-    (typeof tradeInput.tradeDeadline === 'string' && tradeInput.tradeDeadline.trim().length === 0)
-  ) {
-    tradeDeadline = null;
-  } else if (tradeInput.tradeDeadline !== undefined) {
-    tradeDeadline = parseOptionalDate(tradeInput.tradeDeadline);
-    if (tradeDeadline === null) {
-      return { ok: false, error: 'Invalid trade deadline' };
-    }
-  }
-
-  return {
-    ok: true,
-    data: {
-      ...parsedIntegers,
-      ...(tradeReview !== undefined ? { tradeReview } : {}),
-      ...(tradeDeadline !== undefined ? { tradeDeadline } : {}),
-    },
-  };
-}
-
-function sameValue(left: unknown, right: unknown): boolean {
-  return JSON.stringify(left) === JSON.stringify(right);
-}
-
-// Active members, for the Bloodsucker picker. Prisma ids, because the setting stores a Prisma id.
-const BLOODSUCKER_CANDIDATES = {
-  where: { isActive: true },
-  orderBy: { joinedAt: 'asc' },
-  select: { id: true, teamName: true, isActive: true, status: true },
-} satisfies Prisma.League$membersArgs;
 
 function toSettingsResponse(
   league: {
@@ -333,7 +209,10 @@ function toSettingsResponse(
   };
 }
 
-export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+): Promise<NextResponse> {
   try {
     const { id } = await params;
     if (!id) {
@@ -354,17 +233,23 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       return NextResponse.json({ error: 'League not found' }, { status: 404 });
     }
 
-    return NextResponse.json({
-      success: true,
-      data: toSettingsResponse(prismaLeague, await readDraftStarted(prisma, id)),
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        data: toSettingsResponse(prismaLeague, await readDraftStarted(prisma, id)),
+      },
+      { headers: PRIVATE_NO_STORE_HEADERS }
+    );
   } catch (error) {
     logger.error('Error fetching league settings:', error);
     return NextResponse.json({ error: 'Failed to fetch league settings' }, { status: 500 });
   }
 }
 
-export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function PUT(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+): Promise<NextResponse> {
   try {
     const { id } = await params;
     if (!id) {
