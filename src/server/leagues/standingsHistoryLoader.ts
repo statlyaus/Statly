@@ -11,8 +11,25 @@ import { buildLeagueStandings } from '@/server/leagues/standingsReadModel';
 import { buildStandingsHistory, type StandingsHistory } from './standingsHistory';
 import { TEAM_SYMBOL_FRAMING_SELECT } from '@/lib/teamSymbol';
 
+export interface StandingsFinalsMatchup {
+  id: string;
+  round: number;
+  bracketKey: string | null;
+  status: string;
+  homeMemberId: string | null;
+  awayMemberId: string | null;
+  homeTeamName: string | null;
+  awayTeamName: string | null;
+  homeCategoryWins: number;
+  awayCategoryWins: number;
+  drawnCategories: number;
+  winnerMemberId: string | null;
+}
+
 export interface LeagueStandingsHistory extends StandingsHistory {
   regularSeasonRounds: number;
+  scoringMode?: LeagueScoringMode;
+  finalsMatchups?: StandingsFinalsMatchup[];
 }
 
 /**
@@ -68,8 +85,10 @@ export async function loadLeagueStandingsHistory(
       where: { leagueId, fixtureVersion },
       orderBy: [{ round: 'asc' }, { createdAt: 'asc' }],
       select: {
+        id: true,
         round: true,
         phase: true,
+        bracketKey: true,
         status: true,
         homeMemberId: true,
         awayMemberId: true,
@@ -83,6 +102,27 @@ export async function loadLeagueStandingsHistory(
   ]);
 
   const members = rawMembers.filter(isActivePrismaMembership);
+  const teamNameByMemberId = new Map(members.map((member) => [member.id, member.teamName]));
+  const finalsMatchups: StandingsFinalsMatchup[] = matchups
+    .filter((matchup) => matchup.phase === 'FINALS')
+    .map((matchup) => ({
+      id: matchup.id,
+      round: matchup.round,
+      bracketKey: matchup.bracketKey ?? null,
+      status: matchup.status,
+      homeMemberId: matchup.homeMemberId,
+      awayMemberId: matchup.awayMemberId,
+      homeTeamName: matchup.homeMemberId
+        ? (teamNameByMemberId.get(matchup.homeMemberId) ?? null)
+        : null,
+      awayTeamName: matchup.awayMemberId
+        ? (teamNameByMemberId.get(matchup.awayMemberId) ?? null)
+        : null,
+      homeCategoryWins: matchup.homeCategoryWins,
+      awayCategoryWins: matchup.awayCategoryWins,
+      drawnCategories: matchup.drawnCategories,
+      winnerMemberId: matchup.winnerMemberId,
+    }));
 
   const ladder = buildLeagueStandings({
     members,
@@ -103,5 +143,7 @@ export async function loadLeagueStandingsHistory(
       categoryCount: categories.length,
     }),
     regularSeasonRounds: rules.regularSeasonRounds,
+    scoringMode: league.settings.scoringMode as LeagueScoringMode,
+    finalsMatchups,
   };
 }
