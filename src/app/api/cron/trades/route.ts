@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
-import { isCronRequestAuthorized } from '@/lib/cronAuth';
+import { isCronOrSchedulerAuthorized } from '@/lib/cronAuth';
 import { logger } from '@/lib/logger';
 import { processDueLeagueTrades } from '@/server/leagues/trades/tradeService';
 
@@ -9,7 +9,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
-  if (!isCronRequestAuthorized(request)) {
+  if (!(await isCronOrSchedulerAuthorized(request))) {
     return NextResponse.json(
       { ok: false, error: 'Unauthorized' },
       { status: 401, headers: { 'Cache-Control': 'no-store' } }

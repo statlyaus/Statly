@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
-import { isCronRequestAuthorized } from '@/lib/cronAuth';
+import { isCronOrSchedulerAuthorized } from '@/lib/cronAuth';
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import {
@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic';
 // answers 500. A stored result that no fixture game joins (so no player's stats either, #1315) is
 // logged and fails the run the same way. See docs/runbooks/monitoring-and-alerts.md.
 export async function GET(request: NextRequest) {
-  if (!isCronRequestAuthorized(request)) {
+  if (!(await isCronOrSchedulerAuthorized(request))) {
     return NextResponse.json(
       { ok: false, error: 'Unauthorized' },
       { status: 401, headers: { 'Cache-Control': 'no-store' } }

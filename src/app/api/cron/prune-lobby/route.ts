@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
-import { isCronRequestAuthorized } from '@/lib/cronAuth';
+import { isCronOrSchedulerAuthorized } from '@/lib/cronAuth';
 import { parseRetentionDays, pruneLobbyActivity } from '@/server/draft/lobbyActivityRetention';
 
 export const runtime = 'nodejs';
@@ -8,7 +8,7 @@ export const runtime = 'nodejs';
 // Called daily by netlify/functions/cron-prune-lobby.mts. Deletes synchronously and reports what it deleted.
 export async function GET(req: NextRequest) {
   const headers = { 'Cache-Control': 'no-store' };
-  if (!isCronRequestAuthorized(req)) {
+  if (!(await isCronOrSchedulerAuthorized(req))) {
     return NextResponse.json({ ok: false, error: 'unauthorized' }, { status: 401, headers });
   }
 

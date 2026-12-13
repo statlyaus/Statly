@@ -1,17 +1,17 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
-import { isCronRequestAuthorized } from '@/lib/cronAuth';
+import { isCronOrSchedulerAuthorized } from '@/lib/cronAuth';
 import { pruneOutboxes } from '@/server/outbox/outboxRetention';
 
 // Daily cron endpoint, called by the hosting scheduler
 // - Runs on Node.js runtime so firebase-admin and other Node libs work
-// - Protected by CRON_SECRET via isCronRequestAuthorized (fails closed outside development)
+// - Protected by CRON_SECRET or Cloud Scheduler OIDC via isCronOrSchedulerAuthorized (fails closed outside development)
 export const runtime = 'nodejs';
 
 export async function GET(req: NextRequest) {
   const started = Date.now();
 
-  if (!isCronRequestAuthorized(req)) {
+  if (!(await isCronOrSchedulerAuthorized(req))) {
     return NextResponse.json(
       { ok: false, error: 'unauthorized' },
       { status: 401, headers: { 'Cache-Control': 'no-store' } }
