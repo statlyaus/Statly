@@ -8,6 +8,7 @@ import { MessagesSquare } from 'lucide-react';
 import DraftWatchlist from '@/components/draft/DraftWatchlist';
 import LivePickHeader from '@/components/draft/LivePickHeader';
 import PickFeed from '@/components/draft/PickFeed';
+import { PickAnnouncer } from '@/components/draft/PickAnnouncer';
 import { useLeagueSocialWidget } from '@/components/league/social/LeagueSocialWidgetProvider';
 import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import DraftErrorBoundary from '@/components/ui/ErrorBoundary';
@@ -363,6 +364,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
             autoPickAllowed={autoPickAllowed}
             onMakeOverduePick={isOwner && autoPickAllowed ? draft.forceAutoPick : undefined}
           />
+          <PickAnnouncer picks={feedPicks} />
         </div>
 
         {/* Main Content */}

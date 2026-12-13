@@ -174,21 +174,94 @@ describe('PickFeed', () => {
     expect(screen.getAllByText('Watchlist')).toHaveLength(2);
   });
 
-  it('toggles auto-scroll state with an accessible switch', async () => {
-    const user = userEvent.setup();
-    render(<PickFeed {...defaultProps} />);
+  describe('when a new pick arrives', () => {
+    const nextPick = {
+      id: 'pick-4',
+      overall: 4,
+      round: 2,
+      slot: 3,
+      player: { id: 'player-4', name: 'Zak Butters', position: 'MID', club: 'Port Adelaide' },
+      member: { id: 'member-3', displayName: 'Gamma FC' },
+      auto: false,
+      madeAt: '2026-06-07T00:15:00.000Z',
+    };
 
-    const toggle = screen.getByRole('switch', { name: 'Auto-scroll on new picks' });
+    // jsdom does no layout, so the scroller's height and position are set by hand.
+    function fakeScroller(
+      element: HTMLElement,
+      { scrollTop, scrollHeight }: Record<string, number>
+    ) {
+      let top = scrollTop;
+      let height = scrollHeight;
+      Object.defineProperty(element, 'scrollTop', {
+        configurable: true,
+        get: () => top,
+        set: (value: number) => {
+          top = value;
+        },
+      });
+      Object.defineProperty(element, 'scrollHeight', { configurable: true, get: () => height });
+      return {
+        grow: (by: number) => {
+          height += by;
+        },
+        get top() {
+          return top;
+        },
+      };
+    }
 
-    expect(toggle).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByText('Auto-scroll on new picks')).toBeInTheDocument();
-    expect(screen.queryByText('Live rail')).not.toBeInTheDocument();
+    it('keeps a reader who scrolled down to older picks in place and offers the newest', async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(<PickFeed {...defaultProps} contentId="feed" />);
+      const scroller = fakeScroller(document.getElementById('feed')!, {
+        scrollTop: 300,
+        scrollHeight: 900,
+      });
+      rerender(<PickFeed {...defaultProps} contentId="feed" />);
 
-    toggle.focus();
-    await user.keyboard(' ');
+      scroller.grow(120);
+      rerender(<PickFeed {...defaultProps} picks={[...picks, nextPick]} contentId="feed" />);
 
-    expect(toggle).toHaveAttribute('aria-checked', 'false');
-    expect(screen.queryByText('Manual scroll mode')).not.toBeInTheDocument();
+      expect(scroller.top).toBe(420);
+      await user.click(screen.getByRole('button', { name: 'Show 1 new pick' }));
+      expect(scroller.top).toBe(0);
+      expect(document.activeElement).toBe(document.getElementById('feed'));
+      expect(screen.queryByRole('button', { name: /new pick/ })).not.toBeInTheDocument();
+    });
+
+    it('drops the new-picks button when the reader changes filter', async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(<PickFeed {...defaultProps} contentId="feed" />);
+      const scroller = fakeScroller(document.getElementById('feed')!, {
+        scrollTop: 300,
+        scrollHeight: 900,
+      });
+      rerender(<PickFeed {...defaultProps} contentId="feed" />);
+      scroller.grow(120);
+      rerender(<PickFeed {...defaultProps} picks={[...picks, nextPick]} contentId="feed" />);
+      expect(screen.getByRole('button', { name: 'Show 1 new pick' })).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: /mine/i }));
+
+      expect(screen.queryByRole('button', { name: /new pick/ })).not.toBeInTheDocument();
+    });
+
+    it('shows a reader at the top the new pick without a button', () => {
+      const { rerender } = render(<PickFeed {...defaultProps} contentId="feed" />);
+      const scroller = fakeScroller(document.getElementById('feed')!, {
+        scrollTop: 20,
+        scrollHeight: 900,
+      });
+      rerender(<PickFeed {...defaultProps} contentId="feed" />);
+
+      scroller.grow(120);
+      rerender(<PickFeed {...defaultProps} picks={[...picks, nextPick]} contentId="feed" />);
+
+      expect(scroller.top).toBe(0);
+      expect(screen.queryByRole('button', { name: /new pick/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    });
   });
 
   it('fills its parent column while keeping picks in the scrollable body', () => {
