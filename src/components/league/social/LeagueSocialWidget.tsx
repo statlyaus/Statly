@@ -348,7 +348,7 @@ export default function LeagueSocialWidget({
           title={totalUnread > 0 ? `Open league chat (${totalUnread} unread)` : 'Open league chat'}
           className={cn(
             buttonStyles({ variant: 'primary' }),
-            'fixed bottom-6 right-6 z-[55] size-14 rounded-cut-float px-0 shadow-hard print:hidden'
+            'fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-[calc(1.5rem+env(safe-area-inset-right))] z-[55] size-14 rounded-cut-float px-0 shadow-hard print:hidden'
           )}
         >
           <MessageCircle className="size-7" aria-hidden="true" />

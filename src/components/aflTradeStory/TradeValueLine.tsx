@@ -10,7 +10,7 @@ import {
   type PointerEvent,
 } from 'react';
 
-import { tableStyles } from '@/components/ui/controlStyles';
+import { focusOutline, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import type { AflTradeStory } from '@/server/aflTradeIntelligence/valuation/realizedTradeStory';
 
@@ -161,7 +161,7 @@ export function TradeValueLine(
           aria-valuenow={active}
           aria-valuetext={readout(active)}
           onKeyDown={step}
-          className="mt-3"
+          className={cn('mt-3', focusOutline)}
         >
           <svg
             width={chart.width}

@@ -291,7 +291,7 @@ export function TradeMethodExplainer() {
           </div>
 
           <div
-            className={`flex shrink-0 items-center justify-between gap-1.5 border-t-2 border-foreground bg-card px-2 py-3 sm:gap-4 sm:px-5 md:px-8 ${layout.footer}`}
+            className={`flex shrink-0 items-center justify-between gap-1.5 border-t-2 border-foreground bg-card px-2 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:gap-4 sm:px-5 md:px-8 ${layout.footer}`}
           >
             <button
               type="button"

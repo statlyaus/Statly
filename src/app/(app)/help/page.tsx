@@ -1,4 +1,7 @@
+import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+
+export const metadata: Metadata = { title: 'Help' };
 
 import { NO_LOSERS_EXPLANATION } from '@/lib/leagueFormatOptions';
 import { FANTASY_CATEGORIES, REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';

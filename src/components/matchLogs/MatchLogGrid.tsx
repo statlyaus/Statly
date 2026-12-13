@@ -37,9 +37,13 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
 
   return (
     <div
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Scrollable table needs a keyboard-scroll target.
+      tabIndex={0}
+      role="region"
+      aria-label={`${playerName ?? 'Player'} match logs`}
       className={cn(
         tableStyles.frame,
-        'max-h-[680px] max-w-full overflow-auto print:max-h-none print:overflow-visible'
+        'max-w-full overflow-x-auto focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-[3px] lg:max-h-[680px] lg:overflow-auto print:max-h-none print:overflow-visible'
       )}
     >
       <table

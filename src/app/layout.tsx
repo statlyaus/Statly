@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { Caveat, Geist, Saira } from 'next/font/google';
 
@@ -28,6 +28,12 @@ const caveat = Caveat({
   // note never downloads it.
   preload: false,
 });
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
 
 export const metadata: Metadata = {
   // Page paths in canonical links and share cards resolve against the public site.

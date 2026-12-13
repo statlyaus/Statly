@@ -22,6 +22,7 @@ export interface Tab {
   icon?: React.ReactNode;
   badge?: number;
   badgeLabel?: string;
+  href?: string;
 }
 
 export interface TabGroup {
@@ -65,11 +66,17 @@ export function groupLeagueTabs(tabs: readonly Tab[]): TabGroup[] {
 }
 
 export function getTabOptionLabel(tab: Tab): string {
-  return tab.badge ? `${tab.name} (${tab.badge} ${tab.badgeLabel ?? 'unread'})` : tab.name;
+  if (!tab.badge) return tab.name;
+  return `${tab.name} (${tab.badge} ${tab.badgeLabel ?? 'unread'})`;
 }
 
 /** League menu items that open the league social page, and the view each opens ('' = chat). */
 export const SOCIAL_PAGE_VIEWS = { social: '', posts: 'board', activity: 'activity' } as const;
+
+export function getSocialTabHref(leagueId: string, tabId: keyof typeof SOCIAL_PAGE_VIEWS): string {
+  const socialView = SOCIAL_PAGE_VIEWS[tabId];
+  return `/leagues/${encodeURIComponent(leagueId)}/social${socialView ? `?view=${socialView}` : ''}`;
+}
 
 function isLeagueTab(value: unknown): value is TabType {
   return typeof value === 'string' && TAB_IDS.includes(value as TabType);

@@ -134,6 +134,7 @@ export default function MainNavigation({
       <AlertContainer alerts={alerts} onRemove={removeAlert} />
 
       <header
+        data-sticky-header="app"
         className={`ground-cobalt sticky top-0 z-50 border-b border-transparent print:hidden ${
           scrolled ? 'shadow-md' : ''
         }`}
@@ -147,7 +148,7 @@ export default function MainNavigation({
           </div>
 
           <nav aria-label="Main" className="hidden min-w-0 items-center justify-center lg:flex">
-            <div className="inline-flex min-w-0 max-w-full items-center gap-1 overflow-x-auto [scrollbar-width:none]">
+            <div className="inline-flex min-w-0 max-w-full items-center gap-1">
               {desktopNavigationItems.map((item) => {
                 const isActive = isNavActive(pathname, item.href);
                 return (
