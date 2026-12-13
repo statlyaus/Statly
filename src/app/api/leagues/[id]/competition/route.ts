@@ -92,7 +92,7 @@ export async function GET(
 ): Promise<NextResponse> {
   const { id } = await params;
   const authorization = await authorizeCompetitionRequest(request, id);
-  if ('error' in authorization) return authorization.error;
+  if (authorization.error) return authorization.error;
 
   const categories = parseCategories(authorization.league.categoriesJson);
   const rules = normalizeCompetitionRules(
@@ -213,7 +213,7 @@ export async function PUT(
 ): Promise<NextResponse> {
   const { id } = await params;
   const authorization = await authorizeCompetitionRequest(request, id);
-  if ('error' in authorization) return authorization.error;
+  if (authorization.error) return authorization.error;
   if (!authorization.canManage) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   if (authorization.league.settings.competitionStatus !== 'SETUP') {
     return publishedRulesLockedResponse();
@@ -241,7 +241,7 @@ export async function POST(
 ): Promise<NextResponse> {
   const { id } = await params;
   const authorization = await authorizeCompetitionRequest(request, id);
-  if ('error' in authorization) return authorization.error;
+  if (authorization.error) return authorization.error;
   if (!authorization.canManage) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   if (!authorization.member) return missingActorMemberResponse();
   if (authorization.league.settings.competitionStatus !== 'SETUP') {
@@ -285,7 +285,7 @@ export async function PATCH(
 ): Promise<NextResponse> {
   const { id } = await params;
   const authorization = await authorizeCompetitionRequest(request, id);
-  if ('error' in authorization) return authorization.error;
+  if (authorization.error) return authorization.error;
   if (!authorization.canManage) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   if (!authorization.member) return missingActorMemberResponse();
 
