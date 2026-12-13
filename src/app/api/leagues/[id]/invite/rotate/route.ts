@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
@@ -14,10 +14,9 @@ const NO_STORE = { 'Cache-Control': 'private, no-store' };
 const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 function generateInviteCode(length = 8): string {
-  const bytes = randomBytes(length);
   let code = '';
   for (let i = 0; i < length; i += 1) {
-    code += INVITE_ALPHABET[bytes[i]! % INVITE_ALPHABET.length];
+    code += INVITE_ALPHABET[randomInt(0, INVITE_ALPHABET.length)];
   }
   return code;
 }
