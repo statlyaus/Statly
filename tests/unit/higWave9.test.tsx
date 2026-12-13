@@ -63,12 +63,13 @@ describe('HIG Wave 9 regressions', () => {
     expect(screen.queryByText(/FAAB bidding league/i)).not.toBeInTheDocument();
   });
 
-  it('announces pending trades and allows non-admins to open league-settings', () => {
+  it('announces pending trades and keeps league-settings gated for non-admins', () => {
     expect(
       getTabOptionLabel({ id: 'trades', name: 'Trades', badge: 2, badgeLabel: 'pending' })
     ).toBe('Trades (2 pending)');
     expect(getTabOptionLabel({ id: 'social', name: 'Chat', badge: 3 })).toBe('Chat (3 unread)');
-    expect(getLeagueTabFromSearch('league-settings', false)).toBe('league-settings');
+    expect(getLeagueTabFromSearch('league-settings', false)).toBe('team-settings');
+    expect(getLeagueTabFromSearch('league-settings', true)).toBe('league-settings');
   });
 
   it('includes a contextual tip and help link in DraftStatusBanner', () => {

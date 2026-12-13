@@ -407,18 +407,13 @@
 @media print {
   html,
   body {
-    background: var(--brand-white) !important;
+    background: #ffffff !important;
     color: var(--brand-ink) !important;
   }
 
-  .ground-ink,
-  .ground-cobalt {
-    --background: var(--brand-white);
-    --card: var(--brand-white);
-    --foreground: var(--brand-ink);
-    --card-foreground: var(--brand-ink);
-    --muted-foreground: var(--brand-secondary-text);
-    background-color: var(--brand-white) !important;
+  body .ground-ink,
+  body .ground-cobalt {
+    background-color: #ffffff !important;
     color: var(--brand-ink) !important;
   }
 

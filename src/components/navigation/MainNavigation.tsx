@@ -7,7 +7,8 @@ import { usePathname } from 'next/navigation';
 
 import { AnimatePresence, motion } from 'framer-motion';
 
-import { formatSignInMethod, useAuth } from '@/contexts/AuthContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { formatSignInMethod } from '@/lib/authSignInMethod';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import PlayerSearch from '@/components/players/PlayerSearch';
 import { AlertContainer, useAlert } from '@/components/ui/Alert';

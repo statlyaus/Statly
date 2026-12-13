@@ -32,31 +32,12 @@ export function TeamSettingsPanel({
   const [socialPrefsLoadedKey, setSocialPrefsLoadedKey] = useState(0);
 
   useEffect(() => {
-    if (!currentMember || !currentUserId) return;
-    let cancelled = false;
-    void authenticatedFetch(
-      `/api/leagues/${encodeURIComponent(league.id)}/social/summary`,
-      {},
-      currentUserId
-    )
-      .then(async (response) => {
-        if (!response.ok) return null;
-        return (await response.json()) as {
-          data?: { preferences?: SocialNotificationPreferences };
-        };
-      })
-      .then((body) => {
-        if (cancelled || !body?.data?.preferences) return;
-        setSocialPreferences(body.data.preferences);
-        setSocialPrefsLoadedKey((key) => key + 1);
-      })
-      .catch(() => {
-        // Keep initial member preferences if summary is unavailable.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [currentMember, currentUserId, league.id]);
+    setSocialPreferences({
+      ...DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES,
+      ...(currentMember?.notificationSettings?.social ?? {}),
+    });
+    setSocialPrefsLoadedKey((key) => key + 1);
+  }, [currentMember?.notificationSettings?.social]);
 
   const handleSaveSocialPreferences = useCallback(
     async (preferences: SocialNotificationPreferences) => {

@@ -325,7 +325,11 @@ export function TradeMethodExplainer() {
           </div>
         </section>
 
-        <section aria-label="All steps for printing" className="hidden space-y-6 print:block">
+        <section
+          aria-label="All steps for printing"
+          aria-hidden="true"
+          className="hidden space-y-6 print:block"
+        >
           {STEPS.map((stepItem, index) => {
             const stepTitle =
               typeof stepItem.title === 'function' ? stepItem.title(d) : stepItem.title;

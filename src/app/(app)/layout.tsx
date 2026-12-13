@@ -12,12 +12,14 @@ import { canUseBasketball } from '@/server/basketball/basketballAccess';
 
 export default async function AppRouteLayout({ children }: { readonly children: ReactNode }) {
   const userId = await getAuthenticatedUserIdFromServerContext();
-  const requestPath = (await headers()).get('x-statly-request-path');
-  const isPublicAppPage = requestPath === '/help';
-  if (!userId && !isPublicAppPage) {
-    const safeRequestPath =
-      requestPath?.startsWith('/') && !requestPath.startsWith('//') ? requestPath : '/';
-    redirect(`/login?next=${encodeURIComponent(safeRequestPath)}`);
+  if (!userId) {
+    const requestPath = (await headers()).get('x-statly-request-path');
+    const isPublicAppPage = requestPath === '/help';
+    if (!isPublicAppPage) {
+      const safeRequestPath =
+        requestPath?.startsWith('/') && !requestPath.startsWith('//') ? requestPath : '/';
+      redirect(`/login?next=${encodeURIComponent(safeRequestPath)}`);
+    }
   }
 
   return (

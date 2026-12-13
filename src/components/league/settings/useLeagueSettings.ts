@@ -70,7 +70,7 @@ export function useLeagueSettings({
   }, [league]);
 
   useEffect(() => {
-    if (!isActive) return;
+    if (!isActive || !isAdmin) return;
 
     const controller = new AbortController();
     const generation = loadGenerationRef.current + 1;

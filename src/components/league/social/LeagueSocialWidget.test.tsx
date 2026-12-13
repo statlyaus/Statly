@@ -98,7 +98,7 @@ describe('LeagueSocialWidget', () => {
     );
 
     const launcher = await screen.findByRole('button', { name: /open league chat/i });
-    expect(launcher).toHaveAttribute('title', 'League chat');
+    expect(launcher).toHaveAttribute('title', 'Open league chat (2 unread)');
     expect(launcher).toHaveClass(
       'size-14',
       'rounded-cut-float',
