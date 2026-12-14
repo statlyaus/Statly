@@ -18,6 +18,17 @@ export type BotPersonality = 'BALANCED' | 'MIDFIELD_HEAVY' | 'RUCK_EARLY' | 'VAL
 
 export type PracticeBotSpeed = 'INSTANT' | 'FAST' | 'REALISTIC';
 
+export interface PracticeDraftPlayerStats {
+  disposals: number | null;
+  goals: number | null;
+  tackles: number | null;
+  marks: number | null;
+  hitouts: number | null;
+  intercepts: number | null;
+  contestedPossessions: number | null;
+  scoreInvolvements: number | null;
+}
+
 export interface PracticeDraftPlayer {
   id: string;
   name: string;
@@ -28,6 +39,8 @@ export interface PracticeDraftPlayer {
   overall: number | null;
   /** 1-based overall rank in the loaded pool. */
   rank: number;
+  /** Per-game averages from the latest stats season for draft evaluation. */
+  perGame?: PracticeDraftPlayerStats;
 }
 
 export interface PracticeDraftPreset {

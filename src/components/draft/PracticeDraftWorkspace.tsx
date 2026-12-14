@@ -47,6 +47,33 @@ interface PracticeDraftWorkspaceProps {
 
 type PositionFilter = 'ALL' | 'DEF' | 'MID' | 'RUC' | 'FWD';
 type RailTab = 'SQUAD' | 'QUEUE' | 'LOG' | 'BOARD';
+type SortKey =
+  | 'rank'
+  | 'games'
+  | 'disposals'
+  | 'goals'
+  | 'tackles'
+  | 'marks'
+  | 'hitouts'
+  | 'intercepts'
+  | 'contestedPossessions'
+  | 'scoreInvolvements';
+
+function formatStat(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return '—';
+  return value.toFixed(1);
+}
+
+function getSortValue(player: PracticeDraftPlayer, key: SortKey): number {
+  if (key === 'rank') {
+    return player.overall !== null && Number.isFinite(player.overall)
+      ? player.overall
+      : -999 - player.rank;
+  }
+  if (key === 'games') return player.games ?? -1;
+  const val = player.perGame?.[key];
+  return val !== null && val !== undefined && Number.isFinite(val) ? val : -1;
+}
 
 const TEAM_COUNT_OPTIONS = [4, 6, 8, 10, 12] as const;
 const TIMER_OPTIONS = [
@@ -92,6 +119,7 @@ export default function PracticeDraftWorkspace({
   const [queueIds, setQueueIds] = useState<string[]>([]);
   const [search, setSearch] = useState('');
   const [positionFilter, setPositionFilter] = useState<PositionFilter>('ALL');
+  const [sortKey, setSortKey] = useState<SortKey>('rank');
   const [railTab, setRailTab] = useState<RailTab>('SQUAD');
   const [visibleLimit, setVisibleLimit] = useState(80);
 
@@ -224,7 +252,7 @@ export default function PracticeDraftWorkspace({
 
   const filteredPlayers = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return players.filter((player) => {
+    const list = players.filter((player) => {
       if (draftedIdSet.has(player.id)) return false;
       if (positionFilter !== 'ALL' && !positionSuitsSlot(player.position, positionFilter)) {
         return false;
@@ -236,7 +264,11 @@ export default function PracticeDraftWorkspace({
         player.position.toLowerCase().includes(query)
       );
     });
-  }, [draftedIdSet, players, positionFilter, search]);
+    if (sortKey === 'rank') return list;
+    return [...list].sort(
+      (a, b) => getSortValue(b, sortKey) - getSortValue(a, sortKey) || a.rank - b.rank
+    );
+  }, [draftedIdSet, players, positionFilter, search, sortKey]);
 
   const queuedPlayers = useMemo(() => {
     const byId = new Map(players.map((player) => [player.id, player]));
@@ -713,8 +745,34 @@ export default function PracticeDraftWorkspace({
                     <th className="py-2 pr-2">#</th>
                     <th className="py-2 pr-2">Player</th>
                     <th className="py-2 pr-2">Pos</th>
-                    <th className="hidden py-2 pr-2 sm:table-cell">Games</th>
-                    <th className="py-2 pr-2 text-right">9-Cat Z</th>
+                    {(
+                      [
+                        { key: 'rank', label: '9-Cat Z', title: '9-category Z-score total', always: true },
+                        { key: 'games', label: 'G', title: 'Games played', always: false },
+                        { key: 'disposals', label: 'DISP', title: 'Disposals per game', always: true },
+                        { key: 'goals', label: 'GLS', title: 'Goals per game', always: true },
+                        { key: 'tackles', label: 'TCK', title: 'Tackles per game', always: false },
+                        { key: 'marks', label: 'MRK', title: 'Marks per game', always: false },
+                        { key: 'hitouts', label: 'HO', title: 'Hitouts per game', always: false },
+                        { key: 'intercepts', label: 'INT', title: 'Intercepts per game', always: false },
+                      ] as const
+                    ).map((col) => (
+                      <th
+                        key={col.key}
+                        className={`py-2 pr-2 text-right ${col.always ? '' : 'hidden xl:table-cell'}`}
+                      >
+                        <button
+                          type="button"
+                          title={`Sort by ${col.title}`}
+                          onClick={() => setSortKey(col.key)}
+                          className={`inline-flex items-center gap-0.5 hover:text-foreground ${
+                            sortKey === col.key ? 'font-bold text-foreground underline' : ''
+                          }`}
+                        >
+                          {col.label}
+                        </button>
+                      </th>
+                    ))}
                     <th className="py-2 text-right">Action</th>
                   </tr>
                 </thead>
@@ -724,6 +782,14 @@ export default function PracticeDraftWorkspace({
                       ? canTeamDraftPlayer(userTeam, draftState.config.positionLimits, player.position)
                       : { allowed: false };
                     const isQueued = queueIds.includes(player.id);
+                    const overallColor =
+                      player.overall === null
+                        ? 'text-muted-foreground'
+                        : player.overall >= 4
+                          ? 'text-success font-bold'
+                          : player.overall >= 0
+                            ? 'text-foreground font-semibold'
+                            : 'text-muted-foreground';
                     return (
                       <tr key={player.id} className="hover:bg-muted/50">
                         <td className="py-2 pr-2 text-xs tabular-nums text-muted-foreground">
@@ -738,11 +804,29 @@ export default function PracticeDraftWorkspace({
                             {player.position}
                           </span>
                         </td>
-                        <td className="hidden py-2 pr-2 text-xs tabular-nums text-muted-foreground sm:table-cell">
+                        <td className={`py-2 pr-2 text-right text-xs tabular-nums ${overallColor}`}>
+                          {formatOverall(player.overall)}
+                        </td>
+                        <td className="hidden py-2 pr-2 text-right text-xs tabular-nums text-muted-foreground xl:table-cell">
                           {player.games || '—'}
                         </td>
-                        <td className="py-2 pr-2 text-right text-xs font-semibold tabular-nums">
-                          {formatOverall(player.overall)}
+                        <td className="py-2 pr-2 text-right text-xs tabular-nums">
+                          {formatStat(player.perGame?.disposals)}
+                        </td>
+                        <td className="py-2 pr-2 text-right text-xs tabular-nums">
+                          {formatStat(player.perGame?.goals)}
+                        </td>
+                        <td className="hidden py-2 pr-2 text-right text-xs tabular-nums text-muted-foreground xl:table-cell">
+                          {formatStat(player.perGame?.tackles)}
+                        </td>
+                        <td className="hidden py-2 pr-2 text-right text-xs tabular-nums text-muted-foreground xl:table-cell">
+                          {formatStat(player.perGame?.marks)}
+                        </td>
+                        <td className="hidden py-2 pr-2 text-right text-xs tabular-nums text-muted-foreground xl:table-cell">
+                          {formatStat(player.perGame?.hitouts)}
+                        </td>
+                        <td className="hidden py-2 pr-2 text-right text-xs tabular-nums text-muted-foreground xl:table-cell">
+                          {formatStat(player.perGame?.intercepts)}
                         </td>
                         <td className="py-2 text-right">
                           <div className="inline-flex items-center gap-1.5">
