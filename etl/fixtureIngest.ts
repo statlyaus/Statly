@@ -105,6 +105,7 @@ export function footywireClub(name: string): { name: string; abbr: string } {
  * final's stats carry the fixture's match_uid.
  */
 export const FINALS_WEEK: Readonly<Record<string, number>> = {
+  'Wildcard Final': 1,
   'Qualifying Final': 1,
   'Elimination Final': 1,
   'Semi Final': 2,
