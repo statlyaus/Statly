@@ -7,13 +7,16 @@ import {
   canTeamDraftPlayer,
   chooseBotPick,
   chooseUserAutoPick,
+  computePositionalCliffAlerts,
   computeRecommendedPicks,
   computeTeamCategoryProfile,
   createPracticeDraftState,
+  getEffectiveOverall,
   getOnClockTeam,
   getPicksUntilUserTurn,
   getTeamIndexForPick,
   PRACTICE_DRAFT_PRESETS,
+  undoToLastUserTurn,
   type PracticeDraftConfig,
   type PracticeDraftPlayer,
 } from './practiceDraftEngine';
@@ -179,5 +182,46 @@ describe('practiceDraftEngine', () => {
     expect(report!.strongest).toHaveLength(2);
     expect(report!.weakest).toHaveLength(2);
     expect(['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'D']).toContain(report!.grade);
+  });
+
+  it('recalculates Z-scores when punting categories, detects cliffs, and rewinds on undo', () => {
+    const pool = buildTestPool(15).map((player, idx) => ({
+      ...player,
+      overall: idx === 0 ? 12 : idx === 1 ? 10 : 4 - idx * 0.1,
+      categoryZ: {
+        goals: idx === 0 ? 4.0 : 0.0,
+        tackles: idx === 0 ? 1.0 : 3.0,
+        inside50s: 1.0,
+        intercepts: 1.0,
+        contestedMarks: 1.0,
+        rebound50s: 1.0,
+        contestedPossessions: 1.0,
+        effectiveDisposals: 1.0,
+        scoreInvolvements: 1.0,
+      },
+    }));
+
+    expect(getEffectiveOverall(pool[0], [])).toBe(12);
+    // Punting goals drops player 0's 4.0 goal contribution.
+    expect(getEffectiveOverall(pool[0], ['goals'])).toBe(8);
+
+    const config = makeConfig({ teamCount: 4, userSlot: 2, format: 'SNAKE' });
+    let state = createPracticeDraftState(config, pool.length);
+
+    const cliffs = computePositionalCliffAlerts(state, pool);
+    expect(cliffs.length).toBeGreaterThan(0);
+
+    // Advance pick 1 (bot) + pick 2 (user) + pick 3 (bot)
+    state = applyPracticePick(state, chooseBotPick(state, pool, getOnClockTeam(state)!)!, true);
+    const userPickNumber = state.currentPickNumber;
+    expect(getOnClockTeam(state)?.isUser).toBe(true);
+    state = applyPracticePick(state, chooseUserAutoPick(state, pool, [])!, false);
+    state = applyPracticePick(state, chooseBotPick(state, pool, getOnClockTeam(state)!)!, true);
+    expect(state.picks).toHaveLength(3);
+
+    const rewound = undoToLastUserTurn(state);
+    expect(rewound.currentPickNumber).toBe(userPickNumber);
+    expect(rewound.picks).toHaveLength(1);
+    expect(getOnClockTeam(rewound)?.isUser).toBe(true);
   });
 });

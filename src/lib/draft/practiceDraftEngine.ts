@@ -626,6 +626,117 @@ export interface PracticeReportCard {
   weakest: PracticeCategoryRank[];
 }
 
+export interface PracticeLeaguePreset {
+  leagueId: string;
+  leagueName: string;
+  teamCount: number;
+  positionLimits: DraftPositionLimits;
+  format: PracticeDraftFormat;
+}
+
+export interface PracticePositionalCliff {
+  position: StartingLine;
+  topPlayerName: string;
+  dropZ: number;
+  remainingInTier: number;
+}
+
+/**
+ * Effective Z-score for a player after excluding any punted categories.
+ * When `punted` is empty, returns the player's standard 9-cat `overall`.
+ */
+export function getEffectiveOverall(
+  player: PracticeDraftPlayer,
+  punted: readonly PracticeCategoryKey[]
+): number | null {
+  if (player.overall === null || !Number.isFinite(player.overall)) return null;
+  if (punted.length === 0) return player.overall;
+  const zMap = player.categoryZ;
+  if (!zMap) return player.overall;
+  let total = 0;
+  let counted = 0;
+  for (const cat of PRACTICE_NINE_CATEGORIES) {
+    if (punted.includes(cat.key)) continue;
+    const z = zMap[cat.key];
+    if (typeof z === 'number' && Number.isFinite(z)) {
+      total += z;
+      counted += 1;
+    }
+  }
+  return counted > 0 ? total : player.overall;
+}
+
+/**
+ * Detects sharp positional tier drop-offs among currently available players so managers can
+ * spot scarcity cliffs (e.g. elite rucks or forwards about to dry up).
+ */
+export function computePositionalCliffAlerts(
+  state: PracticeDraftState,
+  allPlayers: readonly PracticeDraftPlayer[],
+  punted: readonly PracticeCategoryKey[] = []
+): PracticePositionalCliff[] {
+  if (state.completed) return [];
+  const draftedSet = new Set(state.draftedPlayerIds);
+  const available = allPlayers.filter((p) => !draftedSet.has(p.id));
+  const alerts: PracticePositionalCliff[] = [];
+
+  for (const line of STARTING_LINES) {
+    const atLine = available
+      .filter((p) => positionSuitsSlot(p.position, line))
+      .map((p) => ({ player: p, z: getEffectiveOverall(p, punted) }))
+      .filter((entry): entry is { player: PracticeDraftPlayer; z: number } => entry.z !== null)
+      .sort((a, b) => b.z - a.z);
+
+    if (atLine.length < 4) continue;
+    const topZ = atLine[0].z;
+    const fourthZ = atLine[3].z;
+    const dropZ = topZ - fourthZ;
+    if (dropZ >= 2.2) {
+      const remainingInTier = atLine.filter((entry) => topZ - entry.z < 1.5).length;
+      alerts.push({
+        position: line,
+        topPlayerName: atLine[0].player.name,
+        dropZ: Number(dropZ.toFixed(1)),
+        remainingInTier: Math.max(1, Math.min(3, remainingInTier)),
+      });
+    }
+  }
+
+  alerts.sort((a, b) => b.dropZ - a.dropZ);
+  return alerts.slice(0, 2);
+}
+
+/**
+ * Rewinds the draft back to the user's most recent pick (undoing that pick and any bot picks
+ * made after it). Returns the original state unchanged if the user has not picked yet.
+ */
+export function undoToLastUserTurn(state: PracticeDraftState): PracticeDraftState {
+  const userTeam = state.teams.find((t) => t.isUser);
+  if (!userTeam || userTeam.picks.length === 0) return state;
+
+  const lastUserPickNumber = userTeam.picks[userTeam.picks.length - 1].pickNumber;
+  const keptPicks = state.picks.filter((p) => p.pickNumber < lastUserPickNumber);
+  const keptPlayerIds = keptPicks.map((p) => p.player.id);
+  const picksByTeam = new Map<string, PracticeDraftPick[]>();
+  for (const pick of keptPicks) {
+    const arr = picksByTeam.get(pick.teamId) ?? [];
+    arr.push(pick);
+    picksByTeam.set(pick.teamId, arr);
+  }
+
+  return {
+    ...state,
+    picks: keptPicks,
+    draftedPlayerIds: keptPlayerIds,
+    teams: state.teams.map((team) => ({
+      ...team,
+      picks: picksByTeam.get(team.id) ?? [],
+    })),
+    currentPickNumber: lastUserPickNumber,
+    completed: false,
+  };
+}
+
 export function buildPracticeDraftReportCard(
   state: PracticeDraftState
 ): PracticeReportCard | null {

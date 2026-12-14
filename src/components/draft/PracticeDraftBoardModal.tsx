@@ -2,6 +2,7 @@
 
 import { ArrowLeft, ArrowRight, X } from 'lucide-react';
 
+import { buttonStyles } from '@/components/ui/controlStyles';
 import {
   BOT_PERSONALITY_LABELS,
   getTeamIndexForPick,
@@ -19,13 +20,13 @@ function positionTileClasses(position: string): string {
   const primary = position.toUpperCase().split('/')[0];
   switch (primary) {
     case 'DEF':
-      return 'border-sky-500/40 bg-sky-500/15 text-foreground';
+      return 'border-brand-bar bg-secondary text-foreground';
     case 'MID':
-      return 'border-emerald-500/40 bg-emerald-500/15 text-foreground';
+      return 'border-success bg-success-soft text-foreground';
     case 'RUC':
-      return 'border-amber-500/40 bg-amber-500/15 text-foreground';
+      return 'border-warning bg-warning-soft text-foreground';
     case 'FWD':
-      return 'border-rose-500/40 bg-rose-500/15 text-foreground';
+      return 'border-foreground bg-muted text-foreground';
     default:
       return 'border-border bg-muted text-foreground';
   }
@@ -45,7 +46,7 @@ export default function PracticeDraftBoardModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/60 p-3 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label="Full draft board"
@@ -54,20 +55,24 @@ export default function PracticeDraftBoardModal({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
           <div>
             <h2 className="text-lg font-semibold">Full Draft Board</h2>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <span className="inline-flex items-center gap-1">
-                <span className="inline-block size-2.5 rounded-sm bg-sky-500/60" /> DEF
+            <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block size-2.5 rounded-sm border border-brand-bar bg-secondary" />
+                DEF
               </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="inline-block size-2.5 rounded-sm bg-emerald-500/60" /> MID
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block size-2.5 rounded-sm border border-success bg-success-soft" />
+                MID
               </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="inline-block size-2.5 rounded-sm bg-amber-500/60" /> RUC
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block size-2.5 rounded-sm border border-warning bg-warning-soft" />
+                RUC
               </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="inline-block size-2.5 rounded-sm bg-rose-500/60" /> FWD
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block size-2.5 rounded-sm border border-foreground bg-muted" />
+                FWD
               </span>
-              <span className="ml-2">
+              <span>
                 {state.picks.length}/{state.totalPicks} picks made
               </span>
             </div>
@@ -76,7 +81,7 @@ export default function PracticeDraftBoardModal({
             type="button"
             onClick={onClose}
             aria-label="Close draft board"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted"
+            className={buttonStyles()}
           >
             <X className="size-4" aria-hidden="true" />
             Close
@@ -91,18 +96,18 @@ export default function PracticeDraftBoardModal({
                 {state.teams.map((team) => (
                   <th
                     key={team.id}
-                    className={`min-w-[128px] rounded-lg border px-2.5 py-2 text-left ${
+                    className={`min-w-[132px] rounded-lg border px-2.5 py-2 text-left ${
                       team.isUser
                         ? 'border-foreground bg-foreground text-background'
-                        : 'border-border bg-muted/60 text-foreground'
+                        : 'border-border bg-muted text-foreground'
                     }`}
                   >
                     <div className="truncate font-semibold">
                       #{team.slot} {team.name}
                     </div>
                     <div
-                      className={`truncate text-[10px] font-normal ${
-                        team.isUser ? 'text-background/80' : 'text-muted-foreground'
+                      className={`truncate text-xs font-normal ${
+                        team.isUser ? 'text-background' : 'text-muted-foreground'
                       }`}
                     >
                       {team.personality ? BOT_PERSONALITY_LABELS[team.personality] : 'You'}
@@ -146,16 +151,16 @@ export default function PracticeDraftBoardModal({
                             key={team.id}
                             className={`rounded-lg border p-2 align-top ${positionTileClasses(pick.player.position)}`}
                           >
-                            <div className="flex items-center justify-between gap-1 text-[10px] text-muted-foreground">
+                            <div className="flex items-center justify-between gap-1 text-xs text-muted-foreground">
                               <span>
-                                {round}.{pickInRound} (#{pick.pickNumber})
+                                {round}.{pickInRound}
                               </span>
                               <span className="font-bold text-foreground">
                                 {pick.player.position}
                               </span>
                             </div>
                             <div className="mt-0.5 truncate font-semibold">{pick.player.name}</div>
-                            <div className="truncate text-[10px] text-muted-foreground">
+                            <div className="truncate text-xs text-muted-foreground">
                               {pick.player.club}
                             </div>
                           </td>
@@ -169,15 +174,15 @@ export default function PracticeDraftBoardModal({
                             isCurrent
                               ? 'border-foreground bg-muted ring-2 ring-foreground'
                               : team.isUser
-                                ? 'border-border/80 bg-muted/40'
-                                : 'border-border/50 bg-card'
+                                ? 'border-border bg-muted'
+                                : 'border-border bg-card'
                           }`}
                         >
-                          <div className="text-[10px] text-muted-foreground">
+                          <div className="text-xs text-muted-foreground">
                             {round}.{pickInRound} (#{overallPick})
                           </div>
                           {isCurrent && (
-                            <div className="mt-1 text-[11px] font-semibold">On the clock</div>
+                            <div className="mt-1 text-xs font-semibold">On the clock</div>
                           )}
                         </td>
                       );

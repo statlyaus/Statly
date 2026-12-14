@@ -6,10 +6,15 @@ import PracticeDraftWorkspace from '@/components/draft/PracticeDraftWorkspace';
 import {
   PRACTICE_NINE_CATEGORIES,
   type PracticeCategoryKey,
+  type PracticeDraftFormat,
   type PracticeDraftPlayer,
   type PracticeDraftPlayerStats,
+  type PracticeLeaguePreset,
 } from '@/lib/draft/practiceDraftEngine';
+import { normalizeDraftPositionLimits } from '@/lib/draftSettings';
+import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
+import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 import { resolveCurrentStatsSeason } from '@/server/players/currentStatsSeason';
 import { listPoolPlayers, listStatSeasons } from '@/server/players/playerPoolReadModel';
 import { getCategoryRankings } from '@/server/rankings/getCategoryRankings';
@@ -120,11 +125,64 @@ const loadPracticeDraftPool = unstable_cache(
   { revalidate: 300 }
 );
 
+async function loadUserLeaguePresets(userId: string): Promise<PracticeLeaguePreset[]> {
+  try {
+    const memberships = await prisma.leagueMember.findMany({
+      where: { userId },
+      select: { leagueId: true, isActive: true, status: true },
+    });
+    const leagueIds = memberships.filter(isActivePrismaMembership).map((m) => m.leagueId);
+    if (leagueIds.length === 0) return [];
+
+    const leagues = await prisma.league.findMany({
+      where: { id: { in: leagueIds } },
+      select: {
+        id: true,
+        name: true,
+        settings: {
+          select: {
+            maxTeams: true,
+            draftType: true,
+            positionLimitsJson: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+    });
+
+    return leagues.map((league) => {
+      const teamCount = Math.min(12, Math.max(4, league.settings?.maxTeams ?? 8));
+      const format: PracticeDraftFormat =
+        league.settings?.draftType === 'LINEAR' ? 'LINEAR' : 'SNAKE';
+      const positionLimits = normalizeDraftPositionLimits(league.settings?.positionLimitsJson);
+      return {
+        leagueId: league.id,
+        leagueName: league.name,
+        teamCount,
+        positionLimits,
+        format,
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
 export default async function PracticeDraftPage() {
   const userId = await getAuthenticatedUserIdFromServerContext();
   if (!userId) redirect(`/login?next=${encodeURIComponent('/drafts/practice')}`);
 
-  const { players, statsSeason } = await loadPracticeDraftPool();
+  const [{ players, statsSeason }, leaguePresets] = await Promise.all([
+    loadPracticeDraftPool(),
+    loadUserLeaguePresets(userId),
+  ]);
 
-  return <PracticeDraftWorkspace players={players} statsSeason={statsSeason} />;
+  return (
+    <PracticeDraftWorkspace
+      players={players}
+      statsSeason={statsSeason}
+      leaguePresets={leaguePresets}
+    />
+  );
 }

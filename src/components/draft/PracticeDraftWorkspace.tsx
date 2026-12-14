@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowLeft,
   ArrowUp,
@@ -18,6 +19,9 @@ import {
   Search,
   Sparkles,
   Trophy,
+  Undo2,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 
@@ -32,9 +36,11 @@ import {
   canTeamDraftPlayer,
   chooseBotPick,
   chooseUserAutoPick,
+  computePositionalCliffAlerts,
   computeRecommendedPicks,
   computeTeamCategoryProfile,
   createPracticeDraftState,
+  getEffectiveOverall,
   getOnClockTeam,
   getPicksUntilUserTurn,
   getRoundAndPickInRound,
@@ -42,6 +48,7 @@ import {
   getTotalRounds,
   PRACTICE_DRAFT_PRESETS,
   PRACTICE_NINE_CATEGORIES,
+  undoToLastUserTurn,
   type PracticeBotSpeed,
   type PracticeCategoryKey,
   type PracticeDraftConfig,
@@ -49,22 +56,35 @@ import {
   type PracticeDraftPlayer,
   type PracticeDraftPresetId,
   type PracticeDraftState,
+  type PracticeLeaguePreset,
 } from '@/lib/draft/practiceDraftEngine';
+import type { DraftPositionLimits } from '@/lib/draftSettings';
 import { positionSuitsSlot } from '@/lib/leagues/lineupAutoFill';
 
 interface PracticeDraftWorkspaceProps {
   players: PracticeDraftPlayer[];
   statsSeason: number | null;
+  leaguePresets?: PracticeLeaguePreset[];
 }
+
+interface SavedMockDraftEntry {
+  id: string;
+  savedAt: string;
+  teamCount: number;
+  format: PracticeDraftFormat;
+  rounds: number;
+  grade: string;
+  rank: number;
+  totalZ: number;
+  topPicks: string[];
+  punts: string[];
+}
+
+const HISTORY_STORAGE_KEY = 'statly_practice_draft_history_v1';
 
 type PositionFilter = 'ALL' | 'DEF' | 'MID' | 'RUC' | 'FWD';
 type RailTab = 'SQUAD' | 'QUEUE' | 'LOG' | 'TEAMS';
-type SortKey =
-  | 'rank'
-  | 'games'
-  | 'disposals'
-  | 'hitouts'
-  | PracticeCategoryKey;
+type SortKey = 'rank' | 'games' | 'disposals' | 'hitouts' | PracticeCategoryKey;
 
 const TEAM_COUNT_OPTIONS = [4, 6, 8, 10, 12] as const;
 const TIMER_OPTIONS = [
@@ -92,46 +112,74 @@ function formatStat(value: number | null | undefined): string {
   return value.toFixed(1);
 }
 
-function zBadgeClass(z: number | null | undefined): string {
+function zBadgeClass(z: number | null | undefined, punted = false): string {
+  if (punted) return 'line-through text-muted-foreground';
   if (z === null || z === undefined || !Number.isFinite(z)) return 'text-muted-foreground';
-  if (z >= 1.5) return 'rounded bg-success/20 px-1.5 py-0.5 font-semibold text-success';
+  if (z >= 1.5) return 'rounded bg-success-soft px-1.5 py-0.5 font-semibold text-success';
   if (z >= 0.5) return 'font-medium text-foreground';
-  if (z <= -0.8) return 'text-muted-foreground/70';
   return 'text-muted-foreground';
 }
 
-function getSortValue(player: PracticeDraftPlayer, key: SortKey): number {
-  if (key === 'rank') {
-    return player.overall !== null && Number.isFinite(player.overall)
-      ? player.overall
-      : -999 - player.rank;
+function playClockChime(frequency = 660, durationSec = 0.14): void {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = frequency;
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + durationSec);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + durationSec);
+    window.setTimeout(() => void ctx.close(), 250);
+  } catch {
+    // Ignore autoplay restrictions or environments without Web Audio.
   }
-  if (key === 'games') return player.games ?? -1;
-  const val = player.perGame?.[key];
-  return val !== null && val !== undefined && Number.isFinite(val) ? val : -1;
 }
 
 function makeFreshSeed(): number {
   return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
 }
 
+function loadSavedHistory(): SavedMockDraftEntry[] {
+  try {
+    const raw = window.localStorage.getItem(HISTORY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? (parsed as SavedMockDraftEntry[]).slice(0, 5) : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function PracticeDraftWorkspace({
   players,
   statsSeason,
+  leaguePresets = [],
 }: PracticeDraftWorkspaceProps) {
   // Setup state
   const [teamCount, setTeamCount] = useState<number>(8);
   const [userSlotChoice, setUserSlotChoice] = useState<number | 'RANDOM'>('RANDOM');
   const [format, setFormat] = useState<PracticeDraftFormat>('SNAKE');
   const [presetId, setPresetId] = useState<PracticeDraftPresetId>('QUICK_10');
+  const [customLimits, setCustomLimits] = useState<DraftPositionLimits | null>(null);
+  const [selectedLeagueName, setSelectedLeagueName] = useState<string | null>(null);
   const [pickSeconds, setPickSeconds] = useState<number>(60);
   const [botSpeed, setBotSpeed] = useState<PracticeBotSpeed>('FAST');
 
   // Active draft state
   const [draftState, setDraftState] = useState<PracticeDraftState | null>(null);
   const [paused, setPaused] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
   const [secondsLeft, setSecondsLeft] = useState<number>(60);
   const [queueIds, setQueueIds] = useState<string[]>([]);
+  const [puntedCategories, setPuntedCategories] = useState<PracticeCategoryKey[]>([]);
   const [search, setSearch] = useState('');
   const [positionFilter, setPositionFilter] = useState<PositionFilter>('ALL');
   const [clubFilter, setClubFilter] = useState<string>('ALL');
@@ -142,6 +190,12 @@ export default function PracticeDraftWorkspace({
   const [inspectedPlayerId, setInspectedPlayerId] = useState<string | null>(null);
   const [boardOpen, setBoardOpen] = useState(false);
   const [copiedRecap, setCopiedRecap] = useState(false);
+  const [savedHistory, setSavedHistory] = useState<SavedMockDraftEntry[]>([]);
+  const savedCompletionRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setSavedHistory(loadSavedHistory());
+  }, []);
 
   const allClubs = useMemo(
     () => Array.from(new Set(players.map((p) => p.club).filter(Boolean))).sort(),
@@ -158,19 +212,30 @@ export default function PracticeDraftWorkspace({
     [draftState]
   );
 
+  const applyLeaguePreset = useCallback((league: PracticeLeaguePreset) => {
+    setTeamCount(league.teamCount);
+    setFormat(league.format);
+    setCustomLimits({ ...league.positionLimits });
+    setSelectedLeagueName(league.leagueName);
+    setPresetId('STANDARD_22');
+    setUserSlotChoice('RANDOM');
+  }, []);
+
   const startDraft = useCallback(() => {
     const seed = makeFreshSeed();
     const resolvedSlot =
       userSlotChoice === 'RANDOM'
         ? (seed % teamCount) + 1
         : Math.min(teamCount, Math.max(1, userSlotChoice));
-    const preset = PRACTICE_DRAFT_PRESETS[presetId];
+    const limits = customLimits
+      ? { ...customLimits }
+      : { ...PRACTICE_DRAFT_PRESETS[presetId].positionLimits };
     const config: PracticeDraftConfig = {
       teamCount,
       userSlot: resolvedSlot,
       format,
       presetId,
-      positionLimits: { ...preset.positionLimits },
+      positionLimits: limits,
       pickSeconds,
       botSpeed,
       seed,
@@ -179,6 +244,7 @@ export default function PracticeDraftWorkspace({
     setPaused(false);
     setSecondsLeft(pickSeconds);
     setQueueIds([]);
+    setPuntedCategories([]);
     setSearch('');
     setPositionFilter('ALL');
     setClubFilter('ALL');
@@ -188,7 +254,17 @@ export default function PracticeDraftWorkspace({
     setInspectedPlayerId(null);
     setBoardOpen(false);
     setCopiedRecap(false);
-  }, [botSpeed, format, pickSeconds, players.length, presetId, teamCount, userSlotChoice]);
+    savedCompletionRef.current = null;
+  }, [
+    botSpeed,
+    customLimits,
+    format,
+    pickSeconds,
+    players.length,
+    presetId,
+    teamCount,
+    userSlotChoice,
+  ]);
 
   const handleUserDraft = useCallback((player: PracticeDraftPlayer) => {
     setDraftState((current) => {
@@ -227,6 +303,23 @@ export default function PracticeDraftWorkspace({
     });
   }, [players]);
 
+  const handleUndoLastPick = useCallback(() => {
+    setDraftState((current) => (current ? undoToLastUserTurn(current) : current));
+  }, []);
+
+  const togglePuntCategory = useCallback((key: PracticeCategoryKey) => {
+    setPuntedCategories((prev) =>
+      prev.includes(key) ? prev.filter((cat) => cat !== key) : [...prev, key]
+    );
+  }, []);
+
+  // Audio chime when it becomes the user's turn
+  useEffect(() => {
+    if (soundEnabled && isUserTurn && !paused) {
+      playClockChime(740, 0.14);
+    }
+  }, [draftState?.currentPickNumber, isUserTurn, paused, soundEnabled]);
+
   // Bot turn progression
   useEffect(() => {
     if (!draftState || draftState.completed || paused) return;
@@ -254,12 +347,16 @@ export default function PracticeDraftWorkspace({
     setSecondsLeft(draftState.config.pickSeconds);
   }, [draftState?.currentPickNumber, draftState?.completed, draftState?.config.pickSeconds]);
 
-  // User countdown timer
+  // User countdown timer + 10-second warning chime
   useEffect(() => {
     if (!draftState || draftState.completed || paused) return;
     if (draftState.config.pickSeconds <= 0) return;
     const team = getOnClockTeam(draftState);
     if (!team?.isUser) return;
+
+    if (secondsLeft === 10 && soundEnabled) {
+      playClockChime(520, 0.18);
+    }
 
     if (secondsLeft <= 0) {
       handleUserAutoPick();
@@ -270,7 +367,51 @@ export default function PracticeDraftWorkspace({
       setSecondsLeft((prev) => Math.max(0, prev - 1));
     }, 1000);
     return () => window.clearTimeout(timer);
-  }, [draftState, handleUserAutoPick, paused, secondsLeft]);
+  }, [draftState, handleUserAutoPick, paused, secondsLeft, soundEnabled]);
+
+  // Save completed mock draft to localStorage once per draft seed
+  useEffect(() => {
+    if (!draftState?.completed) return;
+    if (savedCompletionRef.current === draftState.config.seed) return;
+    savedCompletionRef.current = draftState.config.seed;
+
+    const report = buildPracticeDraftReportCard(draftState);
+    const summaries = buildPracticeDraftSummary(draftState);
+    const userSummary = summaries.find((s) => s.isUser);
+    const uTeam = draftState.teams.find((t) => t.isUser);
+    if (!report || !userSummary || !uTeam) return;
+
+    const entry: SavedMockDraftEntry = {
+      id: `${draftState.config.seed}`,
+      savedAt: new Date().toLocaleDateString('en-AU', {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+      teamCount: draftState.config.teamCount,
+      format: draftState.config.format,
+      rounds: getTotalRounds(draftState.config.positionLimits),
+      grade: report.grade,
+      rank: userSummary.rank,
+      totalZ: Number(userSummary.totalOverall.toFixed(1)),
+      topPicks: uTeam.picks.slice(0, 3).map((p) => p.player.name),
+      punts: puntedCategories.map(
+        (key) => PRACTICE_NINE_CATEGORIES.find((c) => c.key === key)?.short ?? key
+      ),
+    };
+
+    try {
+      const next = [entry, ...loadSavedHistory().filter((item) => item.id !== entry.id)].slice(
+        0,
+        5
+      );
+      window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(next));
+      setSavedHistory(next);
+    } catch {
+      // Ignore storage quota errors.
+    }
+  }, [draftState, puntedCategories]);
 
   const draftedIdSet = useMemo(
     () => new Set(draftState?.draftedPlayerIds ?? []),
@@ -290,6 +431,11 @@ export default function PracticeDraftWorkspace({
   const recommendations = useMemo(
     () => (draftState ? computeRecommendedPicks(draftState, players, userTeam, 3) : []),
     [draftState, players, userTeam]
+  );
+
+  const cliffAlerts = useMemo(
+    () => (draftState ? computePositionalCliffAlerts(draftState, players, puntedCategories) : []),
+    [draftState, players, puntedCategories]
   );
 
   const inspectedPlayer = useMemo(
@@ -316,11 +462,20 @@ export default function PracticeDraftWorkspace({
         player.position.toLowerCase().includes(query)
       );
     });
-    if (sortKey === 'rank') return list;
-    return [...list].sort(
-      (a, b) => getSortValue(b, sortKey) - getSortValue(a, sortKey) || a.rank - b.rank
-    );
-  }, [clubFilter, draftedIdSet, hideUnranked, players, positionFilter, search, sortKey]);
+
+    const sortMetric = (player: PracticeDraftPlayer): number => {
+      if (sortKey === 'rank') {
+        const eff = getEffectiveOverall(player, puntedCategories);
+        return eff !== null ? eff : -999 - player.rank;
+      }
+      if (sortKey === 'games') return player.games ?? -1;
+      const val = player.perGame?.[sortKey];
+      return val !== null && val !== undefined && Number.isFinite(val) ? val : -1;
+    };
+
+    if (sortKey === 'rank' && puntedCategories.length === 0) return list;
+    return [...list].sort((a, b) => sortMetric(b) - sortMetric(a) || a.rank - b.rank);
+  }, [clubFilter, draftedIdSet, hideUnranked, players, positionFilter, puntedCategories, search, sortKey]);
 
   const queuedPlayers = useMemo(() => {
     const byId = new Map(players.map((player) => [player.id, player]));
@@ -348,7 +503,6 @@ export default function PracticeDraftWorkspace({
     });
   }, []);
 
-  // Build upcoming horizontal snake pick train (last 2 picks + current + next 8)
   const pickTrainSlots = useMemo(() => {
     if (!draftState || draftState.completed) return [];
     const start = Math.max(1, draftState.currentPickNumber - 2);
@@ -382,10 +536,10 @@ export default function PracticeDraftWorkspace({
 
   // Setup screen
   if (!draftState) {
-    const activePreset = PRACTICE_DRAFT_PRESETS[presetId];
+    const activeLimits = customLimits ?? PRACTICE_DRAFT_PRESETS[presetId].positionLimits;
     return (
       <div className="min-h-screen bg-muted text-foreground">
-        <div className="mx-auto flex w-full max-w-[960px] flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
+        <div className="mx-auto flex w-full max-w-[980px] flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
           <div>
             <Link
               href="/drafts"
@@ -399,10 +553,44 @@ export default function PracticeDraftWorkspace({
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
               Full 9-category AFL Fantasy mock draft room powered by the live {players.length}
-              -player pool{statsSeason ? ` and ${statsSeason} rankings` : ''}. Includes snake pick
-              train, live 9-cat team balance, player inspector, and draft report card.
+              -player pool{statsSeason ? ` and ${statsSeason} rankings` : ''}. Includes punt-category
+              re-ranking, snake pick train, tier-cliff alerts, live team balance, and report cards.
             </p>
           </div>
+
+          {leaguePresets.length > 0 && (
+            <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold">Import from your league</h2>
+                  <p className="text-xs text-muted-foreground">
+                    Practice with your real league&apos;s exact team count, draft order, and roster
+                    limits.
+                  </p>
+                </div>
+                {selectedLeagueName && (
+                  <span className="rounded-full border border-success bg-success-soft px-2.5 py-0.5 text-xs font-semibold text-success">
+                    Loaded: {selectedLeagueName}
+                  </span>
+                )}
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {leaguePresets.map((league) => (
+                  <button
+                    key={league.leagueId}
+                    type="button"
+                    onClick={() => applyLeaguePreset(league)}
+                    className={buttonStyles({
+                      variant: selectedLeagueName === league.leagueName ? 'primary' : 'outline',
+                    })}
+                  >
+                    {league.leagueName} ({league.teamCount}T · {getTotalRounds(league.positionLimits)}
+                    R)
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
 
           <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
             <div className="grid gap-6 md:grid-cols-2">
@@ -411,22 +599,23 @@ export default function PracticeDraftWorkspace({
                 <div className="mt-2 grid gap-3 sm:grid-cols-2">
                   {(Object.keys(PRACTICE_DRAFT_PRESETS) as PracticeDraftPresetId[]).map((id) => {
                     const preset = PRACTICE_DRAFT_PRESETS[id];
-                    const selected = presetId === id;
+                    const selected = !customLimits && presetId === id;
                     return (
                       <button
                         key={id}
                         type="button"
-                        onClick={() => setPresetId(id)}
-                        className={`rounded-xl border p-4 text-left transition ${
-                          selected
-                            ? 'border-foreground bg-muted ring-1 ring-foreground'
-                            : 'border-border bg-card hover:bg-muted/60'
-                        }`}
+                        onClick={() => {
+                          setPresetId(id);
+                          setCustomLimits(null);
+                          setSelectedLeagueName(null);
+                        }}
+                        className={buttonStyles({
+                          variant: selected ? 'primary' : 'outline',
+                          className: 'h-auto flex-col items-start p-4 text-left',
+                        })}
                       >
-                        <div className="font-semibold">{preset.label}</div>
-                        <div className="mt-1 text-xs text-muted-foreground">
-                          {preset.description}
-                        </div>
+                        <span className="font-semibold">{preset.label}</span>
+                        <span className="mt-1 text-xs font-normal">{preset.description}</span>
                       </button>
                     );
                   })}
@@ -446,11 +635,9 @@ export default function PracticeDraftWorkspace({
                           setUserSlotChoice('RANDOM');
                         }
                       }}
-                      className={`rounded-lg border px-3.5 py-2 text-sm font-medium transition ${
-                        teamCount === count
-                          ? 'border-foreground bg-foreground text-background'
-                          : 'border-border bg-card text-foreground hover:bg-muted'
-                      }`}
+                      className={buttonStyles({
+                        variant: teamCount === count ? 'primary' : 'outline',
+                      })}
                     >
                       {count} teams
                     </button>
@@ -466,11 +653,9 @@ export default function PracticeDraftWorkspace({
                       key={option}
                       type="button"
                       onClick={() => setFormat(option)}
-                      className={`rounded-lg border px-4 py-2 text-sm font-medium transition ${
-                        format === option
-                          ? 'border-foreground bg-foreground text-background'
-                          : 'border-border bg-card text-foreground hover:bg-muted'
-                      }`}
+                      className={buttonStyles({
+                        variant: format === option ? 'primary' : 'outline',
+                      })}
                     >
                       {option === 'SNAKE' ? 'Snake' : 'Linear'}
                     </button>
@@ -508,11 +693,9 @@ export default function PracticeDraftWorkspace({
                       key={option.value}
                       type="button"
                       onClick={() => setPickSeconds(option.value)}
-                      className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
-                        pickSeconds === option.value
-                          ? 'border-foreground bg-foreground text-background'
-                          : 'border-border bg-card text-foreground hover:bg-muted'
-                      }`}
+                      className={buttonStyles({
+                        variant: pickSeconds === option.value ? 'primary' : 'outline',
+                      })}
                     >
                       {option.label}
                     </button>
@@ -534,11 +717,9 @@ export default function PracticeDraftWorkspace({
                       key={option.id}
                       type="button"
                       onClick={() => setBotSpeed(option.id)}
-                      className={`rounded-lg border px-3.5 py-2 text-sm font-medium transition ${
-                        botSpeed === option.id
-                          ? 'border-foreground bg-foreground text-background'
-                          : 'border-border bg-card text-foreground hover:bg-muted'
-                      }`}
+                      className={buttonStyles({
+                        variant: botSpeed === option.id ? 'primary' : 'outline',
+                      })}
                     >
                       {option.label}
                     </button>
@@ -549,10 +730,12 @@ export default function PracticeDraftWorkspace({
 
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
               <div className="text-xs text-muted-foreground">
-                {teamCount} teams × {getTotalRounds(activePreset.positionLimits)} rounds ={' '}
+                {teamCount} teams × {getTotalRounds(activeLimits)} rounds ={' '}
                 <span className="font-semibold text-foreground">
-                  {teamCount * getTotalRounds(activePreset.positionLimits)} total picks
-                </span>
+                  {teamCount * getTotalRounds(activeLimits)} total picks
+                </span>{' '}
+                ({activeLimits.DEF} DEF · {activeLimits.MID} MID · {activeLimits.RUC} RUC ·{' '}
+                {activeLimits.FWD} FWD · {activeLimits.BENCH} BENCH)
               </div>
               <button
                 type="button"
@@ -565,6 +748,37 @@ export default function PracticeDraftWorkspace({
               </button>
             </div>
           </section>
+
+          {savedHistory.length > 0 && (
+            <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+              <h2 className="text-sm font-semibold">Recent practice drafts</h2>
+              <ul className="mt-3 divide-y divide-border text-xs">
+                {savedHistory.map((item) => (
+                  <li
+                    key={item.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2.5"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span className="inline-flex size-8 items-center justify-center rounded-lg bg-foreground text-xs font-bold text-background">
+                        {item.grade}
+                      </span>
+                      <div>
+                        <div className="font-semibold text-foreground">
+                          #{item.rank} of {item.teamCount} ({item.format}, {item.rounds}R · Total Z{' '}
+                          {formatOverall(item.totalZ)})
+                        </div>
+                        <div className="text-muted-foreground">
+                          Top picks: {item.topPicks.join(', ')}
+                          {item.punts.length > 0 ? ` · Punted: ${item.punts.join(', ')}` : ''}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="text-muted-foreground">{item.savedAt}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
       </div>
     );
@@ -580,10 +794,18 @@ export default function PracticeDraftWorkspace({
       const lines = [
         `Statly AFL Fantasy Practice Draft (${draftState.config.teamCount} teams, ${draftState.config.format})`,
         `Grade: ${reportCard?.grade ?? '—'} (Rank #${userSummary?.rank ?? '—'} of ${summaries.length})`,
+        ...(puntedCategories.length > 0
+          ? [
+              `Punted: ${puntedCategories
+                .map((k) => PRACTICE_NINE_CATEGORIES.find((c) => c.key === k)?.short ?? k)
+                .join(', ')}`,
+            ]
+          : []),
         '',
         'My Squad:',
         ...(userTeam?.picks ?? []).map(
-          (p) => `R${p.round}.${p.pickInRound} (#${p.pickNumber}) ${p.player.name} (${p.player.club} - ${p.player.position}) Z: ${formatOverall(p.player.overall)}`
+          (p) =>
+            `R${p.round}.${p.pickInRound} (#${p.pickNumber}) ${p.player.name} (${p.player.club} - ${p.player.position}) Z: ${formatOverall(p.player.overall)}`
         ),
       ];
       void navigator.clipboard?.writeText(lines.join('\n'));
@@ -652,7 +874,6 @@ export default function PracticeDraftWorkspace({
             </div>
           </header>
 
-          {/* 9-Category League Ranks */}
           {reportCard && (
             <section className="rounded-2xl border border-border bg-card p-5">
               <h2 className="text-base font-semibold">Your 9-category league ranks</h2>
@@ -665,17 +886,15 @@ export default function PracticeDraftWorkspace({
                       key={cat.key}
                       className={`rounded-xl border p-2.5 text-center ${
                         isTop
-                          ? 'border-success/50 bg-success-soft'
+                          ? 'border-success bg-success-soft'
                           : isBottom
-                            ? 'border-warning/50 bg-warning-soft'
-                            : 'border-border bg-muted/40'
+                            ? 'border-warning bg-warning-soft'
+                            : 'border-border bg-muted'
                       }`}
                     >
-                      <div className="text-[11px] font-semibold text-muted-foreground">
-                        {cat.short}
-                      </div>
+                      <div className="text-xs font-semibold text-muted-foreground">{cat.short}</div>
                       <div className="mt-0.5 text-lg font-bold tabular-nums">#{cat.rank}</div>
-                      <div className="text-[11px] tabular-nums text-muted-foreground">
+                      <div className="text-xs tabular-nums text-muted-foreground">
                         {formatOverall(cat.totalZ)}
                       </div>
                     </div>
@@ -700,10 +919,7 @@ export default function PracticeDraftWorkspace({
                   </thead>
                   <tbody className="divide-y divide-border">
                     {summaries.map((item) => (
-                      <tr
-                        key={item.teamId}
-                        className={item.isUser ? 'bg-muted/70 font-semibold' : ''}
-                      >
+                      <tr key={item.teamId} className={item.isUser ? 'bg-muted font-semibold' : ''}>
                         <td className="py-2.5 pr-3">#{item.rank}</td>
                         <td className="py-2.5 pr-3">
                           <div>{item.teamName}</div>
@@ -738,18 +954,13 @@ export default function PracticeDraftWorkspace({
                         R{pick.round}.{pick.pickInRound}
                       </span>
                       <ClubSquare club={pick.player.club} />
-                      <div>
-                        <span className="font-medium">{pick.player.name}</span>
-                        <span className="ml-2 text-xs text-muted-foreground">
-                          {pick.player.club}
-                        </span>
-                      </div>
+                      <span className="font-medium">{pick.player.name}</span>
                     </div>
                     <div className="flex items-center gap-2 text-xs">
                       <span className="rounded bg-muted px-2 py-0.5 font-semibold">
                         {pick.player.position}
                       </span>
-                      <span className="w-12 text-right tabular-nums font-semibold">
+                      <span className="w-12 text-right font-semibold tabular-nums">
                         {formatOverall(pick.player.overall)}
                       </span>
                     </div>
@@ -773,6 +984,7 @@ export default function PracticeDraftWorkspace({
     draftState.config.teamCount
   );
   const totalRounds = getTotalRounds(draftState.config.positionLimits);
+  const canUndo = (userTeam?.picks.length ?? 0) > 0;
 
   return (
     <div className="min-h-screen bg-muted text-foreground">
@@ -816,7 +1028,7 @@ export default function PracticeDraftWorkspace({
                 </span>
               )}
               {!isUserTurn && picksUntilUser !== null && picksUntilUser > 0 && (
-                <span className="rounded-full border border-border bg-muted/70 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                <span className="rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
                   {picksUntilUser} {picksUntilUser === 1 ? 'pick' : 'picks'} until your turn
                 </span>
               )}
@@ -838,6 +1050,29 @@ export default function PracticeDraftWorkspace({
                   Sim to my pick
                 </button>
               )}
+              <button
+                type="button"
+                disabled={!canUndo}
+                onClick={handleUndoLastPick}
+                title="Rewind to your previous pick"
+                className={buttonStyles()}
+              >
+                <Undo2 className="size-4" aria-hidden="true" />
+                Undo
+              </button>
+              <button
+                type="button"
+                onClick={() => setSoundEnabled((prev) => !prev)}
+                aria-label={soundEnabled ? 'Mute clock sound' : 'Enable clock sound'}
+                title={soundEnabled ? 'Mute clock chime' : 'Enable clock chime'}
+                className={buttonStyles()}
+              >
+                {soundEnabled ? (
+                  <Volume2 className="size-4" aria-hidden="true" />
+                ) : (
+                  <VolumeX className="size-4" aria-hidden="true" />
+                )}
+              </button>
               <button
                 type="button"
                 onClick={() => setPaused((prev) => !prev)}
@@ -867,24 +1102,21 @@ export default function PracticeDraftWorkspace({
           </div>
 
           {/* Horizontal Snake Pick Train */}
-          <div
-            className="flex gap-2 overflow-x-auto pb-1"
-            aria-label="Draft pick order"
-          >
+          <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Draft pick order">
             {pickTrainSlots.map((slot) => (
               <div
                 key={slot.pickNumber}
-                className={`min-w-[126px] shrink-0 rounded-xl border px-2.5 py-1.5 text-xs ${
+                className={`min-w-[132px] shrink-0 rounded-xl border px-2.5 py-1.5 text-xs ${
                   slot.status === 'current'
                     ? 'border-foreground bg-foreground text-background'
                     : slot.team?.isUser && slot.status === 'upcoming'
                       ? 'border-warning bg-warning-soft text-foreground'
                       : slot.status === 'done'
-                        ? 'border-border bg-muted/50 text-muted-foreground'
+                        ? 'border-border bg-muted text-muted-foreground'
                         : 'border-border bg-card text-foreground'
                 }`}
               >
-                <div className="flex items-center justify-between text-[10px] opacity-80">
+                <div className="flex items-center justify-between text-xs">
                   <span>
                     R{slot.round}.{slot.pickInRound}
                   </span>
@@ -893,7 +1125,7 @@ export default function PracticeDraftWorkspace({
                 <div className="mt-0.5 truncate font-semibold">
                   {slot.team?.isUser ? 'YOUR PICK' : (slot.team?.name ?? 'Bot')}
                 </div>
-                <div className="truncate text-[10px] opacity-80">
+                <div className="truncate text-xs">
                   {slot.pick
                     ? `${slot.pick.player.name} (${slot.pick.player.position})`
                     : slot.status === 'current'
@@ -905,48 +1137,101 @@ export default function PracticeDraftWorkspace({
           </div>
         </header>
 
+        {/* Interactive Punt-Category Bar + Positional Cliff Alerts */}
+        <section className="flex flex-col gap-2 rounded-2xl border border-border bg-card px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-xs font-semibold text-muted-foreground">
+              Punt strategy (click to punt):
+            </span>
+            {PRACTICE_NINE_CATEGORIES.map((cat) => {
+              const isPunted = puntedCategories.includes(cat.key);
+              return (
+                <button
+                  key={cat.key}
+                  type="button"
+                  onClick={() => togglePuntCategory(cat.key)}
+                  className={buttonStyles({
+                    variant: isPunted ? 'primary' : 'outline',
+                    size: 'sm',
+                    className: isPunted ? 'line-through' : '',
+                  })}
+                >
+                  {cat.short}
+                </button>
+              );
+            })}
+            {puntedCategories.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setPuntedCategories([])}
+                className={buttonStyles({ size: 'sm' })}
+              >
+                Clear punts
+              </button>
+            )}
+          </div>
+
+          {cliffAlerts.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              {cliffAlerts.map((cliff) => (
+                <span
+                  key={cliff.position}
+                  className="inline-flex items-center gap-1 rounded-full border border-warning bg-warning-soft px-2.5 py-1 text-xs font-semibold text-warning-text"
+                >
+                  <AlertTriangle className="size-3.5" aria-hidden="true" />
+                  {cliff.position} tier cliff: -{cliff.dropZ} Z after top {cliff.remainingInTier}
+                </span>
+              ))}
+            </div>
+          )}
+        </section>
+
         {/* Smart Recommended Picks Strip */}
         {recommendations.length > 0 && (
           <section className="flex flex-col gap-2 rounded-2xl border border-border bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
               <Sparkles className="size-3.5" aria-hidden="true" />
-              Suggested for your squad
+              Suggested picks
             </div>
             <div className="grid flex-1 gap-2 sm:grid-cols-3">
               {recommendations.map((rec) => {
                 const fit = userTeam
-                  ? canTeamDraftPlayer(userTeam, draftState.config.positionLimits, rec.player.position)
+                  ? canTeamDraftPlayer(
+                      userTeam,
+                      draftState.config.positionLimits,
+                      rec.player.position
+                    )
                   : { allowed: false };
+                const effZ = getEffectiveOverall(rec.player, puntedCategories);
                 return (
                   <div
                     key={rec.player.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-border bg-muted/40 px-2.5 py-1.5 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-border bg-muted px-2.5 py-1.5 text-xs"
                   >
                     <button
                       type="button"
                       onClick={() => setInspectedPlayerId(rec.player.id)}
-                      className="flex min-w-0 items-center gap-2 text-left"
+                      className={buttonStyles({
+                        variant: 'outline',
+                        size: 'sm',
+                        className: 'h-auto min-w-0 flex-1 justify-start border-0 bg-transparent p-0 text-left',
+                      })}
                     >
                       <ClubSquare club={rec.player.club} />
-                      <div className="min-w-0">
-                        <div className="truncate font-semibold">
-                          #{rec.player.rank} {rec.player.name}{' '}
-                          <span className="text-muted-foreground">({rec.player.position})</span>
-                        </div>
-                        <div className="truncate text-[10px] text-muted-foreground">
-                          {rec.reason} · Z {formatOverall(rec.player.overall)}
-                        </div>
-                      </div>
+                      <span className="min-w-0 truncate">
+                        <span className="block truncate font-semibold">
+                          #{rec.player.rank} {rec.player.name} ({rec.player.position})
+                        </span>
+                        <span className="block truncate text-xs font-normal text-muted-foreground">
+                          {rec.reason} · Z {formatOverall(effZ)}
+                        </span>
+                      </span>
                     </button>
                     <button
                       type="button"
                       disabled={!isUserTurn || !fit.allowed}
                       onClick={() => handleUserDraft(rec.player)}
-                      className={`shrink-0 rounded-md px-2 py-1 text-[11px] font-semibold ${
-                        isUserTurn && fit.allowed
-                          ? 'bg-foreground text-background hover:opacity-90'
-                          : 'cursor-not-allowed bg-muted text-muted-foreground opacity-50'
-                      }`}
+                      className={buttonStyles({ variant: 'primary', size: 'sm' })}
                     >
                       Draft
                     </button>
@@ -959,30 +1244,26 @@ export default function PracticeDraftWorkspace({
 
         {/* Main 2-column draft room */}
         <div className="grid gap-3 lg:grid-cols-12">
-          {/* Left: Available players pool + inline Quick-Inspect Drawer */}
           <section className="flex flex-col rounded-2xl border border-border bg-card p-3.5 lg:col-span-8 xl:col-span-9">
             {/* Click-to-inspect Player 9-Cat Breakdown */}
             {inspectedPlayer && (
-              <div className="mb-3 rounded-xl border border-foreground/30 bg-muted/50 p-3">
+              <div className="mb-3 rounded-xl border border-foreground bg-muted p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     <ClubSquare club={inspectedPlayer.club} />
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold">
-                          #{inspectedPlayer.rank} {inspectedPlayer.name}
-                        </span>
-                        <span className="rounded bg-card px-2 py-0.5 text-xs font-semibold">
-                          {inspectedPlayer.position}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          {inspectedPlayer.club} · {inspectedPlayer.games || 0}G · Overall Z{' '}
-                          <strong className="text-foreground">
-                            {formatOverall(inspectedPlayer.overall)}
-                          </strong>
-                        </span>
-                      </div>
-                    </div>
+                    <span className="font-semibold">
+                      #{inspectedPlayer.rank} {inspectedPlayer.name}
+                    </span>
+                    <span className="rounded bg-card px-2 py-0.5 text-xs font-semibold">
+                      {inspectedPlayer.position}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {inspectedPlayer.games || 0}G ·{' '}
+                      {puntedCategories.length > 0 ? 'Punt Z' : '9-Cat Z'}{' '}
+                      <strong className="text-foreground">
+                        {formatOverall(getEffectiveOverall(inspectedPlayer, puntedCategories))}
+                      </strong>
+                    </span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <button
@@ -997,7 +1278,7 @@ export default function PracticeDraftWorkspace({
                         ).allowed
                       }
                       onClick={() => handleUserDraft(inspectedPlayer)}
-                      className="rounded-lg bg-foreground px-3 py-1 text-xs font-semibold text-background disabled:opacity-40"
+                      className={buttonStyles({ variant: 'primary', size: 'sm' })}
                     >
                       Draft {inspectedPlayer.name.split(' ')[0]}
                     </button>
@@ -1005,7 +1286,7 @@ export default function PracticeDraftWorkspace({
                       type="button"
                       onClick={() => setInspectedPlayerId(null)}
                       aria-label="Close player breakdown"
-                      className="rounded-lg p-1 text-muted-foreground hover:bg-muted"
+                      className={buttonStyles({ size: 'sm' })}
                     >
                       <X className="size-4" />
                     </button>
@@ -1015,15 +1296,22 @@ export default function PracticeDraftWorkspace({
                   {PRACTICE_NINE_CATEGORIES.map((cat) => {
                     const pg = inspectedPlayer.perGame?.[cat.key];
                     const z = inspectedPlayer.categoryZ?.[cat.key];
+                    const isPunted = puntedCategories.includes(cat.key);
                     return (
                       <div
                         key={cat.key}
-                        className="rounded-lg border border-border bg-card px-2 py-1.5 text-center text-[11px]"
+                        className="rounded-lg border border-border bg-card px-2 py-1.5 text-center text-xs"
                       >
-                        <div className="font-semibold text-muted-foreground">{cat.short}</div>
+                        <div
+                          className={`font-semibold text-muted-foreground ${
+                            isPunted ? 'line-through' : ''
+                          }`}
+                        >
+                          {cat.short}
+                        </div>
                         <div className="mt-0.5 font-bold tabular-nums">{formatStat(pg)}</div>
-                        <div className={`text-[10px] tabular-nums ${zBadgeClass(z)}`}>
-                          Z {formatOverall(z ?? null)}
+                        <div className={`text-xs tabular-nums ${zBadgeClass(z, isPunted)}`}>
+                          {formatOverall(z ?? null)}
                         </div>
                       </div>
                     );
@@ -1041,6 +1329,8 @@ export default function PracticeDraftWorkspace({
                 />
                 <input
                   type="search"
+                  inputMode="search"
+                  enterKeyHint="search"
                   value={search}
                   onChange={(event) => {
                     setSearch(event.target.value);
@@ -1048,7 +1338,7 @@ export default function PracticeDraftWorkspace({
                   }}
                   placeholder="Search player or club…"
                   aria-label="Search available players"
-                  className="w-full rounded-lg border border-border bg-muted/40 py-1.5 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none"
+                  className="w-full rounded-lg border border-border bg-muted py-1.5 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none"
                 />
               </div>
 
@@ -1061,11 +1351,10 @@ export default function PracticeDraftWorkspace({
                       setPositionFilter(pos);
                       setVisibleLimit(80);
                     }}
-                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
-                      positionFilter === pos
-                        ? 'border-foreground bg-foreground text-background'
-                        : 'border-border bg-card text-foreground hover:bg-muted'
-                    }`}
+                    className={buttonStyles({
+                      variant: positionFilter === pos ? 'primary' : 'outline',
+                      size: 'sm',
+                    })}
                   >
                     {pos}
                   </button>
@@ -1101,16 +1390,20 @@ export default function PracticeDraftWorkspace({
             </div>
 
             {/* Full 9-Category Sortable Player Table */}
-            <div className="mt-3 max-h-[62vh] overflow-auto">
-              <table className="w-full min-w-[820px] text-left text-xs">
-                <thead className="sticky top-0 z-10 border-b border-border bg-card text-[11px] text-muted-foreground">
+            <div className="mt-3 max-h-[60vh] overflow-auto">
+              <table className="w-full min-w-[840px] text-left text-xs">
+                <thead className="sticky top-0 z-10 border-b border-border bg-card text-xs text-muted-foreground">
                   <tr>
                     <th className="py-2 pr-2">#</th>
-                    <th className="py-2 pr-2">Player (click for 9-cat)</th>
+                    <th className="py-2 pr-2">Player</th>
                     <th className="py-2 pr-2">Pos</th>
                     {(
                       [
-                        { key: 'rank', label: '9-Cat Z', title: '9-category Z-score total' },
+                        {
+                          key: 'rank',
+                          label: puntedCategories.length > 0 ? 'Punt Z' : '9-Cat Z',
+                          title: 'Effective Z-score total',
+                        },
                         { key: 'games', label: 'G', title: 'Games played' },
                         { key: 'disposals', label: 'DISP', title: 'Disposals / game' },
                         { key: 'goals', label: 'GLS', title: 'Goals / game' },
@@ -1119,25 +1412,46 @@ export default function PracticeDraftWorkspace({
                         { key: 'intercepts', label: 'INT', title: 'Intercepts / game' },
                         { key: 'contestedMarks', label: 'CM', title: 'Contested marks / game' },
                         { key: 'rebound50s', label: 'R50', title: 'Rebound 50s / game' },
-                        { key: 'contestedPossessions', label: 'CP', title: 'Contested poss. / game' },
-                        { key: 'effectiveDisposals', label: 'ED', title: 'Effective disp. / game' },
-                        { key: 'scoreInvolvements', label: 'SI', title: 'Score involvements / game' },
+                        {
+                          key: 'contestedPossessions',
+                          label: 'CP',
+                          title: 'Contested poss. / game',
+                        },
+                        {
+                          key: 'effectiveDisposals',
+                          label: 'ED',
+                          title: 'Effective disp. / game',
+                        },
+                        {
+                          key: 'scoreInvolvements',
+                          label: 'SI',
+                          title: 'Score involvements / game',
+                        },
                         { key: 'hitouts', label: 'HO', title: 'Hitouts / game' },
                       ] as const
-                    ).map((col) => (
-                      <th key={col.key} className="py-2 pr-1.5 text-right">
-                        <button
-                          type="button"
-                          title={`Sort by ${col.title}`}
-                          onClick={() => setSortKey(col.key)}
-                          className={`hover:text-foreground ${
-                            sortKey === col.key ? 'font-bold text-foreground underline' : ''
-                          }`}
-                        >
-                          {col.label}
-                        </button>
-                      </th>
-                    ))}
+                    ).map((col) => {
+                      const isPuntedCol = puntedCategories.includes(col.key as PracticeCategoryKey);
+                      return (
+                        <th key={col.key} className="py-2 pr-1.5 text-right">
+                          <button
+                            type="button"
+                            title={`Sort by ${col.title}`}
+                            onClick={() => setSortKey(col.key)}
+                            className={buttonStyles({
+                              variant: 'outline',
+                              size: 'sm',
+                              className: `h-auto border-0 bg-transparent px-1 py-0.5 text-xs ${
+                                sortKey === col.key
+                                  ? 'font-bold text-foreground underline'
+                                  : 'font-normal text-muted-foreground'
+                              } ${isPuntedCol ? 'line-through' : ''}`,
+                            })}
+                          >
+                            {col.label}
+                          </button>
+                        </th>
+                      );
+                    })}
                     <th className="sticky right-0 bg-card py-2 pl-2 text-right">Action</th>
                   </tr>
                 </thead>
@@ -1152,18 +1466,19 @@ export default function PracticeDraftWorkspace({
                       : { allowed: false };
                     const isQueued = queueIds.includes(player.id);
                     const isInspected = inspectedPlayerId === player.id;
+                    const effZ = getEffectiveOverall(player, puntedCategories);
                     const overallColor =
-                      player.overall === null
+                      effZ === null
                         ? 'text-muted-foreground'
-                        : player.overall >= 6
+                        : effZ >= 6
                           ? 'font-bold text-success'
-                          : player.overall >= 0
+                          : effZ >= 0
                             ? 'font-semibold text-foreground'
                             : 'text-muted-foreground';
                     return (
                       <tr
                         key={player.id}
-                        className={isInspected ? 'bg-muted/80' : 'hover:bg-muted/50'}
+                        className={isInspected ? 'bg-muted' : 'hover:bg-muted'}
                       >
                         <td className="py-2 pr-2 tabular-nums text-muted-foreground">
                           {player.rank}
@@ -1176,24 +1491,25 @@ export default function PracticeDraftWorkspace({
                                 prev === player.id ? null : player.id
                               )
                             }
-                            className="flex items-center gap-2 text-left"
+                            className={buttonStyles({
+                              variant: 'outline',
+                              size: 'sm',
+                              className: 'h-auto border-0 bg-transparent p-0 text-left',
+                            })}
                           >
                             <ClubSquare club={player.club} />
-                            <div>
-                              <div className="font-semibold text-foreground hover:underline">
-                                {player.name}
-                              </div>
-                              <div className="text-[11px] text-muted-foreground">{player.club}</div>
-                            </div>
+                            <span className="font-semibold text-foreground hover:underline">
+                              {player.name}
+                            </span>
                           </button>
                         </td>
                         <td className="py-2 pr-2">
-                          <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] font-semibold">
+                          <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold">
                             {player.position}
                           </span>
                         </td>
                         <td className={`py-2 pr-1.5 text-right tabular-nums ${overallColor}`}>
-                          {formatOverall(player.overall)}
+                          {formatOverall(effZ)}
                         </td>
                         <td className="py-2 pr-1.5 text-right tabular-nums text-muted-foreground">
                           {player.games || '—'}
@@ -1201,51 +1517,16 @@ export default function PracticeDraftWorkspace({
                         <td className="py-2 pr-1.5 text-right font-medium tabular-nums">
                           {formatStat(player.perGame?.disposals)}
                         </td>
-                        <td className="py-2 pr-1.5 text-right tabular-nums">
-                          <span className={zBadgeClass(player.categoryZ?.goals)}>
-                            {formatStat(player.perGame?.goals)}
-                          </span>
-                        </td>
-                        <td className="py-2 pr-1.5 text-right tabular-nums">
-                          <span className={zBadgeClass(player.categoryZ?.tackles)}>
-                            {formatStat(player.perGame?.tackles)}
-                          </span>
-                        </td>
-                        <td className="py-2 pr-1.5 text-right tabular-nums">
-                          <span className={zBadgeClass(player.categoryZ?.inside50s)}>
-                            {formatStat(player.perGame?.inside50s)}
-                          </span>
-                        </td>
-                        <td className="py-2 pr-1.5 text-right tabular-nums">
-                          <span className={zBadgeClass(player.categoryZ?.intercepts)}>
-                            {formatStat(player.perGame?.intercepts)}
-                          </span>
-                        </td>
-                        <td className="py-2 pr-1.5 text-right tabular-nums">
-                          <span className={zBadgeClass(player.categoryZ?.contestedMarks)}>
-                            {formatStat(player.perGame?.contestedMarks)}
-                          </span>
-                        </td>
-                        <td className="py-2 pr-1.5 text-right tabular-nums">
-                          <span className={zBadgeClass(player.categoryZ?.rebound50s)}>
-                            {formatStat(player.perGame?.rebound50s)}
-                          </span>
-                        </td>
-                        <td className="py-2 pr-1.5 text-right tabular-nums">
-                          <span className={zBadgeClass(player.categoryZ?.contestedPossessions)}>
-                            {formatStat(player.perGame?.contestedPossessions)}
-                          </span>
-                        </td>
-                        <td className="py-2 pr-1.5 text-right tabular-nums">
-                          <span className={zBadgeClass(player.categoryZ?.effectiveDisposals)}>
-                            {formatStat(player.perGame?.effectiveDisposals)}
-                          </span>
-                        </td>
-                        <td className="py-2 pr-1.5 text-right tabular-nums">
-                          <span className={zBadgeClass(player.categoryZ?.scoreInvolvements)}>
-                            {formatStat(player.perGame?.scoreInvolvements)}
-                          </span>
-                        </td>
+                        {PRACTICE_NINE_CATEGORIES.map((cat) => {
+                          const isPunted = puntedCategories.includes(cat.key);
+                          return (
+                            <td key={cat.key} className="py-2 pr-1.5 text-right tabular-nums">
+                              <span className={zBadgeClass(player.categoryZ?.[cat.key], isPunted)}>
+                                {formatStat(player.perGame?.[cat.key])}
+                              </span>
+                            </td>
+                          );
+                        })}
                         <td className="py-2 pr-1.5 text-right tabular-nums text-muted-foreground">
                           {formatStat(player.perGame?.hitouts)}
                         </td>
@@ -1255,11 +1536,10 @@ export default function PracticeDraftWorkspace({
                               type="button"
                               onClick={() => toggleQueue(player.id)}
                               title={isQueued ? 'Remove from queue' : 'Add to queue'}
-                              className={`rounded-md border px-2 py-1 text-[11px] font-medium transition ${
-                                isQueued
-                                  ? 'border-foreground bg-muted text-foreground'
-                                  : 'border-border text-muted-foreground hover:bg-muted hover:text-foreground'
-                              }`}
+                              className={buttonStyles({
+                                variant: isQueued ? 'primary' : 'outline',
+                                size: 'sm',
+                              })}
                             >
                               {isQueued ? 'Queued' : '+Q'}
                             </button>
@@ -1274,11 +1554,7 @@ export default function PracticeDraftWorkspace({
                                     : `Draft ${player.name}`
                               }
                               onClick={() => handleUserDraft(player)}
-                              className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
-                                isUserTurn && fitCheck.allowed
-                                  ? 'bg-foreground text-background hover:opacity-90'
-                                  : 'cursor-not-allowed bg-muted text-muted-foreground opacity-50'
-                              }`}
+                              className={buttonStyles({ variant: 'primary', size: 'sm' })}
                             >
                               Draft
                             </button>
@@ -1319,22 +1595,20 @@ export default function PracticeDraftWorkspace({
                   key={tab.id}
                   type="button"
                   onClick={() => setRailTab(tab.id)}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                    railTab === tab.id
-                      ? 'bg-foreground text-background'
-                      : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                  }`}
+                  className={buttonStyles({
+                    variant: railTab === tab.id ? 'primary' : 'outline',
+                    size: 'sm',
+                  })}
                 >
                   {tab.label}
                 </button>
               ))}
             </div>
 
-            <div className="mt-3 max-h-[62vh] overflow-auto">
+            <div className="mt-3 max-h-[60vh] overflow-auto">
               {railTab === 'SQUAD' && (
                 <div className="flex flex-col gap-3">
-                  {/* Position slots */}
-                  <div className="grid grid-cols-5 gap-1 text-center text-[11px]">
+                  <div className="grid grid-cols-5 gap-1 text-center text-xs">
                     {(['DEF', 'MID', 'RUC', 'FWD', 'BENCH'] as const).map((slot) => {
                       const limit = draftState.config.positionLimits[slot];
                       const count =
@@ -1353,7 +1627,7 @@ export default function PracticeDraftWorkspace({
                       return (
                         <div
                           key={slot}
-                          className="rounded-lg border border-border bg-muted/50 px-1 py-1.5"
+                          className="rounded-lg border border-border bg-muted px-1 py-1.5"
                         >
                           <div className="font-semibold">{slot}</div>
                           <div className="tabular-nums text-muted-foreground">
@@ -1365,58 +1639,68 @@ export default function PracticeDraftWorkspace({
                   </div>
 
                   {/* Live 9-Category Team Strength Meter */}
-                  <div className="rounded-xl border border-border bg-muted/30 p-2.5">
-                    <div className="flex items-center justify-between text-[11px] font-semibold">
+                  <div className="rounded-xl border border-border bg-muted p-2.5">
+                    <div className="flex items-center justify-between text-xs font-semibold">
                       <span>9-Cat Team Balance</span>
                       {inspectedPlayer && (
-                        <span className="text-[10px] font-normal text-muted-foreground">
-                          + {inspectedPlayer.name.split(' ')[0]} preview
+                        <span className="font-normal text-muted-foreground">
+                          + {inspectedPlayer.name.split(' ')[0]}
                         </span>
                       )}
                     </div>
                     <div className="mt-2 flex flex-col gap-1.5">
                       {PRACTICE_NINE_CATEGORIES.map((cat) => {
+                        const isPunted = puntedCategories.includes(cat.key);
                         const currentZ = userCategoryProfile[cat.key];
                         const previewDelta = inspectedPlayer?.categoryZ?.[cat.key] ?? 0;
                         const clamped = Math.max(-6, Math.min(6, currentZ));
                         const pct = ((clamped + 6) / 12) * 100;
                         return (
-                          <div key={cat.key} className="flex items-center gap-2 text-[11px]">
-                            <span className="w-8 font-semibold text-muted-foreground">
+                          <div key={cat.key} className="flex items-center gap-2 text-xs">
+                            <span
+                              className={`w-8 font-semibold text-muted-foreground ${
+                                isPunted ? 'line-through' : ''
+                              }`}
+                            >
                               {cat.short}
                             </span>
-                            <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                            <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-card">
                               <div className="absolute left-1/2 top-0 h-full w-px bg-border" />
                               <div
                                 className={`h-full rounded-full transition-all ${
-                                  currentZ >= 1.5
-                                    ? 'bg-success'
-                                    : currentZ <= -1
-                                      ? 'bg-warning'
-                                      : 'bg-foreground/70'
+                                  isPunted
+                                    ? 'bg-border'
+                                    : currentZ >= 1.5
+                                      ? 'bg-success'
+                                      : currentZ <= -1
+                                        ? 'bg-warning'
+                                        : 'bg-foreground'
                                 }`}
                                 style={{ width: `${Math.max(4, pct)}%` }}
                               />
                             </div>
-                            <span className="w-10 text-right tabular-nums font-medium">
+                            <span className="w-10 text-right font-medium tabular-nums">
                               {formatOverall(currentZ)}
                             </span>
-                            {inspectedPlayer && typeof previewDelta === 'number' && previewDelta !== 0 && (
-                              <span
-                                className={`w-9 text-right text-[10px] tabular-nums ${
-                                  previewDelta > 0 ? 'text-success' : 'text-muted-foreground'
-                                }`}
-                              >
-                                {previewDelta > 0 ? `+${previewDelta.toFixed(1)}` : previewDelta.toFixed(1)}
-                              </span>
-                            )}
+                            {inspectedPlayer &&
+                              typeof previewDelta === 'number' &&
+                              previewDelta !== 0 && (
+                                <span
+                                  className={`w-10 text-right text-xs tabular-nums ${
+                                    previewDelta > 0 ? 'text-success' : 'text-muted-foreground'
+                                  }`}
+                                >
+                                  {previewDelta > 0
+                                    ? `+${previewDelta.toFixed(1)}`
+                                    : previewDelta.toFixed(1)}
+                                </span>
+                              )}
                           </div>
                         );
                       })}
                     </div>
                   </div>
 
-                  {/* Drafted players */}
                   {(userTeam?.picks.length ?? 0) === 0 ? (
                     <p className="py-4 text-center text-xs text-muted-foreground">
                       Draft players to watch your 9-category balance update live.
@@ -1433,7 +1717,7 @@ export default function PracticeDraftWorkspace({
                             <ClubSquare club={pick.player.club} />
                             <span className="font-medium">{pick.player.name}</span>
                           </div>
-                          <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold">
+                          <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold">
                             {pick.player.position}
                           </span>
                         </li>
@@ -1459,18 +1743,19 @@ export default function PracticeDraftWorkspace({
                             <ClubSquare club={player.club} />
                             <div>
                               <div className="font-medium">{player.name}</div>
-                              <div className="text-[10px] text-muted-foreground">
-                                {player.position} · Z {formatOverall(player.overall)}
+                              <div className="text-xs text-muted-foreground">
+                                {player.position} · Z{' '}
+                                {formatOverall(getEffectiveOverall(player, puntedCategories))}
                               </div>
                             </div>
                           </div>
-                          <div className="flex items-center gap-0.5">
+                          <div className="flex items-center gap-1">
                             <button
                               type="button"
                               onClick={() => moveQueueItem(player.id, -1)}
                               disabled={index === 0}
                               aria-label={`Move ${player.name} up`}
-                              className="rounded p-1 text-muted-foreground hover:bg-muted disabled:opacity-30"
+                              className={buttonStyles({ size: 'sm' })}
                             >
                               <ArrowUp className="size-3.5" />
                             </button>
@@ -1479,7 +1764,7 @@ export default function PracticeDraftWorkspace({
                               onClick={() => moveQueueItem(player.id, 1)}
                               disabled={index === queuedPlayers.length - 1}
                               aria-label={`Move ${player.name} down`}
-                              className="rounded p-1 text-muted-foreground hover:bg-muted disabled:opacity-30"
+                              className={buttonStyles({ size: 'sm' })}
                             >
                               <ArrowDown className="size-3.5" />
                             </button>
@@ -1487,7 +1772,7 @@ export default function PracticeDraftWorkspace({
                               type="button"
                               onClick={() => toggleQueue(player.id)}
                               aria-label={`Remove ${player.name} from queue`}
-                              className="rounded p-1 text-muted-foreground hover:bg-muted"
+                              className={buttonStyles({ size: 'sm' })}
                             >
                               <X className="size-3.5" />
                             </button>
@@ -1527,16 +1812,16 @@ export default function PracticeDraftWorkspace({
                             </div>
                             <div className="flex shrink-0 items-center gap-1">
                               {valueDelta >= 5 && (
-                                <span className="rounded bg-success/20 px-1 py-0.5 text-[10px] font-semibold text-success">
+                                <span className="rounded bg-success-soft px-1.5 py-0.5 text-xs font-semibold text-success">
                                   Steal +{valueDelta}
                                 </span>
                               )}
                               {valueDelta <= -8 && (
-                                <span className="rounded bg-warning-soft px-1 py-0.5 text-[10px] font-semibold text-warning-text">
+                                <span className="rounded bg-warning-soft px-1.5 py-0.5 text-xs font-semibold text-warning-text">
                                   Reach
                                 </span>
                               )}
-                              <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold">
+                              <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold">
                                 {pick.player.position}
                               </span>
                             </div>
@@ -1554,14 +1839,14 @@ export default function PracticeDraftWorkspace({
                     <div
                       key={team.id}
                       className={`rounded-xl border p-2.5 text-xs ${
-                        team.isUser ? 'border-foreground bg-muted/50' : 'border-border'
+                        team.isUser ? 'border-foreground bg-muted' : 'border-border'
                       }`}
                     >
                       <div className="flex items-center justify-between font-semibold">
                         <span>
                           #{team.slot} {team.name}
                         </span>
-                        <span className="text-[11px] font-normal text-muted-foreground">
+                        <span className="font-normal text-muted-foreground">
                           {team.personality ? BOT_PERSONALITY_LABELS[team.personality] : 'You'}
                         </span>
                       </div>
@@ -1572,7 +1857,7 @@ export default function PracticeDraftWorkspace({
                           team.picks.map((pick) => (
                             <span
                               key={pick.pickNumber}
-                              className="rounded border border-border bg-card px-1.5 py-0.5 text-[11px]"
+                              className="rounded border border-border bg-card px-1.5 py-0.5 text-xs"
                             >
                               {pick.player.name} ({pick.player.position})
                             </span>
