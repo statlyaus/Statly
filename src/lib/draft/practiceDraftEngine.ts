@@ -18,14 +18,32 @@ export type BotPersonality = 'BALANCED' | 'MIDFIELD_HEAVY' | 'RUCK_EARLY' | 'VAL
 
 export type PracticeBotSpeed = 'INSTANT' | 'FAST' | 'REALISTIC';
 
+export const PRACTICE_NINE_CATEGORIES = [
+  { key: 'goals', short: 'GLS', label: 'Goals' },
+  { key: 'tackles', short: 'TCK', label: 'Tackles' },
+  { key: 'inside50s', short: 'I50', label: 'Inside 50s' },
+  { key: 'intercepts', short: 'INT', label: 'Intercepts' },
+  { key: 'contestedMarks', short: 'CM', label: 'Contested Marks' },
+  { key: 'rebound50s', short: 'R50', label: 'Rebound 50s' },
+  { key: 'contestedPossessions', short: 'CP', label: 'Contested Poss.' },
+  { key: 'effectiveDisposals', short: 'ED', label: 'Effective Disp.' },
+  { key: 'scoreInvolvements', short: 'SI', label: 'Score Involv.' },
+] as const;
+
+export type PracticeCategoryKey = (typeof PRACTICE_NINE_CATEGORIES)[number]['key'];
+
 export interface PracticeDraftPlayerStats {
   disposals: number | null;
   goals: number | null;
   tackles: number | null;
   marks: number | null;
   hitouts: number | null;
+  inside50s: number | null;
   intercepts: number | null;
+  contestedMarks: number | null;
+  rebound50s: number | null;
   contestedPossessions: number | null;
+  effectiveDisposals: number | null;
   scoreInvolvements: number | null;
 }
 
@@ -41,6 +59,8 @@ export interface PracticeDraftPlayer {
   rank: number;
   /** Per-game averages from the latest stats season for draft evaluation. */
   perGame?: PracticeDraftPlayerStats;
+  /** Per-category Z-scores from the 9-category rankings model. */
+  categoryZ?: Partial<Record<PracticeCategoryKey, number | null>>;
 }
 
 export interface PracticeDraftPreset {
@@ -490,4 +510,169 @@ export function buildPracticeDraftSummary(state: PracticeDraftState): PracticeTe
     ...summary,
     rank: index + 1,
   }));
+}
+
+export interface PracticeRecommendation {
+  player: PracticeDraftPlayer;
+  reason: string;
+}
+
+export function getPicksUntilUserTurn(state: PracticeDraftState): number | null {
+  if (state.completed) return null;
+  for (let pick = state.currentPickNumber; pick <= state.totalPicks; pick += 1) {
+    const idx = getTeamIndexForPick(pick, state.config.teamCount, state.config.format);
+    if (state.teams[idx]?.isUser) {
+      return pick - state.currentPickNumber;
+    }
+  }
+  return null;
+}
+
+export function computeTeamCategoryProfile(
+  team: PracticeDraftTeam | null
+): Record<PracticeCategoryKey, number> {
+  const totals = Object.fromEntries(
+    PRACTICE_NINE_CATEGORIES.map((cat) => [cat.key, 0])
+  ) as Record<PracticeCategoryKey, number>;
+  if (!team) return totals;
+  for (const pick of team.picks) {
+    const zMap = pick.player.categoryZ;
+    if (!zMap) continue;
+    for (const cat of PRACTICE_NINE_CATEGORIES) {
+      const z = zMap[cat.key];
+      if (typeof z === 'number' && Number.isFinite(z)) {
+        totals[cat.key] += z;
+      }
+    }
+  }
+  return totals;
+}
+
+export function computeRecommendedPicks(
+  state: PracticeDraftState,
+  allPlayers: readonly PracticeDraftPlayer[],
+  team: PracticeDraftTeam | null,
+  count = 3
+): PracticeRecommendation[] {
+  if (!team || state.completed) return [];
+  const draftedSet = new Set(state.draftedPlayerIds);
+  const fits = createAutoPickRosterFit(
+    state.config.positionLimits,
+    team.picks.map((pick) => pick.player.position)
+  );
+  const legal = allPlayers.filter((p) => !draftedSet.has(p.id) && fits(p.position));
+  if (legal.length === 0) return [];
+
+  const profile = computeTeamCategoryProfile(team);
+  const weakestCats = [...PRACTICE_NINE_CATEGORIES]
+    .sort((a, b) => profile[a.key] - profile[b.key])
+    .slice(0, 3);
+  const lineCounts = countPrimaryLineCoverage(team);
+
+  const scored = legal.slice(0, 40).map((player) => {
+    const base = baseValueForPlayer(player, allPlayers.length);
+    const eligibleLines = STARTING_LINES.filter((line) => positionSuitsSlot(player.position, line));
+    const openLine = eligibleLines.find((line) => lineCounts[line] < state.config.positionLimits[line]);
+    const needBonus = openLine ? 0.8 : 0;
+
+    let catBoost = 0;
+    let bestCatShort: string | null = null;
+    let bestCatZ = 0.5;
+    if (team.picks.length > 0 && player.categoryZ) {
+      for (const cat of weakestCats) {
+        const z = player.categoryZ[cat.key];
+        if (typeof z === 'number' && Number.isFinite(z) && z > 0) {
+          catBoost += z * 0.35;
+          if (z > bestCatZ) {
+            bestCatZ = z;
+            bestCatShort = cat.short;
+          }
+        }
+      }
+    }
+
+    let reason = 'Best available value';
+    if (bestCatShort && team.picks.length >= 2) {
+      reason = `Boosts weak ${bestCatShort} (${openLine ?? player.position})`;
+    } else if (openLine && openLine === 'RUC' && lineCounts.RUC === 0) {
+      reason = 'Fills open RUC slot';
+    } else if (eligibleLines.length > 1) {
+      reason = `Dual-position (${player.position}) value`;
+    } else if (openLine) {
+      reason = `Fills open ${openLine} slot`;
+    }
+
+    return { player, score: base + needBonus + catBoost, reason };
+  });
+
+  scored.sort((a, b) => b.score - a.score || a.player.rank - b.player.rank);
+  return scored.slice(0, count).map(({ player, reason }) => ({ player, reason }));
+}
+
+export interface PracticeCategoryRank {
+  key: PracticeCategoryKey;
+  short: string;
+  label: string;
+  totalZ: number;
+  rank: number; // 1..teamCount
+}
+
+export interface PracticeReportCard {
+  grade: string;
+  overallRank: number;
+  teamCount: number;
+  categoryRanks: PracticeCategoryRank[];
+  strongest: PracticeCategoryRank[];
+  weakest: PracticeCategoryRank[];
+}
+
+export function buildPracticeDraftReportCard(
+  state: PracticeDraftState
+): PracticeReportCard | null {
+  const summaries = buildPracticeDraftSummary(state);
+  const userSummary = summaries.find((s) => s.isUser);
+  const userTeam = state.teams.find((t) => t.isUser);
+  if (!userSummary || !userTeam) return null;
+
+  const profiles = state.teams.map((team) => ({
+    teamId: team.id,
+    profile: computeTeamCategoryProfile(team),
+  }));
+
+  const categoryRanks: PracticeCategoryRank[] = PRACTICE_NINE_CATEGORIES.map((cat) => {
+    const sorted = [...profiles].sort((a, b) => b.profile[cat.key] - a.profile[cat.key]);
+    const rank = sorted.findIndex((entry) => entry.teamId === userTeam.id) + 1;
+    const totalZ = profiles.find((entry) => entry.teamId === userTeam.id)?.profile[cat.key] ?? 0;
+    return {
+      key: cat.key,
+      short: cat.short,
+      label: cat.label,
+      totalZ,
+      rank: Math.max(1, rank),
+    };
+  });
+
+  const percentile =
+    state.teams.length > 1
+      ? 1 - (userSummary.rank - 1) / (state.teams.length - 1)
+      : 1;
+  let grade = 'B';
+  if (userSummary.rank === 1) grade = 'A+';
+  else if (percentile >= 0.85) grade = 'A';
+  else if (percentile >= 0.7) grade = 'A-';
+  else if (percentile >= 0.55) grade = 'B+';
+  else if (percentile >= 0.4) grade = 'B';
+  else if (percentile >= 0.25) grade = 'C+';
+  else if (percentile >= 0.1) grade = 'C';
+  else grade = 'D';
+
+  const byRank = [...categoryRanks].sort((a, b) => a.rank - b.rank || b.totalZ - a.totalZ);
+  return {
+    grade,
+    overallRank: userSummary.rank,
+    teamCount: state.teams.length,
+    categoryRanks,
+    strongest: byRank.slice(0, 2),
+    weakest: [...byRank].reverse().slice(0, 2),
+  };
 }

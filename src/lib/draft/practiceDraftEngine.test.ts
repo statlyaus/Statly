@@ -2,12 +2,16 @@ import { describe, expect, it } from 'vitest';
 
 import {
   applyPracticePick,
+  buildPracticeDraftReportCard,
   buildPracticeDraftSummary,
   canTeamDraftPlayer,
   chooseBotPick,
   chooseUserAutoPick,
+  computeRecommendedPicks,
+  computeTeamCategoryProfile,
   createPracticeDraftState,
   getOnClockTeam,
+  getPicksUntilUserTurn,
   getTeamIndexForPick,
   PRACTICE_DRAFT_PRESETS,
   type PracticeDraftConfig,
@@ -130,5 +134,50 @@ describe('practiceDraftEngine', () => {
     // Queue puts illegal ruc2 ahead of legal availableMid; auto-pick must skip ruc2 and pick availableMid.
     const chosen = chooseUserAutoPick(state, pool, [ruc2.id, availableMid.id]);
     expect(chosen?.id).toBe(availableMid.id);
+  });
+
+  it('computes picks until turn, recommendations, category profile, and report card', () => {
+    const pool = buildTestPool(20).map((player, idx) => ({
+      ...player,
+      categoryZ: {
+        goals: idx % 2 === 0 ? 1.5 : -0.4,
+        tackles: idx % 3 === 0 ? 1.8 : 0.1,
+        inside50s: 0.5,
+        intercepts: 0.4,
+        contestedMarks: 0.2,
+        rebound50s: 0.3,
+        contestedPossessions: 0.9,
+        effectiveDisposals: 0.8,
+        scoreInvolvements: 0.7,
+      },
+    }));
+    const config = makeConfig({ teamCount: 4, userSlot: 3, format: 'SNAKE' });
+    let state = createPracticeDraftState(config, pool.length);
+
+    expect(getPicksUntilUserTurn(state)).toBe(2);
+
+    const userTeamBefore = state.teams.find((t) => t.isUser)!;
+    const recs = computeRecommendedPicks(state, pool, userTeamBefore, 3);
+    expect(recs).toHaveLength(3);
+    expect(recs[0].reason.length).toBeGreaterThan(0);
+
+    while (!state.completed) {
+      const team = getOnClockTeam(state)!;
+      const pick = team.isUser
+        ? chooseUserAutoPick(state, pool, [])!
+        : chooseBotPick(state, pool, team)!;
+      state = applyPracticePick(state, pick, !team.isUser);
+    }
+
+    const userTeamAfter = state.teams.find((t) => t.isUser)!;
+    const profile = computeTeamCategoryProfile(userTeamAfter);
+    expect(profile.effectiveDisposals).toBeGreaterThan(0);
+
+    const report = buildPracticeDraftReportCard(state);
+    expect(report).not.toBeNull();
+    expect(report!.categoryRanks).toHaveLength(9);
+    expect(report!.strongest).toHaveLength(2);
+    expect(report!.weakest).toHaveLength(2);
+    expect(['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'D']).toContain(report!.grade);
   });
 });

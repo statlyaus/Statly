@@ -3,9 +3,11 @@ import { unstable_cache } from 'next/cache';
 import { redirect } from 'next/navigation';
 
 import PracticeDraftWorkspace from '@/components/draft/PracticeDraftWorkspace';
-import type {
-  PracticeDraftPlayer,
-  PracticeDraftPlayerStats,
+import {
+  PRACTICE_NINE_CATEGORIES,
+  type PracticeCategoryKey,
+  type PracticeDraftPlayer,
+  type PracticeDraftPlayerStats,
 } from '@/lib/draft/practiceDraftEngine';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { resolveCurrentStatsSeason } from '@/server/players/currentStatsSeason';
@@ -59,15 +61,31 @@ const loadPracticeDraftPool = unstable_cache(
           ranked?.categories.tackles.perGame ?? perGameFromPoolStats(stats, games, 'tackles'),
         marks: perGameFromPoolStats(stats, games, 'marks'),
         hitouts: perGameFromPoolStats(stats, games, 'hitouts'),
+        inside50s:
+          ranked?.categories.inside50s.perGame ?? perGameFromPoolStats(stats, games, 'inside50s'),
         intercepts:
           ranked?.categories.intercepts.perGame ?? perGameFromPoolStats(stats, games, 'intercepts'),
+        contestedMarks:
+          ranked?.categories.contestedMarks.perGame ??
+          perGameFromPoolStats(stats, games, 'contestedMarks'),
+        rebound50s:
+          ranked?.categories.rebound50s.perGame ?? perGameFromPoolStats(stats, games, 'rebound50s'),
         contestedPossessions:
           ranked?.categories.contestedPossessions.perGame ??
           perGameFromPoolStats(stats, games, 'contestedPossessions'),
+        effectiveDisposals:
+          ranked?.categories.effectiveDisposals.perGame ??
+          perGameFromPoolStats(stats, games, 'effectiveDisposals'),
         scoreInvolvements:
           ranked?.categories.scoreInvolvements.perGame ??
           perGameFromPoolStats(stats, games, 'scoreInvolvements'),
       };
+
+      const categoryZ: Partial<Record<PracticeCategoryKey, number | null>> = ranked
+        ? Object.fromEntries(
+            PRACTICE_NINE_CATEGORIES.map((cat) => [cat.key, ranked.categories[cat.key].zScore])
+          )
+        : {};
 
       return {
         id: player.id,
@@ -78,6 +96,7 @@ const loadPracticeDraftPool = unstable_cache(
         overall: ranked ? ranked.overall : null,
         rankSort: ranked ? ranked.rank : Number.MAX_SAFE_INTEGER,
         perGame,
+        categoryZ,
       };
     });
 
@@ -92,11 +111,12 @@ const loadPracticeDraftPool = unstable_cache(
       overall: entry.overall,
       rank: index + 1,
       perGame: entry.perGame,
+      categoryZ: entry.categoryZ,
     }));
 
     return { players, statsSeason };
   },
-  ['practice-draft:pool:v2'],
+  ['practice-draft:pool:v3'],
   { revalidate: 300 }
 );
 
