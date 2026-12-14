@@ -43,6 +43,7 @@ FOOTYWIRE_COLUMNS <- c(
 # is followed by finals rounds 25 to 28), the same rule etl/fixtureIngest.ts uses,
 # so a final's stats carry the fixture's match_uid. An unknown label fails closed.
 FOOTYWIRE_FINALS_WEEK <- c(
+  "Wildcard Final" = 1L,
   "Qualifying Final" = 1L,
   "Elimination Final" = 1L,
   "Semi Final" = 2L,
