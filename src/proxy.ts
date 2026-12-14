@@ -14,6 +14,15 @@ function getBearerToken(request: NextRequest): string | null {
   return match?.[1] ?? null;
 }
 
+function hasOptimisticSession(request: NextRequest): boolean {
+  const hasBearerToken = Boolean(getBearerToken(request));
+  const hasLegacySession = Boolean(request.cookies.get(SESSION_COOKIE_NAME)?.value);
+  const hasDevelopmentSession =
+    isServerDevelopmentAuthEnabled() &&
+    request.cookies.get(DEVELOPMENT_AUTH_COOKIE)?.value === DEVELOPMENT_AUTH_USER_ID;
+  return hasBearerToken || hasLegacySession || hasDevelopmentSession;
+}
+
 /**
  * Perform optimistic routing checks only. Protected server loaders and API handlers remain
  * responsible for verifying the credential before reading or mutating data.
@@ -35,14 +44,21 @@ export function proxy(request: NextRequest): NextResponse {
     return NextResponse.rewrite(url);
   }
 
-  // Dedicated Fantasy hostnames land directly on the Fantasy app instead of the public AFL Trades
-  // landing page, while keeping localhost / statly.com.au / staging unchanged.
+  // Dedicated Fantasy hostnames land on the Fantasy app instead of the public AFL Trades landing
+  // page, while keeping localhost / statly.com.au / staging unchanged. Signed-in managers go
+  // straight to `/dashboard`; signed-out visitors get the public Fantasy home page at `/`.
   if (pathname === '/') {
     const rawHost =
       request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? url.hostname;
     const host = rawHost.split(',')[0].trim().split(':')[0].toLowerCase();
     if (host === 'fantasy.statly.com.au' || host === 'statly-fantasy.web.app') {
-      return NextResponse.redirect(new URL('/dashboard', `https://${host}`));
+      if (hasOptimisticSession(request)) {
+        return NextResponse.redirect(new URL('/dashboard', `https://${host}`));
+      }
+      url.pathname = '/fantasy';
+      const requestHeaders = new Headers(request.headers);
+      requestHeaders.set('x-statly-request-path', `${pathname}${request.nextUrl.search}`);
+      return NextResponse.rewrite(url, { request: { headers: requestHeaders } });
     }
   }
 
@@ -89,13 +105,7 @@ export function proxy(request: NextRequest): NextResponse {
 
   if (!isProtected) return NextResponse.next({ request: { headers: requestHeaders } });
 
-  const hasBearerToken = Boolean(getBearerToken(request));
-  const hasLegacySession = Boolean(request.cookies.get(SESSION_COOKIE_NAME)?.value);
-  const hasDevelopmentSession =
-    isServerDevelopmentAuthEnabled() &&
-    request.cookies.get(DEVELOPMENT_AUTH_COOKIE)?.value === DEVELOPMENT_AUTH_USER_ID;
-
-  if (!hasBearerToken && !hasLegacySession && !hasDevelopmentSession) {
+  if (!hasOptimisticSession(request)) {
     url.pathname = '/login';
     url.searchParams.set('next', request.nextUrl.pathname + request.nextUrl.search);
     return NextResponse.redirect(url);
