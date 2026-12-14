@@ -39,6 +39,8 @@ async function readEtlSeasonRows(
     where: { season },
     select: {
       id: true,
+      season: true,
+      roundNumber: true,
       matchUid: true,
       footywirePlayerUid: true,
       playerName: true,
@@ -48,6 +50,8 @@ async function readEtlSeasonRows(
   });
   return rows.map((row) =>
     toEtlSeasonStatRow(row.id, {
+      season: row.season,
+      round: row.roundNumber,
       match_uid: row.matchUid,
       player_uid: row.footywirePlayerUid,
       player_name: row.playerName,
