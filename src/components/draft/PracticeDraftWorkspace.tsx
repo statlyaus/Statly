@@ -737,7 +737,7 @@ export default function PracticeDraftWorkspace({
                       <span className="w-10 text-xs tabular-nums text-muted-foreground">
                         R{pick.round}.{pick.pickInRound}
                       </span>
-                      <ClubSquare club={pick.player.club} size="sm" />
+                      <ClubSquare club={pick.player.club} />
                       <div>
                         <span className="font-medium">{pick.player.name}</span>
                         <span className="ml-2 text-xs text-muted-foreground">
@@ -927,7 +927,7 @@ export default function PracticeDraftWorkspace({
                       onClick={() => setInspectedPlayerId(rec.player.id)}
                       className="flex min-w-0 items-center gap-2 text-left"
                     >
-                      <ClubSquare club={rec.player.club} size="sm" />
+                      <ClubSquare club={rec.player.club} />
                       <div className="min-w-0">
                         <div className="truncate font-semibold">
                           #{rec.player.rank} {rec.player.name}{' '}
@@ -966,7 +966,7 @@ export default function PracticeDraftWorkspace({
               <div className="mb-3 rounded-xl border border-foreground/30 bg-muted/50 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <ClubSquare club={inspectedPlayer.club} size="md" />
+                    <ClubSquare club={inspectedPlayer.club} />
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="font-semibold">
@@ -1178,7 +1178,7 @@ export default function PracticeDraftWorkspace({
                             }
                             className="flex items-center gap-2 text-left"
                           >
-                            <ClubSquare club={player.club} size="sm" />
+                            <ClubSquare club={player.club} />
                             <div>
                               <div className="font-semibold text-foreground hover:underline">
                                 {player.name}
@@ -1430,7 +1430,7 @@ export default function PracticeDraftWorkspace({
                         >
                           <div className="flex items-center gap-1.5">
                             <span className="w-6 text-muted-foreground">R{pick.round}</span>
-                            <ClubSquare club={pick.player.club} size="sm" />
+                            <ClubSquare club={pick.player.club} />
                             <span className="font-medium">{pick.player.name}</span>
                           </div>
                           <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold">
@@ -1456,7 +1456,7 @@ export default function PracticeDraftWorkspace({
                         <li key={player.id} className="flex items-center justify-between py-2">
                           <div className="flex items-center gap-1.5">
                             <span className="text-muted-foreground">{index + 1}.</span>
-                            <ClubSquare club={player.club} size="sm" />
+                            <ClubSquare club={player.club} />
                             <div>
                               <div className="font-medium">{player.name}</div>
                               <div className="text-[10px] text-muted-foreground">
