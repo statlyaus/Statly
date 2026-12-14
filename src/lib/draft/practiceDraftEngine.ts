@@ -1,0 +1,480 @@
+import {
+  DEFAULT_DRAFT_POSITION_LIMITS,
+  type DraftPositionLimits,
+  getBenchSizeFromPositionLimits,
+  getRosterSizeFromPositionLimits,
+} from '@/lib/draftSettings';
+import { positionSuitsSlot } from '@/lib/leagues/lineupAutoFill';
+import {
+  createAutoPickRosterFit,
+  noOpenRosterSpotMessage,
+} from '@/server/draft/domain/autoPickRosterFit';
+
+export type PracticeDraftFormat = 'SNAKE' | 'LINEAR';
+
+export type PracticeDraftPresetId = 'QUICK_10' | 'STANDARD_22';
+
+export type BotPersonality = 'BALANCED' | 'MIDFIELD_HEAVY' | 'RUCK_EARLY' | 'VALUE_HUNTER';
+
+export type PracticeBotSpeed = 'INSTANT' | 'FAST' | 'REALISTIC';
+
+export interface PracticeDraftPlayer {
+  id: string;
+  name: string;
+  club: string;
+  position: string;
+  games: number;
+  /** 9-category Z-score sum from latest stats season, or null for unranked/rookie players. */
+  overall: number | null;
+  /** 1-based overall rank in the loaded pool. */
+  rank: number;
+}
+
+export interface PracticeDraftPreset {
+  id: PracticeDraftPresetId;
+  label: string;
+  description: string;
+  positionLimits: DraftPositionLimits;
+}
+
+export const PRACTICE_DRAFT_PRESETS: Record<PracticeDraftPresetId, PracticeDraftPreset> = {
+  QUICK_10: {
+    id: 'QUICK_10',
+    label: 'Quick mock (10 rounds)',
+    description: '2 DEF, 4 MID, 1 RUC, 2 FWD, 1 BENCH — fast 2-minute practice',
+    positionLimits: { DEF: 2, MID: 4, RUC: 1, FWD: 2, BENCH: 1 },
+  },
+  STANDARD_22: {
+    id: 'STANDARD_22',
+    label: 'Full AFL squad (22 rounds)',
+    description: '5 DEF, 7 MID, 2 RUC, 4 FWD, 4 BENCH — standard league draft',
+    positionLimits: { ...DEFAULT_DRAFT_POSITION_LIMITS },
+  },
+};
+
+export const PRACTICE_BOT_NAMES: readonly string[] = [
+  'Gawn & Out',
+  'Daicos Dynasty',
+  'Bontemps',
+  'Cripps Keepers',
+  'Laird of the Rings',
+  'Heeney Weenies',
+  'Merrettocracy',
+  'Butters Side Up',
+  'Serong Yet So Right',
+  'Gulden Opportunity',
+  'Sheezel Louise',
+];
+
+const BOT_PERSONALITIES: readonly BotPersonality[] = [
+  'BALANCED',
+  'MIDFIELD_HEAVY',
+  'RUCK_EARLY',
+  'VALUE_HUNTER',
+];
+
+export const BOT_PERSONALITY_LABELS: Record<BotPersonality, string> = {
+  BALANCED: 'Balanced',
+  MIDFIELD_HEAVY: 'Midfield Heavy',
+  RUCK_EARLY: 'Ruck Early',
+  VALUE_HUNTER: 'Best Available',
+};
+
+export interface PracticeDraftConfig {
+  teamCount: number;
+  userSlot: number; // 1-based slot (1..teamCount)
+  format: PracticeDraftFormat;
+  presetId: PracticeDraftPresetId;
+  positionLimits: DraftPositionLimits;
+  pickSeconds: number; // 0 = untimed
+  botSpeed: PracticeBotSpeed;
+  seed: number;
+}
+
+export interface PracticeDraftTeam {
+  id: string;
+  name: string;
+  slot: number; // 1-based
+  isUser: boolean;
+  personality: BotPersonality | null;
+  picks: PracticeDraftPick[];
+}
+
+export interface PracticeDraftPick {
+  pickNumber: number; // 1-based overall
+  round: number; // 1-based
+  pickInRound: number; // 1-based
+  teamId: string;
+  player: PracticeDraftPlayer;
+  isAutoPick: boolean;
+}
+
+export interface PracticeDraftState {
+  config: PracticeDraftConfig;
+  teams: PracticeDraftTeam[];
+  picks: PracticeDraftPick[];
+  draftedPlayerIds: string[];
+  totalPicks: number;
+  currentPickNumber: number; // 1..totalPicks, or totalPicks + 1 when completed
+  completed: boolean;
+}
+
+export interface PracticeTeamSummary {
+  teamId: string;
+  teamName: string;
+  isUser: boolean;
+  personality: BotPersonality | null;
+  totalOverall: number;
+  averageOverall: number;
+  rank: number;
+  positionCounts: Record<'DEF' | 'MID' | 'RUC' | 'FWD', number>;
+  bestValuePick: PracticeDraftPick | null;
+}
+
+const STARTING_LINES = ['DEF', 'MID', 'RUC', 'FWD'] as const;
+type StartingLine = (typeof STARTING_LINES)[number];
+
+/** Deterministic mulberry32 PRNG returning values in [0, 1). */
+export function createSeededRandom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function getTotalRounds(limits: DraftPositionLimits): number {
+  return getRosterSizeFromPositionLimits(limits) + getBenchSizeFromPositionLimits(limits);
+}
+
+/** 0-based team index on the clock for a 1-based overall pickNumber. */
+export function getTeamIndexForPick(
+  pickNumber: number,
+  teamCount: number,
+  format: PracticeDraftFormat
+): number {
+  const zeroBased = Math.max(0, pickNumber - 1);
+  const roundIndex = Math.floor(zeroBased / teamCount);
+  const offsetInRound = zeroBased % teamCount;
+  if (format === 'SNAKE' && roundIndex % 2 === 1) {
+    return teamCount - 1 - offsetInRound;
+  }
+  return offsetInRound;
+}
+
+export function getRoundAndPickInRound(
+  pickNumber: number,
+  teamCount: number
+): { round: number; pickInRound: number } {
+  const zeroBased = Math.max(0, pickNumber - 1);
+  return {
+    round: Math.floor(zeroBased / teamCount) + 1,
+    pickInRound: (zeroBased % teamCount) + 1,
+  };
+}
+
+export function createPracticeDraftState(
+  config: PracticeDraftConfig,
+  playerCount: number
+): PracticeDraftState {
+  const teamCount = Math.min(12, Math.max(4, Math.floor(config.teamCount)));
+  const userSlot = Math.min(teamCount, Math.max(1, Math.floor(config.userSlot)));
+  const rounds = getTotalRounds(config.positionLimits);
+  const totalPicks = Math.min(teamCount * rounds, Math.max(0, playerCount));
+  const rng = createSeededRandom(config.seed);
+
+  // Shuffle bot names deterministically for variety across drafts.
+  const botNames = [...PRACTICE_BOT_NAMES];
+  for (let i = botNames.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    [botNames[i], botNames[j]] = [botNames[j], botNames[i]];
+  }
+
+  let botCounter = 0;
+  const teams: PracticeDraftTeam[] = Array.from({ length: teamCount }, (_, index) => {
+    const slot = index + 1;
+    if (slot === userSlot) {
+      return {
+        id: 'team-user',
+        name: 'Your Squad',
+        slot,
+        isUser: true,
+        personality: null,
+        picks: [],
+      };
+    }
+    const name = botNames[botCounter % botNames.length] ?? `Bot ${botCounter + 1}`;
+    const personality = BOT_PERSONALITIES[botCounter % BOT_PERSONALITIES.length];
+    botCounter += 1;
+    return {
+      id: `team-bot-${slot}`,
+      name,
+      slot,
+      isUser: false,
+      personality,
+      picks: [],
+    };
+  });
+
+  return {
+    config: { ...config, teamCount, userSlot },
+    teams,
+    picks: [],
+    draftedPlayerIds: [],
+    totalPicks,
+    currentPickNumber: 1,
+    completed: totalPicks === 0,
+  };
+}
+
+export function getOnClockTeam(state: PracticeDraftState): PracticeDraftTeam | null {
+  if (state.completed || state.currentPickNumber > state.totalPicks) return null;
+  const index = getTeamIndexForPick(
+    state.currentPickNumber,
+    state.config.teamCount,
+    state.config.format
+  );
+  return state.teams[index] ?? null;
+}
+
+export function canTeamDraftPlayer(
+  team: PracticeDraftTeam,
+  positionLimits: DraftPositionLimits,
+  playerPosition: string | null
+): { allowed: boolean; reason?: string } {
+  const fits = createAutoPickRosterFit(
+    positionLimits,
+    team.picks.map((pick) => pick.player.position)
+  );
+  if (fits(playerPosition)) return { allowed: true };
+  return { allowed: false, reason: noOpenRosterSpotMessage(playerPosition) };
+}
+
+function countPrimaryLineCoverage(
+  team: PracticeDraftTeam
+): Record<StartingLine, number> {
+  const counts: Record<StartingLine, number> = { DEF: 0, MID: 0, RUC: 0, FWD: 0 };
+  for (const pick of team.picks) {
+    const matched = STARTING_LINES.filter((line) => positionSuitsSlot(pick.player.position, line));
+    if (matched.length === 1) {
+      counts[matched[0]] += 1;
+    } else if (matched.length > 1) {
+      // Credit dual-position players partially across both eligible lines so bots still value DPP.
+      for (const line of matched) {
+        counts[line] += 0.6;
+      }
+    }
+  }
+  return counts;
+}
+
+function baseValueForPlayer(player: PracticeDraftPlayer, totalPoolSize: number): number {
+  if (player.overall !== null && Number.isFinite(player.overall)) {
+    return player.overall;
+  }
+  // Unranked/rookie players sit smoothly below ranked players in rank order.
+  return -6 - player.rank / Math.max(1, totalPoolSize);
+}
+
+/**
+ * Selects a realistic legal pick for a bot team, respecting bipartite roster-fit limits,
+ * positional scarcity, bot personality, and light draft variance.
+ */
+export function chooseBotPick(
+  state: PracticeDraftState,
+  allPlayers: readonly PracticeDraftPlayer[],
+  team: PracticeDraftTeam
+): PracticeDraftPlayer | null {
+  const draftedSet = new Set(state.draftedPlayerIds);
+  const fits = createAutoPickRosterFit(
+    state.config.positionLimits,
+    team.picks.map((pick) => pick.player.position)
+  );
+
+  const legalCandidates = allPlayers.filter(
+    (player) => !draftedSet.has(player.id) && fits(player.position)
+  );
+  if (legalCandidates.length === 0) return null;
+
+  const { round } = getRoundAndPickInRound(state.currentPickNumber, state.config.teamCount);
+  const totalRounds = getTotalRounds(state.config.positionLimits);
+  const progress = totalRounds > 0 ? round / totalRounds : 0;
+  const lineCounts = countPrimaryLineCoverage(team);
+  const personality = team.personality ?? 'BALANCED';
+
+  const scored = legalCandidates.map((player) => {
+    let score = baseValueForPlayer(player, allPlayers.length);
+    const eligibleLines = STARTING_LINES.filter((line) =>
+      positionSuitsSlot(player.position, line)
+    );
+
+    // Reward filling unfilled starting lines, with stronger urgency later in the draft.
+    let bestNeedBoost = -0.35;
+    for (const line of eligibleLines) {
+      const limit = state.config.positionLimits[line];
+      const remainingNeed = Math.max(0, limit - lineCounts[line]);
+      if (remainingNeed > 0) {
+        const urgency = 0.6 + progress * 1.4;
+        const boost = (remainingNeed / Math.max(1, limit)) * urgency;
+        if (boost > bestNeedBoost) bestNeedBoost = boost;
+      }
+    }
+    score += bestNeedBoost;
+
+    // Small dual-position flexibility bonus.
+    if (eligibleLines.length > 1) {
+      score += 0.25;
+    }
+
+    // Personality flavor.
+    if (personality === 'MIDFIELD_HEAVY' && eligibleLines.includes('MID')) {
+      score += round <= 6 ? 0.65 : 0.25;
+    } else if (
+      personality === 'RUCK_EARLY' &&
+      eligibleLines.includes('RUC') &&
+      lineCounts.RUC < state.config.positionLimits.RUC &&
+      round <= 5
+    ) {
+      score += 1.25;
+    } else if (personality === 'VALUE_HUNTER') {
+      // Lean closer to raw Z-score value.
+      score = baseValueForPlayer(player, allPlayers.length) * 1.15 + bestNeedBoost * 0.45;
+    }
+
+    return { player, score };
+  });
+
+  scored.sort((a, b) => b.score - a.score || a.player.rank - b.player.rank);
+
+  // Pick from top 4 candidates with heavily top-weighted probabilities so bots feel human.
+  const rng = createSeededRandom(state.config.seed ^ (state.currentPickNumber * 2654435761));
+  const topSlice = scored.slice(0, Math.min(4, scored.length));
+  const bestScore = topSlice[0].score;
+  // Only consider alternatives within a reasonable value window of the #1 candidate.
+  const competitive = topSlice.filter((entry) => bestScore - entry.score <= 1.2);
+  const weights = competitive.map((_, index) => Math.pow(0.45, index));
+  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+  let roll = rng() * totalWeight;
+  for (let i = 0; i < competitive.length; i += 1) {
+    roll -= weights[i];
+    if (roll <= 0) return competitive[i].player;
+  }
+  return competitive[0].player;
+}
+
+/**
+ * Selects an auto-pick for the user: first legal available player from their queue,
+ * falling back to the highest-ranked legal available player.
+ */
+export function chooseUserAutoPick(
+  state: PracticeDraftState,
+  allPlayers: readonly PracticeDraftPlayer[],
+  queuePlayerIds: readonly string[]
+): PracticeDraftPlayer | null {
+  const team = getOnClockTeam(state);
+  if (!team) return null;
+  const draftedSet = new Set(state.draftedPlayerIds);
+  const fits = createAutoPickRosterFit(
+    state.config.positionLimits,
+    team.picks.map((pick) => pick.player.position)
+  );
+
+  const byId = new Map(allPlayers.map((player) => [player.id, player]));
+  for (const queuedId of queuePlayerIds) {
+    if (draftedSet.has(queuedId)) continue;
+    const queued = byId.get(queuedId);
+    if (queued && fits(queued.position)) return queued;
+  }
+
+  return (
+    allPlayers.find((player) => !draftedSet.has(player.id) && fits(player.position)) ?? null
+  );
+}
+
+export function applyPracticePick(
+  state: PracticeDraftState,
+  player: PracticeDraftPlayer,
+  isAutoPick: boolean
+): PracticeDraftState {
+  if (state.completed) return state;
+  const onClock = getOnClockTeam(state);
+  if (!onClock) return state;
+  if (state.draftedPlayerIds.includes(player.id)) return state;
+
+  const { allowed } = canTeamDraftPlayer(onClock, state.config.positionLimits, player.position);
+  if (!allowed) return state;
+
+  const { round, pickInRound } = getRoundAndPickInRound(
+    state.currentPickNumber,
+    state.config.teamCount
+  );
+  const pick: PracticeDraftPick = {
+    pickNumber: state.currentPickNumber,
+    round,
+    pickInRound,
+    teamId: onClock.id,
+    player,
+    isAutoPick,
+  };
+
+  const teams = state.teams.map((team) =>
+    team.id === onClock.id ? { ...team, picks: [...team.picks, pick] } : team
+  );
+  const nextPickNumber = state.currentPickNumber + 1;
+
+  return {
+    ...state,
+    teams,
+    picks: [...state.picks, pick],
+    draftedPlayerIds: [...state.draftedPlayerIds, player.id],
+    currentPickNumber: nextPickNumber,
+    completed: nextPickNumber > state.totalPicks,
+  };
+}
+
+export function buildPracticeDraftSummary(state: PracticeDraftState): PracticeTeamSummary[] {
+  const summaries = state.teams.map((team) => {
+    const positionCounts: Record<StartingLine, number> = { DEF: 0, MID: 0, RUC: 0, FWD: 0 };
+    let totalOverall = 0;
+    let rankedCount = 0;
+    let bestValuePick: PracticeDraftPick | null = null;
+    let bestValueDelta = Number.NEGATIVE_INFINITY;
+
+    for (const pick of team.picks) {
+      const primary = STARTING_LINES.find((line) => positionSuitsSlot(pick.player.position, line));
+      if (primary) positionCounts[primary] += 1;
+
+      if (pick.player.overall !== null && Number.isFinite(pick.player.overall)) {
+        totalOverall += pick.player.overall;
+        rankedCount += 1;
+      }
+
+      // Value delta: drafted later than their overall rank (positive = steal).
+      const delta = pick.pickNumber - pick.player.rank;
+      if (delta > bestValueDelta) {
+        bestValueDelta = delta;
+        bestValuePick = pick;
+      }
+    }
+
+    return {
+      teamId: team.id,
+      teamName: team.name,
+      isUser: team.isUser,
+      personality: team.personality,
+      totalOverall,
+      averageOverall: rankedCount > 0 ? totalOverall / rankedCount : 0,
+      rank: 1,
+      positionCounts,
+      bestValuePick,
+    };
+  });
+
+  summaries.sort((a, b) => b.totalOverall - a.totalOverall);
+  return summaries.map((summary, index) => ({
+    ...summary,
+    rank: index + 1,
+  }));
+}
