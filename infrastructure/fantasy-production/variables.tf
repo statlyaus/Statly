@@ -31,6 +31,17 @@ variable "scheduler_region" {
   }
 }
 
+variable "cloud_run_region" {
+  description = "Google Cloud Run region for public HTTP services (web and socket). Defaults to australia-southeast1 (Sydney) to co-locate with Redis Cloud and Cloud Scheduler."
+  type        = string
+  default     = "australia-southeast1"
+
+  validation {
+    condition     = contains(["australia-southeast1", "australia-southeast2"], var.cloud_run_region)
+    error_message = "cloud_run_region must be australia-southeast1 (Sydney) or australia-southeast2 (Melbourne)."
+  }
+}
+
 variable "billing_account_id" {
   description = "Optional Google Cloud Billing account ID (XXXXXX-XXXXXX-XXXXXX) for the free monthly credit-guard budget alert."
   type        = string

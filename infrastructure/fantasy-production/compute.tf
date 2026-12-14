@@ -10,7 +10,7 @@
 resource "google_cloud_run_v2_service" "web" {
   project  = var.gcp_project_id
   name     = "${local.name_prefix}-web"
-  location = var.gcp_region
+  location = var.cloud_run_region
   ingress  = "INGRESS_TRAFFIC_ALL"
 
   template {
@@ -182,7 +182,7 @@ resource "google_cloud_run_v2_service" "web" {
 
 resource "google_cloud_run_v2_service_iam_member" "web_public" {
   project  = var.gcp_project_id
-  location = var.gcp_region
+  location = var.cloud_run_region
   name     = google_cloud_run_v2_service.web.name
   role     = "roles/run.invoker"
   member   = "allUsers"
@@ -191,7 +191,7 @@ resource "google_cloud_run_v2_service_iam_member" "web_public" {
 resource "google_cloud_run_v2_service" "socket" {
   project  = var.gcp_project_id
   name     = "${local.name_prefix}-socket"
-  location = var.gcp_region
+  location = var.cloud_run_region
   ingress  = "INGRESS_TRAFFIC_ALL"
 
   template {
@@ -317,7 +317,7 @@ resource "google_cloud_run_v2_service" "socket" {
 
 resource "google_cloud_run_v2_service_iam_member" "socket_public" {
   project  = var.gcp_project_id
-  location = var.gcp_region
+  location = var.cloud_run_region
   name     = google_cloud_run_v2_service.socket.name
   role     = "roles/run.invoker"
   member   = "allUsers"
