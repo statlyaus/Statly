@@ -45,7 +45,7 @@ export default async function LoginPage({
             href={withSafeNext('/register', nextUrl)}
             className={cn(buttonStyles({ variant: 'outline' }), noTilt, 'w-full')}
           >
-            Create an account
+            Don&apos;t have an account? Sign up
           </Link>
           <Link
             href={withSafeNext('/forgot-password', nextUrl)}

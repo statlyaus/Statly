@@ -34,7 +34,7 @@ const FEATURE_CARDS = [
   },
   {
     tag: 'Real stats',
-    title: 'Nine default categories, customisable',
+    title: 'Nine default categories, or pick your own',
     body: 'Start with goals, tackles, inside 50s, intercepts, contested marks, rebound 50s, contested possessions, effective disposals, and score involvements — or pick your own mix.',
   },
   {
@@ -44,7 +44,7 @@ const FEATURE_CARDS = [
   },
 ] as const;
 
-export function FantasyHomePage() {
+export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string } = {}) {
   return (
     <div className="flex min-h-dvh flex-col bg-muted text-foreground">
       <a
@@ -60,7 +60,7 @@ export function FantasyHomePage() {
           className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2 sm:h-16 sm:px-6 sm:py-0 lg:px-10"
         >
           <Link
-            href="/"
+            href={homeHref}
             aria-label="Statly Fantasy home"
             className={`inline-flex min-h-11 shrink-0 items-center ${focusOutline}`}
           >
@@ -304,7 +304,7 @@ export function FantasyHomePage() {
             <div className="space-y-2">
               <p className="m-0">
                 <Link
-                  href="/"
+                  href={homeHref}
                   aria-label="Statly Fantasy home"
                   className={`inline-flex min-h-11 items-center rounded-cut ${focusOutline}`}
                 >

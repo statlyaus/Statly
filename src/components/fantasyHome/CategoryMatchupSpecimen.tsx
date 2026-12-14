@@ -90,7 +90,7 @@ export function CategoryMatchupSpecimen() {
           <div className="px-2 text-center">
             <p
               className="font-display text-3xl font-black leading-none tracking-tight text-foreground tabular-nums sm:text-4xl"
-              aria-label={`Fitzroy Press ${wins}, Yarra Rovers ${losses}, ${draws} drawn`}
+              aria-label={`Fitzroy Press ${wins}, Northern Rovers ${losses}, ${draws} drawn`}
             >
               {wins}–{losses}–{draws}
             </p>
@@ -98,7 +98,7 @@ export function CategoryMatchupSpecimen() {
 
           <div className="border-t-4 border-t-foreground pt-2 text-right">
             <p className="font-display text-base font-extrabold leading-tight text-foreground sm:text-lg">
-              Yarra Rovers
+              Northern Rovers
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">Opponent</p>
           </div>
@@ -134,7 +134,7 @@ export function CategoryMatchupSpecimen() {
       <div className="overflow-x-auto">
         <table className={tableStyles.table}>
           <caption className="sr-only">
-            Sample 9-category AFL fantasy matchup between Fitzroy Press and Yarra Rovers
+            Sample 9-category AFL fantasy matchup between Fitzroy Press and Northern Rovers
           </caption>
           <thead>
             <tr className={tableStyles.headRow}>
@@ -145,7 +145,7 @@ export function CategoryMatchupSpecimen() {
                 Fitzroy
               </th>
               <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'px-3 py-2.5')}>
-                Yarra
+                Northern
               </th>
               <th scope="col" className={cn(tableStyles.th, 'px-4 py-2.5 text-right')}>
                 Result

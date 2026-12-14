@@ -12,5 +12,5 @@ export const metadata: Metadata = publicPageMetadata({
 });
 
 export default function FantasyPage(): ReactElement {
-  return <FantasyHomePage />;
+  return <FantasyHomePage homeHref="/" />;
 }
