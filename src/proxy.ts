@@ -35,6 +35,17 @@ export function proxy(request: NextRequest): NextResponse {
     return NextResponse.rewrite(url);
   }
 
+  // Dedicated Fantasy hostnames land directly on the Fantasy app instead of the public AFL Trades
+  // landing page, while keeping localhost / statly.com.au / staging unchanged.
+  if (pathname === '/') {
+    const rawHost =
+      request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? url.hostname;
+    const host = rawHost.split(',')[0].trim().split(':')[0].toLowerCase();
+    if (host === 'fantasy.statly.com.au' || host === 'statly-fantasy.web.app') {
+      return NextResponse.redirect(new URL('/dashboard', `https://${host}`));
+    }
+  }
+
   if (pathname.startsWith('/api/')) {
     if (request.method === 'OPTIONS') {
       const origin = request.headers.get('origin');
