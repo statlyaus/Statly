@@ -18,9 +18,10 @@ that are still open have no recorded evidence yet; close them with the evidence,
 | Old Firebase Functions | none deployed                                                 | n/a                       |
 
 The Firebase Hosting setup that sends `statly-fantasy.web.app` to Cloud Run is not in this repository
-(`firebase.json` has no `hosting` block). No GitHub workflow deploys to Cloud Run; revisions are
-deployed by hand. On 2026-12-15 `/api/health` on `statly-fantasy-web` reported the databases healthy
-and Redis `degraded`.
+(`firebase.json` has no `hosting` block). Pushes to `main` deploy changed workloads through
+`.github/workflows/deploy-fantasy-gcp.yml` (#1888); it does not run `tofu apply` or migrations. On
+2026-12-15 `/api/health` on `statly-fantasy-web` reported the database healthy and Redis `degraded`.
+The schedules were enabled before any smoke check below was recorded.
 
 ## Scope
 
@@ -60,8 +61,10 @@ provider change later is a configuration change, not a code change.
 
 - [x] Claim Google AI Ultra 5x credits and relink billing on `statly-4cbed` with the free GCP
       Billing Budget Alert (`billing_account_id` in OpenTofu, alerts at 25% / 62.5% / 95% of $40).
+      Billing linked and budget applied 2026-12-14 (#1874), in AUD; the credit claim is unrecorded.
 - [x] Review and apply `infrastructure/fantasy-production/` (`tofu plan` then `tofu apply` with
-      `enable_schedules = false`). Applied 2026-12-14 (#1874); schedules are now enabled.
+      `enable_schedules = false`). Applied 2026-12-14 (#1874); schedules are now enabled, so
+      pass `-var enable_schedules=true` on every apply or it pauses all 10 live schedules.
 - [ ] Confirm Cloud SQL PostgreSQL 16 has automated backups, 7-day PITR, `ENCRYPTED_ONLY` TLS, and
       dedicated `statly_app` / `statly_migrate` users (no application process uses `postgres`).
 - [ ] Connection budget verified against `database_max_connections = 50`: web (max 2 × 5 = 10),
@@ -101,13 +104,13 @@ Deploy in this order, each against the production database:
 1. Website and API routes on Cloud Run (`statly-fantasy-web`), served at `fantasy.statly.com.au`
    through Firebase Hosting. Netlify keeps only the public AFL Trades site.
 2. Draft room (Socket.IO) on Cloud Run, with production Redis.
-3. BullMQ workers on Cloud Run, one instance each first: the draft worker and the web-vitals worker.
+3. BullMQ workers on Cloud Run, one instance each first: the draft worker and the web-vitals worker
+   (the web-vitals worker is not deployed and is not in the OpenTofu stack).
 4. The stats import on Cloud Run, failing closed on Footywire through fitzRoy as it does today.
-5. Delete the old Firebase Cloud Functions from `statly-4cbed` (done: `firebase functions:list`
-   showed none on 2026-12-15). The repository no longer has a
-   `functions/` codebase, so a deploy cannot remove them, and Google refuses the delete while billing
-   is unlinked (tried 2026-12-12), so run this after billing is relinked. Ten are still deployed, and
-   none has source on `main`:
+5. Delete the old Firebase Cloud Functions from `statly-4cbed` (done: none were listed
+   on 2026-12-15 by `gcloud functions list --project statly-4cbed`). The repository has no
+   `functions/` codebase, so a deploy could not remove them. Ten were deployed, none with source on `main`; the commands
+   were:
    `firebase functions:delete processWaivers onTeamRosterUpdate onPlayerOwnershipWrite backfillOwnershipPercent onDraftPickMade onTradeUpdate onUserWatchlistUpdate processDraftPicks refreshPlayerSeasonStats --region australia-southeast1 --project statly-4cbed --force`
    and `firebase functions:delete reconcilePendingBidTotals --region us-central1 --project statly-4cbed --force`.
    `processWaivers` ran a second, stale waiver run on the Firestore copy of waivers. The others are
@@ -137,7 +140,8 @@ The web build refuses to run without the public Firebase web config, so pass
 `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`
 and `NEXT_PUBLIC_FIREBASE_APP_ID` (optionally the storage bucket, messaging sender and measurement
 IDs) as `--build-arg`. They are compiled into the browser bundle and are public by design; never pass
-a secret as a build argument. The web image is the live website (`statly-fantasy-web`, step 1). The stats import is built from `etl/Dockerfile`.
+a secret as a build argument. The web image is the live website (`statly-fantasy-web`, step 1). The
+stats import is built from `etl/Dockerfile`.
 
 ## 6. Smoke checks
 
