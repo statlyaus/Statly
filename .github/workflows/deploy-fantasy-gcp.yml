@@ -1,0 +1,262 @@
+name: Deploy Fantasy to GCP
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/**'
+      - 'prisma/**'
+      - 'etl/**'
+      - 'Dockerfile'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'next.config.*'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Which workload(s) to build and deploy'
+        required: true
+        default: 'web'
+        type: choice
+        options:
+          - web
+          - socket
+          - worker
+          - etl
+          - all
+
+concurrency:
+  group: deploy-fantasy-gcp
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  GCP_PROJECT_ID: statly-4cbed
+  AR_REGION: australia-southeast2
+  CLOUD_RUN_HTTP_REGION: australia-southeast1
+  CLOUD_RUN_BG_REGION: australia-southeast2
+  AR_REPO: australia-southeast2-docker.pkg.dev/statly-4cbed/statly-fantasy
+
+jobs:
+  detect-targets:
+    name: Detect changed workloads
+    runs-on: ubuntu-latest
+    outputs:
+      web: ${{ steps.detect.outputs.web }}
+      socket: ${{ steps.detect.outputs.socket }}
+      worker: ${{ steps.detect.outputs.worker }}
+      etl: ${{ steps.detect.outputs.etl }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Determine targets to deploy
+        id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DISPATCH_TARGET: ${{ inputs.target }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ "$DISPATCH_TARGET" = "all" ]; then
+              echo "web=true" >> "$GITHUB_OUTPUT"
+              echo "socket=true" >> "$GITHUB_OUTPUT"
+              echo "worker=true" >> "$GITHUB_OUTPUT"
+              echo "etl=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "web=$([ "$DISPATCH_TARGET" = "web" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+              echo "socket=$([ "$DISPATCH_TARGET" = "socket" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+              echo "worker=$([ "$DISPATCH_TARGET" = "worker" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+              echo "etl=$([ "$DISPATCH_TARGET" = "etl" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+            fi
+            exit 0
+          fi
+
+          CHANGED=$(git diff --name-only HEAD~1 HEAD || true)
+          echo "Changed files:"
+          echo "$CHANGED"
+
+          DEPLOY_WEB=false
+          DEPLOY_SOCKET=false
+          DEPLOY_WORKER=false
+          DEPLOY_ETL=false
+
+          if echo "$CHANGED" | grep -qE '^(src/|prisma/|Dockerfile$|package\.json$|package-lock\.json$|next\.config\.)'; then
+            DEPLOY_WEB=true
+          fi
+          if echo "$CHANGED" | grep -qE '^(src/server/socketio|src/server/draft/|src/lib/redis|prisma/|Dockerfile$|package\.json$|package-lock\.json$)'; then
+            DEPLOY_SOCKET=true
+          fi
+          if echo "$CHANGED" | grep -qE '^(src/server/workers/|src/server/draft/|src/lib/redis|prisma/|Dockerfile$|package\.json$|package-lock\.json$)'; then
+            DEPLOY_WORKER=true
+          fi
+          if echo "$CHANGED" | grep -qE '^etl/'; then
+            DEPLOY_ETL=true
+          fi
+
+          echo "web=${DEPLOY_WEB}" >> "$GITHUB_OUTPUT"
+          echo "socket=${DEPLOY_SOCKET}" >> "$GITHUB_OUTPUT"
+          echo "worker=${DEPLOY_WORKER}" >> "$GITHUB_OUTPUT"
+          echo "etl=${DEPLOY_ETL}" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: Build and deploy to Cloud Run
+    needs: detect-targets
+    if: >-
+      needs.detect-targets.outputs.web == 'true' ||
+      needs.detect-targets.outputs.socket == 'true' ||
+      needs.detect-targets.outputs.worker == 'true' ||
+      needs.detect-targets.outputs.etl == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud via WIF
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/357171402575/locations/global/workloadIdentityPools/github-actions/providers/github-oidc
+          service_account: statly-fantasy-deployer@statly-4cbed.iam.gserviceaccount.com
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Build changed images via Cloud Build
+        env:
+          DEPLOY_WEB: ${{ needs.detect-targets.outputs.web }}
+          DEPLOY_SOCKET: ${{ needs.detect-targets.outputs.socket }}
+          DEPLOY_WORKER: ${{ needs.detect-targets.outputs.worker }}
+          DEPLOY_ETL: ${{ needs.detect-targets.outputs.etl }}
+          SHORT_SHA: ${{ github.sha }}
+          NEXT_PUBLIC_FIREBASE_API_KEY: ${{ vars.NEXT_PUBLIC_FIREBASE_API_KEY }}
+          NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ vars.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }}
+          NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID }}
+          NEXT_PUBLIC_FIREBASE_APP_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_APP_ID }}
+          NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ vars.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET }}
+          NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
+          NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID }}
+        run: |
+          TAG="v1-${SHORT_SHA:0:8}"
+          echo "IMAGE_TAG=${TAG}" >> "$GITHUB_ENV"
+
+          python3 - <<'PY'
+          import json, os
+
+          repo = os.environ["AR_REPO"]
+          tag = f"v1-{os.environ['SHORT_SHA'][:8]}"
+          steps = []
+          images = []
+
+          if os.environ.get("DEPLOY_WEB") == "true":
+              img = f"{repo}/web:{tag}"
+              args = ["build", "-t", img]
+              for key in [
+                  "NEXT_PUBLIC_FIREBASE_API_KEY",
+                  "NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN",
+                  "NEXT_PUBLIC_FIREBASE_PROJECT_ID",
+                  "NEXT_PUBLIC_FIREBASE_APP_ID",
+                  "NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET",
+                  "NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID",
+                  "NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID",
+              ]:
+                  val = os.environ.get(key, "")
+                  if val:
+                      args.extend(["--build-arg", f"{key}={val}"])
+              args.append(".")
+              steps.append({"id": "build-web", "name": "gcr.io/cloud-builders/docker", "args": args, "waitFor": ["-"]})
+              images.append(img)
+
+          if os.environ.get("DEPLOY_SOCKET") == "true":
+              img = f"{repo}/socket:{tag}"
+              steps.append({
+                  "id": "build-socket",
+                  "name": "gcr.io/cloud-builders/docker",
+                  "args": ["build", "--target", "socket", "-t", img, "."],
+                  "waitFor": ["-"],
+              })
+              images.append(img)
+
+          if os.environ.get("DEPLOY_WORKER") == "true":
+              img = f"{repo}/worker:{tag}"
+              steps.append({
+                  "id": "build-worker",
+                  "name": "gcr.io/cloud-builders/docker",
+                  "args": ["build", "--target", "worker", "-t", img, "."],
+                  "waitFor": ["-"],
+              })
+              images.append(img)
+
+          if os.environ.get("DEPLOY_ETL") == "true":
+              img = f"{repo}/etl:{tag}"
+              steps.append({
+                  "id": "build-etl",
+                  "name": "gcr.io/cloud-builders/docker",
+                  "args": ["build", "-f", "etl/Dockerfile", "-t", img, "etl"],
+                  "waitFor": ["-"],
+              })
+              images.append(img)
+
+          cfg = {
+              "steps": steps,
+              "images": images,
+              "options": {"machineType": "E2_HIGHCPU_8", "logging": "CLOUD_LOGGING_ONLY"},
+          }
+          with open("/tmp/cloudbuild-deploy.json", "w") as f:
+              json.dump(cfg, f, indent=2)
+          print("Targets to build:", [s["id"] for s in steps])
+          PY
+
+          gcloud builds submit . \
+            --project="$GCP_PROJECT_ID" \
+            --region="$AR_REGION" \
+            --config=/tmp/cloudbuild-deploy.json \
+            --timeout=20m
+
+      - name: Roll out updated Cloud Run workloads
+        env:
+          DEPLOY_WEB: ${{ needs.detect-targets.outputs.web }}
+          DEPLOY_SOCKET: ${{ needs.detect-targets.outputs.socket }}
+          DEPLOY_WORKER: ${{ needs.detect-targets.outputs.worker }}
+          DEPLOY_ETL: ${{ needs.detect-targets.outputs.etl }}
+        run: |
+          if [ "$DEPLOY_WEB" = "true" ]; then
+            gcloud run services update statly-fantasy-web \
+              --project="$GCP_PROJECT_ID" \
+              --region="$CLOUD_RUN_HTTP_REGION" \
+              --image="${AR_REPO}/web:${IMAGE_TAG}" \
+              --quiet
+          fi
+
+          if [ "$DEPLOY_SOCKET" = "true" ]; then
+            gcloud run services update statly-fantasy-socket \
+              --project="$GCP_PROJECT_ID" \
+              --region="$CLOUD_RUN_HTTP_REGION" \
+              --image="${AR_REPO}/socket:${IMAGE_TAG}" \
+              --quiet
+          fi
+
+          if [ "$DEPLOY_WORKER" = "true" ]; then
+            gcloud beta run worker-pools update statly-fantasy-draft-worker \
+              --project="$GCP_PROJECT_ID" \
+              --region="$CLOUD_RUN_BG_REGION" \
+              --image="${AR_REPO}/worker:${IMAGE_TAG}" \
+              --quiet
+          fi
+
+          if [ "$DEPLOY_ETL" = "true" ]; then
+            gcloud run jobs update statly-etl \
+              --project="$GCP_PROJECT_ID" \
+              --region="$CLOUD_RUN_BG_REGION" \
+              --image="${AR_REPO}/etl:${IMAGE_TAG}" \
+              --quiet
+          fi
+
+      - name: Verify live /api/ping after web deploy
+        if: needs.detect-targets.outputs.web == 'true'
+        run: |
+          curl -fsS -m 15 https://fantasy.statly.com.au/api/ping

@@ -6,11 +6,21 @@ resource "google_artifact_registry_repository" "fantasy" {
   format        = "DOCKER"
 
   cleanup_policies {
-    id     = "keep-recent-versions"
+    id     = "keep-last-3-versions"
     action = "KEEP"
 
     most_recent_versions {
-      keep_count = 5
+      keep_count = 3
+    }
+  }
+
+  cleanup_policies {
+    id     = "delete-old-untagged-and-excess"
+    action = "DELETE"
+
+    condition {
+      tag_state  = "ANY"
+      older_than = "86400s"
     }
   }
 
