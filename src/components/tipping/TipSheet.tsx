@@ -59,7 +59,7 @@ export function TipSheet({ initialView }: { initialView: TippingRoundView }): Re
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
 
-  const openMatches = view.matches.filter((match) => !match.locked);
+  const openMatches = useMemo(() => view.matches.filter((match) => !match.locked), [view.matches]);
   const changed = useMemo(
     () =>
       openMatches.filter((match) => {
@@ -72,6 +72,11 @@ export function TipSheet({ initialView }: { initialView: TippingRoundView }): Re
       }),
     [draft, openMatches]
   );
+  const marginWithoutClub = openMatches.some((match) => {
+    if (!match.isMarginMatch) return false;
+    const entry = draft[match.matchUid];
+    return !entry?.pickedClub && entry?.margin !== null && entry?.margin !== undefined;
+  });
   const untipped = openMatches.filter((match) => !draft[match.matchUid]?.pickedClub).length;
   const roundIndex = view.rounds.indexOf(view.round);
   const previous = roundIndex > 0 ? view.rounds[roundIndex - 1] : null;
@@ -313,9 +318,11 @@ export function TipSheet({ initialView }: { initialView: TippingRoundView }): Re
             {marginError
               ? 'Fix the margin before saving.'
               : changed.length === 0
-                ? untipped > 0
-                  ? `${untipped === 1 ? 'One match' : `${untipped} matches`} still to tip.`
-                  : 'No changes to save.'
+                ? marginWithoutClub
+                  ? 'Pick a winner on the margin match to save your margin.'
+                  : untipped > 0
+                    ? `${untipped === 1 ? 'One match' : `${untipped} matches`} still to tip.`
+                    : 'No changes to save.'
                 : `${changed.length === 1 ? 'One change' : `${changed.length} changes`} to save.`}
           </p>
         </div>

@@ -73,6 +73,7 @@ export async function saveTips(
 
   const fixture = await loadSeasonFixture(season, client);
   const roundMatches = fixture.filter((match) => match.round === round);
+  const liveMatchUids = new Set(roundMatches.map((match) => match.matchUid));
   const marginMatch = marginMatchFor(roundMatches);
   const misplacedMargin = tips.find(
     (tip) => tip.margin !== null && tip.matchUid !== marginMatch?.matchUid
@@ -85,56 +86,63 @@ export async function saveTips(
     };
   }
 
-  const saved = await client.$transaction(async (tx) => {
-    await tx.user.upsert({
-      where: { id: userId },
-      update: {},
-      create: {
-        id: userId,
-        email: buildExternalUserEmail(userId),
-        passwordHash: 'firebase-auth',
-        displayName: 'Tipster',
-        timeZone: 'Australia/Melbourne',
-      },
-    });
+  const eligibleTips = tips.filter((tip) => liveMatchUids.has(tip.matchUid));
+  const saved = eligibleTips.length
+    ? await client.$transaction(async (tx) => {
+        await tx.user.upsert({
+          where: { id: userId },
+          update: {},
+          create: {
+            id: userId,
+            email: buildExternalUserEmail(userId),
+            passwordHash: 'firebase-auth',
+            displayName: 'Tipster',
+            timeZone: 'Australia/Melbourne',
+          },
+        });
 
-    const landed: { matchUid: string; pickedClub: string; margin: number | null }[] = [];
-    for (const tip of tips) {
-      const rows = await tx.$queryRaw<
-        { matchUid: string; pickedClub: string; margin: number | null }[]
-      >(
-        Prisma.sql`
-          INSERT INTO "Tip" ("id", "userId", "matchUid", "season", "round", "pickedClub", "margin", "createdAt", "updatedAt")
-          SELECT ${randomUUID()}, ${userId}, m."matchUid", m."season", m."roundNumber", ${tip.pickedClub}, ${tip.margin}::integer,
-                 (now() AT TIME ZONE 'UTC'), (now() AT TIME ZONE 'UTC')
-            FROM "AflMatch" m
-           WHERE m."matchUid" = ${tip.matchUid}
-             AND m."season" = ${season}
-             AND m."roundNumber" = ${round}
-             AND m."status" = 'scheduled'
-             AND m."startTimeUtc" > (now() AT TIME ZONE 'UTC')
-             AND ${tip.pickedClub} IN (m."homeTeam", m."awayTeam")
-          ON CONFLICT ("userId", "matchUid") DO UPDATE
-             SET "pickedClub" = EXCLUDED."pickedClub",
-                 "margin" = EXCLUDED."margin",
-                 "updatedAt" = EXCLUDED."updatedAt"
-          RETURNING "matchUid", "pickedClub", "margin"`
-      );
-      if (rows[0]) landed.push(rows[0]);
-    }
-    return landed;
-  });
+        const landed: { matchUid: string; pickedClub: string; margin: number | null }[] = [];
+        for (const tip of eligibleTips) {
+          const rows = await tx.$queryRaw<
+            { matchUid: string; pickedClub: string; margin: number | null }[]
+          >(
+            Prisma.sql`
+              INSERT INTO "Tip" ("id", "userId", "matchUid", "season", "round", "pickedClub", "margin", "createdAt", "updatedAt")
+              SELECT ${randomUUID()}, ${userId}, m."matchUid", m."season", m."roundNumber", ${tip.pickedClub}, ${tip.margin}::integer,
+                     (now() AT TIME ZONE 'UTC'), (now() AT TIME ZONE 'UTC')
+                FROM "AflMatch" m
+               WHERE m."matchUid" = ${tip.matchUid}
+                 AND m."season" = ${season}
+                 AND m."roundNumber" = ${round}
+                 AND m."status" = 'scheduled'
+                 AND m."startTimeUtc" > (now() AT TIME ZONE 'UTC')
+                 AND ${tip.pickedClub} IN (m."homeTeam", m."awayTeam")
+              ON CONFLICT ("userId", "matchUid") DO UPDATE
+                 SET "pickedClub" = EXCLUDED."pickedClub",
+                     "margin" = EXCLUDED."margin",
+                     "updatedAt" = EXCLUDED."updatedAt"
+              RETURNING "matchUid", "pickedClub", "margin"`
+          );
+          if (rows[0]) landed.push(rows[0]);
+        }
+        return landed;
+      })
+    : [];
 
   const landedUids = new Set(saved.map((tip) => tip.matchUid));
   const missing = tips.filter((tip) => !landedUids.has(tip.matchUid));
-  const matches = missing.length
+  const liveMissing = missing.filter((tip) => liveMatchUids.has(tip.matchUid));
+  const matches = liveMissing.length
     ? await client.aflMatch.findMany({
-        where: { matchUid: { in: missing.map((tip) => tip.matchUid) } },
+        where: { matchUid: { in: liveMissing.map((tip) => tip.matchUid) } },
         select: { matchUid: true, season: true, roundNumber: true, homeTeam: true, awayTeam: true },
       })
     : [];
   const byUid = new Map(matches.map((match) => [match.matchUid, match]));
   const refused = missing.map((tip) => {
+    if (!liveMatchUids.has(tip.matchUid)) {
+      return { matchUid: tip.matchUid, reason: 'not-in-round' as TipRefusal };
+    }
     const match = byUid.get(tip.matchUid);
     let reason: TipRefusal = 'locked';
     if (!match || match.season !== season || match.roundNumber !== round) reason = 'not-in-round';

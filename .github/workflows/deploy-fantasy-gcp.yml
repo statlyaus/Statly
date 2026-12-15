@@ -125,6 +125,8 @@ jobs:
 
       - name: Set up Cloud SDK
         uses: google-github-actions/setup-gcloud@v2
+        with:
+          install_components: beta
 
       - name: Build changed images via Cloud Build
         env:
@@ -219,6 +221,7 @@ jobs:
 
       - name: Roll out updated Cloud Run workloads
         env:
+          CLOUDSDK_CORE_DISABLE_PROMPTS: '1'
           DEPLOY_WEB: ${{ needs.detect-targets.outputs.web }}
           DEPLOY_SOCKET: ${{ needs.detect-targets.outputs.socket }}
           DEPLOY_WORKER: ${{ needs.detect-targets.outputs.worker }}
