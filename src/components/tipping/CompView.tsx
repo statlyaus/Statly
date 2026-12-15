@@ -1,0 +1,512 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+
+import { ClubSquare } from '@/components/ui/ClubSquare';
+import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
+import {
+  alertStyles,
+  badgeStyles,
+  buttonStyles,
+  chipStyles,
+  fieldLabelStyles,
+  fieldStyles,
+  tableStyles,
+} from '@/components/ui/controlStyles';
+import { ShareButton } from '@/components/ui/ShareButton';
+import { authenticatedFetch } from '@/lib/authenticatedFetch';
+import { getTeamAbbreviation } from '@/lib/teamLogos';
+import { cn } from '@/lib/utils';
+import type { TippingCompView } from '@/server/tipping/readModels';
+
+import { MISSED_TIP_HINT, MISSED_TIP_LABEL, roundLabel } from './tippingFormat';
+
+const RULES = ['AWAY', 'HOME', 'NONE'] as const;
+
+async function send(url: string, method: string, body?: unknown) {
+  const response = await authenticatedFetch(url, {
+    method,
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const json = (await response.json().catch(() => null)) as {
+    success?: boolean;
+    error?: string;
+  } | null;
+  return { ok: response.ok && Boolean(json?.success), error: json?.error };
+}
+
+export function CompView({ view }: { view: TippingCompView }): React.JSX.Element {
+  const router = useRouter();
+  const { confirm, dialog } = useConfirmDialog();
+  const { comp } = view;
+  const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const [name, setName] = useState(comp.name);
+  const [rule, setRule] = useState(comp.missedTip);
+  const [bonus, setBonus] = useState(comp.perfectRoundBonus);
+  const [busy, setBusy] = useState(false);
+
+  const roundIndex = view.round === null ? -1 : view.rounds.indexOf(view.round);
+  const previous = roundIndex > 0 ? view.rounds[roundIndex - 1] : null;
+  const next =
+    roundIndex >= 0 && roundIndex < view.rounds.length - 1 ? view.rounds[roundIndex + 1] : null;
+  const lockedMatches = view.roundMatches.filter((match) => match.locked);
+  const lastWinners = view.roundWinners.at(-1);
+
+  async function run(
+    action: () => Promise<{ ok: boolean; error?: string }>,
+    done: string,
+    failed: string
+  ) {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const result = await action();
+      setMessage(
+        result.ok
+          ? { tone: 'success', text: done }
+          : {
+              tone: 'error',
+              text: `${failed} ${result.error ?? 'Check your connection and try again.'}`,
+            }
+      );
+      if (result.ok) router.refresh();
+      return result.ok;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveSettings() {
+    const changes: Record<string, unknown> = {};
+    if (name.trim() !== comp.name) changes.name = name;
+    if (!comp.rulesLocked && rule !== comp.missedTip) changes.missedTip = rule;
+    if (!comp.rulesLocked && bonus !== comp.perfectRoundBonus) changes.perfectRoundBonus = bonus;
+    await run(
+      () => send(`/api/tipping/comps/${comp.id}`, 'PATCH', changes),
+      'Comp settings saved.',
+      'Settings not saved.'
+    );
+  }
+
+  async function rotateCode() {
+    const ok = await confirm({
+      title: 'Issue a new comp code?',
+      description:
+        'The current code and invite link stop working. Tipsters already in the comp stay in.',
+      confirmLabel: 'Issue new code',
+    });
+    if (!ok) return;
+    await run(
+      () => send(`/api/tipping/comps/${comp.id}/invite/rotate`, 'POST'),
+      'New comp code issued. The old one no longer works.',
+      'Code not changed.'
+    );
+  }
+
+  async function removeMember(userId: string, memberName: string) {
+    const ok = await confirm({
+      title: `Remove ${memberName}?`,
+      description: `${memberName} leaves the ladder and the comp code changes so they cannot rejoin with it. Their tips are kept for their other comps.`,
+      confirmLabel: 'Remove tipster',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    await run(
+      () => send(`/api/tipping/comps/${comp.id}/members/${encodeURIComponent(userId)}`, 'DELETE'),
+      `${memberName} removed. Share the new code with anyone still to join.`,
+      'Tipster not removed.'
+    );
+  }
+
+  async function leave() {
+    const alone = view.ladder.length === 1;
+    const ok = await confirm({
+      title: alone ? `Delete ${comp.name}?` : `Leave ${comp.name}?`,
+      description: alone
+        ? 'You are the last tipster, so leaving deletes the comp. This cannot be undone.'
+        : 'You come off this ladder. Your tips still count in your other comps.',
+      confirmLabel: alone ? 'Delete comp' : 'Leave comp',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    const left = await run(
+      () => send(`/api/tipping/comps/${comp.id}/leave`, 'POST'),
+      alone ? 'Comp deleted.' : 'You left the comp.',
+      alone ? 'Comp not deleted.' : 'You are still in the comp.'
+    );
+    if (left) router.push('/tipping/comps');
+  }
+
+  return (
+    <div className="space-y-10">
+      {dialog}
+      <header className="space-y-3">
+        <p className="font-display text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-muted-foreground">
+          {comp.season} tipping comp
+        </p>
+        <h1 className="break-words font-display text-3xl font-black tracking-[-0.03em] text-foreground">
+          {comp.name}
+        </h1>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-sans text-sm text-foreground">
+          <span>
+            Comp code{' '}
+            <strong className="select-all font-display font-extrabold tracking-[0.08em]">
+              {comp.inviteCode}
+            </strong>
+          </span>
+          <ShareButton
+            title={`Join ${comp.name} on Statly tipping`}
+            text={`Join my tipping comp ${comp.name} with code ${comp.inviteCode}.`}
+            url={`/tipping/comps?code=${comp.inviteCode}`}
+            label="Share invite"
+            size="sm"
+          />
+        </div>
+        <p className="font-sans text-sm text-muted-foreground">
+          One point per correct tip; a draw gives everyone the point.{' '}
+          {MISSED_TIP_HINT[comp.missedTip]}
+          {comp.perfectRoundBonus > 0
+            ? ` A perfect round adds ${comp.perfectRoundBonus === 1 ? 'one bonus point' : `${comp.perfectRoundBonus} bonus points`}.`
+            : ''}{' '}
+          Ties split on the first match’s margin.
+        </p>
+      </header>
+
+      {message ? (
+        <p
+          role={message.tone === 'error' ? 'alert' : 'status'}
+          className={cn(alertStyles({ tone: message.tone }), 'p-4 font-sans text-sm')}
+        >
+          {message.text}
+        </p>
+      ) : null}
+
+      <section aria-labelledby="ladder-heading" className="space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="ladder-heading" className="font-display text-xl font-extrabold text-foreground">
+            Ladder
+          </h2>
+          {lastWinners ? (
+            <p className="font-sans text-sm text-muted-foreground">
+              {roundLabel(lastWinners.round)} top tipster: {lastWinners.names.join(', ')}
+            </p>
+          ) : null}
+        </div>
+        <div className={tableStyles.frame}>
+          <table className={tableStyles.table}>
+            <thead>
+              <tr className={tableStyles.headRow}>
+                <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'w-12')}>
+                  <abbr title="Place">#</abbr>
+                </th>
+                <th scope="col" className={tableStyles.th}>
+                  Tipster
+                </th>
+                <th scope="col" className={cn(tableStyles.th, tableStyles.number)}>
+                  Points
+                </th>
+                <th scope="col" className={cn(tableStyles.th, tableStyles.number)}>
+                  <abbr title="Total margin error on each round's first match; lower is better">
+                    Margin
+                  </abbr>
+                </th>
+                <th
+                  scope="col"
+                  className={cn(tableStyles.th, tableStyles.number, 'hidden sm:table-cell')}
+                >
+                  <abbr title="Rounds tipped perfectly">Perfect</abbr>
+                </th>
+                <th
+                  scope="col"
+                  className={cn(tableStyles.th, tableStyles.number, 'hidden sm:table-cell')}
+                >
+                  <abbr title="Correct tips in a row, now">Streak</abbr>
+                </th>
+                {comp.isOwner ? (
+                  <th scope="col" className={tableStyles.th}>
+                    <span className="sr-only">Remove</span>
+                  </th>
+                ) : null}
+              </tr>
+            </thead>
+            <tbody>
+              {view.ladder.map((row) => (
+                <tr
+                  key={row.userId}
+                  className={cn(tableStyles.row, row.isMe && 'bg-warning text-warning-foreground')}
+                >
+                  <td className={cn(tableStyles.td, tableStyles.number, 'font-sans')}>
+                    {row.rank}
+                  </td>
+                  <td className={cn(tableStyles.td, 'font-display font-bold')}>
+                    {row.name}
+                    {row.isMe ? <span className="sr-only"> (you)</span> : null}
+                  </td>
+                  <td className={cn(tableStyles.td, tableStyles.number, 'font-sans')}>
+                    {row.points}
+                  </td>
+                  <td className={cn(tableStyles.td, tableStyles.number, 'font-sans')}>
+                    {row.marginError}
+                  </td>
+                  <td
+                    className={cn(
+                      tableStyles.td,
+                      tableStyles.number,
+                      'hidden font-sans sm:table-cell'
+                    )}
+                  >
+                    {row.perfectRounds}
+                  </td>
+                  <td
+                    className={cn(
+                      tableStyles.td,
+                      tableStyles.number,
+                      'hidden font-sans sm:table-cell'
+                    )}
+                  >
+                    {row.currentStreak}
+                  </td>
+                  {comp.isOwner ? (
+                    <td className={cn(tableStyles.td, 'text-right')}>
+                      {row.isMe ? null : (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => removeMember(row.userId, row.name)}
+                          className={buttonStyles({ variant: 'ghost', size: 'xs' })}
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </td>
+                  ) : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {view.round !== null ? (
+        <section aria-labelledby="round-picks-heading" className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <h2
+              id="round-picks-heading"
+              className="font-display text-xl font-extrabold text-foreground"
+            >
+              {roundLabel(view.round)} tips
+            </h2>
+            <nav aria-label="Rounds" className="flex gap-2">
+              {previous !== null ? (
+                <Link
+                  href={`/tipping/comps/${comp.id}?round=${previous}`}
+                  className={buttonStyles({ variant: 'outline', size: 'sm' })}
+                >
+                  {roundLabel(previous)}
+                </Link>
+              ) : null}
+              {next !== null ? (
+                <Link
+                  href={`/tipping/comps/${comp.id}?round=${next}`}
+                  className={buttonStyles({ variant: 'outline', size: 'sm' })}
+                >
+                  {roundLabel(next)}
+                </Link>
+              ) : null}
+            </nav>
+          </div>
+          {lockedMatches.length === 0 ? (
+            <p className="font-sans text-sm text-muted-foreground">
+              Tips show here once each match locks at the bounce, so nobody can copy them.
+            </p>
+          ) : (
+            <div className={tableStyles.frame}>
+              <table className={tableStyles.table}>
+                <thead>
+                  <tr className={tableStyles.headRow}>
+                    <th scope="col" className={cn(tableStyles.th, 'sticky left-0 bg-muted')}>
+                      Tipster
+                    </th>
+                    {lockedMatches.map((match) => (
+                      <th key={match.matchUid} scope="col" className={tableStyles.th}>
+                        <abbr title={`${match.homeTeam} v ${match.awayTeam}`}>
+                          {getTeamAbbreviation(match.homeTeam)} v{' '}
+                          {getTeamAbbreviation(match.awayTeam)}
+                        </abbr>
+                      </th>
+                    ))}
+                    <th scope="col" className={cn(tableStyles.th, tableStyles.number)}>
+                      Points
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {view.roundPicks.map((row) => (
+                    <tr key={row.userId} className={tableStyles.row}>
+                      <th
+                        scope="row"
+                        className={cn(
+                          tableStyles.td,
+                          'sticky left-0 bg-card font-display font-bold'
+                        )}
+                      >
+                        {row.name}
+                      </th>
+                      {lockedMatches.map((match) => {
+                        const pick = row.picks[match.matchUid];
+                        const tone =
+                          pick?.outcome === 'correct'
+                            ? { tone: 'brand' as const, label: 'Correct' }
+                            : pick?.outcome === 'wrong'
+                              ? { tone: 'muted' as const, label: 'Wrong' }
+                              : pick?.outcome === 'draw'
+                                ? { tone: 'muted' as const, label: 'Draw' }
+                                : null;
+                        return (
+                          <td
+                            key={match.matchUid}
+                            className={cn(tableStyles.td, 'whitespace-nowrap')}
+                          >
+                            {pick?.pickedClub ? (
+                              <span className="inline-flex items-center gap-2">
+                                <ClubSquare club={pick.pickedClub} />
+                                {pick.auto ? (
+                                  <span className="font-sans text-xs text-muted-foreground">
+                                    auto
+                                  </span>
+                                ) : null}
+                                {tone ? (
+                                  <span
+                                    className={badgeStyles({
+                                      tone: tone.tone,
+                                      size: 'xs',
+                                      caps: false,
+                                    })}
+                                  >
+                                    {tone.label}
+                                  </span>
+                                ) : null}
+                              </span>
+                            ) : (
+                              <span className="font-sans text-xs text-muted-foreground">
+                                No tip
+                              </span>
+                            )}
+                          </td>
+                        );
+                      })}
+                      <td className={cn(tableStyles.td, tableStyles.number, 'font-sans')}>
+                        {row.points}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      ) : null}
+
+      {comp.isOwner ? (
+        <section aria-labelledby="settings-heading" className="space-y-4">
+          <h2 id="settings-heading" className="font-display text-xl font-extrabold text-foreground">
+            Comp settings
+          </h2>
+          <label className={cn(fieldLabelStyles, 'max-w-md')}>
+            Comp name
+            <input
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              maxLength={60}
+              className={fieldStyles()}
+              autoComplete="off"
+              autoCorrect="off"
+            />
+          </label>
+          {comp.rulesLocked ? (
+            <p className="font-sans text-sm text-muted-foreground">
+              Scoring rules are locked for {comp.season} because the season has started: forgotten
+              tips count as {MISSED_TIP_LABEL[comp.missedTip].toLowerCase()}
+              {comp.perfectRoundBonus > 0
+                ? `, and a perfect round adds ${comp.perfectRoundBonus}`
+                : ''}
+              .
+            </p>
+          ) : (
+            <>
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium text-foreground">
+                  A forgotten tip counts as
+                </legend>
+                <div className="flex flex-wrap gap-2">
+                  {RULES.map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      aria-pressed={rule === option}
+                      onClick={() => setRule(option)}
+                      className={chipStyles({ picked: rule === option })}
+                    >
+                      {MISSED_TIP_LABEL[option]}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+              <label className={cn(fieldLabelStyles, 'max-w-xs')}>
+                Bonus points for a perfect round
+                <select
+                  value={bonus}
+                  onChange={(event) => setBonus(Number(event.target.value))}
+                  className={fieldStyles()}
+                >
+                  {[0, 1, 2, 3, 4, 5].map((value) => (
+                    <option key={value} value={value}>
+                      {value === 0 ? 'None' : value}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              disabled={busy || !name.trim()}
+              onClick={saveSettings}
+              className={buttonStyles({ variant: 'primary' })}
+            >
+              Save settings
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={rotateCode}
+              className={buttonStyles({ variant: 'outline' })}
+            >
+              Issue new code
+            </button>
+          </div>
+        </section>
+      ) : null}
+
+      {!comp.isOwner || view.ladder.length === 1 ? (
+        <section aria-labelledby="leave-heading" className="space-y-3">
+          <h2 id="leave-heading" className="font-display text-xl font-extrabold text-foreground">
+            {comp.isOwner ? 'Delete comp' : 'Leave comp'}
+          </h2>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={leave}
+            className={buttonStyles({ variant: 'danger' })}
+          >
+            {comp.isOwner ? 'Delete comp' : 'Leave comp'}
+          </button>
+        </section>
+      ) : null}
+    </div>
+  );
+}

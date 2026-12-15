@@ -92,7 +92,16 @@ export function proxy(request: NextRequest): NextResponse {
     return NextResponse.next();
   }
 
-  const protectedPrefixes = ['/dashboard', '/app', '/league', '/leagues', '/basketball'];
+  const protectedPrefixes = [
+    '/dashboard',
+    '/app',
+    '/league',
+    '/leagues',
+    '/basketball',
+    // `/tipping` itself is the public tipping home page; the space behind it needs a session.
+    '/tipping/play',
+    '/tipping/comps',
+  ];
   // `/leagues/join` renders a public invite welcome card for signed-out invitees and forwards
   // `?code=` / `?team=` through login or registration; mutations remain protected on `/api/leagues/join`.
   const isPublicAppEntry = pathname === '/leagues/join';
