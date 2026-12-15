@@ -204,9 +204,6 @@ export function TippingHomePage({
               <Link href="/register?next=%2Ftipping%2Fplay" className={footerLink}>
                 Create account
               </Link>
-              <Link href="/fantasy" className={footerLink}>
-                Statly fantasy
-              </Link>
             </nav>
           </div>
           <div className="mt-8 border-t border-border pt-6">

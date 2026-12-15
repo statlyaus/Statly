@@ -44,9 +44,8 @@ export function proxy(request: NextRequest): NextResponse {
     return NextResponse.rewrite(url);
   }
 
-  // Dedicated Fantasy hostnames land on the Fantasy app instead of the public AFL Trades landing
-  // page, while keeping localhost / statly.com.au / staging unchanged. Signed-in managers go
-  // straight to `/dashboard`; signed-out visitors get the public Fantasy home page at `/`.
+  // Dedicated Fantasy and Tipping hostnames land on their own home pages instead of the public
+  // AFL Trades landing page, while keeping localhost / statly.com.au / staging unchanged.
   if (pathname === '/') {
     const rawHost =
       request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? url.hostname;
@@ -56,6 +55,15 @@ export function proxy(request: NextRequest): NextResponse {
         return NextResponse.redirect(new URL('/dashboard', `https://${host}`));
       }
       url.pathname = '/fantasy';
+      const requestHeaders = new Headers(request.headers);
+      requestHeaders.set('x-statly-request-path', `${pathname}${request.nextUrl.search}`);
+      return NextResponse.rewrite(url, { request: { headers: requestHeaders } });
+    }
+    if (host === 'tipping.statly.com.au') {
+      if (hasOptimisticSession(request)) {
+        return NextResponse.redirect(new URL('/tipping/play', `https://${host}`));
+      }
+      url.pathname = '/tipping';
       const requestHeaders = new Headers(request.headers);
       requestHeaders.set('x-statly-request-path', `${pathname}${request.nextUrl.search}`);
       return NextResponse.rewrite(url, { request: { headers: requestHeaders } });
