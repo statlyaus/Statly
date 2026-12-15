@@ -31,6 +31,7 @@
     "dev:outcomes:seed": "tsx Scripts/dev/seed-local-afl-trade-outcomes.ts",
     "dev:seed:local": "tsx Scripts/dev/seed-local-stack.ts",
     "dev:seed:waivers": "tsx Scripts/dev/seed-waiver-scenario.ts",
+    "dev:seed:tipping": "tsx Scripts/dev/seed-tipping-scenario.ts",
     "dev:seed:in-season": "tsx -r dotenv/config Scripts/dev/seed-local-in-season-league.ts",
     "players:sync-positions": "tsx -r dotenv/config Scripts/dev/sync-player-positions.ts",
     "nba:backfill": "tsx -r dotenv/config Scripts/basketball/backfill-nba-season.ts",

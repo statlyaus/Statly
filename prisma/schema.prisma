@@ -10,16 +10,19 @@ datasource db {
 }
 
 model User {
-  id                String             @id @default(cuid())
-  email             String             @unique
-  passwordHash      String
-  displayName       String
-  timeZone          String             @default("UTC")
-  leagues           LeagueMember[]
-  sessions          Session[]
+  id                     String                 @id @default(cuid())
+  email                  String                 @unique
+  passwordHash           String
+  displayName            String
+  timeZone               String                 @default("UTC")
+  leagues                LeagueMember[]
+  sessions               Session[]
   ownedLeagues           League[]               @relation("LeagueOwner")
   basketballLeagues      BasketballLeague[]
   notificationDeliveries NotificationDelivery[]
+  tippingCompsOwned      TippingComp[]          @relation("TippingCompOwner")
+  tippingMemberships     TippingCompMember[]
+  tips                   Tip[]
   createdAt              DateTime               @default(now())
 
   @@index([createdAt])
@@ -782,6 +785,7 @@ model AflMatch {
   dataSource            String            @default("footywire_fitzroy")
   lastUpdatedAt         DateTime          @default(now()) @updatedAt
   playerStats           PlayerMatchStat[]
+  tips                  Tip[]
 
   @@index([season, roundNumber])
   @@index([status, startTimeUtc])
@@ -2183,4 +2187,67 @@ model BasketballMatchup {
   @@unique([leagueId, week, teamId])
   @@index([teamId])
   @@index([opponentTeamId])
+}
+
+// ---------------------------------------------------------------------------------------------
+// Tipping (docs/domain/tipping.md). Tips belong to a user and count in every comp they are in.
+// Scores are derived on read from AflMatch and the current AflMatchResult; none are stored.
+// ---------------------------------------------------------------------------------------------
+
+enum TippingMissedTipRule {
+  AWAY
+  HOME
+  NONE
+}
+
+model TippingComp {
+  id                String               @id @default(cuid())
+  name              String
+  inviteCode        String               @unique
+  ownerId           String
+  season            Int
+  missedTip         TippingMissedTipRule @default(AWAY)
+  perfectRoundBonus Int                  @default(0)
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+  owner             User                 @relation("TippingCompOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  members           TippingCompMember[]
+
+  @@index([ownerId])
+  @@index([season])
+}
+
+model TippingCompMember {
+  id          String      @id @default(cuid())
+  compId      String
+  userId      String
+  displayName String
+  joinedAt    DateTime    @default(now())
+  comp        TippingComp @relation(fields: [compId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([compId, userId])
+  @@index([userId])
+}
+
+/// One tipster's pick for one match. Written only while the match is still scheduled and before its
+/// start (checked against the database clock in the same statement, src/server/tipping/tipCommands.ts).
+model Tip {
+  id         String   @id @default(cuid())
+  userId     String
+  matchUid   String
+  season     Int
+  round      Int
+  pickedClub String
+  /// Predicted winning margin; read only on the round's margin match.
+  margin     Int?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  match      AflMatch @relation(fields: [matchUid], references: [matchUid], onDelete: Restrict)
+
+  @@unique([userId, matchUid])
+  @@index([season, round])
+  @@index([matchUid])
+  @@index([userId, season])
 }

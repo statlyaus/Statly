@@ -1,0 +1,32 @@
+import type { Metadata } from 'next';
+import { notFound, redirect } from 'next/navigation';
+import type { ReactElement } from 'react';
+
+import { TipSheet } from '@/components/tipping/TipSheet';
+import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
+import { loadTippingRound } from '@/server/tipping/readModels';
+
+export const metadata: Metadata = { title: 'My tips' };
+export const dynamic = 'force-dynamic';
+
+function wholeNumber(value: string | string[] | undefined): number | undefined {
+  return typeof value === 'string' && /^\d{1,4}$/.test(value) ? Number(value) : undefined;
+}
+
+export default async function TippingPlayPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<ReactElement> {
+  const userId = await getAuthenticatedUserIdFromServerContext();
+  if (!userId) redirect('/login?next=%2Ftipping%2Fplay');
+  const params = await searchParams;
+  const view = await loadTippingRound({
+    userId,
+    season: wholeNumber(params.season),
+    round: wholeNumber(params.round),
+  });
+  if (!view) notFound();
+  // Keyed by round so moving between rounds starts a fresh sheet.
+  return <TipSheet key={`${view.season}-${view.round}`} initialView={view} />;
+}

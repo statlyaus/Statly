@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { adminAuth, firebaseAdminIsDisabled } from '@/lib/firebaseAdmin';
 import { DEVELOPMENT_AUTH_USER_ID, isServerDevelopmentAuthEnabled } from '@/lib/devAuth';
@@ -5,6 +6,30 @@ import { DEVELOPMENT_AUTH_USER_ID, isServerDevelopmentAuthEnabled } from '@/lib/
 export interface DeleteAccountResult {
   prismaOutcome: 'deleted' | 'anonymised' | 'not-found';
   firebaseDeleted: boolean;
+}
+
+type Tx = Prisma.TransactionClient;
+
+/**
+ * Takes a deleted account out of tipping: each comp it owns passes to the tipster who joined
+ * next (or is deleted when nobody else is in it), then its memberships and tips go.
+ */
+async function removeTippingData(tx: Tx, userId: string) {
+  const owned = await tx.tippingComp.findMany({ where: { ownerId: userId }, select: { id: true } });
+  for (const comp of owned) {
+    const heir = await tx.tippingCompMember.findFirst({
+      where: { compId: comp.id, userId: { not: userId } },
+      orderBy: [{ joinedAt: 'asc' }, { userId: 'asc' }],
+      select: { userId: true },
+    });
+    if (heir) {
+      await tx.tippingComp.update({ where: { id: comp.id }, data: { ownerId: heir.userId } });
+    } else {
+      await tx.tippingComp.delete({ where: { id: comp.id } });
+    }
+  }
+  await tx.tippingCompMember.deleteMany({ where: { userId } });
+  await tx.tip.deleteMany({ where: { userId } });
 }
 
 /**
@@ -34,6 +59,8 @@ export async function deleteAccountForUser(userId: string): Promise<DeleteAccoun
     if (!existingUser) {
       return 'not-found' as const;
     }
+
+    await removeTippingData(tx, userId);
 
     const hasLeagueReferences =
       existingUser._count.leagues > 0 || existingUser._count.ownedLeagues > 0;
