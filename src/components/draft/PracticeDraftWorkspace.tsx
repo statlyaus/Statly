@@ -67,6 +67,7 @@ interface PracticeDraftWorkspaceProps {
   players: PracticeDraftPlayer[];
   statsSeason: number | null;
   leaguePresets?: PracticeLeaguePreset[];
+  isAuthenticated?: boolean;
 }
 
 interface SavedMockDraftEntry {
@@ -185,6 +186,7 @@ export default function PracticeDraftWorkspace({
   players,
   statsSeason,
   leaguePresets = [],
+  isAuthenticated = true,
 }: PracticeDraftWorkspaceProps) {
   // Setup state
   const [teamCount, setTeamCount] = useState<number>(8);
@@ -646,6 +648,24 @@ export default function PracticeDraftWorkspace({
               re-ranking, snake pick train, tier-cliff alerts, live team balance, and report cards.
             </p>
           </div>
+
+          {!isAuthenticated && (
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-5 py-4 shadow-sm">
+              <div className="text-sm">
+                <span className="font-semibold">Practising as a guest.</span>{' '}
+                <span className="text-muted-foreground">
+                  Sign in to import your league&apos;s exact settings or start a real league with
+                  mates.
+                </span>
+              </div>
+              <Link
+                href={`/login?next=${encodeURIComponent('/drafts/practice')}`}
+                className={buttonStyles({ variant: 'primary', size: 'sm' })}
+              >
+                Sign in / Create account
+              </Link>
+            </section>
+          )}
 
           {leaguePresets.length > 0 && (
             <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">

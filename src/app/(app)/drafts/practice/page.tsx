@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { unstable_cache } from 'next/cache';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 
 import PracticeDraftWorkspace from '@/components/draft/PracticeDraftWorkspace';
@@ -225,37 +224,45 @@ async function loadUserLeaguePresets(userId: string): Promise<PracticeLeaguePres
   }
 }
 
-function DraftRoomBar() {
+function DraftRoomBar({ isAuthenticated }: { isAuthenticated: boolean }) {
   return (
     <nav
       aria-label="Draft room"
       data-draft-room-bar
-      className="ground-white sticky top-0 z-40 flex min-h-[var(--draft-room-bar)] items-center border-b border-border bg-card px-4 py-1.5 text-foreground sm:px-6 lg:px-8"
+      className="ground-white sticky top-0 z-40 flex min-h-[var(--draft-room-bar)] items-center justify-between border-b border-border bg-card px-4 py-1.5 text-foreground sm:px-6 lg:px-8"
     >
-      <Link href="/drafts" className={buttonStyles()}>
+      <Link href={isAuthenticated ? '/drafts' : '/'} className={buttonStyles()}>
         <ArrowLeft className="size-5" aria-hidden="true" />
-        Back to drafts
+        {isAuthenticated ? 'Back to drafts' : 'Home'}
       </Link>
+      {!isAuthenticated && (
+        <Link
+          href={`/login?next=${encodeURIComponent('/drafts/practice')}`}
+          className={buttonStyles({ variant: 'primary', size: 'sm' })}
+        >
+          Sign in
+        </Link>
+      )}
     </nav>
   );
 }
 
 export default async function PracticeDraftPage() {
   const userId = await getAuthenticatedUserIdFromServerContext();
-  if (!userId) redirect(`/login?next=${encodeURIComponent('/drafts/practice')}`);
 
   const [{ players, statsSeason }, leaguePresets] = await Promise.all([
     loadPracticeDraftPool(),
-    loadUserLeaguePresets(userId),
+    userId ? loadUserLeaguePresets(userId) : Promise.resolve([]),
   ]);
 
   return (
     <>
-      <DraftRoomBar />
+      <DraftRoomBar isAuthenticated={Boolean(userId)} />
       <PracticeDraftWorkspace
         players={players}
         statsSeason={statsSeason}
         leaguePresets={leaguePresets}
+        isAuthenticated={Boolean(userId)}
       />
     </>
   );
