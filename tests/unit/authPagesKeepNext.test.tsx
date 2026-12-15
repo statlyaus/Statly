@@ -28,7 +28,7 @@ describe('sign-in and sign-up cross-links', () => {
   it('carries the invite destination from sign-in to sign-up', async () => {
     await renderPage(LoginPage, { next: inviteNext });
 
-    expect(screen.getByRole('button', { name: /Sign up/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Sign up/ })).toHaveAttribute(
       'href',
       `/register?next=${encodeURIComponent(inviteNext)}`
     );
@@ -37,7 +37,7 @@ describe('sign-in and sign-up cross-links', () => {
   it('carries the invite destination from sign-up back to sign-in', async () => {
     await renderPage(RegisterPage, { next: inviteNext });
 
-    expect(screen.getByRole('button', { name: /Sign in/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Sign in/ })).toHaveAttribute(
       'href',
       `/login?next=${encodeURIComponent(inviteNext)}`
     );
@@ -48,19 +48,19 @@ describe('sign-in and sign-up cross-links', () => {
     async (next) => {
       await renderPage(LoginPage, { next });
 
-      expect(screen.getByRole('button', { name: /Sign up/ })).toHaveAttribute('href', '/register');
+      expect(screen.getByRole('link', { name: /Sign up/ })).toHaveAttribute('href', '/register');
     }
   );
 
   it('links plainly when there is no destination', async () => {
     await renderPage(RegisterPage, {});
 
-    expect(screen.getByRole('button', { name: /Sign in/ })).toHaveAttribute('href', '/login');
+    expect(screen.getByRole('link', { name: /Sign in/ })).toHaveAttribute('href', '/login');
   });
 
   it('carries the destination through forgot-password and back to sign-in', async () => {
     await renderPage(LoginPage, { next: inviteNext });
-    expect(screen.getByRole('button', { name: /Forgot password/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Forgot password/ })).toHaveAttribute(
       'href',
       `/forgot-password?next=${encodeURIComponent(inviteNext)}`
     );
@@ -68,7 +68,7 @@ describe('sign-in and sign-up cross-links', () => {
 
   it('preserves next on the forgot-password back to sign-in link', async () => {
     await renderPage(ForgotPasswordPage, { next: inviteNext });
-    expect(screen.getByRole('button', { name: /Back to sign in/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Back to sign in/ })).toHaveAttribute(
       'href',
       `/login?next=${encodeURIComponent(inviteNext)}`
     );
