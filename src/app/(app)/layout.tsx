@@ -30,7 +30,9 @@ export default async function AppRouteLayout({
     const isPublicAppPage =
       requestPath === '/help' ||
       requestPath === '/leagues/join' ||
-      Boolean(requestPath?.startsWith('/leagues/join?'));
+      Boolean(requestPath?.startsWith('/leagues/join?')) ||
+      requestPath === '/drafts/practice' ||
+      Boolean(requestPath?.startsWith('/drafts/practice?'));
     if (!isPublicAppPage) {
       const safeRequestPath =
         requestPath?.startsWith('/') && !requestPath.startsWith('//') ? requestPath : '/';
