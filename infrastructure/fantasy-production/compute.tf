@@ -89,6 +89,10 @@ resource "google_cloud_run_v2_service" "web" {
         name  = "NEXT_PUBLIC_STATLY_ENABLE_BLOODSUCKER"
         value = "true"
       }
+      env {
+        name  = "SENTRY_CRON_MONITORS_DISABLED"
+        value = "true"
+      }
 
       env {
         name = "DATABASE_URL"

@@ -84,6 +84,20 @@ describe('monitorCronRun', () => {
 
     expect(response.status).toBe(200);
   });
+
+  it('skips Sentry check-ins when SENTRY_CRON_MONITORS_DISABLED is true', async () => {
+    vi.stubEnv('SENTRY_CRON_MONITORS_DISABLED', 'true');
+    try {
+      const response = await monitorCronRun('cron-waivers', () =>
+        Promise.resolve(new Response('{}'))
+      );
+      expect(response.status).toBe(200);
+      expect(captureCheckInMock).not.toHaveBeenCalled();
+      expect(flushMock).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });
 
 describe('CRON_MONITORS', () => {
