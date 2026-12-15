@@ -4,7 +4,7 @@ import Link from 'next/link';
 export const metadata: Metadata = { title: 'Drafts' };
 import { redirect } from 'next/navigation';
 import type { DraftStatus } from '@prisma/client';
-import { History, Trophy } from 'lucide-react';
+import { Bot, History, Trophy } from 'lucide-react';
 
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { RowChevron } from '@/components/ui/RowChevron';
@@ -56,10 +56,16 @@ export default async function DraftsPage() {
               Drafts in the leagues you play in. Open one to go to that league&apos;s Draft tab.
             </p>
           </div>
-          <Link href="/drafts/history" className={buttonStyles({ className: 'self-start' })}>
-            <History className="size-5" aria-hidden="true" />
-            Draft history
-          </Link>
+          <div className="flex flex-wrap gap-2 self-start">
+            <Link href="/drafts/practice" className={buttonStyles({ variant: 'primary' })}>
+              <Bot className="size-5" aria-hidden="true" />
+              Practice vs bots
+            </Link>
+            <Link href="/drafts/history" className={buttonStyles()}>
+              <History className="size-5" aria-hidden="true" />
+              Draft history
+            </Link>
+          </div>
         </header>
 
         {drafts.length === 0 ? (
@@ -71,7 +77,11 @@ export default async function DraftsPage() {
               Draft tab.
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
-              <Link href="/leagues/join" className={buttonStyles({ variant: 'primary' })}>
+              <Link href="/drafts/practice" className={buttonStyles({ variant: 'primary' })}>
+                <Bot className="size-4" aria-hidden="true" />
+                Practice draft vs bots
+              </Link>
+              <Link href="/leagues/join" className={buttonStyles()}>
                 Join a league
               </Link>
               <Link href="/leagues/new" className={buttonStyles()}>

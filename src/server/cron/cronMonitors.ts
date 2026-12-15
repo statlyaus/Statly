@@ -53,6 +53,12 @@ export async function monitorCronRun(
   slug: CronMonitorSlug,
   run: () => Promise<Response>
 ): Promise<Response> {
+  // Sentry Developer Free includes only 1 Cron Monitor; allow disabling check-ins when Cloud
+  // Scheduler already tracks HTTP status/retries while keeping normal Sentry error alerts active.
+  if (process.env.SENTRY_CRON_MONITORS_DISABLED === 'true') {
+    return run();
+  }
+
   const startedAt = Date.now();
   const checkInId = Sentry.captureCheckIn(
     { monitorSlug: slug, status: 'in_progress' },
