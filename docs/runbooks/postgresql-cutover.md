@@ -1,8 +1,26 @@
 # PostgreSQL Go-Live Checklist
 
-Status: Not started. The fantasy application already runs on PostgreSQL in development and CI; no
-production database exists yet. This checklist does not authorize creating cloud resources or
-deploying.
+Status: Live, completion record open. Fantasy production runs on Google Cloud in `statly-4cbed`
+since 2026-12-14 (#1837, #1874, #1875) and serves `fantasy.statly.com.au` (#1877). The boxes below
+that are still open have no recorded evidence yet; close them with the evidence, not from memory.
+
+## Live state (read from Google Cloud on 2026-12-15)
+
+| Piece                  | Live resource                                                 | Region                    |
+| ---------------------- | ------------------------------------------------------------- | ------------------------- |
+| Database               | Cloud SQL `statly-fantasy-pg16`, PostgreSQL 16, `db-f1-micro` | `australia-southeast2`    |
+| Website and API routes | Cloud Run service `statly-fantasy-web`                        | `australia-southeast1`    |
+| Draft room (Socket.IO) | Cloud Run service `statly-fantasy-socket`                     | `australia-southeast1`    |
+| Draft worker           | Cloud Run worker pool `statly-fantasy-draft-worker`           | `australia-southeast2`    |
+| Stats import           | Cloud Run job `statly-etl`                                    | `australia-southeast2`    |
+| Crons                  | 10 Cloud Scheduler jobs, all enabled                          | `australia-southeast1`    |
+| Public hostname        | `fantasy.statly.com.au`, CNAME to `statly-fantasy.web.app`    | Firebase Hosting (global) |
+| Old Firebase Functions | none deployed                                                 | n/a                       |
+
+The Firebase Hosting setup that sends `statly-fantasy.web.app` to Cloud Run is not in this repository
+(`firebase.json` has no `hosting` block). No GitHub workflow deploys to Cloud Run; revisions are
+deployed by hand. On 2026-12-15 `/api/health` on `statly-fantasy-web` reported the databases healthy
+and Redis `degraded`.
 
 ## Scope
 
@@ -40,10 +58,10 @@ provider change later is a configuration change, not a code change.
 
 ## 1. Provision the database and infrastructure
 
-- [ ] Claim Google AI Ultra 5x credits and relink billing on `statly-4cbed` with the free GCP
+- [x] Claim Google AI Ultra 5x credits and relink billing on `statly-4cbed` with the free GCP
       Billing Budget Alert (`billing_account_id` in OpenTofu, alerts at 25% / 62.5% / 95% of $40).
-- [ ] Review and apply `infrastructure/fantasy-production/` (`tofu plan` then `tofu apply` with
-      `enable_schedules = false`).
+- [x] Review and apply `infrastructure/fantasy-production/` (`tofu plan` then `tofu apply` with
+      `enable_schedules = false`). Applied 2026-12-14 (#1874); schedules are now enabled.
 - [ ] Confirm Cloud SQL PostgreSQL 16 has automated backups, 7-day PITR, `ENCRYPTED_ONLY` TLS, and
       dedicated `statly_app` / `statly_migrate` users (no application process uses `postgres`).
 - [ ] Connection budget verified against `database_max_connections = 50`: web (max 2 × 5 = 10),
@@ -80,11 +98,13 @@ native Cloud SQL Auth Proxy volume mount (`/cloudsql`) using `roles/cloudsql.cli
 
 Deploy in this order, each against the production database:
 
-1. Website and API routes on Netlify.
+1. Website and API routes on Cloud Run (`statly-fantasy-web`), served at `fantasy.statly.com.au`
+   through Firebase Hosting. Netlify keeps only the public AFL Trades site.
 2. Draft room (Socket.IO) on Cloud Run, with production Redis.
 3. BullMQ workers on Cloud Run, one instance each first: the draft worker and the web-vitals worker.
 4. The stats import on Cloud Run, failing closed on Footywire through fitzRoy as it does today.
-5. Delete the old Firebase Cloud Functions from `statly-4cbed`. The repository no longer has a
+5. Delete the old Firebase Cloud Functions from `statly-4cbed` (done: `firebase functions:list`
+   showed none on 2026-12-15). The repository no longer has a
    `functions/` codebase, so a deploy cannot remove them, and Google refuses the delete while billing
    is unlinked (tried 2026-12-12), so run this after billing is relinked. Ten are still deployed, and
    none has source on `main`:
@@ -117,8 +137,7 @@ The web build refuses to run without the public Firebase web config, so pass
 `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`
 and `NEXT_PUBLIC_FIREBASE_APP_ID` (optionally the storage bucket, messaging sender and measurement
 IDs) as `--build-arg`. They are compiled into the browser bundle and are public by design; never pass
-a secret as a build argument. The website itself goes to Netlify (step 1), so the web image is a
-fallback, not a go-live deploy. The stats import is built from `etl/Dockerfile`.
+a secret as a build argument. The web image is the live website (`statly-fantasy-web`, step 1). The stats import is built from `etl/Dockerfile`.
 
 ## 6. Smoke checks
 
@@ -150,8 +169,8 @@ by `tests/integration/postgresConcurrency.test.ts`, and a spike means a race the
 Link from the go-live ticket:
 
 - the Cloud SQL instance, its backup and point-in-time recovery settings, and the restore test;
-- the Netlify connection choice and why;
-- deployment versions for Netlify and each Cloud Run service;
+- the Firebase Hosting setup in front of `statly-fantasy-web`;
+- the deployed revision of each Cloud Run service and job;
 - `migrate status` output and the player catalogue import record;
 - smoke check results; and
 - anything accepted as a known risk.
