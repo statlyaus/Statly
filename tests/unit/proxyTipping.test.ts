@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { SESSION_COOKIE_NAME } from '@/lib/authConstants';
 import { proxy } from '@/proxy';
 
 const originalTradesOnly = process.env.STATLY_TRADES_ONLY;
@@ -11,9 +12,34 @@ afterEach(() => {
 });
 
 describe('proxy tipping routing', () => {
+  it('rewrites signed-out requests on tipping.statly.com.au/ to /tipping', () => {
+    delete process.env.STATLY_TRADES_ONLY;
+    const request = new NextRequest('https://tipping.statly.com.au/', {
+      headers: { host: 'tipping.statly.com.au' },
+    });
+    const response = proxy(request);
+    expect(response.headers.get('location')).toBeNull();
+    expect(response.headers.get('x-middleware-rewrite')).toBe(
+      'https://tipping.statly.com.au/tipping'
+    );
+  });
+
+  it('redirects signed-in requests on tipping.statly.com.au/ to /tipping/play', () => {
+    delete process.env.STATLY_TRADES_ONLY;
+    const request = new NextRequest('https://tipping.statly.com.au/', {
+      headers: {
+        host: 'tipping.statly.com.au',
+        cookie: `${SESSION_COOKIE_NAME}=session-token`,
+      },
+    });
+    const response = proxy(request);
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe('https://tipping.statly.com.au/tipping/play');
+  });
+
   it('serves the tipping home page to signed-out visitors', () => {
     delete process.env.STATLY_TRADES_ONLY;
-    const response = proxy(new NextRequest('https://fantasy.statly.com.au/tipping'));
+    const response = proxy(new NextRequest('https://tipping.statly.com.au/tipping'));
     expect(response.headers.get('location')).toBeNull();
   });
 
@@ -21,7 +47,7 @@ describe('proxy tipping routing', () => {
     'sends a signed-out visitor to sign in from %s and back again',
     (path) => {
       delete process.env.STATLY_TRADES_ONLY;
-      const response = proxy(new NextRequest(`https://fantasy.statly.com.au${path}`));
+      const response = proxy(new NextRequest(`https://tipping.statly.com.au${path}`));
       expect(response.status).toBe(307);
       const location = new URL(response.headers.get('location') ?? '');
       expect(location.pathname).toBe('/login');
