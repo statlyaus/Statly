@@ -9,6 +9,8 @@ import {
   badgeStyles,
   buttonStyles,
   chipStyles,
+  fieldLabelStyles,
+  fieldStyles,
   textLinkStyles,
 } from '@/components/ui/controlStyles';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -275,8 +277,9 @@ export function TipSheet({ initialView }: { initialView: TippingRoundView }): Re
                         }))
                       }
                       onErrorChange={(_, error) => setMarginError(error)}
-                      className="max-w-60"
-                      inputClassName="w-28"
+                      className="flex max-w-80 flex-col gap-2"
+                      labelClassName={fieldLabelStyles}
+                      inputClassName={cn(fieldStyles(), 'max-w-32')}
                     />
                   ) : null}
                 </fieldset>

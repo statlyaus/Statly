@@ -223,7 +223,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
                   scope="col"
                   className={cn(tableStyles.th, tableStyles.number, 'hidden sm:table-cell')}
                 >
-                  <abbr title="Correct tips in a row, now">Streak</abbr>
+                  <abbr title="Current run of correct tips">Streak</abbr>
                 </th>
                 {comp.isOwner ? (
                   <th scope="col" className={tableStyles.th}>
