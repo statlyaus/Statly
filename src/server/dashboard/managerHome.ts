@@ -41,7 +41,9 @@ type ManagerHomeClient = Pick<
   | 'leagueMatchup'
   | 'leagueLineup'
   | 'leagueMatchupScore'
->;
+> & {
+  socialMessage?: Pick<PrismaClient['socialMessage'], 'findMany'>;
+};
 
 export type ManagerHomeLeagueStatus =
   | { kind: 'draft_live'; draftId: string; currentPick: number; totalPicks: number }
@@ -95,6 +97,35 @@ export interface ManagerHomeLadderRow {
   isYou: boolean;
 }
 
+export interface ManagerHomeMember {
+  teamName: string;
+  logoUrl: string | null;
+  logoFraming?: TeamSymbolFraming;
+  draftSlot: number | null;
+  isYou: boolean;
+}
+
+export interface ManagerHomeCategory {
+  key: FantasyCategoryKey;
+  label: string;
+  shortLabel: string;
+}
+
+export interface ManagerHomeDraftSettings {
+  draftType: string;
+  pickSeconds: number;
+  rosterSize: number;
+  scoringMode: string;
+}
+
+export interface ManagerHomeActivityItem {
+  id: string;
+  content: string;
+  createdAt: string;
+  involvesYourTeam: boolean;
+  involvesOpponent: boolean;
+}
+
 export interface ManagerHomeLeague {
   leagueId: string;
   leagueName: string;
@@ -116,6 +147,12 @@ export interface ManagerHomeLeague {
   ladder: ManagerHomeLadderRow[] | null;
   tradeOffersAwaitingYou: { count: number; earliestExpiresAt: string | null };
   pendingWaiverClaims: number;
+  inviteCode?: string | null;
+  yourDraftSlot?: number | null;
+  categories?: ManagerHomeCategory[];
+  draftSettings?: ManagerHomeDraftSettings;
+  members?: ManagerHomeMember[];
+  recentActivity?: ManagerHomeActivityItem[];
 }
 
 export interface ManagerHome {
@@ -184,6 +221,7 @@ export async function loadManagerHome(
         role: true,
         teamName: true,
         teamLogoUrl: true,
+        draftSlot: true,
         ...TEAM_SYMBOL_FRAMING_SELECT,
         isActive: true,
         status: true,
@@ -191,6 +229,7 @@ export async function loadManagerHome(
           select: {
             id: true,
             name: true,
+            inviteCode: true,
             categoriesJson: true,
             activeSeasonId: true,
             settings: {
@@ -198,6 +237,10 @@ export async function loadManagerHome(
                 maxTeams: true,
                 timeZone: true,
                 startAt: true,
+                draftType: true,
+                pickSeconds: true,
+                rosterSize: true,
+                scoringMode: true,
                 lineupSlotsJson: true,
                 competitionStatus: true,
                 competitionRulesVersion: true,
@@ -254,7 +297,14 @@ export async function loadManagerHome(
     seasonId: activeSeasonIdOf(membership.league),
   }));
 
-  const [offers, waiverClaims, allStandings, allFinalScores, seasonStateByLeagueId] =
+  const allActiveSeasonPairs = memberships
+    .filter((membership) => Boolean(membership.league.activeSeasonId))
+    .map((membership) => ({
+      leagueId: membership.league.id,
+      seasonId: activeSeasonIdOf(membership.league),
+    }));
+
+  const [offers, waiverClaims, allStandings, allFinalScores, seasonStateByLeagueId, allActivity] =
     await Promise.all([
       client.leagueTradeOffer.findMany({
         where: {
@@ -369,6 +419,25 @@ export async function loadManagerHome(
         }
         return map;
       })(),
+      allActiveSeasonPairs.length > 0 && client.socialMessage
+        ? client.socialMessage.findMany({
+            where: {
+              OR: allActiveSeasonPairs.map((pair) => ({
+                leagueId: pair.leagueId,
+                seasonId: pair.seasonId,
+                type: 'SYSTEM' as const,
+              })),
+            },
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            take: Math.min(allActiveSeasonPairs.length * 10, 60),
+            select: {
+              id: true,
+              leagueId: true,
+              content: true,
+              createdAt: true,
+            },
+          })
+        : Promise.resolve([]),
     ]);
 
   const offersByLeague = new Map<string, { count: number; earliest: Date | null }>();
@@ -406,6 +475,17 @@ export async function loadManagerHome(
     const list = finalScoresByLeague.get(leagueId);
     if (list) list.push(row);
     else finalScoresByLeague.set(leagueId, [row]);
+  }
+
+  type ActivityRow = (typeof allActivity)[number];
+  const activityByLeague = new Map<string, ActivityRow[]>();
+  for (const event of allActivity) {
+    const list = activityByLeague.get(event.leagueId);
+    if (list) {
+      if (list.length < 6) list.push(event);
+    } else {
+      activityByLeague.set(event.leagueId, [event]);
+    }
   }
 
   const focusRoundByLeague = new Map<string, LeagueSeasonStateRound>();
@@ -660,6 +740,36 @@ export async function loadManagerHome(
     }
 
     const offerEntry = offersByLeague.get(league.id);
+    const categoryKeys = parseCategories(league.categoriesJson);
+    const categories: ManagerHomeCategory[] = categoryKeys.map((key) => {
+      const category = FANTASY_CATEGORIES[key];
+      return {
+        key,
+        label: category.label,
+        shortLabel: category.shortLabel ?? category.label,
+      };
+    });
+    const teamNeedle = membership.teamName.trim().toLowerCase();
+    const opponentNeedle = matchup?.opponent?.teamName?.trim().toLowerCase() ?? '';
+    const recentActivity: ManagerHomeActivityItem[] = (activityByLeague.get(league.id) ?? []).map(
+      (event) => {
+        const lower = event.content.toLowerCase();
+        return {
+          id: event.id,
+          content: event.content,
+          createdAt: event.createdAt.toISOString(),
+          involvesYourTeam: teamNeedle.length > 0 && lower.includes(teamNeedle),
+          involvesOpponent: opponentNeedle.length > 0 && lower.includes(opponentNeedle),
+        };
+      }
+    );
+    const members: ManagerHomeMember[] = activeMembers.map((member) => ({
+      teamName: member.teamName,
+      logoUrl: member.teamLogoUrl,
+      ...logoFramingFields(member),
+      draftSlot: member.draftSlot ?? null,
+      isYou: member.id === membership.id,
+    }));
 
     return {
       leagueId: league.id,
@@ -683,6 +793,17 @@ export async function loadManagerHome(
         earliestExpiresAt: offerEntry?.earliest?.toISOString() ?? null,
       },
       pendingWaiverClaims: claimsByLeague.get(league.id) ?? 0,
+      inviteCode: league.inviteCode ?? null,
+      yourDraftSlot: membership.draftSlot ?? null,
+      categories,
+      draftSettings: {
+        draftType: league.settings.draftType ?? 'SNAKE',
+        pickSeconds: league.settings.pickSeconds ?? 90,
+        rosterSize: league.settings.rosterSize ?? 22,
+        scoringMode: league.settings.scoringMode ?? 'H2H_EACH_CATEGORY',
+      },
+      members,
+      recentActivity,
     };
   });
 

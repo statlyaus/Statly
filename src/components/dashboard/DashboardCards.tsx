@@ -4,7 +4,7 @@ import type React from 'react';
 import { useState } from 'react';
 
 import Link from 'next/link';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Copy, Check } from 'lucide-react';
 
 import {
   CategoryBoxScore,
@@ -13,7 +13,7 @@ import {
   TeamMark,
 } from '@/components/scores/MatchupScore';
 import { DisclosureChevron } from '@/components/ui/Disclosure';
-import { buttonStyles, focusInset, focusOutline } from '@/components/ui/controlStyles';
+import { badgeStyles, buttonStyles, focusInset, focusOutline } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import type {
   CategoryResult,
@@ -23,6 +23,10 @@ import type {
 } from '@/server/dashboard/managerHome';
 
 import {
+  closestCategories,
+  formatCountdown,
+  formatDraftType,
+  formatScoringMode,
   leagueStatusLabel,
   matchupResultLine,
   ordinal,
@@ -120,12 +124,48 @@ export function Scorecard({
           categories={matchup.categories}
         />
       </div>
+
+      {(() => {
+        const swingCats = closestCategories(matchup);
+        if (swingCats.length === 0) return null;
+        return (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
+              <span className="font-semibold text-foreground">Closest categories</span>
+              {swingCats.map((cat) => (
+                <span key={cat.key} className="inline-flex items-center gap-1 tabular-nums">
+                  <abbr title={cat.label} className="font-semibold text-foreground no-underline">
+                    {cat.shortLabel}
+                  </abbr>
+                  <span
+                    className={
+                      cat.result === 'drawn'
+                        ? 'font-semibold text-warning-text'
+                        : 'text-muted-foreground'
+                    }
+                  >
+                    ({cat.marginText})
+                  </span>
+                </span>
+              ))}
+            </div>
+            <Link
+              href={`/leagues/${encodeURIComponent(league.leagueId)}?tab=waivers`}
+              className={`font-semibold text-primary hover:underline ${focusOutline}`}
+            >
+              Waiver wire
+            </Link>
+          </div>
+        );
+      })()}
     </div>
   );
 }
 
 export function DraftBody({ league, now }: { league: ManagerHomeLeague; now: Date }) {
   const { status } = league;
+  const [copied, setCopied] = useState(false);
+
   if (status.kind === 'draft_live') {
     return (
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-4 sm:px-5">
@@ -147,14 +187,166 @@ export function DraftBody({ league, now }: { league: ManagerHomeLeague; now: Dat
       </div>
     );
   }
+
+  const countdown =
+    status.kind === 'draft_scheduled' ? formatCountdown(status.startsAt, now) : null;
+  const fillPercent =
+    league.maxTeams > 0
+      ? Math.min(100, Math.round((league.memberCount / league.maxTeams) * 100))
+      : 0;
+  const spotsOpen = Math.max(0, league.maxTeams - league.memberCount);
+  const lobbyHref =
+    status.kind === 'draft_scheduled' && status.draftId
+      ? `/drafts/${encodeURIComponent(status.draftId)}`
+      : status.kind === 'draft_paused'
+        ? `/drafts/${encodeURIComponent(status.draftId)}`
+        : `/leagues/${encodeURIComponent(league.leagueId)}`;
+  const categories = league.categories ?? [];
+  const members = league.members ?? [];
+  const visibleMembers = members.slice(0, 6);
+  const settings = league.draftSettings;
+
+  const handleCopyInvite = () => {
+    if (!league.inviteCode || typeof window === 'undefined' || !navigator.clipboard) return;
+    const url = `${window.location.origin}/leagues/join?code=${encodeURIComponent(league.inviteCode)}`;
+    void navigator.clipboard.writeText(url).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2500);
+    });
+  };
+
   return (
-    <div className="border-t border-border px-4 py-4 text-sm sm:px-5">
-      <p className="font-semibold text-foreground">
-        {leagueStatusLabel(status, league.timeZone, now)}
-      </p>
-      <p className="mt-0.5 text-muted-foreground">
-        {plural(league.memberCount, 'team', 'teams')} of {league.maxTeams} joined
-      </p>
+    <div className="divide-y divide-border border-t border-border">
+      {/* Draft timing, countdown & quick actions */}
+      <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-5">
+        <div className="min-w-0 space-y-1">
+          <p className="text-sm font-semibold text-foreground">
+            {leagueStatusLabel(status, league.timeZone, now)}
+          </p>
+          {countdown ? (
+            <p className="font-display text-2xl font-bold tabular-nums leading-none text-primary">
+              {countdown}
+              <span className="ml-2 font-sans text-xs font-medium text-muted-foreground">
+                until draft
+              </span>
+            </p>
+          ) : null}
+          <p className="text-xs text-muted-foreground">
+            {league.yourDraftSlot ? `Pick ${league.yourDraftSlot}` : 'Draft order pending'}
+            {settings ? (
+              <>
+                {' · '}
+                {formatDraftType(settings.draftType)}
+                {' · '}
+                {settings.pickSeconds}s timer
+                {' · '}
+                {settings.rosterSize} roster spots
+                {' · '}
+                {formatScoringMode(settings.scoringMode)}
+              </>
+            ) : null}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href={lobbyHref} className={buttonStyles({ variant: 'primary', size: 'sm' })}>
+            {status.kind === 'draft_paused' ? 'Open draft room' : 'Open draft lobby'}
+          </Link>
+          <Link href="/drafts/practice" className={buttonStyles({ size: 'sm' })}>
+            Practice draft
+          </Link>
+        </div>
+      </div>
+
+      {/* League fill progress & joined managers */}
+      <div className="space-y-3 px-4 py-4 sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-sm font-semibold text-foreground">
+              {plural(league.memberCount, 'team', 'teams')} of {league.maxTeams} joined
+            </p>
+            {spotsOpen > 0 ? (
+              <p className="text-xs text-muted-foreground">
+                {plural(spotsOpen, 'spot', 'spots')} left to fill before draft night
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">All spots filled and ready to draft</p>
+            )}
+          </div>
+          {spotsOpen > 0 && league.inviteCode ? (
+            <button
+              type="button"
+              onClick={handleCopyInvite}
+              className={buttonStyles({ size: 'sm' })}
+            >
+              {copied ? (
+                <Check className="size-4" aria-hidden="true" />
+              ) : (
+                <Copy className="size-4" aria-hidden="true" />
+              )}
+              {copied ? 'Invite link copied' : 'Copy invite link'}
+            </button>
+          ) : null}
+        </div>
+
+        <div
+          role="progressbar"
+          aria-label="League fill progress"
+          aria-valuenow={league.memberCount}
+          aria-valuemin={0}
+          aria-valuemax={league.maxTeams}
+          className="h-2 w-full overflow-hidden bg-muted"
+        >
+          <div className="h-full bg-primary" style={{ width: `${fillPercent}%` }} />
+        </div>
+
+        {visibleMembers.length > 0 ? (
+          <ul aria-label="Joined teams" className="divide-y divide-border border-t border-border">
+            {visibleMembers.map((member, index) => (
+              <li
+                key={`${member.teamName}-${index}`}
+                className="flex items-center justify-between gap-2 py-2 text-sm"
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <TeamMark
+                    teamName={member.teamName}
+                    logoUrl={member.logoUrl}
+                    logoFraming={member.logoFraming}
+                    size="sm"
+                  />
+                  <span className="truncate font-medium text-foreground">{member.teamName}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1.5">
+                  {member.draftSlot ? (
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      Pick {member.draftSlot}
+                    </span>
+                  ) : null}
+                  {member.isYou ? (
+                    <span className={badgeStyles({ tone: 'warning', size: 'xs' })}>You</span>
+                  ) : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+
+      {/* Scoring categories preview */}
+      {categories.length > 0 ? (
+        <div className="px-4 py-3 sm:px-5">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs">
+            <span className="font-semibold text-foreground">{categories.length} categories</span>
+            {categories.map((category) => (
+              <span key={category.key} className={badgeStyles({ tone: 'neutral', size: 'xs' })}>
+                <abbr title={category.label} className="no-underline">
+                  {category.shortLabel}
+                </abbr>
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
