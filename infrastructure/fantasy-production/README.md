@@ -40,10 +40,17 @@ tofu init -backend=false
 tofu validate
 ```
 
-## Go-live workflow
+## Status
 
-Do **not** run `tofu apply` until the owner explicitly authorizes go-live and links billing on
-`statly-4cbed` (see [PostgreSQL Go-Live Checklist](../../docs/runbooks/postgresql-cutover.md)).
+Applied and live on `statly-4cbed` since 2026-12-14 (#1874). State is in the GCS bucket
+`statly-4cbed-tofu-state`, so every `tofu apply` from here changes production: run `tofu plan` first
+and get the owner's go-ahead for anything that replaces or deletes a resource. Pass
+`-var enable_schedules=true` (the default is `false`); without it an apply pauses all 10 live schedules. The live resources and
+the open go-live evidence are in the [PostgreSQL Go-Live Checklist](../../docs/runbooks/postgresql-cutover.md).
+
+## Bring-up order (as planned)
+
+Evidence for each step is tracked in the go-live checklist; unticked there means unrecorded.
 
 1. Claim Google AI Ultra 5x credits and link billing to `statly-4cbed`.
 2. Delete the 10 legacy Firestore-era Firebase Cloud Functions listed in the go-live checklist.
