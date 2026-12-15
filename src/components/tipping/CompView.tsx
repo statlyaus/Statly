@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { ClubSquare } from '@/components/ui/ClubSquare';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -47,6 +47,16 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
   const [rule, setRule] = useState(comp.missedTip);
   const [bonus, setBonus] = useState(comp.perfectRoundBonus);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setName(comp.name);
+    setRule(comp.missedTip);
+    setBonus(comp.perfectRoundBonus);
+  }, [comp.name, comp.missedTip, comp.perfectRoundBonus]);
+
+  const hasSettingsChanges =
+    name.trim() !== comp.name ||
+    (!comp.rulesLocked && (rule !== comp.missedTip || bonus !== comp.perfectRoundBonus));
 
   const roundIndex = view.round === null ? -1 : view.rounds.indexOf(view.round);
   const previous = roundIndex > 0 ? view.rounds[roundIndex - 1] : null;
@@ -474,7 +484,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
           <div className="flex flex-wrap gap-3">
             <button
               type="button"
-              disabled={busy || !name.trim()}
+              disabled={busy || !name.trim() || !hasSettingsChanges}
               onClick={saveSettings}
               className={buttonStyles({ variant: 'primary' })}
             >

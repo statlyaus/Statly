@@ -5,7 +5,7 @@ import { Prisma, type PrismaClient, type TippingMissedTipRule } from '@prisma/cl
 import { buildExternalUserEmail } from '@/lib/externalUserEmail';
 import { prisma } from '@/lib/prisma';
 
-import { currentTippingSeason } from './fixture';
+import { currentTippingSeason, loadSeasonFixture } from './fixture';
 
 const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const TIPPING_INVITE_CODE_LENGTH = 8;
@@ -77,13 +77,10 @@ async function ensureUser(tx: Prisma.TransactionClient, userId: string, displayN
   });
 }
 
-/** Rules lock once the comp's season has a match that has started, so results cannot be re-scored. */
+/** Rules lock once the comp's season has a live match that has started, so results cannot be re-scored. */
 async function rulesLocked(client: Pick<PrismaClient, 'aflMatch'>, season: number, now: Date) {
-  const started = await client.aflMatch.findFirst({
-    where: { season, startTimeUtc: { lte: now } },
-    select: { matchUid: true },
-  });
-  return started !== null;
+  const fixture = await loadSeasonFixture(season, client);
+  return fixture.some((match) => match.startTimeUtc.getTime() <= now.getTime());
 }
 
 export interface CompRulesInput {
@@ -247,8 +244,12 @@ async function rotateCode(tx: Prisma.TransactionClient, compId: string): Promise
     const inviteCode = generateTippingInviteCode();
     const clash = await tx.tippingComp.findUnique({ where: { inviteCode }, select: { id: true } });
     if (clash) continue;
-    await tx.tippingComp.update({ where: { id: compId }, data: { inviteCode } });
-    return inviteCode;
+    try {
+      await tx.tippingComp.update({ where: { id: compId }, data: { inviteCode } });
+      return inviteCode;
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+    }
   }
   throw new Error('Could not reserve a unique tipping invite code');
 }
@@ -300,6 +301,9 @@ export async function leaveTippingComp(
     });
     if (!membership) return fail('not-member', 'You are not in this comp.');
     if (comp.ownerId === input.userId) {
+      // Lock the comp row so a concurrent join cannot land between the count and delete.
+      await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id" FROM "TippingComp" WHERE "id" = ${comp.id} FOR UPDATE`;
       const others = await tx.tippingCompMember.count({
         where: { compId: comp.id, userId: { not: input.userId } },
       });

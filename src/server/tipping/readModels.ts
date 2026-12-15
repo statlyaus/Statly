@@ -253,13 +253,23 @@ export async function loadMyTippingComps(
     },
   });
 
+  // Batch fixture, results, and tips once per distinct season instead of reloading per comp.
+  const userIdsBySeason = new Map<number, Set<string>>();
+  for (const { comp } of memberships) {
+    const ids = userIdsBySeason.get(comp.season) ?? new Set<string>();
+    for (const member of comp.members) ids.add(member.userId);
+    userIdsBySeason.set(comp.season, ids);
+  }
+  const contextsBySeason = new Map<number, CompContext>();
+  await Promise.all(
+    [...userIdsBySeason.entries()].map(async ([season, ids]) => {
+      contextsBySeason.set(season, await loadCompContext(client, season, [...ids]));
+    })
+  );
+
   const summaries: TippingCompSummary[] = [];
   for (const { comp } of memberships) {
-    const context = await loadCompContext(
-      client,
-      comp.season,
-      comp.members.map((member) => member.userId)
-    );
+    const context = contextsBySeason.get(comp.season)!;
     const ladder = buildLadder(
       scoreMembers(comp.members, context, comp, now).map((row) => ({
         userId: row.userId,
