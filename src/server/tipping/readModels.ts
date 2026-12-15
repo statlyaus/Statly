@@ -1,0 +1,450 @@
+/**
+ * What the tipping pages read. Every score is derived here from the fixture, the current official
+ * results and stored tips (scoring.ts). Another tipster's pick for a match is only ever returned
+ * once that match has locked, so nobody can copy a tip before the bounce.
+ */
+import type { PrismaClient, TippingMissedTipRule } from '@prisma/client';
+
+import { prisma } from '@/lib/prisma';
+
+import {
+  currentTippingSeason,
+  loadSeasonFixture,
+  loadSeasonResults,
+  type TippingFixtureRow,
+} from './fixture';
+import {
+  buildLadder,
+  marginMatchFor,
+  resultIndex,
+  scoreTipster,
+  type StoredTip,
+  type TipOutcome,
+  type TipsterScore,
+} from './scoring';
+
+type ReadClient = Pick<
+  PrismaClient,
+  'aflMatch' | 'aflMatchResult' | 'tip' | 'tippingComp' | 'tippingCompMember'
+>;
+
+export interface TipSplit {
+  readonly home: number;
+  readonly away: number;
+  readonly total: number;
+}
+
+export interface TippingRoundMatch {
+  readonly matchUid: string;
+  readonly homeTeam: string;
+  readonly awayTeam: string;
+  readonly venue: string;
+  readonly startTimeUtc: string;
+  readonly locked: boolean;
+  readonly isMarginMatch: boolean;
+  readonly myTip: { readonly pickedClub: string; readonly margin: number | null } | null;
+  readonly outcome: TipOutcome;
+  readonly homePoints: number | null;
+  readonly awayPoints: number | null;
+  readonly winner: string | null;
+  /** Shown only once the match has locked, so the split cannot steer tips. */
+  readonly split: TipSplit | null;
+}
+
+export interface TippingRoundView {
+  readonly season: number;
+  readonly round: number;
+  readonly rounds: readonly number[];
+  readonly matches: readonly TippingRoundMatch[];
+  readonly tipped: number;
+  readonly correct: number;
+  readonly marginError: number | null;
+  readonly nextLockAt: string | null;
+}
+
+/** The round people are tipping: the first with a match still to start, else the last. */
+export function currentRound(fixture: readonly TippingFixtureRow[], now: Date): number | null {
+  const open = fixture.find((match) => match.startTimeUtc.getTime() > now.getTime());
+  if (open) return open.round;
+  return fixture.length ? Math.max(...fixture.map((match) => match.round)) : null;
+}
+
+async function tipSplits(
+  client: Pick<PrismaClient, 'tip'>,
+  matchUids: readonly string[]
+): Promise<Map<string, Map<string, number>>> {
+  const splits = new Map<string, Map<string, number>>();
+  if (matchUids.length === 0) return splits;
+  const groups = await client.tip.groupBy({
+    by: ['matchUid', 'pickedClub'],
+    where: { matchUid: { in: [...matchUids] } },
+    _count: { _all: true },
+  });
+  for (const group of groups) {
+    const clubs = splits.get(group.matchUid) ?? new Map<string, number>();
+    clubs.set(group.pickedClub, group._count._all);
+    splits.set(group.matchUid, clubs);
+  }
+  return splits;
+}
+
+export async function loadTippingRound(
+  input: { userId: string; season?: number; round?: number; now?: Date },
+  client: ReadClient = prisma
+): Promise<TippingRoundView | null> {
+  const now = input.now ?? new Date();
+  const season = input.season ?? (await currentTippingSeason(now, client));
+  const fixture = await loadSeasonFixture(season, client);
+  const rounds = [...new Set(fixture.map((match) => match.round))].sort((a, b) => a - b);
+  const round = input.round ?? currentRound(fixture, now);
+  if (round === null || !rounds.includes(round)) {
+    return rounds.length === 0 && input.round === undefined
+      ? {
+          season,
+          round: 0,
+          rounds,
+          matches: [],
+          tipped: 0,
+          correct: 0,
+          marginError: null,
+          nextLockAt: null,
+        }
+      : null;
+  }
+
+  const roundFixture = fixture.filter((match) => match.round === round);
+  const [results, tips] = await Promise.all([
+    loadSeasonResults(season, client),
+    client.tip.findMany({
+      where: {
+        userId: input.userId,
+        matchUid: { in: roundFixture.map((match) => match.matchUid) },
+      },
+      select: { matchUid: true, pickedClub: true, margin: true },
+    }),
+  ]);
+  // The tip sheet shows only what the tipster entered; each comp applies its own missed-tip rule.
+  const score = scoreTipster({
+    fixture: roundFixture,
+    results,
+    tips,
+    rules: { missedTip: 'NONE', perfectRoundBonus: 0 },
+    now,
+  });
+  const scored = score.rounds[0];
+  const lockedUids = scored?.picks.filter((pick) => pick.locked).map((pick) => pick.matchUid) ?? [];
+  const splits = await tipSplits(client, lockedUids);
+  const venues = new Map(roundFixture.map((match) => [match.matchUid, match.venue]));
+  const myTips = new Map(tips.map((tip) => [tip.matchUid, tip]));
+  const marginMatch = marginMatchFor(roundFixture);
+
+  const matches = (scored?.picks ?? []).map((pick): TippingRoundMatch => {
+    const clubs = splits.get(pick.matchUid);
+    const home = clubs?.get(pick.homeTeam) ?? 0;
+    const away = clubs?.get(pick.awayTeam) ?? 0;
+    const tip = myTips.get(pick.matchUid);
+    return {
+      matchUid: pick.matchUid,
+      homeTeam: pick.homeTeam,
+      awayTeam: pick.awayTeam,
+      venue: venues.get(pick.matchUid) ?? '',
+      startTimeUtc: pick.startTimeUtc.toISOString(),
+      locked: pick.locked,
+      isMarginMatch: pick.matchUid === marginMatch?.matchUid,
+      myTip: tip ? { pickedClub: tip.pickedClub, margin: tip.margin } : null,
+      outcome: pick.outcome,
+      homePoints: pick.homePoints,
+      awayPoints: pick.awayPoints,
+      winner: pick.winner,
+      split: pick.locked ? { home, away, total: home + away } : null,
+    };
+  });
+
+  const nextLock = roundFixture.find((match) => match.startTimeUtc.getTime() > now.getTime());
+  return {
+    season,
+    round,
+    rounds,
+    matches,
+    tipped: tips.length,
+    correct: scored?.correct ?? 0,
+    marginError: scored?.marginError ?? null,
+    nextLockAt: nextLock ? nextLock.startTimeUtc.toISOString() : null,
+  };
+}
+
+interface CompContext {
+  readonly fixture: TippingFixtureRow[];
+  readonly results: ReturnType<typeof resultIndex>;
+  readonly tipsByUser: Map<string, StoredTip[]>;
+}
+
+async function loadCompContext(
+  client: ReadClient,
+  season: number,
+  userIds: readonly string[]
+): Promise<CompContext> {
+  const [fixture, results, tips] = await Promise.all([
+    loadSeasonFixture(season, client),
+    loadSeasonResults(season, client),
+    client.tip.findMany({
+      where: { season, userId: { in: [...userIds] } },
+      select: { userId: true, matchUid: true, pickedClub: true, margin: true },
+    }),
+  ]);
+  const tipsByUser = new Map<string, StoredTip[]>();
+  for (const tip of tips) {
+    const list = tipsByUser.get(tip.userId) ?? [];
+    list.push(tip);
+    tipsByUser.set(tip.userId, list);
+  }
+  return { fixture, results: resultIndex(results), tipsByUser };
+}
+
+function scoreMembers(
+  members: readonly { userId: string; displayName: string }[],
+  context: CompContext,
+  rules: { missedTip: TippingMissedTipRule; perfectRoundBonus: number },
+  now: Date
+): { userId: string; name: string; score: TipsterScore }[] {
+  return members.map((member) => ({
+    userId: member.userId,
+    name: member.displayName,
+    score: scoreTipster({
+      fixture: context.fixture,
+      results: context.results,
+      tips: context.tipsByUser.get(member.userId) ?? [],
+      rules,
+      now,
+    }),
+  }));
+}
+
+export interface TippingCompSummary {
+  readonly id: string;
+  readonly name: string;
+  readonly season: number;
+  readonly memberCount: number;
+  readonly isOwner: boolean;
+  readonly myRank: number | null;
+  readonly myPoints: number;
+}
+
+export async function loadMyTippingComps(
+  input: { userId: string; now?: Date },
+  client: ReadClient = prisma
+): Promise<TippingCompSummary[]> {
+  const now = input.now ?? new Date();
+  const memberships = await client.tippingCompMember.findMany({
+    where: { userId: input.userId },
+    orderBy: { joinedAt: 'asc' },
+    select: {
+      comp: {
+        select: {
+          id: true,
+          name: true,
+          season: true,
+          ownerId: true,
+          missedTip: true,
+          perfectRoundBonus: true,
+          members: { select: { userId: true, displayName: true } },
+        },
+      },
+    },
+  });
+
+  const summaries: TippingCompSummary[] = [];
+  for (const { comp } of memberships) {
+    const context = await loadCompContext(
+      client,
+      comp.season,
+      comp.members.map((member) => member.userId)
+    );
+    const ladder = buildLadder(
+      scoreMembers(comp.members, context, comp, now).map((row) => ({
+        userId: row.userId,
+        name: row.name,
+        points: row.score.points,
+        correct: row.score.correct,
+        marginError: row.score.marginError,
+      }))
+    );
+    const mine = ladder.find((row) => row.userId === input.userId);
+    summaries.push({
+      id: comp.id,
+      name: comp.name,
+      season: comp.season,
+      memberCount: comp.members.length,
+      isOwner: comp.ownerId === input.userId,
+      myRank: mine?.rank ?? null,
+      myPoints: mine?.points ?? 0,
+    });
+  }
+  return summaries;
+}
+
+export interface TippingLadderRow {
+  readonly userId: string;
+  readonly name: string;
+  readonly rank: number;
+  readonly points: number;
+  readonly correct: number;
+  readonly marginError: number;
+  readonly perfectRounds: number;
+  readonly currentStreak: number;
+  readonly bestStreak: number;
+  readonly isMe: boolean;
+}
+
+export interface TippingGridPick {
+  readonly pickedClub: string | null;
+  readonly auto: boolean;
+  readonly outcome: TipOutcome;
+}
+
+export interface TippingCompView {
+  readonly comp: {
+    readonly id: string;
+    readonly name: string;
+    readonly season: number;
+    readonly inviteCode: string;
+    readonly missedTip: TippingMissedTipRule;
+    readonly perfectRoundBonus: number;
+    readonly isOwner: boolean;
+    readonly rulesLocked: boolean;
+  };
+  readonly ladder: readonly TippingLadderRow[];
+  readonly round: number | null;
+  readonly rounds: readonly number[];
+  readonly roundMatches: readonly {
+    readonly matchUid: string;
+    readonly homeTeam: string;
+    readonly awayTeam: string;
+    readonly locked: boolean;
+    readonly winner: string | null;
+    readonly isMarginMatch: boolean;
+  }[];
+  /** Per member, per locked match. Picks for matches still open are never included. */
+  readonly roundPicks: readonly {
+    readonly userId: string;
+    readonly name: string;
+    readonly points: number;
+    readonly marginError: number | null;
+    readonly picks: Readonly<Record<string, TippingGridPick>>;
+  }[];
+  /** Completed rounds and the tipsters who topped each (points, then margin error). */
+  readonly roundWinners: readonly { readonly round: number; readonly names: readonly string[] }[];
+}
+
+export async function loadTippingCompView(
+  input: { userId: string; compId: string; round?: number; now?: Date },
+  client: ReadClient = prisma
+): Promise<TippingCompView | null> {
+  const now = input.now ?? new Date();
+  const comp = await client.tippingComp.findUnique({
+    where: { id: input.compId },
+    include: { members: { select: { userId: true, displayName: true } } },
+  });
+  // A comp is visible only to its members; anyone else gets the same answer as no comp at all.
+  if (!comp || !comp.members.some((member) => member.userId === input.userId)) return null;
+
+  const context = await loadCompContext(
+    client,
+    comp.season,
+    comp.members.map((member) => member.userId)
+  );
+  const scored = scoreMembers(comp.members, context, comp, now);
+  const ladder = buildLadder(
+    scored.map((row) => ({
+      userId: row.userId,
+      name: row.name,
+      points: row.score.points,
+      correct: row.score.correct,
+      marginError: row.score.marginError,
+      perfectRounds: row.score.perfectRounds,
+      currentStreak: row.score.currentStreak,
+      bestStreak: row.score.bestStreak,
+      isMe: row.userId === input.userId,
+    }))
+  );
+
+  const rounds = [...new Set(context.fixture.map((match) => match.round))].sort((a, b) => a - b);
+  const round =
+    input.round !== undefined && rounds.includes(input.round)
+      ? input.round
+      : currentRound(context.fixture, now);
+  const roundFixture = context.fixture.filter((match) => match.round === round);
+  const marginMatch = marginMatchFor(roundFixture);
+
+  const roundPicks = scored.map((row) => {
+    const scoredRound = row.score.rounds.find((r) => r.round === round);
+    const picks: Record<string, TippingGridPick> = {};
+    for (const pick of scoredRound?.picks ?? []) {
+      if (!pick.locked) continue;
+      picks[pick.matchUid] = {
+        pickedClub: pick.pickedClub,
+        auto: pick.auto,
+        outcome: pick.outcome,
+      };
+    }
+    return {
+      userId: row.userId,
+      name: row.name,
+      points: scoredRound?.points ?? 0,
+      marginError: scoredRound?.marginError ?? null,
+      picks,
+    };
+  });
+
+  const roundWinners = rounds.flatMap((r) => {
+    const perMember = scored.map((row) => ({
+      name: row.name,
+      round: row.score.rounds.find((x) => x.round === r),
+    }));
+    if (!perMember[0]?.round?.complete) return [];
+    const best = Math.max(...perMember.map((m) => m.round?.points ?? 0));
+    const top = perMember.filter((m) => (m.round?.points ?? 0) === best);
+    const bestMargin = Math.min(...top.map((m) => m.round?.marginError ?? Number.MAX_SAFE_INTEGER));
+    const names = top
+      .filter((m) => (m.round?.marginError ?? Number.MAX_SAFE_INTEGER) === bestMargin)
+      .map((m) => m.name)
+      .sort((a, b) => a.localeCompare(b, 'en-AU'));
+    return [{ round: r, names }];
+  });
+
+  const firstStarted = context.fixture.some(
+    (match) => match.startTimeUtc.getTime() <= now.getTime()
+  );
+
+  return {
+    comp: {
+      id: comp.id,
+      name: comp.name,
+      season: comp.season,
+      inviteCode: comp.inviteCode,
+      missedTip: comp.missedTip,
+      perfectRoundBonus: comp.perfectRoundBonus,
+      isOwner: comp.ownerId === input.userId,
+      rulesLocked: firstStarted,
+    },
+    ladder,
+    round,
+    rounds,
+    roundMatches: roundFixture.map((match) => {
+      const locked = match.startTimeUtc.getTime() <= now.getTime();
+      const winnerPick = scored[0]?.score.rounds
+        .find((r) => r.round === round)
+        ?.picks.find((p) => p.matchUid === match.matchUid);
+      return {
+        matchUid: match.matchUid,
+        homeTeam: match.homeTeam,
+        awayTeam: match.awayTeam,
+        locked,
+        winner: winnerPick?.winner ?? null,
+        isMarginMatch: match.matchUid === marginMatch?.matchUid,
+      };
+    }),
+    roundPicks,
+    roundWinners,
+  };
+}

@@ -4,13 +4,17 @@ import { prisma } from '@/lib/prisma';
 
 import { liveFixture, type StoredFixtureMatch, type TippingResult } from './scoring';
 
+export interface TippingFixtureRow extends StoredFixtureMatch {
+  readonly venue: string;
+}
+
 export type TippingClient = Pick<PrismaClient, 'aflMatch' | 'aflMatchResult'>;
 
 /** A season's fixture as tipping sees it: rows the AFL still lists, earliest first. */
 export async function loadSeasonFixture(
   season: number,
   client: Pick<PrismaClient, 'aflMatch'> = prisma
-): Promise<StoredFixtureMatch[]> {
+): Promise<TippingFixtureRow[]> {
   const rows = await client.aflMatch.findMany({
     where: { season },
     orderBy: [{ startTimeUtc: 'asc' }, { matchUid: 'asc' }],
@@ -23,6 +27,7 @@ export async function loadSeasonFixture(
       startTimeUtc: true,
       status: true,
       lastUpdatedAt: true,
+      venue: true,
     },
   });
   return liveFixture(
@@ -35,6 +40,7 @@ export async function loadSeasonFixture(
       startTimeUtc: row.startTimeUtc,
       status: row.status,
       lastUpdatedAt: row.lastUpdatedAt,
+      venue: row.venue,
     }))
   );
 }
