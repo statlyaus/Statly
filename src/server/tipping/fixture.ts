@@ -1,0 +1,84 @@
+import type { PrismaClient } from '@prisma/client';
+
+import { prisma } from '@/lib/prisma';
+
+import { liveFixture, type StoredFixtureMatch, type TippingResult } from './scoring';
+
+export type TippingClient = Pick<PrismaClient, 'aflMatch' | 'aflMatchResult'>;
+
+/** A season's fixture as tipping sees it: rows the AFL still lists, earliest first. */
+export async function loadSeasonFixture(
+  season: number,
+  client: Pick<PrismaClient, 'aflMatch'> = prisma
+): Promise<StoredFixtureMatch[]> {
+  const rows = await client.aflMatch.findMany({
+    where: { season },
+    orderBy: [{ startTimeUtc: 'asc' }, { matchUid: 'asc' }],
+    select: {
+      matchUid: true,
+      season: true,
+      roundNumber: true,
+      homeTeam: true,
+      awayTeam: true,
+      startTimeUtc: true,
+      status: true,
+      lastUpdatedAt: true,
+    },
+  });
+  return liveFixture(
+    rows.map((row) => ({
+      matchUid: row.matchUid,
+      season: row.season,
+      round: row.roundNumber,
+      homeTeam: row.homeTeam,
+      awayTeam: row.awayTeam,
+      startTimeUtc: row.startTimeUtc,
+      status: row.status,
+      lastUpdatedAt: row.lastUpdatedAt,
+    }))
+  );
+}
+
+/** The season's current official results (`supersededById IS NULL`). */
+export async function loadSeasonResults(
+  season: number,
+  client: Pick<PrismaClient, 'aflMatchResult'> = prisma
+): Promise<TippingResult[]> {
+  return client.aflMatchResult.findMany({
+    where: { season, supersededById: null },
+    select: {
+      matchUid: true,
+      homeClub: true,
+      awayClub: true,
+      homePoints: true,
+      awayPoints: true,
+      status: true,
+    },
+  });
+}
+
+/**
+ * The season tipping is on: the season of the next match to start, or failing that the latest
+ * season with a fixture, or failing that the calendar year in Melbourne.
+ */
+export async function currentTippingSeason(
+  now: Date = new Date(),
+  client: Pick<PrismaClient, 'aflMatch'> = prisma
+): Promise<number> {
+  const next = await client.aflMatch.findFirst({
+    where: { startTimeUtc: { gt: now } },
+    orderBy: { startTimeUtc: 'asc' },
+    select: { season: true },
+  });
+  if (next) return next.season;
+  const latest = await client.aflMatch.findFirst({
+    orderBy: { season: 'desc' },
+    select: { season: true },
+  });
+  if (latest) return latest.season;
+  return Number(
+    new Intl.DateTimeFormat('en-AU', { year: 'numeric', timeZone: 'Australia/Melbourne' }).format(
+      now
+    )
+  );
+}
