@@ -1,0 +1,86 @@
+# AFL tipping
+
+Statly tipping lets a signed-in user tip the winner of every AFL match and compare their tips with
+friends in private comps. It is its own space in the fantasy app (`/tipping`), separate from fantasy
+leagues: it shares the app shell, sign-in, the fantasy database and the AFL fixture and results, and
+nothing else. The rules below follow the AFL's own tipping game where it has a settled answer, and
+were chosen by the owner's standing instruction on 2026-12-16 where a choice was needed.
+
+## Tips
+
+- A tip is one user's pick of the winner of one match (`Tip`, unique per user and match). Tips
+  belong to the user, not to a comp: one set of tips counts in every comp the user is in.
+- Each match locks at its scheduled start (`AflMatch.startTimeUtc`). A tip can be entered or
+  changed until then. `saveTips` (`src/server/tipping/tipCommands.ts`) stores each tip with one SQL
+  statement that succeeds only while the match is still `scheduled`, starts after the database's
+  clock, sits in the requested season and round, and has the tipped club playing.
+  The command reports which tips landed and why the others did not (`locked`, `club-not-playing`,
+  `not-in-round`). The fixture is refreshed every 15 minutes while the live guard runs, so a match
+  brought forward at short notice can take tips up to its stored start time.
+- The margin match is the round's first match by start time (then by match id). A tip on it may
+  carry a predicted winning margin from 0 to 300; a margin on any other match is refused.
+
+## Scoring
+
+Scores are derived on read (`src/server/tipping/scoring.ts`) from the fixture, the current official
+result (`AflMatchResult` with `supersededById IS NULL`, joined through `aflMatchJoinKey`, and read by
+club name so a result stored with the clubs swapped still lines up) and the stored tips. Nothing
+scored is stored, so a corrected result re-scores every comp the next time it is read.
+
+| Case                                | Points                                                                                |
+| ----------------------------------- | ------------------------------------------------------------------------------------- |
+| Tipped the winner                   | 1                                                                                     |
+| Tipped the loser                    | 0                                                                                     |
+| Draw                                | 1 for everyone with a tip (nobody can tip a draw)                                     |
+| Abandoned match                     | Void: nobody scores, and it does not spoil a perfect round                            |
+| Started, no result yet              | Pending: not scored                                                                   |
+| Started, no tip                     | The comp's missed-tip rule (below)                                                    |
+| Perfect round (comp option, 0 to 9) | Bonus points when the tipster tipped every played match right; never with an auto tip |
+
+- Each comp chooses what a missed tip counts as: `AWAY` (default, as the AFL game does), `HOME` or
+  `NONE`. The rule applies at read time to a started match the tipster did not tip, including rounds
+  played before they joined. Under `NONE` a missed match scores nothing, even a draw.
+- On the margin match, the margin error is the gap between the actual margin and the prediction
+  when the tipped club won, and actual plus predicted when it lost; on a draw, it is the prediction.
+  A missing prediction counts as 0. An abandoned margin match adds nothing.
+- The ladder ranks most points first, then the lowest total margin error; a full tie shares the
+  place (1, 2, 2, 4). The comp page also shows perfect rounds, the current streak of correct tips, and each
+  completed round's top tipster (points, then margin error).
+
+## Comps
+
+- A comp (`TippingComp`) has a name, an eight-character invite code, an owner and a season (the
+  season of the next match to start when it is made). Members (`TippingCompMember`) each choose a
+  tipping name. An owner can run up to 10 comps; a comp holds up to 500 tipsters.
+- Join by code or by pasting the invite link (`/tipping/comps?code=…`). Joining is rate limited per
+  user because codes are short.
+- Only the owner can rename the comp, change its rules, issue a new code or remove a tipster.
+  Removing a tipster also issues a new code, so they cannot rejoin with the old one. The scoring rules
+  lock once any match of the comp's season has started, so nobody can re-score results already in.
+- A member can leave. The owner can leave only as the last member, which deletes the comp.
+- A comp is visible only to its members; to anyone else it reads as not found.
+
+## Privacy before the bounce
+
+Another tipster's pick for a match is returned only once that match has locked. The comp page's round
+table lists locked matches only, and the tip sheet shows the share of all Statly tipsters who picked
+each club (the tip split) only after the bounce, so the split cannot steer anyone's tip.
+
+## Fixture rows the AFL no longer lists
+
+The fixture ETL only inserts and updates `AflMatch` (`etl/fixtureStore.ts`), so a match moved to
+another round, or with home and away swapped, leaves its old row behind. Every refresh moves a started match from
+`scheduled` to `in_progress`, so tipping ignores a row still `scheduled` after a later refresh of its
+season, and of two rows for the same clubs in the same round keeps the one written last
+(`liveFixture`). A tip on an ignored row no longer counts; the tipster re-tips the moved match.
+
+## Not built yet
+
+Reminders before the first lock of a round, a survivor game (one club per round, no reuse), joker
+rounds and a confidence mode are candidates for later changes.
+
+## Local walkthrough
+
+`npm run dev:seed:tipping` (loopback database only) writes a made-up 2090 season around the current
+time and a five-tipster comp run by the development tester (code `DEVTIP27`). Open
+`/tipping/play?season=2090` and `/tipping/comps`.
