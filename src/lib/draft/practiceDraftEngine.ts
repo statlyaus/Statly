@@ -61,6 +61,8 @@ export interface PracticeDraftPlayer {
   perGame?: PracticeDraftPlayerStats;
   /** Per-category Z-scores from the 9-category rankings model. */
   categoryZ?: Partial<Record<PracticeCategoryKey, number | null>>;
+  /** Home-and-away AFL bye rounds for the player's club (e.g. [14] or [3, 14]). */
+  byeRounds?: number[];
 }
 
 export interface PracticeDraftPreset {
@@ -735,6 +737,35 @@ export function undoToLastUserTurn(state: PracticeDraftState): PracticeDraftStat
     currentPickNumber: lastUserPickNumber,
     completed: false,
   };
+}
+
+export interface PracticeByeStackWarning {
+  round: number;
+  count: number;
+  playerNames: string[];
+}
+
+/**
+ * Flags mid-season bye rounds (rounds 11–16) where a team has 3 or more players out simultaneously.
+ */
+export function computeByeStackWarnings(
+  team: PracticeDraftTeam | null
+): PracticeByeStackWarning[] {
+  if (!team || team.picks.length < 3) return [];
+  const byRound = new Map<number, string[]>();
+  for (const pick of team.picks) {
+    const byes = pick.player.byeRounds ?? [];
+    for (const round of byes) {
+      if (round < 11 || round > 16) continue;
+      const list = byRound.get(round) ?? [];
+      list.push(pick.player.name);
+      byRound.set(round, list);
+    }
+  }
+  return [...byRound.entries()]
+    .filter(([, names]) => names.length >= 3)
+    .map(([round, playerNames]) => ({ round, count: playerNames.length, playerNames }))
+    .sort((a, b) => b.count - a.count || a.round - b.round);
 }
 
 export function buildPracticeDraftReportCard(

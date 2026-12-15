@@ -18,6 +18,7 @@ import {
   RotateCcw,
   Search,
   Sparkles,
+  Star,
   Trophy,
   Undo2,
   Volume2,
@@ -36,6 +37,7 @@ import {
   canTeamDraftPlayer,
   chooseBotPick,
   chooseUserAutoPick,
+  computeByeStackWarnings,
   computePositionalCliffAlerts,
   computeRecommendedPicks,
   computeTeamCategoryProfile,
@@ -81,9 +83,10 @@ interface SavedMockDraftEntry {
 }
 
 const HISTORY_STORAGE_KEY = 'statly_practice_draft_history_v1';
+const CHEAT_SHEET_STORAGE_KEY = 'statly_practice_cheat_sheet_v1';
 
 type PositionFilter = 'ALL' | 'DEF' | 'MID' | 'RUC' | 'FWD';
-type RailTab = 'SQUAD' | 'QUEUE' | 'LOG' | 'TEAMS';
+type RailTab = 'SQUAD' | 'QUEUE' | 'SHEET' | 'LOG' | 'TEAMS';
 type SortKey = 'rank' | 'games' | 'disposals' | 'hitouts' | PracticeCategoryKey;
 
 const TEAM_COUNT_OPTIONS = [4, 6, 8, 10, 12] as const;
@@ -158,6 +161,26 @@ function loadSavedHistory(): SavedMockDraftEntry[] {
   }
 }
 
+function loadSavedCheatSheet(): string[] {
+  try {
+    const raw = window.localStorage.getItem(CHEAT_SHEET_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed)
+      ? parsed.filter((id): id is string => typeof id === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function formatByeRounds(byeRounds?: number[]): string {
+  if (!byeRounds || byeRounds.length === 0) return '—';
+  const midSeason = byeRounds.filter((r) => r >= 11 && r <= 16);
+  const shown = midSeason.length > 0 ? midSeason : byeRounds;
+  return shown.map((r) => `R${r}`).join('/');
+}
+
 export default function PracticeDraftWorkspace({
   players,
   statsSeason,
@@ -191,11 +214,46 @@ export default function PracticeDraftWorkspace({
   const [boardOpen, setBoardOpen] = useState(false);
   const [copiedRecap, setCopiedRecap] = useState(false);
   const [savedHistory, setSavedHistory] = useState<SavedMockDraftEntry[]>([]);
+  const [cheatSheetIds, setCheatSheetIds] = useState<string[]>([]);
+  const [useCheatSheetOrder, setUseCheatSheetOrder] = useState(false);
   const savedCompletionRef = useRef<number | null>(null);
 
   useEffect(() => {
     setSavedHistory(loadSavedHistory());
+    setCheatSheetIds(loadSavedCheatSheet());
   }, []);
+
+  const persistCheatSheet = useCallback((next: string[]) => {
+    setCheatSheetIds(next);
+    try {
+      window.localStorage.setItem(CHEAT_SHEET_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota errors.
+    }
+  }, []);
+
+  const toggleCheatSheet = useCallback(
+    (playerId: string) => {
+      const next = cheatSheetIds.includes(playerId)
+        ? cheatSheetIds.filter((id) => id !== playerId)
+        : [...cheatSheetIds, playerId];
+      persistCheatSheet(next);
+    },
+    [cheatSheetIds, persistCheatSheet]
+  );
+
+  const moveCheatSheetItem = useCallback(
+    (playerId: string, direction: -1 | 1) => {
+      const idx = cheatSheetIds.indexOf(playerId);
+      if (idx < 0) return;
+      const target = idx + direction;
+      if (target < 0 || target >= cheatSheetIds.length) return;
+      const next = [...cheatSheetIds];
+      [next[idx], next[target]] = [next[target], next[idx]];
+      persistCheatSheet(next);
+    },
+    [cheatSheetIds, persistCheatSheet]
+  );
 
   const allClubs = useMemo(
     () => Array.from(new Set(players.map((p) => p.club).filter(Boolean))).sort(),
@@ -282,11 +340,12 @@ export default function PracticeDraftWorkspace({
       if (!current || current.completed) return current;
       const team = getOnClockTeam(current);
       if (!team?.isUser) return current;
-      const picked = chooseUserAutoPick(current, players, queueIds);
+      const priorityIds = useCheatSheetOrder ? [...queueIds, ...cheatSheetIds] : queueIds;
+      const picked = chooseUserAutoPick(current, players, priorityIds);
       if (!picked) return current;
       return applyPracticePick(current, picked, true);
     });
-  }, [players, queueIds]);
+  }, [cheatSheetIds, players, queueIds, useCheatSheetOrder]);
 
   const handleSimToUserTurn = useCallback(() => {
     setDraftState((current) => {
@@ -438,6 +497,15 @@ export default function PracticeDraftWorkspace({
     [draftState, players, puntedCategories]
   );
 
+  const byeStackWarnings = useMemo(() => computeByeStackWarnings(userTeam), [userTeam]);
+
+  const cheatSheetPlayers = useMemo(() => {
+    const byId = new Map(players.map((player) => [player.id, player]));
+    return cheatSheetIds
+      .map((id) => byId.get(id))
+      .filter((player): player is PracticeDraftPlayer => Boolean(player));
+  }, [cheatSheetIds, players]);
+
   const inspectedPlayer = useMemo(
     () =>
       inspectedPlayerId && !draftedIdSet.has(inspectedPlayerId)
@@ -473,9 +541,30 @@ export default function PracticeDraftWorkspace({
       return val !== null && val !== undefined && Number.isFinite(val) ? val : -1;
     };
 
+    if (useCheatSheetOrder && cheatSheetIds.length > 0 && sortKey === 'rank') {
+      const sheetIndex = new Map(cheatSheetIds.map((id, i) => [id, i]));
+      return [...list].sort((a, b) => {
+        const ai = sheetIndex.get(a.id) ?? Number.MAX_SAFE_INTEGER;
+        const bi = sheetIndex.get(b.id) ?? Number.MAX_SAFE_INTEGER;
+        if (ai !== bi) return ai - bi;
+        return sortMetric(b) - sortMetric(a) || a.rank - b.rank;
+      });
+    }
+
     if (sortKey === 'rank' && puntedCategories.length === 0) return list;
     return [...list].sort((a, b) => sortMetric(b) - sortMetric(a) || a.rank - b.rank);
-  }, [clubFilter, draftedIdSet, hideUnranked, players, positionFilter, puntedCategories, search, sortKey]);
+  }, [
+    cheatSheetIds,
+    clubFilter,
+    draftedIdSet,
+    hideUnranked,
+    players,
+    positionFilter,
+    puntedCategories,
+    search,
+    sortKey,
+    useCheatSheetOrder,
+  ]);
 
   const queuedPlayers = useMemo(() => {
     const byId = new Map(players.map((player) => [player.id, player]));
@@ -1387,6 +1476,20 @@ export default function PracticeDraftWorkspace({
                 />
                 Ranked only
               </label>
+
+              <button
+                type="button"
+                onClick={() => setUseCheatSheetOrder((prev) => !prev)}
+                disabled={cheatSheetIds.length === 0}
+                title="Sort board and auto-pick by your saved custom Cheat Sheet"
+                className={buttonStyles({
+                  variant: useCheatSheetOrder ? 'primary' : 'outline',
+                  size: 'sm',
+                })}
+              >
+                <Star className="size-3.5" aria-hidden="true" />
+                My Sheet ({cheatSheetIds.length})
+              </button>
             </div>
 
             {/* Full 9-Category Sortable Player Table */}
@@ -1397,6 +1500,7 @@ export default function PracticeDraftWorkspace({
                     <th className="py-2 pr-2">#</th>
                     <th className="py-2 pr-2">Player</th>
                     <th className="py-2 pr-2">Pos</th>
+                    <th className="py-2 pr-2">Bye</th>
                     {(
                       [
                         {
@@ -1508,6 +1612,9 @@ export default function PracticeDraftWorkspace({
                             {player.position}
                           </span>
                         </td>
+                        <td className="py-2 pr-2 text-xs tabular-nums text-muted-foreground">
+                          {formatByeRounds(player.byeRounds)}
+                        </td>
                         <td className={`py-2 pr-1.5 text-right tabular-nums ${overallColor}`}>
                           {formatOverall(effZ)}
                         </td>
@@ -1532,6 +1639,26 @@ export default function PracticeDraftWorkspace({
                         </td>
                         <td className="sticky right-0 bg-card py-2 pl-2 text-right">
                           <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => toggleCheatSheet(player.id)}
+                              aria-label={
+                                cheatSheetIds.includes(player.id)
+                                  ? `Remove ${player.name} from cheat sheet`
+                                  : `Save ${player.name} to cheat sheet`
+                              }
+                              title={
+                                cheatSheetIds.includes(player.id)
+                                  ? 'Saved on your Cheat Sheet'
+                                  : 'Save to your Cheat Sheet'
+                              }
+                              className={buttonStyles({
+                                variant: cheatSheetIds.includes(player.id) ? 'primary' : 'outline',
+                                size: 'sm',
+                              })}
+                            >
+                              <Star className="size-3.5" aria-hidden="true" />
+                            </button>
                             <button
                               type="button"
                               onClick={() => toggleQueue(player.id)}
@@ -1587,6 +1714,7 @@ export default function PracticeDraftWorkspace({
                 [
                   { id: 'SQUAD', label: `Squad (${userTeam?.picks.length ?? 0})` },
                   { id: 'QUEUE', label: `Queue (${queuedPlayers.length})` },
+                  { id: 'SHEET', label: `Sheet (${cheatSheetIds.length})` },
                   { id: 'LOG', label: `Log (${draftState.picks.length})` },
                   { id: 'TEAMS', label: 'Teams' },
                 ] as const
@@ -1637,6 +1765,23 @@ export default function PracticeDraftWorkspace({
                       );
                     })}
                   </div>
+
+                  {/* Bye-stacking warnings */}
+                  {byeStackWarnings.length > 0 && (
+                    <div className="flex flex-col gap-1.5">
+                      {byeStackWarnings.map((warn) => (
+                        <div
+                          key={warn.round}
+                          className="flex items-center gap-1.5 rounded-lg border border-warning bg-warning-soft px-2.5 py-1.5 text-xs font-semibold text-warning-text"
+                        >
+                          <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+                          <span>
+                            Bye stack: {warn.count} players out in R{warn.round}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
                   {/* Live 9-Category Team Strength Meter */}
                   <div className="rounded-xl border border-border bg-muted p-2.5">
@@ -1780,6 +1925,85 @@ export default function PracticeDraftWorkspace({
                         </li>
                       ))}
                     </ul>
+                  )}
+                </div>
+              )}
+
+              {railTab === 'SHEET' && (
+                <div>
+                  {cheatSheetPlayers.length === 0 ? (
+                    <p className="py-6 text-center text-xs text-muted-foreground">
+                      Click the <Star className="inline size-3.5" aria-hidden="true" /> star on any
+                      player to build your personal saved Cheat Sheet across mock drafts.
+                    </p>
+                  ) : (
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-center justify-between text-xs text-muted-foreground">
+                        <span>Saved in this browser</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            persistCheatSheet([]);
+                            setUseCheatSheetOrder(false);
+                          }}
+                          className={buttonStyles({ size: 'sm' })}
+                        >
+                          Clear all
+                        </button>
+                      </div>
+                      <ul className="divide-y divide-border text-xs">
+                        {cheatSheetPlayers.map((player, index) => {
+                          const isTaken = draftedIdSet.has(player.id);
+                          return (
+                            <li
+                              key={player.id}
+                              className={`flex items-center justify-between py-2 ${
+                                isTaken ? 'text-muted-foreground line-through' : ''
+                              }`}
+                            >
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-muted-foreground">{index + 1}.</span>
+                                <ClubSquare club={player.club} />
+                                <div>
+                                  <div className="font-medium">{player.name}</div>
+                                  <div className="text-xs text-muted-foreground">
+                                    {player.position} · {formatByeRounds(player.byeRounds)}
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => moveCheatSheetItem(player.id, -1)}
+                                  disabled={index === 0}
+                                  aria-label={`Move ${player.name} up in cheat sheet`}
+                                  className={buttonStyles({ size: 'sm' })}
+                                >
+                                  <ArrowUp className="size-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => moveCheatSheetItem(player.id, 1)}
+                                  disabled={index === cheatSheetPlayers.length - 1}
+                                  aria-label={`Move ${player.name} down in cheat sheet`}
+                                  className={buttonStyles({ size: 'sm' })}
+                                >
+                                  <ArrowDown className="size-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => toggleCheatSheet(player.id)}
+                                  aria-label={`Remove ${player.name} from cheat sheet`}
+                                  className={buttonStyles({ size: 'sm' })}
+                                >
+                                  <X className="size-3.5" />
+                                </button>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
                   )}
                 </div>
               )}

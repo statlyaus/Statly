@@ -1,8 +1,11 @@
 import type { Metadata } from 'next';
 import { unstable_cache } from 'next/cache';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { ArrowLeft } from 'lucide-react';
 
 import PracticeDraftWorkspace from '@/components/draft/PracticeDraftWorkspace';
+import { buttonStyles } from '@/components/ui/controlStyles';
 import {
   PRACTICE_NINE_CATEGORIES,
   type PracticeCategoryKey,
@@ -25,6 +28,21 @@ export const metadata: Metadata = {
 
 export const dynamic = 'force-dynamic';
 
+const CLUB_NAME_ALIASES: Record<string, string> = {
+  'Brisbane Lions': 'Brisbane',
+  'GWS Giants': 'GWS',
+  'Gold Coast Suns': 'Gold Coast',
+  'Sydney Swans': 'Sydney',
+  'Geelong Cats': 'Geelong',
+  'Adelaide Crows': 'Adelaide',
+  'West Coast Eagles': 'West Coast',
+};
+
+function normalizeClubKey(club: string): string {
+  const trimmed = club.trim();
+  return CLUB_NAME_ALIASES[trimmed] ?? trimmed;
+}
+
 function perGameFromPoolStats(
   stats: Record<string, number> | undefined,
   games: number,
@@ -36,6 +54,38 @@ function perGameFromPoolStats(
   return total / games;
 }
 
+async function loadClubByeRounds(season: number | null): Promise<Map<string, number[]>> {
+  const result = new Map<string, number[]>();
+  if (season === null) return result;
+
+  const matches = await prisma.aflMatch.findMany({
+    where: { season, roundNumber: { gte: 1, lte: 24 } },
+    select: { roundNumber: true, homeTeam: true, awayTeam: true },
+  });
+  if (matches.length === 0) return result;
+
+  const roundsPlayedByClub = new Map<string, Set<number>>();
+  const allRounds = new Set<number>();
+  for (const match of matches) {
+    allRounds.add(match.roundNumber);
+    for (const rawClub of [match.homeTeam, match.awayTeam]) {
+      const club = normalizeClubKey(rawClub);
+      const set = roundsPlayedByClub.get(club) ?? new Set<number>();
+      set.add(match.roundNumber);
+      roundsPlayedByClub.set(club, set);
+    }
+  }
+
+  const sortedRounds = [...allRounds].sort((a, b) => a - b);
+  for (const [club, played] of roundsPlayedByClub.entries()) {
+    const byes = sortedRounds.filter((round) => !played.has(round));
+    if (byes.length > 0) {
+      result.set(club, byes);
+    }
+  }
+  return result;
+}
+
 const loadPracticeDraftPool = unstable_cache(
   async (): Promise<{ players: PracticeDraftPlayer[]; statsSeason: number | null }> => {
     const [seasons, defaultSeason] = await Promise.all([
@@ -44,11 +94,12 @@ const loadPracticeDraftPool = unstable_cache(
     ]);
     const statsSeason = seasons[0] ?? defaultSeason ?? null;
 
-    const [poolPlayers, rankingsResponse] = await Promise.all([
+    const [poolPlayers, rankingsResponse, byeRoundsByClub] = await Promise.all([
       listPoolPlayers({ season: statsSeason }),
       statsSeason !== null
         ? getCategoryRankings({ season: statsSeason }).catch(() => ({ players: [] }))
         : Promise.resolve({ players: [] }),
+      loadClubByeRounds(statsSeason).catch(() => new Map<string, number[]>()),
     ]);
 
     const rankingById = new Map(
@@ -59,6 +110,7 @@ const loadPracticeDraftPool = unstable_cache(
       const ranked = rankingById.get(player.id);
       const games = ranked?.games ?? player.games ?? 0;
       const stats = player.stats as Record<string, number> | undefined;
+      const club = player.team ?? '';
       const perGame: PracticeDraftPlayerStats = {
         disposals: perGameFromPoolStats(stats, games, 'disposals'),
         goals: ranked?.categories.goals.perGame ?? perGameFromPoolStats(stats, games, 'goals'),
@@ -92,16 +144,19 @@ const loadPracticeDraftPool = unstable_cache(
           )
         : {};
 
+      const byeRounds = byeRoundsByClub.get(normalizeClubKey(club)) ?? [];
+
       return {
         id: player.id,
         name: player.name,
-        club: player.team ?? '',
+        club,
         position: player.position ?? '',
         games,
         overall: ranked ? ranked.overall : null,
         rankSort: ranked ? ranked.rank : Number.MAX_SAFE_INTEGER,
         perGame,
         categoryZ,
+        byeRounds,
       };
     });
 
@@ -117,11 +172,12 @@ const loadPracticeDraftPool = unstable_cache(
       rank: index + 1,
       perGame: entry.perGame,
       categoryZ: entry.categoryZ,
+      byeRounds: entry.byeRounds,
     }));
 
     return { players, statsSeason };
   },
-  ['practice-draft:pool:v3'],
+  ['practice-draft:pool:v4'],
   { revalidate: 300 }
 );
 
@@ -169,6 +225,21 @@ async function loadUserLeaguePresets(userId: string): Promise<PracticeLeaguePres
   }
 }
 
+function DraftRoomBar() {
+  return (
+    <nav
+      aria-label="Draft room"
+      data-draft-room-bar
+      className="ground-white sticky top-0 z-40 flex min-h-[var(--draft-room-bar)] items-center border-b border-border bg-card px-4 py-1.5 text-foreground sm:px-6 lg:px-8"
+    >
+      <Link href="/drafts" className={buttonStyles()}>
+        <ArrowLeft className="size-5" aria-hidden="true" />
+        Back to drafts
+      </Link>
+    </nav>
+  );
+}
+
 export default async function PracticeDraftPage() {
   const userId = await getAuthenticatedUserIdFromServerContext();
   if (!userId) redirect(`/login?next=${encodeURIComponent('/drafts/practice')}`);
@@ -179,10 +250,13 @@ export default async function PracticeDraftPage() {
   ]);
 
   return (
-    <PracticeDraftWorkspace
-      players={players}
-      statsSeason={statsSeason}
-      leaguePresets={leaguePresets}
-    />
+    <>
+      <DraftRoomBar />
+      <PracticeDraftWorkspace
+        players={players}
+        statsSeason={statsSeason}
+        leaguePresets={leaguePresets}
+      />
+    </>
   );
 }
