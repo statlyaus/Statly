@@ -50,7 +50,8 @@ scored is stored, so a corrected result re-scores every comp the next time it is
 ## Comps
 
 - A comp (`TippingComp`) has a name, an eight-character invite code, an owner and a season (the
-  season of the next match to start when it is made). Members (`TippingCompMember`) each choose a
+  season of the next match to start when it is made, or the season after the latest fixture when
+  nothing is scheduled). Members (`TippingCompMember`) each choose a
   tipping name. An owner can run up to 10 comps; a comp holds up to 500 tipsters.
 - Join by code or by pasting the invite link (`/tipping/comps?code=…`). Joining is rate limited per
   user because codes are short.
@@ -58,6 +59,8 @@ scored is stored, so a corrected result re-scores every comp the next time it is
   Removing a tipster also issues a new code, so they cannot rejoin with the old one. The scoring rules
   lock once any match of the comp's season has started, so nobody can re-score results already in.
 - A member can leave. The owner can leave only as the last member, which deletes the comp.
+- Deleting a Statly account removes its tips and memberships. Each comp it owned passes to the
+  tipster who joined next, or is deleted when nobody else is in it.
 - A comp is visible only to its members; to anyone else it reads as not found.
 
 ## Privacy before the bounce

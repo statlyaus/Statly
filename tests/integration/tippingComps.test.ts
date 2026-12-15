@@ -4,9 +4,10 @@
  * ladder that scores from the current official result, applies the comp's missed-tip rule, and never
  * shows another member's tip before that match locks.
  */
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { prisma } from '@/lib/prisma';
+import { deleteAccountForUser } from '@/server/account/deleteAccount';
 import {
   createTippingComp,
   joinTippingComp,
@@ -14,12 +15,18 @@ import {
   removeTippingMember,
   updateTippingComp,
 } from '@/server/tipping/compCommands';
+import { currentTippingSeason } from '@/server/tipping/fixture';
 import {
   loadMyTippingComps,
   loadTippingCompView,
   loadTippingRound,
 } from '@/server/tipping/readModels';
 import { saveTips } from '@/server/tipping/tipCommands';
+
+vi.mock('@/lib/firebaseAdmin', () => ({
+  adminAuth: { deleteUser: vi.fn() },
+  firebaseAdminIsDisabled: () => true,
+}));
 
 const SEASON = 1903;
 const OWNER = 'tipping-int-owner';
@@ -330,5 +337,40 @@ describe('tipping comps', () => {
     expect(played?.split).toEqual({ home: 1, away: 1, total: 2 });
     expect(open?.split).toBeNull();
     expect(played).toMatchObject({ outcome: 'correct', isMarginMatch: true });
+  });
+
+  it('hands a deleted owner’s comp to the next tipster, and deletes it with the last one', async () => {
+    const created = await createTippingComp({
+      userId: OWNER,
+      name: 'Handover comp',
+      displayName: 'Robbo',
+      season: SEASON,
+    });
+    if (!created.ok) throw new Error('comp not created');
+    await joinTippingComp({ userId: MEMBER, code: created.data.inviteCode, displayName: 'Jess' });
+    await saveTips({
+      userId: OWNER,
+      season: SEASON,
+      round: 1,
+      tips: [{ matchUid: OPEN, pickedClub: 'Carlton', margin: null }],
+    });
+
+    await expect(deleteAccountForUser(OWNER)).resolves.toMatchObject({ prismaOutcome: 'deleted' });
+    const comp = await prisma.tippingComp.findUnique({ where: { id: created.data.id } });
+    expect(comp?.ownerId).toBe(MEMBER);
+    expect(await prisma.tip.count({ where: { userId: OWNER } })).toBe(0);
+
+    await deleteAccountForUser(MEMBER);
+    expect(await prisma.tippingComp.count({ where: { id: created.data.id } })).toBe(0);
+  });
+
+  it('puts a comp made in the off-season on the next season', async () => {
+    const offSeason = {
+      aflMatch: {
+        findFirst: async (args: { where?: unknown }) => (args.where ? null : { season: 2026 }),
+      },
+    } as unknown as Parameters<typeof currentTippingSeason>[1];
+    await expect(currentTippingSeason(new Date(), offSeason)).resolves.toBe(2026);
+    await expect(currentTippingSeason(new Date(), offSeason, 'next')).resolves.toBe(2027);
   });
 });

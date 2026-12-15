@@ -23,7 +23,14 @@ export async function POST(request: NextRequest) {
   const userId = await getAuthenticatedUserId(request);
   if (!userId) return tippingUnauthorized();
   const limit = await checkRateLimit(request, { userId });
-  if (!limit.success) return tippingJson(limit.body, limit.status);
+  if (!limit.success) {
+    const response = tippingJson(
+      { success: false, error: 'Too many tries. Wait a few minutes, then try again.' },
+      limit.status
+    );
+    for (const [name, value] of Object.entries(limit.headers)) response.headers.set(name, value);
+    return response;
+  }
   const body = await readJsonBody(request);
   if (!body) return badBody();
   const result = await joinTippingComp({ userId, code: body.code, displayName: body.displayName });

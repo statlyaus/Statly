@@ -65,11 +65,13 @@ export async function loadSeasonResults(
 
 /**
  * The season tipping is on: the season of the next match to start, or failing that the latest
- * season with a fixture, or failing that the calendar year in Melbourne.
+ * season with a fixture (the one after it with `offSeason: 'next'`, for a new comp), or failing
+ * that the calendar year in Melbourne.
  */
 export async function currentTippingSeason(
   now: Date = new Date(),
-  client: Pick<PrismaClient, 'aflMatch'> = prisma
+  client: Pick<PrismaClient, 'aflMatch'> = prisma,
+  offSeason: 'latest' | 'next' = 'latest'
 ): Promise<number> {
   const next = await client.aflMatch.findFirst({
     where: { startTimeUtc: { gt: now } },
@@ -81,7 +83,7 @@ export async function currentTippingSeason(
     orderBy: { season: 'desc' },
     select: { season: true },
   });
-  if (latest) return latest.season;
+  if (latest) return offSeason === 'next' ? latest.season + 1 : latest.season;
   return Number(
     new Intl.DateTimeFormat('en-AU', { year: 'numeric', timeZone: 'Australia/Melbourne' }).format(
       now

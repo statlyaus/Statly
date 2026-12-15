@@ -50,9 +50,7 @@ export function generateTippingInviteCode(): string {
 /** Keeps letters and digits, upper-cased, so a pasted link or a spaced code still matches. */
 export function normalizeTippingInviteCode(raw: string): string {
   const fromLink = /[?&]code=([^&#]+)/.exec(raw)?.[1] ?? raw;
-  return decodeURIComponent(fromLink)
-    .replace(/[^a-z0-9]/gi, '')
-    .toUpperCase();
+  return fromLink.replace(/[^a-z0-9]/gi, '').toUpperCase();
 }
 
 function cleanName(raw: unknown, max: number): string | null {
@@ -135,7 +133,7 @@ export async function createTippingComp(
   if (owned >= MAX_COMPS_OWNED) {
     return fail('too-many-comps', `You can run up to ${MAX_COMPS_OWNED} comps.`);
   }
-  const season = input.season ?? (await currentTippingSeason(now, client));
+  const season = input.season ?? (await currentTippingSeason(now, client, 'next'));
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const inviteCode = generateTippingInviteCode();
@@ -183,8 +181,13 @@ export async function joinTippingComp(
   return client.$transaction(async (tx) => {
     const comp = await tx.tippingComp.findUnique({ where: { inviteCode: code } });
     if (!comp) return fail('not-found', 'No comp uses that code. Check it with whoever sent it.');
-    // Lock the comp row so the member cap holds against joins at the same moment.
-    await tx.$queryRaw`SELECT "id" FROM "TippingComp" WHERE "id" = ${comp.id} FOR UPDATE`;
+    // Lock the comp row so the member cap holds against joins at the same moment, and re-check
+    // the code under the lock in case the owner just issued a new one.
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "TippingComp" WHERE "id" = ${comp.id} AND "inviteCode" = ${code} FOR UPDATE`;
+    if (locked.length === 0) {
+      return fail('not-found', 'No comp uses that code. Check it with whoever sent it.');
+    }
     const existing = await tx.tippingCompMember.findUnique({
       where: { compId_userId: { compId: comp.id, userId: input.userId } },
     });
