@@ -8,16 +8,8 @@ import { pruneOutboxes } from '@/server/outbox/outboxRetention';
 // - Protected by CRON_SECRET or Cloud Scheduler OIDC via isCronOrSchedulerAuthorized (fails closed outside development)
 export const runtime = 'nodejs';
 
-export async function GET(req: NextRequest) {
+async function runDailyCron(): Promise<NextResponse> {
   const started = Date.now();
-
-  if (!(await isCronOrSchedulerAuthorized(req))) {
-    return NextResponse.json(
-      { ok: false, error: 'unauthorized' },
-      { status: 401, headers: { 'Cache-Control': 'no-store' } }
-    );
-  }
-
   try {
     const outbox = await pruneOutboxes();
 
@@ -46,4 +38,22 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export const POST = GET;
+export async function GET(req: NextRequest) {
+  if (!(await isCronOrSchedulerAuthorized(req))) {
+    return NextResponse.json(
+      { ok: false, error: 'unauthorized' },
+      { status: 401, headers: { 'Cache-Control': 'no-store' } }
+    );
+  }
+  return runDailyCron();
+}
+
+export async function POST(req: NextRequest) {
+  if (!(await isCronOrSchedulerAuthorized(req))) {
+    return NextResponse.json(
+      { ok: false, error: 'unauthorized' },
+      { status: 401, headers: { 'Cache-Control': 'no-store' } }
+    );
+  }
+  return runDailyCron();
+}
