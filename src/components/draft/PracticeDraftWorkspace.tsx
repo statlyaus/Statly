@@ -1353,7 +1353,7 @@ export default function PracticeDraftWorkspace({
 
         {/* Main 2-column draft room */}
         <div className="grid gap-3 lg:grid-cols-12">
-          <section className="flex flex-col rounded-2xl border border-border bg-card p-3.5 lg:col-span-8 xl:col-span-9">
+          <section className="flex min-w-0 flex-col rounded-2xl border border-border bg-card p-3.5 lg:col-span-8 xl:col-span-9">
             {/* Click-to-inspect Player 9-Cat Breakdown */}
             {inspectedPlayer && (
               <div className="mb-3 rounded-xl border border-foreground bg-muted p-3">
@@ -1513,7 +1513,7 @@ export default function PracticeDraftWorkspace({
             </div>
 
             {/* Full 9-Category Sortable Player Table */}
-            <div className="mt-3 max-h-[60vh] overflow-auto">
+            <div className="-mr-3 mt-3 max-h-[60vh] overflow-auto [scrollbar-gutter:stable]">
               <table className="w-full min-w-[840px] text-left text-xs">
                 <thead className="sticky top-0 z-10 border-b border-border bg-card text-xs text-muted-foreground">
                   <tr>
@@ -1576,7 +1576,7 @@ export default function PracticeDraftWorkspace({
                         </th>
                       );
                     })}
-                    <th className="sticky right-0 bg-card py-2 pl-2 text-right">Action</th>
+                    <th className="sticky right-0 z-20 bg-card py-2 pl-2 pr-4 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -1657,7 +1657,7 @@ export default function PracticeDraftWorkspace({
                         <td className="py-2 pr-1.5 text-right tabular-nums text-muted-foreground">
                           {formatStat(player.perGame?.hitouts)}
                         </td>
-                        <td className="sticky right-0 bg-card py-2 pl-2 text-right">
+                        <td className="sticky right-0 bg-card py-2 pl-2 pr-4 text-right">
                           <div className="inline-flex items-center gap-1">
                             <button
                               type="button"
@@ -1728,7 +1728,7 @@ export default function PracticeDraftWorkspace({
           </section>
 
           {/* Right rail: My Squad + Live 9-Cat Strength Meter / Queue / Log / Teams */}
-          <aside className="flex flex-col rounded-2xl border border-border bg-card p-3.5 lg:col-span-4 xl:col-span-3">
+          <aside className="flex min-w-0 flex-col rounded-2xl border border-border bg-card p-3.5 lg:col-span-4 xl:col-span-3">
             <div className="flex flex-wrap gap-1 border-b border-border pb-2.5">
               {(
                 [
@@ -1753,7 +1753,7 @@ export default function PracticeDraftWorkspace({
               ))}
             </div>
 
-            <div className="mt-3 max-h-[60vh] overflow-auto">
+            <div className="-mr-2.5 mt-3 max-h-[60vh] overflow-auto pr-3 [scrollbar-gutter:stable]">
               {railTab === 'SQUAD' && (
                 <div className="flex flex-col gap-3">
                   <div className="grid grid-cols-5 gap-1 text-center text-xs">
