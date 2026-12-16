@@ -93,7 +93,7 @@ export async function loadTippingRound(
   client: ReadClient = prisma
 ): Promise<TippingRoundView | null> {
   const now = input.now ?? new Date();
-  const season = input.season ?? (await currentTippingSeason(now, client));
+  const season = input.season ?? (await currentTippingSeason(now, client, 'next'));
   const fixture = await loadSeasonFixture(season, client);
   const rounds = [...new Set(fixture.map((match) => match.round))].sort((a, b) => a - b);
   const round = input.round ?? currentRound(fixture, now);
