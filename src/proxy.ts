@@ -44,12 +44,23 @@ export function proxy(request: NextRequest): NextResponse {
     return NextResponse.rewrite(url);
   }
 
+  const rawHost =
+    request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? url.hostname;
+  const host = rawHost.split(',')[0].trim().split(':')[0].toLowerCase();
+
+  // Keep tipping routes on the dedicated tipping.statly.com.au hostname rather than fantasy.statly.com.au.
+  if (
+    (host === 'fantasy.statly.com.au' || host === 'statly-fantasy.web.app') &&
+    (pathname === '/tipping' || pathname.startsWith('/tipping/'))
+  ) {
+    return NextResponse.redirect(
+      new URL(`${pathname}${url.search}`, 'https://tipping.statly.com.au')
+    );
+  }
+
   // Dedicated Fantasy and Tipping hostnames land on their own home pages instead of the public
   // AFL Trades landing page, while keeping localhost / statly.com.au / staging unchanged.
   if (pathname === '/') {
-    const rawHost =
-      request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? url.hostname;
-    const host = rawHost.split(',')[0].trim().split(':')[0].toLowerCase();
     if (host === 'fantasy.statly.com.au' || host === 'statly-fantasy.web.app') {
       if (hasOptimisticSession(request)) {
         return NextResponse.redirect(new URL('/dashboard', `https://${host}`));

@@ -29,7 +29,7 @@ export const publicNavigationItems: NavigationItem[] = [
   },
   {
     name: 'Tipping',
-    href: '/tipping',
+    href: 'https://tipping.statly.com.au',
     description: 'Tip every AFL match and run a comp',
     icon: <StatlyIcon name="footy" />,
   },
@@ -59,12 +59,6 @@ export const primaryNavigationItems: NavigationItem[] = [
     href: '/players',
     description: 'Player pool, rankings, and ownership',
     icon: <StatlyIcon name="players" />,
-  },
-  {
-    name: 'Tipping',
-    href: '/tipping/play',
-    description: 'Your tips and tipping comps',
-    icon: <StatlyIcon name="footy" />,
   },
   {
     name: 'Draft Hub',
@@ -138,7 +132,6 @@ export function isNavActive(pathname: string | null | undefined, href: string): 
   if (href === '/leagues') return p.startsWith('/leagues');
   if (href === '/players') return p.startsWith('/players');
   if (href === '/drafts') return p.startsWith('/drafts');
-  if (href === '/tipping/play') return p.startsWith('/tipping/');
   if (href === '/basketball') return p === '/basketball' || p.startsWith('/basketball/');
   if (href === '/matches') return p.startsWith('/matches');
   if (href === '/live-scoring') return p.startsWith('/live-scoring');

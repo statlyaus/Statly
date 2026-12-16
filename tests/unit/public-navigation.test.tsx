@@ -24,17 +24,22 @@ const current = (pathname: string) => {
 };
 
 describe('PublicNavigation', () => {
-  it('has a General managers tab after Trades', () => {
+  it('has General managers after Trades and Tipping linking to tipping.statly.com.au', () => {
     navigation.pathname = '/';
     render(<PublicNavigation />);
     expect(screen.getAllByRole('link').map(accessibleName)).toEqual([
       'Home',
       'Trades',
       'General managers',
+      'Tipping',
     ]);
     expect(screen.getByRole('link', { name: 'General managers' })).toHaveAttribute(
       'href',
       '/afl/trades/general-managers'
+    );
+    expect(screen.getByRole('link', { name: 'Tipping' })).toHaveAttribute(
+      'href',
+      'https://tipping.statly.com.au'
     );
     // Phones show the shorter label, which stays inside the name a screen reader hears.
     expect(screen.getByRole('link', { name: 'General managers' })).toHaveTextContent('Managers');
