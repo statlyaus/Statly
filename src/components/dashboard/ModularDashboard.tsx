@@ -22,6 +22,7 @@ import {
   SecondaryLink,
   TeamCard,
 } from '@/components/dashboard/DashboardCards';
+import { LeagueActivityRail } from '@/components/dashboard/LeagueActivityRail';
 import {
   buildNeedsYou,
   leagueStatusLabel,
@@ -193,6 +194,8 @@ export default function ModularDashboard({
   const generatedAt = state.kind === 'ready' ? new Date(state.home.generatedAt) : new Date(0);
   const needsYou = state.kind === 'ready' ? buildNeedsYou(leagues, generatedAt) : [];
   const ladderLeague = leagues.find((league) => league.ladder && league.ladder.length > 0) ?? null;
+  const activityLeague =
+    leagues.find((league) => (league.recentActivity?.length ?? 0) > 0) ?? leagues[0] ?? null;
 
   return (
     <div className="min-h-screen bg-muted">
@@ -274,28 +277,25 @@ export default function ModularDashboard({
 
         {state.kind === 'ready' && leagues.length > 0 ? (
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
-            <div className="lg:col-start-2 lg:row-start-1">
-              <NeedsYouRail items={needsYou} />
-            </div>
             <section
               id="leagues"
               aria-labelledby="leagues-heading"
-              className="scroll-mt-24 lg:col-start-1 lg:row-span-2 lg:row-start-1"
+              className="scroll-mt-24 lg:col-start-1 lg:row-start-1"
             >
               <h2 id="leagues-heading" className="sr-only">
                 My teams
               </h2>
-              <div className="grid gap-5 xl:grid-cols-2">
+              <div className={leagues.length === 1 ? 'grid gap-5' : 'grid gap-5 xl:grid-cols-2'}>
                 {leagues.map((league) => (
                   <TeamCard key={league.leagueId} league={league} now={generatedAt} />
                 ))}
               </div>
             </section>
-            {ladderLeague ? (
-              <div className="lg:col-start-2 lg:row-start-2">
-                <LadderRail league={ladderLeague} />
-              </div>
-            ) : null}
+            <div className="flex flex-col gap-5 lg:col-start-2 lg:row-start-1">
+              <NeedsYouRail items={needsYou} />
+              {ladderLeague ? <LadderRail league={ladderLeague} /> : null}
+              {activityLeague ? <LeagueActivityRail league={activityLeague} /> : null}
+            </div>
           </div>
         ) : null}
       </div>

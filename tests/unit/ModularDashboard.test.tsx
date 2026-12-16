@@ -336,4 +336,99 @@ describe('ModularDashboard', () => {
     );
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
+
+  it('shows pre-draft countdown, fill progress, invite action and categories for a scheduled draft', async () => {
+    fetchJsonMock.mockResolvedValue({
+      success: true,
+      data: {
+        generatedAt: now.toISOString(),
+        leagues: [
+          league({
+            memberCount: 3,
+            maxTeams: 12,
+            role: 'commissioner',
+            inviteCode: 'STATLY2027',
+            yourDraftSlot: 4,
+            status: {
+              kind: 'draft_scheduled',
+              draftId: 'draft-1',
+              startsAt: '2026-10-03T10:00:00.000Z',
+            },
+            draftSettings: {
+              draftType: 'SNAKE',
+              pickSeconds: 90,
+              rosterSize: 22,
+              scoringMode: 'H2H_EACH_CATEGORY',
+            },
+            members: [
+              { teamName: 'Ball Magnets', logoUrl: null, draftSlot: 4, isYou: true },
+              { teamName: 'Hard Ball Gets', logoUrl: null, draftSlot: 1, isYou: false },
+            ],
+            categories: [
+              { key: 'goals', label: 'Goals', shortLabel: 'G' },
+              { key: 'tackles', label: 'Tackles', shortLabel: 'T' },
+            ],
+          }),
+        ],
+      },
+    });
+
+    render(<ModularDashboard user={user} />);
+
+    const card = await screen.findByRole('article', { name: 'Ball Magnets' });
+    expect(within(card).getByText('7d 0h')).toBeVisible();
+    expect(within(card).getByRole('progressbar', { name: 'League fill progress' })).toHaveAttribute(
+      'aria-valuenow',
+      '3'
+    );
+    expect(within(card).getByRole('button', { name: 'Copy invite link' })).toBeVisible();
+    expect(within(card).getByRole('link', { name: 'Open draft lobby' })).toHaveAttribute(
+      'href',
+      '/drafts/draft-1'
+    );
+    expect(within(card).getByRole('link', { name: 'Practice draft' })).toHaveAttribute(
+      'href',
+      '/drafts/practice'
+    );
+    expect(within(card).getByText('2 categories')).toBeVisible();
+  });
+
+  it('filters league activity down to items involving your team or opponent', async () => {
+    fetchJsonMock.mockResolvedValue({
+      success: true,
+      data: {
+        generatedAt: now.toISOString(),
+        leagues: [
+          league({
+            recentActivity: [
+              {
+                id: 'a1',
+                content: 'Ball Magnets claimed Errol Gulden from waivers.',
+                createdAt: '2026-09-26T09:30:00.000Z',
+                involvesYourTeam: true,
+                involvesOpponent: false,
+              },
+              {
+                id: 'a2',
+                content: 'Other FC dropped Isaac Heeney.',
+                createdAt: '2026-09-26T08:00:00.000Z',
+                involvesYourTeam: false,
+                involvesOpponent: false,
+              },
+            ],
+          }),
+        ],
+      },
+    });
+
+    render(<ModularDashboard user={user} />);
+
+    const activity = await screen.findByRole('region', { name: 'League activity' });
+    expect(within(activity).getByText(/Errol Gulden/)).toBeVisible();
+    expect(within(activity).getByText(/Isaac Heeney/)).toBeVisible();
+
+    fireEvent.click(within(activity).getByRole('button', { name: 'Your team (1)' }));
+    expect(within(activity).getByText(/Errol Gulden/)).toBeVisible();
+    expect(within(activity).queryByText(/Isaac Heeney/)).not.toBeInTheDocument();
+  });
 });

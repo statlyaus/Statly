@@ -188,3 +188,86 @@ export const statusOrder: Record<ManagerHomeLeagueStatus['kind'], number> = {
 export function sortLeagues(leagues: ManagerHomeLeague[]): ManagerHomeLeague[] {
   return [...leagues].sort((a, b) => statusOrder[a.status.kind] - statusOrder[b.status.kind]);
 }
+
+/** Human countdown for an upcoming timestamp, e.g. "47d 18h" or "2h 14m". Null if in the past. */
+export function formatCountdown(isoDate: string | null, now: Date): string | null {
+  if (!isoDate) return null;
+  const diffMs = new Date(isoDate).getTime() - now.getTime();
+  if (!Number.isFinite(diffMs) || diffMs <= 0) return null;
+
+  const totalMinutes = Math.floor(diffMs / 60_000);
+  const days = Math.floor(totalMinutes / (60 * 24));
+  const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+  const minutes = totalMinutes % 60;
+
+  if (days >= 1) return `${days}d ${hours}h`;
+  if (hours >= 1) return `${hours}h ${minutes}m`;
+  return `${Math.max(1, minutes)}m`;
+}
+
+export function formatDraftType(draftType: string): string {
+  switch (draftType) {
+    case 'SNAKE':
+      return 'Snake';
+    case 'LINEAR':
+      return 'Linear';
+    case 'AUCTION':
+      return 'Auction';
+    default:
+      return draftType;
+  }
+}
+
+export function formatScoringMode(scoringMode: string): string {
+  switch (scoringMode) {
+    case 'H2H_EACH_CATEGORY':
+      return 'Each category';
+    case 'H2H_MOST_CATEGORIES':
+      return 'Most categories';
+    default:
+      return scoringMode;
+  }
+}
+
+export interface ClosestCategorySummary {
+  key: string;
+  shortLabel: string;
+  label: string;
+  marginText: string;
+  result: 'won' | 'lost' | 'drawn';
+}
+
+/** Return up to three drawn or tightest categories in a live matchup so managers see swing cats. */
+export function closestCategories(matchup: ManagerHomeMatchup): ClosestCategorySummary[] {
+  if (matchup.status !== 'live') return [];
+  const scored = matchup.categories.filter(
+    (category): category is typeof category & { yourValue: number; opponentValue: number } =>
+      category.yourValue !== null &&
+      category.opponentValue !== null &&
+      category.result !== 'pending'
+  );
+  if (scored.length === 0) return [];
+
+  return [...scored]
+    .sort((a, b) => {
+      const diffA = Math.abs(a.yourValue - a.opponentValue);
+      const diffB = Math.abs(b.yourValue - b.opponentValue);
+      const normA = diffA / Math.max(Math.abs(a.yourValue), Math.abs(a.opponentValue), 1);
+      const normB = diffB / Math.max(Math.abs(b.yourValue), Math.abs(b.opponentValue), 1);
+      return normA - normB;
+    })
+    .slice(0, 3)
+    .map((category) => {
+      const diff = category.yourValue - category.opponentValue;
+      const rounded = Number.isInteger(diff) ? diff : Number(diff.toFixed(1));
+      const marginText =
+        category.result === 'drawn' ? 'Tied' : rounded > 0 ? `+${rounded}` : `${rounded}`;
+      return {
+        key: category.key,
+        shortLabel: category.shortLabel,
+        label: category.label,
+        marginText,
+        result: category.result as 'won' | 'lost' | 'drawn',
+      };
+    });
+}

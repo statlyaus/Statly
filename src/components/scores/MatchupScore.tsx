@@ -160,7 +160,7 @@ export function CategoryBoxScore({
               <th
                 key={category.key}
                 scope="col"
-                className={cn(tableStyles.th, tableStyles.number, 'py-1.5 pl-1 pr-0')}
+                className={cn(tableStyles.th, tableStyles.number, 'px-1.5 py-2')}
               >
                 <abbr title={category.label} className="no-underline">
                   {category.shortLabel}
@@ -183,14 +183,19 @@ export function CategoryBoxScore({
                 const sideWon =
                   (side === 'you' && category.result === 'won') ||
                   (side === 'opponent' && category.result === 'lost');
+                const isDrawn = category.result === 'drawn';
                 return (
                   <td
                     key={category.key}
                     className={cn(
                       tableStyles.td,
                       tableStyles.number,
-                      'py-1.5 pl-1 pr-0',
-                      sideWon ? 'font-bold text-foreground' : 'text-muted-foreground'
+                      'px-1.5 py-2',
+                      sideWon
+                        ? 'bg-tint font-bold text-foreground'
+                        : isDrawn
+                          ? 'bg-muted font-semibold text-foreground'
+                          : 'text-muted-foreground'
                     )}
                   >
                     {formatCategoryValue(value, category.key)}

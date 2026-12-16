@@ -67,6 +67,7 @@ function buildClient(input: {
   matchup?: unknown;
   lineup?: unknown;
   recentScores?: unknown[];
+  activity?: unknown[];
 }) {
   return {
     leagueMember: { findMany: vi.fn().mockResolvedValue(input.memberships) },
@@ -82,6 +83,7 @@ function buildClient(input: {
     leagueMatchupScore: { findMany: vi.fn().mockResolvedValue(input.recentScores ?? []) },
     league: {},
     leagueCompetitionRound: { findMany: vi.fn().mockResolvedValue([]) },
+    socialMessage: { findMany: vi.fn().mockResolvedValue(input.activity ?? []) },
   };
 }
 
@@ -161,12 +163,75 @@ describe('loadManagerHome', () => {
         ladder: null,
         tradeOffersAwaitingYou: { count: 0, earliestExpiresAt: null },
         pendingWaiverClaims: 0,
+        inviteCode: null,
+        yourDraftSlot: null,
+        categories: [
+          { key: 'goals', label: 'Goals', shortLabel: 'G' },
+          { key: 'tackles', label: 'Tackles', shortLabel: 'T' },
+        ],
+        draftSettings: {
+          draftType: 'SNAKE',
+          pickSeconds: 90,
+          rosterSize: 22,
+          scoringMode: 'H2H_EACH_CATEGORY',
+        },
+        members: [
+          { teamName: 'Ball Magnets', logoUrl: null, draftSlot: null, isYou: true },
+          { teamName: 'Hard Ball Gets', logoUrl: null, draftSlot: null, isYou: false },
+        ],
+        recentActivity: [],
       },
     ]);
     expect(client.leagueMember.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { userId: 'user-1' } })
     );
     expect(client.leagueStanding.findMany).not.toHaveBeenCalled();
+  });
+
+  it('loads season-scoped league activity and flags items involving your team', async () => {
+    const client = buildClient({
+      memberships: [membership()],
+      activity: [
+        {
+          id: 'act-1',
+          leagueId: 'league-1',
+          content: 'Ball Magnets claimed Nick Daicos from waivers.',
+          createdAt: new Date('2026-09-26T09:00:00.000Z'),
+        },
+        {
+          id: 'act-2',
+          leagueId: 'league-1',
+          content: 'Hard Ball Gets traded with Coastal Sharks.',
+          createdAt: new Date('2026-09-26T08:00:00.000Z'),
+        },
+      ],
+    });
+
+    const home = await loadManagerHome({ userId: 'user-1', now }, client as never);
+
+    expect(client.socialMessage.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          OR: [{ leagueId: 'league-1', seasonId: 'season-1', type: 'SYSTEM' }],
+        },
+      })
+    );
+    expect(home.leagues[0].recentActivity).toEqual([
+      {
+        id: 'act-1',
+        content: 'Ball Magnets claimed Nick Daicos from waivers.',
+        createdAt: '2026-09-26T09:00:00.000Z',
+        involvesYourTeam: true,
+        involvesOpponent: false,
+      },
+      {
+        id: 'act-2',
+        content: 'Hard Ball Gets traded with Coastal Sharks.',
+        createdAt: '2026-09-26T08:00:00.000Z',
+        involvesYourTeam: false,
+        involvesOpponent: false,
+      },
+    ]);
   });
 
   it('marks live drafts with the pick on the clock and owners as commissioners', async () => {
