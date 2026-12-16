@@ -16,6 +16,11 @@ const publicLinks = [
     phoneLabel: 'Managers',
     section: '/afl/trades/general-managers',
   },
+  {
+    href: 'https://tipping.statly.com.au',
+    label: 'Tipping',
+    section: '/tipping',
+  },
   // "Draft record" (/draft/trades, section /draft) is hidden while no reviewed factual release is
   // active: its pages are empty. It returns when one is published (runbook, "Publishing the draft record").
 ] as const;

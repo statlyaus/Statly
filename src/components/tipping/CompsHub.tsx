@@ -41,18 +41,19 @@ function errorText(json: { success: boolean; error?: string } | null, fallback: 
 export function CompsHub({
   comps,
   initialCode,
+  initialDisplayName = '',
 }: {
   comps: readonly TippingCompSummary[];
   initialCode: string;
+  initialDisplayName?: string;
 }): React.JSX.Element {
   const router = useRouter();
+  const [displayName, setDisplayName] = useState(initialDisplayName);
   const [joinCode, setJoinCode] = useState(initialCode);
-  const [joinName, setJoinName] = useState('');
   const [joinError, setJoinError] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
 
   const [compName, setCompName] = useState('');
-  const [ownerName, setOwnerName] = useState('');
   const [rule, setRule] = useState<Rule>('AWAY');
   const [bonus, setBonus] = useState(0);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -65,7 +66,7 @@ export function CompsHub({
     try {
       const { ok, json } = await postJson('/api/tipping/comps/join', {
         code: joinCode,
-        displayName: joinName,
+        displayName,
       });
       if (!ok || !json || !json.success) {
         setJoinError(`Not joined. ${errorText(json, 'Check your connection and try again.')}`);
@@ -84,7 +85,7 @@ export function CompsHub({
     try {
       const { ok, json } = await postJson('/api/tipping/comps', {
         name: compName,
-        displayName: ownerName,
+        displayName,
         missedTip: rule,
         perfectRoundBonus: bonus,
       });
@@ -168,6 +169,24 @@ export function CompsHub({
         )}
       </section>
 
+      <section aria-labelledby="tipping-name-heading" className="max-w-md space-y-2">
+        <label id="tipping-name-heading" className={fieldLabelStyles}>
+          Your tipping name
+          <input
+            value={displayName}
+            onChange={(event) => setDisplayName(event.target.value)}
+            maxLength={40}
+            className={fieldStyles()}
+            autoComplete="nickname"
+            aria-describedby="tipping-name-hint"
+            required
+          />
+        </label>
+        <p id="tipping-name-hint" className="font-sans text-xs text-muted-foreground">
+          Shown on the ladder in any comp you join or start.
+        </p>
+      </section>
+
       <div className="grid gap-10 md:grid-cols-2">
         <section aria-labelledby="join-heading" className="space-y-4">
           <h2 id="join-heading" className="font-display text-xl font-extrabold text-foreground">
@@ -189,19 +208,8 @@ export function CompsHub({
               />
             </label>
             <p id="join-code-hint" className="-mt-2 font-sans text-xs text-muted-foreground">
-              Eight letters and numbers. Pasting the invite link works too.
+              Enter the 8-character code from your comp organiser, or paste their invite link.
             </p>
-            <label className={fieldLabelStyles}>
-              Your tipping name
-              <input
-                value={joinName}
-                onChange={(event) => setJoinName(event.target.value)}
-                maxLength={40}
-                className={fieldStyles()}
-                autoComplete="nickname"
-                required
-              />
-            </label>
             {joinError ? (
               <p
                 role="alert"
@@ -212,7 +220,7 @@ export function CompsHub({
             ) : null}
             <button
               type="submit"
-              disabled={joining || !joinCode.trim() || !joinName.trim()}
+              disabled={joining || !joinCode.trim() || !displayName.trim()}
               className={buttonStyles({ variant: 'outline' })}
             >
               {joining ? 'Joining comp' : 'Join comp'}
@@ -234,20 +242,13 @@ export function CompsHub({
                 className={fieldStyles()}
                 autoComplete="off"
                 autoCorrect="off"
+                aria-describedby="create-code-hint"
                 required
               />
             </label>
-            <label className={fieldLabelStyles}>
-              Your tipping name
-              <input
-                value={ownerName}
-                onChange={(event) => setOwnerName(event.target.value)}
-                maxLength={40}
-                className={fieldStyles()}
-                autoComplete="nickname"
-                required
-              />
-            </label>
+            <p id="create-code-hint" className="-mt-2 font-sans text-xs text-muted-foreground">
+              An 8-character invite code and link are auto-generated when you start the comp.
+            </p>
             <fieldset className="space-y-2">
               <legend className="text-sm font-medium text-foreground">
                 A forgotten tip counts as
@@ -291,7 +292,7 @@ export function CompsHub({
             ) : null}
             <button
               type="submit"
-              disabled={creating || !compName.trim() || !ownerName.trim()}
+              disabled={creating || !compName.trim() || !displayName.trim()}
               className={buttonStyles({ variant: 'primary' })}
             >
               {creating ? 'Starting comp' : 'Start comp'}

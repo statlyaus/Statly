@@ -170,7 +170,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
           <ShareButton
             title={`Join ${comp.name} on Statly tipping`}
             text={`Join my tipping comp ${comp.name} with code ${comp.inviteCode}.`}
-            url={`/tipping/comps?code=${comp.inviteCode}`}
+            url={`https://tipping.statly.com.au/tipping/comps?code=${comp.inviteCode}`}
             label="Share invite"
             size="sm"
           />

@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import type { ReactElement } from 'react';
 
 import { CompsHub } from '@/components/tipping/CompsHub';
+import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { loadMyTippingComps } from '@/server/tipping/readModels';
 
@@ -17,6 +18,15 @@ export default async function TippingCompsPage({
   const userId = await getAuthenticatedUserIdFromServerContext();
   if (!userId) redirect('/login?next=%2Ftipping%2Fcomps');
   const { code } = await searchParams;
-  const comps = await loadMyTippingComps({ userId });
-  return <CompsHub comps={comps} initialCode={typeof code === 'string' ? code.slice(0, 16) : ''} />;
+  const [comps, user] = await Promise.all([
+    loadMyTippingComps({ userId }),
+    prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } }),
+  ]);
+  return (
+    <CompsHub
+      comps={comps}
+      initialCode={typeof code === 'string' ? code.slice(0, 16) : ''}
+      initialDisplayName={user?.displayName ?? ''}
+    />
+  );
 }
