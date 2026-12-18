@@ -1,7 +1,7 @@
 'use client';
 
 import type React from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import Link from 'next/link';
 import { ChevronRight, Copy, Check } from 'lucide-react';
@@ -164,7 +164,16 @@ export function Scorecard({
 
 export function DraftBody({ league, now }: { league: ManagerHomeLeague; now: Date }) {
   const { status } = league;
-  const [copied, setCopied] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle');
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   if (status.kind === 'draft_live') {
     return (
@@ -207,12 +216,27 @@ export function DraftBody({ league, now }: { league: ManagerHomeLeague; now: Dat
   const settings = league.draftSettings;
 
   const handleCopyInvite = () => {
-    if (!league.inviteCode || typeof window === 'undefined' || !navigator.clipboard) return;
+    if (!league.inviteCode || typeof window === 'undefined') return;
+    const scheduleReset = () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopyStatus('idle'), 3000);
+    };
+    if (!navigator.clipboard) {
+      setCopyStatus('error');
+      scheduleReset();
+      return;
+    }
     const url = `${window.location.origin}/leagues/join?code=${encodeURIComponent(league.inviteCode)}`;
-    void navigator.clipboard.writeText(url).then(() => {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2500);
-    });
+    void navigator.clipboard
+      .writeText(url)
+      .then(() => {
+        setCopyStatus('copied');
+        scheduleReset();
+      })
+      .catch(() => {
+        setCopyStatus('error');
+        scheduleReset();
+      });
   };
 
   return (
@@ -249,10 +273,10 @@ export function DraftBody({ league, now }: { league: ManagerHomeLeague; now: Dat
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Link href={lobbyHref} className={buttonStyles({ variant: 'primary', size: 'sm' })}>
+          <Link href={lobbyHref} className={buttonStyles({ variant: 'primary' })}>
             {status.kind === 'draft_paused' ? 'Open draft room' : 'Open draft lobby'}
           </Link>
-          <Link href="/drafts/practice" className={buttonStyles({ size: 'sm' })}>
+          <Link href="/drafts/practice" className={buttonStyles()}>
             Practice draft
           </Link>
         </div>
@@ -274,18 +298,27 @@ export function DraftBody({ league, now }: { league: ManagerHomeLeague; now: Dat
             )}
           </div>
           {spotsOpen > 0 && league.inviteCode ? (
-            <button
-              type="button"
-              onClick={handleCopyInvite}
-              className={buttonStyles({ size: 'sm' })}
-            >
-              {copied ? (
-                <Check className="size-4" aria-hidden="true" />
-              ) : (
-                <Copy className="size-4" aria-hidden="true" />
-              )}
-              {copied ? 'Invite link copied' : 'Copy invite link'}
-            </button>
+            <div className="flex flex-col items-end gap-1">
+              <button type="button" onClick={handleCopyInvite} className={buttonStyles()}>
+                {copyStatus === 'copied' ? (
+                  <Check className="size-4" aria-hidden="true" />
+                ) : (
+                  <Copy className="size-4" aria-hidden="true" />
+                )}
+                {copyStatus === 'copied' ? 'Invite link copied' : 'Copy invite link'}
+              </button>
+              <span
+                role="status"
+                aria-live="polite"
+                className={copyStatus === 'error' ? 'text-xs text-destructive-text' : 'sr-only'}
+              >
+                {copyStatus === 'copied'
+                  ? 'Invite link copied to clipboard.'
+                  : copyStatus === 'error'
+                    ? 'Could not copy invite link. Open Teams to copy it manually.'
+                    : ''}
+              </span>
+            </div>
           ) : null}
         </div>
 
@@ -301,34 +334,46 @@ export function DraftBody({ league, now }: { league: ManagerHomeLeague; now: Dat
         </div>
 
         {visibleMembers.length > 0 ? (
-          <ul aria-label="Joined teams" className="divide-y divide-border border-t border-border">
-            {visibleMembers.map((member, index) => (
-              <li
-                key={`${member.teamName}-${index}`}
-                className="flex items-center justify-between gap-2 py-2 text-sm"
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <TeamMark
-                    teamName={member.teamName}
-                    logoUrl={member.logoUrl}
-                    logoFraming={member.logoFraming}
-                    size="sm"
-                  />
-                  <span className="truncate font-medium text-foreground">{member.teamName}</span>
-                </span>
-                <span className="flex shrink-0 items-center gap-1.5">
-                  {member.draftSlot ? (
-                    <span className="text-xs tabular-nums text-muted-foreground">
-                      Pick {member.draftSlot}
-                    </span>
-                  ) : null}
-                  {member.isYou ? (
-                    <span className={badgeStyles({ tone: 'warning', size: 'xs' })}>You</span>
-                  ) : null}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <div>
+            <ul aria-label="Joined teams" className="divide-y divide-border border-t border-border">
+              {visibleMembers.map((member, index) => (
+                <li
+                  key={`${member.teamName}-${index}`}
+                  className="flex items-center justify-between gap-2 py-2 text-sm"
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <TeamMark
+                      teamName={member.teamName}
+                      logoUrl={member.logoUrl}
+                      logoFraming={member.logoFraming}
+                      size="sm"
+                    />
+                    <span className="truncate font-medium text-foreground">{member.teamName}</span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    {member.draftSlot ? (
+                      <span className="text-xs tabular-nums text-muted-foreground">
+                        Pick {member.draftSlot}
+                      </span>
+                    ) : null}
+                    {member.isYou ? (
+                      <span className={badgeStyles({ tone: 'warning', size: 'xs' })}>You</span>
+                    ) : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {members.length > visibleMembers.length ? (
+              <div className="border-t border-border pt-2">
+                <Link
+                  href={`/leagues/${encodeURIComponent(league.leagueId)}?tab=teams`}
+                  className={`inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline ${focusOutline}`}
+                >
+                  View all {members.length} teams
+                </Link>
+              </div>
+            ) : null}
+          </div>
         ) : null}
       </div>
 

@@ -3,7 +3,9 @@
 import { useState } from 'react';
 import Link from 'next/link';
 
+import { getSocialTabHref } from '@/components/league/leagueTabModel';
 import { getActivityPresentation } from '@/components/league/social/ActivityPanel';
+import SafeSocialText from '@/components/league/social/SafeSocialText';
 import { badgeStyles, chipStyles, focusInset } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import type { ManagerHomeLeague } from '@/server/dashboard/managerHome';
@@ -82,7 +84,7 @@ export function LeagueActivityRail({ league }: { league: ManagerHomeLeague }) {
                     {formatLeagueTime(event.createdAt, league.timeZone)}
                   </time>
                 </div>
-                <p className="mt-1 text-sm leading-snug text-foreground">{event.content}</p>
+                <SafeSocialText value={event.content} className="mt-1 leading-snug" />
               </li>
             );
           })}
@@ -90,7 +92,7 @@ export function LeagueActivityRail({ league }: { league: ManagerHomeLeague }) {
       )}
 
       <Link
-        href={`/leagues/${encodeURIComponent(league.leagueId)}?tab=social`}
+        href={getSocialTabHref(league.leagueId, 'activity')}
         className={`flex min-h-11 items-center justify-center border-t border-border text-sm font-semibold text-foreground hover:bg-muted ${focusInset}`}
       >
         All league activity
