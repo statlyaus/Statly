@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
 import { ClubSquare } from '@/components/ui/ClubSquare';
@@ -53,6 +54,7 @@ function matchName(match: TippingRoundMatch): string {
 }
 
 export function TipSheet({ initialView }: { initialView: TippingRoundView }): React.JSX.Element {
+  const router = useRouter();
   const [view, setView] = useState(initialView);
   const [draft, setDraft] = useState<Draft>(() => draftFrom(initialView));
   const [marginError, setMarginError] = useState<string | null>(null);
@@ -141,6 +143,11 @@ export function TipSheet({ initialView }: { initialView: TippingRoundView }): Re
         tone: refused ? 'error' : 'success',
         text: `${saved === 1 ? 'One tip' : `${saved} tips`} saved for ${roundLabel(view.round)}.${refused ? ` Not saved: ${refused}.` : ''}`,
       });
+    } catch {
+      setMessage({
+        tone: 'error',
+        text: 'Tips not saved. Check your connection and try again.',
+      });
     } finally {
       setSaving(false);
     }
@@ -157,7 +164,7 @@ export function TipSheet({ initialView }: { initialView: TippingRoundView }): Re
             {roundLabel(view.round)}
           </h1>
         </div>
-        <nav aria-label="Rounds" className="flex gap-2">
+        <nav aria-label="Rounds" className="flex flex-wrap items-center gap-2">
           {previous !== null ? (
             <Link
               href={`/tipping/play?season=${view.season}&round=${previous}`}
@@ -165,6 +172,22 @@ export function TipSheet({ initialView }: { initialView: TippingRoundView }): Re
             >
               {roundLabel(previous)}
             </Link>
+          ) : null}
+          {view.rounds.length > 1 ? (
+            <select
+              aria-label="Jump to round"
+              value={view.round}
+              onChange={(event) =>
+                router.push(`/tipping/play?season=${view.season}&round=${event.target.value}`)
+              }
+              className={cn(fieldStyles(), 'h-9 w-auto min-w-32 px-2.5 py-1 text-base sm:text-sm')}
+            >
+              {view.rounds.map((r) => (
+                <option key={r} value={r}>
+                  {roundLabel(r)}
+                </option>
+              ))}
+            </select>
           ) : null}
           {next !== null ? (
             <Link
