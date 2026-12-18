@@ -2,18 +2,8 @@
 
 import { motion } from 'framer-motion';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { ClubSquare } from '@/components/ui/ClubSquare';
 import { focusOutline } from '@/components/ui/controlStyles';
 import type { SortDirection, SortField } from './matchLogTableTypes';
-
-export const OpponentCell = ({ opponent }: { opponent: string }) => {
-  return (
-    <div className="flex min-w-0 items-center gap-2.5">
-      <ClubSquare club={opponent} />
-      <span className="min-w-0 truncate font-semibold text-foreground">{opponent}</span>
-    </div>
-  );
-};
 
 export const SortButton = ({
   field,
