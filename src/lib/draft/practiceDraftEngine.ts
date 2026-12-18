@@ -6,8 +6,10 @@ import {
 } from '@/lib/draftSettings';
 import { positionSuitsSlot } from '@/lib/leagues/lineupAutoFill';
 import {
+  assignRosterSpots,
   createAutoPickRosterFit,
   noOpenRosterSpotMessage,
+  type RosterSlotAllocation,
 } from '@/server/draft/domain/autoPickRosterFit';
 
 export type PracticeDraftFormat = 'SNAKE' | 'LINEAR';
@@ -274,17 +276,37 @@ export function getOnClockTeam(state: PracticeDraftState): PracticeDraftTeam | n
   return state.teams[index] ?? null;
 }
 
+export function getTeamRosterAllocation(
+  team: PracticeDraftTeam | null,
+  positionLimits: DraftPositionLimits
+): RosterSlotAllocation {
+  return assignRosterSpots(
+    positionLimits,
+    (team?.picks ?? []).map((pick) => pick.player.position)
+  );
+}
+
+export function createTeamDraftFitChecker(
+  team: PracticeDraftTeam | null,
+  positionLimits: DraftPositionLimits
+): (playerPosition: string | null) => { allowed: boolean; reason?: string } {
+  if (!team) return () => ({ allowed: false });
+  const fits = createAutoPickRosterFit(
+    positionLimits,
+    team.picks.map((pick) => pick.player.position)
+  );
+  return (playerPosition) =>
+    fits(playerPosition)
+      ? { allowed: true }
+      : { allowed: false, reason: noOpenRosterSpotMessage(playerPosition) };
+}
+
 export function canTeamDraftPlayer(
   team: PracticeDraftTeam,
   positionLimits: DraftPositionLimits,
   playerPosition: string | null
 ): { allowed: boolean; reason?: string } {
-  const fits = createAutoPickRosterFit(
-    positionLimits,
-    team.picks.map((pick) => pick.player.position)
-  );
-  if (fits(playerPosition)) return { allowed: true };
-  return { allowed: false, reason: noOpenRosterSpotMessage(playerPosition) };
+  return createTeamDraftFitChecker(team, positionLimits)(playerPosition);
 }
 
 function countPrimaryLineCoverage(
