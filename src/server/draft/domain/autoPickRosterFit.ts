@@ -1,9 +1,18 @@
 import type { DraftPositionLimits } from '@/lib/draftSettings';
 import { positionSuitsSlot } from '@/lib/leagues/lineupAutoFill';
 
-type RosterSpot = 'DEF' | 'MID' | 'RUC' | 'FWD' | 'BENCH';
+export type RosterSpot = 'DEF' | 'MID' | 'RUC' | 'FWD' | 'BENCH';
 
-const POSITION_SPOTS = ['DEF', 'MID', 'RUC', 'FWD'] as const;
+export type StartingRosterSpot = 'DEF' | 'MID' | 'RUC' | 'FWD';
+
+const POSITION_SPOTS: readonly StartingRosterSpot[] = ['DEF', 'MID', 'RUC', 'FWD'];
+
+export interface RosterSlotAllocation {
+  counts: Record<RosterSpot, number>;
+  assignments: (RosterSpot | null)[];
+  unfilledPositions: StartingRosterSpot[];
+  benchFull: boolean;
+}
 
 function buildSpots(limits: DraftPositionLimits): RosterSpot[] {
   return [...POSITION_SPOTS, 'BENCH' as const].flatMap((spot) =>
@@ -15,8 +24,11 @@ function suits(position: string | null, spot: RosterSpot) {
   return spot === 'BENCH' || positionSuitsSlot(position, spot);
 }
 
-/** Largest number of these players that can each hold a different roster spot (bipartite matching). */
-function maxPlaced(positions: readonly (string | null)[], spots: readonly RosterSpot[]) {
+/** Maximum bipartite matching of players to spots. Returns spot holder array (-1 = empty). */
+function matchPlayersToSpots(
+  positions: readonly (string | null)[],
+  spots: readonly RosterSpot[]
+): number[] {
   const holder = new Array<number>(spots.length).fill(-1);
   const tryPlace = (player: number, seen: boolean[]): boolean => {
     for (let spot = 0; spot < spots.length; spot += 1) {
@@ -29,11 +41,57 @@ function maxPlaced(positions: readonly (string | null)[], spots: readonly Roster
     }
     return false;
   };
-  let placed = 0;
   for (let player = 0; player < positions.length; player += 1) {
-    if (tryPlace(player, new Array<boolean>(spots.length).fill(false))) placed += 1;
+    tryPlace(player, new Array<boolean>(spots.length).fill(false));
   }
-  return placed;
+  return holder;
+}
+
+/** Largest number of these players that can each hold a different roster spot (bipartite matching). */
+function maxPlaced(positions: readonly (string | null)[], spots: readonly RosterSpot[]) {
+  return matchPlayersToSpots(positions, spots).filter((player) => player !== -1).length;
+}
+
+/**
+ * Assigns drafted players to starting position spots first (using maximum bipartite matching so
+ * dual-position players flex to keep positions filled), then spills any remaining players into
+ * BENCH spots up to the bench limit.
+ */
+export function assignRosterSpots(
+  limits: DraftPositionLimits,
+  draftedPositions: readonly (string | null)[]
+): RosterSlotAllocation {
+  const startingSpots: StartingRosterSpot[] = POSITION_SPOTS.flatMap((spot) =>
+    Array.from({ length: Math.max(0, limits[spot]) }, () => spot)
+  );
+  const holder = matchPlayersToSpots(draftedPositions, startingSpots);
+  const assignments = new Array<RosterSpot | null>(draftedPositions.length).fill(null);
+
+  for (let spotIndex = 0; spotIndex < holder.length; spotIndex += 1) {
+    const playerIndex = holder[spotIndex];
+    if (playerIndex !== -1) {
+      assignments[playerIndex] = startingSpots[spotIndex];
+    }
+  }
+
+  const benchLimit = Math.max(0, limits.BENCH);
+  let benchUsed = 0;
+  for (let playerIndex = 0; playerIndex < assignments.length; playerIndex += 1) {
+    if (assignments[playerIndex] === null && benchUsed < benchLimit) {
+      assignments[playerIndex] = 'BENCH';
+      benchUsed += 1;
+    }
+  }
+
+  const counts: Record<RosterSpot, number> = { DEF: 0, MID: 0, RUC: 0, FWD: 0, BENCH: 0 };
+  for (const spot of assignments) {
+    if (spot) counts[spot] += 1;
+  }
+
+  const unfilledPositions = POSITION_SPOTS.filter((spot) => counts[spot] < Math.max(0, limits[spot]));
+  const benchFull = counts.BENCH >= benchLimit;
+
+  return { counts, assignments, unfilledPositions, benchFull };
 }
 
 /**

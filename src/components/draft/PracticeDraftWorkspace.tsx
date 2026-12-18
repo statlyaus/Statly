@@ -34,7 +34,6 @@ import {
   BOT_PERSONALITY_LABELS,
   buildPracticeDraftReportCard,
   buildPracticeDraftSummary,
-  canTeamDraftPlayer,
   chooseBotPick,
   chooseUserAutoPick,
   computeByeStackWarnings,
@@ -42,11 +41,13 @@ import {
   computeRecommendedPicks,
   computeTeamCategoryProfile,
   createPracticeDraftState,
+  createTeamDraftFitChecker,
   getEffectiveOverall,
   getOnClockTeam,
   getPicksUntilUserTurn,
   getRoundAndPickInRound,
   getTeamIndexForPick,
+  getTeamRosterAllocation,
   getTotalRounds,
   PRACTICE_DRAFT_PRESETS,
   PRACTICE_NINE_CATEGORIES,
@@ -482,6 +483,20 @@ export default function PracticeDraftWorkspace({
   const userTeam = useMemo(
     () => draftState?.teams.find((team) => team.isUser) ?? null,
     [draftState?.teams]
+  );
+
+  const userRosterAllocation = useMemo(
+    () =>
+      draftState ? getTeamRosterAllocation(userTeam, draftState.config.positionLimits) : null,
+    [draftState, userTeam]
+  );
+
+  const checkUserRosterFit = useMemo(
+    () =>
+      draftState
+        ? createTeamDraftFitChecker(userTeam, draftState.config.positionLimits)
+        : (): { allowed: boolean; reason?: string } => ({ allowed: false }),
+    [draftState, userTeam]
   );
 
   const userCategoryProfile = useMemo(
@@ -1304,13 +1319,7 @@ export default function PracticeDraftWorkspace({
             </div>
             <div className="grid flex-1 gap-2 sm:grid-cols-3">
               {recommendations.map((rec) => {
-                const fit = userTeam
-                  ? canTeamDraftPlayer(
-                      userTeam,
-                      draftState.config.positionLimits,
-                      rec.player.position
-                    )
-                  : { allowed: false };
+                const fit = checkUserRosterFit(rec.player.position);
                 const effZ = getEffectiveOverall(rec.player, puntedCategories);
                 return (
                   <div
@@ -1377,15 +1386,7 @@ export default function PracticeDraftWorkspace({
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      disabled={
-                        !isUserTurn ||
-                        !userTeam ||
-                        !canTeamDraftPlayer(
-                          userTeam,
-                          draftState.config.positionLimits,
-                          inspectedPlayer.position
-                        ).allowed
-                      }
+                      disabled={!isUserTurn || !checkUserRosterFit(inspectedPlayer.position).allowed}
                       onClick={() => handleUserDraft(inspectedPlayer)}
                       className={buttonStyles({ variant: 'primary', size: 'sm' })}
                     >
@@ -1452,22 +1453,30 @@ export default function PracticeDraftWorkspace({
               </div>
 
               <div className="flex flex-wrap gap-1" role="group" aria-label="Filter by position">
-                {POSITION_FILTERS.map((pos) => (
-                  <button
-                    key={pos}
-                    type="button"
-                    onClick={() => {
-                      setPositionFilter(pos);
-                      setVisibleLimit(80);
-                    }}
-                    className={buttonStyles({
-                      variant: positionFilter === pos ? 'primary' : 'outline',
-                      size: 'sm',
-                    })}
-                  >
-                    {pos}
-                  </button>
-                ))}
+                {POSITION_FILTERS.map((pos) => {
+                  const posUnavailable =
+                    Boolean(userRosterAllocation?.benchFull) &&
+                    pos !== 'ALL' &&
+                    !checkUserRosterFit(pos).allowed;
+                  return (
+                    <button
+                      key={pos}
+                      type="button"
+                      title={posUnavailable ? `${pos} and bench are full` : undefined}
+                      onClick={() => {
+                        setPositionFilter(pos);
+                        setVisibleLimit(80);
+                      }}
+                      className={buttonStyles({
+                        variant: positionFilter === pos ? 'primary' : 'outline',
+                        size: 'sm',
+                        className: posUnavailable ? 'opacity-50' : '',
+                      })}
+                    >
+                      {pos}
+                    </button>
+                  );
+                })}
               </div>
 
               <select
@@ -1581,13 +1590,7 @@ export default function PracticeDraftWorkspace({
                 </thead>
                 <tbody className="divide-y divide-border">
                   {filteredPlayers.slice(0, visibleLimit).map((player) => {
-                    const fitCheck = userTeam
-                      ? canTeamDraftPlayer(
-                          userTeam,
-                          draftState.config.positionLimits,
-                          player.position
-                        )
-                      : { allowed: false };
+                    const fitCheck = checkUserRosterFit(player.position);
                     const isQueued = queueIds.includes(player.id);
                     const isInspected = inspectedPlayerId === player.id;
                     const effZ = getEffectiveOverall(player, puntedCategories);
@@ -1602,7 +1605,9 @@ export default function PracticeDraftWorkspace({
                     return (
                       <tr
                         key={player.id}
-                        className={isInspected ? 'group bg-muted' : 'group hover:bg-muted'}
+                        className={`group ${isInspected ? 'bg-muted' : 'hover:bg-muted'} ${
+                          !fitCheck.allowed ? 'opacity-50' : ''
+                        }`}
                       >
                         <td className="py-2 pr-2 tabular-nums text-muted-foreground">
                           {player.rank}
@@ -1685,8 +1690,15 @@ export default function PracticeDraftWorkspace({
                             </button>
                             <button
                               type="button"
+                              disabled={!isQueued && !fitCheck.allowed}
                               onClick={() => toggleQueue(player.id)}
-                              title={isQueued ? 'Remove from queue' : 'Add to queue'}
+                              title={
+                                isQueued
+                                  ? 'Remove from queue'
+                                  : !fitCheck.allowed
+                                    ? fitCheck.reason
+                                    : 'Add to queue'
+                              }
                               className={buttonStyles({
                                 variant: isQueued ? 'primary' : 'outline',
                                 size: 'sm',
@@ -1698,16 +1710,16 @@ export default function PracticeDraftWorkspace({
                               type="button"
                               disabled={!isUserTurn || !fitCheck.allowed}
                               title={
-                                !isUserTurn
-                                  ? 'Wait for your turn'
-                                  : !fitCheck.allowed
-                                    ? fitCheck.reason
+                                !fitCheck.allowed
+                                  ? fitCheck.reason
+                                  : !isUserTurn
+                                    ? 'Wait for your turn'
                                     : `Draft ${player.name}`
                               }
                               onClick={() => handleUserDraft(player)}
                               className={buttonStyles({ variant: 'primary', size: 'sm' })}
                             >
-                              Draft
+                              {fitCheck.allowed ? 'Draft' : 'Full'}
                             </button>
                           </div>
                         </td>
@@ -1763,32 +1775,53 @@ export default function PracticeDraftWorkspace({
                   <div className="grid grid-cols-5 gap-1 text-center text-xs">
                     {(['DEF', 'MID', 'RUC', 'FWD', 'BENCH'] as const).map((slot) => {
                       const limit = draftState.config.positionLimits[slot];
-                      const count =
-                        slot === 'BENCH'
-                          ? Math.max(
-                              0,
-                              (userTeam?.picks.length ?? 0) -
-                                (draftState.config.positionLimits.DEF +
-                                  draftState.config.positionLimits.MID +
-                                  draftState.config.positionLimits.RUC +
-                                  draftState.config.positionLimits.FWD)
-                            )
-                          : (userTeam?.picks.filter((pick) =>
-                              positionSuitsSlot(pick.player.position, slot)
-                            ).length ?? 0);
+                      const count = userRosterAllocation?.counts[slot] ?? 0;
+                      const isFull = limit > 0 && count >= limit;
+                      const isBenchWarning =
+                        slot === 'BENCH' &&
+                        isFull &&
+                        (userRosterAllocation?.unfilledPositions.length ?? 0) > 0;
                       return (
                         <div
                           key={slot}
-                          className="rounded-lg border border-border bg-muted px-1 py-1.5"
+                          className={`rounded-lg border px-1 py-1.5 ${
+                            isBenchWarning
+                              ? 'border-warning bg-warning-soft text-warning-text'
+                              : isFull
+                                ? 'border-foreground/30 bg-muted'
+                                : 'border-border bg-muted'
+                          }`}
                         >
                           <div className="font-semibold">{slot}</div>
-                          <div className="tabular-nums text-muted-foreground">
+                          <div
+                            className={`tabular-nums ${
+                              isBenchWarning
+                                ? 'font-semibold text-warning-text'
+                                : isFull
+                                  ? 'font-semibold text-foreground'
+                                  : 'text-muted-foreground'
+                            }`}
+                          >
                             {count}/{limit}
                           </div>
                         </div>
                       );
                     })}
                   </div>
+
+                  {userRosterAllocation?.benchFull &&
+                    userRosterAllocation.unfilledPositions.length > 0 && (
+                      <div className="flex items-center gap-1.5 rounded-lg border border-warning bg-warning-soft px-2.5 py-1.5 text-xs font-semibold text-warning-text">
+                        <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+                        <span>
+                          Bench full — open{' '}
+                          {userRosterAllocation.unfilledPositions.length === 1
+                            ? 'position'
+                            : 'positions'}
+                          : {userRosterAllocation.unfilledPositions.join(', ')}
+                        </span>
+                      </div>
+                    )}
 
                   {/* Bye-stacking warnings */}
                   {byeStackWarnings.length > 0 && (
@@ -1876,21 +1909,31 @@ export default function PracticeDraftWorkspace({
                     </p>
                   ) : (
                     <ul className="divide-y divide-border text-xs">
-                      {userTeam?.picks.map((pick) => (
-                        <li
-                          key={pick.pickNumber}
-                          className="flex items-center justify-between py-2"
-                        >
-                          <div className="flex items-center gap-1.5">
-                            <span className="w-6 text-muted-foreground">R{pick.round}</span>
-                            <ClubSquare club={pick.player.club} />
-                            <span className="font-medium">{pick.player.name}</span>
-                          </div>
-                          <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold">
-                            {pick.player.position}
-                          </span>
-                        </li>
-                      ))}
+                      {userTeam?.picks.map((pick, index) => {
+                        const assignedSpot = userRosterAllocation?.assignments[index];
+                        return (
+                          <li
+                            key={pick.pickNumber}
+                            className="flex items-center justify-between py-2"
+                          >
+                            <div className="flex items-center gap-1.5">
+                              <span className="w-6 text-muted-foreground">R{pick.round}</span>
+                              <ClubSquare club={pick.player.club} />
+                              <span className="font-medium">{pick.player.name}</span>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              {assignedSpot === 'BENCH' && (
+                                <span className="rounded border border-border bg-card px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
+                                  BENCH
+                                </span>
+                              )}
+                              <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold">
+                                {pick.player.position}
+                              </span>
+                            </div>
+                          </li>
+                        );
+                      })}
                     </ul>
                   )}
                 </div>

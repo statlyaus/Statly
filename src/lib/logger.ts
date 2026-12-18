@@ -42,7 +42,9 @@ function forwardErrorToSentry(message: string, error: unknown): void {
       if (error instanceof Error) {
         Sentry.captureException(error, { extra: { logMessage: message } });
       } else {
-        Sentry.captureMessage(message, 'error');
+        // Explicit fingerprint prevents distinct message-only logs from collapsing into one
+        // `<anonymous>` issue grouped by this `.then(...)` callback frame.
+        Sentry.captureMessage(message, { level: 'error', fingerprint: [message] });
       }
     })
     .catch(() => undefined);

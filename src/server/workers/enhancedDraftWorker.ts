@@ -22,7 +22,11 @@ import {
   type DraftStartJobData,
 } from '../queue/draftQueue';
 import { initProcessSentry, reportJobFailure } from '../monitoring/processSentry';
-import { getRedisConnection, ScalableRedisConnection } from '../realtime/scalableConnection';
+import {
+  createTransientRedisErrorLogger,
+  getRedisConnection,
+  ScalableRedisConnection,
+} from '../realtime/scalableConnection';
 
 import type { Job } from 'bullmq';
 
@@ -91,9 +95,7 @@ export async function reconcileScheduledDraftStarts(): Promise<void> {
   try {
     await draftStartReconciler.reconcileDueDrafts({ horizonMs: getReconciliationIntervalMs() });
   } catch (error) {
-    logger.error('Scheduled draft start reconciliation failed', {
-      error: error instanceof Error ? error.message : String(error),
-    });
+    logger.error('Scheduled draft start reconciliation failed', error);
   }
 }
 
@@ -140,6 +142,7 @@ class EnhancedDraftWorker {
   private metrics: WorkerMetrics;
   private cleanupInterval?: ReturnType<typeof setInterval>;
   private reconciliationInterval?: ReturnType<typeof setInterval>;
+  private readonly runtimeErrorLogger = createTransientRedisErrorLogger();
   private started = false;
 
   constructor(workerId: string) {
@@ -437,6 +440,7 @@ class EnhancedDraftWorker {
 
   private setupEventHandlers(): void {
     this.worker.on('ready', () => {
+      this.runtimeErrorLogger.reset();
       this.metrics.ready = true;
       this.metrics.runtimeError = undefined;
       this.metrics.lastErrorAt = undefined;
@@ -447,10 +451,8 @@ class EnhancedDraftWorker {
       this.metrics.ready = false;
       this.metrics.runtimeError = err.message;
       this.metrics.lastErrorAt = new Date();
-      logger.error('Worker runtime error', {
+      this.runtimeErrorLogger.logError('Worker runtime error', err, {
         workerId: this.metrics.workerId,
-        error: err.message,
-        stack: err.stack,
       });
     });
 
@@ -490,8 +492,7 @@ class EnhancedDraftWorker {
             await draftQueue.clean(24 * 60 * 60 * 1000, 100);
             logger.info('Queue cleanup completed', { workerId: this.metrics.workerId });
           } catch (error) {
-            logger.error('Queue cleanup failed', {
-              error: error instanceof Error ? error.message : String(error),
+            logger.error('Queue cleanup failed', error, {
               workerId: this.metrics.workerId,
             });
           }
@@ -509,8 +510,7 @@ class EnhancedDraftWorker {
         await reconcileScheduledDraftStarts();
         await reconcileLiveDraftPickExpiryJobs();
       })().catch((error) => {
-        logger.error('Draft timer reconciliation failed', {
-          error: error instanceof Error ? error.message : String(error),
+        logger.error('Draft timer reconciliation failed', error, {
           workerId: this.metrics.workerId,
         });
       });
@@ -563,9 +563,7 @@ if (isDirectWorkerEntrypoint()) {
   const directWorker = new EnhancedDraftWorker(`draft-worker-${process.pid}-${Date.now()}`);
 
   directWorker.start().catch((error) => {
-    logger.error('Failed to start Enhanced Draft Worker process', {
-      error: error instanceof Error ? error.message : String(error),
-    });
+    logger.error('Failed to start Enhanced Draft Worker process', error);
     process.exit(1);
   });
 

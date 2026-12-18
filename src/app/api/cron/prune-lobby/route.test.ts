@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { GET } from './route';
+import { GET, POST } from './route';
 
 vi.mock('@/server/draft/lobbyActivityRetention', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/server/draft/lobbyActivityRetention')>()),
@@ -44,6 +44,21 @@ describe('GET /api/cron/prune-lobby authorization', () => {
 
     const response = await GET(
       new NextRequest(URL_BASE, { headers: { authorization: 'Bearer cron-secret' } })
+    );
+
+    expect(response.status).toBe(200);
+  });
+
+
+  it('accepts POST requests from Cloud Scheduler', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('CRON_SECRET', 'cron-secret');
+
+    const response = await POST(
+      new NextRequest(URL_BASE, {
+        method: 'POST',
+        headers: { authorization: 'Bearer cron-secret' },
+      })
     );
 
     expect(response.status).toBe(200);

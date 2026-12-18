@@ -64,9 +64,10 @@ export async function loadSeasonResults(
 }
 
 /**
- * The season tipping is on: the season of the next match to start, or failing that the latest
- * season with a fixture (the one after it with `offSeason: 'next'`, for a new comp), or failing
- * that the calendar year in Melbourne.
+ * The season tipping is on: the season of the next match to start (or any match currently in
+ * progress), or failing that the latest season with a fixture (the one after it with
+ * `offSeason: 'next'`, for the tip sheet and new comps), or failing that the calendar year in
+ * Melbourne.
  */
 export async function currentTippingSeason(
   now: Date = new Date(),
@@ -74,7 +75,9 @@ export async function currentTippingSeason(
   offSeason: 'latest' | 'next' = 'latest'
 ): Promise<number> {
   const next = await client.aflMatch.findFirst({
-    where: { startTimeUtc: { gt: now } },
+    where: {
+      OR: [{ startTimeUtc: { gt: now } }, { status: 'in_progress' }],
+    },
     orderBy: { startTimeUtc: 'asc' },
     select: { season: true },
   });
