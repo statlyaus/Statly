@@ -137,7 +137,17 @@ let lastFixtureRefreshAt = 0;
  */
 async function refreshFixtureIfDue(now = Date.now()): Promise<void> {
   if (now - lastFixtureRefreshAt < FIXTURE_REFRESH_MS) return;
-  await runFixturePipeline({ season: process.env.SEASON || new Date().getFullYear() });
+  const currentYear = new Date(now).getFullYear();
+  await runFixturePipeline({ season: process.env.SEASON || currentYear });
+  // In the off-season (Oct–Dec), also check for next year's published AFL fixture
+  // so tipping and pre-season views show next year's Round 1 as soon as it drops.
+  if (!process.env.SEASON && new Date(now).getMonth() >= 9) {
+    try {
+      await runFixturePipeline({ season: currentYear + 1 });
+    } catch (error) {
+      console.warn(`Next-season (${currentYear + 1}) fixture not available yet:`, error);
+    }
+  }
   lastFixtureRefreshAt = now;
 }
 
