@@ -131,7 +131,7 @@ export function SetupChecklist({
           <ShareButton
             title={`Join ${league.name} on Statly`}
             text={`Join ${league.name} on Statly with invite code ${league.code}.`}
-            url={`/leagues/join?code=${encodeURIComponent(league.code)}`}
+            url={`https://fantasy.statly.com.au/leagues/join?code=${encodeURIComponent(league.code)}`}
             label="Share invite"
             variant="primary"
           />

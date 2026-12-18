@@ -68,6 +68,19 @@ describe('proxy tipping routing', () => {
     }
   );
 
+  it.each(['/dashboard', '/players', '/drafts/practice', '/leagues/join?code=XYZ'])(
+    'redirects tipping.statly.com.au%s to fantasy.statly.com.au',
+    (path) => {
+      delete process.env.STATLY_TRADES_ONLY;
+      const request = new NextRequest(`https://tipping.statly.com.au${path}`, {
+        headers: { host: 'tipping.statly.com.au' },
+      });
+      const response = proxy(request);
+      expect(response.status).toBe(307);
+      expect(response.headers.get('location')).toBe(`https://fantasy.statly.com.au${path}`);
+    }
+  );
+
   it('hides tipping on the trades-only site', () => {
     process.env.STATLY_TRADES_ONLY = 'true';
     const page = proxy(new NextRequest('https://statly.com.au/tipping'));

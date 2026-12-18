@@ -30,7 +30,11 @@ describe('PublicSiteShell footer', () => {
       within(explore)
         .getAllByRole('link')
         .map((link) => link.textContent)
-    ).toEqual(['Home', 'Every trade', 'General managers', 'The Jeremy Cameron story']);
+    ).toEqual(['Home', 'Every trade', 'General managers', 'The Jeremy Cameron story', 'Tipping']);
+    expect(within(explore).getByRole('link', { name: 'Tipping' })).toHaveAttribute(
+      'href',
+      'https://tipping.statly.com.au'
+    );
     expect(within(explore).getByRole('link', { name: 'Every trade' })).toHaveAttribute(
       'href',
       '/afl/trades'

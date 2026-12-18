@@ -254,7 +254,7 @@ export function OutlookTable({
     <div
       role="region"
       aria-label="Outlook table"
-      className="relative max-h-[70vh] overflow-auto rounded-lg border border-border bg-card"
+      className="relative max-h-[70vh] overflow-auto rounded-lg border border-border bg-card [scrollbar-gutter:stable]"
     >
       <table className={`w-full table-fixed text-sm ${width}`}>
         <caption className="sr-only">{caption}</caption>

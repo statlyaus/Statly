@@ -1602,7 +1602,7 @@ export default function PracticeDraftWorkspace({
                     return (
                       <tr
                         key={player.id}
-                        className={isInspected ? 'bg-muted' : 'hover:bg-muted'}
+                        className={isInspected ? 'group bg-muted' : 'group hover:bg-muted'}
                       >
                         <td className="py-2 pr-2 tabular-nums text-muted-foreground">
                           {player.rank}
@@ -1657,7 +1657,11 @@ export default function PracticeDraftWorkspace({
                         <td className="py-2 pr-1.5 text-right tabular-nums text-muted-foreground">
                           {formatStat(player.perGame?.hitouts)}
                         </td>
-                        <td className="sticky right-0 bg-card py-2 pl-2 pr-4 text-right">
+                        <td
+                          className={`sticky right-0 z-[1] py-2 pl-2 pr-4 text-right ${
+                            isInspected ? 'bg-muted' : 'bg-card group-hover:bg-muted'
+                          }`}
+                        >
                           <div className="inline-flex items-center gap-1">
                             <button
                               type="button"
