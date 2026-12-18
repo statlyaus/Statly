@@ -1,6 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ScalableRedisConnection } from '@/server/realtime/scalableConnection';
+import { logger } from '@/lib/logger';
+import {
+  createTransientRedisErrorLogger,
+  isTransientRedisSocketError,
+  ScalableRedisConnection,
+} from '@/server/realtime/scalableConnection';
 
 const REDIS_ENV_KEYS = [
   'REDIS_URL',
@@ -74,5 +79,60 @@ describe('ScalableRedisConnection.buildScalableRedisConfig', () => {
     expect(config.standalone?.host).toBe('override-host');
     expect(config.standalone?.port).toBe(6390);
     expect(config.standalone?.db).toBe(1);
+  });
+});
+
+describe('Redis transient socket error handling', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('classifies ECONNRESET, EPIPE, and ETIMEDOUT as transient', () => {
+    const withCode = Object.assign(new Error('socket dropped'), { code: 'ECONNRESET' });
+    const withMessage = new Error('connect ETIMEDOUT');
+    const authError = new Error('NOAUTH Authentication required');
+    const refused = Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
+
+    expect(isTransientRedisSocketError(withCode)).toBe(true);
+    expect(isTransientRedisSocketError(withMessage)).toBe(true);
+    expect(isTransientRedisSocketError(authError)).toBe(false);
+    expect(isTransientRedisSocketError(refused)).toBe(false);
+  });
+
+  it('logs transient errors as warn until threshold, escalates with the Error, and resets on ready', () => {
+    const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+    const reporter = createTransientRedisErrorLogger(3);
+    const resetErr = Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
+
+    reporter.logError('Redis client error (role=worker)', resetErr);
+    reporter.logError('Redis client error (role=worker)', resetErr);
+    expect(warnSpy).toHaveBeenCalledTimes(2);
+    expect(errorSpy).not.toHaveBeenCalled();
+
+    reporter.logError('Redis client error (role=worker)', resetErr);
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(errorSpy).toHaveBeenCalledWith('Redis client error (role=worker)', resetErr, {
+      code: 'ECONNRESET',
+      consecutiveTransientErrors: 3,
+    });
+
+    reporter.reset();
+    reporter.logError('Redis client error (role=worker)', resetErr);
+    expect(warnSpy).toHaveBeenCalledTimes(3);
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('logs non-transient errors immediately as error with the Error instance', () => {
+    const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+    const reporter = createTransientRedisErrorLogger(3);
+    const oomErr = new Error('OOM command not allowed');
+
+    reporter.logError('Redis client error (role=worker)', oomErr, { workerId: 'w-1' });
+    expect(warnSpy).not.toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalledWith('Redis client error (role=worker)', oomErr, {
+      workerId: 'w-1',
+    });
   });
 });

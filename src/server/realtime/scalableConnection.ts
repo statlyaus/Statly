@@ -41,6 +41,59 @@ interface ConnectionHealth {
   error?: string;
 }
 
+const TRANSIENT_REDIS_ERROR_CODES = new Set(['ECONNRESET', 'EPIPE', 'ETIMEDOUT']);
+export const TRANSIENT_REDIS_ERROR_ESCALATION_THRESHOLD = 3;
+export const REDIS_HEALTH_CHECK_ERROR_ESCALATION_THRESHOLD = 2;
+
+export function isTransientRedisSocketError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  const code = (err as NodeJS.ErrnoException).code;
+  if (typeof code === 'string' && TRANSIENT_REDIS_ERROR_CODES.has(code)) {
+    return true;
+  }
+  return /\b(ECONNRESET|EPIPE|ETIMEDOUT)\b/.test(err.message);
+}
+
+/**
+ * Logs transient Redis socket resets as `warn` while `ioredis` reconnects, and escalates to
+ * `error` (forwarding the `Error` instance to Sentry) after `threshold` consecutive failures
+ * without a `ready` event — or immediately for non-transient errors.
+ */
+export function createTransientRedisErrorLogger(
+  threshold = TRANSIENT_REDIS_ERROR_ESCALATION_THRESHOLD
+): {
+  logError: (message: string, err: Error, context?: Record<string, unknown>) => void;
+  reset: () => void;
+} {
+  let consecutiveTransientErrors = 0;
+
+  return {
+    logError(message, err, context = {}) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (isTransientRedisSocketError(err)) {
+        consecutiveTransientErrors += 1;
+        const meta = {
+          ...context,
+          ...(code ? { code } : {}),
+          consecutiveTransientErrors,
+        };
+        if (consecutiveTransientErrors < threshold) {
+          logger.warn(message, { ...meta, error: err.message });
+          return;
+        }
+        logger.error(message, err, meta);
+        return;
+      }
+
+      consecutiveTransientErrors = 0;
+      logger.error(message, err, { ...context, ...(code ? { code } : {}) });
+    },
+    reset() {
+      consecutiveTransientErrors = 0;
+    },
+  };
+}
+
 function isNextProductionBuild(): boolean {
   return shouldDisableRedisClients();
 }
@@ -268,8 +321,10 @@ class ScalableRedisConnection {
       };
 
       const cluster = new Cluster(nodes, clusterOptions);
+      const errorLogger = createTransientRedisErrorLogger();
+      cluster.on('ready', () => errorLogger.reset());
       cluster.on('error', (err: Error) => {
-        logger.error(`Redis Cluster error (role=${role})`, { error: err.message });
+        errorLogger.logError(`Redis Cluster error (role=${role})`, err);
       });
 
       this.setupHealthAndHandlers(cluster);
@@ -308,9 +363,11 @@ class ScalableRedisConnection {
     };
 
     const client = new Redis(redisOptions);
-    client.on('error', (err: Error) =>
-      logger.error(`Redis client error (role=${role})`, { error: err.message })
-    );
+    const errorLogger = createTransientRedisErrorLogger();
+    client.on('ready', () => errorLogger.reset());
+    client.on('error', (err: Error) => {
+      errorLogger.logError(`Redis client error (role=${role})`, err);
+    });
 
     this.setupHealthAndHandlers(client);
     return client as unknown as IORedisClient;
@@ -432,10 +489,17 @@ class ScalableRedisConnection {
         error: error instanceof Error ? error.message : 'Unknown error',
       };
 
-      logger.error('Redis health check failed', {
-        consecutiveFailures: this.healthStatus.consecutiveFailures,
-        error: this.healthStatus.error,
-      });
+      if (this.healthStatus.consecutiveFailures < REDIS_HEALTH_CHECK_ERROR_ESCALATION_THRESHOLD) {
+        logger.warn('Redis health check failed', {
+          consecutiveFailures: this.healthStatus.consecutiveFailures,
+          error: this.healthStatus.error,
+        });
+      } else {
+        logger.error('Redis health check failed', error, {
+          consecutiveFailures: this.healthStatus.consecutiveFailures,
+          ...(error instanceof Error ? {} : { error: this.healthStatus.error }),
+        });
+      }
     }
   }
 

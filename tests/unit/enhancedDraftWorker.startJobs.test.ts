@@ -49,6 +49,7 @@ vi.mock('bullmq', () => ({
 vi.mock('@/lib/logger', () => ({ logger }));
 
 vi.mock('@/server/realtime/scalableConnection', () => ({
+  createTransientRedisErrorLogger: () => ({ logError: vi.fn(), reset: vi.fn() }),
   getRedisConnection: vi.fn(),
   ScalableRedisConnection: {
     getInstance: () => ({

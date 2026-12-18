@@ -53,7 +53,10 @@ describe('server logger.error reaches Sentry', () => {
     logger.error('Outbox event dead-lettered', 'timeout');
     await settle();
 
-    expect(sentry.captureMessage).toHaveBeenCalledWith('Outbox event dead-lettered', 'error');
+    expect(sentry.captureMessage).toHaveBeenCalledWith('Outbox event dead-lettered', {
+      level: 'error',
+      fingerprint: ['Outbox event dead-lettered'],
+    });
     expect(sentry.captureException).not.toHaveBeenCalled();
   });
 
@@ -84,7 +87,10 @@ describe('server logger.error reaches Sentry', () => {
 
     const entry = JSON.parse(vi.mocked(console.error).mock.calls[0][0] as string);
     expect(entry.context).toEqual({ leagueId: 'league-1', round: 4, reason: 'no-stats' });
-    expect(sentry.captureMessage).toHaveBeenCalledWith('Round scoring stalled', 'error');
+    expect(sentry.captureMessage).toHaveBeenCalledWith('Round scoring stalled', {
+      level: 'error',
+      fingerprint: ['Round scoring stalled'],
+    });
   });
 
   it('sends nothing while Sentry is not initialised', async () => {
