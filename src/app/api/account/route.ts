@@ -1,7 +1,9 @@
 import { type NextRequest, NextResponse } from 'next/server';
+import { PRIVATE_NO_STORE_HEADERS } from '@/lib/apiResponse';
 import { SESSION_COOKIE_NAME } from '@/lib/authConstants';
 import { DEVELOPMENT_AUTH_COOKIE } from '@/lib/devAuth';
 import { prisma } from '@/lib/prisma';
+import { isSameOriginRequest } from '@/lib/requestOrigin';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { deleteAccountForUser } from '@/server/account/deleteAccount';
 
@@ -9,17 +11,33 @@ const isProduction = process.env.NODE_ENV === 'production';
 const MIN_DISPLAY_NAME_LENGTH = 2;
 const MAX_DISPLAY_NAME_LENGTH = 60;
 
+function hasInvalidBrowserOrigin(request: NextRequest): boolean {
+  const hasOriginHeader = request.headers.get('origin') !== null;
+  const usesLegacyCookieOnly =
+    !request.headers.get('authorization') &&
+    Boolean(request.cookies.get(SESSION_COOKIE_NAME)?.value);
+  if (!hasOriginHeader && !usesLegacyCookieOnly) return false;
+  return !isSameOriginRequest(request);
+}
+
 /**
  * Updates the authenticated caller's profile display name.
  * Identity is always derived from the verified request credential.
  */
 export async function PATCH(request: NextRequest): Promise<NextResponse> {
   try {
+    if (hasInvalidBrowserOrigin(request)) {
+      return NextResponse.json(
+        { error: 'Invalid request origin' },
+        { status: 403, headers: PRIVATE_NO_STORE_HEADERS }
+      );
+    }
+
     const userId = await getAuthenticatedUserId(request);
     if (!userId) {
       return NextResponse.json(
         { error: 'Sign in to update your account.' },
-        { status: 401, headers: { 'Cache-Control': 'no-store' } }
+        { status: 401, headers: PRIVATE_NO_STORE_HEADERS }
       );
     }
 
@@ -59,11 +77,18 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
  */
 export async function DELETE(request: NextRequest): Promise<NextResponse> {
   try {
+    if (hasInvalidBrowserOrigin(request)) {
+      return NextResponse.json(
+        { error: 'Invalid request origin' },
+        { status: 403, headers: PRIVATE_NO_STORE_HEADERS }
+      );
+    }
+
     const userId = await getAuthenticatedUserId(request);
     if (!userId) {
       return NextResponse.json(
         { error: 'Sign in to delete your account.' },
-        { status: 401, headers: { 'Cache-Control': 'no-store' } }
+        { status: 401, headers: PRIVATE_NO_STORE_HEADERS }
       );
     }
 

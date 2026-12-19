@@ -1,9 +1,9 @@
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-import type { NextRequest } from 'next/server';
+import type { NextRequest, NextResponse } from 'next/server';
 
-import { commonErrors, successResponse } from '@/lib/apiResponse';
+import { commonErrors, PRIVATE_NO_STORE_HEADERS, successResponse } from '@/lib/apiResponse';
 import { logger } from '@/lib/logger';
 import { buildCanonicalPlayerId } from '@/lib/playerIdentity';
 import { formatLeagueTime } from '@/lib/leagueTime';
@@ -306,7 +306,10 @@ async function loadPrismaWaivers(input: {
   return waiversByLeagueId;
 }
 
-export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+export async function GET(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+): Promise<NextResponse> {
   const { id } = await context.params;
   const requestedPlayerId = decodeURIComponent(id);
 
@@ -338,12 +341,17 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       })
     );
 
-    return successResponse({
-      playerId: requestedPlayerId,
-      playerIds,
-      leagues,
-      generatedAt: new Date().toISOString(),
-    });
+    return successResponse(
+      {
+        playerId: requestedPlayerId,
+        playerIds,
+        leagues,
+        generatedAt: new Date().toISOString(),
+      },
+      200,
+      undefined,
+      PRIVATE_NO_STORE_HEADERS
+    );
   } catch (error) {
     logger.error('Failed to fetch player availability', error, { playerId: requestedPlayerId });
     return commonErrors.internalServerError('Failed to fetch player availability');
