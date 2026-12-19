@@ -2,10 +2,10 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { PRIVATE_NO_STORE_HEADERS } from '@/lib/apiResponse';
 import { SESSION_COOKIE_NAME } from '@/lib/authConstants';
 import { DEVELOPMENT_AUTH_COOKIE } from '@/lib/devAuth';
-import { prisma } from '@/lib/prisma';
 import { isSameOriginRequest } from '@/lib/requestOrigin';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { deleteAccountForUser } from '@/server/account/deleteAccount';
+import { saveAccountDisplayName } from '@/server/account/saveDisplayName';
 
 const isProduction = process.env.NODE_ENV === 'production';
 const MIN_DISPLAY_NAME_LENGTH = 2;
@@ -52,14 +52,10 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    const updated = await prisma.user.update({
-      where: { id: userId },
-      data: { displayName: rawName },
-      select: { displayName: true },
-    });
+    const displayName = await saveAccountDisplayName(userId, rawName);
 
     return NextResponse.json(
-      { ok: true, displayName: updated.displayName },
+      { ok: true, displayName },
       { status: 200, headers: { 'Cache-Control': 'no-store' } }
     );
   } catch (error) {
