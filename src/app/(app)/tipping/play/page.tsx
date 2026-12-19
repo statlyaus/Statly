@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import type { ReactElement } from 'react';
 
 import { TipSheet } from '@/components/tipping/TipSheet';
+import { loginRedirectPath } from '@/lib/safeRedirect';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { loadTippingRound } from '@/server/tipping/readModels';
 
@@ -18,9 +19,9 @@ export default async function TippingPlayPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<ReactElement> {
-  const userId = await getAuthenticatedUserIdFromServerContext();
-  if (!userId) redirect('/login?next=%2Ftipping%2Fplay');
   const params = await searchParams;
+  const userId = await getAuthenticatedUserIdFromServerContext();
+  if (!userId) redirect(loginRedirectPath('/tipping/play', params));
   const view = await loadTippingRound({
     userId,
     season: wholeNumber(params.season),
