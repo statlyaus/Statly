@@ -21,8 +21,10 @@ were chosen by the owner's standing instruction on 2026-12-16 where a choice was
   carry a predicted winning margin from 0 to 300; a margin on any other match is refused.
 - If a time change puts another match first after a tipster saved a margin, the margin stays on
   the match it was saved on: it still scores there, and the tipster can still change it there
-  (`tipsterMarginMatch`). A tipster can also put a margin on the match that now starts first. When
-  both carry a margin, the one on the earlier match counts.
+  (`tipsterMarginMatch`). Once the match that now starts first has begun, that margin can be
+  changed but not removed, because removing it would fall back on a margin error already known.
+  `saveTips` also takes a margin on the match that now starts first (the tip sheet does not offer
+  it); when both carry one, the earlier match's counts.
 
 ## Scoring
 

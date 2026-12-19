@@ -165,6 +165,20 @@ describe('tips through fixture changes', () => {
     });
     expect(other).toMatchObject({ ok: true, refused: [] });
 
+    // Once the match that now starts first has begun, the margin cannot be cleared to fall back on
+    // a result already known.
+    await prisma.aflMatch.update({
+      where: { matchUid: second },
+      data: { startTimeUtc: hoursFromNow(-1), status: 'in_progress' },
+    });
+    const cleared = await saveTips({
+      userId: USER,
+      season: SEASON,
+      round: 1,
+      tips: [{ matchUid: first, pickedClub: 'Geelong', margin: null }],
+    });
+    expect(cleared).toMatchObject({ ok: false, code: 'margin-not-allowed' });
+
     // Geelong win by 20; Carlton win by 40.
     await finalResult(first, ['Geelong', 90], ['Hawthorn', 70], '1904002');
     await finalResult(second, ['Carlton', 100], ['Richmond', 60], '1904003');

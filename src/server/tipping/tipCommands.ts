@@ -82,10 +82,10 @@ export async function saveTips(
   const liveMatchUids = new Set(roundMatches.map((match) => match.matchUid));
   // The round's margin match, or the match the tipster's stored margin is already on if a time
   // change has since put another match first.
-  const marginMatchUids = new Set([
-    marginMatchFor(roundMatches)?.matchUid,
-    tipsterMarginMatch(roundMatches, tipLookup(storedTips))?.matchUid,
-  ]);
+  const roundMarginMatch = marginMatchFor(roundMatches);
+  const storedTipOn = tipLookup(storedTips);
+  const ownMarginMatch = tipsterMarginMatch(roundMatches, storedTipOn);
+  const marginMatchUids = new Set([roundMarginMatch?.matchUid, ownMarginMatch?.matchUid]);
   const misplacedMargin = tips.find(
     (tip) => tip.margin !== null && !marginMatchUids.has(tip.matchUid)
   );
@@ -94,6 +94,25 @@ export async function saveTips(
       ok: false,
       code: 'margin-not-allowed',
       message: 'A margin goes only on the round’s first match.',
+    };
+  }
+  // Clearing that kept margin once the round's first match has started would swap in a margin
+  // error the tipster already knows.
+  const roundMarginStarted =
+    roundMarginMatch !== null && roundMarginMatch.startTimeUtc.getTime() <= Date.now();
+  const clearsKeptMargin = tips.some(
+    (tip) =>
+      tip.margin === null &&
+      roundMarginStarted &&
+      tip.matchUid === ownMarginMatch?.matchUid &&
+      tip.matchUid !== roundMarginMatch?.matchUid &&
+      storedTipOn(tip.matchUid)?.margin != null
+  );
+  if (clearsKeptMargin) {
+    return {
+      ok: false,
+      code: 'margin-not-allowed',
+      message: 'Your margin can’t be removed once the round’s first match has started.',
     };
   }
 
