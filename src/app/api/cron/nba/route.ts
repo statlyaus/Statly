@@ -24,7 +24,7 @@ const NO_STORE = { 'Cache-Control': 'no-store' };
 // with the cron secret. A rejected run (fetch_failed, parse_failed,
 // out_of_bounds, unlicensed_provider) wrote only its NbaIngestRun row and answers 422; any other
 // failure answers 500. Either way the scheduler logs it.
-export async function GET(request: NextRequest): Promise<NextResponse> {
+export async function GET(request: NextRequest): Promise<Response> {
   if (!(await isCronOrSchedulerAuthorized(request))) {
     return NextResponse.json(
       { ok: false, error: 'Unauthorized' },
@@ -75,6 +75,6 @@ async function runNbaIngestJob(job: NbaIngestJobName): Promise<NextResponse> {
   }
 }
 
-export async function POST(request: NextRequest): Promise<NextResponse> {
+export async function POST(request: NextRequest): Promise<Response> {
   return GET(request);
 }
