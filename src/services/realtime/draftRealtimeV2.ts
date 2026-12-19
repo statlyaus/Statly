@@ -164,6 +164,23 @@ export const DraftLobbyEventPayloadV2Schema = z
 
 export type DraftLobbyEventPayloadV2 = z.infer<typeof DraftLobbyEventPayloadV2Schema>;
 
+/** A draft ended early because no player was left to take; no pick goes with it. */
+export const DraftPoolExhaustedEventPayloadV2Schema = z
+  .object({
+    status: z.literal('COMPLETED'),
+    reason: z.literal('PLAYER_POOL_EXHAUSTED'),
+    currentPick: z.number().int().positive(),
+    plannedTotalPicks: z.number().int().positive(),
+    schedulingVersion: z.number().int().nonnegative(),
+    durationSeconds: z.number().int().positive(),
+    serverNow: IsoTimestampSchema,
+  })
+  .strict();
+
+export type DraftPoolExhaustedEventPayloadV2 = z.infer<
+  typeof DraftPoolExhaustedEventPayloadV2Schema
+>;
+
 const DraftRealtimeV2EnvelopeBaseSchema = z.object({
   v: z.literal(2),
   kind: z.literal('event'),
@@ -187,6 +204,7 @@ function withEventData<TEvent extends z.ZodType>(eventSchema: TEvent) {
 const DraftPickEnvelopeDataSchema = withEventData(DraftPickEventPayloadV2Schema);
 const DraftLifecycleEnvelopeDataSchema = withEventData(DraftLifecycleEventPayloadV2Schema);
 const DraftLobbyEnvelopeDataSchema = withEventData(DraftLobbyEventPayloadV2Schema);
+const DraftPoolExhaustedEnvelopeDataSchema = withEventData(DraftPoolExhaustedEventPayloadV2Schema);
 
 export const DraftRealtimeV2EventEnvelopeSchema = z
   .discriminatedUnion('event', [
@@ -200,7 +218,7 @@ export const DraftRealtimeV2EventEnvelopeSchema = z
     }).strict(),
     DraftRealtimeV2EnvelopeBaseSchema.extend({
       event: z.literal('draft:completed'),
-      data: DraftPickEnvelopeDataSchema,
+      data: z.union([DraftPickEnvelopeDataSchema, DraftPoolExhaustedEnvelopeDataSchema]),
     }).strict(),
     DraftRealtimeV2EnvelopeBaseSchema.extend({
       event: z.literal('draft:started'),

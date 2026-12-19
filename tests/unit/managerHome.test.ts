@@ -212,8 +212,12 @@ describe('loadManagerHome', () => {
     expect(client.socialMessage.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
-          OR: [{ leagueId: 'league-1', seasonId: 'season-1', type: 'SYSTEM' }],
+          leagueId: 'league-1',
+          seasonId: 'season-1',
+          type: 'SYSTEM',
+          deletedAt: null,
         },
+        take: 6,
       })
     );
     expect(home.leagues[0].recentActivity).toEqual([
@@ -232,6 +236,44 @@ describe('loadManagerHome', () => {
         involvesOpponent: false,
       },
     ]);
+  });
+
+  it('uses word boundaries for team name matching and queries each league independently', async () => {
+    const client = buildClient({
+      memberships: [
+        membership({ id: 'm1', teamName: 'Cats', league: { id: 'l1', activeSeasonId: 's1' } }),
+        membership({ id: 'm2', teamName: 'Lions', league: { id: 'l2', activeSeasonId: 's2' } }),
+      ],
+    });
+    client.socialMessage.findMany
+      .mockResolvedValueOnce([
+        {
+          id: 'a1',
+          leagueId: 'l1',
+          content: 'Wildcats dropped a player.',
+          createdAt: new Date('2026-09-26T09:00:00.000Z'),
+        },
+        {
+          id: 'a2',
+          leagueId: 'l1',
+          content: 'Cats added a player.',
+          createdAt: new Date('2026-09-26T08:00:00.000Z'),
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          id: 'a3',
+          leagueId: 'l2',
+          content: 'Lions signed a rookie.',
+          createdAt: new Date('2026-09-26T07:00:00.000Z'),
+        },
+      ]);
+
+    const home = await loadManagerHome({ userId: 'user-1', now }, client as never);
+
+    expect(client.socialMessage.findMany).toHaveBeenCalledTimes(2);
+    expect(home.leagues[0].recentActivity?.map((e) => e.involvesYourTeam)).toEqual([false, true]);
+    expect(home.leagues[1].recentActivity?.map((e) => e.involvesYourTeam)).toEqual([true]);
   });
 
   it('marks live drafts with the pick on the clock and owners as commissioners', async () => {

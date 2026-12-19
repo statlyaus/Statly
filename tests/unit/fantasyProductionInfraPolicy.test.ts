@@ -100,6 +100,15 @@ describe('fantasy production GCP infrastructure policy', () => {
     }
   });
 
+  it('runs the ETL on every AFL match day, Monday public holidays included', () => {
+    const scheduler = readInfra('scheduler.tf');
+    const etlJob = scheduler.slice(scheduler.indexOf('"etl_match_windows"'));
+    const schedule = /schedule\s*=\s*"0 [\d,]+ \* \* ([\d,]+)"/.exec(etlJob)?.[1];
+
+    // Cron day numbers: 0 Sunday, 1 Monday, 4 Thursday, 5 Friday, 6 Saturday.
+    expect(schedule?.split(',').sort()).toEqual(['0', '1', '4', '5', '6']);
+  });
+
   it('keeps etl/deploy.sh aligned with Australian region, 1Gi memory, and Cloud SQL support', () => {
     const deploySh = readFileSync(join(process.cwd(), 'etl/deploy.sh'), 'utf8');
 

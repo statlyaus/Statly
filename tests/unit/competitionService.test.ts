@@ -11,6 +11,8 @@ const loggerMocks = vi.hoisted(() => ({
 }));
 
 const txMocks = vi.hoisted(() => ({
+  $queryRaw: vi.fn(),
+  leagueMember: { findMany: vi.fn() },
   leagueSettings: {
     updateMany: vi.fn(),
     update: vi.fn(),
@@ -69,6 +71,7 @@ describe('publishCompetition', () => {
       },
       members: ['a', 'b', 'c', 'd'].map((id) => ({ id })),
     });
+    txMocks.leagueMember.findMany.mockResolvedValue(['a', 'b', 'c', 'd'].map((id) => ({ id })));
     txMocks.leagueSettings.updateMany.mockResolvedValue({ count: 1 });
     txMocks.leagueSettings.update.mockResolvedValue({});
     txMocks.leagueMatchupScore.deleteMany.mockResolvedValue({ count: 8 });

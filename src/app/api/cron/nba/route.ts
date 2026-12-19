@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
-import { isCronRequestAuthorized } from '@/lib/cronAuth';
+import { isCronOrSchedulerAuthorized } from '@/lib/cronAuth';
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { isCronMonitorSlug, monitorCronRun } from '@/server/cron/cronMonitors';
@@ -24,8 +24,8 @@ const NO_STORE = { 'Cache-Control': 'no-store' };
 // with the cron secret. A rejected run (fetch_failed, parse_failed,
 // out_of_bounds, unlicensed_provider) wrote only its NbaIngestRun row and answers 422; any other
 // failure answers 500. Either way the scheduler logs it.
-export async function GET(request: NextRequest) {
-  if (!isCronRequestAuthorized(request)) {
+export async function GET(request: NextRequest): Promise<Response> {
+  if (!(await isCronOrSchedulerAuthorized(request))) {
     return NextResponse.json(
       { ok: false, error: 'Unauthorized' },
       { status: 401, headers: NO_STORE }
@@ -75,6 +75,6 @@ async function runNbaIngestJob(job: NbaIngestJobName): Promise<NextResponse> {
   }
 }
 
-export async function POST(request: NextRequest) {
+export async function POST(request: NextRequest): Promise<Response> {
   return GET(request);
 }

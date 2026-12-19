@@ -86,6 +86,13 @@ interface SavedMockDraftEntry {
 
 const HISTORY_STORAGE_KEY = 'statly_practice_draft_history_v1';
 const CHEAT_SHEET_STORAGE_KEY = 'statly_practice_cheat_sheet_v1';
+const ACTIVE_DRAFT_STORAGE_KEY = 'statly_practice_draft_active_v1';
+
+interface SavedActiveDraft {
+  draftState: PracticeDraftState;
+  queueIds: string[];
+  puntedCategories: PracticeCategoryKey[];
+}
 
 type PositionFilter = 'ALL' | 'DEF' | 'MID' | 'RUC' | 'FWD';
 type RailTab = 'SQUAD' | 'QUEUE' | 'SHEET' | 'LOG' | 'TEAMS';
@@ -176,6 +183,42 @@ function loadSavedCheatSheet(): string[] {
   }
 }
 
+function loadSavedActiveDraft(): SavedActiveDraft | null {
+  try {
+    const raw = window.localStorage.getItem(ACTIVE_DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SavedActiveDraft> | null;
+    if (
+      !parsed?.draftState ||
+      parsed.draftState.completed ||
+      !parsed.draftState.config?.positionLimits ||
+      typeof parsed.draftState.currentPickNumber !== 'number' ||
+      typeof parsed.draftState.totalPicks !== 'number' ||
+      !Array.isArray(parsed.draftState.teams) ||
+      !Array.isArray(parsed.draftState.picks)
+    ) {
+      return null;
+    }
+    return {
+      draftState: parsed.draftState,
+      queueIds: Array.isArray(parsed.queueIds)
+        ? parsed.queueIds.filter((id): id is string => typeof id === 'string')
+        : [],
+      puntedCategories: Array.isArray(parsed.puntedCategories) ? parsed.puntedCategories : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+function clearSavedActiveDraft(): void {
+  try {
+    window.localStorage.removeItem(ACTIVE_DRAFT_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
 function formatByeRounds(byeRounds?: number[]): string {
   if (!byeRounds || byeRounds.length === 0) return '—';
   const midSeason = byeRounds.filter((r) => r >= 11 && r <= 16);
@@ -217,12 +260,14 @@ export default function PracticeDraftWorkspace({
   const [boardOpen, setBoardOpen] = useState(false);
   const [copiedRecap, setCopiedRecap] = useState(false);
   const [savedHistory, setSavedHistory] = useState<SavedMockDraftEntry[]>([]);
+  const [savedActiveDraft, setSavedActiveDraft] = useState<SavedActiveDraft | null>(null);
   const [cheatSheetIds, setCheatSheetIds] = useState<string[]>([]);
   const [useCheatSheetOrder, setUseCheatSheetOrder] = useState(false);
   const savedCompletionRef = useRef<number | null>(null);
 
   useEffect(() => {
     setSavedHistory(loadSavedHistory());
+    setSavedActiveDraft(loadSavedActiveDraft());
     setCheatSheetIds(loadSavedCheatSheet());
   }, []);
 
@@ -282,7 +327,33 @@ export default function PracticeDraftWorkspace({
     setUserSlotChoice('RANDOM');
   }, []);
 
+  const resumeSavedDraft = useCallback(() => {
+    if (!savedActiveDraft) return;
+    setDraftState(savedActiveDraft.draftState);
+    setQueueIds(savedActiveDraft.queueIds);
+    setPuntedCategories(savedActiveDraft.puntedCategories);
+    setSecondsLeft(savedActiveDraft.draftState.config.pickSeconds);
+    setPaused(false);
+    setInspectedPlayerId(null);
+    setBoardOpen(false);
+    savedCompletionRef.current = null;
+    setSavedActiveDraft(null);
+  }, [savedActiveDraft]);
+
+  const discardSavedDraft = useCallback(() => {
+    clearSavedActiveDraft();
+    setSavedActiveDraft(null);
+  }, []);
+
+  const handleResetDraft = useCallback(() => {
+    clearSavedActiveDraft();
+    setSavedActiveDraft(null);
+    setDraftState(null);
+  }, []);
+
   const startDraft = useCallback(() => {
+    clearSavedActiveDraft();
+    setSavedActiveDraft(null);
     const seed = makeFreshSeed();
     const resolvedSlot =
       userSlotChoice === 'RANDOM'
@@ -345,7 +416,7 @@ export default function PracticeDraftWorkspace({
       if (!team?.isUser) return current;
       const priorityIds = useCheatSheetOrder ? [...queueIds, ...cheatSheetIds] : queueIds;
       const picked = chooseUserAutoPick(current, players, priorityIds);
-      if (!picked) return current;
+      if (!picked) return { ...current, completed: true };
       return applyPracticePick(current, picked, true);
     });
   }, [cheatSheetIds, players, queueIds, useCheatSheetOrder]);
@@ -358,7 +429,10 @@ export default function PracticeDraftWorkspace({
         const team = getOnClockTeam(next);
         if (!team || team.isUser) break;
         const picked = chooseBotPick(next, players, team);
-        if (!picked) break;
+        if (!picked) {
+          next = { ...next, completed: true };
+          break;
+        }
         next = applyPracticePick(next, picked, true);
       }
       return next;
@@ -395,7 +469,7 @@ export default function PracticeDraftWorkspace({
         const activeTeam = getOnClockTeam(current);
         if (!activeTeam || activeTeam.isUser) return current;
         const picked = chooseBotPick(current, players, activeTeam);
-        if (!picked) return current;
+        if (!picked) return { ...current, completed: true };
         return applyPracticePick(current, picked, true);
       });
     }, delay);
@@ -430,6 +504,23 @@ export default function PracticeDraftWorkspace({
     }, 1000);
     return () => window.clearTimeout(timer);
   }, [draftState, handleUserAutoPick, paused, secondsLeft, soundEnabled]);
+
+  // Persist in-progress draft so a page refresh doesn't lose picks
+  useEffect(() => {
+    if (!draftState) return;
+    if (draftState.completed) {
+      clearSavedActiveDraft();
+      return;
+    }
+    try {
+      window.localStorage.setItem(
+        ACTIVE_DRAFT_STORAGE_KEY,
+        JSON.stringify({ draftState, queueIds, puntedCategories })
+      );
+    } catch {
+      // Ignore storage quota errors.
+    }
+  }, [draftState, puntedCategories, queueIds]);
 
   // Save completed mock draft to localStorage once per draft seed
   useEffect(() => {
@@ -663,6 +754,37 @@ export default function PracticeDraftWorkspace({
               re-ranking, snake pick train, tier-cliff alerts, live team balance, and report cards.
             </p>
           </div>
+
+          {savedActiveDraft && (
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-foreground bg-card px-5 py-4 shadow-sm">
+              <div className="text-sm">
+                <span className="font-semibold">Resume draft in progress.</span>{' '}
+                <span className="text-muted-foreground">
+                  Pick #{savedActiveDraft.draftState.currentPickNumber} of{' '}
+                  {savedActiveDraft.draftState.totalPicks} (
+                  {savedActiveDraft.draftState.config.teamCount} teams,{' '}
+                  {savedActiveDraft.draftState.config.format.toLowerCase()}).
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={discardSavedDraft}
+                  className={buttonStyles({ variant: 'outline', size: 'sm' })}
+                >
+                  Discard
+                </button>
+                <button
+                  type="button"
+                  onClick={resumeSavedDraft}
+                  className={buttonStyles({ variant: 'primary', size: 'sm' })}
+                >
+                  <Play className="size-3.5" aria-hidden="true" />
+                  Resume draft
+                </button>
+              </div>
+            </section>
+          )}
 
           {!isAuthenticated && (
             <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-5 py-4 shadow-sm">
@@ -1216,7 +1338,7 @@ export default function PracticeDraftWorkspace({
               </button>
               <button
                 type="button"
-                onClick={() => setDraftState(null)}
+                onClick={handleResetDraft}
                 className={buttonStyles()}
               >
                 <RotateCcw className="size-4" aria-hidden="true" />
@@ -1714,7 +1836,13 @@ export default function PracticeDraftWorkspace({
                                   ? fitCheck.reason
                                   : !isUserTurn
                                     ? 'Wait for your turn'
-                                    : `Draft ${player.name}`
+                                    : userRosterAllocation?.benchFull &&
+                                        userRosterAllocation.unfilledPositions.length > 0 &&
+                                        !userRosterAllocation.unfilledPositions.some((pos) =>
+                                          positionSuitsSlot(player.position, pos)
+                                        )
+                                      ? `Draft ${player.name} (shifts a dual-position player to open a spot)`
+                                      : `Draft ${player.name}`
                               }
                               onClick={() => handleUserDraft(player)}
                               className={buttonStyles({ variant: 'primary', size: 'sm' })}

@@ -94,14 +94,15 @@ resource "google_cloud_scheduler_job" "cron" {
   ]
 }
 
-# Launch the statly-etl Cloud Run Job during AFL match windows (Thu-Sun Melbourne) instead of
-# running a container 24/7. Each execution runs up to 6 hours and exits cleanly.
+# Launch the statly-etl Cloud Run Job during AFL match windows (Thu-Mon Melbourne) instead of
+# running a container 24/7. Each execution runs up to 6 hours and exits cleanly. Monday is in the
+# list for public-holiday games (Easter Monday, King's Birthday).
 resource "google_cloud_scheduler_job" "etl_match_windows" {
   project          = var.gcp_project_id
   region           = var.scheduler_region
   name             = "statly-etl-match-windows"
   description      = "Triggers statly-etl every 6 hours on AFL match days (Thu-Mon Melbourne)."
-  schedule         = "0 12,18 * * 4,5,6,0"
+  schedule         = "0 12,18 * * 1,4,5,6,0"
   time_zone        = "Australia/Melbourne"
   attempt_deadline = "180s"
   paused           = !var.enable_schedules

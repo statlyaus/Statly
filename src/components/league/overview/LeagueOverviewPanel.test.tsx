@@ -66,7 +66,7 @@ describe('LeagueOverviewPanel first-run checklist', () => {
     expect(within(checklist()).getByText('JOIN1234')).toBeInTheDocument();
     expect(
       within(checklist()).getByText(
-        'Anyone with the link or code can join until the league is full or the draft starts.'
+        'Anyone with the link or code can join until the league is full, its fixtures are set or the draft starts.'
       )
     ).toBeInTheDocument();
 

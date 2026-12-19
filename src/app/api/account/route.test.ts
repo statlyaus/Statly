@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   deleteUser: vi.fn(),
   firebaseAdminIsDisabled: vi.fn(() => false),
   isServerDevelopmentAuthEnabled: vi.fn(() => false),
+  removeDeletedAccountFromLeague: vi.fn(),
   tx: {
     session: { deleteMany: vi.fn() },
     user: {
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
       update: vi.fn(),
     },
     leagueMember: { updateMany: vi.fn() },
+    league: { findMany: vi.fn(async (): Promise<Array<{ id: string }>> => []) },
     tippingComp: { findMany: vi.fn(async () => []), update: vi.fn(), delete: vi.fn() },
     tippingCompMember: { findFirst: vi.fn(), deleteMany: vi.fn() },
     tip: { deleteMany: vi.fn() },
@@ -33,6 +35,10 @@ vi.mock('@/lib/devAuth', () => ({
   DEVELOPMENT_AUTH_COOKIE: 'statly_dev_auth',
   DEVELOPMENT_AUTH_USER_ID: 'dev-user-1',
   isServerDevelopmentAuthEnabled: mocks.isServerDevelopmentAuthEnabled,
+}));
+
+vi.mock('@/server/leagues/memberCommands', () => ({
+  removeDeletedAccountFromLeague: mocks.removeDeletedAccountFromLeague,
 }));
 
 vi.mock('@/lib/prisma', () => ({
@@ -125,6 +131,32 @@ describe('DELETE /api/account', () => {
     expect(mocks.deleteUser).toHaveBeenCalledWith('user-member-1');
   });
 
+  it('refuses with 409 and the league named while a draft is under way', async () => {
+    mocks.getAuthenticatedUserId.mockResolvedValue('user-drafting-1');
+    mocks.tx.user.findUnique.mockResolvedValue({
+      id: 'user-drafting-1',
+      _count: { leagues: 1, ownedLeagues: 0 },
+    });
+    mocks.tx.league.findMany.mockResolvedValueOnce([{ id: 'league-1' }]);
+    const message =
+      'Your draft in Footy Mates is under way. You can delete your account once it finishes.';
+    mocks.removeDeletedAccountFromLeague.mockResolvedValueOnce({
+      ok: false,
+      code: 'draft-running',
+      message,
+    });
+
+    const response = await DELETE(
+      new NextRequest('http://localhost/api/account', { method: 'DELETE' })
+    );
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: message, code: 'draft-running' });
+    expect(mocks.tx.user.update).not.toHaveBeenCalled();
+    expect(mocks.deleteUser).not.toHaveBeenCalled();
+    expect(response.headers.get('set-cookie')).toBeNull();
+  });
+
   it('succeeds idempotently when Firebase Auth reports auth/user-not-found', async () => {
     mocks.getAuthenticatedUserId.mockResolvedValue('user-missing-fb');
     mocks.tx.user.findUnique.mockResolvedValue(null);
@@ -179,5 +211,37 @@ describe('PATCH /api/account', () => {
       data: { displayName: 'Robbo Coach' },
       select: { displayName: true },
     });
+  });
+
+  it('rejects cross-origin requests and cookie-only requests without a same-origin header', async () => {
+    mocks.getAuthenticatedUserId.mockResolvedValue('user-1');
+
+    const crossOriginDelete = await DELETE(
+      new NextRequest('https://fantasy.statly.com.au/api/account', {
+        method: 'DELETE',
+        headers: { origin: 'https://evil.example' },
+      })
+    );
+    expect(crossOriginDelete.status).toBe(403);
+    expect(mocks.tx.session.deleteMany).not.toHaveBeenCalled();
+
+    const cookieOnlyDelete = await DELETE(
+      new NextRequest('https://fantasy.statly.com.au/api/account', {
+        method: 'DELETE',
+        headers: { cookie: 'statly_session=legacy-cookie-value' },
+      })
+    );
+    expect(cookieOnlyDelete.status).toBe(403);
+    expect(mocks.tx.session.deleteMany).not.toHaveBeenCalled();
+
+    const crossOriginPatch = await PATCH(
+      new NextRequest('https://fantasy.statly.com.au/api/account', {
+        method: 'PATCH',
+        headers: { origin: 'https://evil.example' },
+        body: JSON.stringify({ displayName: 'Hijacked' }),
+      })
+    );
+    expect(crossOriginPatch.status).toBe(403);
+    expect(mocks.tx.user.update).not.toHaveBeenCalled();
   });
 });

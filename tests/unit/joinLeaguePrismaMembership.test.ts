@@ -5,9 +5,14 @@ const mocks = vi.hoisted(() => ({
   getAuthenticatedUserId: vi.fn(),
   findPrismaLeagueIdByInviteCode: vi.fn(),
   joinLeague: vi.fn(),
+  checkJoinRateLimit: vi.fn(),
 }));
 
 vi.mock('@/lib/serverAuth', () => ({ getAuthenticatedUserId: mocks.getAuthenticatedUserId }));
+vi.mock('@/lib/rateLimit', () => ({
+  rateLimitConfigs: { heavy: {} },
+  withRateLimit: () => mocks.checkJoinRateLimit,
+}));
 vi.mock('@/server/leagues/memberCommands', () => ({
   findPrismaLeagueIdByInviteCode: mocks.findPrismaLeagueIdByInviteCode,
   joinLeague: mocks.joinLeague,
@@ -44,8 +49,31 @@ describe('join league route membership authority', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     mocks.getAuthenticatedUserId.mockResolvedValue('joining-user');
+    mocks.checkJoinRateLimit.mockResolvedValue({ success: true });
     mocks.findPrismaLeagueIdByInviteCode.mockResolvedValue(null);
     mocks.joinLeague.mockResolvedValue(JOINED);
+  });
+
+  it('rate-limits repeated invite code join attempts per signed-in user', async () => {
+    mocks.checkJoinRateLimit.mockResolvedValueOnce({
+      success: false,
+      status: 429,
+      headers: { 'Retry-After': '60' },
+    });
+
+    const { POST } = await import('@/app/api/leagues/join/route');
+    const response = await POST(
+      new Request('http://localhost/api/leagues/join', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ code: 'GUESS123' }),
+      }) as NextRequest
+    );
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get('Retry-After')).toBe('60');
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(mocks.findPrismaLeagueIdByInviteCode).not.toHaveBeenCalled();
   });
 
   it('joins a Prisma league through the Prisma command without Firestore projection', async () => {
@@ -75,6 +103,11 @@ describe('join league route membership authority', () => {
   it.each([
     ['league-full', 'League is full', 400],
     ['draft-started', 'League is no longer accepting new members', 400],
+    [
+      'competition-published',
+      "This league's fixtures are already set, so it isn't taking new teams.",
+      409,
+    ],
     ['already-member', 'Already a member of this league', 400],
     ['team-name-taken', 'Team name already taken', 400],
   ] as const)('reports the %s command refusal', async (code, message, status) => {

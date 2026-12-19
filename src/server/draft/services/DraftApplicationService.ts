@@ -34,11 +34,13 @@ import type {
   DraftPickEventPayload,
   DraftPickSnapshot,
   DraftPlayerSnapshot,
+  DraftPoolExhaustedEventPayload,
   DraftSettingsSnapshot,
 } from '../domain/draftTypes';
 
 type PickCommandData = {
-  pick: { player: { id: string; name: string } };
+  /** Absent only when auto-pick found no player left and ended the draft instead. */
+  pick?: { player: { id: string; name: string } };
   eventPick?: DraftPickEventPayload;
   idempotent?: boolean;
   wasQueued?: boolean;
@@ -383,6 +385,57 @@ async function commitPickInTx(
       },
     }));
   }
+}
+
+// Ends the draft at the pick it is on when no player is left to take. The pool is shared by every
+// team, so no later pick could be filled either. The pick total shrinks to the picks made, and
+// transactPick projects the rosters as it does for a last pick.
+async function completeExhaustedDraftInTx(
+  tx: TxClient,
+  draft: DraftAggregate
+): Promise<PickResult> {
+  const completedAt = new Date();
+  const schedulingVersion = draft.schedulingVersion + 1;
+  const clockDurationSeconds = draft.clockDurationSeconds ?? draft.settings.pickSeconds;
+  const payload: DraftPoolExhaustedEventPayload = {
+    status: DraftStatus.COMPLETED,
+    reason: 'PLAYER_POOL_EXHAUSTED',
+    currentPick: draft.currentPick,
+    plannedTotalPicks: draft.totalPicks,
+    schedulingVersion,
+    durationSeconds: clockDurationSeconds,
+    serverNow: completedAt.toISOString(),
+  };
+  const events = buildCommandEvents('draft:completed');
+  const transition = await draftRepository.transitionDraftClock(tx, {
+    draftId: draft.id,
+    leagueId: draft.leagueId,
+    currentSchedulingVersion: draft.schedulingVersion,
+    expectedStatus: DraftStatus.LIVE,
+    expectedCurrentPick: draft.currentPick,
+    status: DraftStatus.COMPLETED,
+    totalPicks: draft.currentPick - 1,
+    completedAt,
+    pickStartedAt: null,
+    pickDeadlineAt: null,
+    pausedRemainingSeconds: null,
+    clockDurationSeconds,
+    events: buildClockTransitionEvents({ events, payload }),
+  });
+  if (transition.count !== 1) {
+    throw new Error('conflict:Draft scheduling changed');
+  }
+
+  return {
+    draftId: draft.id,
+    leagueId: draft.leagueId,
+    isComplete: true,
+    currentPick: draft.currentPick,
+    events,
+    publishState: true,
+    outboxEventIds: transition.events.map((event) => event.id),
+    data: { schedulingVersion, pickDeadlineAt: null },
+  };
 }
 
 export class DraftApplicationService {
@@ -777,8 +830,9 @@ export class DraftApplicationService {
         selectedPlayer ??= ranked[0] ?? null;
       }
 
+      // Nobody left in the pool: the catalogue sync can retire players after the pick total was set.
       if (!selectedPlayer) {
-        throw new Error('bad_request:No available players to auto-pick');
+        return completeExhaustedDraftInTx(tx, draft);
       }
 
       return commitPickInTx(tx, draft, turn, {

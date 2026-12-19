@@ -1,12 +1,16 @@
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import { commonErrors } from '@/lib/apiResponse';
+import { commonErrors, PRIVATE_NO_STORE_HEADERS } from '@/lib/apiResponse';
+import { rateLimitConfigs, withRateLimit } from '@/lib/rateLimit';
 import { announceMemberChange } from '@/server/leagues/memberActivity';
 import type { JoinLeagueRequest } from '@/types/leagues';
 import { findPrismaLeagueIdByInviteCode, joinLeague } from '@/server/leagues/memberCommands';
 
 export const runtime = 'nodejs';
+
+// Invite codes are short, so guesses are rate limited per signed-in user.
+const checkJoinRateLimit = withRateLimit(rateLimitConfigs.heavy);
 
 function normalizeInviteCode(code: string): string {
   return code.replace(/[^a-z0-9]/gi, '').toUpperCase();
@@ -26,7 +30,10 @@ async function joinPrismaLeague(
     if (result.code === 'league-not-found') return null;
     return NextResponse.json(
       { success: false, error: result.message, code: result.code },
-      { status: 400 }
+      {
+        status: result.code === 'competition-published' ? 409 : 400,
+        headers: PRIVATE_NO_STORE_HEADERS,
+      }
     );
   }
 
@@ -51,14 +58,29 @@ async function joinPrismaLeague(
         },
       },
     },
-    { status: 201 }
+    { status: 201, headers: PRIVATE_NO_STORE_HEADERS }
   );
 }
 
 // POST /api/leagues/join - Join league by code
-export async function POST(req: NextRequest) {
+export async function POST(req: NextRequest): Promise<NextResponse> {
   const userId = await getAuthenticatedUserId(req);
-  if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!userId) {
+    return NextResponse.json(
+      { error: 'Unauthorized' },
+      { status: 401, headers: PRIVATE_NO_STORE_HEADERS }
+    );
+  }
+
+  const limit = await checkJoinRateLimit(req, { userId });
+  if (!limit.success) {
+    const response = NextResponse.json(
+      { success: false, error: 'Too many join attempts. Wait a few minutes, then try again.' },
+      { status: limit.status, headers: PRIVATE_NO_STORE_HEADERS }
+    );
+    for (const [name, value] of Object.entries(limit.headers)) response.headers.set(name, value);
+    return response;
+  }
 
   try {
     const body = (await req.json()) as JoinLeagueRequest;

@@ -26,16 +26,20 @@ import { MISSED_TIP_HINT, MISSED_TIP_LABEL, roundLabel } from './tippingFormat';
 const RULES = ['AWAY', 'HOME', 'NONE'] as const;
 
 async function send(url: string, method: string, body?: unknown) {
-  const response = await authenticatedFetch(url, {
-    method,
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const json = (await response.json().catch(() => null)) as {
-    success?: boolean;
-    error?: string;
-  } | null;
-  return { ok: response.ok && Boolean(json?.success), error: json?.error };
+  try {
+    const response = await authenticatedFetch(url, {
+      method,
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const json = (await response.json().catch(() => null)) as {
+      success?: boolean;
+      error?: string;
+    } | null;
+    return { ok: response.ok && Boolean(json?.success), error: json?.error };
+  } catch {
+    return { ok: false, error: 'Check your connection and try again.' };
+  }
 }
 
 export function CompView({ view }: { view: TippingCompView }): React.JSX.Element {

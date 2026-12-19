@@ -1,4 +1,4 @@
-import { LeagueRole, type Prisma, type PrismaClient } from '@prisma/client';
+import { DraftStatus, LeagueRole, type Prisma, type PrismaClient } from '@prisma/client';
 
 import { prisma as defaultPrisma } from '@/lib/prisma';
 import { buildExternalUserEmail } from '@/lib/externalUserEmail';
@@ -25,7 +25,12 @@ export type MemberCommandFailureCode =
   | 'competition-published';
 
 export type JoinLeagueFailureCode =
-  'league-not-found' | 'draft-started' | 'league-full' | 'already-member' | 'team-name-taken';
+  | 'league-not-found'
+  | 'draft-started'
+  | 'competition-published'
+  | 'league-full'
+  | 'already-member'
+  | 'team-name-taken';
 
 export type MemberCommandResult<T, Code extends string = MemberCommandFailureCode> =
   { ok: true; data: T } | { ok: false; code: Code; message: string };
@@ -50,6 +55,7 @@ async function loadLeagueForCommand(tx: Prisma.TransactionClient, leagueId: stri
     where: { id: leagueId },
     select: {
       id: true,
+      name: true,
       ownerId: true,
       settings: {
         select: { competitionPublishedAt: true, leagueFormat: true, bloodsuckerMemberId: true },
@@ -63,6 +69,8 @@ async function loadLeagueForCommand(tx: Prisma.TransactionClient, leagueId: stri
           isActive: true,
           status: true,
           draftSlot: true,
+          isCoCommissioner: true,
+          joinedAt: true,
         },
       },
       drafts: {
@@ -110,10 +118,6 @@ export function memberRemovalBlock(
 }
 
 /**
- * Removes a member while the league is still forming. Once a draft starts or the competition is
- * published, rosters, fixtures and standings depend on every team, so the member stays.
- */
-/**
  * Takes the League row lock before membership is read (a no-op write on PostgreSQL; SQLite already
  * serializes transactions), so join, remove, transfer and update never interleave. False when the
  * league does not exist.
@@ -136,6 +140,63 @@ export interface RemovedMember {
   draftId: string | null;
 }
 
+type LeagueForCommand = NonNullable<Awaited<ReturnType<typeof loadLeagueForCommand>>>;
+type LeagueMemberForCommand = LeagueForCommand['members'][number];
+
+/**
+ * Ends an active membership and audits it. While the draft has not started, a departing Bloodsucker
+ * is cleared and the draft order is rewritten without the member; once it has started, the order,
+ * slots and format are history and stay. The caller holds the League row lock.
+ */
+async function endMembership(
+  tx: Prisma.TransactionClient,
+  league: LeagueForCommand,
+  target: LeagueMemberForCommand,
+  input: { actorMemberId: string | null; payload: Record<string, string | boolean> }
+): Promise<{ leftAt: Date; remaining: LeagueMemberForCommand[] }> {
+  const draft = league.drafts[0];
+  const beforeDraft = !hasDraftStarted(draft);
+  const leftAt = new Date();
+  await tx.leagueMember.update({
+    where: { id: target.id },
+    data: { isActive: false, status: 'REMOVED', leftAt, ...(beforeDraft && { draftSlot: null }) },
+  });
+  await tx.leagueCompetitionAudit.create({
+    data: {
+      leagueId: league.id,
+      actorMemberId: input.actorMemberId,
+      eventType: 'MEMBER_REMOVED',
+      payloadJson: { memberId: target.id, userId: target.userId, ...input.payload },
+    },
+  });
+
+  const remaining = league.members
+    .filter(isActivePrismaMembership)
+    .filter((member) => member.id !== target.id);
+  if (beforeDraft) {
+    // BR-07: a departing Bloodsucker clears the setting, so the draft blocks until a new one is set.
+    await clearBloodsuckerOnDeparture(tx, {
+      leagueId: league.id,
+      memberId: target.id,
+      actorMemberId: input.actorMemberId,
+    });
+    // BR-09: the Bloodsucker stays out of the order. A departing Bloodsucker was cleared above.
+    await writeDraftOrder(tx, {
+      draftId: draft?.id ?? null,
+      members: remaining,
+      settings:
+        league.settings?.bloodsuckerMemberId === target.id
+          ? { ...league.settings, bloodsuckerMemberId: null }
+          : league.settings,
+    });
+  }
+  return { leftAt, remaining };
+}
+
+/**
+ * Removes a member while the league is still forming. Once a draft starts or the competition is
+ * published, rosters, fixtures and standings depend on every team, so the member stays.
+ */
 export async function removeLeagueMember(
   input: MemberCommandInput,
   client: CommandClient = defaultPrisma
@@ -167,38 +228,10 @@ export async function removeLeagueMember(
     const block = memberRemovalBlock(draft, league.settings?.competitionPublishedAt);
     if (block) return fail(block.code, block.message);
 
-    const leftAt = new Date();
-    await tx.leagueMember.update({
-      where: { id: target.id },
-      data: { isActive: false, status: 'REMOVED', leftAt, draftSlot: null },
-    });
-    const actorMemberId =
-      activeMembers.find((member) => member.userId === input.actorUserId)?.id ?? null;
-    await tx.leagueCompetitionAudit.create({
-      data: {
-        leagueId: league.id,
-        actorMemberId,
-        eventType: 'MEMBER_REMOVED',
-        payloadJson: { memberId: target.id, userId: input.targetUserId, left: isSelf },
-      },
-    });
-    // BR-07: a departing Bloodsucker clears the setting, so the draft blocks until a new one is set.
-    await clearBloodsuckerOnDeparture(tx, {
-      leagueId: league.id,
-      memberId: target.id,
+    const { leftAt, remaining } = await endMembership(tx, league, target, {
       actorMemberId:
         activeMembers.find((member) => member.userId === input.actorUserId)?.id ?? null,
-    });
-
-    const remaining = activeMembers.filter((member) => member.id !== target.id);
-    // BR-09: the Bloodsucker stays out of the order. A departing Bloodsucker was cleared above.
-    await writeDraftOrder(tx, {
-      draftId: draft?.id ?? null,
-      members: remaining,
-      settings:
-        league.settings?.bloodsuckerMemberId === target.id
-          ? { ...league.settings, bloodsuckerMemberId: null }
-          : league.settings,
+      payload: { left: isSelf },
     });
 
     return {
@@ -353,6 +386,72 @@ export async function transferLeagueOwnership(
   });
 }
 
+/**
+ * Takes an account that is being deleted out of one league, inside the deletion's transaction. A
+ * draft that has started and not finished refuses before anything is written: the team holds turns
+ * nobody would take, and the order cannot change mid-draft. Otherwise the membership ends (see
+ * endMembership) and a league the account owned passes to an active co-commissioner, else the
+ * active manager who joined first (ties by user id), so someone can still run it. A league with
+ * nobody else active keeps its owner.
+ */
+export async function removeDeletedAccountFromLeague(
+  tx: Prisma.TransactionClient,
+  input: { leagueId: string; userId: string }
+): Promise<MemberCommandResult<null, 'draft-running'>> {
+  if (!(await lockLeagueRow(tx, input.leagueId))) return { ok: true, data: null };
+  const league = await loadLeagueForCommand(tx, input.leagueId);
+  if (!league) return { ok: true, data: null };
+
+  const draft = league.drafts[0];
+  if (hasDraftStarted(draft) && draft?.status !== DraftStatus.COMPLETED) {
+    return fail(
+      'draft-running',
+      `Your draft in ${league.name} is under way. You can delete your account once it finishes.`
+    );
+  }
+
+  const activeMembers = league.members.filter(isActivePrismaMembership);
+  const target = activeMembers.find((member) => member.userId === input.userId);
+  const remaining = target
+    ? (
+        await endMembership(tx, league, target, {
+          actorMemberId: target.id,
+          payload: { left: true, reason: 'ACCOUNT_DELETED' },
+        })
+      ).remaining
+    : activeMembers;
+
+  if (league.ownerId !== input.userId) return { ok: true, data: null };
+  const [heir] = [...remaining].sort(
+    (a, b) =>
+      Number(b.isCoCommissioner) - Number(a.isCoCommissioner) ||
+      a.joinedAt.getTime() - b.joinedAt.getTime() ||
+      (a.userId < b.userId ? -1 : 1)
+  );
+  if (!heir) return { ok: true, data: null };
+
+  await tx.league.update({ where: { id: league.id }, data: { ownerId: heir.userId } });
+  await tx.leagueMember.updateMany({
+    where: { leagueId: league.id, userId: input.userId },
+    data: { role: LeagueRole.MANAGER },
+  });
+  await tx.leagueMember.update({ where: { id: heir.id }, data: { role: LeagueRole.OWNER } });
+  await tx.leagueCompetitionAudit.create({
+    data: {
+      leagueId: league.id,
+      actorMemberId: target?.id ?? null,
+      eventType: 'OWNERSHIP_TRANSFERRED',
+      payloadJson: {
+        fromUserId: input.userId,
+        toUserId: heir.userId,
+        toMemberId: heir.id,
+        reason: 'ACCOUNT_DELETED',
+      },
+    },
+  });
+  return { ok: true, data: null };
+}
+
 /** Leagues created before settings were required fall back to the default league size. */
 const DEFAULT_MAX_TEAMS = 12;
 
@@ -402,8 +501,10 @@ function nextDefaultTeamName(
 }
 
 /**
- * Adds a manager to a league that is still forming. The league row is locked before membership is
- * read, so concurrent joins queue behind each other and cannot both take the last slot.
+ * Adds a manager to a league that is still forming: before its draft starts and before its
+ * competition is published. The league row is locked before membership is read, so concurrent joins
+ * queue behind each other and cannot both take the last slot, and a join that waits for publication
+ * sees it.
  */
 export async function joinLeague(
   input: JoinLeagueInput,
@@ -427,6 +528,8 @@ export async function joinLeague(
             startAt: true,
             leagueFormat: true,
             bloodsuckerMemberId: true,
+            competitionStatus: true,
+            competitionPublishedAt: true,
           },
         },
         members: {
@@ -458,6 +561,16 @@ export async function joinLeague(
     const draft = league.drafts[0];
     if (hasDraftStarted(draft)) {
       return fail('draft-started', 'League is no longer accepting new members');
+    }
+    // Publication built fixtures for the teams it had; a team joining later would never play.
+    if (
+      league.settings &&
+      (league.settings.competitionPublishedAt || league.settings.competitionStatus !== 'SETUP')
+    ) {
+      return fail(
+        'competition-published',
+        "This league's fixtures are already set, so it isn't taking new teams."
+      );
     }
 
     const activeMembers = league.members.filter(isActivePrismaMembership);

@@ -19,6 +19,12 @@ were chosen by the owner's standing instruction on 2026-12-16 where a choice was
   brought forward at short notice can take tips up to its stored start time.
 - The margin match is the round's first match by start time (then by match id). A tip on it may
   carry a predicted winning margin from 0 to 300; a margin on any other match is refused.
+- If a time change puts another match first after a tipster saved a margin, the margin stays on
+  the match it was saved on: it still scores there, and the tipster can still change it there
+  (`tipsterMarginMatch`). Once the match that now starts first has begun, that margin can be
+  changed but not removed, because removing it would fall back on a margin error already known.
+  `saveTips` also takes a margin on the match that now starts first (the tip sheet does not offer
+  it); when both carry one, the earlier match's counts.
 
 ## Scoring
 
@@ -75,7 +81,10 @@ The fixture ETL only inserts and updates `AflMatch` (`etl/fixtureStore.ts`), so 
 another round, or with home and away swapped, leaves its old row behind. Every refresh moves a started match from
 `scheduled` to `in_progress`, so tipping ignores a row still `scheduled` after a later refresh of its
 season, and of two rows for the same clubs in the same round keeps the one written last
-(`liveFixture`). A tip on an ignored row no longer counts; the tipster re-tips the moved match.
+(`liveFixture`). A tip on a row for the same clubs in the same round still counts on the row that
+replaced it, so a home and away swap keeps the tip, its margin and its place in the tip split
+(`tipLookup`). If the tipster has a tip on both rows, the one on the current row counts. A tip on a
+match moved to another round no longer counts; the tipster tips the moved match again.
 
 ## Not built yet
 

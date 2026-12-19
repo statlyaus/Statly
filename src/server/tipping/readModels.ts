@@ -6,6 +6,7 @@
 import type { PrismaClient, TippingMissedTipRule } from '@prisma/client';
 
 import { prisma } from '@/lib/prisma';
+import { aflMatchJoinKey } from '@/server/etl/aflMatchJoinKey';
 
 import {
   currentTippingSeason,
@@ -18,6 +19,7 @@ import {
   marginMatchFor,
   resultIndex,
   scoreTipster,
+  tipLookup,
   type StoredTip,
   type TipOutcome,
   type TipsterScore,
@@ -69,21 +71,34 @@ export function currentRound(fixture: readonly TippingFixtureRow[], now: Date): 
   return fixture.length ? Math.max(...fixture.map((match) => match.round)) : null;
 }
 
+const gameKey = (matchUid: string) => aflMatchJoinKey(matchUid) ?? matchUid;
+
+/**
+ * Tips per club for each locked match, keyed by the match's join key so tips left on a row from
+ * before a home and away swap still count.
+ */
 async function tipSplits(
   client: Pick<PrismaClient, 'tip'>,
-  matchUids: readonly string[]
+  season: number,
+  round: number,
+  lockedUids: readonly string[]
 ): Promise<Map<string, Map<string, number>>> {
   const splits = new Map<string, Map<string, number>>();
-  if (matchUids.length === 0) return splits;
+  if (lockedUids.length === 0) return splits;
+  const locked = new Set(lockedUids.map(gameKey));
+  // ponytail: a tipster who re-tipped after a swap has a tip on both rows and is counted twice;
+  // count distinct users if swaps turn out common.
   const groups = await client.tip.groupBy({
     by: ['matchUid', 'pickedClub'],
-    where: { matchUid: { in: [...matchUids] } },
+    where: { season, round },
     _count: { _all: true },
   });
   for (const group of groups) {
-    const clubs = splits.get(group.matchUid) ?? new Map<string, number>();
-    clubs.set(group.pickedClub, group._count._all);
-    splits.set(group.matchUid, clubs);
+    const key = gameKey(group.matchUid);
+    if (!locked.has(key)) continue;
+    const clubs = splits.get(key) ?? new Map<string, number>();
+    clubs.set(group.pickedClub, (clubs.get(group.pickedClub) ?? 0) + group._count._all);
+    splits.set(key, clubs);
   }
   return splits;
 }
@@ -116,10 +131,7 @@ export async function loadTippingRound(
   const [results, tips] = await Promise.all([
     loadSeasonResults(season, client),
     client.tip.findMany({
-      where: {
-        userId: input.userId,
-        matchUid: { in: roundFixture.map((match) => match.matchUid) },
-      },
+      where: { userId: input.userId, season, round },
       select: { matchUid: true, pickedClub: true, margin: true },
     }),
   ]);
@@ -133,16 +145,15 @@ export async function loadTippingRound(
   });
   const scored = score.rounds[0];
   const lockedUids = scored?.picks.filter((pick) => pick.locked).map((pick) => pick.matchUid) ?? [];
-  const splits = await tipSplits(client, lockedUids);
+  const splits = await tipSplits(client, season, round, lockedUids);
   const venues = new Map(roundFixture.map((match) => [match.matchUid, match.venue]));
-  const myTips = new Map(tips.map((tip) => [tip.matchUid, tip]));
-  const marginMatch = marginMatchFor(roundFixture);
+  const tipOn = tipLookup(tips);
 
   const matches = (scored?.picks ?? []).map((pick): TippingRoundMatch => {
-    const clubs = splits.get(pick.matchUid);
+    const clubs = splits.get(gameKey(pick.matchUid));
     const home = clubs?.get(pick.homeTeam) ?? 0;
     const away = clubs?.get(pick.awayTeam) ?? 0;
-    const tip = myTips.get(pick.matchUid);
+    const tip = tipOn(pick.matchUid);
     return {
       matchUid: pick.matchUid,
       homeTeam: pick.homeTeam,
@@ -150,7 +161,7 @@ export async function loadTippingRound(
       venue: venues.get(pick.matchUid) ?? '',
       startTimeUtc: pick.startTimeUtc.toISOString(),
       locked: pick.locked,
-      isMarginMatch: pick.matchUid === marginMatch?.matchUid,
+      isMarginMatch: pick.matchUid === scored?.marginMatchUid,
       myTip: tip ? { pickedClub: tip.pickedClub, margin: tip.margin } : null,
       outcome: pick.outcome,
       homePoints: pick.homePoints,
@@ -166,7 +177,7 @@ export async function loadTippingRound(
     round,
     rounds,
     matches,
-    tipped: tips.length,
+    tipped: matches.filter((match) => match.myTip).length,
     correct: scored?.correct ?? 0,
     marginError: scored?.marginError ?? null,
     nextLockAt: nextLock ? nextLock.startTimeUtc.toISOString() : null,

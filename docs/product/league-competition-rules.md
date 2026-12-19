@@ -15,6 +15,9 @@ tests, and this document together.
 - Publication happens once, from setup. Published rules are read-only: the server refuses another
   save or publish (409), so a live season's scores, standings, and lineups are never reset. Later
   changes go through commissioner overrides.
+- Publication closes the league to new teams. Fixtures cover only the teams in the league at that
+  moment, so a join after it is refused (409, `competition-published`). A team that joins or leaves
+  while publication is running makes it fail, and the commissioner publishes again.
 - Commissioner overrides are authorized at the server boundary and retained in the competition audit
   history.
 - Missing official AFL fixture data is represented as pending state; the UI must not invent a reliable
@@ -77,6 +80,14 @@ current value is accepted, so the commissioner can still save the rest of the fo
 - Every member removal (or a manager leaving) and every ownership transfer is written to the league
   audit (`LeagueCompetitionAudit`, `MEMBER_REMOVED` / `OWNERSHIP_TRANSFERRED`) in the same transaction
   as the change, with the acting member (owner decision 2026-11-15).
+- Deleting a Statly account is refused, with nothing changed, while any of the account's leagues has
+  a draft that has started and not finished (409, code `draft-running`, naming the league). Otherwise
+  each league is handled under its League row lock: the membership ends; before the draft, the team
+  leaves the draft order and a departing Bloodsucker is cleared, as when a manager leaves; after the
+  draft, the order and slots stay. A league the account owned passes to an active co-commissioner,
+  else the active manager who joined first (ties by user id), and keeps its owner only when nobody
+  else is active. Both changes are audited with reason `ACCOUNT_DELETED`. Owned by
+  `removeDeletedAccountFromLeague` in `src/server/leagues/memberCommands.ts`.
 
 A save re-checks both locks inside its write transaction, under the League row lock and the
 settings row lock. The draft start takes the same League row lock, so a save racing a draft start
@@ -488,7 +499,9 @@ and complete at the first run after the round ends. The check reads the
 official fixture start times (the source lineup locks use), not a lineup row's stamped `lockedAt`; a
 player whose game start is unknown is held once the round has started, and unreadable match timing
 refuses the move (503) rather than guessing. A player who does leave a roster is removed from that
-member's unlocked lineup rows from the round in progress onward; scored rounds keep him. Owned by
+member's unlocked lineup rows from the round in progress onward. Scored rounds keep him, and so does
+a round whose whole lineup has locked (the Thursday lock or a round deadline has passed), because
+the manager can no longer fill his slot there; he leaves the later rounds. Owned by
 `src/server/leagues/playerMoveLock.ts`.
 
 The same rule keeps a free agent whose AFL game has started in the round in progress from joining a
@@ -507,8 +520,9 @@ round has ended.
   field, so a player his club did not select has no row: he also did not play once his club's match
   in that AFL round is final and that same match has stat rows for his club that all map to Statly
   players (the club's team sheet is ingested and identity-mapped; an unmapped row may be the player
-  himself under an unreviewed provider id). In every other case a lineup player without a row keeps
-  the round waiting; it is never scored as a zero.
+  himself under an unreviewed provider id). A player whose club's match was recorded as abandoned
+  (see "Standings and finals") and who has no row did not play either. In every other case a lineup
+  player without a row keeps the round waiting; it is never scored as a zero.
 - Candidates are considered in persisted interchange order and must be eligible for the vacated slot.
 - A non-playing candidate is skipped. If no candidate qualifies, the active slot scores zero.
 - Each replacement contributes once; active/interchange state and the decision reason are persisted.
@@ -525,7 +539,11 @@ direction applies to ordering. Remaining ties use stable competition data rather
 
 A round becomes `FINAL` only when every AFL match in it is final and every matchup with two teams was
 scored. A commissioner's finalize request on a round with an AFL match not yet final is refused
-(`AFL_MATCHES_NOT_FINAL`, HTTP 409). A `FINAL` round may still be recalculated, for example after a stat
+(`AFL_MATCHES_NOT_FINAL`, HTTP 409). An AFL match that is cancelled, or abandoned without a result,
+never gets a Footywire match page, so the fixture never marks it final. Once an operator records it
+with `npm run record-abandoned` (docs/runbooks/monitoring-and-alerts.md), it counts as final in every
+league format, its players count as did-not-play, and a later fixture refresh does not reopen the
+round. Nothing else marks a match abandoned. A `FINAL` round may still be recalculated, for example after a stat
 correction, but every change to a `FINAL` matchup's stored result (status, winner, category
 wins/draws, each side's category rows and points for) writes one `FINAL_ROUND_RESCORED` competition
 audit entry per changed matchup, in the same transaction as the new scores. Its payload holds the
@@ -549,6 +567,12 @@ if a corrected result can no longer be joined to its game, the recalculation is 
 (#1315).
 
 Supported finals sizes are 4, 6, and 8 teams. Seeding comes from finalized regular-season standings.
+The seeds are fixed the first time every regular round is `FINAL`. The order is stored in the
+`FINALS_RESEEDED` audit entry (`seeds`) that records the first finals fixtures, and every later
+scoring pass for that fixture version advances the bracket from it. A re-scored regular round, such
+as a commissioner recalculation or a No Losers result correction, still updates the ladder, but it
+does not change the seeds or the finals already played. A finalist whose membership ends keeps
+their seed and their place in the bracket.
 Finals progression is persisted and recalculated only through the competition service. A drawn final is
 resolved by the higher qualifying seed unless the published rules explicitly change before play.
 

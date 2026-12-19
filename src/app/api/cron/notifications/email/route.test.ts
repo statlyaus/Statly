@@ -1,11 +1,11 @@
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const isCronRequestAuthorizedMock = vi.hoisted(() => vi.fn());
+const isCronOrSchedulerAuthorizedMock = vi.hoisted(() => vi.fn());
 const dispatchPendingEmailNotificationsMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/cronAuth', () => ({
-  isCronRequestAuthorized: isCronRequestAuthorizedMock,
+  isCronOrSchedulerAuthorized: isCronOrSchedulerAuthorizedMock,
 }));
 
 vi.mock('@/server/notifications/emailDispatcher', () => ({
@@ -16,19 +16,19 @@ import { GET, POST } from './route';
 
 describe('/api/cron/notifications/email', () => {
   beforeEach(() => {
-    isCronRequestAuthorizedMock.mockReset();
+    isCronOrSchedulerAuthorizedMock.mockReset();
     dispatchPendingEmailNotificationsMock.mockReset();
   });
 
   it('rejects unauthorized requests with 401', async () => {
-    isCronRequestAuthorizedMock.mockReturnValue(false);
+    isCronOrSchedulerAuthorizedMock.mockResolvedValue(false);
     const response = await GET(new NextRequest('http://localhost/api/cron/notifications/email'));
     expect(response.status).toBe(401);
     expect(dispatchPendingEmailNotificationsMock).not.toHaveBeenCalled();
   });
 
   it('dispatches pending email deliveries when authorized', async () => {
-    isCronRequestAuthorizedMock.mockReturnValue(true);
+    isCronOrSchedulerAuthorizedMock.mockResolvedValue(true);
     dispatchPendingEmailNotificationsMock.mockResolvedValue({
       checked: 4,
       sent: 3,

@@ -533,7 +533,7 @@ describe('draft pick under two writers', () => {
         if (result.status === 'fulfilled') {
           // Success, first-hand or replayed, only ever reports the player this call sent, and that
           // player is the one that persisted.
-          expect(result.value.data.pick.player.id, `round ${round}`).toBe(sent[index]);
+          expect(result.value.data.pick?.player.id, `round ${round}`).toBe(sent[index]);
           expect(persisted[0].playerId, `round ${round}`).toBe(sent[index]);
         } else {
           // The loser gets a domain refusal, not a raw database error surfacing as a 500.

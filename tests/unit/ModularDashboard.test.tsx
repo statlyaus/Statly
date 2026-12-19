@@ -16,6 +16,7 @@ import ModularDashboard, {
   leagueStatusLabel,
   matchupResultLine,
 } from '@/components/dashboard/ModularDashboard';
+import { closestCategories } from '@/components/dashboard/dashboardModel';
 import { formatLeagueTime } from '@/lib/leagueTime';
 
 const now = new Date('2026-09-26T10:00:00.000Z');
@@ -424,11 +425,95 @@ describe('ModularDashboard', () => {
     render(<ModularDashboard user={user} />);
 
     const activity = await screen.findByRole('region', { name: 'League activity' });
+    expect(within(activity).getByRole('link', { name: 'All league activity' })).toHaveAttribute(
+      'href',
+      '/leagues/league-1/social?view=activity'
+    );
     expect(within(activity).getByText(/Errol Gulden/)).toBeVisible();
     expect(within(activity).getByText(/Isaac Heeney/)).toBeVisible();
 
     fireEvent.click(within(activity).getByRole('button', { name: 'Your team (1)' }));
     expect(within(activity).getByText(/Errol Gulden/)).toBeVisible();
     expect(within(activity).queryByText(/Isaac Heeney/)).not.toBeInTheDocument();
+  });
+
+  it('links to all teams when more than six have joined and surfaces clipboard failures', async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error('denied'));
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    fetchJsonMock.mockResolvedValue({
+      success: true,
+      data: {
+        generatedAt: now.toISOString(),
+        leagues: [
+          league({
+            memberCount: 8,
+            maxTeams: 12,
+            inviteCode: 'CODE123',
+            status: {
+              kind: 'draft_scheduled',
+              draftId: 'draft-1',
+              startsAt: '2026-10-03T10:00:00.000Z',
+            },
+            members: Array.from({ length: 8 }, (_, index) => ({
+              teamName: `Team ${index + 1}`,
+              logoUrl: null,
+              draftSlot: index + 1,
+              isYou: index === 0,
+            })),
+          }),
+        ],
+      },
+    });
+
+    render(<ModularDashboard user={user} />);
+
+    const card = await screen.findByRole('article', { name: 'Ball Magnets' });
+    expect(within(card).getByRole('link', { name: 'View all 8 teams' })).toHaveAttribute(
+      'href',
+      '/leagues/league-1?tab=teams'
+    );
+
+    fireEvent.click(within(card).getByRole('button', { name: 'Copy invite link' }));
+    expect(
+      await within(card).findByText('Could not copy invite link. Open Teams to copy it manually.')
+    ).toBeVisible();
+  });
+
+  it('signs closestCategories margins from the category result for reverse stats', () => {
+    const result = closestCategories({
+      roundLabel: 'Round 4',
+      status: 'live',
+      startsAt: null,
+      endsAt: null,
+      yourCategoryWins: 1,
+      opponentCategoryWins: 0,
+      opponent: { teamName: 'Opp FC', logoUrl: null },
+      categories: [
+        {
+          key: 'turnovers' as never,
+          label: 'Turnovers',
+          shortLabel: 'TO',
+          result: 'won',
+          yourValue: 5,
+          opponentValue: 8,
+        },
+        {
+          key: 'goals',
+          label: 'Goals',
+          shortLabel: 'G',
+          result: 'drawn',
+          yourValue: 10,
+          opponentValue: 10,
+        },
+      ],
+    });
+    expect(result).toEqual([
+      { key: 'goals', shortLabel: 'G', label: 'Goals', marginText: 'Tied', result: 'drawn' },
+      { key: 'turnovers', shortLabel: 'TO', label: 'Turnovers', marginText: '+3', result: 'won' },
+    ]);
   });
 });

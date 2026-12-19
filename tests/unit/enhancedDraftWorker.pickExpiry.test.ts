@@ -134,12 +134,8 @@ describe('EnhancedDraftWorker pick expiry jobs', () => {
   });
 
   it('still fails the job on any other auto-pick error', async () => {
-    draftApplicationService.autoPick.mockRejectedValue(
-      new Error('bad_request:No available players to auto-pick')
-    );
+    draftApplicationService.autoPick.mockRejectedValue(new Error('db down'));
 
-    await expect(processJob(EXPIRY_JOB)).rejects.toThrow(
-      'bad_request:No available players to auto-pick'
-    );
+    await expect(processJob(EXPIRY_JOB)).rejects.toThrow('db down');
   });
 });

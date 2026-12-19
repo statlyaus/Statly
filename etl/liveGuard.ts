@@ -128,7 +128,10 @@ function sleep(baseMs: number, jitterMs: number = 15000): Promise<void> {
 }
 
 const FIXTURE_REFRESH_MS = Number(process.env.FIXTURE_REFRESH_MS) || 15 * 60 * 1000;
+const NEXT_SEASON_FIXTURE_REFRESH_MS =
+  Number(process.env.NEXT_SEASON_FIXTURE_REFRESH_MS) || 6 * 60 * 60 * 1000;
 let lastFixtureRefreshAt = 0;
+let lastNextSeasonFixtureRefreshAt = 0;
 
 /**
  * Refresh PostgreSQL `AflMatch` from the Footywire fixture when it is older than
@@ -139,9 +142,14 @@ async function refreshFixtureIfDue(now = Date.now()): Promise<void> {
   if (now - lastFixtureRefreshAt < FIXTURE_REFRESH_MS) return;
   const currentYear = new Date(now).getFullYear();
   await runFixturePipeline({ season: process.env.SEASON || currentYear });
-  // In the off-season (Oct–Dec), also check for next year's published AFL fixture
-  // so tipping and pre-season views show next year's Round 1 as soon as it drops.
-  if (!process.env.SEASON && new Date(now).getMonth() >= 9) {
+  // In the off-season (Oct–Dec), also probe for next year's published AFL fixture on a slower
+  // cadence so tipping and pre-season views show next year's Round 1 as soon as it drops.
+  if (
+    !process.env.SEASON &&
+    new Date(now).getMonth() >= 9 &&
+    now - lastNextSeasonFixtureRefreshAt >= NEXT_SEASON_FIXTURE_REFRESH_MS
+  ) {
+    lastNextSeasonFixtureRefreshAt = now;
     try {
       await runFixturePipeline({ season: currentYear + 1 });
     } catch (error) {

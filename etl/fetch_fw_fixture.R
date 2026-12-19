@@ -32,7 +32,15 @@ main <- function() {
   if (!exists("fetch_footywire_match_ids", envir = asNamespace("fitzRoy"))) {
     stop("fitzRoy no longer provides fetch_footywire_match_ids", call. = FALSE)
   }
-  completed <- length(fitzRoy:::fetch_footywire_match_ids(season))
+  dates <- suppressWarnings(as.Date(fixture$Date))
+  first_date <- if (any(!is.na(dates))) min(dates, na.rm = TRUE) else as.Date(NA)
+  completed <- tryCatch(
+    length(fitzRoy:::fetch_footywire_match_ids(season)),
+    error = function(err) {
+      if (!is.na(first_date) && first_date > Sys.Date() + 1) return(0L)
+      stop(err)
+    }
+  )
 
   for (i in seq_len(nrow(fixture))) {
     row <- list(

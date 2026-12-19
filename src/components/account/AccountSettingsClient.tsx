@@ -769,7 +769,9 @@ export default function AccountSettingsClient(): ReactElement {
         <p className="mt-2 text-sm text-muted-foreground">
           Deleting your account permanently removes your Statly profile and sign-in access. If you
           belong to active or past leagues, your team name is anonymised so league history stays
-          intact. This cannot be undone.
+          intact. A league you own passes to a co-commissioner, or to the manager who joined first.
+          You can&apos;t delete your account while one of your drafts is under way. This cannot be
+          undone.
         </p>
 
         {deleteError ? (

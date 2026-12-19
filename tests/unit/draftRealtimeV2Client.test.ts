@@ -520,4 +520,44 @@ describe('DraftRealtimeV2Client', () => {
       data: { event: { status: 'COUNTDOWN', lobbyOpenAt: serverNow } },
     });
   });
+
+  it('publishes a draft that ran out of players and maps it to a COMPLETED state patch', () => {
+    const envelope = buildDraftRealtimeV2Envelope({
+      id: 'event-exhausted',
+      draftId,
+      leagueId,
+      event: 'draft:completed',
+      payload: {
+        status: 'COMPLETED',
+        reason: 'PLAYER_POOL_EXHAUSTED',
+        currentPick: 41,
+        plannedTotalPicks: 44,
+        schedulingVersion: 41,
+        durationSeconds: 60,
+        serverNow,
+      },
+      publishState: true,
+      sequence: 42,
+      clockRevision: 41,
+      attempts: 0,
+      lastError: null,
+      lockedAt: null,
+      lockedBy: null,
+      publishedAt: null,
+      createdAt: new Date(serverNow),
+    });
+
+    expect(envelope).not.toBeNull();
+    expect(toDraftRealtimeV2ClientDelta(envelope!)).toMatchObject({
+      type: 'STATE_PATCH',
+      revision: 41,
+      payload: {
+        draft: { status: 'COMPLETED', pickDeadlineAt: null, currentPick: 41, totalPicks: 40 },
+        liveState: {
+          clock: { status: 'COMPLETED', revision: 41, durationSeconds: 60, serverNow },
+          revision: 41,
+        },
+      },
+    });
+  });
 });

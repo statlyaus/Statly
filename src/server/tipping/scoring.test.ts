@@ -135,6 +135,24 @@ describe('scoreTipster', () => {
     expect(right.rounds[0]?.marginMatchUid).toBe(GEE_HAW.matchUid);
   });
 
+  it('scores a tip left on the row from before a home and away swap', () => {
+    // The fixture now lists Hawthorn v Geelong; the tip is still on the Geelong v Hawthorn row.
+    const swapped = match(1, 'Hawthorn', 'Geelong', '2027-03-12T08:40:00Z', ['HAW', 'GEE']);
+    const score = scoreTipster({
+      fixture: [swapped, CAR_RIC],
+      results: [result(swapped, 90, 70)],
+      tips: [{ matchUid: GEE_HAW.matchUid, pickedClub: 'Hawthorn', margin: 15 }],
+      rules: AWAY_RULE,
+      now: AFTER_ALL,
+    });
+    expect(score.rounds[0]?.picks[0]).toMatchObject({
+      pickedClub: 'Hawthorn',
+      auto: false,
+      outcome: 'correct',
+    });
+    expect(score.rounds[0]?.marginError).toBe(5);
+  });
+
   it('applies the comp’s missed-tip rule to a started match with no tip', () => {
     const results = [result(GEE_HAW, 60, 90), result(CAR_RIC, 90, 60)];
     const away = scoreTipster({

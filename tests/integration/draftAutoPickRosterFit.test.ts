@@ -154,7 +154,7 @@ describe('draft auto-pick roster fit', () => {
         draftId: FIXTURE.draftId,
         actorUserId: FIXTURE.userId,
       });
-      picked.push(result.data.pick.player.id);
+      picked.push(result.data.pick?.player.id ?? '');
       expect(result.data.wasQueued).toBe(true);
     }
 
