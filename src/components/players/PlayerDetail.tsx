@@ -143,7 +143,7 @@ export const PlayerDetail = ({ player }: PlayerDetailProps): ReactElement => {
         <div className="min-w-0 space-y-5">
           <nav
             aria-label="Player page"
-            className="flex h-12 items-center justify-between gap-4 border border-border bg-card px-4"
+            className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-2 border border-border bg-card px-4 py-1.5"
           >
             <div className="flex min-w-0 items-center gap-3">
               <Link href="/players" className={buttonStyles({ size: 'sm' })}>
