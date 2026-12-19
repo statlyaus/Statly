@@ -9,7 +9,7 @@ export interface CachedRoundEtlData {
 
 /**
  * Per-run memoization map keyed by `${season}:${round}` so scheduled scoring sweeps across N
- * active leagues read Firestore `matches` and `player_match_stats` once per AFL round instead of
+ * active leagues read PostgreSQL `AflMatch` and `PlayerMatchStat` once per AFL round instead of
  * N times. Failed reads are evicted so transient errors do not poison subsequent leagues.
  */
 export type RoundEtlDataCache = Map<string, Promise<CachedRoundEtlData>>;

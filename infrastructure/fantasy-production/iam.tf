@@ -49,7 +49,6 @@ locals {
       cloudsql     = true
       secrets = [
         "database_url",
-        "firebase_admin_sa",
       ]
     }
     scheduler = {

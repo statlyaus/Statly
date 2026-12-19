@@ -10,6 +10,7 @@ import type { FixtureMatch, FixtureMatchStatus } from './fixtureIngest';
 
 // Advisory lock class shared by every writer of AflMatch; season is the second key.
 const FIXTURE_LOCK_CLASS = 1293;
+const UPSERT_BATCH_SIZE = 500;
 
 export type StoredAflMatchRow = {
   matchUid: string;
@@ -66,24 +67,66 @@ export function pgFixtureStore(pool: Pool): FixtureStore {
 
     async write(matches: FixtureMatch[]) {
       if (matches.length === 0) return;
-      const season = matches[0].season;
+
+      // Collapse duplicate match_uid entries (last-write-wins) so ON CONFLICT DO UPDATE never
+      // attempts to update the same row twice within a single UNNEST statement.
+      const dedupedByUid = new Map<string, FixtureMatch>();
+      for (const match of matches) {
+        dedupedByUid.set(match.match_uid, match);
+      }
+      const uniqueMatches = [...dedupedByUid.values()];
+      const seasons = [...new Set(uniqueMatches.map((match) => match.season))].sort(
+        (a, b) => a - b
+      );
+
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
-        await client.query('SELECT pg_advisory_xact_lock($1, $2)', [FIXTURE_LOCK_CLASS, season]);
+        for (const season of seasons) {
+          await client.query('SELECT pg_advisory_xact_lock($1, $2)', [FIXTURE_LOCK_CLASS, season]);
+        }
         const nowIso = new Date().toISOString();
 
-        for (const match of matches) {
+        for (let offset = 0; offset < uniqueMatches.length; offset += UPSERT_BATCH_SIZE) {
+          const batch = uniqueMatches.slice(offset, offset + UPSERT_BATCH_SIZE);
           await client.query(
             `INSERT INTO "AflMatch"
                ("matchUid", "season", "roundNumber", "homeTeam", "awayTeam", "venue",
                 "startTimeUtc", "status", "confirmedByeTeamsJson", "dataSource", "lastUpdatedAt")
-             VALUES ($1, $2, $3, $4, $5, $6,
-                     ($7::timestamptz AT TIME ZONE 'UTC'),
-                     $8::"AflMatchStatus",
-                     $9::jsonb,
-                     $10,
-                     ($11::timestamptz AT TIME ZONE 'UTC'))
+             SELECT t.match_uid,
+                    t.season,
+                    t.round_number,
+                    t.home_team,
+                    t.away_team,
+                    t.venue,
+                    (t.start_time_utc::timestamptz AT TIME ZONE 'UTC'),
+                    t.status::"AflMatchStatus",
+                    t.confirmed_bye_teams_json::jsonb,
+                    t.data_source,
+                    ($11::timestamptz AT TIME ZONE 'UTC')
+               FROM unnest(
+                 $1::text[],
+                 $2::int4[],
+                 $3::int4[],
+                 $4::text[],
+                 $5::text[],
+                 $6::text[],
+                 $7::text[],
+                 $8::text[],
+                 $9::text[],
+                 $10::text[]
+               ) AS t(
+                 match_uid,
+                 season,
+                 round_number,
+                 home_team,
+                 away_team,
+                 venue,
+                 start_time_utc,
+                 status,
+                 confirmed_bye_teams_json,
+                 data_source
+               )
              ON CONFLICT ("matchUid") DO UPDATE SET
                "season" = EXCLUDED."season",
                "roundNumber" = EXCLUDED."roundNumber",
@@ -96,16 +139,16 @@ export function pgFixtureStore(pool: Pool): FixtureStore {
                "dataSource" = EXCLUDED."dataSource",
                "lastUpdatedAt" = EXCLUDED."lastUpdatedAt"`,
             [
-              match.match_uid,
-              match.season,
-              match.round_number,
-              match.home_team,
-              match.away_team,
-              match.venue,
-              match.start_time_utc,
-              match.status,
-              JSON.stringify(match.confirmed_bye_teams),
-              match.data_source,
+              batch.map((match) => match.match_uid),
+              batch.map((match) => match.season),
+              batch.map((match) => match.round_number),
+              batch.map((match) => match.home_team),
+              batch.map((match) => match.away_team),
+              batch.map((match) => match.venue),
+              batch.map((match) => match.start_time_utc),
+              batch.map((match) => match.status),
+              batch.map((match) => JSON.stringify(match.confirmed_bye_teams)),
+              batch.map((match) => match.data_source),
               nowIso,
             ]
           );

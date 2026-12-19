@@ -67,7 +67,7 @@ export function completePlayerStatRows(lines: readonly unknown[]): PlayerRow[] {
 
 /**
  * Computes a deterministic SHA-256 checksum over a normalized `PlayerRow` with sorted keys so
- * key-order differences never trigger redundant Firestore writes.
+ * key-order differences never trigger redundant PostgreSQL writes.
  */
 export function computeCanonicalRowChecksum(row: PlayerRow): string {
   const sortedEntries = Object.entries(row)

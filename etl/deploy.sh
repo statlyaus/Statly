@@ -29,16 +29,13 @@ if ! command -v docker &> /dev/null; then
 fi
 
 # Credentials come from Secret Manager, never from this shell or the job's plain environment.
-FIREBASE_SECRET=${ETL_FIREBASE_SECRET:-"statly-fantasy-firebase-admin-sa"}
 DATABASE_URL_SECRET=${ETL_DATABASE_URL_SECRET:-"statly-fantasy-database-url"}
 
-for secret in "$FIREBASE_SECRET" "$DATABASE_URL_SECRET"; do
-    if ! gcloud secrets describe "$secret" --project "$PROJECT_ID" &> /dev/null; then
-        echo "❌ Secret Manager secret '$secret' is missing in $PROJECT_ID"
-        echo "   Create it and grant the job's service account roles/secretmanager.secretAccessor"
-        exit 1
-    fi
-done
+if ! gcloud secrets describe "$DATABASE_URL_SECRET" --project "$PROJECT_ID" &> /dev/null; then
+    echo "❌ Secret Manager secret '$DATABASE_URL_SECRET' is missing in $PROJECT_ID"
+    echo "   Create it and grant the job's service account roles/secretmanager.secretAccessor"
+    exit 1
+fi
 
 echo "✅ Requirements met"
 
@@ -68,7 +65,7 @@ gcloud run jobs deploy "$JOB_NAME" \
     --source . \
     --region "$REGION" \
     --project "$PROJECT_ID" \
-    --set-secrets="FIREBASE_SERVICE_ACCOUNT_JSON_BASE64=$FIREBASE_SECRET:latest,DATABASE_URL=$DATABASE_URL_SECRET:latest" \
+    --set-secrets="DATABASE_URL=$DATABASE_URL_SECRET:latest" \
     --memory "$ETL_MEMORY" \
     --cpu 1 \
     --tasks 1 \
