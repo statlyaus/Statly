@@ -32,6 +32,12 @@ vi.mock('@/server/leagues/matchupReadModel', () => ({
   recalculateLeagueRoundMatchups: vi.fn(),
 }));
 
+// FINAL rounds whose AFL stats were corrected after they were finalised; none unless a test sets them.
+const correctedRoundsMock = vi.fn(async (): Promise<unknown[]> => []);
+vi.mock('./finalRoundStatCorrections', () => ({
+  findFinalRoundsWithCorrectedStats: () => correctedRoundsMock(),
+}));
+
 const { scoreStartedLeagueRounds, STALLED_ROUND_GRACE_HOURS } =
   await import('./roundScoringSchedule');
 const { getCurrentRoundEtlDataCache } = await import('./roundEtlDataCache');
@@ -311,5 +317,31 @@ describe('scoreStartedLeagueRounds stalled rounds', () => {
     expect(seenCaches[0]).toBeInstanceOf(Map);
     expect(seenCaches[1]).toBe(seenCaches[0]);
     expect(getCurrentRoundEtlDataCache()).toBeUndefined();
+  });
+
+  it('rescores a FINAL round with corrected stats once, in round order, without blocking later rounds', async () => {
+    findManyMock.mockResolvedValue([startedRound('league-a', 4)]);
+    correctedRoundsMock.mockResolvedValueOnce([
+      { leagueId: 'league-a', round: 3, startsAt: ROUND_START, season: 2026 },
+      { leagueId: 'league-a', round: 4, startsAt: ROUND_START, season: 2026 },
+    ]);
+    const recalculate = vi.fn(async ({ round }: { round: number }) => {
+      if (round === 3) throw new Error('UNSCORED_MATCHUP_IN_FINAL_ROUND');
+      return scored(round, 'LIVE', [{ matchId: 'm1', startsAt: ROUND_START, status: 'live' }]);
+    });
+
+    const run = await scoreStartedLeagueRounds(
+      new Date(ROUND_START.getTime() + HOUR),
+      recalculate as never
+    );
+
+    expect(recalculate.mock.calls.map(([args]) => args)).toEqual([
+      { leagueId: 'league-a', round: 3, finalize: false },
+      { leagueId: 'league-a', round: 4, finalize: false },
+    ]);
+    expect(run.leagues[0]).toMatchObject({
+      error: 'UNSCORED_MATCHUP_IN_FINAL_ROUND',
+      rounds: [{ round: 4, status: 'LIVE' }],
+    });
   });
 });

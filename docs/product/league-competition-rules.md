@@ -563,6 +563,20 @@ season, round, matchup, trigger (`manual` with the commissioner as actor, `cron`
 result writes none. Standings are recomputed from the corrected round as usual (owner decision
 2026-11-11, process-map finding roster-scoring-11).
 
+AFL stat corrections are applied the same way in every league format. The stats ETL rewrites a
+`PlayerMatchStat` row only when its source checksum changes, and it keeps re-reading the season's
+latest round, so a correction can arrive after a round is `FINAL`. The hourly scoring job re-scores
+a `FINAL` regular-season round when a stat row of its AFL round was written after the round's
+matchups were finalised (with a ten-minute margin for a write that committed while the round was
+being scored), with no actor and trigger `cron`. It does this only while the round started less than
+14 days ago (`FINAL_ROUND_STAT_CORRECTION_WINDOW_DAYS`), and only for the league's active season and
+current fixture version, so an older round or season is never touched. The re-score stamps the
+matchups' `finalizedAt` again, so one correction re-scores a round once (twice at most when the
+correction lands inside the margin). Autosubs already recorded stay as recorded; standings follow
+the new result. Finals rounds are never re-scored for a stat correction: their winners advance the
+bracket from the frozen seeds, so a corrected finals stat leaves the stored finals result as it is.
+A corrected regular round still moves the ladder but never the seeds.
+
 In a No Losers league an AFL result can be corrected after the round is `FINAL` (epic #1290 BR-23,
 #1295). The ingest supersedes the stored result row with its reason. The hourly scoring job then
 finds every round whose per-player scores (`LeagueMatchupPlayerScore`) still name a superseded result
