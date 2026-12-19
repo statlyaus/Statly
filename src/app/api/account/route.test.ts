@@ -180,4 +180,36 @@ describe('PATCH /api/account', () => {
       select: { displayName: true },
     });
   });
+
+  it('rejects cross-origin requests and cookie-only requests without a same-origin header', async () => {
+    mocks.getAuthenticatedUserId.mockResolvedValue('user-1');
+
+    const crossOriginDelete = await DELETE(
+      new NextRequest('https://fantasy.statly.com.au/api/account', {
+        method: 'DELETE',
+        headers: { origin: 'https://evil.example' },
+      })
+    );
+    expect(crossOriginDelete.status).toBe(403);
+    expect(mocks.tx.session.deleteMany).not.toHaveBeenCalled();
+
+    const cookieOnlyDelete = await DELETE(
+      new NextRequest('https://fantasy.statly.com.au/api/account', {
+        method: 'DELETE',
+        headers: { cookie: 'statly_session=legacy-cookie-value' },
+      })
+    );
+    expect(cookieOnlyDelete.status).toBe(403);
+    expect(mocks.tx.session.deleteMany).not.toHaveBeenCalled();
+
+    const crossOriginPatch = await PATCH(
+      new NextRequest('https://fantasy.statly.com.au/api/account', {
+        method: 'PATCH',
+        headers: { origin: 'https://evil.example' },
+        body: JSON.stringify({ displayName: 'Hijacked' }),
+      })
+    );
+    expect(crossOriginPatch.status).toBe(403);
+    expect(mocks.tx.user.update).not.toHaveBeenCalled();
+  });
 });

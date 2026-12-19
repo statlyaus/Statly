@@ -10,6 +10,7 @@ export const dynamic = 'force-dynamic';
 
 const NO_STORE = { 'Cache-Control': 'private, no-store' };
 const MAX_NOTIFICATIONS = 25;
+const MAX_MARK_READ_IDS = 100;
 
 export interface GlobalNotificationItem {
   id: string;
@@ -135,7 +136,15 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
   }
 
   if (Array.isArray(body?.ids)) {
-    const ids = body.ids.filter((id): id is string => typeof id === 'string' && id.length > 0);
+    if (body.ids.length > MAX_MARK_READ_IDS) {
+      return NextResponse.json(
+        { error: `Cannot mark more than ${MAX_MARK_READ_IDS} notifications in a single request.` },
+        { status: 400, headers: NO_STORE }
+      );
+    }
+    const ids = Array.from(
+      new Set(body.ids.filter((id): id is string => typeof id === 'string' && id.length > 0))
+    );
     if (ids.length > 0) {
       await prisma.leagueNotification.updateMany({
         where: { ...recipientWhere, id: { in: ids } },
