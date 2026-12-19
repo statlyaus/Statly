@@ -83,8 +83,8 @@ export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
 
       <MatchLogFilters table={table} id={filtersPanelId} />
 
-      <div className="mb-4 border-t border-border pt-4">
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+      <div className="mb-4 space-y-3 border-t border-border pt-4">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative min-w-0 flex-1">
             <label htmlFor="match-log-search" className="sr-only">
               Search match logs
@@ -100,10 +100,10 @@ export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
               placeholder="Search season, round, opponent, or ground"
               value={filters.searchTerm}
               onChange={(event) => handleFilterChange('searchTerm', event.target.value)}
-              className="h-11 w-full rounded-md border border-border bg-background pl-9 pr-3 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/20"
+              className={cn(fieldStyles(), 'pl-9')}
             />
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             <label htmlFor="match-log-sort-field" className="sr-only">
               Sort match logs
             </label>
@@ -130,6 +130,10 @@ export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
               <ArrowUpDown className="size-5" aria-hidden="true" />
               {`Sort ${sortDirection === 'desc' ? 'low to high' : 'high to low'}`}
             </button>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {(Object.keys(quickFilterLabels) as QuickFilter[]).map((filter) => (
               <button
                 key={filter}
@@ -150,10 +154,10 @@ export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
               </button>
             ))}
           </div>
-        </div>
-        <div className="mt-2 text-sm text-muted-foreground">
-          Sorted by {sortOptions.find((option) => option.field === sortField)?.label ?? 'Round'}{' '}
-          {sortDirection === 'desc' ? 'high to low' : 'low to high'}.
+          <div className="text-sm text-muted-foreground">
+            Sorted by {sortOptions.find((option) => option.field === sortField)?.label ?? 'Round'}{' '}
+            {sortDirection === 'desc' ? 'high to low' : 'low to high'}.
+          </div>
         </div>
       </div>
     </>
