@@ -24,6 +24,9 @@ for the separate public AFL Trades site).
 - **Cloud Scheduler** (`scheduler.tf`): All 9 `/api/cron/*` schedules (authenticated with short-lived
   Google OIDC ID tokens — no `CRON_SECRET` stored in OpenTofu state) plus the match-day ETL trigger.
   All schedules deploy **paused** (`enable_schedules = false`) until smoke checks pass.
+  `tests/unit/fantasyProductionSchedulerRoutes.test.ts` fails if a job's route is missing, does not
+  export the job's `http_method`, or skips `isCronOrSchedulerAuthorized` (the helper that accepts the
+  scheduler's OIDC token). Add a new job and its route in the same change.
 - **Redis** (`redis.tf`): Defaults to external Redis Cloud Free/Essentials in Sydney (`noeviction`,
   TLS) via Secret Manager (`statly-fantasy-redis-url`). Set `use_gcp_memorystore = true` to switch to
   VPC-private GCP Memorystore without changing application code.
