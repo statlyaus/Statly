@@ -16,6 +16,7 @@ const footerGroups = [
       { href: '/afl/trades', label: 'Every trade' },
       { href: '/afl/trades/general-managers', label: 'General managers' },
       { href: '/afl/stories/jeremy-cameron', label: 'The Jeremy Cameron story' },
+      { href: 'https://tipping.statly.com.au', label: 'Tipping' },
     ],
   },
   {

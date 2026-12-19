@@ -106,7 +106,7 @@ export function PickupsTable({
     <div
       role="region"
       aria-label="Free agents table"
-      className="relative max-h-[75vh] overflow-auto rounded-lg border border-border bg-card"
+      className="relative max-h-[75vh] overflow-auto rounded-lg border border-border bg-card [scrollbar-gutter:stable]"
     >
       <table
         className={`w-full table-fixed text-sm ${planned ? 'min-w-[62rem]' : 'min-w-[38rem]'}`}

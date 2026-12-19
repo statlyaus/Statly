@@ -154,7 +154,7 @@ export function TradeRosterTable({
       <div
         tabIndex={0}
         aria-label={`${team.teamName} roster table, horizontally scrollable`}
-        className={`relative max-h-[min(36rem,65dvh)] overflow-auto ${focusOutlineInset}`}
+        className={`relative max-h-[min(36rem,65dvh)] overflow-auto [scrollbar-gutter:stable] ${focusOutlineInset}`}
       >
         <table className={cn(tableStyles.table, 'min-w-max')}>
           <caption className="sr-only">

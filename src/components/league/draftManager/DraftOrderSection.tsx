@@ -61,8 +61,8 @@ export function DraftOrderSection({ manager }: { manager: DraftManagerState }) {
         getName={(member) => member.teamName}
         onMove={reorderDraftOrder}
         label="Draft order"
-        className="mt-3 max-h-64 overflow-y-auto border border-border"
-        rowClassName="flex items-center justify-between gap-3 border-b border-border bg-card px-3 py-3 last:border-b-0"
+        className="mt-3 max-h-64 overflow-y-auto border border-border [scrollbar-gutter:stable]"
+        rowClassName="flex items-center justify-between gap-3 border-b border-border bg-card pl-3 pr-4 py-3 last:border-b-0"
         renderRow={(member, index, handle) => (
           <>
             <div className="flex min-w-0 items-center gap-3">

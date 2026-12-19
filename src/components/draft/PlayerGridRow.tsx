@@ -205,7 +205,7 @@ function PlayerRowActions({
     <td
       className={cn(
         tableStyles.td,
-        'sticky right-0 z-[1] bg-card border-l border-border/60 px-3 transition-colors group-hover:bg-muted'
+        'sticky right-0 z-[1] bg-card border-l border-border/60 pl-3 pr-4 sm:pr-5 transition-colors group-hover:bg-muted'
       )}
     >
       <div className="grid grid-cols-[44px_44px_1fr] items-center gap-2 sm:grid-cols-3">

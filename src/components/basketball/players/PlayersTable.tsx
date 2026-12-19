@@ -88,7 +88,7 @@ export function PlayersTable({
     <div
       role="region"
       aria-label="Players table"
-      className="relative max-h-[70vh] overflow-auto rounded-lg border border-border bg-card"
+      className="relative max-h-[70vh] overflow-auto rounded-lg border border-border bg-card [scrollbar-gutter:stable]"
     >
       <table
         className="w-full min-w-[var(--players-min)] table-fixed text-sm sm:min-w-[var(--players-min-sm)]"

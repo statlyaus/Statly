@@ -88,11 +88,13 @@ export default function PracticeDraftBoardModal({
           </button>
         </div>
 
-        <div className="overflow-auto p-4">
+        <div className="overflow-auto p-4 [scrollbar-gutter:stable]">
           <table className="w-full border-separate border-spacing-1.5 text-xs">
-            <thead>
+            <thead className="sticky top-0 z-10 bg-card">
               <tr>
-                <th className="w-12 px-2 py-1.5 text-left text-muted-foreground">Rd</th>
+                <th className="sticky left-0 z-20 w-12 bg-card px-2 py-1.5 text-left text-muted-foreground">
+                  Rd
+                </th>
                 {state.teams.map((team) => (
                   <th
                     key={team.id}
@@ -122,7 +124,7 @@ export default function PracticeDraftBoardModal({
                 const isReverse = state.config.format === 'SNAKE' && roundIdx % 2 === 1;
                 return (
                   <tr key={round}>
-                    <td className="px-2 py-1 text-center font-semibold text-muted-foreground">
+                    <td className="sticky left-0 z-[1] bg-card px-2 py-1 text-center font-semibold text-muted-foreground">
                       <div className="flex items-center justify-center gap-0.5">
                         <span>R{round}</span>
                         {isReverse ? (

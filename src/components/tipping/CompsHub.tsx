@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 
 import {
   alertStyles,
@@ -57,7 +57,9 @@ export function CompsHub({
   initialDisplayName?: string;
 }): React.JSX.Element {
   const router = useRouter();
+  const nameInputRef = useRef<HTMLInputElement>(null);
   const [displayName, setDisplayName] = useState(initialDisplayName);
+  const [nameError, setNameError] = useState<string | null>(null);
   const [joinCode, setJoinCode] = useState(initialCode);
   const [joinError, setJoinError] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
@@ -68,8 +70,19 @@ export function CompsHub({
   const [createError, setCreateError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
 
+  function requireDisplayName(): boolean {
+    if (displayName.trim()) {
+      setNameError(null);
+      return true;
+    }
+    setNameError('Enter your tipping name above first.');
+    nameInputRef.current?.focus();
+    return false;
+  }
+
   async function join(event: FormEvent) {
     event.preventDefault();
+    if (!requireDisplayName()) return;
     setJoining(true);
     setJoinError(null);
     try {
@@ -89,6 +102,7 @@ export function CompsHub({
 
   async function create(event: FormEvent) {
     event.preventDefault();
+    if (!requireDisplayName()) return;
     setCreating(true);
     setCreateError(null);
     try {
@@ -178,23 +192,36 @@ export function CompsHub({
         )}
       </section>
 
-      <section aria-labelledby="tipping-name-heading" className="max-w-md space-y-2">
-        <label id="tipping-name-heading" className={fieldLabelStyles}>
+      <div className="max-w-md space-y-2">
+        <label className={fieldLabelStyles}>
           Your tipping name
           <input
+            ref={nameInputRef}
             value={displayName}
-            onChange={(event) => setDisplayName(event.target.value)}
+            onChange={(event) => {
+              setDisplayName(event.target.value);
+              if (nameError && event.target.value.trim()) setNameError(null);
+            }}
             maxLength={40}
             className={fieldStyles()}
             autoComplete="nickname"
-            aria-describedby="tipping-name-hint"
-            required
+            aria-describedby={nameError ? 'tipping-name-error tipping-name-hint' : 'tipping-name-hint'}
+            aria-invalid={Boolean(nameError)}
           />
         </label>
         <p id="tipping-name-hint" className="font-sans text-xs text-muted-foreground">
           Shown on the ladder in any comp you join or start.
         </p>
-      </section>
+        {nameError ? (
+          <p
+            id="tipping-name-error"
+            role="alert"
+            className={cn(alertStyles({ tone: 'error' }), 'p-3 font-sans text-sm')}
+          >
+            {nameError}
+          </p>
+        ) : null}
+      </div>
 
       <div className="grid gap-10 md:grid-cols-2">
         <section aria-labelledby="join-heading" className="space-y-4">
@@ -229,7 +256,7 @@ export function CompsHub({
             ) : null}
             <button
               type="submit"
-              disabled={joining || !joinCode.trim() || !displayName.trim()}
+              disabled={joining || !joinCode.trim()}
               className={buttonStyles({ variant: 'outline' })}
             >
               {joining ? 'Joining comp' : 'Join comp'}
@@ -301,7 +328,7 @@ export function CompsHub({
             ) : null}
             <button
               type="submit"
-              disabled={creating || !compName.trim() || !displayName.trim()}
+              disabled={creating || !compName.trim()}
               className={buttonStyles({ variant: 'primary' })}
             >
               {creating ? 'Starting comp' : 'Start comp'}
