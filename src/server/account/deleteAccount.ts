@@ -2,13 +2,17 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { adminAuth, firebaseAdminIsDisabled } from '@/lib/firebaseAdmin';
 import { DEVELOPMENT_AUTH_USER_ID, isServerDevelopmentAuthEnabled } from '@/lib/devAuth';
+import { removeDeletedAccountFromLeague } from '@/server/leagues/memberCommands';
 
-export interface DeleteAccountResult {
-  prismaOutcome: 'deleted' | 'anonymised' | 'not-found';
-  firebaseDeleted: boolean;
-}
+export type DeleteAccountResult =
+  | { prismaOutcome: 'deleted' | 'anonymised' | 'not-found'; firebaseDeleted: boolean }
+  /** Refused, with nothing changed: a league's draft is under way. `message` names the league. */
+  | { prismaOutcome: 'draft-running'; message: string; firebaseDeleted: false };
 
 type Tx = Prisma.TransactionClient;
+
+/** Rolls the deletion transaction back when a league refuses it. */
+class DraftRunningError extends Error {}
 
 /**
  * Takes a deleted account out of tipping: each comp it owns passes to the tipster who joined
@@ -33,14 +37,12 @@ async function removeTippingData(tx: Tx, userId: string) {
 }
 
 /**
- * Permanently removes or anonymises the authenticated user's Statly account.
- *
- * Users without league history are hard-deleted. Users with league ownership or memberships have
- * their profile and memberships anonymised and deactivated inside one transaction so historical
- * drafts, matchups, and trades keep referential integrity.
+ * The Prisma half of the deletion, in one transaction. Each league the account is active in or owns
+ * goes through removeDeletedAccountFromLeague first; a league whose draft is under way throws
+ * DraftRunningError, which rolls back everything, sessions and tipping included.
  */
-export async function deleteAccountForUser(userId: string): Promise<DeleteAccountResult> {
-  const prismaOutcome = await prisma.$transaction(async (tx) => {
+async function deleteFromPrisma(userId: string) {
+  return prisma.$transaction(async (tx) => {
     await tx.session.deleteMany({ where: { userId } });
 
     const existingUser = await tx.user.findUnique({
@@ -60,6 +62,17 @@ export async function deleteAccountForUser(userId: string): Promise<DeleteAccoun
       return 'not-found' as const;
     }
 
+    // Sorted, so two deletions lock shared leagues in the same order.
+    const leagues = await tx.league.findMany({
+      where: { OR: [{ ownerId: userId }, { members: { some: { userId, isActive: true } } }] },
+      orderBy: { id: 'asc' },
+      select: { id: true },
+    });
+    for (const league of leagues) {
+      const removed = await removeDeletedAccountFromLeague(tx, { leagueId: league.id, userId });
+      if (!removed.ok) throw new DraftRunningError(removed.message);
+    }
+
     await removeTippingData(tx, userId);
 
     const hasLeagueReferences =
@@ -70,15 +83,10 @@ export async function deleteAccountForUser(userId: string): Promise<DeleteAccoun
       return 'deleted' as const;
     }
 
+    // Active memberships were ended above; this anonymises every team the account ever had.
     await tx.leagueMember.updateMany({
       where: { userId },
-      data: {
-        isActive: false,
-        status: 'REMOVED',
-        leftAt: new Date(),
-        teamName: 'Deleted team',
-        teamLogoUrl: null,
-      },
+      data: { isActive: false, status: 'REMOVED', teamName: 'Deleted team', teamLogoUrl: null },
     });
 
     await tx.user.update({
@@ -93,6 +101,26 @@ export async function deleteAccountForUser(userId: string): Promise<DeleteAccoun
 
     return 'anonymised' as const;
   });
+}
+
+/**
+ * Permanently removes or anonymises the authenticated user's Statly account.
+ *
+ * Users without league history are hard-deleted. Users with league ownership or memberships have
+ * their profile and memberships anonymised and deactivated inside one transaction so historical
+ * drafts, matchups, and trades keep referential integrity. While any of their leagues has a draft
+ * under way the deletion is refused and nothing changes, Firebase included.
+ */
+export async function deleteAccountForUser(userId: string): Promise<DeleteAccountResult> {
+  let prismaOutcome: 'deleted' | 'anonymised' | 'not-found';
+  try {
+    prismaOutcome = await deleteFromPrisma(userId);
+  } catch (error) {
+    if (error instanceof DraftRunningError) {
+      return { prismaOutcome: 'draft-running', message: error.message, firebaseDeleted: false };
+    }
+    throw error;
+  }
 
   const isLocalDevAccount = isServerDevelopmentAuthEnabled() && userId === DEVELOPMENT_AUTH_USER_ID;
 

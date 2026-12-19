@@ -77,6 +77,14 @@ current value is accepted, so the commissioner can still save the rest of the fo
 - Every member removal (or a manager leaving) and every ownership transfer is written to the league
   audit (`LeagueCompetitionAudit`, `MEMBER_REMOVED` / `OWNERSHIP_TRANSFERRED`) in the same transaction
   as the change, with the acting member (owner decision 2026-11-15).
+- Deleting a Statly account is refused, with nothing changed, while any of the account's leagues has
+  a draft that has started and not finished (409, code `draft-running`, naming the league). Otherwise
+  each league is handled under its League row lock: the membership ends; before the draft, the team
+  leaves the draft order and a departing Bloodsucker is cleared, as when a manager leaves; after the
+  draft, the order and slots stay. A league the account owned passes to an active co-commissioner,
+  else the active manager who joined first (ties by user id), and keeps its owner only when nobody
+  else is active. Both changes are audited with reason `ACCOUNT_DELETED`. Owned by
+  `removeDeletedAccountFromLeague` in `src/server/leagues/memberCommands.ts`.
 
 A save re-checks both locks inside its write transaction, under the League row lock and the
 settings row lock. The draft start takes the same League row lock, so a save racing a draft start
