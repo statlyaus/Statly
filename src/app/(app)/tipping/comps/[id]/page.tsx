@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import type { ReactElement } from 'react';
 
 import { CompView } from '@/components/tipping/CompView';
+import { loginRedirectPath } from '@/lib/safeRedirect';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { loadTippingCompView } from '@/server/tipping/readModels';
 
@@ -17,9 +18,10 @@ export default async function TippingCompPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<ReactElement> {
   const { id } = await params;
+  const query = await searchParams;
   const userId = await getAuthenticatedUserIdFromServerContext();
-  if (!userId) redirect(`/login?next=${encodeURIComponent(`/tipping/comps/${id}`)}`);
-  const { round } = await searchParams;
+  if (!userId) redirect(loginRedirectPath(`/tipping/comps/${id}`, query));
+  const { round } = query;
   const view = await loadTippingCompView({
     userId,
     compId: id,
