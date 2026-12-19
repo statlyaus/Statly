@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const prismaMock = vi.hoisted(() => ({
   playerMatchStat: { findMany: vi.fn() },
   aflMatch: { findMany: vi.fn() },
+  aflMatchResult: { findMany: vi.fn() },
 }));
 
 vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }));
@@ -12,6 +13,7 @@ import { getRoundMatchesResult, getRoundPlayerStatsResult } from './etlRoundData
 describe('etlRoundData (PostgreSQL)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    prismaMock.aflMatchResult.findMany.mockResolvedValue([]);
   });
 
   it('queries PostgreSQL PlayerMatchStat by season and roundNumber', async () => {
@@ -22,6 +24,7 @@ describe('etlRoundData (PostgreSQL)', () => {
         footywirePlayerUid: 'ply_test_player',
         playerName: 'Test Player',
         team: 'Carlton',
+        teamAbbr: 'CAR',
         season: 2026,
         roundNumber: 7,
         dataSource: 'footywire_fitzroy',
@@ -45,6 +48,7 @@ describe('etlRoundData (PostgreSQL)', () => {
           player_uid: 'ply_test_player',
           player_name: 'Test Player',
           team: 'Carlton',
+          team_abbr: 'CAR',
           season: 2026,
           round_number: 7,
           source: 'footywire_fitzroy',
