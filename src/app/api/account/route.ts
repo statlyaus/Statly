@@ -92,7 +92,13 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    await deleteAccountForUser(userId);
+    const result = await deleteAccountForUser(userId);
+    if (result.prismaOutcome === 'draft-running') {
+      return NextResponse.json(
+        { error: result.message, code: 'draft-running' },
+        { status: 409, headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
 
     const response = NextResponse.json(
       { ok: true },

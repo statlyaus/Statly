@@ -1,0 +1,300 @@
+/**
+ * Deleting a Statly account while it is in fantasy leagues. A running draft (started, not finished)
+ * refuses the deletion before anything changes. Before the draft, the team leaves the draft order
+ * and a departing Bloodsucker is cleared. A league the account owned passes to an active
+ * co-commissioner, else the manager who joined first, so someone can still run it.
+ */
+import {
+  DraftDirection,
+  DraftStatus,
+  DraftType,
+  LeagueRole,
+  PickOrder,
+  WaiverRule,
+} from '@prisma/client';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/lib/firebaseAdmin', () => ({
+  adminAuth: { deleteUser: vi.fn() },
+  firebaseAdminIsDisabled: () => true,
+}));
+
+import { prisma } from '@/lib/prisma';
+import { deleteAccountForUser } from '@/server/account/deleteAccount';
+
+const P = 'int-acctdel';
+const LEAGUE = `${P}-league`;
+const LEAGUE_NAME = 'Account deletion league';
+const DRAFT = `${P}-draft`;
+const SETTINGS = `${P}-settings`;
+const users = [1, 2, 3].map((n) => `${P}-user-${n}`);
+const members = [1, 2, 3].map((n) => `${P}-member-${n}`);
+// Sorts before LEAGUE, so deletion reaches it first.
+const EARLIER = `${P}-a-league`;
+
+async function removeFixture() {
+  await prisma.$transaction(async (tx) => {
+    const leagueIds = [LEAGUE, EARLIER];
+    await tx.leagueCompetitionAudit.deleteMany({ where: { leagueId: { in: leagueIds } } });
+    await tx.draftOrder.deleteMany({ where: { draft: { leagueId: { in: leagueIds } } } });
+    await tx.draft.deleteMany({ where: { leagueId: { in: leagueIds } } });
+    await tx.leagueMember.deleteMany({ where: { leagueId: { in: leagueIds } } });
+    await tx.league.deleteMany({ where: { id: { in: leagueIds } } });
+    await tx.leagueSettings.deleteMany({
+      where: { id: { in: [SETTINGS, `${EARLIER}-settings`] } },
+    });
+    await tx.session.deleteMany({ where: { userId: { in: users } } });
+    await tx.user.deleteMany({ where: { id: { in: users } } });
+  });
+}
+
+async function seed(status: DraftStatus, options: { bloodsucker?: string } = {}) {
+  const now = new Date();
+  const started = status !== DraftStatus.SCHEDULED;
+  await prisma.$transaction(async (tx) => {
+    await tx.user.createMany({
+      data: users.map((id, i) => ({
+        id,
+        email: `${P}-${i}@statly.local`,
+        passwordHash: 'x',
+        displayName: `Coach ${i}`,
+      })),
+    });
+    await tx.leagueSettings.create({
+      data: {
+        id: SETTINGS,
+        rosterSize: 2,
+        benchSize: 0,
+        maxTeams: 3,
+        pickSeconds: 60,
+        positionLimitsJson: {},
+        draftType: DraftType.SNAKE,
+        pickOrder: PickOrder.MANUAL,
+        waiverRule: WaiverRule.ROLLING,
+        startAt: now,
+        timeZone: 'Australia/Melbourne',
+        leagueFormat: options.bloodsucker ? 'BLOODSUCKER' : 'STANDARD',
+      },
+    });
+    await tx.league.create({
+      data: {
+        id: LEAGUE,
+        name: LEAGUE_NAME,
+        inviteCode: 'INTACCT1',
+        ownerId: users[0],
+        settingsId: SETTINGS,
+        categoriesJson: [],
+      },
+    });
+    await tx.leagueMember.createMany({
+      data: members.map((id, i) => ({
+        id,
+        leagueId: LEAGUE,
+        userId: users[i],
+        role: i === 0 ? LeagueRole.OWNER : LeagueRole.MANAGER,
+        teamName: `Team ${i + 1}`,
+        draftSlot: i + 1,
+        joinedAt: new Date(now.getTime() + i * 1000),
+      })),
+    });
+    if (options.bloodsucker) {
+      await tx.leagueSettings.update({
+        where: { id: SETTINGS },
+        data: { bloodsuckerMemberId: options.bloodsucker },
+      });
+    }
+    await tx.draft.create({
+      data: {
+        id: DRAFT,
+        leagueId: LEAGUE,
+        status,
+        currentPick: 1,
+        totalPicks: 6,
+        round: 1,
+        direction: DraftDirection.FORWARD,
+        lobbyStatus: started ? 'LIVE' : 'COUNTDOWN',
+        startedAt: started ? now : null,
+      },
+    });
+    const drafters = members.filter((id) => id !== options.bloodsucker);
+    await tx.draftOrder.createMany({
+      data: drafters.map((memberId, i) => ({ draftId: DRAFT, memberId, slot: i + 1 })),
+    });
+  });
+}
+
+const order = async () =>
+  (
+    await prisma.draftOrder.findMany({
+      where: { draftId: DRAFT },
+      orderBy: { slot: 'asc' },
+      select: { memberId: true, slot: true },
+    })
+  ).map((row) => `${row.slot}:${row.memberId}`);
+const league = () =>
+  prisma.league.findUniqueOrThrow({
+    where: { id: LEAGUE },
+    select: {
+      ownerId: true,
+      settings: { select: { bloodsuckerMemberId: true } },
+      members: { orderBy: { id: 'asc' }, select: { id: true, role: true, isActive: true } },
+    },
+  });
+
+beforeEach(removeFixture);
+afterAll(removeFixture);
+
+describe('deleting an account that is in a fantasy league', () => {
+  it.each([
+    ['a manager', DraftStatus.LIVE, 1],
+    ['the owner', DraftStatus.PAUSED, 0],
+  ])('refuses %s while the draft is %s and changes nothing', async (_who, status, index) => {
+    await seed(status);
+
+    const result = await deleteAccountForUser(users[index]);
+
+    expect(result).toMatchObject({ prismaOutcome: 'draft-running', firebaseDeleted: false });
+    expect(result.prismaOutcome === 'draft-running' && result.message).toContain(LEAGUE_NAME);
+    const after = await league();
+    expect(after.ownerId).toBe(users[0]);
+    expect(after.members.every((member) => member.isActive)).toBe(true);
+    expect(await order()).toEqual([`1:${members[0]}`, `2:${members[1]}`, `3:${members[2]}`]);
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: users[index] } });
+    expect(user.displayName).toBe(`Coach ${index}`);
+  });
+
+  it('rolls back a league it already handled when a later league refuses', async () => {
+    await seed(DraftStatus.LIVE);
+    await prisma.leagueSettings.create({
+      data: {
+        id: `${EARLIER}-settings`,
+        rosterSize: 2,
+        benchSize: 0,
+        maxTeams: 3,
+        pickSeconds: 60,
+        positionLimitsJson: {},
+        draftType: DraftType.SNAKE,
+        pickOrder: PickOrder.MANUAL,
+        waiverRule: WaiverRule.ROLLING,
+        startAt: new Date(),
+        timeZone: 'Australia/Melbourne',
+      },
+    });
+    await prisma.league.create({
+      data: {
+        id: EARLIER,
+        name: 'Earlier league',
+        inviteCode: 'INTACCT2',
+        ownerId: users[1],
+        settingsId: `${EARLIER}-settings`,
+        categoriesJson: [],
+      },
+    });
+    await prisma.leagueMember.createMany({
+      data: [1, 2].map((i) => ({
+        id: `${EARLIER}-member-${i}`,
+        leagueId: EARLIER,
+        userId: users[i],
+        role: i === 1 ? LeagueRole.OWNER : LeagueRole.MANAGER,
+        teamName: `Earlier team ${i}`,
+        draftSlot: i,
+      })),
+    });
+    await prisma.session.create({
+      data: { userId: users[1], jwtId: `${P}-jwt`, expiresAt: new Date(Date.now() + 86_400_000) },
+    });
+
+    const result = await deleteAccountForUser(users[1]);
+
+    expect(result.prismaOutcome).toBe('draft-running');
+    const earlier = await prisma.league.findUniqueOrThrow({
+      where: { id: EARLIER },
+      select: { ownerId: true, members: { select: { isActive: true, draftSlot: true } } },
+    });
+    expect(earlier.ownerId).toBe(users[1]);
+    expect(earlier.members.every((member) => member.isActive)).toBe(true);
+    expect(await prisma.session.count({ where: { userId: users[1] } })).toBe(1);
+  });
+
+  it('takes a manager out of a draft order that has not started', async () => {
+    await seed(DraftStatus.SCHEDULED);
+
+    await expect(deleteAccountForUser(users[1])).resolves.toMatchObject({
+      prismaOutcome: 'anonymised',
+    });
+
+    expect(await order()).toEqual([`1:${members[0]}`, `2:${members[2]}`]);
+    const removed = await prisma.leagueMember.findUniqueOrThrow({ where: { id: members[1] } });
+    expect(removed).toMatchObject({ isActive: false, status: 'REMOVED', draftSlot: null });
+    expect(removed.leftAt).not.toBeNull();
+  });
+
+  it('clears a departing Bloodsucker before the draft', async () => {
+    await seed(DraftStatus.SCHEDULED, { bloodsucker: members[2] });
+
+    await deleteAccountForUser(users[2]);
+
+    const after = await league();
+    expect(after.settings?.bloodsuckerMemberId).toBeNull();
+    expect(await order()).toEqual([`1:${members[0]}`, `2:${members[1]}`]);
+  });
+
+  it('hands an owned league to an active co-commissioner first', async () => {
+    await seed(DraftStatus.SCHEDULED);
+    await prisma.leagueMember.update({
+      where: { id: members[2] },
+      data: { isCoCommissioner: true },
+    });
+
+    await deleteAccountForUser(users[0]);
+
+    const after = await league();
+    expect(after.ownerId).toBe(users[2]);
+    expect(after.members.map((member) => member.role)).toEqual([
+      LeagueRole.MANAGER,
+      LeagueRole.MANAGER,
+      LeagueRole.OWNER,
+    ]);
+    expect(await order()).toEqual([`1:${members[1]}`, `2:${members[2]}`]);
+  });
+
+  it('mid-season, hands an owned league to the manager who joined first and keeps the order', async () => {
+    await seed(DraftStatus.COMPLETED);
+    // Team 3 joined before Team 2, so it is next in line.
+    await prisma.leagueMember.update({
+      where: { id: members[2] },
+      data: { joinedAt: new Date(Date.now() - 86_400_000) },
+    });
+
+    await expect(deleteAccountForUser(users[0])).resolves.toMatchObject({
+      prismaOutcome: 'anonymised',
+    });
+
+    const after = await league();
+    expect(after.ownerId).toBe(users[2]);
+    expect(after.members.find((member) => member.id === members[2])?.role).toBe(LeagueRole.OWNER);
+    expect(await order()).toEqual([`1:${members[0]}`, `2:${members[1]}`, `3:${members[2]}`]);
+    const audit = await prisma.leagueCompetitionAudit.findMany({
+      where: { leagueId: LEAGUE },
+      select: { eventType: true },
+    });
+    expect(audit.map((row) => row.eventType).sort()).toEqual([
+      'MEMBER_REMOVED',
+      'OWNERSHIP_TRANSFERRED',
+    ]);
+  });
+
+  it('keeps the owner on a league nobody else is active in', async () => {
+    await seed(DraftStatus.COMPLETED);
+    await prisma.leagueMember.updateMany({
+      where: { id: { in: members.slice(1) } },
+      data: { isActive: false, status: 'REMOVED' },
+    });
+
+    await expect(deleteAccountForUser(users[0])).resolves.toMatchObject({
+      prismaOutcome: 'anonymised',
+    });
+
+    expect((await league()).ownerId).toBe(users[0]);
+  });
+});
