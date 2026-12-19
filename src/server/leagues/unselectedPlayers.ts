@@ -15,7 +15,9 @@ import {
  * final and every stat row for his club in that match reaches a Statly player, i.e. the club's team
  * sheet is ingested and identity-mapped. An unlinked row may be the player himself under an
  * unreviewed ETL id, so anything less keeps the round waiting
- * (docs/product/league-competition-rules.md, "Interchange autosubs").
+ * (docs/product/league-competition-rules.md, "Interchange autosubs"). A match recorded as
+ * abandoned (`abandoned` on the round match, from `AflMatchResult`) has no team sheet at all, so
+ * every player of its two clubs without a row did not play.
  */
 
 interface RoundPlayer {
@@ -33,18 +35,24 @@ function clubName(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? getTeamName(value) : null;
 }
 
-/** Rows of the club's one final match in the round; none when it is not final or is ambiguous. */
-function teamSheetRows({ stats, matches }: Omit<RoundEvidence, 'players'>, club: string) {
+/**
+ * Rows of the club's one final match in the round, and whether that match was recorded as
+ * abandoned; no rows when it is not final or is ambiguous.
+ */
+function teamSheet({ stats, matches }: Omit<RoundEvidence, 'players'>, club: string) {
   const statuses = normalizeRoundMatchStatus(matches).matches;
   const clubMatches = matches.flatMap((match, index) =>
     clubName(match.home_team) === club || clubName(match.away_team) === club
-      ? [statuses[index]]
+      ? [{ ...statuses[index], abandoned: match.abandoned === true }]
       : []
   );
-  if (clubMatches.length !== 1) return [];
-  const [{ matchId, status }] = clubMatches;
-  if (!matchId || status !== 'final') return [];
-  return stats.filter((row) => row.matchId === matchId && clubName(row.team) === club);
+  if (clubMatches.length !== 1) return { abandoned: false, rows: [] };
+  const [{ matchId, status, abandoned }] = clubMatches;
+  if (!matchId || status !== 'final') return { abandoned: false, rows: [] };
+  return {
+    abandoned,
+    rows: stats.filter((row) => row.matchId === matchId && clubName(row.team) === club),
+  };
 }
 
 function playersWithoutRows({ stats, matches, players }: RoundEvidence) {
@@ -52,7 +60,7 @@ function playersWithoutRows({ stats, matches, players }: RoundEvidence) {
   return players.flatMap((player) => {
     const club = clubName(player.club);
     return club && !playersWithRows.has(player.playerId)
-      ? [{ playerId: player.playerId, rows: teamSheetRows({ stats, matches }, club) }]
+      ? [{ playerId: player.playerId, ...teamSheet({ stats, matches }, club) }]
       : [];
   });
 }
@@ -75,6 +83,9 @@ export function inferUnselectedDidNotPlay({
   ...evidence
 }: RoundEvidence & { statlyPlayerIds: ReadonlySet<string> }): string[] {
   return playersWithoutRows(evidence)
-    .filter(({ rows }) => rows.length > 0 && rows.every((row) => statlyPlayerIds.has(row.playerId)))
+    .filter(
+      ({ abandoned, rows }) =>
+        abandoned || (rows.length > 0 && rows.every((row) => statlyPlayerIds.has(row.playerId)))
+    )
     .map(({ playerId }) => playerId);
 }

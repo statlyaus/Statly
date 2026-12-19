@@ -127,13 +127,18 @@ correction` and the run answers 500. `FINAL_ROUND_RESULTS_UNJOINED` there means 
    run answers 500 and logs it under `overdueResultCorrections` with the league, round and
    `correctedAt` (owner decision 2026-11-15). Find why the round cannot be recalculated (usually a
    lineup player whose stat row lost its identity link) and fix the data; the next run re-scores it.
-3. A game abandoned without a result has no Footywire match page, so the ingest never records it.
-   Record it from `etl/` with `DATABASE_URL` naming the fantasy database, clubs as the fixture names
-   them, home first (no hand SQL):
+3. A game abandoned without a result, or cancelled and never played, has no Footywire match page, so
+   the ingest never records it and the fixture never marks it final. Its round then stalls in every
+   league (`unavailable-stats`: its players have no stats). Record it from `etl/` with `DATABASE_URL`
+   naming the fantasy database, clubs as the fixture names them, home first (no hand SQL):
    `npm run record-abandoned -- --season 2026 --round 5 --home Geelong --away Hawthorn`.
    Add `--match-id {id}` if Footywire has a match id for it; otherwise the row's id is
    `abandoned-{matchUid}`. It writes one `ABANDONED` row (no scores, no margin), supersedes a stored
-   result of the same match id, and re-running it changes nothing.
+   result of the same match id, and re-running it changes nothing. From then on scoring reads the
+   game as final and its players as did-not-play, so autosubs run and the next scoring run (hourly)
+   finalizes the round. The fixture row itself is left alone: the fixture ingest may keep calling
+   the game in progress, and that does not reopen the round. Only this command marks a game
+   abandoned.
 4. For `Unjoined AFL result`, compare the result's `matchUid` with the fixture game's `match_uid` in
    Firestore `matches`. A different round number means Footywire and the fixture disagree on the
    round; fix the source that is wrong and re-run the ingest.

@@ -6,6 +6,8 @@ import type {
 } from '@/lib/etlIntegration';
 import { prisma } from '@/lib/prisma';
 
+import { aflMatchJoinKey } from './aflMatchJoinKey';
+
 /**
  * Server-side reads of the ETL round data (AFL fixtures and player match stats) from PostgreSQL
  * (`AflMatch` and `PlayerMatchStat`, populated by `etl/processFixtureData.ts` and
@@ -30,6 +32,7 @@ type PlayerMatchStatRecord = {
   footywirePlayerUid: string;
   playerName: string;
   team: string;
+  teamAbbr: string;
   season: number;
   roundNumber: number;
   dataSource: string;
@@ -64,6 +67,8 @@ function toEtlPlayerStats(row: PlayerMatchStatRecord): ETLPlayerStats {
     player_uid: row.footywirePlayerUid,
     player_name: row.playerName,
     team: row.team,
+    // No Losers joins a player to his club's result by this abbreviation.
+    team_abbr: row.teamAbbr,
     season: row.season,
     round_number: row.roundNumber,
     source: row.dataSource,
@@ -77,11 +82,29 @@ export async function getRoundMatchesResult(
   round: number
 ): Promise<ETLRoundMatchesResult> {
   try {
-    const rows = await prisma.aflMatch.findMany({
-      where: { season, roundNumber: round },
-      orderBy: [{ startTimeUtc: 'asc' }, { matchUid: 'asc' }],
-    });
-    return { ok: true, matches: rows.map(toEtlMatch) };
+    const [rows, abandoned] = await Promise.all([
+      prisma.aflMatch.findMany({
+        where: { season, roundNumber: round },
+        orderBy: [{ startTimeUtc: 'asc' }, { matchUid: 'asc' }],
+      }),
+      prisma.aflMatchResult.findMany({
+        where: { season, round, status: 'ABANDONED', supersededById: null },
+        select: { matchUid: true },
+      }),
+    ]);
+    // A game recorded as abandoned (`npm run record-abandoned`, a reviewed operation) never gets a
+    // Footywire match page, so the fixture keeps calling it scheduled or in progress. The stored
+    // record says it is over: it reads as final, with no stats, so the round can finish.
+    const abandonedKeys = new Set(abandoned.map((result) => aflMatchJoinKey(result.matchUid)));
+    return {
+      ok: true,
+      matches: rows.map((row) => {
+        const key = aflMatchJoinKey(row.matchUid);
+        return key && abandonedKeys.has(key)
+          ? { ...toEtlMatch(row), status: 'final' as const, abandoned: true }
+          : toEtlMatch(row);
+      }),
+    };
   } catch (error) {
     console.error(`Error fetching matches for ${season} R${round}:`, error);
     return { ok: false, error };
@@ -105,6 +128,7 @@ export async function getRoundPlayerStatsResult(
         footywirePlayerUid: true,
         playerName: true,
         team: true,
+        teamAbbr: true,
         season: true,
         roundNumber: true,
         dataSource: true,
@@ -145,6 +169,7 @@ export async function getLiveMatchDataResult(): Promise<ETLLiveMatchDataResult> 
         footywirePlayerUid: true,
         playerName: true,
         team: true,
+        teamAbbr: true,
         season: true,
         roundNumber: true,
         dataSource: true,
