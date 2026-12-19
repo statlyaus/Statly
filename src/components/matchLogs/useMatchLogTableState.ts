@@ -75,10 +75,13 @@ export function useMatchLogTableState({
 
     return {
       all: matchLogs.length,
-      withValue: matchLogs.filter((log) => typeof log.totalValue === 'number' && log.totalValue > 0)
-        .length,
+      withValue: matchLogs.filter(
+        (log) => typeof log.totalValue === 'number' && Number.isFinite(log.totalValue)
+      ).length,
       categoryData: matchLogs.filter(hasCategoryData).length,
-      zeroValue: matchLogs.filter((log) => !log.totalValue).length,
+      zeroValue: matchLogs.filter(
+        (log) => typeof log.totalValue !== 'number' || !Number.isFinite(log.totalValue)
+      ).length,
     };
   }, [matchLogs]);
 
@@ -99,11 +102,23 @@ export function useMatchLogTableState({
     }
 
     if (filters.minStatlyValue) {
-      filtered = filtered.filter((log) => (log.totalValue || 0) >= Number(filters.minStatlyValue));
+      const min = Number(filters.minStatlyValue);
+      filtered = filtered.filter(
+        (log) =>
+          typeof log.totalValue === 'number' &&
+          Number.isFinite(log.totalValue) &&
+          log.totalValue >= min
+      );
     }
 
     if (filters.maxStatlyValue) {
-      filtered = filtered.filter((log) => (log.totalValue || 0) <= Number(filters.maxStatlyValue));
+      const max = Number(filters.maxStatlyValue);
+      filtered = filtered.filter(
+        (log) =>
+          typeof log.totalValue === 'number' &&
+          Number.isFinite(log.totalValue) &&
+          log.totalValue <= max
+      );
     }
 
     if (filters.result !== 'all') {
@@ -119,7 +134,9 @@ export function useMatchLogTableState({
     }
 
     if (quickFilter === 'withValue') {
-      filtered = filtered.filter((log) => typeof log.totalValue === 'number' && log.totalValue > 0);
+      filtered = filtered.filter(
+        (log) => typeof log.totalValue === 'number' && Number.isFinite(log.totalValue)
+      );
     } else if (quickFilter === 'categoryData') {
       filtered = filtered.filter((log) =>
         [
@@ -134,7 +151,9 @@ export function useMatchLogTableState({
         ].some((value) => typeof value === 'number' && value > 0)
       );
     } else if (quickFilter === 'zeroValue') {
-      filtered = filtered.filter((log) => !log.totalValue);
+      filtered = filtered.filter(
+        (log) => typeof log.totalValue !== 'number' || !Number.isFinite(log.totalValue)
+      );
     }
 
     // Sort data
@@ -203,7 +222,7 @@ export function useMatchLogTableState({
     { field: 'season', label: 'Season' },
     { field: 'round', label: 'Round' },
     { field: 'opponent', label: 'Opponent' },
-    { field: 'totalValue', label: 'Statly value' },
+    { field: 'totalValue', label: 'Statly Z' },
     { field: 'disposals', label: 'Disposals' },
     { field: 'marks', label: 'Marks' },
     { field: 'tackles', label: 'Tackles' },
@@ -211,9 +230,9 @@ export function useMatchLogTableState({
   ];
   const quickFilterLabels: Record<QuickFilter, string> = {
     all: 'All',
-    withValue: 'Value',
+    withValue: 'Scored',
     categoryData: 'Categories',
-    zeroValue: 'Zero',
+    zeroValue: 'Unscored',
   };
 
   return {

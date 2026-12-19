@@ -9,13 +9,16 @@ import { calculateTotalValue, type PlayerStats } from '@/types/fantasyCategories
 import { rateLimitConfigs, withRateLimit } from '@/lib/rateLimit';
 import { getTeamAbbreviation, getTeamName } from '@/lib/teamLogos';
 import { FOOTYWIRE_STATS_PROVIDER } from '@/server/players/footywireIdentity';
+import { loadSeasonCategoryBaselines, scoreMatchStatlyZ } from '@/server/players/matchStatlyZ';
 
 type MatchRecord = {
   round: number;
   opposition: string;
   opponent: string;
   fantasyScore: number;
-  totalValue: number;
+  statlyZScore: number | null;
+  totalValue: number | null;
+  categoryZScores: Record<string, number>;
   stats: Record<string, number>;
   season: number;
   matchDate: string | null;
@@ -101,6 +104,10 @@ function normalizeOpponentKey(opponent: string): string {
   return getTeamAbbreviation(opponent || 'Unknown').toLowerCase();
 }
 
+function hasFiniteScore(value: number | null): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
 function getMatchCompleteness(match: MatchRecord): number {
   const statTotal = Object.values(match.stats).reduce(
     (sum, value) => sum + Math.abs(value || 0),
@@ -110,7 +117,7 @@ function getMatchCompleteness(match: MatchRecord): number {
   return (
     (match.venue ? 10 : 0) +
     (match.matchDate ? 2 : 0) +
-    (match.totalValue > 0 ? 6 : 0) +
+    (hasFiniteScore(match.statlyZScore) ? 6 : 0) +
     (statTotal > 0 ? 6 : 0)
   );
 }
@@ -118,7 +125,7 @@ function getMatchCompleteness(match: MatchRecord): number {
 function hasMatchLogPayload(match: MatchRecord): boolean {
   return (
     Boolean(match.venue || match.matchDate) ||
-    match.totalValue > 0 ||
+    hasFiniteScore(match.statlyZScore) ||
     Object.values(match.stats).some((value) => value > 0)
   );
 }
@@ -151,7 +158,12 @@ function mergeMatchRows(existing: MatchRecord, incoming: MatchRecord): MatchReco
     opposition: primary.opposition !== 'Unknown' ? primary.opposition : secondary.opposition,
     opponent: primary.opponent !== 'Unknown' ? primary.opponent : secondary.opponent,
     fantasyScore: primary.fantasyScore || secondary.fantasyScore,
-    totalValue: primary.totalValue || secondary.totalValue,
+    statlyZScore: primary.statlyZScore ?? secondary.statlyZScore,
+    totalValue: primary.totalValue ?? secondary.totalValue,
+    categoryZScores:
+      Object.keys(primary.categoryZScores).length > 0
+        ? primary.categoryZScores
+        : secondary.categoryZScores,
     stats: mergeStats(primary.stats, secondary.stats),
     matchDate: primary.matchDate || secondary.matchDate,
     venue: primary.venue || secondary.venue,
@@ -222,6 +234,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     }
 
     const currentSeason = await resolveCurrentStatsSeason();
+    const seasons = rows.map((row) =>
+      Number.isFinite(row.season) && row.season > 0 ? row.season : currentSeason
+    );
+    const seasonBaselines = await loadSeasonCategoryBaselines(seasons);
+
     const rawMatches: MatchRecord[] = rows.map((row) => {
       const opponent = getTeamName(row.opposition || 'Unknown') || 'Unknown';
       const round = Number.isFinite(row.roundNumber) ? row.roundNumber : 0;
@@ -258,13 +275,19 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       };
 
       const customFantasyScore = calculateTotalValue(playerStats);
+      const { statlyZScore, categoryZScores } = scoreMatchStatlyZ(
+        row.statsJson,
+        seasonBaselines.get(season)
+      );
 
       return {
         round,
         opposition: opponent,
         opponent,
         fantasyScore: customFantasyScore,
-        totalValue: customFantasyScore,
+        statlyZScore,
+        totalValue: statlyZScore,
+        categoryZScores,
         stats: {
           disposals: stat('disposals'),
           kicks: stat('kicks'),

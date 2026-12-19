@@ -3,7 +3,7 @@
 import { Calendar } from 'lucide-react';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import Modal from '@/components/ui/Modal';
-import { formatRound, getResultBadge } from './matchLogFormat';
+import { formatRound, formatStatlyZCell, getResultBadge } from './matchLogFormat';
 import type { MatchLog } from '@/types/matchLogs';
 import type { MatchLogTableState } from './useMatchLogTableState';
 
@@ -35,11 +35,9 @@ export function MatchLogDetailModal({
     >
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-6 pt-4">
         <div className="bg-muted p-3">
-          <div className="text-xs font-medium text-muted-foreground">Statly value</div>
+          <div className="text-xs font-medium text-muted-foreground">Statly Z</div>
           <div className="text-2xl font-semibold tabular-nums text-foreground">
-            {typeof selectedMatch.totalValue === 'number'
-              ? selectedMatch.totalValue.toFixed(2)
-              : '-'}
+            {formatStatlyZCell(selectedMatch.totalValue)}
           </div>
         </div>
         <div className="bg-muted p-3">
