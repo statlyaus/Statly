@@ -7,6 +7,7 @@ const txMocks = vi.hoisted(() => ({
 
 const prismaMocks = vi.hoisted(() => ({
   leagueMatchup: { findMany: vi.fn() },
+  leagueCompetitionAudit: { findFirst: vi.fn() },
   $transaction: vi.fn((work: (tx: typeof txMocks) => Promise<unknown>) => work(txMocks)),
 }));
 
@@ -21,6 +22,7 @@ describe('synchronizeFinalsFixtures', () => {
     prismaMocks.$transaction.mockImplementation((work) => work(txMocks));
     txMocks.leagueMatchup.updateMany.mockResolvedValue({ count: 1 });
     txMocks.leagueCompetitionAudit.create.mockResolvedValue({});
+    prismaMocks.leagueCompetitionAudit.findFirst.mockResolvedValue(null);
   });
 
   it('seeds empty opening finals fixtures from regular-season order', async () => {
@@ -81,6 +83,9 @@ describe('synchronizeFinalsFixtures', () => {
       data: { homeMemberId: 'team-2', awayMemberId: 'team-3' },
     });
     expect(txMocks.leagueCompetitionAudit.create).toHaveBeenCalledOnce();
+    expect(txMocks.leagueCompetitionAudit.create.mock.calls[0][0]).toMatchObject({
+      data: { payloadJson: { seeds: ['team-1', 'team-2', 'team-3', 'team-4'] } },
+    });
   });
 
   it('does not overwrite an assigned or finalized fixture', async () => {
