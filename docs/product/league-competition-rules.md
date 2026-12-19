@@ -15,6 +15,9 @@ tests, and this document together.
 - Publication happens once, from setup. Published rules are read-only: the server refuses another
   save or publish (409), so a live season's scores, standings, and lineups are never reset. Later
   changes go through commissioner overrides.
+- Publication closes the league to new teams. Fixtures cover only the teams in the league at that
+  moment, so a join after it is refused (409, `competition-published`). A team that joins or leaves
+  while publication is running makes it fail, and the commissioner publishes again.
 - Commissioner overrides are authorized at the server boundary and retained in the competition audit
   history.
 - Missing official AFL fixture data is represented as pending state; the UI must not invent a reliable

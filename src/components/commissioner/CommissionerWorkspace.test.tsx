@@ -48,7 +48,7 @@ describe('CommissionerWorkspace', () => {
     expect(screen.getByText(/2 of 8 teams/)).toHaveTextContent('Invite code KEEP01');
     expect(
       screen.getByText(
-        'Anyone with the link or code can join until the league is full or the draft starts.'
+        'Anyone with the link or code can join until the league is full, its fixtures are set or the draft starts.'
       )
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Share invite' })).toBeInTheDocument();

@@ -25,7 +25,12 @@ export type MemberCommandFailureCode =
   | 'competition-published';
 
 export type JoinLeagueFailureCode =
-  'league-not-found' | 'draft-started' | 'league-full' | 'already-member' | 'team-name-taken';
+  | 'league-not-found'
+  | 'draft-started'
+  | 'competition-published'
+  | 'league-full'
+  | 'already-member'
+  | 'team-name-taken';
 
 export type MemberCommandResult<T, Code extends string = MemberCommandFailureCode> =
   { ok: true; data: T } | { ok: false; code: Code; message: string };
@@ -402,8 +407,10 @@ function nextDefaultTeamName(
 }
 
 /**
- * Adds a manager to a league that is still forming. The league row is locked before membership is
- * read, so concurrent joins queue behind each other and cannot both take the last slot.
+ * Adds a manager to a league that is still forming: before its draft starts and before its
+ * competition is published. The league row is locked before membership is read, so concurrent joins
+ * queue behind each other and cannot both take the last slot, and a join that waits for publication
+ * sees it.
  */
 export async function joinLeague(
   input: JoinLeagueInput,
@@ -427,6 +434,8 @@ export async function joinLeague(
             startAt: true,
             leagueFormat: true,
             bloodsuckerMemberId: true,
+            competitionStatus: true,
+            competitionPublishedAt: true,
           },
         },
         members: {
@@ -458,6 +467,16 @@ export async function joinLeague(
     const draft = league.drafts[0];
     if (hasDraftStarted(draft)) {
       return fail('draft-started', 'League is no longer accepting new members');
+    }
+    // Publication built fixtures for the teams it had; a team joining later would never play.
+    if (
+      league.settings &&
+      (league.settings.competitionPublishedAt || league.settings.competitionStatus !== 'SETUP')
+    ) {
+      return fail(
+        'competition-published',
+        "This league's fixtures are already set, so it isn't taking new teams."
+      );
     }
 
     const activeMembers = league.members.filter(isActivePrismaMembership);

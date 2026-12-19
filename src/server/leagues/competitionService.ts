@@ -69,6 +69,9 @@ const PUBLISHED_COMPETITION_RULES_LOCKED_MESSAGE =
 
 class CompetitionPublicationConflictError extends Error {}
 
+const TEAMS_CHANGED_MESSAGE =
+  'A team joined or left while the competition was publishing. Try publishing again.';
+
 type CompetitionFixtureInput = {
   matchupId?: string | null;
   homeMemberId?: string | null;
@@ -217,6 +220,21 @@ export async function publishCompetition({
 
   try {
     await prisma.$transaction(async (tx) => {
+      // Joins and removals take the League row first, so holding it here means the teams cannot
+      // change before this commits, and a join that waits sees the published competition.
+      await lockLeagueRow(tx, leagueId);
+      const currentMembers = await tx.leagueMember.findMany({
+        where: { leagueId, isActive: true },
+        select: { id: true },
+      });
+      const scheduledIds = new Set(league.members.map((member) => member.id));
+      if (
+        currentMembers.length !== scheduledIds.size ||
+        currentMembers.some((member) => !scheduledIds.has(member.id))
+      ) {
+        throw new CompetitionPublicationConflictError(TEAMS_CHANGED_MESSAGE);
+      }
+
       const versionClaim = await tx.leagueSettings.updateMany({
         where: {
           id: league.settingsId,
@@ -323,7 +341,8 @@ export async function publishCompetition({
       return {
         ok: false,
         errors: [
-          'Competition rules changed while publication was in progress. Try publishing again.',
+          error.message ||
+            'Competition rules changed while publication was in progress. Try publishing again.',
         ],
       };
     }

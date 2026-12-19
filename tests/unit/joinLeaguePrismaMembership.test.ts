@@ -75,6 +75,11 @@ describe('join league route membership authority', () => {
   it.each([
     ['league-full', 'League is full', 400],
     ['draft-started', 'League is no longer accepting new members', 400],
+    [
+      'competition-published',
+      "This league's fixtures are already set, so it isn't taking new teams.",
+      409,
+    ],
     ['already-member', 'Already a member of this league', 400],
     ['team-name-taken', 'Team name already taken', 400],
   ] as const)('reports the %s command refusal', async (code, message, status) => {
