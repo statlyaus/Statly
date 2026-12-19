@@ -55,10 +55,21 @@ export interface StalledLeagueRound {
   waitingOnResults?: string[];
 }
 
+/**
+ * A league with started rounds that the run did not score. `no-rostered-players`: no team in the league
+ * has a player (it published its competition but never drafted), so none of its matchups can be scored.
+ * Reported on every run until a team has players; it does not fail the run.
+ */
+export interface SkippedScoringLeague {
+  leagueId: string;
+  reason: 'no-rostered-players';
+}
+
 export interface ScheduledRoundScoringRun {
   leagues: ScheduledRoundScoringLeague[];
   failedLeagueIds: string[];
   stalledRounds: StalledLeagueRound[];
+  skippedLeagues: SkippedScoringLeague[];
 }
 
 /**
@@ -144,7 +155,8 @@ export async function fillPendingRoundStartTimes(): Promise<number> {
  *
  * A round that stays open is not a league failure (later rounds still score), but once it is still not
  * FINAL past `STALLED_ROUND_GRACE_HOURS` it is returned in `stalledRounds` with its `reason` and logged
- * as an error, so the cron run reports a failure instead of a success.
+ * as an error, so the cron run reports a failure instead of a success. A league where no team has a
+ * player is not scored at all: it is returned in `skippedLeagues` and logged as a warning.
  */
 export async function scoreStartedLeagueRounds(
   now = new Date(),
@@ -210,6 +222,28 @@ export async function scoreStartedLeagueRounds(
     roundsByLeagueId.set(competitionRound.leagueId, rounds);
   }
 
+  // A league that published its competition but never drafted has no players on any roster, so its
+  // rounds can never be scored. Reporting each one as stalled would fail every run for every league.
+  const rosteredLeagueIds = new Set(
+    (
+      await prisma.leagueRosterPlayer.findMany({
+        where: { leagueId: { in: [...roundsByLeagueId.keys()] } },
+        select: { leagueId: true },
+        distinct: ['leagueId'],
+      })
+    ).map((row) => row.leagueId)
+  );
+  const skippedLeagues: SkippedScoringLeague[] = [];
+  for (const [leagueId, rounds] of roundsByLeagueId) {
+    if (rosteredLeagueIds.has(leagueId)) continue;
+    roundsByLeagueId.delete(leagueId);
+    skippedLeagues.push({ leagueId, reason: 'no-rostered-players' });
+    logger.warn('Scheduled round scoring skipped a league with no rostered players', {
+      leagueId,
+      rounds: rounds.map(({ round }) => round),
+    });
+  }
+
   const leagues: ScheduledRoundScoringLeague[] = [];
   const stalledRounds: StalledLeagueRound[] = [];
   await withRoundEtlDataCache(async () => {
@@ -269,6 +303,7 @@ export async function scoreStartedLeagueRounds(
     leagues,
     failedLeagueIds: leagues.flatMap((league) => (league.error ? [league.leagueId] : [])),
     stalledRounds,
+    skippedLeagues,
   };
 }
 

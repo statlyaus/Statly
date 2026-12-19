@@ -16,8 +16,19 @@ vi.mock('@/lib/logger', () => ({
   },
 }));
 
+// Every league has a rostered player unless a test lists it here.
+const undraftedLeagueIds = new Set<string>();
+
 vi.mock('@/lib/prisma', () => ({
-  prisma: { leagueCompetitionRound: { findMany: (...args: unknown[]) => findManyMock(...args) } },
+  prisma: {
+    leagueCompetitionRound: { findMany: (...args: unknown[]) => findManyMock(...args) },
+    leagueRosterPlayer: {
+      findMany: async ({ where }: { where: { leagueId: { in: string[] } } }) =>
+        where.leagueId.in
+          .filter((leagueId) => !undraftedLeagueIds.has(leagueId))
+          .map((leagueId) => ({ leagueId })),
+    },
+  },
 }));
 
 vi.mock('@/server/leagues/matchupReadModel', () => ({
@@ -70,6 +81,32 @@ describe('/api/cron/scoring', () => {
     recalculateMock.mockReset();
     rescoreCorrectionsMock.mockReset();
     loggerErrorMock.mockReset();
+    undraftedLeagueIds.clear();
+  });
+
+  it('answers 200 and lists a published league that never drafted as skipped', async () => {
+    undraftedLeagueIds.add('league-undrafted');
+    findManyMock.mockResolvedValue([
+      startedRound('league-undrafted', 1),
+      startedRound('league-a', 1),
+    ]);
+
+    const response = await GET(authorized());
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({
+      ok: true,
+      skippedLeagues: [{ leagueId: 'league-undrafted', reason: 'no-rostered-players' }],
+      failedLeagueIds: [],
+      stalledRounds: [],
+    });
+    expect(recalculateMock).toHaveBeenCalledTimes(1);
+    expect(recalculateMock).toHaveBeenCalledWith({
+      leagueId: 'league-a',
+      round: 1,
+      finalize: false,
+    });
   });
 
   it('re-scores rounds scored on a corrected AFL result and reports them (#1295)', async () => {
