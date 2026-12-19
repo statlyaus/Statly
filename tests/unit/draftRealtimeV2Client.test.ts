@@ -552,7 +552,7 @@ describe('DraftRealtimeV2Client', () => {
       type: 'STATE_PATCH',
       revision: 41,
       payload: {
-        draft: { status: 'COMPLETED', pickDeadlineAt: null },
+        draft: { status: 'COMPLETED', pickDeadlineAt: null, currentPick: 41, totalPicks: 40 },
         liveState: {
           clock: { status: 'COMPLETED', revision: 41, durationSeconds: 60, serverNow },
           revision: 41,

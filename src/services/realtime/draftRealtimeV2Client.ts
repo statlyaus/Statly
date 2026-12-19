@@ -315,7 +315,13 @@ export function toDraftRealtimeV2ClientDelta(
     return {
       type: 'STATE_PATCH',
       payload: {
-        draft: { status: completed.status, pickDeadlineAt: null },
+        // The pick total shrinks to the picks made, as it did on the server.
+        draft: {
+          status: completed.status,
+          pickDeadlineAt: null,
+          currentPick: completed.currentPick,
+          totalPicks: completed.currentPick - 1,
+        },
         liveState: {
           clock: {
             status: completed.status,
