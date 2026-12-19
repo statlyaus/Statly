@@ -51,7 +51,7 @@ describe('PlayerChart', () => {
 
     expect(
       screen.getByRole('img', {
-        name: 'Sam Example’s Statly value over 3 rounds. Latest 10.00 in Round 3 against Sydney. Best 12.50 in Round 2 against Geelong.',
+        name: 'Sam Example’s Statly Z over 3 rounds. Latest +10.00 in Round 3 against Sydney. Best +12.50 in Round 2 against Geelong.',
       })
     ).toBeInTheDocument();
   });
@@ -60,13 +60,13 @@ describe('PlayerChart', () => {
     render(<PlayerChart playerName="Sam Example" matchData={matches} />);
 
     expect(screen.getByText('Show the values')).toBeVisible();
-    const table = screen.getByRole('table', { name: 'Sam Example’s Statly value in each round' });
+    const table = screen.getByRole('table', { name: 'Sam Example’s Statly Z in each round' });
     const rows = within(table).getAllByRole('row');
     expect(rows.map((row) => row.textContent)).toEqual([
-      'RoundOpponentValue',
-      'Round 1Carlton8.25',
-      'Round 2Geelong12.50',
-      'Round 3Sydney10.00',
+      'RoundOpponentStatly Z',
+      'Round 1Carlton+8.25',
+      'Round 2Geelong+12.50',
+      'Round 3Sydney+10.00',
     ]);
   });
 
@@ -87,5 +87,30 @@ describe('PlayerChart', () => {
     expect(screen.queryByText('Category averages')).not.toBeInTheDocument();
     expect(screen.getByText('Goals a game').nextSibling).toHaveTextContent('1.0');
     expect(screen.getByText('Tackles a game').nextSibling).toHaveTextContent('5.0');
+  });
+
+  it('renders negative and zero Statly Z values without clamping the y-axis at zero', () => {
+    render(
+      <PlayerChart
+        playerName="Sam Example"
+        matchData={[
+          { season: 2026, round: 1, totalValue: -1.45, opposition: 'Carlton' },
+          { season: 2026, round: 2, totalValue: 0, opposition: 'Geelong' },
+        ]}
+      />
+    );
+
+    const table = screen.getByRole('table', { name: 'Sam Example’s Statly Z in each round' });
+    const rows = within(table).getAllByRole('row');
+    expect(rows.map((row) => row.textContent)).toEqual([
+      'RoundOpponentStatly Z',
+      'Round 1Carlton-1.45',
+      'Round 2Geelong0.00',
+    ]);
+
+    const props = lineProps.current as {
+      options: { scales?: { y?: { beginAtZero?: boolean } } };
+    };
+    expect(props.options.scales?.y?.beginAtZero).not.toBe(true);
   });
 });

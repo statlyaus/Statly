@@ -48,7 +48,7 @@ export const PlayerDetail = ({ player }: PlayerDetailProps): ReactElement => {
       matchLogs.map((log) => ({
         season: log.season,
         round: log.round,
-        totalValue: readMatchStatlyValue(log) ?? 0,
+        totalValue: readMatchStatlyValue(log),
         opposition: log.opponent,
         categories: Object.fromEntries(
           categoryProfile.flatMap((category) => {
@@ -86,6 +86,23 @@ export const PlayerDetail = ({ player }: PlayerDetailProps): ReactElement => {
             return undefined;
           };
 
+          const rawCategoryZ = match.categoryZScores;
+          const categoryZScores =
+            rawCategoryZ && typeof rawCategoryZ === 'object' && !Array.isArray(rawCategoryZ)
+              ? Object.fromEntries(
+                  Object.entries(rawCategoryZ as Record<string, unknown>).filter(
+                    (entry): entry is [string, number] =>
+                      typeof entry[1] === 'number' && Number.isFinite(entry[1])
+                  )
+                )
+              : undefined;
+          const statlyZScore =
+            typeof match.statlyZScore === 'number' && Number.isFinite(match.statlyZScore)
+              ? match.statlyZScore
+              : typeof match.totalValue === 'number' && Number.isFinite(match.totalValue)
+                ? match.totalValue
+                : null;
+
           return {
             season: match.season as number,
             round: match.round as number,
@@ -113,7 +130,9 @@ export const PlayerDetail = ({ player }: PlayerDetailProps): ReactElement => {
             timeOnGround: match.timeOnGround as number,
             superCoachScore: match.superCoachScore as number,
             dreamTeamScore: match.dreamTeamScore as number,
-            totalValue: match.totalValue as number,
+            statlyZScore,
+            categoryZScores,
+            totalValue: statlyZScore,
             fantasyScore: match.fantasyScore as number, // For backward compatibility
           };
         });

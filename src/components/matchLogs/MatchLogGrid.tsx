@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import {
   formatNumberCell,
   formatRound,
+  formatStatlyZCell,
   formatVenue,
   getValueColor,
   getValueIndicator,
@@ -158,8 +159,10 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
               </>
             )}
             <th scope="col" aria-sort={ariaSort('totalValue')} className={headNumberCell}>
-              <SortButton {...sortProps} field="totalValue" label="total value" align="right">
-                Value
+              <SortButton {...sortProps} field="totalValue" label="Statly Z" align="right">
+                <abbr title="Statly Z-score across nine categories" className="no-underline">
+                  Statly Z
+                </abbr>
               </SortButton>
             </th>
             {showAdvancedStats && !compact && (
@@ -290,7 +293,7 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
                     stats ? getValueColor(log.totalValue, stats.avgStatlyValue) : ''
                   )}
                 >
-                  {typeof log.totalValue === 'number'
+                  {typeof log.totalValue === 'number' && Number.isFinite(log.totalValue)
                     ? (() => {
                         const indicator = stats
                           ? getValueIndicator(log.totalValue, stats.avgStatlyValue)
@@ -305,7 +308,7 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
                                 <span className="sr-only">{indicator.label}</span>
                               </>
                             ) : null}
-                            <span>{log.totalValue.toFixed(2)}</span>
+                            <span>{formatStatlyZCell(log.totalValue)}</span>
                           </span>
                         );
                       })()

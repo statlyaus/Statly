@@ -13,13 +13,14 @@ import {
 import { badgeStyles, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import { disclosureSummary } from '@/components/ui/Disclosure';
+import { formatStatlyZ } from './playerDetailHelpers';
 
 ChartJS.register(LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Legend, Filler);
 
 type MatchData = {
   season?: number;
   round: number;
-  totalValue: number;
+  totalValue: number | null;
   opposition: string;
   categories?: Record<string, number>;
 };
@@ -100,15 +101,24 @@ const PlayerChart: React.FC<Props> = ({
       `${hasMultipleSeasons && match.season ? `${match.season} ` : ''}${getFullRoundLabel(match.round)}`
   );
   const values = sortedMatches.map((match) => match.totalValue);
-  const hasValueTrend = values.some((value) => value !== 0);
-  const latestAt = values.length - 1;
-  const bestAt = values.indexOf(Math.max(...values));
+  const scoredValues = values.filter(
+    (value): value is number => typeof value === 'number' && Number.isFinite(value)
+  );
+  const hasValueTrend = scoredValues.length > 0;
+  const latestAt = values.reduce<number>(
+    (lastIndex, value, index) =>
+      typeof value === 'number' && Number.isFinite(value) ? index : lastIndex,
+    -1
+  );
+  const bestValue = hasValueTrend ? Math.max(...scoredValues) : null;
+  const bestAt = bestValue !== null ? values.indexOf(bestValue) : -1;
   const pointText = (at: number) => {
+    if (at < 0) return '-';
     const opposition = sortedMatches[at]?.opposition;
-    return `${values[at]?.toFixed(2)} in ${roundNames[at]}${opposition ? ` against ${opposition}` : ''}`;
+    return `${formatStatlyZ(values[at] ?? null, 2)} in ${roundNames[at]}${opposition ? ` against ${opposition}` : ''}`;
   };
-  const chartSummary = `${playerName}’s Statly value over ${values.length} ${
-    values.length === 1 ? 'round' : 'rounds'
+  const chartSummary = `${playerName}’s Statly Z over ${scoredValues.length} ${
+    scoredValues.length === 1 ? 'round' : 'rounds'
   }. Latest ${pointText(latestAt)}. Best ${pointText(bestAt)}.`;
   const categoryAverages = [
     ['goals', 'Goals'],
@@ -138,7 +148,7 @@ const PlayerChart: React.FC<Props> = ({
             Recent performance
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {playerName} - Statly category value by round
+            {playerName} — Statly Z by round (0.00 is league average)
           </p>
         </div>
         <span className={`w-fit ${badgeStyles({ caps: false })}`}>{seasonLabel}</span>
@@ -153,7 +163,7 @@ const PlayerChart: React.FC<Props> = ({
               labels,
               datasets: [
                 {
-                  label: 'Statly value',
+                  label: 'Statly Z',
                   data: values,
                   borderColor: chartColors.primary,
                   backgroundColor: chartColors.fill,
@@ -177,20 +187,18 @@ const PlayerChart: React.FC<Props> = ({
                 tooltip: {
                   callbacks: {
                     title: (context) => fullLabels[context[0].dataIndex] ?? context[0].label,
-                    label: (context) =>
-                      `Statly value: ${context.parsed.y === null ? '-' : context.parsed.y.toFixed(2)}`,
+                    label: (context) => `Statly Z: ${formatStatlyZ(context.parsed.y, 2)}`,
                   },
                 },
               },
               scales: {
                 y: {
-                  beginAtZero: true,
                   grid: {
                     color: 'rgba(148, 163, 184, 0.25)',
                   },
                   title: {
                     display: true,
-                    text: 'Statly value',
+                    text: 'Statly Z',
                   },
                   ticks: {
                     maxTicksLimit: 5,
@@ -241,7 +249,7 @@ const PlayerChart: React.FC<Props> = ({
             Show the values
           </summary>
           <table className={cn(tableStyles.compactTable, 'mt-2 text-sm tabular-nums')}>
-            <caption className="sr-only">{`${playerName}’s Statly value in each round`}</caption>
+            <caption className="sr-only">{`${playerName}’s Statly Z in each round`}</caption>
             <thead>
               <tr className={tableStyles.headRow}>
                 <th scope="col" className={tableStyles.compactTh}>
@@ -251,7 +259,7 @@ const PlayerChart: React.FC<Props> = ({
                   Opponent
                 </th>
                 <th scope="col" className={cn(tableStyles.compactTh, tableStyles.number)}>
-                  Value
+                  Statly Z
                 </th>
               </tr>
             </thead>
@@ -263,7 +271,7 @@ const PlayerChart: React.FC<Props> = ({
                   </th>
                   <td className={tableStyles.compactTd}>{match.opposition}</td>
                   <td className={cn(tableStyles.compactTd, tableStyles.number)}>
-                    {match.totalValue.toFixed(2)}
+                    {formatStatlyZ(match.totalValue, 2)}
                   </td>
                 </tr>
               ))}
@@ -277,15 +285,15 @@ const PlayerChart: React.FC<Props> = ({
           {hasValueTrend && (
             <>
               <div>
-                <div className="text-muted-foreground">Average value</div>
+                <div className="text-muted-foreground">Average Statly Z</div>
                 <div className="font-semibold text-card-foreground">
-                  {(values.reduce((a, b) => a + b, 0) / values.length).toFixed(2)}
+                  {formatStatlyZ(scoredValues.reduce((a, b) => a + b, 0) / scoredValues.length, 2)}
                 </div>
               </div>
               <div>
-                <div className="text-muted-foreground">Best value</div>
+                <div className="text-muted-foreground">Best Statly Z</div>
                 <div className="font-semibold text-card-foreground">
-                  {Math.max(...values).toFixed(2)}
+                  {formatStatlyZ(bestValue, 2)}
                 </div>
               </div>
             </>
