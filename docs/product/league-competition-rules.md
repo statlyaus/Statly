@@ -24,7 +24,10 @@ tests, and this document together.
   lock time. A round published before its AFL fixture was loaded stays pending until the hourly
   scoring job finds the fixture: it then takes the round's first bounce as its start time and becomes
   scheduled, the same as if the fixture had been there at publication, and is scored once it starts.
-  Publication is not reopened.
+  Publication is not reopened. The same hourly run keeps a scheduled round that has not started on
+  its first bounce when the AFL moves that game: an earlier start is always taken, so player move
+  locks and the Thursday lock follow it; a later start only while the round's lineups have not
+  locked. A round that has started, locked or finished keeps its start time.
 - The season status (`LeagueSettings.competitionStatus`) goes `SETUP`, then `PENDING` at publication,
   then `ACTIVE` when its first round is scored (live or final), then `COMPLETE` when every round,
   finals included, is `FINAL` or has no matchup (owner decision 2026-11-15). Finals rounds exist from
