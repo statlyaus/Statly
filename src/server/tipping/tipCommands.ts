@@ -6,7 +6,7 @@ import { buildExternalUserEmail } from '@/lib/externalUserEmail';
 import { prisma } from '@/lib/prisma';
 
 import { loadSeasonFixture } from './fixture';
-import { marginMatchFor } from './scoring';
+import { marginMatchFor, tipLookup, tipsterMarginMatch } from './scoring';
 
 export const MAX_MARGIN = 300;
 
@@ -30,7 +30,7 @@ export type SaveTipsResult =
       message: string;
     };
 
-type TipClient = Pick<PrismaClient, '$transaction' | 'aflMatch'>;
+type TipClient = Pick<PrismaClient, '$transaction' | 'aflMatch' | 'tip'>;
 
 /**
  * Saves a tipster's tips for one round and reports what persisted. Each tip is written by one
@@ -71,12 +71,23 @@ export async function saveTips(
     }
   }
 
-  const fixture = await loadSeasonFixture(season, client);
+  const [fixture, storedTips] = await Promise.all([
+    loadSeasonFixture(season, client),
+    client.tip.findMany({
+      where: { userId, season, round },
+      select: { matchUid: true, pickedClub: true, margin: true },
+    }),
+  ]);
   const roundMatches = fixture.filter((match) => match.round === round);
   const liveMatchUids = new Set(roundMatches.map((match) => match.matchUid));
-  const marginMatch = marginMatchFor(roundMatches);
+  // The round's margin match, or the match the tipster's stored margin is already on if a time
+  // change has since put another match first.
+  const marginMatchUids = new Set([
+    marginMatchFor(roundMatches)?.matchUid,
+    tipsterMarginMatch(roundMatches, tipLookup(storedTips))?.matchUid,
+  ]);
   const misplacedMargin = tips.find(
-    (tip) => tip.margin !== null && tip.matchUid !== marginMatch?.matchUid
+    (tip) => tip.margin !== null && !marginMatchUids.has(tip.matchUid)
   );
   if (misplacedMargin) {
     return {

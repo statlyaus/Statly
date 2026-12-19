@@ -65,6 +65,7 @@ export interface ScoredPick {
 export interface ScoredRound {
   readonly round: number;
   readonly picks: readonly ScoredPick[];
+  /** The match this tipster's margin counts on (`tipsterMarginMatch`). */
   readonly marginMatchUid: string;
   readonly correct: number;
   readonly points: number;
@@ -132,6 +133,33 @@ export function marginMatchFor(
   return [...roundMatches].sort(byStart)[0] ?? null;
 }
 
+/**
+ * Finds a tipster's tip for a live fixture row: the tip on that row, else one on a row for the same
+ * clubs in the same round. A home and away swap makes the fixture ETL write a new row, and the tip
+ * stays on the old one.
+ */
+export function tipLookup<T extends StoredTip>(
+  tips: readonly T[]
+): (matchUid: string) => T | undefined {
+  const game = (matchUid: string) => aflMatchJoinKey(matchUid) ?? matchUid;
+  const exact = new Map(tips.map((tip) => [tip.matchUid, tip]));
+  const sameGame = new Map(tips.map((tip) => [game(tip.matchUid), tip]));
+  return (matchUid) => exact.get(matchUid) ?? sameGame.get(game(matchUid));
+}
+
+/**
+ * The match a tipster's margin counts on: the first match of the round carrying their stored
+ * margin, else the round's margin match. A time change can make another match start first after a
+ * margin is saved; the margin stays on the match it was saved on.
+ */
+export function tipsterMarginMatch(
+  roundMatches: readonly TippingFixtureMatch[],
+  tipOn: (matchUid: string) => StoredTip | undefined
+): TippingFixtureMatch | null {
+  const sorted = [...roundMatches].sort(byStart);
+  return sorted.find((match) => tipOn(match.matchUid)?.margin != null) ?? sorted[0] ?? null;
+}
+
 export function resultIndex(results: readonly TippingResult[]): Map<string, TippingResult> {
   const index = new Map<string, TippingResult>();
   for (const result of results) {
@@ -197,7 +225,7 @@ export function scoreTipster(input: {
   const { rules, now } = input;
   const index =
     input.results instanceof Map ? input.results : resultIndex(input.results as TippingResult[]);
-  const tips = new Map(input.tips.map((tip) => [tip.matchUid, tip]));
+  const tipOn = tipLookup(input.tips);
 
   const byRound = new Map<number, TippingFixtureMatch[]>();
   for (const match of input.fixture) {
@@ -211,7 +239,7 @@ export function scoreTipster(input: {
 
   for (const round of [...byRound.keys()].sort((a, b) => a - b)) {
     const matches = [...(byRound.get(round) ?? [])].sort(byStart);
-    const marginMatch = matches[0];
+    const marginMatch = tipsterMarginMatch(matches, tipOn) ?? matches[0];
     let correct = 0;
     let marginError: number | null = null;
     let complete = true;
@@ -220,7 +248,7 @@ export function scoreTipster(input: {
 
     const picks = matches.map((match): ScoredPick => {
       const locked = match.startTimeUtc.getTime() <= now.getTime();
-      const tip = tips.get(match.matchUid);
+      const tip = tipOn(match.matchUid);
       const validTip =
         tip && (tip.pickedClub === match.homeTeam || tip.pickedClub === match.awayTeam)
           ? tip
