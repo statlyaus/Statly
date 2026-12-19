@@ -16,8 +16,8 @@ import {
  * sheet is ingested and identity-mapped. An unlinked row may be the player himself under an
  * unreviewed ETL id, so anything less keeps the round waiting
  * (docs/product/league-competition-rules.md, "Interchange autosubs"). A match recorded as
- * abandoned (`abandoned` on the round match, from `AflMatchResult`) has no team sheet at all, so
- * every player of its two clubs without a row did not play.
+ * abandoned (`abandoned` on the round match, from `AflMatchResult`) with no stat rows for the club
+ * has no team sheet at all, so every player of that club without a row did not play.
  */
 
 interface RoundPlayer {
@@ -85,7 +85,8 @@ export function inferUnselectedDidNotPlay({
   return playersWithoutRows(evidence)
     .filter(
       ({ abandoned, rows }) =>
-        abandoned || (rows.length > 0 && rows.every((row) => statlyPlayerIds.has(row.playerId)))
+        (abandoned && rows.length === 0) ||
+        (rows.length > 0 && rows.every((row) => statlyPlayerIds.has(row.playerId)))
     )
     .map(({ playerId }) => playerId);
 }
