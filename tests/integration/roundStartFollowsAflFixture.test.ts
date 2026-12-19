@@ -93,6 +93,10 @@ async function seed({
   await prisma.player.create({
     data: { id: PLAYER, name: 'Tiger Player', club: 'Richmond', position: 'MID' },
   });
+  // The scheduled job skips a league where no team has a rostered player.
+  await prisma.leagueRosterPlayer.create({
+    data: { leagueId: LEAGUE, memberId: MEMBER, playerId: PLAYER },
+  });
 
   const competitionRound = await prisma.leagueCompetitionRound.create({
     data: {
