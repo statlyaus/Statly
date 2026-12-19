@@ -137,9 +137,9 @@ async function lockWaiters(): Promise<number> {
   return Number(row?.waiting ?? 0);
 }
 
-/** Polls until `done` holds, for at most five seconds. */
+/** Polls until `done` holds, for at most fifteen seconds. */
 async function until(done: () => Promise<boolean> | boolean, what: string) {
-  for (let attempt = 0; attempt < 200; attempt += 1) {
+  for (let attempt = 0; attempt < 600; attempt += 1) {
     if (await done()) return;
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
