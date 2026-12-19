@@ -30,7 +30,10 @@ async function joinPrismaLeague(
     if (result.code === 'league-not-found') return null;
     return NextResponse.json(
       { success: false, error: result.message, code: result.code },
-      { status: 400, headers: PRIVATE_NO_STORE_HEADERS }
+      {
+        status: result.code === 'competition-published' ? 409 : 400,
+        headers: PRIVATE_NO_STORE_HEADERS,
+      }
     );
   }
 

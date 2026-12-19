@@ -7,10 +7,24 @@ import {
   PrismaClient,
   WaiverRule,
 } from '@prisma/client';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { prisma } from '@/lib/prisma';
+import { publishCompetition } from '@/server/leagues/competitionService';
 import { findPrismaLeagueIdByInviteCode, joinLeague } from '@/server/leagues/memberCommands';
+
+// Publication looks up AFL round timings; `duringPublish` runs once inside that lookup, after
+// publication has read the teams and before it writes the fixtures.
+const publishHook = vi.hoisted(() => ({ duringPublish: null as null | (() => Promise<unknown>) }));
+vi.mock('server-only', () => ({}));
+vi.mock('@/server/etl/etlRoundData', () => ({
+  getRoundMatches: async () => {
+    const run = publishHook.duringPublish;
+    publishHook.duringPublish = null;
+    await run?.();
+    return [];
+  },
+}));
 
 const FIXTURE = {
   leagueId: 'integration-join-command-league',
@@ -283,9 +297,186 @@ describe('league join command', () => {
     expect(await activeMembers()).toHaveLength(2);
   });
 
+  it.each([
+    ['published', { competitionStatus: 'PENDING' as const, competitionPublishedAt: new Date() }],
+    ['past setup', { competitionStatus: 'ACTIVE' as const, competitionPublishedAt: null }],
+  ])(
+    'closes joining once the competition is %s, since the new team would have no fixtures',
+    async (_label, data) => {
+      await prisma.leagueSettings.update({ where: { id: FIXTURE.settingsId }, data });
+
+      expect(await join(charlieUserId, 'Charlie FC')).toMatchObject({
+        ok: false,
+        code: 'competition-published',
+      });
+      expect(await activeMembers()).toHaveLength(2);
+      expect(await draftOrderUserIds()).toEqual([ownerUserId, alphaUserId]);
+    }
+  );
+
   it('reports an unknown league', async () => {
     expect(
       await joinLeague({ leagueId: 'integration-join-command-missing', userId: charlieUserId })
     ).toMatchObject({ ok: false, code: 'league-not-found' });
+  });
+});
+
+/**
+ * Four active teams in a league still in setup, with an active season, ready to publish. A fifth
+ * manager can join, and five rounds keep the byes even for four or five teams.
+ */
+const RACE = {
+  leagueId: 'integration-join-publish-league',
+  settingsId: 'integration-join-publish-settings',
+  seasonId: 'integration-join-publish-season',
+} as const;
+const raceUserIds = ['owner', 'b', 'c', 'd', 'late'].map(
+  (name) => `integration-join-publish-${name}`
+);
+const lateUserId = raceUserIds[4];
+const raceRules = {
+  seasonStartAflRound: 1,
+  regularSeasonRounds: 5,
+  finalsTeams: 0 as const,
+  fixtureGenerationMode: 'AUTOMATIC' as const,
+  lockPolicy: 'INDIVIDUAL_GAME_START' as const,
+  interchangeSlots: 0,
+  standingsTieBreakCategory: 'goals' as const,
+  excludedAflRounds: [],
+};
+
+async function removeRaceFixture(): Promise<void> {
+  await prisma.leagueMember.deleteMany({ where: { leagueId: RACE.leagueId } });
+  await prisma.league.deleteMany({ where: { id: RACE.leagueId } });
+  await prisma.leagueSettings.deleteMany({ where: { id: RACE.settingsId } });
+  await prisma.user.deleteMany({ where: { id: { in: raceUserIds } } });
+}
+
+async function seedRaceFixture(): Promise<void> {
+  const now = new Date();
+  await prisma.user.createMany({
+    data: raceUserIds.map((id) => ({
+      id,
+      email: `${id}@statly.local`,
+      passwordHash: 'integration-only',
+      displayName: id,
+      timeZone: 'Australia/Melbourne',
+    })),
+  });
+  await prisma.leagueSettings.create({
+    data: {
+      id: RACE.settingsId,
+      rosterSize: 30,
+      benchSize: 0,
+      maxTeams: 6,
+      pickSeconds: 60,
+      positionLimitsJson: {},
+      draftType: DraftType.SNAKE,
+      pickOrder: PickOrder.MANUAL,
+      waiverRule: WaiverRule.ROLLING,
+      startAt: now,
+      timeZone: 'Australia/Melbourne',
+    },
+  });
+  await prisma.league.create({
+    data: {
+      id: RACE.leagueId,
+      name: 'Integration Publish League',
+      inviteCode: 'INTPUB01',
+      ownerId: raceUserIds[0],
+      settingsId: RACE.settingsId,
+      categoriesJson: ['goals'],
+    },
+  });
+  await prisma.leagueSeason.create({
+    data: { id: RACE.seasonId, leagueId: RACE.leagueId, label: '2026', year: 2026 },
+  });
+  await prisma.league.update({
+    where: { id: RACE.leagueId },
+    data: { activeSeasonId: RACE.seasonId },
+  });
+  await prisma.leagueMember.createMany({
+    data: raceUserIds.slice(0, 4).map((userId, index) => ({
+      id: `${userId}-member`,
+      leagueId: RACE.leagueId,
+      userId,
+      role: index === 0 ? LeagueRole.OWNER : LeagueRole.MANAGER,
+      teamName: `Team ${index + 1}`,
+      draftSlot: index + 1,
+      joinedAt: now,
+    })),
+  });
+}
+
+function publish() {
+  return publishCompetition({
+    leagueId: RACE.leagueId,
+    actorMemberId: `${raceUserIds[0]}-member`,
+    rules: raceRules,
+  });
+}
+
+function joinLate(client?: PrismaClient) {
+  return joinLeague({ leagueId: RACE.leagueId, userId: lateUserId, teamName: 'Late FC' }, client);
+}
+
+/** Every active team has a fixture once the competition is published, or nothing is published. */
+async function expectEveryActiveTeamScheduled(): Promise<void> {
+  const settings = await prisma.leagueSettings.findUniqueOrThrow({
+    where: { id: RACE.settingsId },
+  });
+  const active = await prisma.leagueMember.findMany({
+    where: { leagueId: RACE.leagueId, isActive: true },
+    select: { id: true },
+  });
+  const matchups = await prisma.leagueMatchup.findMany({ where: { leagueId: RACE.leagueId } });
+  if (!settings.competitionPublishedAt) {
+    expect(settings.competitionStatus).toBe('SETUP');
+    expect(matchups).toEqual([]);
+    return;
+  }
+  const scheduled = new Set(
+    matchups.flatMap((matchup) => [matchup.homeMemberId, matchup.awayMemberId, matchup.byeMemberId])
+  );
+  for (const member of active) expect(scheduled).toContain(member.id);
+}
+
+describe('joining while the competition is published', () => {
+  beforeEach(async () => {
+    publishHook.duringPublish = null;
+    await removeRaceFixture();
+    await seedRaceFixture();
+  });
+
+  afterAll(async () => {
+    await removeRaceFixture();
+  });
+
+  it('refuses publication when a team joins after it read the teams, so no team misses fixtures', async () => {
+    let joined: Awaited<ReturnType<typeof joinLate>> | undefined;
+    publishHook.duringPublish = async () => {
+      joined = await joinLate();
+    };
+
+    const published = await publish();
+
+    expect(joined).toMatchObject({ ok: true });
+    expect(published).toMatchObject({ ok: false });
+    await expectEveryActiveTeamScheduled();
+    // Publishing again schedules the new team too.
+    expect(await publish()).toMatchObject({ ok: true });
+    await expectEveryActiveTeamScheduled();
+  });
+
+  it('either refuses the join or schedules the new team when join and publish race', async () => {
+    // A separate client holds a separate database connection, as a separate web process would.
+    const racer = new PrismaClient();
+    const [joined, published] = await Promise.all([joinLate(racer), publish()]).finally(() =>
+      racer.$disconnect()
+    );
+
+    expect(joined.ok || published.ok).toBe(true);
+    if (!joined.ok) expect(joined).toMatchObject({ code: 'competition-published' });
+    await expectEveryActiveTeamScheduled();
   });
 });
