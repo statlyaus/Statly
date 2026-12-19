@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ClubResultStrip } from '@/components/league/noLosers/ClubResultStrip';
 import { NoLosersResultBadge } from '@/components/league/noLosers/NoLosersResultBadge';
 import { CategoryPreviewScore } from '@/components/scores/CategoryPreviewScore';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles, fieldStyles, tableStyles } from '@/components/ui/controlStyles';
 import {
   BloodsuckerMatchupWarning,
@@ -219,17 +220,18 @@ export function LeagueMatchupsPanel({
           ))}
         </div>
       ) : (
-        <div className="space-y-4 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
-          <p>
-            No weekly matchups are available yet. They appear once the league has at least two teams
-            and the commissioner has set up the fixture.
-          </p>
+        <div className="space-y-4 border border-border bg-card p-4">
+          <EmptyState
+            message="No weekly matchups are available yet. They appear once the league has at least two teams and the commissioner has set up the fixture."
+            action={
+              data?.permissions?.canManage && onOpenSettings ? (
+                <button type="button" onClick={onOpenSettings} className={buttonStyles()}>
+                  Open league settings
+                </button>
+              ) : undefined
+            }
+          />
           <CategoryPreviewScore categories={categories} />
-          {data?.permissions?.canManage && onOpenSettings ? (
-            <button type="button" onClick={onOpenSettings} className={buttonStyles()}>
-              Open league settings
-            </button>
-          ) : null}
         </div>
       )}
     </section>
