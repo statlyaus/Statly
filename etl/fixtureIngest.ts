@@ -352,6 +352,30 @@ export function changedFixtureMatches(
   });
 }
 
+/**
+ * A match locks for tipping once its stored start has passed, and other tipsters' picks and the tip
+ * split show from then on. A later refresh that pushes the start back (a delayed bounce) must not
+ * reopen it, so a match whose stored start has passed keeps that start and stays at least
+ * `in_progress`. A start moved earlier is taken as listed.
+ */
+export function holdStartedMatches(
+  matches: readonly FixtureMatch[],
+  stored: ReadonlyMap<string, Record<string, unknown>>,
+  now: Date
+): FixtureMatch[] {
+  return matches.map((match) => {
+    const storedStart = stored.get(match.match_uid)?.start_time_utc;
+    if (typeof storedStart !== 'string') return match;
+    const storedMs = Date.parse(storedStart);
+    if (storedMs > now.getTime() || Date.parse(match.start_time_utc) <= storedMs) return match;
+    return {
+      ...match,
+      start_time_utc: storedStart,
+      status: match.status === 'final' ? 'final' : 'in_progress',
+    };
+  });
+}
+
 export async function ingestFixtureRows(
   rows: readonly FixtureSourceRow[],
   deps: {
@@ -362,7 +386,8 @@ export async function ingestFixtureRows(
   }
 ): Promise<{ matches: number; written: number }> {
   const matches = buildFixtureMatches(rows, deps.now, { round: deps.round });
-  const changed = changedFixtureMatches(matches, await deps.readStored(matches[0].season));
+  const stored = await deps.readStored(matches[0].season);
+  const changed = changedFixtureMatches(holdStartedMatches(matches, stored, deps.now), stored);
   if (changed.length > 0) await deps.write(changed);
   return { matches: matches.length, written: changed.length };
 }

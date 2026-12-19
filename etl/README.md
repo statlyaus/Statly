@@ -26,6 +26,9 @@ fetch_fw_round.R → NDJSON stdout → fetchPipeline.ts → normalizePlayerRow.t
     (Footywire posts match stats in fixture order), `in_progress` for a game that has started without
     posted stats, and `scheduled` otherwise. A count larger than the number of started games fails the
     run.
+  - A stored game whose start has passed keeps that start when a later refresh pushes it back (a
+    delayed bounce), and stays at least `in_progress` (`holdStartedMatches`), so tips and lineups
+    that locked at the bounce stay locked. A start moved earlier is taken as listed.
   - Home-and-away rounds keep Footywire's number (`Round 0` is the Opening Round). Footywire names
     finals instead of numbering them, so each finals week is numbered on from the season's last
     home-and-away round, as the AFL does: Qualifying and Elimination Finals are last + 1, Semi Finals
