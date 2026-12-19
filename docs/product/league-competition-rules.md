@@ -488,7 +488,9 @@ and complete at the first run after the round ends. The check reads the
 official fixture start times (the source lineup locks use), not a lineup row's stamped `lockedAt`; a
 player whose game start is unknown is held once the round has started, and unreadable match timing
 refuses the move (503) rather than guessing. A player who does leave a roster is removed from that
-member's unlocked lineup rows from the round in progress onward; scored rounds keep him. Owned by
+member's unlocked lineup rows from the round in progress onward. Scored rounds keep him, and so does
+a round whose whole lineup has locked (the Thursday lock or a round deadline has passed), because
+the manager can no longer fill his slot there; he leaves the later rounds. Owned by
 `src/server/leagues/playerMoveLock.ts`.
 
 The same rule keeps a free agent whose AFL game has started in the round in progress from joining a

@@ -4,8 +4,10 @@ import { positionSuitsSlot } from '@/lib/leagues/lineupAutoFill';
 import { prisma } from '@/lib/prisma';
 
 import { requireActiveSeasonId } from './activeSeason';
+import { normalizeCompetitionRules } from './competitionRules';
 import {
   isLineupPlayerLocked,
+  isRoundLineupLocked,
   loadRoundPlayerGameStarts,
   resolveStartUnknownHeldPlayerIds,
 } from './lineupService';
@@ -136,7 +138,8 @@ type LineupReplaceDb = LineupCleanupDb & Pick<Prisma.TransactionClient, 'player'
 
 /**
  * Removes players who just left a member's roster from that member's unlocked lineup rows, from the
- * round in progress onward. Scored rounds and locked rows are history and stay as they are.
+ * round in progress onward. Scored rounds, rounds whose whole lineup has locked (the Thursday lock or
+ * a round deadline) and locked rows are history and stay as they are.
  */
 export async function removePlayersFromOpenLineups(
   tx: LineupCleanupDb,
@@ -156,7 +159,7 @@ export async function removePlayersFromOpenLineups(
         leagueId,
         seasonId: open.seasonId,
         memberId,
-        round: { gte: open.fromRound },
+        round: { gte: open.fromRound, notIn: open.lockedRounds },
         lockedAt: null,
       },
     },
@@ -166,8 +169,8 @@ export async function removePlayersFromOpenLineups(
 
 /**
  * Puts `incomingPlayerId` in the slot `outgoingPlayerId` held in a member's unlocked lineup rows,
- * from the round in progress onward (a Bloodsucker bite, BR-25). Scored rounds and locked rows stay
- * as they are. Run it before the roster swap, which then finds nothing of the outgoing player to remove.
+ * from the round in progress onward (a Bloodsucker bite, BR-25). Scored rounds, rounds whose whole
+ * lineup has locked and locked rows stay as they are. Run it before the roster swap, which then finds nothing of the outgoing player to remove.
  *
  * A lineup save only lets a player into a DEF, MID, RUC or FWD slot he is listed for, and scoring
  * trusts the saved slot. So an incoming player who is not listed for the slot is left out of that
@@ -195,7 +198,7 @@ export async function replacePlayerInOpenLineups(
         leagueId: input.leagueId,
         seasonId: open.seasonId,
         memberId: input.memberId,
-        round: { gte: open.fromRound },
+        round: { gte: open.fromRound, notIn: open.lockedRounds },
         lockedAt: null,
       },
     },
@@ -219,24 +222,42 @@ export async function replacePlayerInOpenLineups(
   return replaced.count;
 }
 
-/** The active season and the first round whose lineups can still change; null when none can. */
+/**
+ * The active season, the first round whose lineups can still change, and the later rounds whose
+ * whole lineup has already locked (a lineup save refuses them, so they keep their rows); null when
+ * no round can change.
+ */
 async function findOpenLineupRounds(
   tx: LineupCleanupDb,
   leagueId: string,
   now: Date
-): Promise<{ seasonId: string; fromRound: number } | null> {
+): Promise<{ seasonId: string; fromRound: number; lockedRounds: number[] } | null> {
   const [seasonId, settings] = await Promise.all([
     requireActiveSeasonId(tx, leagueId),
     tx.leagueSettings.findFirst({
       where: { league: { id: leagueId } },
-      select: { competitionRulesVersion: true },
+      select: { competitionRulesVersion: true, competitionRulesJson: true },
     }),
   ]);
-  if (!settings || settings.competitionRulesVersion < 1) return { seasonId, fromRound: 1 };
+  if (!settings || settings.competitionRulesVersion < 1) {
+    return { seasonId, fromRound: 1, lockedRounds: [] };
+  }
   const rounds = await tx.leagueCompetitionRound.findMany({
     where: { leagueId, fixtureVersion: settings.competitionRulesVersion },
-    select: { round: true, status: true, startsAt: true, endsAt: true },
+    select: {
+      round: true,
+      status: true,
+      startsAt: true,
+      endsAt: true,
+      lockedAt: true,
+      fallbackLockAt: true,
+    },
   });
   const fromRound = findFirstOpenRound(rounds, now);
-  return fromRound === null ? null : { seasonId, fromRound };
+  if (fromRound === null) return null;
+  const rules = normalizeCompetitionRules(settings.competitionRulesJson, 'goals');
+  const lockedRounds = rounds
+    .filter((round) => round.round >= fromRound && isRoundLineupLocked(rules, round, now))
+    .map((round) => round.round);
+  return { seasonId, fromRound, lockedRounds };
 }

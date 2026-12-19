@@ -45,6 +45,10 @@ import {
   processDueLeagueTrades,
 } from '@/server/leagues/trades/tradeService';
 import { addFreeAgentToRoster } from '@/server/rosters/freeAgentAdd';
+import {
+  PrismaWaiverClaimStore,
+  WaiverProcessingService,
+} from '@/server/waivers/WaiverProcessingService';
 
 import { deleteLeagueFixtures } from './helpers/deleteLeagueFixtures';
 
@@ -434,5 +438,54 @@ describe('players whose game has started this round', () => {
     vi.setSystemTime(afterRound);
     await expect(processDueLeagueTrades(afterRound)).resolves.toBe(1);
     await expect(ownerOf(P.firstStarted)).resolves.toBe(SECOND);
+  });
+});
+
+// Round 2 starts at 7 pm Sydney on Thursday 16 July, so its whole-round lock has passed by MID_ROUND.
+describe('a league that locks the whole round on Thursday', () => {
+  beforeEach(async () => {
+    vi.useFakeTimers({ now: MID_ROUND, toFake: ['Date'] });
+    await seed();
+    await prisma.leagueSettings.update({
+      where: { id: SETTINGS },
+      data: { competitionRulesJson: { lockPolicy: 'THURSDAY_7PM_AEST' } },
+    });
+  });
+
+  afterAll(async () => {
+    vi.useRealTimers();
+    await removeFixture();
+  });
+
+  it('drops a player yet to play but keeps him in the locked round lineup', async () => {
+    const response = await drop(P.firstSpare);
+
+    expect(response.status).toBe(200);
+    await expect(ownerOf(P.firstSpare)).resolves.toBeUndefined();
+    // Round 2 locked on Thursday, so the manager could not refill his slot; round 3 is still open.
+    await expect(lineupRounds(FIRST, P.firstSpare)).resolves.toEqual([1, 2]);
+  });
+
+  it('settles a waiver claim that drops a player yet to play and keeps the locked round', async () => {
+    const store = new PrismaWaiverClaimStore(prisma);
+    await store.submitClaim({
+      leagueId: LEAGUE,
+      userId: FIRST_USER,
+      teamId: FIRST,
+      playerId: P.freeWaiting,
+      dropPlayerId: P.firstSpare,
+      priority: 1,
+      waiverSettings: { system: 'PRIORITY' },
+    });
+    await prisma.teamAction.updateMany({
+      where: { leagueId: LEAGUE, actionType: 'WAIVER_CLAIM' },
+      data: { createdAt: BEFORE_ROUND, processingAt: BEFORE_ROUND },
+    });
+
+    await new WaiverProcessingService(prisma, store).processLeague({ leagueId: LEAGUE });
+
+    await expect(ownerOf(P.freeWaiting)).resolves.toBe(FIRST);
+    await expect(ownerOf(P.firstSpare)).resolves.toBeUndefined();
+    await expect(lineupRounds(FIRST, P.firstSpare)).resolves.toEqual([1, 2]);
   });
 });
