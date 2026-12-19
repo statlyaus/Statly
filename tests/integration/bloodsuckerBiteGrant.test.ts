@@ -374,6 +374,14 @@ describe.sequential('Bloodsucker bite grant on FINAL', () => {
       where: { id: roundId },
       data: { startsAt: new Date(Date.now() - 100 * HOUR) },
     });
+    // The scheduled job skips a league where no team has a rostered player.
+    await prisma.leagueRosterPlayer.createMany({
+      data: MEMBERS.map((memberId, index) => ({
+        leagueId: LEAGUE,
+        memberId,
+        playerId: PLAYERS[index]!,
+      })),
+    });
     provider.goals = [3, 1];
     await score();
     // A commissioner re-score while an AFL match is reported live again: the matchup drops to LIVE

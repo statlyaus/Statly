@@ -5,12 +5,12 @@ import { normalizeClub } from './footywirePositions';
 
 /**
  * Per-player season totals (Prisma `PlayerSeasonStat`) built from the ETL's Footywire match stats
- * (Firestore `player_match_stats`, written by etl/processFootywireData.ts). A stat row reaches a
+ * (PostgreSQL `PlayerMatchStat`, written by etl/processFootywireData.ts). A stat row reaches a
  * Statly player only through a reviewed `footywire` identity link; every other row is reported,
  * never matched by name (docs/runbooks/player-identity.md, "Player season stat totals").
  */
 
-/** One `player_match_stats` document: one player in one match. */
+/** One ETL `PlayerMatchStat` record: one player in one match. */
 export type EtlSeasonStatRow = {
   matchUid: string;
   playerUid: string;
@@ -47,7 +47,7 @@ const isNumber = (value: unknown): value is number =>
 const integerOrNull = (value: unknown): number | null =>
   typeof value === 'number' && Number.isInteger(value) ? value : null;
 
-/** Reads one `player_match_stats` document; throws on a document it cannot place in a game. */
+/** Validates one ETL player match stat payload; throws on a row it cannot place in a game. */
 export function toEtlSeasonStatRow(docId: string, data: Record<string, unknown>): EtlSeasonStatRow {
   const matchUid = typeof data.match_uid === 'string' ? data.match_uid : '';
   const playerUid = typeof data.player_uid === 'string' ? data.player_uid : '';

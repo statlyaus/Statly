@@ -26,6 +26,8 @@ export interface MatchLog {
   timeOnGround?: number;
   superCoachScore?: number;
   dreamTeamScore?: number;
-  totalValue?: number;
+  statlyZScore?: number | null;
+  categoryZScores?: Record<string, number>;
+  totalValue?: number | null;
   fantasyScore?: number; // For backward compatibility
 }

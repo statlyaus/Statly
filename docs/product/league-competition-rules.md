@@ -507,6 +507,14 @@ a round whose whole lineup has locked (the Thursday lock or a round deadline has
 the manager can no longer fill his slot there; he leaves the later rounds. Owned by
 `src/server/leagues/playerMoveLock.ts`.
 
+A lineup save takes the League row lock that drops, trades, waiver awards and add-and-drops take,
+then re-reads the roster before it writes. A roster move therefore either commits first, and the save
+answers 409 asking the manager to try again, or waits until the lineup is stored and then removes the
+departed player from it, so a saved open-round lineup never names a player who has left the roster.
+A save that cannot get the row within 8 seconds (round scoring holds it) answers 409 with a "try
+again" message and stores nothing. Owned by `saveMemberLineup` in
+`src/server/leagues/lineupService.ts`.
+
 The same rule keeps a free agent whose AFL game has started in the round in progress from joining a
 roster until the round ends (owner decision 2026-11-11): free-agent Add
 (`POST /api/leagues/[id]/roster/add`, through `src/server/rosters/freeAgentAdd.ts`) answers 409 with

@@ -116,5 +116,19 @@ describe('fantasy production GCP infrastructure policy', () => {
     expect(deploySh).toContain('ETL_MEMORY=${ETL_MEMORY:-"1Gi"}');
     expect(deploySh).toContain('--set-cloudsql-instances=');
     expect(deploySh).not.toContain('us-central1');
+    expect(deploySh).not.toContain('FIREBASE_SERVICE_ACCOUNT_JSON_BASE64');
+  });
+
+  it('keeps the ETL workload and Cloud Run Job free of unused Firebase Admin credentials', () => {
+    const iam = readInfra('iam.tf');
+    const compute = readInfra('compute.tf');
+    const etlIamBlock = iam.slice(iam.indexOf('    etl = {'), iam.indexOf('    scheduler = {'));
+    const etlJobBlock = compute.slice(compute.indexOf('resource "google_cloud_run_v2_job" "etl"'));
+
+    expect(etlIamBlock).toContain('"database_url"');
+    expect(etlIamBlock).not.toContain('firebase_admin_sa');
+    expect(etlJobBlock).toContain('name = "DATABASE_URL"');
+    expect(etlJobBlock).not.toContain('FIREBASE_SERVICE_ACCOUNT_JSON_BASE64');
+    expect(etlJobBlock).not.toContain('firebase_admin_sa');
   });
 });

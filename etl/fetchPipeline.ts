@@ -180,7 +180,7 @@ function resolveFixtureRuntimePaths(runtimeDirectory: string = __dirname) {
   };
 }
 
-/** Refresh Firestore `matches` from the Footywire fixture for a season (optionally one round). */
+/** Refresh PostgreSQL `AflMatch` from the Footywire fixture for a season (optionally one round). */
 async function runFixturePipeline(options: {
   season: number | string;
   round?: number | string;

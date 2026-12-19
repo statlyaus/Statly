@@ -28,6 +28,7 @@ const SETTINGS = 'int-round-start-settings';
 const OWNER = 'int-round-start-owner';
 const MEMBER = 'int-round-start-member';
 const SEASON = 'int-round-start-2026';
+const PLAYER = 'int-round-start-player';
 
 const AFL_ROUND = 3;
 const FIRST_BOUNCE = new Date('2026-03-26T08:30:00.000Z');
@@ -36,7 +37,7 @@ const NOW = new Date('2026-03-27T00:00:00.000Z');
 const removeFixture = () =>
   deleteLeagueFixtures(prisma, {
     leagueIds: [LEAGUE],
-    playerIds: [],
+    playerIds: [PLAYER],
     settingsIds: [SETTINGS],
     userIds: [OWNER],
   });
@@ -78,6 +79,13 @@ async function seedLeaguePublishedWithoutFixture() {
   await prisma.league.update({ where: { id: LEAGUE }, data: { activeSeasonId: SEASON } });
   await prisma.leagueMember.create({
     data: { id: MEMBER, leagueId: LEAGUE, userId: OWNER, role: 'OWNER', teamName: 'Owner' },
+  });
+  // The scheduled job skips a league where no team has a rostered player.
+  await prisma.player.create({
+    data: { id: PLAYER, name: PLAYER, club: 'Richmond', position: 'MID' },
+  });
+  await prisma.leagueRosterPlayer.create({
+    data: { leagueId: LEAGUE, memberId: MEMBER, playerId: PLAYER },
   });
 
   // Version 1 is an older fixture: it must stay as it was.

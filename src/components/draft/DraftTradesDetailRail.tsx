@@ -46,7 +46,7 @@ export function DraftTradesDetailRail({ explorer }: { explorer: DraftTradesExplo
   return (
     <aside
       ref={asideRef}
-      className="min-w-0 lg:sticky lg:top-4 lg:z-10 lg:flex lg:max-h-[calc(100dvh-2rem)] lg:flex-col lg:overflow-hidden lg:self-start"
+      className="min-w-0 lg:sticky lg:top-20 lg:z-10 lg:flex lg:max-h-[calc(100dvh-6rem)] lg:flex-col lg:overflow-hidden lg:self-start"
       aria-label="Trade detail"
     >
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden border border-border bg-card">

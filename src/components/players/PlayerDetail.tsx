@@ -48,7 +48,7 @@ export const PlayerDetail = ({ player }: PlayerDetailProps): ReactElement => {
       matchLogs.map((log) => ({
         season: log.season,
         round: log.round,
-        totalValue: readMatchStatlyValue(log) ?? 0,
+        totalValue: readMatchStatlyValue(log),
         opposition: log.opponent,
         categories: Object.fromEntries(
           categoryProfile.flatMap((category) => {
@@ -86,6 +86,23 @@ export const PlayerDetail = ({ player }: PlayerDetailProps): ReactElement => {
             return undefined;
           };
 
+          const rawCategoryZ = match.categoryZScores;
+          const categoryZScores =
+            rawCategoryZ && typeof rawCategoryZ === 'object' && !Array.isArray(rawCategoryZ)
+              ? Object.fromEntries(
+                  Object.entries(rawCategoryZ as Record<string, unknown>).filter(
+                    (entry): entry is [string, number] =>
+                      typeof entry[1] === 'number' && Number.isFinite(entry[1])
+                  )
+                )
+              : undefined;
+          const statlyZScore =
+            typeof match.statlyZScore === 'number' && Number.isFinite(match.statlyZScore)
+              ? match.statlyZScore
+              : typeof match.totalValue === 'number' && Number.isFinite(match.totalValue)
+                ? match.totalValue
+                : null;
+
           return {
             season: match.season as number,
             round: match.round as number,
@@ -113,7 +130,9 @@ export const PlayerDetail = ({ player }: PlayerDetailProps): ReactElement => {
             timeOnGround: match.timeOnGround as number,
             superCoachScore: match.superCoachScore as number,
             dreamTeamScore: match.dreamTeamScore as number,
-            totalValue: match.totalValue as number,
+            statlyZScore,
+            categoryZScores,
+            totalValue: statlyZScore,
             fantasyScore: match.fantasyScore as number, // For backward compatibility
           };
         });
@@ -143,7 +162,7 @@ export const PlayerDetail = ({ player }: PlayerDetailProps): ReactElement => {
         <div className="min-w-0 space-y-5">
           <nav
             aria-label="Player page"
-            className="flex h-12 items-center justify-between gap-4 border border-border bg-card px-4"
+            className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-2 border border-border bg-card px-4 py-1.5"
           >
             <div className="flex min-w-0 items-center gap-3">
               <Link href="/players" className={buttonStyles({ size: 'sm' })}>

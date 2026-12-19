@@ -85,7 +85,12 @@ export function readPlayerStatlyValue(player: Player): number | null {
 }
 
 export function readMatchStatlyValue(log: MatchLog): number | null {
-  return readStatlyValue(log.totalValue);
+  return readStatlyValue(log.statlyZScore) ?? readStatlyValue(log.totalValue);
+}
+
+export function readMatchCategoryZ(log: MatchLog, key: string): number | null {
+  const value = log.categoryZScores?.[key];
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
 export function formatNumber(value: number | null, digits = 0): string {
@@ -94,6 +99,19 @@ export function formatNumber(value: number | null, digits = 0): string {
     maximumFractionDigits: digits,
     minimumFractionDigits: digits,
   });
+}
+
+export function formatStatlyZ(value: number | null, digits = 2): string {
+  if (value === null || !Number.isFinite(value)) return '-';
+  const rounded = Number(value.toFixed(digits));
+  const normalized = Object.is(rounded, -0) ? 0 : rounded;
+  const formatted = Math.abs(normalized).toLocaleString('en-AU', {
+    maximumFractionDigits: digits,
+    minimumFractionDigits: digits,
+  });
+  if (normalized > 0) return `+${formatted}`;
+  if (normalized < 0) return `-${formatted}`;
+  return formatted;
 }
 
 export function average(values: number[]): number | null {
@@ -108,14 +126,23 @@ export function averageMatchCategory(matchLogs: MatchLog[], key: string): number
   return average(values);
 }
 
+export function averageMatchCategoryZ(matchLogs: MatchLog[], key: string): number | null {
+  const values = matchLogs
+    .map((log) => readMatchCategoryZ(log, key))
+    .filter((value): value is number => value !== null);
+  return average(values);
+}
+
 export function buildTrendLabel(
   recentAverage: number | null,
   seasonAverage: number | null
 ): string {
   if (recentAverage === null || seasonAverage === null) return 'No value trend';
   const delta = recentAverage - seasonAverage;
-  if (Math.abs(delta) < 3) return 'Holding level';
-  return delta > 0 ? `Up ${formatNumber(delta, 1)}` : `Down ${formatNumber(Math.abs(delta), 1)}`;
+  if (Math.abs(delta) < 0.5) return 'Holding level';
+  return delta > 0
+    ? `Up ${formatNumber(delta, 2)} Z`
+    : `Down ${formatNumber(Math.abs(delta), 2)} Z`;
 }
 
 export function hasAggregateStats(player: Player): boolean {

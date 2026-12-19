@@ -91,10 +91,15 @@ describe('ETL source-of-truth architecture', () => {
 
   it('keeps deployment and operator guidance on the canonical contract', () => {
     const deployment = read('etl/deploy.sh');
+    const etlPackageJson = JSON.parse(read('etl/package.json')) as {
+      dependencies?: Record<string, string>;
+    };
     const etlReadme = read('etl/README.md');
     const rootReadme = read('README.md');
 
-    expect(deployment).toContain('FIREBASE_SERVICE_ACCOUNT_JSON_BASE64');
+    expect(deployment).toContain('DATABASE_URL=');
+    expect(deployment).not.toContain('FIREBASE_SERVICE_ACCOUNT_JSON_BASE64');
+    expect(etlPackageJson.dependencies).not.toHaveProperty('firebase-admin');
     expect(deployment).toContain('Rscript -e');
     expect(deployment).not.toContain('python3');
     expect(etlReadme).toMatch(/streams the R\s+fetcher output directly/i);

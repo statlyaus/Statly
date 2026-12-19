@@ -10,6 +10,7 @@ import { resolveCanonicalPlayerIds } from '@/server/players/playerIdentityServic
 
 import { activeSeasonIdOf, requireActiveSeasonId } from './activeSeason';
 import { normalizeCompetitionRules, type CompetitionRules } from './competitionRules';
+import { INTERACTIVE_LEAGUE_LOCK, LeagueBusyError, lockLeagueRowOrBusy } from './leagueRowLock';
 import { normalizeLineupSlots } from './lineupSettings';
 import type { ActiveLineupSlot, LeagueLineupSlot, LineupSlotSettings } from './scoringTypes';
 import { resolveCurrentCompetitionRound } from '@/server/leagues/currentCompetitionRound';
@@ -963,7 +964,15 @@ export async function saveMemberLineup({
     .sort()
     .join('|');
 
-  return prisma.$transaction(async (tx): Promise<SaveMemberLineupResult> => {
+  const saveUnderLeagueLock = async (
+    tx: Prisma.TransactionClient
+  ): Promise<SaveMemberLineupResult> => {
+    // Drops, trades, waiver awards and free-agent adds change rosters under the League row lock.
+    // Taking it before the roster is re-read means a roster move either commits first (and the
+    // roster check below sees it) or waits until this lineup is stored (and then clears the player
+    // from it). Without it a drop could commit between the check and the write, leaving a lineup
+    // that names a player who is no longer on the roster.
+    await lockLeagueRowOrBusy(tx, leagueId, INTERACTIVE_LEAGUE_LOCK.waitMs);
     const [currentLeague, currentRosterPlayers] = await Promise.all([
       tx.league.findUnique({
         where: { id: leagueId },
@@ -1129,5 +1138,15 @@ export async function saveMemberLineup({
       },
     });
     return { ok: true, data: lineup };
-  });
+  };
+
+  try {
+    return await prisma.$transaction(saveUnderLeagueLock, INTERACTIVE_LEAGUE_LOCK.transaction);
+  } catch (error) {
+    // Round scoring or another roster move still holds the League row: nothing was saved.
+    if (error instanceof LeagueBusyError) {
+      return { ok: false, code: 'RETRY_REQUIRED', errors: [error.message] };
+    }
+    throw error;
+  }
 }

@@ -11,6 +11,7 @@ import type { FixtureMatch } from './fixtureIngest';
 import type { PlayerRow, ProcessedStats } from './normalizePlayerRow';
 
 const STATS_LOCK_CLASS = 1294;
+const UPSERT_BATCH_SIZE = 500;
 
 export type StoredFixtureMatch = Pick<
   FixtureMatch,
@@ -69,14 +70,23 @@ export function pgStatsStore(pool: Pool): StatsStore {
         return { staged: 0, written: 0, skippedUnchanged: 0 };
       }
 
-      const season = rows[0].season;
-      const matchUids = [...new Set(rows.map((row) => row.matchUid))];
-      const playerUids = [...new Set(rows.map((row) => row.footywirePlayerUid))];
+      // Collapse duplicate (matchUid, footywirePlayerUid) keys (last-write-wins) so ON CONFLICT DO
+      // UPDATE never attempts to update the same row twice within a single UNNEST statement.
+      const dedupedByKey = new Map<string, PreparedPlayerStatRow>();
+      for (const row of rows) {
+        dedupedByKey.set(`${row.matchUid}|${row.footywirePlayerUid}`, row);
+      }
+      const uniqueRows = [...dedupedByKey.values()];
+      const seasons = [...new Set(uniqueRows.map((row) => row.season))].sort((a, b) => a - b);
+      const matchUids = [...new Set(uniqueRows.map((row) => row.matchUid))];
+      const playerUids = [...new Set(uniqueRows.map((row) => row.footywirePlayerUid))];
 
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
-        await client.query('SELECT pg_advisory_xact_lock($1, $2)', [STATS_LOCK_CLASS, season]);
+        for (const season of seasons) {
+          await client.query('SELECT pg_advisory_xact_lock($1, $2)', [STATS_LOCK_CLASS, season]);
+        }
 
         const [existingResult, identitiesResult] = await Promise.all([
           client.query<{
@@ -107,11 +117,13 @@ export function pgStatsStore(pool: Pool): StatsStore {
           identitiesResult.rows.map((row) => [row.externalId, row.playerId])
         );
 
-        let written = 0;
         let skippedUnchanged = 0;
-        const nowIso = new Date().toISOString();
+        const rowsToWrite: Array<{
+          row: PreparedPlayerStatRow;
+          resolvedPlayerId: string | null;
+        }> = [];
 
-        for (const row of rows) {
+        for (const row of uniqueRows) {
           const key = `${row.matchUid}|${row.footywirePlayerUid}`;
           const resolvedPlayerId = verifiedPlayerByExternalId.get(row.footywirePlayerUid) ?? null;
           const existing = existingByKey.get(key);
@@ -125,16 +137,73 @@ export function pgStatsStore(pool: Pool): StatsStore {
             continue;
           }
 
+          rowsToWrite.push({ row, resolvedPlayerId });
+        }
+
+        const nowIso = new Date().toISOString();
+        for (let offset = 0; offset < rowsToWrite.length; offset += UPSERT_BATCH_SIZE) {
+          const batch = rowsToWrite.slice(offset, offset + UPSERT_BATCH_SIZE);
           await client.query(
             `INSERT INTO "PlayerMatchStat"
                ("id", "matchUid", "footywirePlayerUid", "playerId", "season", "roundNumber",
                 "team", "teamAbbr", "opposition", "oppositionAbbr", "playerName",
                 "statsJson", "rawRowJson", "disposals", "togPct",
                 "sourceChecksum", "dataSource", "lastUpdatedAt")
-             VALUES ($1, $2, $3, $4, $5, $6,
-                     $7, $8, $9, $10, $11,
-                     $12::jsonb, $13::jsonb, $14, $15,
-                     $16, $17, ($18::timestamptz AT TIME ZONE 'UTC'))
+             SELECT t.id,
+                    t.match_uid,
+                    t.footywire_player_uid,
+                    t.player_id,
+                    t.season,
+                    t.round_number,
+                    t.team,
+                    t.team_abbr,
+                    t.opposition,
+                    t.opposition_abbr,
+                    t.player_name,
+                    t.stats_json::jsonb,
+                    t.raw_row_json::jsonb,
+                    t.disposals,
+                    t.tog_pct,
+                    t.source_checksum,
+                    t.data_source,
+                    ($18::timestamptz AT TIME ZONE 'UTC')
+               FROM unnest(
+                 $1::text[],
+                 $2::text[],
+                 $3::text[],
+                 $4::text[],
+                 $5::int4[],
+                 $6::int4[],
+                 $7::text[],
+                 $8::text[],
+                 $9::text[],
+                 $10::text[],
+                 $11::text[],
+                 $12::text[],
+                 $13::text[],
+                 $14::int4[],
+                 $15::float8[],
+                 $16::text[],
+                 $17::text[]
+               ) AS t(
+                 id,
+                 match_uid,
+                 footywire_player_uid,
+                 player_id,
+                 season,
+                 round_number,
+                 team,
+                 team_abbr,
+                 opposition,
+                 opposition_abbr,
+                 player_name,
+                 stats_json,
+                 raw_row_json,
+                 disposals,
+                 tog_pct,
+                 source_checksum,
+                 data_source
+               )
              ON CONFLICT ("matchUid", "footywirePlayerUid") DO UPDATE SET
                "playerId" = EXCLUDED."playerId",
                "season" = EXCLUDED."season",
@@ -152,31 +221,30 @@ export function pgStatsStore(pool: Pool): StatsStore {
                "dataSource" = EXCLUDED."dataSource",
                "lastUpdatedAt" = EXCLUDED."lastUpdatedAt"`,
             [
-              `pms_${randomUUID().replace(/-/g, '')}`,
-              row.matchUid,
-              row.footywirePlayerUid,
-              resolvedPlayerId,
-              row.season,
-              row.roundNumber,
-              row.team,
-              row.teamAbbr,
-              row.opposition,
-              row.oppositionAbbr,
-              row.playerName,
-              JSON.stringify(row.stats),
-              JSON.stringify(row.rawRow),
-              row.disposals,
-              row.togPct,
-              row.sourceChecksum,
-              row.dataSource,
+              batch.map(() => `pms_${randomUUID().replace(/-/g, '')}`),
+              batch.map(({ row }) => row.matchUid),
+              batch.map(({ row }) => row.footywirePlayerUid),
+              batch.map(({ resolvedPlayerId }) => resolvedPlayerId),
+              batch.map(({ row }) => row.season),
+              batch.map(({ row }) => row.roundNumber),
+              batch.map(({ row }) => row.team),
+              batch.map(({ row }) => row.teamAbbr),
+              batch.map(({ row }) => row.opposition),
+              batch.map(({ row }) => row.oppositionAbbr),
+              batch.map(({ row }) => row.playerName),
+              batch.map(({ row }) => JSON.stringify(row.stats)),
+              batch.map(({ row }) => JSON.stringify(row.rawRow)),
+              batch.map(({ row }) => row.disposals),
+              batch.map(({ row }) => row.togPct),
+              batch.map(({ row }) => row.sourceChecksum),
+              batch.map(({ row }) => row.dataSource),
               nowIso,
             ]
           );
-          written += 1;
         }
 
         await client.query('COMMIT');
-        return { staged: rows.length, written, skippedUnchanged };
+        return { staged: rows.length, written: rowsToWrite.length, skippedUnchanged };
       } catch (error) {
         await client.query('ROLLBACK').catch(() => undefined);
         throw error;

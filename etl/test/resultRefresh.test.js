@@ -36,7 +36,7 @@ test('no season sweep once no game has started in the last 7 days (off-season, b
   assert.equal(dueResultRefresh({ ...base, gameStartedWithinWindow: true }), 'full');
 });
 
-test('the sweep timer is checked on its own, so the guard reads Firestore only once a sweep could be due', () => {
+test('the sweep timer is checked on its own, so the guard queries PostgreSQL only once a sweep could be due', () => {
   const now = 10 * HOUR;
   assert.equal(
     fullSweepTimerDue({ now, lastFullSweepAt: now - HOUR, fullSweepMs: 6 * HOUR }),
