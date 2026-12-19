@@ -420,23 +420,26 @@ export async function loadManagerHome(
         return map;
       })(),
       allActiveSeasonPairs.length > 0 && client.socialMessage
-        ? client.socialMessage.findMany({
-            where: {
-              OR: allActiveSeasonPairs.map((pair) => ({
-                leagueId: pair.leagueId,
-                seasonId: pair.seasonId,
-                type: 'SYSTEM' as const,
-              })),
-            },
-            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-            take: Math.min(allActiveSeasonPairs.length * 10, 60),
-            select: {
-              id: true,
-              leagueId: true,
-              content: true,
-              createdAt: true,
-            },
-          })
+        ? Promise.all(
+            allActiveSeasonPairs.map((pair) =>
+              client.socialMessage!.findMany({
+                where: {
+                  leagueId: pair.leagueId,
+                  seasonId: pair.seasonId,
+                  type: 'SYSTEM',
+                  deletedAt: null,
+                },
+                orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+                take: 6,
+                select: {
+                  id: true,
+                  leagueId: true,
+                  content: true,
+                  createdAt: true,
+                },
+              })
+            )
+          ).then((groups) => groups.flat())
         : Promise.resolve([]),
     ]);
 
@@ -749,19 +752,22 @@ export async function loadManagerHome(
         shortLabel: category.shortLabel ?? category.label,
       };
     });
-    const teamNeedle = membership.teamName.trim().toLowerCase();
-    const opponentNeedle = matchup?.opponent?.teamName?.trim().toLowerCase() ?? '';
+    const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const buildTeamMatcher = (name: string | null | undefined): RegExp | null => {
+      const trimmed = name?.trim() ?? '';
+      if (!trimmed) return null;
+      return new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(trimmed)}(?![\\p{L}\\p{N}])`, 'iu');
+    };
+    const teamMatcher = buildTeamMatcher(membership.teamName);
+    const opponentMatcher = buildTeamMatcher(matchup?.opponent?.teamName);
     const recentActivity: ManagerHomeActivityItem[] = (activityByLeague.get(league.id) ?? []).map(
-      (event) => {
-        const lower = event.content.toLowerCase();
-        return {
-          id: event.id,
-          content: event.content,
-          createdAt: event.createdAt.toISOString(),
-          involvesYourTeam: teamNeedle.length > 0 && lower.includes(teamNeedle),
-          involvesOpponent: opponentNeedle.length > 0 && lower.includes(opponentNeedle),
-        };
-      }
+      (event) => ({
+        id: event.id,
+        content: event.content,
+        createdAt: event.createdAt.toISOString(),
+        involvesYourTeam: teamMatcher ? teamMatcher.test(event.content) : false,
+        involvesOpponent: opponentMatcher ? opponentMatcher.test(event.content) : false,
+      })
     );
     const members: ManagerHomeMember[] = activeMembers.map((member) => ({
       teamName: member.teamName,

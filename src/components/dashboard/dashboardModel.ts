@@ -258,10 +258,14 @@ export function closestCategories(matchup: ManagerHomeMatchup): ClosestCategoryS
     })
     .slice(0, 3)
     .map((category) => {
-      const diff = category.yourValue - category.opponentValue;
-      const rounded = Number.isInteger(diff) ? diff : Number(diff.toFixed(1));
+      const absDiff = Math.abs(category.yourValue - category.opponentValue);
+      const rounded = Number.isInteger(absDiff) ? absDiff : Number(absDiff.toFixed(1));
       const marginText =
-        category.result === 'drawn' ? 'Tied' : rounded > 0 ? `+${rounded}` : `${rounded}`;
+        category.result === 'drawn'
+          ? 'Tied'
+          : category.result === 'won'
+            ? `+${rounded}`
+            : `-${rounded}`;
       return {
         key: category.key,
         shortLabel: category.shortLabel,

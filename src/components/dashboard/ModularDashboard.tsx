@@ -162,6 +162,7 @@ export default function ModularDashboard({
     initialHome ? { kind: 'ready', home: initialHome } : { kind: 'loading' }
   );
   const [attempt, setAttempt] = useState(0);
+  const [clockOffsetMs, setClockOffsetMs] = useState(0);
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
 
   useEffect(() => {
@@ -180,7 +181,10 @@ export default function ModularDashboard({
       userId: effectiveUserId,
       signal: controller.signal,
     })
-      .then((response) => setState({ kind: 'ready', home: response.data }))
+      .then((response) => {
+        setClockOffsetMs(0);
+        setState({ kind: 'ready', home: response.data });
+      })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         logger.error('Failed to load manager home', error);
@@ -191,7 +195,57 @@ export default function ModularDashboard({
   }, [attempt, effectiveUserId, initialHome]);
 
   const leagues = state.kind === 'ready' ? sortLeagues(state.home.leagues) : [];
-  const generatedAt = state.kind === 'ready' ? new Date(state.home.generatedAt) : new Date(0);
+  const hasUpcomingDraft = leagues.some(
+    (league) => league.status.kind === 'draft_scheduled' && Boolean(league.status.startsAt)
+  );
+  const hasLiveEvent = leagues.some(
+    (league) => league.status.kind === 'round_live' || league.status.kind === 'draft_live'
+  );
+
+  // Gently advance the displayed clock once a minute after mount so draft countdowns stay fresh
+  // without causing hydration mismatches or flashing digits.
+  useEffect(() => {
+    if (!hasUpcomingDraft || state.kind !== 'ready') return;
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        setClockOffsetMs(Date.now() - startedAt);
+      }
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [hasUpcomingDraft, state.kind]);
+
+  // Quietly refresh live rounds and live drafts every minute while the tab is visible.
+  useEffect(() => {
+    if (!hasLiveEvent || !effectiveUserId || state.kind !== 'ready') return;
+    const controller = new AbortController();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      fetchJson<{ success: boolean; data: ManagerHome }>('/api/dashboard/home', {
+        fetcher: authenticatedFetch,
+        userId: effectiveUserId,
+        signal: controller.signal,
+      })
+        .then((response) => {
+          setClockOffsetMs(0);
+          setState({ kind: 'ready', home: response.data });
+        })
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted) {
+            logger.error('Background refresh of manager home failed', error);
+          }
+        });
+    }, 60_000);
+    return () => {
+      window.clearInterval(timer);
+      controller.abort();
+    };
+  }, [effectiveUserId, hasLiveEvent, state.kind]);
+
+  const generatedAt =
+    state.kind === 'ready'
+      ? new Date(new Date(state.home.generatedAt).getTime() + clockOffsetMs)
+      : new Date(0);
   const needsYou = state.kind === 'ready' ? buildNeedsYou(leagues, generatedAt) : [];
   const ladderLeague = leagues.find((league) => league.ladder && league.ladder.length > 0) ?? null;
   const activityLeague =
@@ -294,7 +348,9 @@ export default function ModularDashboard({
             <div className="flex flex-col gap-5 lg:col-start-2 lg:row-start-1">
               <NeedsYouRail items={needsYou} />
               {ladderLeague ? <LadderRail league={ladderLeague} /> : null}
-              {activityLeague ? <LeagueActivityRail league={activityLeague} /> : null}
+              {activityLeague ? (
+                <LeagueActivityRail key={activityLeague.leagueId} league={activityLeague} />
+              ) : null}
             </div>
           </div>
         ) : null}
