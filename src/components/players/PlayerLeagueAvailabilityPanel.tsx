@@ -73,7 +73,7 @@ export function PlayerLeagueAvailabilityPanel({
   return (
     <section
       aria-labelledby={titleId}
-      className="flex min-h-0 flex-col overflow-hidden border border-border bg-card lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)]"
+      className="flex min-h-0 flex-col overflow-hidden border border-border bg-card"
     >
       <div className="ground-ink shrink-0 border-b border-border px-4 py-4">
         <div className="flex items-start justify-between gap-4">
