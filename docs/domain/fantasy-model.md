@@ -75,7 +75,7 @@ whichever comes first; removal renumbers the remaining draft slots and rebuilds 
 After either, rosters, fixtures, and standings depend on every team, so managers are not removed: the
 command refuses with 409, code `draft-started` or `competition-published`, and the commissioner page
 shows the same reason (`memberRemovalBlock`). Joining closes at the same two points: the join refuses
-with `draft-started`, or with `competition-published` (409) once the competition is published, because
+with `draft-started` (400), or with `competition-published` (409) once the competition is published, because
 publication built fixtures only for the teams it had and a later team would never play. Publication
 holds the League row lock that joins and removals take, and refuses (asking the commissioner to
 publish again) if the active teams changed after it read them. Ownership transfer makes the previous
