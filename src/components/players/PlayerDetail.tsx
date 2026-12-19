@@ -158,7 +158,7 @@ export const PlayerDetail = ({ player }: PlayerDetailProps): ReactElement => {
 
   return (
     <div className="min-h-screen bg-muted text-foreground">
-      <div className="mx-auto grid w-full max-w-[var(--app-shell-max-width)] grid-cols-1 gap-5 px-4 py-5 sm:px-5 lg:px-8 xl:grid-cols-[minmax(0,1fr)_430px]">
+      <div className="mx-auto grid w-full max-w-[var(--app-shell-max-width)] grid-cols-1 gap-5 px-4 py-5 sm:px-6 lg:px-8 xl:grid-cols-[minmax(0,1fr)_430px]">
         <div className="min-w-0 space-y-5">
           <nav
             aria-label="Player page"

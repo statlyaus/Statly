@@ -260,7 +260,7 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
                     aria-sort={ariaSort('name')}
                     className={cn(
                       tableStyles.th,
-                      'sticky left-0 z-10 bg-muted px-3 py-0 align-middle'
+                      'sticky left-0 z-20 bg-muted px-3 py-0 align-middle shadow-[1px_0_0_0_var(--border)]'
                     )}
                   >
                     {sortButton('name', 'Player', 'Player')}
@@ -297,7 +297,7 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
                       scope="row"
                       className={cn(
                         tableStyles.td,
-                        'sticky left-0 z-10 bg-background px-3 py-2 font-normal'
+                        'sticky left-0 z-[1] bg-background px-3 py-2 font-normal shadow-[1px_0_0_0_var(--border)]'
                       )}
                     >
                       <Link
