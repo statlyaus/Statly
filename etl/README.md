@@ -1,25 +1,27 @@
 # AFL ETL
 
-Statly's ETL package fetches the AFL fixture and AFL match statistics from Footywire through fitzRoy,
-streams normalized rows through TypeScript, and writes them to Firestore. It is separate from protected
-league/draft ownership, which remains in Prisma.
+Statly's ETL package fetches the AFL fixture, match results, and AFL match statistics from Footywire
+through fitzRoy, streams normalized rows through TypeScript, and writes them to PostgreSQL
+(`AflMatch`, `AflMatchResult`, and `PlayerMatchStat`). Protected league/draft ownership remains in
+the same Prisma-managed PostgreSQL schema, while the ETL runtime connects directly via `pg`.
 
 There is one supported source path and there is no mock-data fallback.
 
 ## Pipeline
 
 ```text
-fetch_fw_fixture.R → NDJSON stdout → fetchPipeline.ts → fixtureIngest.ts → processFixtureData.ts → Firestore matches
-fetch_fw_round.R → NDJSON stdout → fetchPipeline.ts → normalizePlayerRow.ts → processFootywireData.ts → Firestore player_match_stats
+fetch_fw_fixture.R → NDJSON stdout → fetchPipeline.ts → fixtureIngest.ts → processFixtureData.ts → PostgreSQL AflMatch
+fetch_fw_round.R   → NDJSON stdout → fetchPipeline.ts → normalizePlayerRow.ts → processFootywireData.ts → PostgreSQL PlayerMatchStat
+fetch_fw_results.R → NDJSON stdout → fetchPipeline.ts → resultIngest.ts → processResultData.ts → PostgreSQL AflMatchResult
 ```
 
 - `fetch_fw_fixture.R` reads a season's Footywire fixture with `fetch_fixture(source = "footywire")`
   and the count of games Footywire has posted match stats for. It emits one JSON row per game.
-- `fixtureIngest.ts` turns those rows into `matches` documents (`match_uid`
-  `<season>-R<round>-<HOME>-<AWAY>`, `season`, `round_number`, `round`, `home_team`, `away_team`,
-  `venue`, `start_time_utc`, `status`, `confirmed_bye_teams`). Lineup locks, competition round timing,
-  live matchup totals, the `/matches/[round]` page and `GET /api/matches`, `liveGuard.ts` and the
-  stats processor's live gate all read this collection.
+- `fixtureIngest.ts` turns those rows into `AflMatch` rows (`matchUid`
+  `<season>-R<round>-<HOME>-<AWAY>`, `season`, `roundNumber`, `homeTeam`, `awayTeam`, `venue`,
+  `startTimeUtc`, `status`, `confirmedByeTeamsJson`). Lineup locks, competition round timing, live
+  matchup totals, the `/matches/[round]` page and `GET /api/matches`, `liveGuard.ts` and the stats
+  processor's live gate all read this table.
   - Footywire prints start times in the venue's local time (fitzRoy labels them UTC). Each venue maps
     to its time zone; an unknown venue fails the run.
   - `status` is `final` for the first N games of the season, where N is Footywire's posted-stats count
@@ -34,7 +36,7 @@ fetch_fw_round.R → NDJSON stdout → fetchPipeline.ts → normalizePlayerRow.t
       rule, so a final's stats carry the fixture's `match_uid`. Any other round label fails the run.
   - Clubs with no game in a round are its `confirmed_bye_teams`; in a finals round that is every club
     not playing that week.
-  - Every row is checked before the first write, and only documents whose fields changed are written.
+  - Every row is checked before the first write, and only rows whose stored fields changed are written.
 
 - `fetch_fw_round.R` loads Footywire data through fitzRoy and emits one JSON row per line, for the
   requested round or, when none is given, the season's latest round (finals included). Finals are
@@ -42,7 +44,7 @@ fetch_fw_round.R → NDJSON stdout → fetchPipeline.ts → normalizePlayerRow.t
 - `fetchPipeline.ts` resolves the same assets from source and compiled runtimes. It **streams the R
   fetcher output directly** into the compiled processor and propagates process/pipe failures.
 - `normalizePlayerRow.ts` validates required identity fields and converts supported numeric values into
-  the canonical row shape without initializing Firebase or performing writes. League scoring reads
+  the canonical row shape without initializing a database client or performing writes. League scoring reads
   these stored names (`stats.hit_outs`, `stats.tog_pct`, ...) through the category aliases in
   `src/server/leagues/liveStatsAdapter.ts`; a new or renamed field needs an alias there, and
   `tests/unit/liveStatsAdapter.test.ts` fails until it has one.
@@ -51,7 +53,7 @@ fetch_fw_round.R → NDJSON stdout → fetchPipeline.ts → normalizePlayerRow.t
   efficiency, so the value is dropped and stored as `null`, never 0. A value outside 0 to 100 fails
   the row.
 - `processFootywireData.ts` consumes normalized rows, adds deterministic identifiers and checksums, and
-  writes match/player-stat documents. A row's `match_uid` is the fixture's `<HOME>-<AWAY>` match for
+  upserts `PlayerMatchStat` rows atomically in PostgreSQL. A row's `matchUid` is the fixture's `<HOME>-<AWAY>` match for
   its two clubs, whichever club the row belongs to (the stats feed lists the player's own club first).
   A row whose game is not in the loaded fixture fails and is not written; load the fixture first.
   Live runs store a game's stats while it is `in_progress` or `final` (Footywire posts match stats
@@ -68,8 +70,9 @@ fetch_fw_round.R → NDJSON stdout → fetchPipeline.ts → normalizePlayerRow.t
 ## Requirements
 
 - Node.js 22 and npm
-- R 4.6.1 or a newer compatible release, with `fitzRoy`, `jsonlite`, `janitor`, `dplyr`, and `stringr`
-- an authorized Firebase project and server-only service-account credential for remote writes
+- R 4.5.1 or a newer compatible release, with `fitzRoy`, `jsonlite`, `janitor`, `dplyr`, `stringr`,
+  and `data.table`
+- a PostgreSQL database migrated with Statly's Prisma schema (`DATABASE_URL`) for remote writes
 
 Install the package:
 
@@ -94,9 +97,9 @@ example and keep all real values untracked:
 cp ../.env.example .env
 ```
 
-Required for Firestore access:
+Required for PostgreSQL access:
 
-- `FIREBASE_SERVICE_ACCOUNT_JSON_BASE64`: complete encoded service-account JSON.
+- `DATABASE_URL`: PostgreSQL connection string for the migrated fantasy database.
 
 Optional live selection:
 
@@ -118,7 +121,7 @@ npm run lint:r
 # Type-check without emitting build output
 npm run typecheck
 
-# Build and run deterministic tests that do not require R or Firebase credentials
+# Build and run deterministic tests that do not require R or database credentials
 npm test
 
 # Compile TypeScript
@@ -127,10 +130,10 @@ npm run build
 # Verify that the R fetcher can run for a bounded round (external read)
 npm run test-r
 
-# Load the current season's fixture into Firestore matches (writes to the configured project)
+# Load the current season's fixture into PostgreSQL AflMatch (writes to DATABASE_URL)
 npm run fixture
 
-# Run the complete fetch/process path (writes to the configured Firestore project)
+# Run the complete fetch/process path (writes to DATABASE_URL)
 npm run test-pipeline
 
 # Start the live-window guard
@@ -139,11 +142,11 @@ npm start
 # Backfill a bounded range through the canonical pipeline
 npm run backfill -- 2024 2024 1 24
 
-# Validate already-ingested match documents
+# Validate already-ingested match rows
 npm run validate -- 2025-R18-ADE-COL
 ```
 
-Commands that reach Firestore are data operations. Confirm the target project without printing
+Commands that write to PostgreSQL are data operations. Confirm the target database without printing
 credentials, use the narrowest season/round, and do not run them against production without explicit
 authorization.
 
@@ -154,14 +157,15 @@ External names are weak evidence: ambiguous rows must be reported, not used to m
 protected player ownership silently. Stats reach a Statly player only through a reviewed `footywire`
 identity link (`npm run player-identity:footywire`, see `docs/runbooks/player-identity.md`).
 
-A player-match document contains season, round, clubs, normalized player identity, supported numeric
-stats, source checksum, source label, and update time. Category keys must stay aligned with
-`src/types/fantasyCategories.ts`, including the real-data nine-category preset.
+A `PlayerMatchStat` row contains season, round, clubs, normalized player identity, optional verified
+canonical `playerId`, supported numeric stats, source checksum, source label, and update time.
+Category keys must stay aligned with `src/types/fantasyCategories.ts`, including the real-data
+nine-category preset.
 
 ## Failure policy
 
 - Missing R or required packages blocks the pipeline.
-- Fetch, stream, parse, validation, and Firestore write failures produce a failed exit.
+- Fetch, stream, parse, validation, and PostgreSQL write failures produce a failed exit.
 - A fixture row with an unknown club, venue or start time, or a posted-stats count the fixture cannot
   explain, fails the fixture run before any write.
 - Live cycles may retry after their configured delay, but a failed cycle is never reported as success.
@@ -176,14 +180,13 @@ builds it on every change and checks that Node, the R packages and `fetch_fw_rou
 `deploy.sh` is the explicit deployment command. It builds, verifies R packages and deploys the image
 as a Cloud Run **Job** (`statly-etl`), not a service: the live guard is a long-running loop with no
 HTTP listener, so a service could never pass its readiness check, and a job has no public URL. One
-task runs the loop for just under a day (`--task-timeout 86100s`); a Cloud Scheduler trigger, created
-separately with the command `deploy.sh` prints, starts the next execution daily. The credentials
-come from Secret Manager (`--set-secrets`): `statly-etl-firebase-service-account` for
-`FIREBASE_SERVICE_ACCOUNT_JSON_BASE64` and `statly-etl-database-url` for `DATABASE_URL` (override the
-names with `ETL_FIREBASE_SECRET` / `ETL_DATABASE_URL_SECRET`); the job's service account needs
-`roles/secretmanager.secretAccessor` on both. The script refuses to deploy when either secret is
-missing. Deploying does not run the job. It is not called by the repository's GitHub Actions and
-must not be treated as an automatic deployment; run it only at go-live.
+task runs the loop for a bounded AFL game window (`--task-timeout 21600s`, 6 hours); a Cloud
+Scheduler trigger starts executions on AFL match days. The database credential comes from Secret
+Manager (`--set-secrets`): `statly-fantasy-database-url` for `DATABASE_URL` (override the name with
+`ETL_DATABASE_URL_SECRET`); the job's service account needs `roles/secretmanager.secretAccessor` on
+it. The script refuses to deploy when the secret is missing. Deploying does not run the job. It is
+not called by the repository's GitHub Actions and must not be treated as an automatic deployment;
+run it only at go-live.
 
 `Dockerfile` is the only ETL image definition; the stale `Dockerfile.backup` and `Dockerfile.new` copies
 have been removed. Do not use one-off upload/debug scripts as production source of truth.
@@ -204,7 +207,7 @@ npm run test:unit -- tests/unit/etlSourceOfTruth.test.ts
 npm run docs:check
 ```
 
-External fetch/Firestore verification requires explicit target and credential authorization. Report it
-as skipped when those prerequisites are unavailable; do not replace it with fabricated evidence. The
-required `lint:r` check is intentionally limited to deterministic source parsing, while `test-r` and
-`test-pipeline` remain opt-in external checks.
+External fetch and database write verification requires explicit target and credential authorization.
+Report it as skipped when those prerequisites are unavailable; do not replace it with fabricated
+evidence. The required `lint:r` check is intentionally limited to deterministic source parsing,
+while `test-r` and `test-pipeline` remain opt-in external checks.
