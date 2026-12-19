@@ -54,6 +54,11 @@ route's JSON (`stalledRounds`) carry the detail for each reason:
 | `afl-results-missing`   | `waitingOnResults`     | A No Losers league waits on a stored AFL result. See [Missing AFL match result](#missing-afl-match-result).                                                             |
 | `unresolved-matchups`   | `unresolvedMatchupIds` | Two-team matchups stayed unscored. See [unscored finalized matchups](unscored-finalized-matchups.md).                                                                   |
 
+A league where no team has a rostered player (it published its competition but never drafted) is not
+scored and its rounds are never reported as stalled. The run lists it in `skippedLeagues` with reason
+`no-rostered-players` and logs the warning `Scheduled round scoring skipped a league with no rostered
+players` every hour, without failing. It needs no action from us: the commissioner has to run the draft.
+
 ## Bloodsucker sweep
 
 `cron-bloodsucker` closes due exclusive windows and runs due bites (see
