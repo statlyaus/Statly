@@ -85,6 +85,16 @@ async function loadClubByeRounds(season: number | null): Promise<Map<string, num
   return result;
 }
 
+async function loadUpcomingClubByeRounds(
+  statsSeason: number | null
+): Promise<Map<string, number[]>> {
+  if (statsSeason !== null) {
+    const nextSeasonByes = await loadClubByeRounds(statsSeason + 1);
+    if (nextSeasonByes.size > 0) return nextSeasonByes;
+  }
+  return loadClubByeRounds(statsSeason);
+}
+
 const loadPracticeDraftPool = unstable_cache(
   async (): Promise<{ players: PracticeDraftPlayer[]; statsSeason: number | null }> => {
     const [seasons, defaultSeason] = await Promise.all([
@@ -98,7 +108,7 @@ const loadPracticeDraftPool = unstable_cache(
       statsSeason !== null
         ? getCategoryRankings({ season: statsSeason }).catch(() => ({ players: [] }))
         : Promise.resolve({ players: [] }),
-      loadClubByeRounds(statsSeason).catch(() => new Map<string, number[]>()),
+      loadUpcomingClubByeRounds(statsSeason).catch(() => new Map<string, number[]>()),
     ]);
 
     const rankingById = new Map(

@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server';
 
+import { rateLimitConfigs, withRateLimit } from '@/lib/rateLimit';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { loadTippingRound } from '@/server/tipping/readModels';
 import { saveTips, type TipInput } from '@/server/tipping/tipCommands';
@@ -50,10 +51,21 @@ export async function GET(request: NextRequest, { params }: Params) {
   return tippingJson({ success: true, data: view });
 }
 
+const checkSaveRateLimit = withRateLimit(rateLimitConfigs.api);
+
 /** PUT /api/tipping/rounds/:season/:round - save tips; reports which landed and which did not. */
 export async function PUT(request: NextRequest, { params }: Params) {
   const userId = await getAuthenticatedUserId(request);
   if (!userId) return tippingUnauthorized();
+  const limit = await checkSaveRateLimit(request, { userId });
+  if (!limit.success) {
+    const response = tippingJson(
+      { success: false, error: 'Too many save requests. Wait a moment, then try again.' },
+      limit.status
+    );
+    for (const [name, value] of Object.entries(limit.headers)) response.headers.set(name, value);
+    return response;
+  }
   const { season, round } = await params;
   const parsed = parseRoundParams(season, round);
   if (!parsed) return tippingJson({ success: false, error: 'Round not found.' }, 404);

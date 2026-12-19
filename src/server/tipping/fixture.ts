@@ -63,9 +63,11 @@ export async function loadSeasonResults(
   });
 }
 
+const IN_PROGRESS_WINDOW_MS = 6 * 3_600_000;
+
 /**
- * The season tipping is on: the season of the next match to start (or any match currently in
- * progress), or failing that the latest season with a fixture (the one after it with
+ * The season tipping is on: the season of the next match to start (or a recently started match
+ * currently in progress), or failing that the latest season with a fixture (the one after it with
  * `offSeason: 'next'`, for the tip sheet and new comps), or failing that the calendar year in
  * Melbourne.
  */
@@ -74,9 +76,13 @@ export async function currentTippingSeason(
   client: Pick<PrismaClient, 'aflMatch'> = prisma,
   offSeason: 'latest' | 'next' = 'latest'
 ): Promise<number> {
+  const recentCutoff = new Date(now.getTime() - IN_PROGRESS_WINDOW_MS);
   const next = await client.aflMatch.findFirst({
     where: {
-      OR: [{ startTimeUtc: { gt: now } }, { status: 'in_progress' }],
+      OR: [
+        { startTimeUtc: { gt: now } },
+        { status: 'in_progress', startTimeUtc: { gt: recentCutoff } },
+      ],
     },
     orderBy: { startTimeUtc: 'asc' },
     select: { season: true },

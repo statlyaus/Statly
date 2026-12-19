@@ -25,9 +25,14 @@ function makeClient(matches: StubMatch[]) {
         orderBy?: { startTimeUtc?: 'asc'; season?: 'desc' };
       }) => {
         if (args?.where?.OR) {
-          const gt = args.where.OR.find((c) => c.startTimeUtc)?.startTimeUtc?.gt;
-          const match = sorted.find(
-            (m) => (gt && m.startTimeUtc.getTime() > gt.getTime()) || m.status === 'in_progress'
+          const match = sorted.find((m) =>
+            args.where!.OR!.some((clause) => {
+              const statusOk = clause.status === undefined || m.status === clause.status;
+              const timeOk =
+                clause.startTimeUtc === undefined ||
+                m.startTimeUtc.getTime() > clause.startTimeUtc.gt.getTime();
+              return statusOk && timeOk;
+            })
           );
           return match ? { season: match.season } : null;
         }
@@ -133,6 +138,27 @@ describe('loadTippingRound season and round progression', () => {
     expect(view?.season).toBe(2026);
     expect(view?.round).toBe(28);
     expect(view?.matches.map((m) => m.matchUid)).toEqual(['2026-R28-FRE-BRL']);
+  });
+
+  it('ignores stale in_progress matches from past seasons while honoring live ones', async () => {
+    const staleGf: StubMatch = { ...SEASON_2026_GF, status: 'in_progress' };
+    const client = makeClient([staleGf, SEASON_2027_R1]);
+
+    // 1 hour after Grand Final bounce: still active -> stay on 2026 Round 28.
+    const duringGf = await loadTippingRound(
+      { userId: 'u1', now: new Date('2026-09-26T05:30:00Z') },
+      client
+    );
+    expect(duringGf?.season).toBe(2026);
+    expect(duringGf?.round).toBe(28);
+
+    // Months later (stale status never flipped to final): advance to 2027 Round 1.
+    const offSeason = await loadTippingRound(
+      { userId: 'u1', now: new Date('2026-12-16T02:00:00Z') },
+      client
+    );
+    expect(offSeason?.season).toBe(2027);
+    expect(offSeason?.round).toBe(1);
   });
 
   it('keeps currentRound on the first round with an upcoming match', () => {

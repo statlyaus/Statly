@@ -24,14 +24,23 @@ const RULES = ['AWAY', 'HOME', 'NONE'] as const;
 type Rule = (typeof RULES)[number];
 
 async function postJson(url: string, body: unknown) {
-  const response = await authenticatedFetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  const json = (await response.json().catch(() => null)) as
-    { success: true; data: { id: string } } | { success: false; error?: string } | null;
-  return { ok: response.ok && Boolean(json?.success), json };
+  try {
+    const response = await authenticatedFetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const json = (await response.json().catch(() => null)) as
+      | { success: true; data: { id: string } }
+      | { success: false; error?: string }
+      | null;
+    return { ok: response.ok && Boolean(json?.success), json };
+  } catch {
+    return {
+      ok: false,
+      json: { success: false as const, error: 'Check your connection and try again.' },
+    };
+  }
 }
 
 function errorText(json: { success: boolean; error?: string } | null, fallback: string): string {
