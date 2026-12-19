@@ -341,7 +341,13 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
               <table className={tableStyles.table}>
                 <thead>
                   <tr className={tableStyles.headRow}>
-                    <th scope="col" className={cn(tableStyles.th, 'sticky left-0 bg-muted')}>
+                    <th
+                      scope="col"
+                      className={cn(
+                        tableStyles.th,
+                        'sticky left-0 z-20 bg-muted shadow-[1px_0_0_0_var(--border)]'
+                      )}
+                    >
                       Tipster
                     </th>
                     {lockedMatches.map((match) => (
@@ -364,7 +370,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
                         scope="row"
                         className={cn(
                           tableStyles.td,
-                          'sticky left-0 bg-card font-display font-bold'
+                          'sticky left-0 z-[1] bg-card font-display font-bold shadow-[1px_0_0_0_var(--border)]'
                         )}
                       >
                         {row.name}
