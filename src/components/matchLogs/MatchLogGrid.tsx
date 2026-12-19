@@ -2,17 +2,17 @@
 
 import { AnimatePresence, motion } from 'framer-motion';
 import { Eye } from 'lucide-react';
+import { ClubSquare } from '@/components/ui/ClubSquare';
 import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import {
   formatNumberCell,
   formatRound,
   formatVenue,
-  getResultBadge,
   getValueColor,
   getValueIndicator,
 } from './matchLogFormat';
-import { OpponentCell, SortButton } from './MatchLogTableParts';
+import { SortButton } from './MatchLogTableParts';
 import type { MatchLogTableState } from './useMatchLogTableState';
 
 // Separate borders keep the sticky head's rule in place, so head cells carry their own rule.
@@ -54,29 +54,26 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
       aria-label={`${playerName ?? 'Player'} match logs`}
       className={cn(
         tableStyles.frame,
-        'max-w-full overflow-x-auto focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-[3px] lg:max-h-[680px] lg:overflow-auto print:max-h-none print:overflow-visible'
+        'max-w-full overflow-x-auto [scrollbar-gutter:stable] focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-[3px] lg:max-h-[680px] lg:overflow-auto print:max-h-none print:overflow-visible'
       )}
     >
       <table
         className={cn(tableStyles.table, 'table-fixed border-separate border-spacing-0')}
-        style={{ minWidth: compact ? 980 : 1240 }}
+        style={{ minWidth: compact ? 540 : 820 }}
         aria-label={`${playerName ?? 'Player'} match logs table`}
         aria-rowcount={filteredAndSortedLogs.length + 1}
       >
         <colgroup>
           <col className="w-20" />
-          <col className="w-20" />
-          <col className="w-[260px]" />
-          <col className="w-[180px]" />
-          {!compact && <col className="w-20" />}
-          {!compact && <col className="w-20" />}
-          <col className="w-16" />
-          <col className="w-16" />
-          <col className="w-16" />
-          <col className="w-16" />
+          <col className="w-32" />
           {!compact && <col className="w-16" />}
-          {!compact && <col className="w-16" />}
-          {!compact && <col className="w-16" />}
+          <col className="w-14" />
+          <col className="w-14" />
+          <col className="w-14" />
+          <col className="w-14" />
+          {!compact && <col className="w-14" />}
+          {!compact && <col className="w-14" />}
+          {!compact && <col className="w-14" />}
           <col className="w-24" />
           {!compact && <col className="w-24" />}
         </colgroup>
@@ -100,19 +97,6 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
                 Round
               </SortButton>
             </th>
-            <th scope="col" aria-sort={ariaSort('opponent')} className={headCell}>
-              <SortButton {...sortProps} field="opponent" label="opponent">
-                Opponent
-              </SortButton>
-            </th>
-            <th scope="col" className={headCell}>
-              Ground
-            </th>
-            {!compact && (
-              <th scope="col" className={headCell}>
-                Result
-              </th>
-            )}
             {!compact && (
               <th scope="col" aria-sort={ariaSort('goals')} className={headNumberCell}>
                 <SortButton {...sortProps} field="goals" label="goals" align="right">
@@ -281,17 +265,11 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
                     stickyBody
                   )}
                 >
-                  {formatRound(log.round)}
+                  <div className="inline-flex items-center gap-2 whitespace-nowrap">
+                    <span className="min-w-[1.5rem]">{formatRound(log.round)}</span>
+                    <ClubSquare club={log.opponent} />
+                  </div>
                 </td>
-                <td className={cn(tableStyles.td, 'px-3')}>
-                  <OpponentCell opponent={log.opponent} />
-                </td>
-                <td className={cn(tableStyles.td, 'px-3 text-muted-foreground')}>
-                  <span className="block truncate">{formatVenue(log.venue)}</span>
-                </td>
-                {!compact && (
-                  <td className={cn(tableStyles.td, 'px-3')}>{getResultBadge(log.result)}</td>
-                )}
                 {!compact && <td className={numberCell}>{formatNumberCell(log.goals)}</td>}
                 <td className={numberCell}>{formatNumberCell(log.disposals)}</td>
                 <td className={numberCell}>{formatNumberCell(log.marks)}</td>
