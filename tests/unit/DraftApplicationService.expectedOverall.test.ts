@@ -161,7 +161,7 @@ describe('DraftApplicationService.makePick expectedOverall', () => {
 
     expect(result.data.idempotent).toBe(true);
     expect(result.data.eventPick).toEqual({ id: 'pick-2', overall: 2 });
-    expect(result.data.pick.player.id).toBe('p-late');
+    expect(result.data.pick?.player.id).toBe('p-late');
     expect(result.currentPick).toBe(3);
     expect(result.publishState).toBe(false);
     expect(draftRepository.createPick).not.toHaveBeenCalled();

@@ -127,6 +127,14 @@ drafters (save the settings, or ask the commissioner to, so the order is rebuilt
 no players to draft. Saving league settings changes the total only while the draft is `SCHEDULED`; a
 started draft keeps the total it started with.
 
+The catalogue sync can still retire players while a draft runs, so the pool can run out before the
+last planned pick. When an auto-pick finds no queued or active undrafted player, it ends the draft
+where it stands instead of failing: the pick total drops to the picks already made, the draft becomes
+`COMPLETED`, and the rosters and waiver priority are projected in the same transaction as a normal
+last pick. The `draft:completed` outbox event carries no pick. Its payload has
+`reason: 'PLAYER_POOL_EXHAUSTED'`, the pick the draft stopped on and `plannedTotalPicks`, the total it
+started with. The pool is shared by every team, so none of the remaining picks could have been filled.
+
 Draft start times are stored as instants with an explicit league timezone for display and scheduling.
 The lobby-open and draft-start BullMQ jobs are keyed by draft id and carry it with the league id; the
 worker acts on that draft only after checking it still belongs to the league and is `SCHEDULED`.
