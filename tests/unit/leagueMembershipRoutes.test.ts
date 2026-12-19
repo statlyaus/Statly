@@ -42,6 +42,11 @@ vi.mock('@/lib/serverAuth', () => ({
   getAuthenticatedUserId: authMocks.getAuthenticatedUserId,
 }));
 
+vi.mock('@/lib/rateLimit', () => ({
+  rateLimitConfigs: { heavy: {} },
+  withRateLimit: () => async () => ({ success: true }),
+}));
+
 vi.mock('../../src/lib/serverAuth', () => ({
   getAuthenticatedUserId: authMocks.getAuthenticatedUserId,
 }));

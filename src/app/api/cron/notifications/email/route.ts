@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
-import { isCronRequestAuthorized } from '@/lib/cronAuth';
+import { isCronOrSchedulerAuthorized } from '@/lib/cronAuth';
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { dispatchPendingEmailNotifications } from '@/server/notifications/emailDispatcher';
@@ -9,8 +9,8 @@ import { dispatchPendingEmailNotifications } from '@/server/notifications/emailD
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: NextRequest) {
-  if (!isCronRequestAuthorized(request)) {
+export async function GET(request: NextRequest): Promise<NextResponse> {
+  if (!(await isCronOrSchedulerAuthorized(request))) {
     return NextResponse.json(
       { ok: false, error: 'Unauthorized' },
       { status: 401, headers: { 'Cache-Control': 'no-store' } }
@@ -34,6 +34,6 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+export async function POST(request: NextRequest): Promise<NextResponse> {
   return GET(request);
 }
