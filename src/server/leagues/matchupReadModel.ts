@@ -1908,7 +1908,8 @@ export async function recalculateLeagueRoundMatchups({
   // #1343: the league is told about each bite granted in this round. Best effort, after the commit.
   if (biteSync.ran) await publishBiteGrantActivity({ leagueId, seasonId, round });
 
-  // Finals fixtures follow from the committed standings; a later recalculation re-syncs them.
+  // Finals fixtures follow from the regular-season ladder when it first completes; a later
+  // recalculation advances the bracket from those frozen seeds.
   if (finalized) {
     const { finalizedScores, standings } = finalized;
     const finalsTeams = settings.competitionRules.finalsTeams;
@@ -1942,14 +1943,13 @@ export async function recalculateLeagueRoundMatchups({
           .slice(0, finalsTeams)
           .map((standing) => standing.memberId);
 
-        if (orderedRegularSeasonMemberIds.length === finalsTeams) {
-          await synchronizeFinalsFixtures({
-            leagueId,
-            fixtureVersion,
-            finalsTeams,
-            orderedRegularSeasonMemberIds,
-          });
-        }
+        // Only the first seeding uses this live order; later passes reuse the seeds it froze.
+        await synchronizeFinalsFixtures({
+          leagueId,
+          fixtureVersion,
+          finalsTeams,
+          orderedRegularSeasonMemberIds,
+        });
       }
     }
   }

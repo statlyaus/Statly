@@ -25,6 +25,21 @@ export async function synchronizeFinalsFixtures({
   });
   if (!finalsFixtures.length) return { updated: 0 };
 
+  // Seeds are fixed by the first seeding of this fixture version, recorded in its audit row. A later
+  // re-score of a regular round, or a finalist leaving, changes the live ladder but not the bracket.
+  const firstSeeding = await prisma.leagueCompetitionAudit.findFirst({
+    where: {
+      leagueId,
+      eventType: 'FINALS_RESEEDED',
+      payloadJson: { path: ['fixtureVersion'], equals: fixtureVersion },
+    },
+    orderBy: { createdAt: 'asc' },
+    select: { payloadJson: true },
+  });
+  const frozenSeeds = (firstSeeding?.payloadJson as { seeds?: string[] } | undefined)?.seeds;
+  const seeds = frozenSeeds ?? orderedRegularSeasonMemberIds;
+  if (seeds.length !== finalsTeams) return { updated: 0 };
+
   const finalizedOutcomes = finalsFixtures.flatMap((fixture) => {
     if (
       fixture.status !== 'FINAL' ||
@@ -46,7 +61,7 @@ export async function synchronizeFinalsFixtures({
   });
   const assignments = advanceFinalsBracket({
     finalsTeams,
-    orderedRegularSeasonMemberIds,
+    orderedRegularSeasonMemberIds: seeds,
     finalizedOutcomes,
   });
   let updated = 0;
@@ -80,7 +95,7 @@ export async function synchronizeFinalsFixtures({
         data: {
           leagueId,
           eventType: 'FINALS_RESEEDED',
-          payloadJson: { fixtureVersion, assignments, updated },
+          payloadJson: { fixtureVersion, seeds, assignments, updated },
         },
       });
     }

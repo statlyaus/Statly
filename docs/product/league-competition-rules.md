@@ -557,6 +557,12 @@ if a corrected result can no longer be joined to its game, the recalculation is 
 (#1315).
 
 Supported finals sizes are 4, 6, and 8 teams. Seeding comes from finalized regular-season standings.
+The seeds are fixed the first time every regular round is `FINAL`. The order is stored in the
+`FINALS_RESEEDED` audit entry (`seeds`) that records the first finals fixtures, and every later
+scoring pass for that fixture version advances the bracket from it. A re-scored regular round, such
+as a commissioner recalculation or a No Losers result correction, still updates the ladder, but it
+does not change the seeds or the finals already played. A finalist whose membership ends keeps
+their seed and their place in the bracket.
 Finals progression is persisted and recalculated only through the competition service. A drawn final is
 resolved by the higher qualifying seed unless the published rules explicitly change before play.
 
