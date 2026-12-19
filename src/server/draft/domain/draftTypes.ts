@@ -170,6 +170,20 @@ export type DraftLobbyEventPayload = {
   scheduledStartAt: string;
 };
 
+/**
+ * A draft that ended before its planned last pick because no player was left to take. The picks
+ * made stand; `plannedTotalPicks` keeps the total the draft started with.
+ */
+export type DraftPoolExhaustedEventPayload = {
+  status: 'COMPLETED';
+  reason: 'PLAYER_POOL_EXHAUSTED';
+  currentPick: number;
+  plannedTotalPicks: number;
+  schedulingVersion: number;
+  durationSeconds: number;
+  serverNow: string;
+};
+
 export type DraftCommandEventType =
   | 'draft:lobby-opened'
   | 'draft:pick-made'
@@ -182,7 +196,11 @@ export type DraftCommandEventType =
   | 'draft:queue-updated';
 
 export type DraftOutboxPayload =
-  DraftPickEventPayload | DraftLifecycleEventPayload | DraftLobbyEventPayload | null;
+  | DraftPickEventPayload
+  | DraftLifecycleEventPayload
+  | DraftLobbyEventPayload
+  | DraftPoolExhaustedEventPayload
+  | null;
 
 export interface DraftOutboxEventRecord {
   id: string;

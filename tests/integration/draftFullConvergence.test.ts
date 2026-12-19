@@ -183,7 +183,7 @@ describe('full draft persistence convergence', () => {
         actorUserId: userIds[0],
       });
 
-      selectedPlayerIds.push(result.data.pick.player.id);
+      selectedPlayerIds.push(result.data.pick?.player.id ?? '');
       expect(result.currentPick).toBe(overall + 1);
       expect(result.data.schedulingVersion).toBe(overall);
       expect(result.isComplete).toBe(overall === FIXTURE.totalPicks);

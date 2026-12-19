@@ -280,7 +280,7 @@ describe.sequential('draft queue request ordering and accepted-pick convergence'
     }
     const replacement = await queueReplacement;
 
-    expect(acceptedPick?.data.pick.player.id).toBe(ids.selectedPlayer);
+    expect(acceptedPick?.data.pick?.player.id).toBe(ids.selectedPlayer);
     expect(acceptedPick?.data.idempotent).not.toBe(true);
     expect(replacement.removedPlayerIds).toContain(ids.selectedPlayer);
     expect(replacement.queue.map((item) => item.playerId)).toEqual([ids.remainingPlayer]);

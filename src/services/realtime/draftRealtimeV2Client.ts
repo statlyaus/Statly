@@ -309,6 +309,34 @@ export class DraftRealtimeV2Client {
 export function toDraftRealtimeV2ClientDelta(
   envelope: DraftRealtimeV2EventEnvelope
 ): DraftRealtimeV2ClientDelta | null {
+  // A draft that ran out of players ends without a pick: only the status and clock change.
+  if (envelope.event === 'draft:completed' && 'reason' in envelope.data.event) {
+    const completed = envelope.data.event;
+    return {
+      type: 'STATE_PATCH',
+      payload: {
+        // The pick total shrinks to the picks made, as it did on the server.
+        draft: {
+          status: completed.status,
+          pickDeadlineAt: null,
+          currentPick: completed.currentPick,
+          totalPicks: completed.currentPick - 1,
+        },
+        liveState: {
+          clock: {
+            status: completed.status,
+            revision: completed.schedulingVersion,
+            durationSeconds: completed.durationSeconds,
+            serverNow: completed.serverNow,
+          },
+          revision: completed.schedulingVersion,
+        },
+      },
+      ts: Date.parse(envelope.occurredAt),
+      revision: envelope.stateRevision,
+    };
+  }
+
   if (
     envelope.event === 'draft:pick-made' ||
     envelope.event === 'draft:auto-pick' ||
