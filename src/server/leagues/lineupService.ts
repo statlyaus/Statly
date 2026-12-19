@@ -247,6 +247,26 @@ function resolveRoundLockAt(
   return null;
 }
 
+/**
+ * True once a round's lineup is locked as a whole: the round is closed, or its round lock time (the
+ * Thursday lock or a round deadline) has passed. A lineup save refuses such a round, so a roster
+ * move must leave its rows alone too.
+ */
+export function isRoundLineupLocked(
+  rules: CompetitionRules,
+  competitionRound: {
+    status: string;
+    lockedAt: Date | null;
+    startsAt: Date | null;
+    fallbackLockAt: Date | null;
+  },
+  now: Date
+): boolean {
+  if (competitionRound.status === 'LOCKED' || competitionRound.status === 'FINAL') return true;
+  const lockAt = competitionRound.lockedAt ?? resolveRoundLockAt(rules, competitionRound);
+  return Boolean(lockAt && lockAt <= now);
+}
+
 export async function loadMemberLineupRoundContext({
   leagueId,
   memberId,
@@ -899,15 +919,10 @@ export async function saveMemberLineup({
   }
 
   const initialRules = normalizeCompetitionRules(league.settings.competitionRulesJson, 'goals');
-  const initialRoundLockAt = initialCompetitionRound
-    ? (initialCompetitionRound.lockedAt ??
-      resolveRoundLockAt(initialRules, initialCompetitionRound))
-    : null;
   if (
-    initialCompetitionRound?.status === 'NO_MATCHUP' ||
-    initialCompetitionRound?.status === 'LOCKED' ||
-    initialCompetitionRound?.status === 'FINAL' ||
-    (initialRoundLockAt && initialRoundLockAt <= new Date())
+    initialCompetitionRound &&
+    (initialCompetitionRound.status === 'NO_MATCHUP' ||
+      isRoundLineupLocked(initialRules, initialCompetitionRound, new Date()))
   ) {
     return { ok: false, code: 'INVALID_LINEUP', errors: ['This round is locked.'] };
   }
@@ -1009,16 +1024,11 @@ export async function saveMemberLineup({
       currentLeague.settings.competitionRulesJson,
       'goals'
     );
-    const currentRoundLockAt = currentCompetitionRound
-      ? (currentCompetitionRound.lockedAt ??
-        resolveRoundLockAt(currentRules, currentCompetitionRound))
-      : null;
     const saveNow = new Date();
     if (
-      currentCompetitionRound?.status === 'NO_MATCHUP' ||
-      currentCompetitionRound?.status === 'LOCKED' ||
-      currentCompetitionRound?.status === 'FINAL' ||
-      (currentRoundLockAt && currentRoundLockAt <= saveNow)
+      currentCompetitionRound &&
+      (currentCompetitionRound.status === 'NO_MATCHUP' ||
+        isRoundLineupLocked(currentRules, currentCompetitionRound, saveNow))
     ) {
       return { ok: false, code: 'INVALID_LINEUP', errors: ['This round is locked.'] };
     }
