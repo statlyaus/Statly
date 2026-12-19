@@ -9,6 +9,7 @@ export interface ETLPlayerStats {
   /** The name the ETL stored; older callers derive one from `player_uid`. */
   player_name?: string;
   team: string;
+  team_abbr?: string;
   season: number;
   round_number: number;
   source: string;
@@ -56,6 +57,8 @@ export interface ETLMatch {
   venue?: string;
   start_time_utc: string;
   status: 'scheduled' | 'in_progress' | 'final';
+  /** Recorded as abandoned without a result (`AflMatchResult`); such a game also reads as final. */
+  abandoned?: boolean;
   confirmed_bye_teams?: string[];
   provider_ids?: Record<string, unknown>;
 }

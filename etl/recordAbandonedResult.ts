@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 /**
- * Records an AFL game abandoned without a result as ABANDONED in `AflMatchResult` (DATABASE_URL, the
- * fantasy PostgreSQL), so No Losers counts its players in full (BR-15, #1315). Footywire posts no
- * match page for such a game, so the results ingest never records it. Writes one row in one locked
- * transaction, or nothing; re-running it changes nothing.
+ * Records an AFL game abandoned without a result, or cancelled and never played, as ABANDONED in
+ * `AflMatchResult` (DATABASE_URL, the fantasy PostgreSQL). Footywire posts no match page for such a
+ * game, so the results ingest never records it and the fixture never marks it final. Once recorded,
+ * scoring reads the game as final and its players as did-not-play, so its round can finish in every
+ * league format, and No Losers counts its players in full (BR-15, #1315). Writes one row in one
+ * locked transaction, or nothing; re-running it changes nothing.
  *
  *   npm run record-abandoned -- --season 2026 --round 5 --home Geelong --away Hawthorn [--match-id 11234]
  *

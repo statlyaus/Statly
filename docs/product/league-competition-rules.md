@@ -520,8 +520,9 @@ round has ended.
   field, so a player his club did not select has no row: he also did not play once his club's match
   in that AFL round is final and that same match has stat rows for his club that all map to Statly
   players (the club's team sheet is ingested and identity-mapped; an unmapped row may be the player
-  himself under an unreviewed provider id). In every other case a lineup player without a row keeps
-  the round waiting; it is never scored as a zero.
+  himself under an unreviewed provider id). A player whose club's match was recorded as abandoned
+  (see "Standings and finals") and who has no row did not play either. In every other case a lineup
+  player without a row keeps the round waiting; it is never scored as a zero.
 - Candidates are considered in persisted interchange order and must be eligible for the vacated slot.
 - A non-playing candidate is skipped. If no candidate qualifies, the active slot scores zero.
 - Each replacement contributes once; active/interchange state and the decision reason are persisted.
@@ -538,7 +539,11 @@ direction applies to ordering. Remaining ties use stable competition data rather
 
 A round becomes `FINAL` only when every AFL match in it is final and every matchup with two teams was
 scored. A commissioner's finalize request on a round with an AFL match not yet final is refused
-(`AFL_MATCHES_NOT_FINAL`, HTTP 409). A `FINAL` round may still be recalculated, for example after a stat
+(`AFL_MATCHES_NOT_FINAL`, HTTP 409). An AFL match that is cancelled, or abandoned without a result,
+never gets a Footywire match page, so the fixture never marks it final. Once an operator records it
+with `npm run record-abandoned` (docs/runbooks/monitoring-and-alerts.md), it counts as final in every
+league format, its players count as did-not-play, and a later fixture refresh does not reopen the
+round. Nothing else marks a match abandoned. A `FINAL` round may still be recalculated, for example after a stat
 correction, but every change to a `FINAL` matchup's stored result (status, winner, category
 wins/draws, each side's category rows and points for) writes one `FINAL_ROUND_RESCORED` competition
 audit entry per changed matchup, in the same transaction as the new scores. Its payload holds the
