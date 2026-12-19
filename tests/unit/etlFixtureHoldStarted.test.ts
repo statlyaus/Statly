@@ -41,6 +41,11 @@ describe('holdStartedMatches', () => {
     expect(held).toMatchObject({ start_time_utc: BOUNCE, status: 'final' });
   });
 
+  it('takes the listed start when a started match is postponed to another day', () => {
+    const replay = listed('2026-04-03T08:54:00.000Z', 'scheduled');
+    expect(holdStartedMatches([replay], storedAt(BOUNCE), NOW)).toEqual([replay]);
+  });
+
   it('takes the listed start for a match not yet started, a new match, or an earlier start', () => {
     const later = listed('2026-04-02T10:00:00.000Z', 'scheduled');
     expect(holdStartedMatches([later], storedAt('2026-04-02T09:30:00.000Z'), NOW)).toEqual([later]);

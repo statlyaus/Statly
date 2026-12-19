@@ -21,7 +21,8 @@ were chosen by the owner's standing instruction on 2026-12-16 where a choice was
   start back (a delayed bounce), the fixture ETL keeps the stored start and marks the match in
   progress (`holdStartedMatches` in `etl/fixtureIngest.ts`), so tipping does not reopen after other
   tipsters' picks and the tip split have been shown. The stored start can then read a few minutes
-  earlier than the real bounce.
+  earlier than the real bounce. A start pushed back by more than 6 hours is a postponement: the
+  ETL takes the new start, so the match reopens for tipping until the replay starts.
 - The margin match is the round's first match by start time (then by match id). A tip on it may
   carry a predicted winning margin from 0 to 300; a margin on any other match is refused.
 - If a time change puts another match first after a tipster saved a margin, the margin stays on

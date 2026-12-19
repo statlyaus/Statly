@@ -28,7 +28,8 @@ fetch_fw_round.R → NDJSON stdout → fetchPipeline.ts → normalizePlayerRow.t
     run.
   - A stored game whose start has passed keeps that start when a later refresh pushes it back (a
     delayed bounce), and stays at least `in_progress` (`holdStartedMatches`), so tips and lineups
-    that locked at the bounce stay locked. A start moved earlier is taken as listed.
+    that locked at the bounce stay locked. A start moved earlier is taken as listed, and so is
+    one pushed back more than 6 hours (`DELAYED_BOUNCE_HOLD_MS`), which is a postponement.
   - Home-and-away rounds keep Footywire's number (`Round 0` is the Opening Round). Footywire names
     finals instead of numbering them, so each finals week is numbered on from the season's last
     home-and-away round, as the AFL does: Qualifying and Elimination Finals are last + 1, Semi Finals

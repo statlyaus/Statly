@@ -356,8 +356,12 @@ export function changedFixtureMatches(
  * A match locks for tipping once its stored start has passed, and other tipsters' picks and the tip
  * split show from then on. A later refresh that pushes the start back (a delayed bounce) must not
  * reopen it, so a match whose stored start has passed keeps that start and stays at least
- * `in_progress`. A start moved earlier is taken as listed.
+ * `in_progress`. A start moved earlier is taken as listed, and so is a postponement: a start pushed
+ * back by more than `DELAYED_BOUNCE_HOLD_MS` is a different game day, and holding it would keep the
+ * live stats window open and close the final one before the replay ends.
  */
+export const DELAYED_BOUNCE_HOLD_MS = 6 * 3_600_000;
+
 export function holdStartedMatches(
   matches: readonly FixtureMatch[],
   stored: ReadonlyMap<string, Record<string, unknown>>,
@@ -367,7 +371,8 @@ export function holdStartedMatches(
     const storedStart = stored.get(match.match_uid)?.start_time_utc;
     if (typeof storedStart !== 'string') return match;
     const storedMs = Date.parse(storedStart);
-    if (storedMs > now.getTime() || Date.parse(match.start_time_utc) <= storedMs) return match;
+    const delayMs = Date.parse(match.start_time_utc) - storedMs;
+    if (storedMs > now.getTime() || delayMs <= 0 || delayMs > DELAYED_BOUNCE_HOLD_MS) return match;
     return {
       ...match,
       start_time_utc: storedStart,
