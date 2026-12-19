@@ -170,7 +170,8 @@ async function seedDraft(client: PrismaClient): Promise<void> {
       lobbyStatus: 'LIVE',
       startedAt,
       pickStartedAt: startedAt,
-      pickDeadlineAt: new Date(startedAt.getTime() + 120_000),
+      // Open by the database clock: a manual pick after the deadline becomes the auto-pick.
+      pickDeadlineAt: new Date(Date.now() + 60 * 60_000),
       clockDurationSeconds: 120,
     },
   });

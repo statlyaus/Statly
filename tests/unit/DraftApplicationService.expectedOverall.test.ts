@@ -12,6 +12,8 @@ const { draftRepository } = vi.hoisted(() => ({
     transitionDraftClock: vi.fn(),
     toEventPick: vi.fn(),
     findPickByOverall: vi.fn(),
+    // Judged by the database clock; these picks are all in time.
+    isPickDeadlinePassed: vi.fn().mockResolvedValue(false),
   },
 }));
 

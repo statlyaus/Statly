@@ -8,6 +8,7 @@ import { SESSION_COOKIE_NAME } from '@/lib/authConstants';
 import { isServerDevelopmentAuthEnabled } from '@/lib/devAuth';
 import { logger } from '@/lib/logger';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
+import { PickWindowClosedError } from '@/server/draft/domain/pickWindowClosed';
 import { draftApplicationService } from '@/server/draft/services/DraftApplicationService';
 import { draftRealtimePublisher } from '@/server/draft/services/DraftRealtimePublisher';
 import { resolveCanonicalPlayerId } from '@/server/players/playerIdentityService';
@@ -139,6 +140,10 @@ export async function handlePickCommand(
       idempotent: Boolean(result.data.idempotent),
     });
   } catch (error) {
+    // The manual pick came after the deadline and the auto-pick was committed in its place.
+    if (error instanceof PickWindowClosedError) {
+      scheduleDraftPublish(requestContext.draftId, 'auto-pick', error.autoPick);
+    }
     const msg = error instanceof Error ? error.message : String(error);
     const [kind, detail] = isSerializationFailure(error)
       ? ['conflict', 'Draft state changed. Refresh and try again.']

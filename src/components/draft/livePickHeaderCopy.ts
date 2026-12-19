@@ -98,8 +98,9 @@ export function getOverdueDetail({
   canPickNow: boolean;
   canForcePick: boolean;
 }): string {
+  // A pick after the deadline is made by the auto-pick rule, so choosing a player now gets that.
   return canPickNow
-    ? 'Your pick is still open. Choose a player now.'
+    ? 'Your time ran out. Picking now gives you your auto-pick: your queue first, then the best-rated player who fits.'
     : canForcePick
       ? 'This pick is overdue.'
       : 'This pick is overdue. The commissioner can make it.';

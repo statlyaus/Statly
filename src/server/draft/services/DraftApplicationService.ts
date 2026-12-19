@@ -8,6 +8,7 @@ import { MIN_LEAGUE_TEAMS } from '@/server/leagues/leagueCapacity';
 import { lockLeagueRow } from '@/server/leagues/leagueRowLock';
 import { resolveDraftStartPickTotal } from './draftStartPickTotal';
 import { createAutoPickRosterFit, noOpenRosterSpotMessage } from '../domain/autoPickRosterFit';
+import { PickWindowClosedError } from '../domain/pickWindowClosed';
 import { normalizeDraftPositionLimits } from '@/lib/draftSettings';
 import {
   buildAvailableDraftPlayer,
@@ -103,6 +104,16 @@ class PickSlotTakenError extends Error {
     readonly replay: (existing: FilledPick) => PickResult
   ) {
     super(`conflict:Pick slot ${overall} already filled`);
+  }
+}
+
+/**
+ * The manual pick's deadline had passed by the database clock. Thrown inside the pick transaction
+ * so it rolls back with nothing written; makePick then makes the auto-pick for that clock revision.
+ */
+class PickDeadlinePassed extends Error {
+  constructor(readonly schedulingVersion: number) {
+    super('conflict:Pick deadline passed');
   }
 }
 
@@ -683,7 +694,35 @@ export class DraftApplicationService {
   }): Promise<DraftCommandResult<PickCommandData>> {
     const { draftId, actorUserId, playerId, expectedOverall } = input;
 
-    const result = await transactPick(draftId, this.rosterProjectionService, async (tx) => {
+    let result: PickResult;
+    try {
+      result = await this.transactManualPick(draftId, actorUserId, playerId, expectedOverall);
+    } catch (error) {
+      if (!(error instanceof PickDeadlinePassed)) throw error;
+      // The same command the expiry job runs, fenced to the clock revision that ran out, so a
+      // worker or commissioner that got there first turns this into a conflict, never a second pick.
+      const autoPick = await this.autoPick({
+        draftId,
+        expectedSchedulingVersion: error.schedulingVersion,
+        requireExpired: true,
+      });
+      throw new PickWindowClosedError(autoPick);
+    }
+
+    if (result.isComplete) {
+      await closeBloodsuckerWindowAfterDraft(result.leagueId);
+    }
+
+    return result;
+  }
+
+  private transactManualPick(
+    draftId: string,
+    actorUserId: string,
+    playerId: string,
+    expectedOverall: number | undefined
+  ): Promise<PickResult> {
+    return transactPick(draftId, this.rosterProjectionService, async (tx) => {
       const draft = await draftRepository.getDraftAggregate(tx, draftId);
       if (!draft) {
         throw new Error('not_found:Draft not found');
@@ -728,6 +767,12 @@ export class DraftApplicationService {
       }
 
       const turn = assertActorTurn(draft, actingParticipant.memberId);
+      // The clock always auto-picks when it runs out. A worker that is down or late must not turn
+      // the deadline into extra time, so a pick after it gets the auto-pick, made below.
+      if (await draftRepository.isPickDeadlinePassed(tx, draft)) {
+        throw new PickDeadlinePassed(draft.schedulingVersion);
+      }
+
       const player = await draftRepository.findPlayer(tx, playerId);
       if (!player || !player.active) {
         throw new Error('bad_request:Player not found or not available');
@@ -751,12 +796,6 @@ export class DraftApplicationService {
         auto: false,
       });
     });
-
-    if (result.isComplete) {
-      await closeBloodsuckerWindowAfterDraft(result.leagueId);
-    }
-
-    return result;
   }
 
   async autoPick(input: {
@@ -788,11 +827,9 @@ export class DraftApplicationService {
       }
       assertDraftIsLive(draft);
       assertCurrentPickIsOpen(draft);
-      if (input.requireExpired) {
-        const pickDeadlineMs = draft.pickDeadlineAt?.getTime();
-        if (!pickDeadlineMs || pickDeadlineMs > Date.now()) {
-          throw new Error('conflict:Pick clock has not expired');
-        }
+      // The database clock decides, the same one a late manual pick is judged by.
+      if (input.requireExpired && !(await draftRepository.isPickDeadlinePassed(tx, draft))) {
+        throw new Error('conflict:Pick clock has not expired');
       }
 
       const turn = calculateDraftTurn(

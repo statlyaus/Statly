@@ -143,7 +143,7 @@ describe('LivePickHeader', () => {
       expect(screen.getByRole('timer')).toHaveAccessibleName('Draft pick is overdue');
     });
 
-    it('tells the manager on the clock their pick is still open', () => {
+    it('tells the manager on the clock that a pick now is their auto-pick', () => {
       render(
         <LivePickHeader
           draftData={overdueDraft}
@@ -153,7 +153,11 @@ describe('LivePickHeader', () => {
         />
       );
 
-      expect(screen.getByText('Your pick is still open. Choose a player now.')).toBeVisible();
+      expect(
+        screen.getByText(
+          'Your time ran out. Picking now gives you your auto-pick: your queue first, then the best-rated player who fits.'
+        )
+      ).toBeVisible();
       expect(screen.queryByRole('button', { name: 'Make the pick now' })).not.toBeInTheDocument();
     });
 
@@ -167,7 +171,7 @@ describe('LivePickHeader', () => {
         />
       );
 
-      expect(screen.queryByText(/Your pick is still open/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Picking now gives you your auto-pick/)).not.toBeInTheDocument();
     });
 
     it('lets the commissioner make the pick and shows why it failed', async () => {
