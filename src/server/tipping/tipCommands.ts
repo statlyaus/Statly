@@ -6,7 +6,7 @@ import { buildExternalUserEmail } from '@/lib/externalUserEmail';
 import { prisma } from '@/lib/prisma';
 
 import { loadSeasonFixture } from './fixture';
-import { marginMatchFor } from './scoring';
+import { marginMatchFor, tipLookup, tipsterMarginMatch } from './scoring';
 
 export const MAX_MARGIN = 300;
 
@@ -30,7 +30,7 @@ export type SaveTipsResult =
       message: string;
     };
 
-type TipClient = Pick<PrismaClient, '$transaction' | 'aflMatch'>;
+type TipClient = Pick<PrismaClient, '$transaction' | 'aflMatch' | 'tip'>;
 
 /**
  * Saves a tipster's tips for one round and reports what persisted. Each tip is written by one
@@ -71,18 +71,48 @@ export async function saveTips(
     }
   }
 
-  const fixture = await loadSeasonFixture(season, client);
+  const [fixture, storedTips] = await Promise.all([
+    loadSeasonFixture(season, client),
+    client.tip.findMany({
+      where: { userId, season, round },
+      select: { matchUid: true, pickedClub: true, margin: true },
+    }),
+  ]);
   const roundMatches = fixture.filter((match) => match.round === round);
   const liveMatchUids = new Set(roundMatches.map((match) => match.matchUid));
-  const marginMatch = marginMatchFor(roundMatches);
+  // The round's margin match, or the match the tipster's stored margin is already on if a time
+  // change has since put another match first.
+  const roundMarginMatch = marginMatchFor(roundMatches);
+  const storedTipOn = tipLookup(storedTips);
+  const ownMarginMatch = tipsterMarginMatch(roundMatches, storedTipOn);
+  const marginMatchUids = new Set([roundMarginMatch?.matchUid, ownMarginMatch?.matchUid]);
   const misplacedMargin = tips.find(
-    (tip) => tip.margin !== null && tip.matchUid !== marginMatch?.matchUid
+    (tip) => tip.margin !== null && !marginMatchUids.has(tip.matchUid)
   );
   if (misplacedMargin) {
     return {
       ok: false,
       code: 'margin-not-allowed',
       message: 'A margin goes only on the round’s first match.',
+    };
+  }
+  // Clearing that kept margin once the round's first match has started would swap in a margin
+  // error the tipster already knows.
+  const roundMarginStarted =
+    roundMarginMatch !== null && roundMarginMatch.startTimeUtc.getTime() <= Date.now();
+  const clearsKeptMargin = tips.some(
+    (tip) =>
+      tip.margin === null &&
+      roundMarginStarted &&
+      tip.matchUid === ownMarginMatch?.matchUid &&
+      tip.matchUid !== roundMarginMatch?.matchUid &&
+      storedTipOn(tip.matchUid)?.margin != null
+  );
+  if (clearsKeptMargin) {
+    return {
+      ok: false,
+      code: 'margin-not-allowed',
+      message: 'Your margin can’t be removed once the round’s first match has started.',
     };
   }
 
