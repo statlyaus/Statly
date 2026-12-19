@@ -572,10 +572,12 @@ being scored), with no actor and trigger `cron`. It does this only while the rou
 14 days ago (`FINAL_ROUND_STAT_CORRECTION_WINDOW_DAYS`), and only for the league's active season and
 current fixture version, so an older round or season is never touched. The re-score stamps the
 matchups' `finalizedAt` again, so one correction re-scores a round once (twice at most when the
-correction lands inside the margin). Autosubs already recorded stay as recorded; standings follow
-the new result. Finals rounds are never re-scored for a stat correction: their winners advance the
-bracket from the frozen seeds, so a corrected finals stat leaves the stored finals result as it is.
-A corrected regular round still moves the ladder but never the seeds.
+correction lands inside the margin). A recorded autosub is never undone, but the re-score runs
+autosub resolution again, so a correction can add one: a bench player who now has a stat row can
+replace a starter who did not play and had no eligible replacement before. Standings follow the new
+result. Finals rounds are never re-scored for a stat correction: their winners advance the bracket
+from the frozen seeds, so a corrected finals stat leaves the stored finals result as it is. A
+corrected regular round still moves the ladder but never the seeds.
 
 In a No Losers league an AFL result can be corrected after the round is `FINAL` (epic #1290 BR-23,
 #1295). The ingest supersedes the stored result row with its reason. The hourly scoring job then

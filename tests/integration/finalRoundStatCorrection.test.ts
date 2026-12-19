@@ -264,7 +264,8 @@ describe.each(['STANDARD', 'BLOODSUCKER', 'NO_LOSERS'] as const)(
         { memberId: MEMBERS[1], wins: 1, losses: 0 },
       ]);
 
-      // Re-scored once: the next run finds nothing newer than the re-score.
+      // A later run records nothing more: the correction is already applied, and a re-score inside
+      // the write margin reproduces the stored result.
       await scoreStartedLeagueRounds(new Date(SCORED_AT.getTime() + 2 * DAY));
       await expect(audits()).resolves.toHaveLength(1);
     });

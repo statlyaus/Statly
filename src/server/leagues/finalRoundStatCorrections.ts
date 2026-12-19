@@ -12,7 +12,9 @@ export const FINAL_ROUND_STAT_CORRECTION_WINDOW_DAYS = 14;
  * A stat row written this long before a round was finalised still counts as changed after it. The
  * ETL stamps a row before its transaction commits, so a write that committed just after the scoring
  * run read the stats can carry a time a moment before the round's `finalizedAt`. A late match costs
- * at most one extra re-score, which writes nothing to the audit when the result is unchanged.
+ * at most one extra re-score, which writes nothing to the audit when the result is unchanged. It
+ * assumes a league is scored within minutes of the run reading its AFL round's stats (one read per
+ * run, shared by every league).
  */
 const STAT_WRITE_MARGIN_MS = 10 * 60 * 1000;
 
@@ -63,7 +65,14 @@ export async function findFinalRoundsWithCorrectedStats(
         },
       },
       matchups: {
-        where: { status: 'FINAL', finalizedAt: { not: null }, scores: { some: {} } },
+        // The matchups a re-score stamps again; a matchup without both teams never is.
+        where: {
+          status: 'FINAL',
+          finalizedAt: { not: null },
+          homeMemberId: { not: null },
+          awayMemberId: { not: null },
+          scores: { some: {} },
+        },
         select: { finalizedAt: true },
       },
     },
