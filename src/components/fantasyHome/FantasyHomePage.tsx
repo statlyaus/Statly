@@ -70,7 +70,7 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
               aria-label="Statly Fantasy home"
               className={`inline-flex min-h-11 shrink-0 items-center ${focusOutline}`}
             >
-              <StatlyWordmark className="py-3" />
+              <StatlyWordmark className="mr-4 py-3" />
             </Link>
             <span aria-hidden="true" className="hidden h-6 w-px bg-border sm:block" />
             <StatlyProductSwitcher current="fantasy" currentHref={homeHref} />

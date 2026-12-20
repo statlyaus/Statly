@@ -158,7 +158,7 @@ export function TippingAppShell({ children }: { readonly children: ReactNode }):
                 aria-label="Statly Tipping hub"
                 className={`inline-flex min-h-11 shrink-0 items-center ${focusOutline}`}
               >
-                <StatlyWordmark className="py-2" />
+                <StatlyWordmark className="mr-4 py-2" />
               </Link>
               <span aria-hidden="true" className="hidden h-6 w-px bg-border sm:block" />
               <StatlyProductSwitcher current="tipping" className="hidden sm:inline-flex" />
