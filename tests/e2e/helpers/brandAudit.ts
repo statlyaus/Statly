@@ -2,7 +2,8 @@ import { expect, type Page } from '@playwright/test';
 
 /**
  * Brand conformance (docs/product/style-guide.md), checked element by element in the browser: no
- * pills, square tiles and lists, flat page things, red only for live and errors, text at 4.5:1 or
+ * pills, square tiles and lists, flat page things, red only for live, errors and Fantasy's product
+ * colour, text at 4.5:1 or
  * better and never under 11px, Geist only for short lines, no side stripe but the sun one, club
  * colour only in the 13px club square, and no typeface but Geist, Saira and Caveat.
  *
@@ -161,7 +162,11 @@ export function audit(exclusions: readonly string[]): AuditResult {
 
   const checkRed = ({ element, style, box, ownText }: Ctx) => {
     if (element.closest('[role="alert"], [data-status="live"]')) return;
-    if (ownText.length > 0 && isRed(style.color)) out.red.push(name(element));
+    // Fantasy's product colour (owner 2026-12-21): its red bar and masthead (.ground-red) and its
+    // main action (.bg-product-accent, red with white words, white with red words on the red bar).
+    const product = element.closest('.bg-product-accent');
+    if (ownText.length > 0 && isRed(style.color) && !product) out.red.push(name(element));
+    if (product || element.closest('.ground-red')) return;
     // A red club's 13px square is club colour, not a status.
     const square = box.width <= 14 && box.height <= 14;
     if (!square && isRed(style.backgroundColor)) out.red.push(`fill ${name(element)}`);

@@ -19,8 +19,18 @@ import {
   getStatlyProductHref,
   STATLY_HOME_PRODUCT,
   STATLY_PRODUCTS,
+  type StatlyProduct,
   type StatlyProductId,
 } from './statlyProducts';
+
+/** The product's icon on a square of its colour, so the switcher shows which colour is which. */
+function ProductBadge({ product }: { readonly product: StatlyProduct }): ReactElement {
+  return (
+    <span className={cn('inline-flex size-9 shrink-0 items-center justify-center', product.ground)}>
+      <StatlyIcon name={product.icon} className="size-5" />
+    </span>
+  );
+}
 
 const CURRENT_LABEL: Record<StatlyProductId, string> = {
   home: 'Products',
@@ -80,12 +90,10 @@ export function StatlyProductSwitcher({
                   className={cn(
                     menuItemStyles(),
                     'items-start gap-3 py-2.5',
-                    isCurrent ? 'bg-accent font-bold text-primary' : ''
+                    isCurrent ? 'bg-muted font-bold' : ''
                   )}
                 >
-                  <span className="mt-0.5 shrink-0">
-                    <StatlyIcon name={product.icon} className="size-5" />
-                  </span>
+                  <ProductBadge product={product} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2">
                       <span className="font-display text-sm font-bold text-foreground">
@@ -146,12 +154,10 @@ export function StatlyProductList({
               className={cn(
                 menuItemStyles(),
                 'items-start gap-3 py-2.5',
-                isCurrent ? 'bg-accent text-brand-bar' : 'text-muted-foreground'
+                isCurrent ? 'bg-muted text-foreground' : 'text-muted-foreground'
               )}
             >
-              <span className="mt-0.5 shrink-0">
-                <StatlyIcon name={product.icon} className="size-5" />
-              </span>
+              <ProductBadge product={product} />
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
                   <span>{product.name}</span>
