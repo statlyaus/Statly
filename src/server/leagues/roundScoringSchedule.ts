@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getRoundMatches } from '@/server/etl/etlRoundData';
 
 import { normalizeCompetitionRules } from './competitionRules';
+import { findFinalRoundsWithCorrectedStats } from './finalRoundStatCorrections';
 import { isRoundLineupLocked } from './lineupService';
 import { normalizeRoundMatchStatus, type RawRoundMatch } from './liveStatsAdapter';
 import { recalculateLeagueRoundMatchups } from './matchupReadModel';
@@ -184,7 +185,10 @@ export async function refreshRoundStartTimes(now = new Date()): Promise<number> 
  * run before every AFL match was final again writes a scored matchup back to LIVE while its round
  * stays FINAL (owner decision E5). Nothing else would ever re-finalise that matchup, and a
  * Bloodsucker bite on it stays suspended, freezing the victim (#1343). Such a round is rescored each
- * run until the matchup is FINAL again; its failure never stops the league's later rounds.
+ * run until the matchup is FINAL again; its failure never stops the league's later rounds. A FINAL
+ * regular-season round whose AFL stats were corrected after it was finalised is rescored the same way
+ * (`findFinalRoundsWithCorrectedStats`), within its correction window; each changed result is
+ * audited by the recalculation.
  *
  * A round that stays open is not a league failure (later rounds still score), but once it is still not
  * FINAL past `STALLED_ROUND_GRACE_HOURS` it is returned in `stalledRounds` with its `reason` and logged
@@ -253,6 +257,14 @@ export async function scoreStartedLeagueRounds(
       recovering: competitionRound.status === 'FINAL',
     });
     roundsByLeagueId.set(competitionRound.leagueId, rounds);
+  }
+  const correctedRounds = await findFinalRoundsWithCorrectedStats(now);
+  for (const { leagueId, round, startsAt, season } of correctedRounds) {
+    const rounds = roundsByLeagueId.get(leagueId) ?? [];
+    if (rounds.some((listed) => listed.round === round)) continue;
+    rounds.push({ round, startsAt, season, recovering: true });
+    rounds.sort((a, b) => a.round - b.round);
+    roundsByLeagueId.set(leagueId, rounds);
   }
 
   // A league that published its competition but never drafted has no players on any roster, so its

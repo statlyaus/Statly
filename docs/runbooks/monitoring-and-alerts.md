@@ -71,6 +71,14 @@ scored and its rounds are never reported as stalled. The run lists it in `skippe
 `no-rostered-players` and logs the warning `Scheduled round scoring skipped a league with no rostered
 players` every hour, without failing. It needs no action from us: the commissioner has to run the draft.
 
+The same run re-scores a FINAL regular-season round whose AFL stats were corrected after it was
+finalised, for 14 days after the round starts
+([rules](../product/league-competition-rules.md#standings-and-finals)). Each changed result is a
+`FINAL_ROUND_RESCORED` audit row with trigger `cron`. If such a round cannot be re-scored (for
+example `UNSCORED_MATCHUP_IN_FINAL_ROUND`), the run logs `Scheduled round scoring failed for a
+league` and answers 500 every hour until it is fixed or the window ends; the league's other rounds
+still score.
+
 ## Bloodsucker sweep
 
 `cron-bloodsucker` closes due exclusive windows and runs due bites (see
