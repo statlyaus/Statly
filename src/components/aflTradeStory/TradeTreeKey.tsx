@@ -3,6 +3,7 @@
 import { useEffect, useId, useState, type PointerEvent } from 'react';
 
 import type { MarkKind } from './TradeTree';
+import { BID_BASIS } from './tradeTreeText';
 
 /**
  * The trade tree's key (owner, 2026-11-28): a row of icon buttons, each named in a word or two under
@@ -17,7 +18,20 @@ import type { MarkKind } from './TradeTree';
  * from them too.
  */
 
-const ORDER: readonly MarkKind[] = ['received', 'other', 'away', 'pick', 'traded'];
+const ORDER: readonly MarkKind[] = [
+  'received',
+  'other',
+  'away',
+  'pick',
+  'traded',
+  'academy',
+  'father_son',
+  'next_generation_academy',
+];
+
+/** What a bid ring's share is (owner, 2026-12-21: percentage of the player, why it was a bid). */
+const bidSays = (player: string) =>
+  `A pick spent matching a bid for ${player}. It is worth its share of him, by the draft points it covered.`;
 
 /**
  * One plain sentence per mark, saying what it means rather than how it looks (the icon shows that):
@@ -45,12 +59,43 @@ const MEANING: Record<MarkKind, { readonly name: string; readonly says: string }
     name: 'Traded on',
     says: 'Where a pick or player was traded on to another club.',
   },
+  academy: { name: 'Academy bid', says: bidSays('an academy player') },
+  father_son: { name: 'Father-son bid', says: bidSays('a father-son player') },
+  next_generation_academy: {
+    name: 'Next Gen bid',
+    says: bidSays('a Next Generation Academy player'),
+  },
 };
 
 /** Shown while no icon is in use: the one reading the icons do not cover. */
 const AT_REST = 'A thicker lane means more PAV.';
 
 function KeyIcon({ kind, hatch }: { kind: MarkKind; hatch: string }) {
+  if (kind === 'academy' || kind === 'father_son' || kind === 'next_generation_academy') {
+    const mark = BID_BASIS[kind].mark;
+    return (
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24">
+        <circle
+          cx="12"
+          cy="12"
+          r="10.75"
+          fill="var(--card)"
+          stroke="var(--foreground)"
+          strokeWidth="1.5"
+        />
+        <text
+          x="12"
+          y="16"
+          textAnchor="middle"
+          fontSize="11"
+          fontWeight="700"
+          fill="var(--foreground)"
+        >
+          {mark}
+        </text>
+      </svg>
+    );
+  }
   if (kind === 'traded')
     return (
       <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20">

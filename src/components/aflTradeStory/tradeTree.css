@@ -129,7 +129,12 @@
 .tt:has(.ttk[data-active='other']) .tt-halo [data-key~='other'],
 .tt:has(.ttk[data-active='away']) .tt-halo [data-key~='away'],
 .tt:has(.ttk[data-active='pick']) .tt-halo [data-key~='pick'],
-.tt:has(.ttk[data-active='traded']) .tt-halo [data-key~='traded'] {
+.tt:has(.ttk[data-active='traded']) .tt-halo [data-key~='traded'],
+.tt:has(.ttk[data-active='academy']) .tt-halo [data-key~='academy'],
+.tt:has(.ttk[data-active='father_son']) .tt-halo [data-key~='father_son'],
+.tt:has(.ttk[data-active='next_generation_academy'])
+  .tt-halo
+  [data-key~='next_generation_academy'] {
   visibility: visible;
 }
 @media (prefers-reduced-motion: reduce) {

@@ -101,7 +101,8 @@ describe('trade tree layout', () => {
     const story = aflTradeStorySamples.load(tradeId)!.story;
     const { container, unmount } = render(<TradeTree story={story} />);
     const svg = container.querySelector('.tt-chart svg')!;
-    const rings = [...svg.querySelectorAll('circle[r="11"]')].map((ring) =>
+    // The onward-trade rings, not a bid's ring of the same size.
+    const rings = [...svg.querySelectorAll('[data-key="traded"] circle[r="11"]')].map((ring) =>
       Number(ring.getAttribute('cx'))
     );
     const notes = [...svg.querySelectorAll('text')].filter((n) =>

@@ -1,6 +1,6 @@
 import { leaderOf } from './marginMotion';
 import { formatPav } from './tradePageModel';
-import type { TreeLane, TreeMargin, TreeMarginPoint } from './tradeTreeModel';
+import type { BidBasis, TreeLane, TreeMargin, TreeMarginPoint } from './tradeTreeModel';
 
 /**
  * The trade tree's words: what happened to a lane, its value, and how much room a label takes in the
@@ -60,12 +60,39 @@ function onwardText({ clubNames, years }: NonNullable<TreeLane['onward']>): stri
   return clubNames.map((clubName, at) => `${clubName} in ${years[at]}`).join(', then ');
 }
 
+/**
+ * Why a club could match a bid: the letters in the lane's ring and the words for the pick (owner,
+ * 2026-12-21: a symbol for academy, father-son and the rest).
+ */
+export const BID_BASIS: Record<BidBasis, { readonly mark: string; readonly name: string }> = {
+  academy: { mark: 'A', name: 'academy' },
+  father_son: { mark: 'FS', name: 'father-son' },
+  next_generation_academy: { mark: 'NG', name: 'Next Gen' },
+};
+
+/** "66% of Reef McInnes" for a pick that paid part of a bid; otherwise the player's name. */
+export function playerText(lane: TreeLane): string | null {
+  if (!lane.player) return null;
+  // A pick that paid the whole bid is the player himself, as a drafted pick is.
+  if (!lane.bid || lane.bid.share >= 0.995) return lane.player.name;
+  return `${Math.round(lane.bid.share * 100)}% of ${lane.player.name}`;
+}
+
+/** "academy pick" under a bid lane's player; null when the lane is no bid or its basis is unknown. */
+export function bidPickText(lane: TreeLane): string | null {
+  return lane.bid?.basis ? `${BID_BASIS[lane.bid.basis].name} pick` : null;
+}
+
 /** What happened to a lane, in words, for the list and the phone tree's notes. */
 export function pathText(lane: TreeLane): string {
   const steps: string[] = [];
   if (lane.via) steps.push(`came ${lane.via}`);
   if (lane.onward) steps.push(`traded to ${onwardText(lane.onward)}`);
   if (lane.drafted?.selection) steps.push(`drafted at ${lane.drafted.selection}`);
+  if (lane.bid) {
+    const basis = lane.bid.basis ? `${BID_BASIS[lane.bid.basis].name} ` : '';
+    steps.push(`matched ${basis}bid${lane.bid.selection ? ` at ${lane.bid.selection}` : ''}`);
+  }
   if (lane.endReason === 'not_used') steps.push('not used');
   if (lane.endReason === 'closed') steps.push('stint ended');
   return steps.join(' · ');

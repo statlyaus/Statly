@@ -5,6 +5,7 @@ import { TradeTree } from '@/components/aflTradeStory/TradeTree';
 import { formatPav } from '@/components/aflTradeStory/tradePageModel';
 import { tradeTree, type TreeLane } from '@/components/aflTradeStory/tradeTreeModel';
 import { laneNote } from '@/components/aflTradeStory/TradeTreePhone';
+import { playerText } from '@/components/aflTradeStory/tradeTreeText';
 import { aflTradeStorySamples } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
 
 /**
@@ -34,7 +35,8 @@ describe('trade tree on a phone', () => {
         lanes.map(({ value }) => (value === null ? 'not in yet' : formatPav(value)))
       );
       for (const lane of lanes) {
-        const name = lane.player?.name ?? lane.label;
+        // A pick spent on a bid reads as its share: "66% of Reef McInnes".
+        const name = playerText(lane) ?? lane.label;
         expect(drawn.some((text) => text.startsWith(name))).toBe(true);
         // The pick it came from leads the note under a player's lane.
         if (lane.player && lane.player.name !== lane.label)

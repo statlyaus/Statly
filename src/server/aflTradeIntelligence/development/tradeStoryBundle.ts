@@ -410,12 +410,21 @@ export function createAflTradeStoryBundleSource(
     const pickIds = new Set(
       story.lineage.trades.flatMap(({ assets }) => assets.map(({ assetId }) => assetId))
     );
+    // A spent pick can carry another id for the same pick than the story does, so a bid whose
+    // nominee a story pick bought a share of belongs to the story too.
+    const nominees = new Set(
+      story.lineage.assets.flatMap(({ outcome }) =>
+        outcome.kind === 'bid_share' ? [outcome.playerId] : []
+      )
+    );
     return {
       story,
       source,
       throughSeason,
-      bidMatches: bidMatches.filter(({ match }) =>
-        match.spentPicks.some(({ pickId }) => pickId !== null && pickIds.has(pickId))
+      bidMatches: bidMatches.filter(
+        ({ match }) =>
+          match.spentPicks.some(({ pickId }) => pickId !== null && pickIds.has(pickId)) ||
+          (match.nominee !== null && nominees.has(match.nominee.playerId))
       ),
     };
   }

@@ -93,7 +93,7 @@ export function TradePreview({
       <div>
         <h3 className="font-display ts-body font-bold">Where the trade went</h3>
         <div className="mt-2">
-          <TradeTree story={story} compact />
+          <TradeTree story={story} bidMatches={model.bidMatches} compact />
         </div>
         <p className="mt-2 ts-small text-muted-foreground">
           PAV to {checkpointText(story.checkpoint)}: what each player has given the club that got

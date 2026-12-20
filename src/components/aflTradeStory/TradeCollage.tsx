@@ -27,13 +27,20 @@ import { checkpointName } from './valueLineChart';
 
 type Asset = AflTradeStory['sides'][number]['received'][number];
 
-/** "Pick 13 → Conor Stone" when a pick became a player; otherwise the asset's own label. */
+/**
+ * "Pick 13 → Conor Stone" when a pick became a player, "Pick 41 → 66% of Reef McInnes" when it was
+ * spent on a bid; otherwise the asset's own label.
+ */
 function assetText(asset: Asset): string {
+  const { outcome } = asset;
   const became =
-    asset.assetKind === 'pick' &&
-    (asset.outcome.kind === 'player' || asset.outcome.kind === 'bid_share')
-      ? ` → ${asset.outcome.playerName}`
-      : '';
+    asset.assetKind !== 'pick'
+      ? ''
+      : outcome.kind === 'player'
+        ? ` → ${outcome.playerName}`
+        : outcome.kind === 'bid_share'
+          ? ` → ${outcome.share >= 0.995 ? '' : `${Math.round(outcome.share * 100)}% of `}${outcome.playerName}`
+          : '';
   return `${inSentence(asset.label)}${became}`;
 }
 
