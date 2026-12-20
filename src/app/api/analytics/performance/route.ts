@@ -6,29 +6,18 @@ import { countRateLimitHit, getTrustedClientIp } from '@/lib/rateLimit';
 import { isRedisConfigured } from '@/lib/redisConfig';
 import { WEB_VITAL_NAMES, WEB_VITAL_NAVIGATION_TYPES } from '@/lib/webVitalsContract';
 import crypto from 'node:crypto';
-import { Queue } from 'bullmq';
-import type { Queue as BullQueue } from 'bullmq';
 import { getPublisherClient } from '@/server/realtime/scalableConnection';
-import type { Redis as IORedisClient, Cluster as IORedisCluster } from 'ioredis';
-
-// Minimal ioredis-compatible type for BullMQ
-type BullRedisConnection = IORedisClient | IORedisCluster;
 
 // Minimal commands needed for distributed de-dup
 interface RedisKV {
   set: (key: string, value: string, ...args: unknown[]) => Promise<string | null>;
-  eval: (
-    script: string,
-    numKeys: number,
-    ...keysAndArgs: Array<string | number>
-  ) => Promise<number>;
 }
 
 // Runtime type guard for RedisKV
 function isRedisKVClient(client: unknown): client is RedisKV {
   if (typeof client !== 'object' || client === null) return false;
-  const c = client as { set?: unknown; eval?: unknown };
-  return typeof c.set === 'function' && typeof c.eval === 'function';
+  const c = client as { set?: unknown };
+  return typeof c.set === 'function';
 }
 
 export const runtime = 'nodejs';
@@ -147,23 +136,14 @@ function _createDeduplicationManager(
 }
 
 // Cross-instance de-dup using Redis SET NX PX. Falls back to local cache on Redis issues.
-type DuplicateClaim = { duplicate: true; token: null } | { duplicate: false; token: string | null };
-
-const RELEASE_DUPLICATE_CLAIM_SCRIPT = `
-if redis.call('get', KEYS[1]) == ARGV[1] then
-  return redis.call('del', KEYS[1])
-end
-return 0
-`;
-
-async function claimDuplicateKey(key: string): Promise<DuplicateClaim> {
+async function isDuplicateKey(key: string): Promise<boolean> {
   // Fast-path: local cache hit
-  if (dedupManager.isDuplicateLocal(key)) return { duplicate: true, token: null };
+  if (dedupManager.isDuplicateLocal(key)) return true;
 
   // Avoid opening a Redis connection on no-Redis deployments (e.g. Netlify).
   if (!isRedisConfigured()) {
     dedupManager.markLocal(key);
-    return { duplicate: false, token: null };
+    return false;
   }
 
   try {
@@ -171,7 +151,7 @@ async function claimDuplicateKey(key: string): Promise<DuplicateClaim> {
     if (!isRedisKVClient(rawClient)) {
       // No compatible Redis client; rely on local only
       logger.warn('Distributed de-dup Redis client missing SET; using local-only de-dup');
-      return { duplicate: false, token: null };
+      return false;
     }
 
     const token = crypto.randomUUID();
@@ -185,51 +165,18 @@ async function claimDuplicateKey(key: string): Promise<DuplicateClaim> {
     if (resp === null) {
       // Already exists globally; mark local to avoid repeated remote checks during TTL
       dedupManager.markLocal(key);
-      return { duplicate: true, token: null };
+      return true;
     }
 
     // Newly recorded globally; ensure local cache contains it too
     dedupManager.markLocal(key);
-    return { duplicate: false, token };
+    return false;
   } catch (e) {
     logger.warn('Distributed de-dup unavailable; falling back to local', {
       error: e instanceof Error ? e.message : String(e),
     });
-    return { duplicate: false, token: null };
+    return false;
   }
-}
-
-async function releaseDuplicateClaim(key: string, token: string | null): Promise<void> {
-  dedupManager.releaseLocal(key);
-  if (!token) return;
-
-  try {
-    const rawClient = getPublisherClient();
-    if (!isRedisKVClient(rawClient)) return;
-    await rawClient.eval(RELEASE_DUPLICATE_CLAIM_SCRIPT, 1, dedupManager.getRedisKey(key), token);
-  } catch (error) {
-    logger.warn('Failed to release performance metric de-duplication claim', {
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
-}
-
-// Lazy singletons for Redis-backed features
-let metricsQueue: BullQueue | undefined;
-function getMetricsQueue(): BullQueue {
-  if (!metricsQueue) {
-    metricsQueue = new Queue('web-vitals', {
-      // Use the shared publisher client from our Redis manager
-      connection: getPublisherClient() as unknown as BullRedisConnection,
-      defaultJobOptions: {
-        attempts: 3,
-        backoff: { type: 'exponential', delay: 1000 },
-        removeOnComplete: true,
-        removeOnFail: 50,
-      },
-    });
-  }
-  return metricsQueue;
 }
 
 function cleanUrl(raw: string): string {
@@ -239,10 +186,6 @@ function cleanUrl(raw: string): string {
   } catch {
     return 'invalid-url';
   }
-}
-
-function createMetricsJobId(dedupKey: string): string {
-  return crypto.createHash('sha256').update(dedupKey).digest('hex');
 }
 
 function noStore(json: unknown, init?: ResponseInit) {
@@ -277,7 +220,7 @@ function isOriginAllowed(req: NextRequest): boolean {
   return allowed.includes(incoming);
 }
 
-export async function POST(request: NextRequest) {
+export async function POST(request: NextRequest): Promise<NextResponse> {
   const contentType = request.headers.get('content-type') || '';
   if (!contentType.toLowerCase().includes('application/json')) {
     return noStore({ success: false, error: 'Unsupported Media Type' }, { status: 415 });
@@ -322,8 +265,7 @@ export async function POST(request: NextRequest) {
 
   // De-dup by (sessionId, id)
   const dedupKey = `${metric.sessionId}:${metric.id}`;
-  const duplicateClaim = await claimDuplicateKey(dedupKey);
-  if (duplicateClaim.duplicate) {
+  if (await isDuplicateKey(dedupKey)) {
     logger.info('Duplicate performance metric ignored', {
       metric: metric.name,
       id: metric.id,
@@ -334,7 +276,8 @@ export async function POST(request: NextRequest) {
 
   const sanitizedUrl = cleanUrl(metric.url);
 
-  // Log the performance metric (sanitized)
+  // Structured JSON log captured by Cloud Logging; real-user Core Web Vitals dashboards come from
+  // Cloudflare Web Analytics and Sentry rather than an extra Redis queue or Firestore collection.
   logger.info('Performance metric received', {
     metric: metric.name,
     value: metric.value,
@@ -346,42 +289,11 @@ export async function POST(request: NextRequest) {
     timestamp: new Date(metric.timestamp).toISOString(),
   });
 
-  // A deployment with no Redis has no web-vitals queue or worker. The metric is in the log line
-  // above; answering 204 keeps a missing queue from failing every page view.
-  if (!isRedisConfigured())
-    return new NextResponse(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
-
-  try {
-    // BullMQ reserves colons in custom job IDs, so hash the semantic de-duplication key.
-    await getMetricsQueue().add(
-      'metric',
-      {
-        ...metric,
-        url: sanitizedUrl,
-        sessionIdHash,
-        userAgent: ua,
-      },
-      {
-        jobId: createMetricsJobId(dedupKey),
-      }
-    );
-  } catch (error) {
-    await releaseDuplicateClaim(dedupKey, duplicateClaim.token);
-    logger.error('Failed to enqueue performance metric', error, {
-      metric: metric.name,
-      sessionIdHash,
-    });
-    return noStore(
-      { success: false, error: 'Performance metric service unavailable' },
-      { status: 503 }
-    );
-  }
-
-  return noStore({ success: true, message: 'Performance metric recorded' });
+  return new NextResponse(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
 }
 
 // Optional: GET endpoint to retrieve performance metrics summary
-export async function GET(request: NextRequest) {
+export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
     if (process.env.NODE_ENV === 'production') {
       return noStore({ success: false, error: 'Not Found' }, { status: 404 });

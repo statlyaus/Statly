@@ -104,8 +104,7 @@ Deploy in this order, each against the production database:
 1. Website and API routes on Cloud Run (`statly-fantasy-web`), served at `fantasy.statly.com.au`
    through Firebase Hosting. Netlify keeps only the public AFL Trades site.
 2. Draft room (Socket.IO) on Cloud Run, with production Redis.
-3. BullMQ workers on Cloud Run, one instance each first: the draft worker and the web-vitals worker
-   (the web-vitals worker is not deployed and is not in the OpenTofu stack).
+3. BullMQ draft worker on Cloud Run (`statly-fantasy-worker`), one instance.
 4. The stats import on Cloud Run, failing closed on Footywire through fitzRoy as it does today.
 5. Delete the old Firebase Cloud Functions from `statly-4cbed` (done: none were listed
    on 2026-12-15 by `gcloud functions list --project statly-4cbed`). The repository has no
@@ -120,16 +119,15 @@ Deploy in this order, each against the production database:
 ### Container images
 
 The root `Dockerfile` builds one image per Cloud Run process. CI's Container images job builds all
-four on every pull request and starts the Socket.IO image and both worker images against a throwaway
-Redis and a freshly migrated throwaway PostgreSQL. It never pushes. The draft worker refuses to start
-without a reachable database, because it reconciles live draft timers on startup.
+three on every pull request and starts the Socket.IO image and draft worker image against a
+throwaway Redis and a freshly migrated throwaway PostgreSQL. It never pushes. The draft worker
+refuses to start without a reachable database, because it reconciles live draft timers on startup.
 
-| Image      | Build command                                                          | Runs                                                          | Port                                                            |
-| ---------- | ---------------------------------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------- |
-| Socket.IO  | `docker build --target socket .`                                       | `node --import tsx src/server/socketioServer.ts`              | 3002, or `PORT` as Cloud Run sets it; health at `GET /health`   |
-| Worker     | `docker build --target worker .`                                       | `node --import tsx src/server/workers/enhancedDraftWorker.ts` | None: deploy it as a Cloud Run worker pool, not an HTTP service |
-| Web vitals | `docker build --target web-vitals-worker .`                            | `node --import tsx src/server/workers/webVitalsWorker.ts`     | None: a Cloud Run worker pool, like the draft worker            |
-| Web        | `docker build .` (default target), plus the `--build-arg` values below | `node server.js` from the Next.js standalone output           | 3000                                                            |
+| Image     | Build command                                                          | Runs                                                          | Port                                                            |
+| --------- | ---------------------------------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------- |
+| Socket.IO | `docker build --target socket .`                                       | `node --import tsx src/server/socketioServer.ts`              | 3002, or `PORT` as Cloud Run sets it; health at `GET /health`   |
+| Worker    | `docker build --target worker .`                                       | `node --import tsx src/server/workers/enhancedDraftWorker.ts` | None: deploy it as a Cloud Run worker pool, not an HTTP service |
+| Web       | `docker build .` (default target), plus the `--build-arg` values below | `node server.js` from the Next.js standalone output           | 3000                                                            |
 
 The Socket.IO and worker images hold only production dependencies, the generated fantasy Prisma
 client and `src`, run as the non-root `node` user, and run TypeScript through `tsx` (a production

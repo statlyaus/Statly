@@ -4,7 +4,6 @@ FROM node:22-alpine AS base
 # Targets (see docs/runbooks/postgresql-cutover.md, "Container images"):
 #   docker build --target socket .   Socket.IO draft room server (Cloud Run service)
 #   docker build --target worker .   BullMQ draft worker (Cloud Run worker pool)
-#   docker build --target web-vitals-worker .   BullMQ web-vitals worker (Cloud Run worker pool)
 #   docker build .                   Next.js web image (default, last stage)
 #   docker build --target afl-trade-external-dispatcher .   outcomes capture operator
 
@@ -67,10 +66,6 @@ CMD ["node", "--import", "tsx", "src/server/socketioServer.ts"]
 # BullMQ draft worker. It serves no HTTP port.
 FROM server-runtime AS worker
 CMD ["node", "--import", "tsx", "src/server/workers/enhancedDraftWorker.ts"]
-
-# BullMQ web-vitals worker: stores the metrics /api/analytics/performance queues. No HTTP port.
-FROM server-runtime AS web-vitals-worker
-CMD ["node", "--import", "tsx", "src/server/workers/webVitalsWorker.ts"]
 
 # Build source
 FROM base AS builder
