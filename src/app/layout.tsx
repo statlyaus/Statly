@@ -1,11 +1,12 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactElement, ReactNode } from 'react';
 import { Caveat, Geist, Saira } from 'next/font/google';
-import Script from 'next/script';
 
 import webManifest from '../../public/manifest.json';
 
 import '@/index.css';
+
+import { GoogleAnalytics } from '@/components/analytics/GoogleAnalytics';
 
 import { PageTransitionOverlay } from '@/components/navigation/PageTransitionOverlay';
 import { PageErrorBoundary } from '@/components/ui/ErrorBoundary';
@@ -71,17 +72,7 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
       className={`${geist.variable} ${saira.variable} ${caveat.variable}`}
     >
       <body className="font-sans" suppressHydrationWarning>
-        {gaMeasurementId ? (
-          <>
-            <Script
-              src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaMeasurementId)}`}
-              strategy="afterInteractive"
-            />
-            <Script id="statly-ga4-init" strategy="afterInteractive">
-              {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config',${JSON.stringify(gaMeasurementId)});`}
-            </Script>
-          </>
-        ) : null}
+        {gaMeasurementId ? <GoogleAnalytics measurementId={gaMeasurementId} /> : null}
         <PageTransitionOverlay />
         <PageErrorBoundary name="RootLayout">{children}</PageErrorBoundary>
       </body>
