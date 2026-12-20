@@ -35,7 +35,9 @@ describe('dashboard production recovery route contract', () => {
     expect(tradeCentreRoute).not.toContain('leagueMember.findFirst');
 
     const publicHome = readRepoFile('src/app/(public)/page.tsx');
-    expect(publicHome).toContain('href="/afl/trades"');
+    const aflHub = readRepoFile('src/app/(public)/afl/page.tsx');
+    expect(publicHome).toContain("href: '/afl/trades'");
+    expect(aflHub).toContain('href="/afl/trades"');
     // The draft record is hidden until a reviewed factual release is published.
     expect(publicHome).not.toContain("href: '/draft/trades'");
     expect(publicHome).not.toContain('/dashboard');
@@ -45,7 +47,7 @@ describe('dashboard production recovery route contract', () => {
     const publicNavigation = readRepoFile('src/components/navigation/PublicNavigation.tsx');
     expect(readRepoFile('src/app/(public)/layout.tsx')).toContain('PublicSiteShell');
     expect(publicLayout).toContain('PublicNavigation');
-    expect(publicNavigation).toContain("href: '/afl/trades'");
+    expect(publicNavigation).toContain("href: '/afl'");
     expect(publicNavigation).not.toContain("href: '/draft/trades'");
     expect(publicNavigation).not.toContain('/dashboard');
     expect(publicLayout).not.toContain('Draft & Trade Hub');

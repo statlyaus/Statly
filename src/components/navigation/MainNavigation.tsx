@@ -28,6 +28,7 @@ import { GlobalNotificationBell } from './GlobalNotificationBell';
 import LeagueSwitcher from './LeagueSwitcher';
 
 import { NavDropdown } from './NavDropdown';
+import { StatlyProductList, StatlyProductSwitcher } from './StatlyProductSwitcher';
 import { TabText } from './TabText';
 import {
   isDraftHubPath,
@@ -91,31 +92,17 @@ export default function MainNavigation({
     }
   };
 
-  const isTippingPath = pathname === '/tipping' || Boolean(pathname?.startsWith('/tipping/'));
-  const brandHref = isTippingPath
-    ? isAuthenticated
-      ? '/tipping/play'
-      : '/'
-    : isAuthenticated
-      ? '/dashboard'
-      : '/';
+  const brandHref = isAuthenticated ? '/dashboard' : '/';
   const accountLabel = user?.displayName || user?.email || 'Account';
   const accountEmail =
     user?.displayName && user?.email && user.displayName !== user.email ? user.email : null;
   const signInMethod = formatSignInMethod(user?.providerIds);
   const accountInitial = accountLabel.charAt(0).toUpperCase() || 'S';
-  const showLeagueSwitcher = !isTippingPath && Boolean(user) && shouldShowLeagueSwitcher(pathname);
+  const showLeagueSwitcher = Boolean(user) && shouldShowLeagueSwitcher(pathname);
   const signedInNavigationItems = showBasketball
     ? primaryNavigationItems
     : primaryNavigationItems.filter((item) => item.href !== '/basketball');
-  const fantasyPublicNavigationItems = publicNavigationItems.filter(
-    (item) => item.name !== 'Tipping'
-  );
-  const desktopNavigationItems = isTippingPath
-    ? []
-    : isAuthenticated
-      ? signedInNavigationItems
-      : fantasyPublicNavigationItems;
+  const desktopNavigationItems = isAuthenticated ? signedInNavigationItems : publicNavigationItems;
   if (isDraftHubPath(pathname)) {
     return null;
   }
@@ -132,10 +119,12 @@ export default function MainNavigation({
         role="banner"
       >
         <div className="mx-auto grid h-16 w-full max-w-[var(--app-shell-max-width)] grid-cols-[minmax(0,max-content)_minmax(0,1fr)_minmax(0,max-content)] items-center gap-3 px-4 sm:px-6 lg:px-8">
-          <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-3">
             <Link href={brandHref} aria-label="Statly" className="flex min-w-0 items-center">
-              <StatlyWordmark className="mr-4" />
+              <StatlyWordmark className="mr-1" />
             </Link>
+            <span aria-hidden="true" className="hidden h-6 w-px bg-border sm:block" />
+            <StatlyProductSwitcher current="fantasy" className="hidden sm:inline-flex" />
           </div>
 
           <nav
@@ -162,13 +151,11 @@ export default function MainNavigation({
                 );
               })}
             </div>
-            {user && !isTippingPath ? (
-              <NavDropdown item={toolsNavigationItem} pathname={pathname} />
-            ) : null}
+            {user ? <NavDropdown item={toolsNavigationItem} pathname={pathname} /> : null}
           </nav>
 
           <div className="hidden min-w-0 items-center justify-self-end gap-2 lg:flex">
-            {user && !isTippingPath ? (
+            {user ? (
               <div className="block">
                 <PlayerSearch
                   placeholder="Search players"
@@ -185,7 +172,7 @@ export default function MainNavigation({
               </div>
             ) : null}
 
-            {user && !isTippingPath ? <GlobalNotificationBell currentUserId={user.uid} /> : null}
+            {user ? <GlobalNotificationBell currentUserId={user.uid} /> : null}
 
             {user ? (
               <Menu as="div" className="relative">
@@ -234,13 +221,11 @@ export default function MainNavigation({
                     ) : null}
                   </div>
                   <div className="p-2">
-                    {!isTippingPath ? (
-                      <MenuItem>
-                        <Link href="/dashboard" className={menuItemStyles()}>
-                          Dashboard
-                        </Link>
-                      </MenuItem>
-                    ) : null}
+                    <MenuItem>
+                      <Link href="/dashboard" className={menuItemStyles()}>
+                        Dashboard
+                      </Link>
+                    </MenuItem>
                     <MenuItem>
                       <Link href="/account" className={menuItemStyles()}>
                         Account settings
@@ -334,87 +319,77 @@ export default function MainNavigation({
               <div className="space-y-4 px-4 py-4">
                 {user ? (
                   <>
-                    {!isTippingPath ? (
-                      <>
-                        <div className="rounded-lg border border-border bg-muted p-4">
-                          <p className="text-xs font-semibold text-muted-foreground">
-                            Quick actions
-                          </p>
-                          <div className="mt-3 space-y-3">
-                            <PlayerSearch
-                              placeholder="Search players"
-                              size="md"
-                              variant="default"
-                            />
-                            {showLeagueSwitcher ? <LeagueSwitcher /> : null}
-                          </div>
-                        </div>
+                    <div className="rounded-lg border border-border bg-muted p-4">
+                      <p className="text-xs font-semibold text-muted-foreground">Quick actions</p>
+                      <div className="mt-3 space-y-3">
+                        <PlayerSearch placeholder="Search players" size="md" variant="default" />
+                        {showLeagueSwitcher ? <LeagueSwitcher /> : null}
+                      </div>
+                    </div>
 
-                        <div className="rounded-lg border border-border bg-card p-2 lg:hidden">
-                          <p className="px-3 pt-2 text-xs font-semibold text-muted-foreground">
-                            Navigate
-                          </p>
-                          <div className="mt-2 space-y-1">
-                            {signedInNavigationItems.map((item) => {
-                              const isActive = isNavActive(pathname, item.href);
-                              return (
-                                <Link
-                                  key={item.name}
-                                  href={item.href}
-                                  onClick={() => setIsMobileOpen(false)}
-                                  aria-current={isActive ? 'page' : undefined}
-                                  className={`flex items-start gap-3 rounded-md px-3 py-3 transition ${
-                                    isActive
-                                      ? 'bg-accent text-brand-bar'
-                                      : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                                  }`}
-                                >
-                                  <span className="mt-0.5">{item.icon}</span>
-                                  <span className="min-w-0">
-                                    <span className="block text-sm font-medium">{item.name}</span>
-                                    <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                                      {item.description}
-                                    </span>
-                                  </span>
-                                </Link>
-                              );
-                            })}
-                          </div>
-                        </div>
+                    <div className="rounded-lg border border-border bg-card p-2 lg:hidden">
+                      <p className="px-3 pt-2 text-xs font-semibold text-muted-foreground">
+                        Navigate
+                      </p>
+                      <div className="mt-2 space-y-1">
+                        {signedInNavigationItems.map((item) => {
+                          const isActive = isNavActive(pathname, item.href);
+                          return (
+                            <Link
+                              key={item.name}
+                              href={item.href}
+                              onClick={() => setIsMobileOpen(false)}
+                              aria-current={isActive ? 'page' : undefined}
+                              className={`flex items-start gap-3 rounded-md px-3 py-3 transition ${
+                                isActive
+                                  ? 'bg-accent text-brand-bar'
+                                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                              }`}
+                            >
+                              <span className="mt-0.5">{item.icon}</span>
+                              <span className="min-w-0">
+                                <span className="block text-sm font-medium">{item.name}</span>
+                                <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                                  {item.description}
+                                </span>
+                              </span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
 
-                        <div className="rounded-lg border border-border bg-card p-2 lg:hidden">
-                          <p className="px-3 pt-2 text-xs font-semibold text-muted-foreground">
-                            Tools
-                          </p>
-                          <div className="mt-2 space-y-1">
-                            {toolsNavigationItem.submenu?.map((item) => {
-                              const isActive = isNavActive(pathname, item.href);
-                              return (
-                                <Link
-                                  key={item.name}
-                                  href={item.href}
-                                  onClick={() => setIsMobileOpen(false)}
-                                  aria-current={isActive ? 'page' : undefined}
-                                  className={`flex items-start gap-3 rounded-md px-3 py-3 transition ${
-                                    isActive
-                                      ? 'bg-accent text-brand-bar'
-                                      : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                                  }`}
-                                >
-                                  <span className="mt-0.5">{item.icon}</span>
-                                  <span className="min-w-0">
-                                    <span className="block text-sm font-medium">{item.name}</span>
-                                    <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                                      {item.description}
-                                    </span>
-                                  </span>
-                                </Link>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      </>
-                    ) : null}
+                    <div className="rounded-lg border border-border bg-card p-2 lg:hidden">
+                      <p className="px-3 pt-2 text-xs font-semibold text-muted-foreground">Tools</p>
+                      <div className="mt-2 space-y-1">
+                        {toolsNavigationItem.submenu?.map((item) => {
+                          const isActive = isNavActive(pathname, item.href);
+                          return (
+                            <Link
+                              key={item.name}
+                              href={item.href}
+                              onClick={() => setIsMobileOpen(false)}
+                              aria-current={isActive ? 'page' : undefined}
+                              className={`flex items-start gap-3 rounded-md px-3 py-3 transition ${
+                                isActive
+                                  ? 'bg-accent text-brand-bar'
+                                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                              }`}
+                            >
+                              <span className="mt-0.5">{item.icon}</span>
+                              <span className="min-w-0">
+                                <span className="block text-sm font-medium">{item.name}</span>
+                                <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                                  {item.description}
+                                </span>
+                              </span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <StatlyProductList current="fantasy" onSelect={() => setIsMobileOpen(false)} />
 
                     <div className="rounded-lg border border-border bg-muted p-4 lg:hidden">
                       <div className="flex items-center gap-3">
@@ -436,15 +411,13 @@ export default function MainNavigation({
                         </div>
                       </div>
                       <div className="mt-4 grid gap-2">
-                        {!isTippingPath ? (
-                          <Link
-                            href="/dashboard"
-                            onClick={() => setIsMobileOpen(false)}
-                            className={cn(buttonStyles(), noTilt)}
-                          >
-                            Dashboard
-                          </Link>
-                        ) : null}
+                        <Link
+                          href="/dashboard"
+                          onClick={() => setIsMobileOpen(false)}
+                          className={cn(buttonStyles(), noTilt)}
+                        >
+                          Dashboard
+                        </Link>
                         <Link
                           href="/account"
                           onClick={() => setIsMobileOpen(false)}
@@ -489,7 +462,7 @@ export default function MainNavigation({
                   </>
                 ) : (
                   <div className="rounded-lg border border-border bg-card p-2">
-                    {(!isTippingPath ? fantasyPublicNavigationItems : []).map((item) => {
+                    {publicNavigationItems.map((item) => {
                       const isActive = isNavActive(pathname, item.href);
                       return (
                         <Link
@@ -514,15 +487,13 @@ export default function MainNavigation({
                       );
                     })}
                     <div className="px-3 pb-3 pt-2">
-                      {!isTippingPath ? (
-                        <Link
-                          href="/dashboard"
-                          onClick={() => setIsMobileOpen(false)}
-                          className={cn(buttonStyles(), noTilt, 'mb-2 flex w-full')}
-                        >
-                          Open Fantasy
-                        </Link>
-                      ) : null}
+                      <Link
+                        href="/dashboard"
+                        onClick={() => setIsMobileOpen(false)}
+                        className={cn(buttonStyles(), noTilt, 'mb-2 flex w-full')}
+                      >
+                        Open Fantasy
+                      </Link>
                       <Link
                         href="/login"
                         onClick={() => setIsMobileOpen(false)}
@@ -533,6 +504,9 @@ export default function MainNavigation({
                     </div>
                   </div>
                 )}
+                {!user ? (
+                  <StatlyProductList current="fantasy" onSelect={() => setIsMobileOpen(false)} />
+                ) : null}
               </div>
             </motion.nav>
           ) : null}

@@ -3,21 +3,25 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
+import { STATLY_FANTASY_ORIGIN, STATLY_TIPPING_ORIGIN } from './statlyProducts';
 import { TabText } from './TabText';
 
-/** Public links only. The fantasy app is not live, so nothing here points at it. */
+/** Primary Statly ecosystem links on the public cobalt bar. */
 const publicLinks = [
   { href: '/', label: 'Home', section: '/' },
-  { href: '/afl/trades', label: 'Trades', section: '/afl' },
   {
-    href: '/afl/trades/general-managers',
-    label: 'General managers',
-    // Four tabs do not fit a 360px phone with the full label.
-    phoneLabel: 'Managers',
-    section: '/afl/trades/general-managers',
+    href: '/afl',
+    label: 'AFL Trades',
+    phoneLabel: 'Trades',
+    section: '/afl',
   },
   {
-    href: 'https://tipping.statly.com.au',
+    href: STATLY_FANTASY_ORIGIN,
+    label: 'Fantasy',
+    section: '/fantasy',
+  },
+  {
+    href: STATLY_TIPPING_ORIGIN,
     label: 'Tipping',
     section: '/tipping',
   },
@@ -30,7 +34,7 @@ function inSection(pathname: string, section: string): boolean {
   return pathname === section || pathname.startsWith(`${section}/`);
 }
 
-/** The current tab is the most specific section holding the page: General managers sits inside /afl. */
+/** The current tab is the most specific section holding the page. */
 function currentSection(pathname: string): string | undefined {
   return publicLinks
     .map(({ section }) => section)
@@ -40,14 +44,7 @@ function currentSection(pathname: string): string | undefined {
 
 /**
  * Text tabs on the cobalt bar: tint labels, the current section in bold white with a 3px white
- * underline the width of the word, sitting on the bar's bottom edge. Phones put the tabs on their own row under the
- * logo and scroll sideways when they do not fit (style guide, "Navigation"); from `sm` up they sit
- * beside it. Focus is the dashed outline drawn just inside each tab: the bar is the tabs' full
- * height, so an outline outside them would be cut off. The tabs pad 8px each side for it, and the
- * row on phones pads the same so the first tab's outline is not clipped by the scroll.
- *
- * `markCurrentPage={false}` marks no tab: the not-found page belongs to no section, even when the
- * missing address starts like one (/afl/trades/no-such-trade).
+ * underline the width of the word, sitting on the bar's bottom edge.
  */
 export function PublicNavigation({ markCurrentPage = true }: { markCurrentPage?: boolean } = {}) {
   const pathname = usePathname() ?? '';

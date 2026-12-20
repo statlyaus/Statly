@@ -23,6 +23,36 @@ function hasOptimisticSession(request: NextRequest): boolean {
   return hasBearerToken || hasLegacySession || hasDevelopmentSession;
 }
 
+const FANTASY_HOSTS = new Set(['fantasy.statly.com.au', 'statly-fantasy.web.app']);
+const TIPPING_HOSTS = new Set(['tipping.statly.com.au']);
+
+const PUBLIC_TRADES_PREFIXES = ['/afl', '/draft'] as const;
+const FANTASY_ONLY_PREFIXES = [
+  '/fantasy',
+  '/dashboard',
+  '/app',
+  '/league',
+  '/leagues',
+  '/players',
+  '/player-analysis',
+  '/player-rankings',
+  '/drafts',
+  '/waivers',
+  '/live-scoring',
+  '/matches',
+  '/rankings',
+  '/rosters',
+  '/stats',
+  '/team-analytics',
+  '/commissioner',
+  '/leaderboard',
+  '/basketball',
+] as const;
+
+function matchesPrefix(pathname: string, prefixes: readonly string[]): boolean {
+  return prefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
+
 /**
  * Perform optimistic routing checks only. Protected server loaders and API handlers remain
  * responsible for verifying the credential before reading or mutating data.
@@ -48,48 +78,35 @@ export function proxy(request: NextRequest): NextResponse {
     request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? url.hostname;
   const host = rawHost.split(',')[0].trim().split(':')[0].toLowerCase();
 
-  // Keep tipping routes on the dedicated tipping.statly.com.au hostname rather than fantasy.statly.com.au.
-  if (
-    (host === 'fantasy.statly.com.au' || host === 'statly-fantasy.web.app') &&
-    (pathname === '/tipping' || pathname.startsWith('/tipping/'))
-  ) {
-    return NextResponse.redirect(
-      new URL(`${pathname}${url.search}`, 'https://tipping.statly.com.au')
-    );
+  // Enforce strict hostname boundaries across Statly products so Fantasy routes never render under
+  // tipping.statly.com.au, Tipping routes never render under fantasy.statly.com.au, and public
+  // AFL Trades routes stay on statly.com.au.
+  if (FANTASY_HOSTS.has(host)) {
+    if (pathname === '/tipping' || pathname.startsWith('/tipping/')) {
+      return NextResponse.redirect(
+        new URL(`${pathname}${url.search}`, 'https://tipping.statly.com.au')
+      );
+    }
+    if (matchesPrefix(pathname, PUBLIC_TRADES_PREFIXES)) {
+      return NextResponse.redirect(new URL(`${pathname}${url.search}`, 'https://statly.com.au'));
+    }
   }
 
-  // Keep Fantasy app routes on fantasy.statly.com.au rather than tipping.statly.com.au.
-  const fantasyOnlyPrefixes = [
-    '/dashboard',
-    '/app',
-    '/fantasy',
-    '/league',
-    '/leagues',
-    '/draft',
-    '/drafts',
-    '/players',
-    '/waivers',
-    '/rankings',
-    '/matches',
-    '/live-scoring',
-    '/team-analytics',
-    '/rosters',
-    '/commissioner',
-    '/basketball',
-  ];
-  if (
-    host === 'tipping.statly.com.au' &&
-    fantasyOnlyPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
-  ) {
-    return NextResponse.redirect(
-      new URL(`${pathname}${url.search}`, 'https://fantasy.statly.com.au')
-    );
+  if (TIPPING_HOSTS.has(host)) {
+    if (matchesPrefix(pathname, FANTASY_ONLY_PREFIXES)) {
+      return NextResponse.redirect(
+        new URL(`${pathname}${url.search}`, 'https://fantasy.statly.com.au')
+      );
+    }
+    if (matchesPrefix(pathname, PUBLIC_TRADES_PREFIXES)) {
+      return NextResponse.redirect(new URL(`${pathname}${url.search}`, 'https://statly.com.au'));
+    }
   }
 
   // Dedicated Fantasy and Tipping hostnames land on their own home pages instead of the public
-  // AFL Trades landing page, while keeping localhost / statly.com.au / staging unchanged.
+  // Statly home page, while keeping localhost / statly.com.au / staging unchanged.
   if (pathname === '/') {
-    if (host === 'fantasy.statly.com.au' || host === 'statly-fantasy.web.app') {
+    if (FANTASY_HOSTS.has(host)) {
       if (hasOptimisticSession(request)) {
         return NextResponse.redirect(new URL('/dashboard', `https://${host}`));
       }
@@ -98,9 +115,9 @@ export function proxy(request: NextRequest): NextResponse {
       requestHeaders.set('x-statly-request-path', `${pathname}${request.nextUrl.search}`);
       return NextResponse.rewrite(url, { request: { headers: requestHeaders } });
     }
-    if (host === 'tipping.statly.com.au') {
+    if (TIPPING_HOSTS.has(host)) {
       if (hasOptimisticSession(request)) {
-        return NextResponse.redirect(new URL('/tipping/play', `https://${host}`));
+        return NextResponse.redirect(new URL('/tipping/hub', `https://${host}`));
       }
       url.pathname = '/tipping';
       const requestHeaders = new Headers(request.headers);
@@ -146,6 +163,7 @@ export function proxy(request: NextRequest): NextResponse {
     '/leagues',
     '/basketball',
     // `/tipping` itself is the public tipping home page; the space behind it needs a session.
+    '/tipping/hub',
     '/tipping/play',
     '/tipping/comps',
   ];

@@ -14,6 +14,7 @@ describe('/sitemap.xml', () => {
     listStories.mockResolvedValue({ available: false });
     expect(await urls()).toEqual([
       'https://statly.com.au/',
+      'https://statly.com.au/afl',
       'https://statly.com.au/afl/stories/jeremy-cameron',
     ]);
   });
@@ -38,6 +39,7 @@ describe('/sitemap.xml', () => {
     });
     expect(await urls()).toEqual([
       'https://statly.com.au/',
+      'https://statly.com.au/afl',
       'https://statly.com.au/afl/stories/jeremy-cameron',
       'https://statly.com.au/afl/trades',
       'https://statly.com.au/afl/trades/method',

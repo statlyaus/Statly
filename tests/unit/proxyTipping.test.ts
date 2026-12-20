@@ -24,7 +24,7 @@ describe('proxy tipping routing', () => {
     );
   });
 
-  it('redirects signed-in requests on tipping.statly.com.au/ to /tipping/play', () => {
+  it('redirects signed-in requests on tipping.statly.com.au/ to /tipping/hub', () => {
     delete process.env.STATLY_TRADES_ONLY;
     const request = new NextRequest('https://tipping.statly.com.au/', {
       headers: {
@@ -34,7 +34,7 @@ describe('proxy tipping routing', () => {
     });
     const response = proxy(request);
     expect(response.status).toBe(307);
-    expect(response.headers.get('location')).toBe('https://tipping.statly.com.au/tipping/play');
+    expect(response.headers.get('location')).toBe('https://tipping.statly.com.au/tipping/hub');
   });
 
   it('serves the tipping home page to signed-out visitors', () => {
@@ -43,7 +43,7 @@ describe('proxy tipping routing', () => {
     expect(response.headers.get('location')).toBeNull();
   });
 
-  it.each(['/tipping/play', '/tipping/comps', '/tipping/comps/abc'])(
+  it.each(['/tipping/hub', '/tipping/play', '/tipping/comps', '/tipping/comps/abc'])(
     'sends a signed-out visitor to sign in from %s and back again',
     (path) => {
       delete process.env.STATLY_TRADES_ONLY;
@@ -57,6 +57,7 @@ describe('proxy tipping routing', () => {
 
   it.each([
     '/tipping',
+    '/tipping/hub',
     '/tipping/play',
     '/tipping/play?season=2027&round=4',
     '/tipping/comps?code=ABCD1234',
@@ -71,18 +72,43 @@ describe('proxy tipping routing', () => {
     expect(response.headers.get('location')).toBe(`https://tipping.statly.com.au${path}`);
   });
 
-  it.each(['/dashboard', '/players', '/drafts/practice', '/leagues/join?code=XYZ'])(
-    'redirects tipping.statly.com.au%s to fantasy.statly.com.au',
-    (path) => {
-      delete process.env.STATLY_TRADES_ONLY;
-      const request = new NextRequest(`https://tipping.statly.com.au${path}`, {
-        headers: { host: 'tipping.statly.com.au' },
-      });
-      const response = proxy(request);
-      expect(response.status).toBe(307);
-      expect(response.headers.get('location')).toBe(`https://fantasy.statly.com.au${path}`);
-    }
-  );
+  it.each([
+    '/players',
+    '/players/123?season=2026',
+    '/dashboard',
+    '/drafts',
+    '/drafts/practice',
+    '/leagues/abc',
+    '/leagues/join?code=XYZ',
+    '/waivers',
+    '/live-scoring',
+    '/matches',
+    '/rankings',
+    '/fantasy',
+  ])('redirects tipping.statly.com.au%s to fantasy.statly.com.au', (path) => {
+    delete process.env.STATLY_TRADES_ONLY;
+    const request = new NextRequest(`https://tipping.statly.com.au${path}`, {
+      headers: { host: 'tipping.statly.com.au' },
+    });
+    const response = proxy(request);
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe(`https://fantasy.statly.com.au${path}`);
+  });
+
+  it.each([
+    ['tipping.statly.com.au', '/afl'],
+    ['tipping.statly.com.au', '/afl/trades?year=2025'],
+    ['fantasy.statly.com.au', '/afl'],
+    ['fantasy.statly.com.au', '/afl/trades/general-managers'],
+  ])('redirects %s%s to statly.com.au', (host, path) => {
+    delete process.env.STATLY_TRADES_ONLY;
+    const request = new NextRequest(`https://${host}${path}`, {
+      headers: { host },
+    });
+    const response = proxy(request);
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe(`https://statly.com.au${path}`);
+  });
 
   it('hides tipping on the trades-only site', () => {
     process.env.STATLY_TRADES_ONLY = 'true';

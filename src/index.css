@@ -292,9 +292,15 @@
   html {
     scroll-padding-top: 5rem;
   }
+  html:has([data-afl-subnav]) {
+    scroll-padding-top: 8rem;
+  }
   @media (max-width: 639px) {
     html:has([data-sticky-header='public']) {
       scroll-padding-top: 7.5rem;
+    }
+    html:has([data-afl-subnav]) {
+      scroll-padding-top: 10.5rem;
     }
   }
   /* Sticky bars set scroll padding, so focus never lands behind the draft room bar. */

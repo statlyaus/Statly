@@ -57,6 +57,7 @@ vi.mock('next/navigation', () => ({
 
 import PublicRouteLayout from '../../src/app/(public)/layout';
 import HomePage from '../../src/app/(public)/page';
+import AflHubPage from '../../src/app/(public)/afl/page';
 import DraftLayout, { metadata as draftMetadata } from '../../src/app/(public)/draft/layout';
 import AflTradeMethodologyPage, {
   metadata as methodologyMetadata,
@@ -67,8 +68,40 @@ describe('public AFL draft trade routing', () => {
     navigation.pathname = '/draft/trades';
   });
 
-  it('leads the homepage with the valued trades and hides the draft record', async () => {
+  it('leads the Statly homepage with all three product hubs and hides the draft record', async () => {
     const { container } = render(await HomePage());
+
+    const heading = screen.getByRole('heading', {
+      level: 1,
+      name: 'afl trades, fantasy and tipping.',
+    });
+
+    expect(heading).toBeVisible();
+    expect(heading).not.toHaveClass('sr-only');
+    expect(screen.getByRole('link', { name: 'Explore AFL Trades' })).toHaveAttribute(
+      'href',
+      '/afl'
+    );
+    expect(screen.getByRole('link', { name: 'See every trade' })).toHaveAttribute(
+      'href',
+      '/afl/trades'
+    );
+    expect(screen.getAllByRole('link', { name: 'Open Fantasy' })[0]).toHaveAttribute(
+      'href',
+      'https://fantasy.statly.com.au'
+    );
+    expect(screen.getAllByRole('link', { name: 'Open Tipping' })[0]).toHaveAttribute(
+      'href',
+      'https://tipping.statly.com.au'
+    );
+    // Hidden until a reviewed factual release is published: the /draft pages are empty.
+    expect(screen.queryByRole('heading', { name: 'The draft and trade record' })).toBeNull();
+    const hrefs = [...container.querySelectorAll('a')].map((link) => link.getAttribute('href'));
+    expect(hrefs.filter((href) => href?.startsWith('/draft'))).toEqual([]);
+  });
+
+  it('hosts the AFL Trades hub at /afl with valued trades fallback when bundle is unavailable', async () => {
+    const { container } = render(await AflHubPage());
 
     const promise = screen.getByRole('heading', {
       level: 1,
@@ -76,7 +109,6 @@ describe('public AFL draft trade routing', () => {
     });
 
     expect(promise).toBeVisible();
-    expect(promise).not.toHaveClass('sr-only');
     expect(screen.getByRole('link', { name: 'See every trade' })).toHaveAttribute(
       'href',
       '/afl/trades'
@@ -85,16 +117,13 @@ describe('public AFL draft trade routing', () => {
       'href',
       '/afl/trades/method'
     );
-    // Hidden until a reviewed factual release is published: the /draft pages are empty.
-    expect(screen.queryByRole('heading', { name: 'The draft and trade record' })).toBeNull();
     const hrefs = [...container.querySelectorAll('a')].map((link) => link.getAttribute('href'));
     expect(hrefs.filter((href) => href?.startsWith('/draft'))).toEqual([]);
   });
 
-  it('keeps the fantasy app out of the public home page, header and footer', async () => {
+  it('keeps local unauthenticated app routes out of the public site shell and links products by dedicated host', async () => {
     const { container } = render(<PublicRouteLayout>{await HomePage()}</PublicRouteLayout>);
 
-    expect(screen.queryByText(/fantasy/i)).toBeNull();
     const hrefs = [...container.querySelectorAll('a')].map((link) => link.getAttribute('href'));
     for (const href of hrefs) {
       expect(href).not.toMatch(/^\/(dashboard|login|signup|league|leagues|app)(\/|$)/);
@@ -113,8 +142,8 @@ describe('public AFL draft trade routing', () => {
 
     const primaryNavigation = screen.getByRole('navigation', { name: 'Primary' });
     expect(within(primaryNavigation).queryByRole('link', { name: 'Draft record' })).toBeNull();
-    const tradesLink = within(primaryNavigation).getByRole('link', { name: 'Trades' });
-    expect(tradesLink).toHaveAttribute('href', '/afl/trades');
+    const tradesLink = within(primaryNavigation).getByRole('link', { name: 'AFL Trades' });
+    expect(tradesLink).toHaveAttribute('href', '/afl');
     expect(tradesLink).not.toHaveAttribute('aria-current');
 
     const footer = screen.getByRole('contentinfo');

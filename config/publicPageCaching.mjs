@@ -22,6 +22,7 @@ const PUBLIC_PAGE_SOURCES = [
 // tests/unit/public-page-caching.test.ts checks this list against the page files.
 const DYNAMIC_PUBLIC_PAGE_SOURCES = [
   '/',
+  '/afl',
   '/afl/trades',
   '/afl/trades/general-managers',
   '/afl/stories/jeremy-cameron',

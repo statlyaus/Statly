@@ -254,8 +254,11 @@ export async function auditPage(
   page: Page,
   exclusions: readonly string[] = []
 ): Promise<AuditResult> {
-  await expect(page.locator('main')).toBeVisible();
-  await expect(page.locator('main .animate-pulse')).toHaveCount(0);
+  // Use the accessible landmark role so transient `<div hidden id="S:0">` SSR streaming containers
+  // never trigger a strict-mode duplicate `<main>` failure during hydration.
+  const main = page.getByRole('main');
+  await expect(main).toBeVisible();
+  await expect(main.locator('.animate-pulse')).toHaveCount(0);
   // Fonts change line boxes and measured sizes.
   await page.evaluate(() => document.fonts.ready);
   return page.evaluate(audit, exclusions);

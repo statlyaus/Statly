@@ -82,9 +82,9 @@ test('the collage labels meet WCAG contrast on the home page and trade heads', a
   test.setTimeout(240_000);
   const hrefs = await tradePages(page);
 
-  await page.goto('/');
+  await page.goto('/afl');
   await expect(page.locator('.mh-slip-label').first()).toBeVisible();
-  expect(await labelContrast(page, '.mh-slip-label'), '/ (slip labels)').toEqual([]);
+  expect(await labelContrast(page, '.mh-slip-label'), '/afl (slip labels)').toEqual([]);
 
   let sawDraft = false;
   for (const href of hrefs.slice(0, 12)) {
