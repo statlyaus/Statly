@@ -9,6 +9,8 @@ import type {
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
 import { useState } from 'react';
 
+import { EmptyState } from '@/components/ui/EmptyState';
+
 import { TradeOfferCard } from './TradeOfferCard';
 
 interface TradeCardsProps {
@@ -38,12 +40,10 @@ export function TradeCards({
 
   if (trades.length === 0) {
     return (
-      <div className="border border-border bg-card px-5 py-8 text-center">
-        <p className="text-sm font-bold text-foreground">No offers</p>
-        <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-          Offers you send or receive show here.
-        </p>
-      </div>
+      <EmptyState
+        message="No offers. Offers you send or receive show here."
+        className="border border-border bg-card"
+      />
     );
   }
 

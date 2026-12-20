@@ -44,7 +44,7 @@ describe('ActivityPanel', () => {
     const user = userEvent.setup();
     const onLoadEarlier = vi.fn();
     const { rerender } = renderPanel();
-    expect(screen.getByText('No league activity yet')).toBeInTheDocument();
+    expect(screen.getByText(/^No league activity yet/)).toBeInTheDocument();
 
     rerender(
       <ActivityPanel

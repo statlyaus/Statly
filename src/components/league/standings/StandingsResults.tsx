@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 
 import { ResultChip, TeamMark } from '@/components/scores/MatchupScore';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
@@ -34,9 +35,10 @@ export function StandingsResults({
 
   if (data.rounds.length === 0) {
     return (
-      <p className="border border-border bg-card px-4 py-6 text-sm text-muted-foreground">
-        Results appear once the fixture is published.
-      </p>
+      <EmptyState
+        message="Results appear once the fixture is published."
+        className="border border-border bg-card"
+      />
     );
   }
 

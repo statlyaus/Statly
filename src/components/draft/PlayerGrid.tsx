@@ -159,7 +159,6 @@ export default function PlayerGrid({
           onPositionFilterChange('ALL');
           onSortChange('statlyZ');
         }}
-        onScrollToTop={() => rowRefs.current[0]?.scrollIntoView({ block: 'start' })}
       />
     );
   }
