@@ -17,35 +17,35 @@ const WORKFLOW_STEPS = [
   {
     number: '01',
     title: 'Draft with your league',
-    body: 'Run a live snake or auction draft with pick queues, auto-pick protection, and instant reconnect if a phone drops out.',
+    body: 'Live snake or linear draft with a pick queue. If your clock runs out, it picks from your queue for you.',
   },
   {
     number: '02',
-    title: 'Set your weekly 22',
-    body: 'Lock your on-field lineup before bounce, track emergencies, and work the waiver wire between rounds.',
+    title: 'Pick your 22 each round',
+    body: 'Set your on-field team before the bounce, then pick up players off the waiver wire between rounds.',
   },
   {
     number: '03',
     title: 'Win the categories',
-    body: 'Face one rival each round across real Footywire stats. Build a balanced list or punt a category to dominate the rest.',
+    body: 'Build a balanced list, or punt one category and win more of the others.',
   },
 ] as const;
 
 const FEATURE_CARDS = [
   {
     tag: 'Draft room',
-    title: 'Built for draft night',
-    body: 'Every pick is saved server-side as it lands. Refresh, switch devices, or pause the clock without losing the board.',
+    title: 'Picks survive a dropout',
+    body: 'Each pick is saved the moment it’s made. Refresh, or switch to your phone mid-draft, and the board is where you left it.',
   },
   {
-    tag: 'Real stats',
-    title: 'Nine default categories, or pick your own',
-    body: 'Start with goals, tackles, inside 50s, intercepts, contested marks, rebound 50s, contested possessions, effective disposals, and score involvements — or pick your own mix.',
+    tag: 'Waivers',
+    title: 'Claims run every morning',
+    body: 'Waiver claims process at 6 am Melbourne time. Leagues use rolling priority or a bidding budget.',
   },
   {
     tag: 'Commissioner',
-    title: 'Run the league without spreadsheets',
-    body: 'Rotate invite codes, review trades, set waiver budgets, adjust rosters, and publish fixtures from one commissioner desk.',
+    title: 'League settings in one place',
+    body: 'Change the invite code, review trades, set waiver budgets, fix rosters and publish the fixture.',
   },
 ] as const;
 
@@ -132,9 +132,8 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
                 afl fantasy, won by categories.
               </h1>
               <p className="max-w-[54ch] font-sans text-base leading-relaxed sm:text-lg">
-                Draft your AFL squad, set your weekly lineup, and go head to head across nine real
-                Footywire stat categories — built for leagues that want strategy beyond raw
-                disposals.
+                Draft a squad, set your lineup each round and play one opponent across nine stat
+                categories, from goals and tackles to score involvements.
               </p>
             </div>
 
@@ -170,19 +169,16 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
           <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:gap-12">
             <div className="space-y-6">
               <div>
-                <p className="font-hand text-2xl font-bold text-primary">
-                  Every stat line tells a story
-                </p>
                 <h2
                   id="how-it-works-heading"
-                  className="mt-1 text-balance font-display text-3xl font-black tracking-[-0.03em] text-foreground sm:text-4xl"
+                  className="text-balance font-display text-3xl font-black tracking-[-0.03em] text-foreground sm:text-4xl"
                 >
                   Category head-to-head, round by round
                 </h2>
                 <p className="mt-3 font-sans text-base leading-relaxed text-muted-foreground">
-                  Instead of chasing one inflated fantasy total, every matchup compares your side
-                  against one opponent across nine AFL categories. Record every category on the
-                  ladder or award one win to the team taking the most categories.
+                  Each category is its own contest: whoever gets more tackles wins tackles. Your
+                  league chooses whether every category counts on the ladder, or only who won the
+                  most categories that round.
                 </p>
               </div>
 
@@ -209,7 +205,7 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
 
               <div className="ground-white border border-border bg-card p-4">
                 <p className="font-display text-[0.6875rem] font-extrabold uppercase tracking-[0.1em] text-muted-foreground">
-                  Default nine-category preset
+                  The nine default categories
                 </p>
                 <ul className="mt-3 flex flex-wrap gap-2">
                   {REAL_DATA_NINE_CATEGORY_PRESET.map((key) => (
@@ -241,12 +237,8 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
                 id="league-features-heading"
                 className="font-display text-3xl font-black tracking-[-0.03em] text-foreground sm:text-4xl"
               >
-                Everything your league needs from draft night to finals
+                Running the league
               </h2>
-              <p className="mt-2 font-sans text-base leading-relaxed text-muted-foreground">
-                Designed for fast decisions on match day — square scoreboards, clear deadlines in
-                your league&apos;s timezone, and zero clutter.
-              </p>
             </div>
 
             <div className="mt-8 grid gap-6 md:grid-cols-3">
@@ -281,11 +273,11 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
                 id="get-started-heading"
                 className="font-display text-2xl font-black tracking-[-0.03em] text-foreground sm:text-3xl"
               >
-                Ready for round one
+                Start a league
               </h2>
               <p className="mt-2 font-sans text-base leading-relaxed text-muted-foreground">
-                Start a new league in under two minutes, or enter an invite code from your
-                commissioner.
+                Create a league and send your mates the invite code, or join one with a code from
+                your commissioner.
               </p>
             </div>
             <div className="mt-6 flex flex-wrap items-center gap-3 lg:mt-0 lg:shrink-0">
@@ -321,7 +313,7 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
                 </Link>
               </p>
               <p className="m-0 max-w-[42ch] font-sans leading-relaxed text-muted-foreground">
-                Category head-to-head AFL fantasy leagues, live drafts, and weekly scoreboards.
+                AFL fantasy leagues won on stat categories.
               </p>
             </div>
 

@@ -7,16 +7,16 @@ import { badgeStyles, focusOutline } from '@/components/ui/controlStyles';
 
 const ENTRY_PILLARS = [
   {
-    label: 'Category head-to-head',
-    detail: 'Nine real Footywire stat categories compared each round.',
+    label: 'Won on categories',
+    detail: 'Nine stat categories, one opponent each round.',
   },
   {
-    label: 'Persisted draft rooms',
-    detail: 'Snake and auction picks saved server-side as they land.',
+    label: 'Live drafts',
+    detail: 'Each pick is saved the moment it’s made.',
   },
   {
     label: 'Commissioner desk',
-    detail: 'Waivers, trades, lineups, and invite codes in one place.',
+    detail: 'Waivers, trades, rosters and invite codes.',
   },
 ] as const;
 
