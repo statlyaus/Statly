@@ -38,7 +38,7 @@ const SAMPLE_COMP_VIEW: TippingCompView = {
   round: 1,
   rounds: [1],
   roundMatches: [],
-  roundTips: [],
+  roundPicks: [],
   roundWinners: [],
 };
 
