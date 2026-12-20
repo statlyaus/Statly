@@ -77,7 +77,7 @@ export function DraftSettingsModal({ manager }: { manager: DraftManagerState }) 
           'flex max-h-[var(--vv-modal-max-h,92dvh)] w-full max-w-5xl flex-col overflow-hidden'
         )}
       >
-        <div className="border-b border-border p-6">
+        <div className="shrink-0 border-b border-border p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
@@ -134,7 +134,7 @@ export function DraftSettingsModal({ manager }: { manager: DraftManagerState }) 
           <DraftAutoPickSection manager={manager} />
         </div>
 
-        <div className="flex flex-col gap-3 border-t border-border bg-card p-6 sm:flex-row">
+        <div className="flex shrink-0 flex-col gap-3 border-t border-border bg-card p-6 sm:flex-row">
           <button
             type="button"
             onClick={() => setShowDraftSettings(false)}
