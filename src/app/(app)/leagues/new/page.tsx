@@ -1,5 +1,7 @@
 'use client';
 
+import type { ReactElement } from 'react';
+
 import {
   AlertCircle,
   CalendarClock,
@@ -8,7 +10,7 @@ import {
   ShieldCheck,
   Trophy,
 } from 'lucide-react';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
 import { disclosureSummary } from '@/components/ui/Disclosure';
 import { Spinner } from '@/components/ui/Spinner';
 
@@ -28,7 +30,7 @@ import {
   useNewLeagueForm,
 } from './useNewLeagueForm';
 
-export default function NewLeaguePage() {
+export default function NewLeaguePage(): ReactElement {
   const {
     router,
     formRef,
@@ -106,9 +108,9 @@ export default function NewLeaguePage() {
                 }
                 placeholder="e.g. Statly Premier League"
                 className={cn(
-                  'mt-2 h-11 w-full rounded-2xl border border-border bg-field px-3 text-sm font-medium text-foreground outline-none transition placeholder:text-muted-foreground focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20',
-                  visibleLeagueNameError &&
-                    'border-destructive-text focus:border-destructive-text focus:ring-destructive-text/20'
+                  fieldStyles(),
+                  'mt-2 font-medium',
+                  visibleLeagueNameError && 'border-destructive'
                 )}
               />
               <p id="leagueName-help" className="mt-2 text-xs leading-5 text-muted-foreground">
@@ -133,7 +135,7 @@ export default function NewLeaguePage() {
                 id="teamCount"
                 value={String(teamCount)}
                 onChange={(e) => setTeamCount(Number(e.target.value))}
-                className="mt-2 h-11 w-full rounded-2xl border border-border bg-field px-3 text-sm font-semibold text-foreground outline-none transition focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20"
+                className={cn(fieldStyles(), 'mt-2 font-semibold')}
               >
                 {NEW_LEAGUE_TEAM_COUNTS.map((count) => (
                   <option key={count} value={String(count)}>
@@ -152,7 +154,7 @@ export default function NewLeaguePage() {
                 value={leagueFormat}
                 aria-describedby="leagueFormat-help"
                 onChange={(e) => setLeagueFormat(parseLeagueFormat(e.target.value))}
-                className="mt-2 h-11 w-full rounded-2xl border border-border bg-field px-3 text-sm font-semibold text-foreground outline-none transition focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20"
+                className={cn(fieldStyles(), 'mt-2 font-semibold')}
               >
                 {selectableLeagueFormatOptions().map((option) => (
                   <option key={option.value} value={option.value}>
@@ -191,7 +193,7 @@ export default function NewLeaguePage() {
                     value={draftType}
                     aria-describedby="draftType-help"
                     onChange={(e) => setDraftType(e.target.value)}
-                    className="mt-2 h-11 w-full rounded-2xl border border-border bg-field px-3 text-sm font-semibold text-foreground outline-none transition focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20"
+                    className={cn(fieldStyles(), 'mt-2 font-semibold')}
                   >
                     <option value="snake">Snake</option>
                     <option value="linear">Linear</option>
@@ -211,7 +213,7 @@ export default function NewLeaguePage() {
                     id="pickOrder"
                     value={pickOrder}
                     onChange={(e) => setPickOrder(e.target.value)}
-                    className="mt-2 h-11 w-full rounded-2xl border border-border bg-field px-3 text-sm font-semibold text-foreground outline-none transition focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20"
+                    className={cn(fieldStyles(), 'mt-2 font-semibold')}
                   >
                     <option value="random">Random</option>
                     <option value="manual">Manual</option>
@@ -223,9 +225,15 @@ export default function NewLeaguePage() {
             {validationIssue && (
               <div
                 role="alert"
-                className="flex items-start gap-3 rounded-2xl border border-destructive-text/30 bg-destructive-soft px-4 py-3 text-sm text-destructive-text"
+                className={cn(
+                  alertStyles({ tone: 'error' }),
+                  'flex items-start gap-3 px-4 py-3 text-sm'
+                )}
               >
-                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                <AlertCircle
+                  className="mt-0.5 h-5 w-5 shrink-0 text-destructive-text"
+                  aria-hidden="true"
+                />
                 <div>
                   <p className="font-semibold">Complete the highlighted field</p>
                   <p className="mt-1">
@@ -240,7 +248,7 @@ export default function NewLeaguePage() {
             {error && (
               <div
                 role="alert"
-                className="rounded-2xl border border-destructive-text/30 bg-destructive-soft px-4 py-3 text-sm font-medium text-destructive-text"
+                className={cn(alertStyles({ tone: 'error' }), 'px-4 py-3 text-sm font-medium')}
               >
                 {error}
               </div>
@@ -292,7 +300,7 @@ export default function NewLeaguePage() {
             return (
               <div key={item.label}>
                 <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-accent text-brand-bar">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-cut bg-accent text-brand-bar">
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <div>
