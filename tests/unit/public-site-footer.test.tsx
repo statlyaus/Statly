@@ -10,7 +10,7 @@ vi.mock('next/navigation', () => ({
 import { PublicSiteShell } from '@/components/navigation/PublicSiteShell';
 
 describe('PublicSiteShell footer', () => {
-  it('renders Explore, Method, and Legal navigation groups with site summary and attribution', () => {
+  it('renders Products, AFL Trades, and Legal navigation groups with site summary and attribution', () => {
     render(
       <PublicSiteShell>
         <p>Page body</p>
@@ -18,45 +18,41 @@ describe('PublicSiteShell footer', () => {
     );
 
     const footer = screen.getByRole('contentinfo');
-    expect(within(footer).getByRole('link', { name: 'Statly home' })).toHaveAttribute('href', '/');
+    expect(within(footer).getAllByRole('link', { name: 'Statly home' })[0]).toHaveAttribute(
+      'href',
+      '/'
+    );
     expect(
-      within(footer).getByText(/Every AFL trade since 2019, valued by what the players/u)
+      within(footer).getByText(/AFL trade valuations, category head-to-head fantasy/u)
     ).toBeInTheDocument();
-    expect(within(footer).getByText('Values use realised first-stint PAV.')).toBeInTheDocument();
-    expect(within(footer).getByText('AFL trade outcomes, 2019 to present')).toBeInTheDocument();
-
-    const explore = within(footer).getByRole('navigation', { name: 'Explore' });
     expect(
-      within(explore)
-        .getAllByRole('link')
-        .map((link) => link.textContent)
-    ).toEqual(['Home', 'Every trade', 'General managers', 'The Jeremy Cameron story']);
-    expect(within(explore).getByRole('link', { name: 'Every trade' })).toHaveAttribute(
-      'href',
-      '/afl/trades'
-    );
-    expect(within(explore).getByRole('link', { name: 'General managers' })).toHaveAttribute(
-      'href',
-      '/afl/trades/general-managers'
-    );
-    expect(within(explore).getByRole('link', { name: 'The Jeremy Cameron story' })).toHaveAttribute(
-      'href',
-      '/afl/stories/jeremy-cameron'
-    );
+      within(footer).getByText('Trade values use realised first-stint PAV.')
+    ).toBeInTheDocument();
+    expect(within(footer).getByText('AFL Trades · Fantasy · Tipping')).toBeInTheDocument();
 
-    const method = within(footer).getByRole('navigation', { name: 'Method' });
-    expect(within(method).getByRole('link', { name: 'How trades are valued' })).toHaveAttribute(
-      'href',
-      '/afl/trades/method'
-    );
-    expect(within(method).getByRole('link', { name: 'Biggest wins' })).toHaveAttribute(
-      'href',
-      '/afl/trades?year=all&sort=biggest'
-    );
-    expect(within(method).getByRole('link', { name: 'Latest trades' })).toHaveAttribute(
-      'href',
-      '/afl/trades?year=all'
-    );
+    const products = within(footer).getByRole('navigation', { name: 'Products' });
+    expect(
+      within(products)
+        .getAllByRole('link')
+        .map((link) => [link.textContent, link.getAttribute('href')])
+    ).toEqual([
+      ['Statly home', '/'],
+      ['AFL Trades', '/afl'],
+      ['Statly Fantasy', 'https://fantasy.statly.com.au'],
+      ['Statly Tipping', 'https://tipping.statly.com.au'],
+    ]);
+
+    const trades = within(footer).getByRole('navigation', { name: 'AFL Trades' });
+    expect(
+      within(trades)
+        .getAllByRole('link')
+        .map((link) => [link.textContent, link.getAttribute('href')])
+    ).toEqual([
+      ['Every trade', '/afl/trades'],
+      ['General managers', '/afl/trades/general-managers'],
+      ['The Jeremy Cameron story', '/afl/stories/jeremy-cameron'],
+      ['How trades are valued', '/afl/trades/method'],
+    ]);
 
     const legal = within(footer).getByRole('navigation', { name: 'Legal' });
     expect(

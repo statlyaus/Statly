@@ -28,6 +28,7 @@ import { GlobalNotificationBell } from './GlobalNotificationBell';
 import LeagueSwitcher from './LeagueSwitcher';
 
 import { NavDropdown } from './NavDropdown';
+import { StatlyProductList, StatlyProductSwitcher } from './StatlyProductSwitcher';
 import { TabText } from './TabText';
 import {
   isDraftHubPath,
@@ -118,10 +119,12 @@ export default function MainNavigation({
         role="banner"
       >
         <div className="mx-auto grid h-16 w-full max-w-[var(--app-shell-max-width)] grid-cols-[minmax(0,max-content)_minmax(0,1fr)_minmax(0,max-content)] items-center gap-3 px-4 sm:px-6 lg:px-8">
-          <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-3">
             <Link href={brandHref} aria-label="Statly" className="flex min-w-0 items-center">
-              <StatlyWordmark className="mr-4" />
+              <StatlyWordmark className="mr-1" />
             </Link>
+            <span aria-hidden="true" className="hidden h-6 w-px bg-border sm:block" />
+            <StatlyProductSwitcher current="fantasy" className="hidden sm:inline-flex" />
           </div>
 
           <nav
@@ -386,6 +389,8 @@ export default function MainNavigation({
                       </div>
                     </div>
 
+                    <StatlyProductList current="fantasy" onSelect={() => setIsMobileOpen(false)} />
+
                     <div className="rounded-lg border border-border bg-muted p-4 lg:hidden">
                       <div className="flex items-center gap-3">
                         <AccountAvatar
@@ -499,6 +504,9 @@ export default function MainNavigation({
                     </div>
                   </div>
                 )}
+                {!user ? (
+                  <StatlyProductList current="fantasy" onSelect={() => setIsMobileOpen(false)} />
+                ) : null}
               </div>
             </motion.nav>
           ) : null}

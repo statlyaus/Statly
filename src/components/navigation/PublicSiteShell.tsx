@@ -5,25 +5,30 @@ import Link from 'next/link';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import { NavigationProgress } from '@/components/navigation/NavigationProgress';
 import { PublicNavigation } from '@/components/navigation/PublicNavigation';
+import {
+  STATLY_FANTASY_ORIGIN,
+  STATLY_TIPPING_ORIGIN,
+} from '@/components/navigation/statlyProducts';
 import { focusOutline } from '@/components/ui/controlStyles';
 
-/** Footer: brand summary, then Explore, Method and Legal navigation groups. */
+/** Footer: brand summary, then Products, AFL Trades and Legal navigation groups. */
 const footerGroups = [
   {
-    label: 'Explore',
+    label: 'Products',
     links: [
-      { href: '/', label: 'Home' },
-      { href: '/afl/trades', label: 'Every trade' },
-      { href: '/afl/trades/general-managers', label: 'General managers' },
-      { href: '/afl/stories/jeremy-cameron', label: 'The Jeremy Cameron story' },
+      { href: '/', label: 'Statly home' },
+      { href: '/afl', label: 'AFL Trades' },
+      { href: STATLY_FANTASY_ORIGIN, label: 'Statly Fantasy' },
+      { href: STATLY_TIPPING_ORIGIN, label: 'Statly Tipping' },
     ],
   },
   {
-    label: 'Method',
+    label: 'AFL Trades',
     links: [
+      { href: '/afl/trades', label: 'Every trade' },
+      { href: '/afl/trades/general-managers', label: 'General managers' },
+      { href: '/afl/stories/jeremy-cameron', label: 'The Jeremy Cameron story' },
       { href: '/afl/trades/method', label: 'How trades are valued' },
-      { href: '/afl/trades?year=all&sort=biggest', label: 'Biggest wins' },
-      { href: '/afl/trades?year=all', label: 'Latest trades' },
       // "Outcomes methodology" (/draft/outcomes/methodology) is hidden with the rest of the draft
       // record until a reviewed factual release is published (runbook, "Publishing the draft record").
     ],
@@ -40,9 +45,7 @@ const footerGroups = [
 
 /**
  * The public site's skip link, cobalt header bar, main and footer. The public layout wraps every
- * public page in it, and the root not-found page uses it too: a missing address renders outside the
- * public layout, and a listener still needs the banner, navigation and footer. A missing page is no
- * section's page, so the not-found page passes `markCurrentPage={false}`.
+ * public page in it, and the root not-found page uses it too.
  */
 export function PublicSiteShell({
   children,
@@ -53,8 +56,6 @@ export function PublicSiteShell({
 }) {
   return (
     <>
-      {/* The skip link opens over the cobalt bar but sits outside its ground, so it takes the bar's
-          white for its outline: the root focus colour is cobalt and would vanish there. */}
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-cut focus:border focus:border-border focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-brand-bar-foreground focus-visible:outline-offset-4"
@@ -62,7 +63,6 @@ export function PublicSiteShell({
         Skip to content
       </a>
       <div className="flex min-h-dvh flex-col">
-        {/* The cobalt bar with the Sherrin wordmark, the same as the app's (owner, 2026-11-21). */}
         <header
           data-sticky-header="public"
           className="ground-cobalt sticky top-0 z-40 print:hidden"
@@ -100,11 +100,11 @@ export function PublicSiteShell({
                   </Link>
                 </p>
                 <p className="m-0 max-w-[38ch] font-sans leading-relaxed text-muted-foreground">
-                  Every AFL trade since 2019, valued by what the players and picks went on to do for
-                  the club that got them.
+                  AFL trade valuations, category head-to-head fantasy leagues, and footy tipping
+                  comps built on real AFL data.
                 </p>
                 <p className="m-0 font-sans text-xs text-muted-foreground">
-                  Values use realised first-stint PAV.
+                  Trade values use realised first-stint PAV.
                 </p>
               </div>
               {footerGroups.map((group) => (
@@ -127,7 +127,7 @@ export function PublicSiteShell({
             </div>
             <div className="mt-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-border pt-6 font-sans text-xs text-muted-foreground">
               <p className="m-0">&copy; {new Date().getFullYear()} Statly</p>
-              <p className="m-0">AFL trade outcomes, 2019 to present</p>
+              <p className="m-0">AFL Trades · Fantasy · Tipping</p>
             </div>
           </div>
         </footer>

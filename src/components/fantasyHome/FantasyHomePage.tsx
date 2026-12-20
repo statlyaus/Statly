@@ -4,6 +4,11 @@ import { ArrowRight } from 'lucide-react';
 import LegalLinks from '@/components/LegalLinks';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import { CategoryMatchupSpecimen } from '@/components/fantasyHome/CategoryMatchupSpecimen';
+import { StatlyProductSwitcher } from '@/components/navigation/StatlyProductSwitcher';
+import {
+  STATLY_PUBLIC_ORIGIN,
+  STATLY_TIPPING_ORIGIN,
+} from '@/components/navigation/statlyProducts';
 import { badgeStyles, buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
@@ -59,13 +64,17 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
           aria-label="Primary"
           className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2 sm:h-16 sm:px-6 sm:py-0 lg:px-10"
         >
-          <Link
-            href={homeHref}
-            aria-label="Statly Fantasy home"
-            className={`inline-flex min-h-11 shrink-0 items-center ${focusOutline}`}
-          >
-            <StatlyWordmark className="mr-4 py-3" />
-          </Link>
+          <div className="flex min-w-0 items-center gap-3">
+            <Link
+              href={homeHref}
+              aria-label="Statly Fantasy home"
+              className={`inline-flex min-h-11 shrink-0 items-center ${focusOutline}`}
+            >
+              <StatlyWordmark className="py-3" />
+            </Link>
+            <span aria-hidden="true" className="hidden h-6 w-px bg-border sm:block" />
+            <StatlyProductSwitcher current="fantasy" />
+          </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
             <Link
@@ -334,6 +343,24 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
                 className={`inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline ${focusOutline}`}
               >
                 Join league
+              </Link>
+              <Link
+                href={STATLY_PUBLIC_ORIGIN}
+                className={`inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline ${focusOutline}`}
+              >
+                Statly home
+              </Link>
+              <Link
+                href={`${STATLY_PUBLIC_ORIGIN}/afl`}
+                className={`inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline ${focusOutline}`}
+              >
+                AFL Trades
+              </Link>
+              <Link
+                href={STATLY_TIPPING_ORIGIN}
+                className={`inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline ${focusOutline}`}
+              >
+                Statly Tipping
               </Link>
             </nav>
           </div>

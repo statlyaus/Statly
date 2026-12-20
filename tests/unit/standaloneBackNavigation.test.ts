@@ -9,11 +9,12 @@ import { isImmersiveAppPath } from '@/components/navigation/AppLayout';
  * Apple HIG, "Going full screen" and "Navigation": people always have a way back. public/manifest.json
  * sets `display: standalone`, so Statly added to a home screen opens with no browser Back button,
  * address bar or iOS swipe-back. Every page therefore needs its own way out: the signed-in app bar
- * (AppLayout), the public header (PublicSiteShell), or a link home on pages that have neither.
+ * (AppLayout), the tipping header (TippingAppShell), the public header (PublicSiteShell), or a
+ * link home on pages that have neither.
  */
 
 const appDir = path.resolve(__dirname, '../../src/app');
-const shell = /<(?:AppLayout|PublicSiteShell)\b/;
+const shell = /<(?:AppLayout|PublicSiteShell|TippingAppShell)\b/;
 const linkHome = /\b(?:href|homeHref)=(?:"\/"|\{'\/'\})/;
 const rendersMarkup = /<\/|\/>/;
 

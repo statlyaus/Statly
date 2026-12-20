@@ -10,7 +10,8 @@ test.describe('public pages with JavaScript off', () => {
   test.use({ javaScriptEnabled: false, viewport: { width: 1280, height: 900 } });
 
   for (const [path, heading] of [
-    ['/', /footy goes to market/iu],
+    ['/', /afl trades, fantasy and tipping/iu],
+    ['/afl', /footy goes to market/iu],
     ['/afl/trades', /AFL trades, valued/u],
     ['/afl/trades/method', /How Statly values trades/u],
   ] as const) {

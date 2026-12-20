@@ -19,7 +19,7 @@ for (const width of [320, 390]) {
     test('every year button is at least 44 by 44 and the page does not scroll sideways', async ({
       page,
     }) => {
-      await page.goto('/');
+      await page.goto('/afl');
       const strip = page.getByRole('group', { name: 'Trade years' });
       const years = strip.getByRole('button', { name: /^\d{4}$/ });
       await expect(years.first()).toBeVisible();

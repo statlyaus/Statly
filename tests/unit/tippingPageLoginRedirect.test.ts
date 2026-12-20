@@ -5,9 +5,10 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import CompPage from '@/app/(app)/tipping/comps/[id]/page';
-import CompsPage from '@/app/(app)/tipping/comps/page';
-import PlayPage from '@/app/(app)/tipping/play/page';
+import CompPage from '@/app/(tipping)/tipping/comps/[id]/page';
+import CompsPage from '@/app/(tipping)/tipping/comps/page';
+import HubPage from '@/app/(tipping)/tipping/hub/page';
+import PlayPage from '@/app/(tipping)/tipping/play/page';
 
 vi.mock('next/navigation', () => ({
   redirect: vi.fn((url: string) => {
@@ -26,6 +27,7 @@ vi.mock('@/server/tipping/readModels', () => ({
   loadTippingRound: vi.fn(),
   loadTippingCompView: vi.fn(),
 }));
+vi.mock('@/components/tipping/TippingHub', () => ({ TippingHub: () => null }));
 vi.mock('@/components/tipping/CompsHub', () => ({ CompsHub: () => null }));
 vi.mock('@/components/tipping/TipSheet', () => ({ TipSheet: () => null }));
 vi.mock('@/components/tipping/CompView', () => ({ CompView: () => null }));
@@ -52,6 +54,11 @@ const search = (params: SearchParams) => Promise.resolve(params);
 
 describe('tipping pages sending a signed-out visitor to sign in', () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it('sends signed-out hub visitors to login and back to /tipping/hub', async () => {
+    const target = await redirectTarget(() => HubPage({ searchParams: search({}) }));
+    expect(nextOf(target)).toBe('/tipping/hub');
+  });
 
   it('keeps the comp invite code', async () => {
     const target = await redirectTarget(() =>

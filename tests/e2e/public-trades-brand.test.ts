@@ -44,6 +44,7 @@ for (const viewport of [
 
       for (const path of [
         '/',
+        '/afl',
         '/afl/trades',
         trade!,
         club!,

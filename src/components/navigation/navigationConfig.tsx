@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import StatlyIcon from '@/components/ui/StatlyIcon';
+import { STATLY_PUBLIC_ORIGIN, STATLY_TIPPING_ORIGIN } from './statlyProducts';
 
 export interface NavigationItem {
   name: string;
@@ -22,6 +23,12 @@ export const publicNavigationItems: NavigationItem[] = [
     icon: <StatlyIcon name="home" />,
   },
   {
+    name: 'AFL Trades',
+    href: `${STATLY_PUBLIC_ORIGIN}/afl`,
+    description: 'Every AFL trade since 2019, valued',
+    icon: <StatlyIcon name="trade" />,
+  },
+  {
     name: 'Fantasy',
     href: '/dashboard',
     description: 'Open your fantasy workspace and leagues',
@@ -29,7 +36,7 @@ export const publicNavigationItems: NavigationItem[] = [
   },
   {
     name: 'Tipping',
-    href: 'https://tipping.statly.com.au',
+    href: STATLY_TIPPING_ORIGIN,
     description: 'Tip every AFL match and run a comp',
     icon: <StatlyIcon name="footy" />,
   },

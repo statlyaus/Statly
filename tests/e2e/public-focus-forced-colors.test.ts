@@ -40,7 +40,7 @@ for (const viewport of [
 
     test('every stop on the front page shows an outline', async ({ page }) => {
       test.setTimeout(120_000);
-      await page.goto('/');
+      await page.goto('/afl');
       expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
 
       const first = await tabTo(page);
@@ -56,7 +56,7 @@ for (const viewport of [
 
       const names = stops.map((stop) => stop.name);
       expect(names).toContain('a "Statly home"');
-      expect(names).toContain('a "Trades"');
+      expect(names).toContain('a "AFL Trades"');
       // The trade front page rendered, not the plain fallback.
       expect(names).toContain('a "Every trade"');
       expect(names).toContain('a "Privacy policy"');
@@ -108,8 +108,8 @@ test('masthead focus outlines stand out from the cobalt bar', async ({ page }) =
     'Skip to content',
     'Statly home',
     'Home',
-    'Trades',
-    'General managers',
+    'AFL Trades',
+    'Fantasy',
   ]);
   const weak = stops
     .filter((stop) => stop.outline === stop.bar || stop.ratio < 3)

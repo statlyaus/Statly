@@ -1,10 +1,12 @@
 # AFL tipping
 
 Statly tipping lets a signed-in user tip the winner of every AFL match and compare their tips with
-friends in private comps. It is its own space in the fantasy app (`/tipping`), separate from fantasy
-leagues: it shares the app shell, sign-in, the fantasy database and the AFL fixture and results, and
-nothing else. The rules below follow the AFL's own tipping game where it has a settled answer, and
-were chosen by the owner's standing instruction on 2026-12-16 where a choice was needed.
+friends in private comps. It runs on its own dedicated site (`tipping.statly.com.au`) with its own
+landing page (`/tipping`), hub (`/tipping/hub`), tip sheet (`/tipping/play`), comps
+(`/tipping/comps`), and standalone tipping shell: it shares sign-in, the fantasy database, and the
+AFL fixture and results, and stays separate from fantasy leagues and players. The rules below follow
+the AFL's own tipping game where it has a settled answer, and were chosen by the owner's standing
+instruction on 2026-12-16 where a choice was needed.
 
 ## Tips
 

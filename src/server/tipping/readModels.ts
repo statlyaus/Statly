@@ -469,3 +469,58 @@ export async function loadTippingCompView(
     roundWinners,
   };
 }
+
+export interface PublicTippingPreviewMatch {
+  readonly matchUid: string;
+  readonly homeTeam: string;
+  readonly awayTeam: string;
+  readonly venue: string;
+  readonly startTimeUtc: string;
+  readonly locked: boolean;
+  readonly isMarginMatch: boolean;
+}
+
+export interface PublicTippingPreview {
+  readonly season: number;
+  readonly round: number;
+  readonly nextLockAt: string | null;
+  readonly matches: readonly PublicTippingPreviewMatch[];
+}
+
+/**
+ * Public read-only fixture preview for the signed-out tipping landing page.
+ * Returns fixture metadata only (never user tips or pre-bounce tip splits) and degrades cleanly
+ * to `null` when no fixture is available or the database is unreachable.
+ */
+export async function loadPublicTippingPreview(
+  input: { now?: Date } = {},
+  client: Pick<PrismaClient, 'aflMatch'> = prisma
+): Promise<PublicTippingPreview | null> {
+  try {
+    const now = input.now ?? new Date();
+    const season = await currentTippingSeason(now, client, 'next');
+    const fixture = await loadSeasonFixture(season, client);
+    const round = currentRound(fixture, now);
+    if (round === null) return null;
+    const roundFixture = fixture.filter((match) => match.round === round);
+    if (roundFixture.length === 0) return null;
+    const marginMatch = marginMatchFor(roundFixture);
+    const nextLock = roundFixture.find((match) => match.startTimeUtc.getTime() > now.getTime());
+    return {
+      season,
+      round,
+      nextLockAt: nextLock ? nextLock.startTimeUtc.toISOString() : null,
+      matches: roundFixture.map((match) => ({
+        matchUid: match.matchUid,
+        homeTeam: match.homeTeam,
+        awayTeam: match.awayTeam,
+        venue: match.venue,
+        startTimeUtc: match.startTimeUtc.toISOString(),
+        locked: match.startTimeUtc.getTime() <= now.getTime(),
+        isMarginMatch: match.matchUid === marginMatch?.matchUid,
+      })),
+    };
+  } catch {
+    return null;
+  }
+}

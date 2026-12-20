@@ -11,7 +11,7 @@ for (const width of [320, 1280]) {
     test.use({ viewport: { width, height: 800 } });
 
     test('18 badges fit, each at least 44px tall, and a badge opens its club', async ({ page }) => {
-      await page.goto('/');
+      await page.goto('/afl');
       const row = page.getByRole('navigation', { name: 'Pick your club' });
       const links = row.getByRole('link');
       await expect(links.first()).toBeVisible();

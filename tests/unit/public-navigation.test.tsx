@@ -24,35 +24,34 @@ const current = (pathname: string) => {
 };
 
 describe('PublicNavigation', () => {
-  it('has General managers after Trades and Tipping linking to tipping.statly.com.au', () => {
+  it('links Home, AFL Trades hub, Fantasy and Tipping across the Statly ecosystem', () => {
     navigation.pathname = '/';
     render(<PublicNavigation />);
     expect(screen.getAllByRole('link').map(accessibleName)).toEqual([
       'Home',
-      'Trades',
-      'General managers',
+      'AFL Trades',
+      'Fantasy',
       'Tipping',
     ]);
-    expect(screen.getByRole('link', { name: 'General managers' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'AFL Trades' })).toHaveAttribute('href', '/afl');
+    expect(screen.getByRole('link', { name: 'Fantasy' })).toHaveAttribute(
       'href',
-      '/afl/trades/general-managers'
+      'https://fantasy.statly.com.au'
     );
     expect(screen.getByRole('link', { name: 'Tipping' })).toHaveAttribute(
       'href',
       'https://tipping.statly.com.au'
     );
     // Phones show the shorter label, which stays inside the name a screen reader hears.
-    expect(screen.getByRole('link', { name: 'General managers' })).toHaveTextContent('Managers');
+    expect(screen.getByRole('link', { name: 'AFL Trades' })).toHaveTextContent('Trades');
   });
 
-  it('marks General managers, not Trades, on the general managers page', () => {
-    expect(current('/afl/trades/general-managers')).toEqual(['General managers']);
-  });
-
-  it('keeps Trades current on the other trade pages', () => {
-    expect(current('/afl/trades')).toEqual(['Trades']);
-    expect(current('/afl/trades/method')).toEqual(['Trades']);
-    expect(current('/afl/stories/jeremy-cameron')).toEqual(['Trades']);
+  it('marks AFL Trades current across the AFL Trades hub and its subpages', () => {
+    expect(current('/afl')).toEqual(['AFL Trades']);
+    expect(current('/afl/trades')).toEqual(['AFL Trades']);
+    expect(current('/afl/trades/general-managers')).toEqual(['AFL Trades']);
+    expect(current('/afl/trades/method')).toEqual(['AFL Trades']);
+    expect(current('/afl/stories/jeremy-cameron')).toEqual(['AFL Trades']);
     expect(current('/')).toEqual(['Home']);
   });
 
