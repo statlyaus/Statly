@@ -170,7 +170,7 @@ export function TipSheet({ initialView }: { initialView: TippingRoundView }): Re
             {openMatches.length > 0 ? (
               <span
                 className={badgeStyles({
-                  tone: untipped === 0 ? 'win' : 'neutral',
+                  tone: untipped === 0 ? 'brand' : 'neutral',
                   size: 'md',
                   caps: false,
                 })}
