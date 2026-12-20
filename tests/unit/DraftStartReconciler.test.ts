@@ -7,6 +7,7 @@ const {
   draftExpiryReconciler,
   draftQueue,
   logger,
+  publishLeagueSystemMessage,
 } = vi.hoisted(() => ({
   draftRepository: {
     read: vi.fn(),
@@ -17,6 +18,7 @@ const {
   draftExpiryReconciler: { reconcileDraft: vi.fn() },
   draftQueue: { add: vi.fn() },
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+  publishLeagueSystemMessage: vi.fn(),
 }));
 
 vi.mock('@/lib/logger', () => ({ logger }));
@@ -24,6 +26,7 @@ vi.mock('@/server/draft/repository/DraftRepository', () => ({ draftRepository })
 vi.mock('@/server/draft/services/DraftApplicationService', () => ({ draftApplicationService }));
 vi.mock('@/server/draft/services/DraftRealtimePublisher', () => ({ draftRealtimePublisher }));
 vi.mock('@/server/draft/services/DraftExpiryReconciler', () => ({ draftExpiryReconciler }));
+vi.mock('@/server/leagues/social/socialSystemEvents', () => ({ publishLeagueSystemMessage }));
 vi.mock('@/server/queue/draftQueue', () => ({
   draftQueue,
   getDraftStartJobId: (draftId: string) => `start-job:${draftId}`,
@@ -56,6 +59,7 @@ describe('DraftStartReconciler', () => {
     draftRealtimePublisher.publishCommandResult.mockResolvedValue(undefined);
     draftExpiryReconciler.reconcileDraft.mockResolvedValue({});
     draftQueue.add.mockResolvedValue({ id: 'job' });
+    publishLeagueSystemMessage.mockResolvedValue({ id: 'message-1' });
   });
 
   it('asks only for drafts due by the next tick and not past the late window', async () => {
@@ -187,6 +191,89 @@ describe('DraftStartReconciler', () => {
     expect(
       logger.warn.mock.calls.filter(([message]) => message === 'Scheduled draft could not start')
     ).toHaveLength(2);
+  });
+
+  it('tells the league, commissioner included, why the scheduled start was refused, once', async () => {
+    const startAt = minutesFromNow(-2);
+    draftRepository.listScheduledDraftsDueToStart.mockResolvedValue([due('draft-1', startAt)]);
+    draftApplicationService.startDraft.mockRejectedValue(
+      new Error('bad_request:At least 4 teams are required to run a draft.')
+    );
+    const reconciler = new DraftStartReconciler();
+
+    await reconciler.reconcileDueDrafts({ now: NOW, horizonMs: TICK_MS });
+    await reconciler.reconcileDueDrafts({
+      now: new Date(NOW.getTime() + TICK_MS),
+      horizonMs: TICK_MS,
+    });
+
+    expect(publishLeagueSystemMessage).toHaveBeenCalledTimes(1);
+    expect(publishLeagueSystemMessage).toHaveBeenCalledWith({
+      leagueId: 'league-draft-1',
+      eventType: 'DRAFT_START_REFUSED',
+      relatedEntityId: `draft-1:${startAt.getTime()}`,
+      content:
+        "The draft didn't start at its scheduled time. At least 4 teams are required to run a draft. The commissioner can fix this and press Start, or set a new start time.",
+      context: {
+        draftId: 'draft-1',
+        draftStartAt: startAt.toISOString(),
+        reason: 'At least 4 teams are required to run a draft.',
+      },
+    });
+  });
+
+  it('ends a refusal reason without a full stop with one', async () => {
+    draftRepository.listScheduledDraftsDueToStart.mockResolvedValue([
+      due('draft-1', minutesFromNow(-1)),
+    ]);
+    draftApplicationService.startDraft.mockRejectedValue(
+      new Error('bad_request:Draft configuration is incomplete')
+    );
+
+    await new DraftStartReconciler().reconcileDueDrafts({ now: NOW, horizonMs: TICK_MS });
+
+    expect(publishLeagueSystemMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: expect.stringContaining(' Draft configuration is incomplete. The commissioner'),
+      })
+    );
+  });
+
+  it('retries the league post on the next tick when it fails', async () => {
+    draftRepository.listScheduledDraftsDueToStart.mockResolvedValue([
+      due('draft-1', minutesFromNow(-1)),
+    ]);
+    draftApplicationService.startDraft.mockRejectedValue(
+      new Error('bad_request:At least 4 teams are required to run a draft.')
+    );
+    publishLeagueSystemMessage.mockRejectedValueOnce(new Error('database blip'));
+    const reconciler = new DraftStartReconciler();
+
+    const first = await reconciler.reconcileDueDrafts({ now: NOW, horizonMs: TICK_MS });
+    await reconciler.reconcileDueDrafts({
+      now: new Date(NOW.getTime() + TICK_MS),
+      horizonMs: TICK_MS,
+    });
+
+    expect(first).toMatchObject({ refused: 1, failed: 0 });
+    expect(publishLeagueSystemMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it('treats a draft another worker already started as a lost race, not a refusal', async () => {
+    draftRepository.listScheduledDraftsDueToStart.mockResolvedValue([
+      due('draft-1', minutesFromNow(-1)),
+    ]);
+    draftApplicationService.startDraft.mockRejectedValue(
+      new Error('bad_request:Draft draft-1 is not in a startable state: LIVE')
+    );
+
+    const result = await new DraftStartReconciler().reconcileDueDrafts({
+      now: NOW,
+      horizonMs: TICK_MS,
+    });
+
+    expect(result).toMatchObject({ refused: 0, skipped: 1 });
+    expect(publishLeagueSystemMessage).not.toHaveBeenCalled();
   });
 
   it('keeps going past a draft whose start throws', async () => {

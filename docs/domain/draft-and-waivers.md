@@ -149,8 +149,12 @@ logged and never fails the save. On every reconciliation tick (30 seconds), each
 start pass before the pick-timer pass and without the timer lease
 (`src/server/draft/services/DraftStartReconciler.ts`). It reads `SCHEDULED` drafts from Prisma,
 queues the start job for one due before the next tick, and starts one whose start time has passed,
-then arms its first pick timer. A refused start (for example too few teams) is logged once per
-start time. A draft may start late by itself only within 15 minutes of its start time; past that
+then arms its first pick timer. A refused start (for example too few teams) is logged and posted
+once per start time to the league's Activity feed, the channel draft reminders use, as a
+`DRAFT_START_REFUSED` system message that gives the reason and says the commissioner can fix it and
+press Start or set a new time. The post is keyed by draft and start time, so workers that refuse
+it one after another post it once, and a failed post is retried on the next tick. A refusal because the draft has already left
+`SCHEDULED` is a lost race with another start, not a refusal, and is not posted. A draft may start late by itself only within 15 minutes of its start time; past that
 it waits for the commissioner to press Start or set a new time (owner decision, 2026-12-12). A
 start job re-reads `LeagueSettings.startAt` when it runs, and does nothing if the time was
 cleared, moved more than 5 seconds later, or is more than 15 minutes past. The lobby job queues
@@ -210,14 +214,23 @@ clock has not run out or the draft has moved on, and 403 for anyone who does not
 
 The clock always auto-picks when it runs out, as ESPN and Yahoo do (owner decision, 2026-12-13), so an
 absent manager never stalls the draft. There is no league setting to turn it off, and every live clock
-gets an expiry job. A manual pick needs an open roster spot for the player, checked the same way as
+gets an expiry job. A late or missing worker does not turn the deadline into extra time: a manual pick
+that arrives after the deadline is not saved. The server makes the auto-pick for that turn instead,
+through the same `autoPick` command and scheduling-version fence the expiry job uses, and answers 409
+"Your pick window closed and the pick was made for you." The route publishes the committed auto-pick.
+If the expiry job or a commissioner made the pick first, the manual pick gets their conflict instead,
+never a second pick. Whether the deadline has passed is decided by the database clock (`now()` in the
+pick transaction, `DraftRepository.isPickDeadlinePassed`), for both the late manual pick and the expiry
+auto-pick, so a web host and a worker host whose clocks disagree cannot both think they won. A manual pick needs an open roster spot for the player, checked the same way as
 auto-pick (`createAutoPickRosterFit`), and the bench counts as open, so a full position does not block
 a pick while the bench has room. Without a spot the pick is refused with a 400 that names the position,
 such as "No open roster spot for a midfield player". A resent pick the server already saved is replayed
 before this check. An expiry job can lose a race to a pause, a manual pick or the
 final pick. The auto-pick command checks the scheduling version first, so a stale job gets
 `conflict:Draft scheduling changed`, and the worker logs any `conflict:` result as a skip instead of
-failing and retrying the job.
+failing and retrying the job. The exception is `conflict:Pick clock has not expired`: the job fired
+on the worker's clock but the database clock had not reached the deadline, so the job fails and
+BullMQ retries it.
 
 `clockDurationSeconds` is captured for the current turn and is immutable for that scheduling revision.
 Changing league settings affects a later turn; it cannot stretch or reset the clock already on the
@@ -237,8 +250,8 @@ HTTP hydration and Socket.IO reconnects expose the same discriminated clock payl
 The browser interpolates a LIVE deadline once per second for display. Missing clock anchors render as
 syncing, local zero renders as finalizing, and neither state initiates an auto-pick. Fifteen seconds
 after the deadline (`OVERDUE_GRACE_MS`) with the same pick still current, the clock shows "Pick
-overdue": the manager on the clock reads "Your pick is still open. Choose a player now." while the room
-would take their pick, a manager gets "Make the pick now",
+overdue": the manager on the clock reads "Your time ran out. Picking now gives you your auto-pick: your
+queue first, then the best-rated player who fits." while the room would take their pick, a manager gets "Make the pick now",
 which calls the auto-pick route and then reads the board back from the database, and everyone else is
 told the commissioner can make it. The board may be
 out of date while a resync is pending, or while the live socket is not `connected` and no database read

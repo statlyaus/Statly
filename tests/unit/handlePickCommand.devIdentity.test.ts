@@ -26,6 +26,8 @@ vi.mock('@/lib/logger', () => ({
 }));
 
 import { handlePickCommand } from '@/server/draft/api/handlePickCommand';
+import { PickWindowClosedError } from '@/server/draft/domain/pickWindowClosed';
+import { draftRealtimePublisher } from '@/server/draft/services/DraftRealtimePublisher';
 
 function pickRequest(headers: Record<string, string> = {}) {
   return new NextRequest('http://localhost/api/drafts/draft-1/pick', {
@@ -179,5 +181,29 @@ describe('handlePickCommand expected pick', () => {
     );
 
     expect(response.status).toBe(409);
+  });
+  it('publishes the auto-pick and answers 409 when the pick window had closed', async () => {
+    const autoPick = {
+      draftId: 'draft-1',
+      leagueId: 'league-1',
+      isComplete: false,
+      currentPick: 8,
+      events: ['draft:auto-pick' as const],
+      publishState: true,
+      outboxEventIds: ['event-1'],
+      data: { pick: { player: { id: 'queued-player' } } },
+    };
+    mocks.makePick.mockRejectedValue(new PickWindowClosedError(autoPick));
+
+    const response = await handlePickCommand(
+      bodyRequest({ playerId: 'player-1', expectedOverall: 7 }),
+      Promise.resolve({ id: 'draft-1' })
+    );
+
+    expect(response.status).toBe(409);
+    expect(JSON.stringify(await response.json())).toContain(
+      'Your pick window closed and the pick was made for you.'
+    );
+    expect(draftRealtimePublisher.publishCommandResult).toHaveBeenCalledWith(autoPick);
   });
 });

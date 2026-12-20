@@ -15,6 +15,8 @@ const { draftRepository, statlyZStatsLookup } = vi.hoisted(() => ({
     toEventPick: vi.fn(),
     createDraftEvents: vi.fn(),
     findPickByOverall: vi.fn(),
+    // Judged by the database clock; these picks are all in time.
+    isPickDeadlinePassed: vi.fn().mockResolvedValue(false),
   },
   statlyZStatsLookup: {
     byId: new Map([
@@ -481,6 +483,7 @@ describe('DraftApplicationService completion projection', () => {
   });
 
   it('rejects timer auto-pick when the authoritative clock has not expired', async () => {
+    draftRepository.isPickDeadlinePassed.mockResolvedValue(false);
     draftRepository.getDraftAggregate.mockResolvedValue({
       id: 'draft-1',
       leagueId: 'league-1',

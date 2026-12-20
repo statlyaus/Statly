@@ -118,7 +118,6 @@ describe('EnhancedDraftWorker pick expiry jobs', () => {
 
   it.each([
     'conflict:Draft scheduling changed',
-    'conflict:Pick clock has not expired',
     'conflict:Pick slot already filled',
     'bad_request:Draft is not active',
   ])('treats a lost race (%s) as a skip, not a failure', async (message) => {
@@ -131,6 +130,16 @@ describe('EnhancedDraftWorker pick expiry jobs', () => {
       'Skipping pick expiry after a concurrent draft change',
       expect.objectContaining({ draftId: 'draft-1', schedulingVersion: 7, reason: message })
     );
+  });
+
+  it('fails the job so BullMQ retries it when the database clock has not reached the deadline', async () => {
+    // The job fired on the worker clock; the database clock decides, and a worker clock that runs
+    // ahead must not swallow the expiry until the next reconciliation tick.
+    draftApplicationService.autoPick.mockRejectedValue(
+      new Error('conflict:Pick clock has not expired')
+    );
+
+    await expect(processJob(EXPIRY_JOB)).rejects.toThrow('conflict:Pick clock has not expired');
   });
 
   it('still fails the job on any other auto-pick error', async () => {
