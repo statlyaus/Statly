@@ -7,6 +7,7 @@ const canonicalRuntimeFiles = [
   'src/app/api/drafts/route.ts',
   'src/app/api/leagues/[id]/draft/route.ts',
   'src/app/api/leagues/[id]/settings/route.ts',
+  'src/server/leagues/leagueSettingsService.ts',
   'src/components/league/DraftManager.tsx',
   'src/components/league/draftManager/useDraftManager.ts',
 ];

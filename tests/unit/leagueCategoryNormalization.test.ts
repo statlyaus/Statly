@@ -57,7 +57,7 @@ describe('league category source of truth', () => {
 
   it.each([
     'src/server/leagues/leagueDetail.ts',
-    'src/app/api/leagues/[id]/settings/route.ts',
+    'src/server/leagues/leagueSettingsService.ts',
     'src/app/api/leagues/user/[userId]/route.ts',
     'src/server/leagues/matchupReadModel.ts',
   ])('uses the shared full-registry normalizer in %s', (relativePath) => {
