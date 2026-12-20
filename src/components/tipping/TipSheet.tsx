@@ -1,38 +1,37 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { RotateCcw } from 'lucide-react';
 
-import { ClubSquare } from '@/components/ui/ClubSquare';
 import {
   alertStyles,
   badgeStyles,
   buttonStyles,
-  chipStyles,
-  fieldLabelStyles,
-  fieldStyles,
   textLinkStyles,
 } from '@/components/ui/controlStyles';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { WholeNumberField } from '@/components/ui/WholeNumberField';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
+import { getTeamAbbreviation } from '@/lib/teamLogos';
 import { cn } from '@/lib/utils';
-import type { TippingRoundMatch, TippingRoundView } from '@/server/tipping/readModels';
-import type { TipOutcome } from '@/server/tipping/scoring';
+import type { GauntletView } from '@/server/tipping/gauntlet';
+import type {
+  TippingCompSummary,
+  TippingRoundMatch,
+  TippingRoundView,
+} from '@/server/tipping/readModels';
 
-import { formatBounce, percent, roundLabel } from './tippingFormat';
+import { MatchTipCard } from './sheet/MatchTipCard';
+import { RoundStrip } from './sheet/RoundStrip';
+import { TipSheetSidebar } from './sheet/TipSheetSidebar';
+import {
+  formatBounce,
+  formatMatchDayHeading,
+  formatMatchDayKey,
+  roundLabel,
+} from './tippingFormat';
 
 type Draft = Record<string, { pickedClub: string | null; margin: number | null }>;
-
-const OUTCOME_BADGE: Partial<Record<TipOutcome, { tone: 'brand' | 'muted'; label: string }>> = {
-  correct: { tone: 'brand', label: 'Correct' },
-  wrong: { tone: 'muted', label: 'Wrong' },
-  draw: { tone: 'muted', label: 'Draw' },
-  void: { tone: 'muted', label: 'Void' },
-  missed: { tone: 'muted', label: 'No tip' },
-  pending: { tone: 'muted', label: 'Awaiting result' },
-};
 
 const REFUSAL_TEXT = {
   locked: 'locked before it saved',
@@ -53,13 +52,31 @@ function matchName(match: TippingRoundMatch): string {
   return `${match.homeTeam} v ${match.awayTeam}`;
 }
 
-export function TipSheet({ initialView }: { initialView: TippingRoundView }): React.JSX.Element {
-  const router = useRouter();
+export function TipSheet({
+  initialView,
+  comps,
+  gauntlet,
+}: {
+  readonly initialView: TippingRoundView;
+  readonly comps?: readonly TippingCompSummary[];
+  readonly gauntlet?: GauntletView | null;
+}): React.JSX.Element {
   const [view, setView] = useState(initialView);
   const [draft, setDraft] = useState<Draft>(() => draftFrom(initialView));
   const [marginError, setMarginError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const [nowMs, setNowMs] = useState<number | null>(null);
+
+  const [jokerRound, setJokerRound] = useState<number | null>(initialView.jokerRound ?? null);
+  const [jokerBusy, setJokerBusy] = useState(false);
+  const [jokerError, setJokerError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const openMatches = useMemo(() => view.matches.filter((match) => !match.locked), [view.matches]);
   const changed = useMemo(
@@ -74,16 +91,66 @@ export function TipSheet({ initialView }: { initialView: TippingRoundView }): Re
       }),
     [draft, openMatches]
   );
+
+  // Warn before leaving the page with unsaved tips so nobody loses picks before bounce.
+  useEffect(() => {
+    if (changed.length === 0) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [changed.length]);
+
   const marginWithoutClub = openMatches.some((match) => {
     if (!match.isMarginMatch) return false;
     const entry = draft[match.matchUid];
     return !entry?.pickedClub && entry?.margin !== null && entry?.margin !== undefined;
   });
   const untipped = openMatches.filter((match) => !draft[match.matchUid]?.pickedClub).length;
-  const roundIndex = view.rounds.indexOf(view.round);
-  const previous = roundIndex > 0 ? view.rounds[roundIndex - 1] : null;
-  const next =
-    roundIndex >= 0 && roundIndex < view.rounds.length - 1 ? view.rounds[roundIndex + 1] : null;
+
+  const groupedMatches = useMemo(() => {
+    const groups: { key: string; heading: string; matches: TippingRoundMatch[] }[] = [];
+    for (const match of view.matches) {
+      const key = formatMatchDayKey(match.startTimeUtc);
+      const last = groups[groups.length - 1];
+      if (last && last.key === key) {
+        last.matches.push(match);
+      } else {
+        groups.push({
+          key,
+          heading: formatMatchDayHeading(match.startTimeUtc),
+          matches: [match],
+        });
+      }
+    }
+    return groups;
+  }, [view.matches]);
+
+  const marginSummary = useMemo(() => {
+    const marginMatch = view.matches.find((m) => m.isMarginMatch);
+    if (!marginMatch) return null;
+    const entry = draft[marginMatch.matchUid];
+    const club = marginMatch.locked ? marginMatch.myTip?.pickedClub : entry?.pickedClub;
+    const val = marginMatch.locked ? marginMatch.myTip?.margin : entry?.margin;
+    if (!club) return 'Not set';
+    return val !== null && val !== undefined
+      ? `${getTeamAbbreviation(club)} by ${val}`
+      : `${getTeamAbbreviation(club)} (no margin)`;
+  }, [draft, view.matches]);
+
+  const totalTipped = view.matches.filter((match) =>
+    match.locked ? Boolean(match.myTip) : Boolean(draft[match.matchUid]?.pickedClub)
+  ).length;
+  const roundSummariesWithJoker = useMemo(
+    () =>
+      view.roundSummaries?.map((summary) => ({
+        ...summary,
+        isJoker: jokerRound === summary.round,
+        tippedCount: summary.round === view.round ? totalTipped : summary.tippedCount,
+      })),
+    [jokerRound, totalTipped, view.round, view.roundSummaries]
+  );
 
   if (view.matches.length === 0) {
     return (
@@ -93,6 +160,26 @@ export function TipSheet({ initialView }: { initialView: TippingRoundView }): Re
         message={`The ${view.season} fixture is not loaded yet, so there is nothing to tip. It appears here once the AFL releases it.`}
       />
     );
+  }
+
+  function quickFill(side: 'home' | 'away') {
+    setDraft((current) => {
+      const next = { ...current };
+      for (const match of openMatches) {
+        next[match.matchUid] = {
+          pickedClub: side === 'home' ? match.homeTeam : match.awayTeam,
+          margin: current[match.matchUid]?.margin ?? null,
+        };
+      }
+      return next;
+    });
+    setMessage(null);
+  }
+
+  function discardChanges() {
+    setDraft(draftFrom(view));
+    setMarginError(null);
+    setMessage(null);
   }
 
   async function save() {
@@ -153,167 +240,149 @@ export function TipSheet({ initialView }: { initialView: TippingRoundView }): Re
     }
   }
 
+  async function toggleJoker() {
+    setJokerBusy(true);
+    setJokerError(null);
+    const activeHere = jokerRound === view.round;
+    try {
+      const response = await authenticatedFetch('/api/tipping/joker', {
+        method: activeHere ? 'DELETE' : 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          activeHere ? { season: view.season } : { season: view.season, round: view.round }
+        ),
+      });
+      const body = (await response.json().catch(() => null)) as
+        { success: true } | { success: false; error?: string } | null;
+      if (!response.ok || !body?.success) {
+        setJokerError(
+          body && !body.success && body.error
+            ? body.error
+            : 'Joker could not be updated. Try again.'
+        );
+        return;
+      }
+      setJokerRound(activeHere ? null : view.round);
+    } catch {
+      setJokerError('Joker could not be updated. Check your connection and try again.');
+    } finally {
+      setJokerBusy(false);
+    }
+  }
+
   const tippedOpenCount = openMatches.length - untipped;
   const hasPendingSave = changed.length > 0 || marginError !== null;
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <p className="font-display text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-muted-foreground">
-            {view.season} season
-          </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-display text-3xl font-black tracking-[-0.03em] text-foreground">
-              {roundLabel(view.round)}
-            </h1>
-            {openMatches.length > 0 ? (
-              <span
-                className={badgeStyles({
-                  tone: untipped === 0 ? 'brand' : 'neutral',
-                  size: 'md',
-                  caps: false,
-                })}
-              >
-                {untipped === 0
-                  ? `All ${openMatches.length} tipped`
-                  : `${tippedOpenCount} of ${openMatches.length} tipped`}
-              </span>
-            ) : null}
+      {/* Header + Round Strip */}
+      <header className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-1">
+            <p className="font-display text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-muted-foreground">
+              {view.season} season
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="font-display text-3xl font-black tracking-[-0.03em] text-foreground sm:text-4xl">
+                {roundLabel(view.round)}
+              </h1>
+              {openMatches.length > 0 ? (
+                <span
+                  className={badgeStyles({
+                    tone: untipped === 0 ? 'accent' : 'neutral',
+                    size: 'md',
+                    caps: false,
+                  })}
+                >
+                  {untipped === 0
+                    ? `All ${openMatches.length} tipped`
+                    : `${tippedOpenCount} of ${openMatches.length} tipped`}
+                </span>
+              ) : null}
+              {jokerRound === view.round ? (
+                <span className={badgeStyles({ tone: 'accent', size: 'sm' })}>2× Joker</span>
+              ) : null}
+            </div>
+            <p className="font-sans text-sm text-muted-foreground">
+              {view.nextLockAt
+                ? `Each match locks at its bounce. Next lock: ${formatBounce(view.nextLockAt)}.`
+                : 'Every match in this round has locked.'}{' '}
+              {view.matches.some((match) => match.outcome !== 'open' && match.outcome !== 'pending')
+                ? `${view.correct} correct so far.`
+                : ''}
+            </p>
           </div>
+
+          {openMatches.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => quickFill('home')}
+                className={buttonStyles({ variant: 'outline', size: 'sm' })}
+              >
+                Tip all home
+              </button>
+              <button
+                type="button"
+                onClick={() => quickFill('away')}
+                className={buttonStyles({ variant: 'outline', size: 'sm' })}
+              >
+                Tip all away
+              </button>
+            </div>
+          ) : null}
         </div>
-        <nav aria-label="Rounds" className="flex flex-wrap items-center gap-2">
-          {previous !== null ? (
-            <Link
-              href={`/tipping/play?season=${view.season}&round=${previous}`}
-              className={buttonStyles({ variant: 'outline', size: 'sm' })}
-            >
-              {roundLabel(previous)}
-            </Link>
-          ) : null}
-          {view.rounds.length > 1 ? (
-            <select
-              aria-label="Jump to round"
-              value={view.round}
-              onChange={(event) =>
-                router.push(`/tipping/play?season=${view.season}&round=${event.target.value}`)
-              }
-              className={cn(fieldStyles(), 'h-9 w-auto min-w-32 px-2.5 py-1 text-base sm:text-sm')}
-            >
-              {view.rounds.map((r) => (
-                <option key={r} value={r}>
-                  {roundLabel(r)}
-                </option>
-              ))}
-            </select>
-          ) : null}
-          {next !== null ? (
-            <Link
-              href={`/tipping/play?season=${view.season}&round=${next}`}
-              className={buttonStyles({ variant: 'outline', size: 'sm' })}
-            >
-              {roundLabel(next)}
-            </Link>
-          ) : null}
-        </nav>
-      </div>
 
-      <p className="font-sans text-sm text-muted-foreground">
-        {view.nextLockAt
-          ? `Each match locks at its bounce. Next lock: ${formatBounce(view.nextLockAt)}.`
-          : 'Every match in this round has locked.'}{' '}
-        {view.matches.some((match) => match.outcome !== 'open' && match.outcome !== 'pending')
-          ? `${view.correct} correct so far.`
-          : ''}
-      </p>
+        <RoundStrip
+          season={view.season}
+          round={view.round}
+          rounds={view.rounds}
+          summaries={roundSummariesWithJoker}
+        />
+      </header>
 
-      <ol className="divide-y divide-border border border-border bg-card">
-        {view.matches.map((match) => {
-          const entry = draft[match.matchUid];
-          const badge = match.locked ? OUTCOME_BADGE[match.outcome] : undefined;
-          return (
-            <li key={match.matchUid} className="space-y-3 p-4 sm:p-6">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="font-display text-base font-extrabold text-foreground">
-                  {matchName(match)}
+      {/* Main 2-column layout: Day-grouped H2H Match Cards + Sticky Right Rail */}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
+        <div className="space-y-6">
+          {groupedMatches.map((group) => (
+            <section
+              key={group.key}
+              aria-labelledby={`match-day-${group.key}`}
+              className="space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-border pb-1.5">
+                <h2
+                  id={`match-day-${group.key}`}
+                  className="font-display text-xs font-extrabold uppercase tracking-[0.08em] text-muted-foreground"
+                >
+                  {group.heading}
                 </h2>
-                <p className="font-sans text-sm text-muted-foreground">
-                  {formatBounce(match.startTimeUtc)}, {match.venue}
-                </p>
+                <span className="font-sans text-xs tabular-nums text-muted-foreground">
+                  {group.matches.length} {group.matches.length === 1 ? 'match' : 'matches'}
+                </span>
               </div>
 
-              {match.locked ? (
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-sans text-sm">
-                  {match.homePoints !== null && match.awayPoints !== null ? (
-                    <span className="tabular-nums text-foreground">
-                      {match.homeTeam} {match.homePoints}–{match.awayPoints} {match.awayTeam}
-                    </span>
-                  ) : (
-                    <span className="text-foreground">Locked</span>
-                  )}
-                  <span className="text-foreground">
-                    {match.myTip ? (
-                      <>
-                        Your tip:{' '}
-                        <strong className="font-semibold">{match.myTip.pickedClub}</strong>
-                        {match.isMarginMatch && match.myTip.margin !== null
-                          ? ` by ${match.myTip.margin}`
-                          : ''}
-                      </>
-                    ) : (
-                      'You did not tip this match.'
-                    )}
-                  </span>
-                  {badge ? (
-                    <span className={badgeStyles({ tone: badge.tone, caps: false })}>
-                      {badge.label}
-                    </span>
-                  ) : null}
-                  {match.split && match.split.total > 0 ? (
-                    <span className="text-muted-foreground">
-                      {percent(match.split.home, match.split.total)}% tipped {match.homeTeam},{' '}
-                      {percent(match.split.away, match.split.total)}% {match.awayTeam}
-                    </span>
-                  ) : null}
-                </div>
-              ) : (
-                <fieldset className="space-y-3">
-                  <legend className="sr-only">Tip the winner of {matchName(match)}</legend>
-                  <div className="flex flex-wrap gap-2">
-                    {[match.homeTeam, match.awayTeam].map((club) => {
-                      const picked = entry?.pickedClub === club;
-                      return (
-                        <button
-                          key={club}
-                          type="button"
-                          aria-pressed={picked}
-                          onClick={() =>
-                            setDraft((current) => ({
-                              ...current,
-                              [match.matchUid]: {
-                                pickedClub: club,
-                                margin: current[match.matchUid]?.margin ?? null,
-                              },
-                            }))
-                          }
-                          className={cn(chipStyles({ picked }), 'min-w-40 justify-start')}
-                        >
-                          <ClubSquare club={club} />
-                          <span>{club}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {match.isMarginMatch ? (
-                    <WholeNumberField
-                      id={`margin-${match.matchUid}`}
-                      label="Winning margin"
-                      hint="The first match of the round breaks ties: the closer your margin, the better."
-                      optional
-                      min={0}
-                      max={300}
-                      value={entry?.margin ?? null}
-                      onValueChange={(margin) =>
+              <ol className="space-y-3">
+                {group.matches.map((match) => {
+                  const entry = draft[match.matchUid];
+                  return (
+                    <MatchTipCard
+                      key={match.matchUid}
+                      match={match}
+                      pickedClub={entry?.pickedClub ?? null}
+                      margin={entry?.margin ?? null}
+                      season={view.season}
+                      nowMs={nowMs}
+                      onPickClub={(club) =>
+                        setDraft((current) => ({
+                          ...current,
+                          [match.matchUid]: {
+                            pickedClub: club,
+                            margin: current[match.matchUid]?.margin ?? null,
+                          },
+                        }))
+                      }
+                      onMarginChange={(margin) =>
                         setDraft((current) => ({
                           ...current,
                           [match.matchUid]: {
@@ -322,66 +391,96 @@ export function TipSheet({ initialView }: { initialView: TippingRoundView }): Re
                           },
                         }))
                       }
-                      onErrorChange={(_, error) => setMarginError(error)}
-                      className="flex max-w-80 flex-col gap-2"
-                      labelClassName={fieldLabelStyles}
-                      inputClassName={cn(fieldStyles(), 'max-w-32')}
+                      onMarginErrorChange={setMarginError}
                     />
-                  ) : null}
-                </fieldset>
+                  );
+                })}
+              </ol>
+            </section>
+          ))}
+
+          {message ? (
+            <p
+              role={message.tone === 'error' ? 'alert' : 'status'}
+              className={cn(alertStyles({ tone: message.tone }), 'p-4 font-sans text-sm')}
+            >
+              {message.text}
+            </p>
+          ) : null}
+
+          {openMatches.length > 0 ? (
+            <div
+              data-sticky-save={hasPendingSave ? 'true' : 'false'}
+              className={cn(
+                'flex flex-wrap items-center justify-between gap-4',
+                hasPendingSave &&
+                  'sticky bottom-4 z-20 rounded-cut border-2 border-foreground bg-card px-4 py-3 shadow-hard'
               )}
-            </li>
-          );
-        })}
-      </ol>
+            >
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={save}
+                  disabled={saving || changed.length === 0 || marginError !== null}
+                  aria-describedby="tip-save-status"
+                  className={buttonStyles({ variant: 'primary' })}
+                >
+                  {saving ? 'Saving tips' : 'Save tips'}
+                </button>
+                {hasPendingSave ? (
+                  <button
+                    type="button"
+                    onClick={discardChanges}
+                    disabled={saving}
+                    className={buttonStyles({ variant: 'outline', size: 'sm' })}
+                  >
+                    <RotateCcw className="size-3.5" aria-hidden="true" />
+                    <span>Discard</span>
+                  </button>
+                ) : null}
+              </div>
+              <p id="tip-save-status" className="font-sans text-sm text-muted-foreground">
+                {marginError
+                  ? 'Fix the margin before saving.'
+                  : changed.length === 0
+                    ? marginWithoutClub
+                      ? 'Pick a winner on the margin match to save your margin.'
+                      : untipped > 0
+                        ? `${untipped === 1 ? 'One match' : `${untipped} matches`} still to tip.`
+                        : 'All changes saved.'
+                    : `${changed.length === 1 ? 'One change' : `${changed.length} changes`} to save.`}
+              </p>
+            </div>
+          ) : null}
 
-      {message ? (
-        <p
-          role={message.tone === 'error' ? 'alert' : 'status'}
-          className={cn(alertStyles({ tone: message.tone }), 'p-4 font-sans text-sm')}
-        >
-          {message.text}
-        </p>
-      ) : null}
-
-      {openMatches.length > 0 ? (
-        <div
-          data-sticky-save={hasPendingSave ? 'true' : 'false'}
-          className={cn(
-            'flex flex-wrap items-center gap-4',
-            hasPendingSave &&
-              'sticky bottom-4 z-20 rounded-cut border-2 border-foreground bg-card px-4 py-3 shadow-hard'
-          )}
-        >
-          <button
-            type="button"
-            onClick={save}
-            disabled={saving || changed.length === 0 || marginError !== null}
-            aria-describedby="tip-save-status"
-            className={buttonStyles({ variant: 'primary' })}
-          >
-            {saving ? 'Saving tips' : 'Save tips'}
-          </button>
-          <p id="tip-save-status" className="font-sans text-sm text-muted-foreground">
-            {marginError
-              ? 'Fix the margin before saving.'
-              : changed.length === 0
-                ? marginWithoutClub
-                  ? 'Pick a winner on the margin match to save your margin.'
-                  : untipped > 0
-                    ? `${untipped === 1 ? 'One match' : `${untipped} matches`} still to tip.`
-                    : 'No changes to save.'
-                : `${changed.length === 1 ? 'One change' : `${changed.length} changes`} to save.`}
+          <p className="font-sans text-sm text-muted-foreground">
+            Your tips count in every comp you are in.{' '}
+            <Link href="/tipping/comps" className={textLinkStyles}>
+              See your comps
+            </Link>
           </p>
         </div>
-      ) : null}
 
-      <p className="font-sans text-sm text-muted-foreground">
-        Your tips count in every comp you are in.{' '}
-        <Link href="/tipping/comps" className={textLinkStyles}>
-          See your comps
-        </Link>
-      </p>
+        <TipSheetSidebar
+          season={view.season}
+          round={view.round}
+          tippedCount={totalTipped}
+          totalMatches={view.matches.length}
+          correctCount={view.correct}
+          nextLockAt={view.nextLockAt}
+          nowMs={nowMs}
+          marginSummary={marginSummary}
+          seasonPulse={view.seasonPulse}
+          comps={comps}
+          gauntlet={gauntlet}
+          jokerRound={jokerRound}
+          jokerLocked={Boolean(view.jokerLocked)}
+          firstMatchLocked={Boolean(view.firstMatchLocked)}
+          jokerBusy={jokerBusy}
+          jokerError={jokerError}
+          onToggleJoker={() => void toggleJoker()}
+        />
+      </div>
     </div>
   );
 }

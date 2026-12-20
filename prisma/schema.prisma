@@ -23,6 +23,8 @@ model User {
   tippingCompsOwned      TippingComp[]          @relation("TippingCompOwner")
   tippingMemberships     TippingCompMember[]
   tips                   Tip[]
+  tippingGauntletPicks   TippingGauntletPick[]
+  tippingJokerRounds     TippingJokerRound[]
   createdAt              DateTime               @default(now())
 
   @@index([createdAt])
@@ -786,6 +788,7 @@ model AflMatch {
   lastUpdatedAt         DateTime          @default(now()) @updatedAt
   playerStats           PlayerMatchStat[]
   tips                  Tip[]
+  tippingGauntletPicks  TippingGauntletPick[]
 
   @@index([season, roundNumber])
   @@index([status, startTimeUtc])
@@ -2208,6 +2211,7 @@ model TippingComp {
   season            Int
   missedTip         TippingMissedTipRule @default(AWAY)
   perfectRoundBonus Int                  @default(0)
+  jokerEnabled      Boolean              @default(false)
   createdAt         DateTime             @default(now())
   updatedAt         DateTime             @updatedAt
   owner             User                 @relation("TippingCompOwner", fields: [ownerId], references: [id], onDelete: Restrict)
@@ -2250,4 +2254,39 @@ model Tip {
   @@index([season, round])
   @@index([matchUid])
   @@index([userId, season])
+}
+
+/// One tipster's Gauntlet (survival) pick for a round: pick one club per round with no repeats
+/// across the season. Eliminated if the club loses or a round finishes without a pick.
+model TippingGauntletPick {
+  id         String   @id @default(cuid())
+  userId     String
+  season     Int
+  round      Int
+  matchUid   String
+  pickedClub String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  match      AflMatch @relation(fields: [matchUid], references: [matchUid], onDelete: Restrict)
+
+  @@unique([userId, season, round])
+  @@unique([userId, season, pickedClub])
+  @@index([season, round])
+  @@index([userId, season])
+}
+
+/// A tipster's once-per-season Joker round (doubles round tip points). Can be moved or cancelled
+/// until the chosen round's first match starts.
+model TippingJokerRound {
+  id        String   @id @default(cuid())
+  userId    String
+  season    Int
+  round     Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, season])
+  @@index([season, round])
 }

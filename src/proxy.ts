@@ -165,6 +165,7 @@ export function proxy(request: NextRequest): NextResponse {
     // `/tipping` itself is the public tipping home page; the space behind it needs a session.
     '/tipping/hub',
     '/tipping/play',
+    '/tipping/gauntlet',
     '/tipping/comps',
   ];
   // `/leagues/join` renders a public invite welcome card for signed-out invitees and forwards

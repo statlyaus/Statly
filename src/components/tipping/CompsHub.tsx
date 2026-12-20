@@ -92,6 +92,7 @@ export function CompsHub({
   const [compName, setCompName] = useState('');
   const [rule, setRule] = useState<Rule>('AWAY');
   const [bonus, setBonus] = useState(0);
+  const [jokerEnabled, setJokerEnabled] = useState(false);
   const [showRules, setShowRules] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -146,6 +147,7 @@ export function CompsHub({
         displayName,
         missedTip: rule,
         perfectRoundBonus: bonus,
+        jokerEnabled,
       });
       if (!ok || !json || !json.success) {
         setCreateError(
@@ -162,6 +164,7 @@ export function CompsHub({
   const missedTipSummary =
     rule === 'NONE' ? 'No points for missed tips' : `${MISSED_TIP_LABEL[rule]} for missed tips`;
   const bonusSummary = bonus === 0 ? 'no perfect-round bonus' : `+${bonus} perfect-round bonus`;
+  const jokerSummary = jokerEnabled ? ' · 2× Joker round on' : '';
   const showCompactIdentity = !editingName && Boolean(displayName.trim());
   const formatCodeAsMonospace = Boolean(joinCode.trim()) && !looksLikeUrl(joinCode);
 
@@ -318,7 +321,7 @@ export function CompsHub({
               Join a comp
             </h2>
             {hasInitialCode ? (
-              <span className={badgeStyles({ tone: 'brand', size: 'sm' })}>Invite link</span>
+              <span className={badgeStyles({ tone: 'accent', size: 'sm' })}>Invite link</span>
             ) : null}
           </div>
           <form onSubmit={join} className="space-y-4">
@@ -396,6 +399,7 @@ export function CompsHub({
                   </p>
                   <p className="font-sans text-sm text-foreground">
                     {missedTipSummary} · {bonusSummary}
+                    {jokerSummary}
                   </p>
                 </div>
                 <button
@@ -448,6 +452,29 @@ export function CompsHub({
                           className={chipStyles({ picked: bonus === value })}
                         >
                           {value === 0 ? 'None' : `+${value}`}
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+                  <fieldset className="space-y-2">
+                    <legend className="text-sm font-medium text-foreground">
+                      Joker round (2× points once per season)
+                    </legend>
+                    <div className="flex flex-wrap gap-2">
+                      {(
+                        [
+                          { value: false, label: 'Off' },
+                          { value: true, label: 'On (2× round)' },
+                        ] as const
+                      ).map((option) => (
+                        <button
+                          key={option.label}
+                          type="button"
+                          aria-pressed={jokerEnabled === option.value}
+                          onClick={() => setJokerEnabled(option.value)}
+                          className={chipStyles({ picked: jokerEnabled === option.value })}
+                        >
+                          {option.label}
                         </button>
                       ))}
                     </div>
