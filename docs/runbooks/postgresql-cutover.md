@@ -20,7 +20,7 @@ that are still open have no recorded evidence yet; close them with the evidence,
 The Firebase Hosting setup that sends `statly-fantasy.web.app` to Cloud Run is not in this repository
 (`firebase.json` has no `hosting` block). Pushes to `main` deploy changed workloads through
 `.github/workflows/deploy-fantasy-gcp.yml` (#1888); it does not run `tofu apply` or migrations.
-Firebase Hosting caches prerendered pages for a year and clears its CDN only on a new Hosting
+Firebase Hosting caches pre-rendered pages for a year and clears its CDN only on a new Hosting
 release, so after a web rollout the workflow clones the live Hosting version and releases the clone.
 The deployer service account has `roles/firebasehosting.admin` for this (granted 2026-12-21). On
 2026-12-15 `/api/health` on `statly-fantasy-web` reported the database healthy and Redis `degraded`.
