@@ -11,7 +11,7 @@ export default function LeagueLoading() {
             <div className="h-10 w-24 bg-muted" />
             <div className="h-10 w-24 bg-muted" />
           </div>
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
             <div className="h-64 bg-muted" />
             <div className="h-64 bg-muted" />
           </div>

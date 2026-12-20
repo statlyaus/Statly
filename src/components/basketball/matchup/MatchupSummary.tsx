@@ -146,7 +146,7 @@ export function MatchupCategoryTable({
           <tr className="border-b border-border text-xs text-muted-foreground">
             <th
               scope="col"
-              className="sticky left-0 z-10 w-16 bg-card px-3 py-2 text-left font-semibold sm:w-24"
+              className="sticky left-0 z-20 w-16 bg-card px-3 py-2 text-left font-semibold shadow-[1px_0_0_0_var(--border)] sm:w-24"
             >
               <span className="sr-only sm:not-sr-only">Category</span>
             </th>
@@ -179,7 +179,7 @@ export function MatchupCategoryTable({
               <tr key={row.category} className="h-14 border-b border-border last:border-b-0">
                 <th
                   scope="row"
-                  className="sticky left-0 z-10 bg-card px-3 text-left font-semibold text-foreground"
+                  className="sticky left-0 z-10 bg-card px-3 text-left font-semibold text-foreground shadow-[1px_0_0_0_var(--border)]"
                 >
                   <abbr title={category.label} className="no-underline">
                     {category.shortLabel}

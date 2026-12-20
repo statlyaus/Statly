@@ -64,7 +64,7 @@ function PlayerIdentityCell({
       scope="row"
       className={cn(
         tableStyles.td,
-        'sticky left-0 z-[1] bg-card font-normal transition-colors group-hover:bg-muted sm:px-5'
+        'sticky left-0 z-[1] bg-card font-normal shadow-[1px_0_0_0_var(--border)] transition-colors group-hover:bg-muted sm:px-5'
       )}
     >
       <div className="flex min-w-0 items-center gap-3">
@@ -205,7 +205,7 @@ function PlayerRowActions({
     <td
       className={cn(
         tableStyles.td,
-        'sticky right-0 z-[1] bg-card border-l border-border/60 px-3 transition-colors group-hover:bg-muted'
+        'sticky right-0 z-[1] bg-card px-3 shadow-[-1px_0_0_0_var(--border)] transition-colors group-hover:bg-muted'
       )}
     >
       <div className="grid grid-cols-[44px_44px_1fr] items-center gap-2 sm:grid-cols-3">
