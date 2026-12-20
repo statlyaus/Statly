@@ -143,12 +143,12 @@ export async function saveTips(
             INSERT INTO "Tip" ("id", "userId", "matchUid", "season", "round", "pickedClub", "margin", "createdAt", "updatedAt")
             SELECT t.id, ${userId}, m."matchUid", m."season", m."roundNumber", t.picked_club, t.margin,
                    (now() AT TIME ZONE 'UTC'), (now() AT TIME ZONE 'UTC')
-              FROM unnest(
-                ${ids}::text[],
-                ${matchUids}::text[],
-                ${pickedClubs}::text[],
-                ${margins}::int4[]
-              ) AS t(id, match_uid, picked_club, margin)
+              FROM (
+                SELECT unnest(${ids}::text[]) AS id,
+                       unnest(${matchUids}::text[]) AS match_uid,
+                       unnest(${pickedClubs}::text[]) AS picked_club,
+                       unnest(${margins}::int4[]) AS margin
+              ) AS t
               JOIN "AflMatch" m ON m."matchUid" = t.match_uid
              WHERE m."season" = ${season}
                AND m."roundNumber" = ${round}
