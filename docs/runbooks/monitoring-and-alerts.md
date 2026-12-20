@@ -38,6 +38,18 @@ The other crons (daily, injuries, trades, draft reminders, the other NBA jobs) a
 the plan's included quota is billed. To monitor one, add it to `CRON_MONITORS` and wrap its route in
 `monitorCronRun`; a unit test keeps each monitor's schedule equal to its Netlify function's.
 
+On fantasy production (Cloud Run, since 2026-12-14) Cloud Scheduler calls these routes, and
+`compute.tf` sets `SENTRY_CRON_MONITORS_DISABLED=true`, so no route checks in there: Sentry Developer
+Free includes one cron monitor. A failed run still shows in Cloud Scheduler's job status and logs,
+and anything a route logs as an error still reaches Sentry. Turning monitors back on, or adding them
+for the other six scheduled routes, is a Sentry plan decision for the owner.
+
+`tests/unit/fantasyProductionSchedulerRoutes.test.ts` reads every job in
+`infrastructure/fantasy-production/scheduler.tf` and fails when its route file is missing, does not
+export the job's `http_method` (`POST`), or never reaches `isCronOrSchedulerAuthorized`, the shared
+helper that accepts the scheduler's Google OIDC token as well as `CRON_SECRET`. #1904 fixed
+`/api/cron/prune-lobby`, which exported only `GET` and answered every scheduled run with 405.
+
 ## Stalled scoring round
 
 `/api/cron/scoring` reports a league round that is still not FINAL 12 hours
@@ -53,6 +65,19 @@ route's JSON (`stalledRounds`) carry the detail for each reason:
 | `afl-matches-not-final` | `aflMatchIdsNotFinal`  | An AFL match in the round is not final in the fixture. Check the stats/fixture ingest for that match; if the source is wrong, fix the data.                             |
 | `afl-results-missing`   | `waitingOnResults`     | A No Losers league waits on a stored AFL result. See [Missing AFL match result](#missing-afl-match-result).                                                             |
 | `unresolved-matchups`   | `unresolvedMatchupIds` | Two-team matchups stayed unscored. See [unscored finalized matchups](unscored-finalized-matchups.md).                                                                   |
+
+A league where no team has a rostered player (it published its competition but never drafted) is not
+scored and its rounds are never reported as stalled. The run lists it in `skippedLeagues` with reason
+`no-rostered-players` and logs the warning `Scheduled round scoring skipped a league with no rostered
+players` every hour, without failing. It needs no action from us: the commissioner has to run the draft.
+
+The same run re-scores a FINAL regular-season round whose AFL stats were corrected after it was
+finalised, for 14 days after the round starts
+([rules](../product/league-competition-rules.md#standings-and-finals)). Each changed result is a
+`FINAL_ROUND_RESCORED` audit row with trigger `cron`. If such a round cannot be re-scored (for
+example `UNSCORED_MATCHUP_IN_FINAL_ROUND`), the run logs `Scheduled round scoring failed for a
+league` and answers 500 every hour until it is fixed or the window ends; the league's other rounds
+still score.
 
 ## Bloodsucker sweep
 

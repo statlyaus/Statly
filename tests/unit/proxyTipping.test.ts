@@ -55,18 +55,21 @@ describe('proxy tipping routing', () => {
     }
   );
 
-  it.each(['/tipping', '/tipping/play', '/tipping/comps?code=ABCD1234'])(
-    'redirects fantasy.statly.com.au%s to tipping.statly.com.au',
-    (path) => {
-      delete process.env.STATLY_TRADES_ONLY;
-      const request = new NextRequest(`https://fantasy.statly.com.au${path}`, {
-        headers: { host: 'fantasy.statly.com.au' },
-      });
-      const response = proxy(request);
-      expect(response.status).toBe(307);
-      expect(response.headers.get('location')).toBe(`https://tipping.statly.com.au${path}`);
-    }
-  );
+  it.each([
+    '/tipping',
+    '/tipping/play',
+    '/tipping/play?season=2027&round=4',
+    '/tipping/comps?code=ABCD1234',
+    '/tipping/comps/abc?round=7',
+  ])('redirects fantasy.statly.com.au%s to tipping.statly.com.au', (path) => {
+    delete process.env.STATLY_TRADES_ONLY;
+    const request = new NextRequest(`https://fantasy.statly.com.au${path}`, {
+      headers: { host: 'fantasy.statly.com.au' },
+    });
+    const response = proxy(request);
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe(`https://tipping.statly.com.au${path}`);
+  });
 
   it.each(['/dashboard', '/players', '/drafts/practice', '/leagues/join?code=XYZ'])(
     'redirects tipping.statly.com.au%s to fantasy.statly.com.au',

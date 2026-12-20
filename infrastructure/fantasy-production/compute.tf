@@ -468,15 +468,6 @@ resource "google_cloud_run_v2_job" "etl" {
             }
           }
         }
-        env {
-          name = "FIREBASE_SERVICE_ACCOUNT_JSON_BASE64"
-          value_source {
-            secret_key_ref {
-              secret  = google_secret_manager_secret.fantasy["firebase_admin_sa"].secret_id
-              version = "latest"
-            }
-          }
-        }
       }
     }
   }

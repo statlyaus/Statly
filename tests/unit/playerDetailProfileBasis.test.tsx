@@ -85,4 +85,34 @@ describe('PlayerDetail category profile', () => {
     expect(within(profile).queryByText('Disposals')).toBeNull();
     expect(within(profile).queryByText('Hitouts')).toBeNull();
   });
+
+  it('renders signed Statly Z metrics, floor-to-ceiling range, and category Z takeaways', async () => {
+    fetchApi.mockResolvedValue([
+      {
+        season: 2026,
+        round: 4,
+        opponent: 'West Coast',
+        statlyZScore: 2.4,
+        totalValue: 2.4,
+        categoryZScores: { intercepts: 1.4, goals: -0.6 },
+        stats: { goals: 0, intercepts: 6 },
+      },
+      {
+        season: 2026,
+        round: 3,
+        opponent: 'Carlton',
+        statlyZScore: -1.2,
+        totalValue: -1.2,
+        categoryZScores: { intercepts: 0.8, goals: -0.6 },
+        stats: { goals: 0, intercepts: 4 },
+      },
+    ]);
+
+    render(<PlayerDetail player={player} />);
+
+    expect(await screen.findByText('Per-game averages')).toBeTruthy();
+    expect(screen.getByText('-1.2 to +2.4')).toBeTruthy();
+    expect(screen.getByText('Intercepts (+1.10 Z)')).toBeTruthy();
+    expect(screen.getByText('Goals (-0.60 Z)')).toBeTruthy();
+  });
 });

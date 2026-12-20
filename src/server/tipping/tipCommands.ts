@@ -117,7 +117,7 @@ export async function saveTips(
   }
 
   const eligibleTips = tips.filter((tip) => liveMatchUids.has(tip.matchUid));
-  const saved = eligibleTips.length
+  const { saved, matches } = eligibleTips.length
     ? await client.$transaction(async (tx) => {
         await tx.user.upsert({
           where: { id: userId },
@@ -155,19 +155,28 @@ export async function saveTips(
           );
           if (rows[0]) landed.push(rows[0]);
         }
-        return landed;
+        // Read why the others did not land before the commit: a read failing after it would
+        // report tips that did land as not saved.
+        const landedUids = new Set(landed.map((tip) => tip.matchUid));
+        const unlanded = eligibleTips.filter((tip) => !landedUids.has(tip.matchUid));
+        const unlandedMatches = unlanded.length
+          ? await tx.aflMatch.findMany({
+              where: { matchUid: { in: unlanded.map((tip) => tip.matchUid) } },
+              select: {
+                matchUid: true,
+                season: true,
+                roundNumber: true,
+                homeTeam: true,
+                awayTeam: true,
+              },
+            })
+          : [];
+        return { saved: landed, matches: unlandedMatches };
       })
-    : [];
+    : { saved: [], matches: [] };
 
   const landedUids = new Set(saved.map((tip) => tip.matchUid));
   const missing = tips.filter((tip) => !landedUids.has(tip.matchUid));
-  const liveMissing = missing.filter((tip) => liveMatchUids.has(tip.matchUid));
-  const matches = liveMissing.length
-    ? await client.aflMatch.findMany({
-        where: { matchUid: { in: liveMissing.map((tip) => tip.matchUid) } },
-        select: { matchUid: true, season: true, roundNumber: true, homeTeam: true, awayTeam: true },
-      })
-    : [];
   const byUid = new Map(matches.map((match) => [match.matchUid, match]));
   const refused = missing.map((tip) => {
     if (!liveMatchUids.has(tip.matchUid)) {

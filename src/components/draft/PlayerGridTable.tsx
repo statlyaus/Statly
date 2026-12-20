@@ -176,7 +176,10 @@ export function PlayerGridTable({
                   <th
                     scope="col"
                     rowSpan={visibleCategories.length > 0 ? 2 : 1}
-                    className={cn(tableStyles.th, 'sticky left-0 z-20 bg-muted sm:px-5')}
+                    className={cn(
+                      tableStyles.th,
+                      'sticky left-0 z-20 bg-muted shadow-[1px_0_0_0_var(--border)] sm:px-5'
+                    )}
                   >
                     Player
                   </th>
@@ -213,7 +216,10 @@ export function PlayerGridTable({
                   <th
                     scope="col"
                     rowSpan={visibleCategories.length > 0 ? 2 : 1}
-                    className={cn(tableStyles.th, 'sticky right-0 z-20 bg-muted sm:px-5')}
+                    className={cn(
+                      tableStyles.th,
+                      'sticky right-0 z-20 bg-muted px-3 shadow-[-1px_0_0_0_var(--border)]'
+                    )}
                   >
                     Actions
                   </th>

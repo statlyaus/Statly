@@ -2,19 +2,40 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const findManyMock = vi.fn();
 const loggerErrorMock = vi.fn();
+const loggerWarnMock = vi.fn();
+// Every league has a rostered player unless a test lists it here.
+const undraftedLeagueIds = new Set<string>();
 
 vi.mock('@/lib/logger', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: (...args: unknown[]) => loggerErrorMock(...args) },
+  logger: {
+    info: vi.fn(),
+    warn: (...args: unknown[]) => loggerWarnMock(...args),
+    error: (...args: unknown[]) => loggerErrorMock(...args),
+  },
 }));
 
 vi.mock('@/lib/prisma', () => ({
-  prisma: { leagueCompetitionRound: { findMany: (...args: unknown[]) => findManyMock(...args) } },
+  prisma: {
+    leagueCompetitionRound: { findMany: (...args: unknown[]) => findManyMock(...args) },
+    leagueRosterPlayer: {
+      findMany: async ({ where }: { where: { leagueId: { in: string[] } } }) =>
+        where.leagueId.in
+          .filter((leagueId) => !undraftedLeagueIds.has(leagueId))
+          .map((leagueId) => ({ leagueId })),
+    },
+  },
 }));
 
 vi.mock('@/server/etl/etlRoundData', () => ({ getRoundMatches: vi.fn(async () => []) }));
 
 vi.mock('@/server/leagues/matchupReadModel', () => ({
   recalculateLeagueRoundMatchups: vi.fn(),
+}));
+
+// FINAL rounds whose AFL stats were corrected after they were finalised; none unless a test sets them.
+const correctedRoundsMock = vi.fn(async (): Promise<unknown[]> => []);
+vi.mock('./finalRoundStatCorrections', () => ({
+  findFinalRoundsWithCorrectedStats: () => correctedRoundsMock(),
 }));
 
 const { scoreStartedLeagueRounds, STALLED_ROUND_GRACE_HOURS } =
@@ -86,6 +107,32 @@ describe('scoreStartedLeagueRounds stalled rounds', () => {
   afterEach(() => {
     findManyMock.mockReset();
     loggerErrorMock.mockReset();
+    loggerWarnMock.mockReset();
+    undraftedLeagueIds.clear();
+  });
+
+  it('skips a league with no rostered players instead of reporting its rounds as stalled', async () => {
+    undraftedLeagueIds.add('league-a');
+    findManyMock.mockResolvedValue([
+      startedRound('league-a', 3),
+      startedRound('league-a', 4),
+      startedRound('league-b', 3),
+    ]);
+    const recalculate = vi.fn(async () => unavailable(3, [ROUND_START, lastMatchStart]));
+    const now = new Date(lastMatchStart.getTime() + (STALLED_ROUND_GRACE_HOURS + 1) * HOUR);
+
+    const run = await scoreStartedLeagueRounds(now, recalculate as never);
+
+    expect(run.skippedLeagues).toEqual([{ leagueId: 'league-a', reason: 'no-rostered-players' }]);
+    expect(recalculate).toHaveBeenCalledTimes(1);
+    expect(recalculate).toHaveBeenCalledWith({ leagueId: 'league-b', round: 3, finalize: false });
+    expect(run.leagues.map((league) => league.leagueId)).toEqual(['league-b']);
+    // A league with players whose round stalls still fails the run.
+    expect(run.stalledRounds).toMatchObject([{ leagueId: 'league-b', round: 3 }]);
+    expect(loggerWarnMock).toHaveBeenCalledWith(
+      'Scheduled round scoring skipped a league with no rostered players',
+      { leagueId: 'league-a', rounds: [3, 4] }
+    );
   });
 
   it('reports a round still unavailable past the grace period after its last match', async () => {
@@ -270,5 +317,31 @@ describe('scoreStartedLeagueRounds stalled rounds', () => {
     expect(seenCaches[0]).toBeInstanceOf(Map);
     expect(seenCaches[1]).toBe(seenCaches[0]);
     expect(getCurrentRoundEtlDataCache()).toBeUndefined();
+  });
+
+  it('rescores a FINAL round with corrected stats once, in round order, without blocking later rounds', async () => {
+    findManyMock.mockResolvedValue([startedRound('league-a', 4)]);
+    correctedRoundsMock.mockResolvedValueOnce([
+      { leagueId: 'league-a', round: 3, startsAt: ROUND_START, season: 2026 },
+      { leagueId: 'league-a', round: 4, startsAt: ROUND_START, season: 2026 },
+    ]);
+    const recalculate = vi.fn(async ({ round }: { round: number }) => {
+      if (round === 3) throw new Error('UNSCORED_MATCHUP_IN_FINAL_ROUND');
+      return scored(round, 'LIVE', [{ matchId: 'm1', startsAt: ROUND_START, status: 'live' }]);
+    });
+
+    const run = await scoreStartedLeagueRounds(
+      new Date(ROUND_START.getTime() + HOUR),
+      recalculate as never
+    );
+
+    expect(recalculate.mock.calls.map(([args]) => args)).toEqual([
+      { leagueId: 'league-a', round: 3, finalize: false },
+      { leagueId: 'league-a', round: 4, finalize: false },
+    ]);
+    expect(run.leagues[0]).toMatchObject({
+      error: 'UNSCORED_MATCHUP_IN_FINAL_ROUND',
+      rounds: [{ round: 4, status: 'LIVE' }],
+    });
   });
 });

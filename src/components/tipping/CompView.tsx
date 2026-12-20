@@ -345,7 +345,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
                       scope="col"
                       className={cn(
                         tableStyles.th,
-                        'sticky left-0 z-10 bg-muted shadow-[1px_0_0_0_var(--border)]'
+                        'sticky left-0 z-20 bg-muted shadow-[1px_0_0_0_var(--border)]'
                       )}
                     >
                       Tipster

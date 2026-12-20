@@ -32,10 +32,7 @@ function positionTileClasses(position: string): string {
   }
 }
 
-export default function PracticeDraftBoardModal({
-  state,
-  onClose,
-}: PracticeDraftBoardModalProps) {
+export default function PracticeDraftBoardModal({ state, onClose }: PracticeDraftBoardModalProps) {
   const totalRounds = getTotalRounds(state.config.positionLimits);
   const teamCount = state.config.teamCount;
 
@@ -52,7 +49,7 @@ export default function PracticeDraftBoardModal({
       aria-label="Full draft board"
     >
       <div className="flex max-h-[90vh] w-full max-w-[1400px] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
           <div>
             <h2 className="text-lg font-semibold">Full Draft Board</h2>
             <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
@@ -88,11 +85,11 @@ export default function PracticeDraftBoardModal({
           </button>
         </div>
 
-        <div className="overflow-auto p-4 [scrollbar-gutter:stable]">
+        <div className="min-h-0 flex-1 overflow-auto p-4 [scrollbar-gutter:stable]">
           <table className="w-full border-separate border-spacing-1.5 text-xs">
             <thead className="sticky top-0 z-10 bg-card">
               <tr>
-                <th className="sticky left-0 z-20 w-12 bg-card px-2 py-1.5 text-left text-muted-foreground">
+                <th className="sticky left-0 z-20 w-12 bg-card px-2 py-1.5 text-center text-muted-foreground">
                   Rd
                 </th>
                 {state.teams.map((team) => (

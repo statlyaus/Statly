@@ -3,8 +3,8 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { normalizeClub, normalizePlayerName } from './footywirePositions';
 
 /**
- * Footywire identity provider: links the ETL's Footywire player ids (`player_uid` in Firestore
- * `player_match_stats`, e.g. `ply_marcus_bontempelli`) to Statly `Player` rows through
+ * Footywire identity provider: links the ETL's Footywire player ids (`footywirePlayerUid` in
+ * PostgreSQL `PlayerMatchStat`, e.g. `ply_marcus_bontempelli`) to Statly `Player` rows through
  * `PlayerExternalIdentity` rows with provider `footywire`.
  *
  * Links are made only by a reviewed manifest (docs/runbooks/player-identity.md). A proposal offers
@@ -167,11 +167,17 @@ export function validateReviewedFootywireIdentityManifest(
   };
 }
 
+export type FootywireIdentityMappingPlan = {
+  create: FootywireIdentityMapping[];
+  unchanged: FootywireIdentityMapping[];
+  blockers: string[];
+};
+
 export function planFootywireIdentityMappings(input: {
   mappings: readonly FootywireIdentityMapping[];
   existingIdentities: readonly FootywireIdentityMapping[];
   existingPlayerIds: ReadonlySet<string>;
-}) {
+}): FootywireIdentityMappingPlan {
   const playerByExternal = new Map(
     input.existingIdentities.map((identity) => [identity.externalId, identity.playerId])
   );
@@ -241,7 +247,10 @@ async function planWithClient(client: IdentityClient, manifest: ReviewedFootywir
 }
 
 /** Dry run: what applying the manifest would create, keep and refuse. Writes nothing. */
-export function planFootywireIdentityManifest(client: IdentityClient, manifestValue: unknown) {
+export function planFootywireIdentityManifest(
+  client: IdentityClient,
+  manifestValue: unknown
+): Promise<FootywireIdentityMappingPlan> {
   return planWithClient(client, validateReviewedFootywireIdentityManifest(manifestValue));
 }
 

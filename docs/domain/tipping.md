@@ -15,8 +15,16 @@ were chosen by the owner's standing instruction on 2026-12-16 where a choice was
   statement that succeeds only while the match is still `scheduled`, starts after the database's
   clock, sits in the requested season and round, and has the tipped club playing.
   The command reports which tips landed and why the others did not (`locked`, `club-not-playing`,
-  `not-in-round`). The fixture is refreshed every 15 minutes while the live guard runs, so a match
+  `not-in-round`), and works out those reasons before it commits. Once the tips are committed the
+  save answers with them, even if re-reading the round afterwards fails (`round` is then `null`).
+  The fixture is refreshed every 15 minutes while the live guard runs, so a match
   brought forward at short notice can take tips up to its stored start time.
+- A match stays locked once its stored start has passed. If a later fixture refresh pushes the
+  start back (a delayed bounce), the fixture ETL keeps the stored start and marks the match in
+  progress (`holdStartedMatches` in `etl/fixtureIngest.ts`), so tipping does not reopen after other
+  tipsters' picks and the tip split have been shown. The stored start can then read a few minutes
+  earlier than the real bounce. A start pushed back by more than 6 hours is a postponement: the
+  ETL takes the new start, so the match reopens for tipping until the replay starts.
 - The margin match is the round's first match by start time (then by match id). A tip on it may
   carry a predicted winning margin from 0 to 300; a margin on any other match is refused.
 - If a time change puts another match first after a tipster saved a margin, the margin stays on
@@ -60,7 +68,9 @@ scored is stored, so a corrected result re-scores every comp the next time it is
   nothing is scheduled). Members (`TippingCompMember`) each choose a
   tipping name. An owner can run up to 10 comps; a comp holds up to 500 tipsters.
 - Join by code or by pasting the invite link (`/tipping/comps?code=…`). Joining is rate limited per
-  user because codes are short.
+  user because codes are short. A tipping page that sends a signed-out visitor to sign in keeps its
+  query in `next` (the invite code, the tip sheet's season and round, a comp's round), and the
+  fantasy host's `/tipping…` redirect to `tipping.statly.com.au` keeps it too.
 - Only the owner can rename the comp, change its rules, issue a new code or remove a tipster.
   Removing a tipster also issues a new code, so they cannot rejoin with the old one. The scoring rules
   lock once any match of the comp's season has started, so nobody can re-score results already in.

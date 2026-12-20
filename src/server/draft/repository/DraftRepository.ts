@@ -397,6 +397,24 @@ export class DraftRepository {
     return draft?.leagueId ?? null;
   }
 
+  /**
+   * Whether the current pick's deadline has passed by the database clock. The web app and the draft
+   * worker run on different hosts, so their clocks can disagree; this one decides whether a late
+   * manual pick or the expiry auto-pick wins. `now()` is the transaction's start time, and the
+   * column holds UTC without a zone, as tipping's lock guard compares it. No deadline is not expired.
+   */
+  async isPickDeadlinePassed(
+    tx: TxClient,
+    draft: { id: string; leagueId: string }
+  ): Promise<boolean> {
+    const rows = await tx.$queryRaw<Array<{ expired: boolean | null }>>`
+      SELECT "pickDeadlineAt" <= (now() AT TIME ZONE 'UTC') AS expired
+      FROM "Draft"
+      WHERE id = ${draft.id} AND "leagueId" = ${draft.leagueId}
+    `;
+    return rows[0]?.expired === true;
+  }
+
   async getDraftAggregate(tx: TxClient, draftId: string): Promise<DraftAggregate | null> {
     const draft = await tx.draft.findUnique({
       where: { id: draftId },

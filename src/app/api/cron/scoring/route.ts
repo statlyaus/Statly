@@ -13,7 +13,9 @@ export const dynamic = 'force-dynamic';
 // Called hourly by netlify/functions/cron-scoring.mts. Any league that fails, or any round still not
 // FINAL past its grace period, answers 500, so the scheduler and the Sentry cron monitor log the run as
 // failed; the other leagues and rounds are still scored. The same run re-scores No Losers rounds scored
-// on an AFL result that has since been corrected (#1295); a failed re-score also answers 500.
+// on an AFL result that has since been corrected (#1295); a failed re-score also answers 500. A league
+// where no team has a player (published but never drafted) is listed in `skippedLeagues` and does not
+// fail the run.
 export async function GET(request: NextRequest) {
   if (!(await isCronOrSchedulerAuthorized(request))) {
     return NextResponse.json(
@@ -43,6 +45,7 @@ async function runScheduledScoring(): Promise<NextResponse> {
       logger.info('Scheduled round scoring ran', {
         leagues: run.leagues.length,
         rounds: run.leagues.reduce((sum, league) => sum + league.rounds.length, 0),
+        skippedLeagueIds: run.skippedLeagues.map((league) => league.leagueId),
         resultCorrectionRounds: resultCorrections.rounds.length,
         // Rounds a correction could not re-score yet (stats unavailable); retried next run.
         resultCorrectionPendingRounds: resultCorrections.pending.length,

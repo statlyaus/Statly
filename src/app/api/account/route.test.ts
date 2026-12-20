@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
       findUnique: vi.fn(),
       delete: vi.fn(),
       update: vi.fn(),
+      upsert: vi.fn(),
     },
     leagueMember: { updateMany: vi.fn() },
     league: { findMany: vi.fn(async (): Promise<Array<{ id: string }>> => []) },
@@ -45,6 +46,7 @@ vi.mock('@/lib/prisma', () => ({
   prisma: {
     user: {
       update: mocks.tx.user.update,
+      upsert: mocks.tx.user.upsert,
     },
     $transaction: async <T>(fn: (tx: typeof mocks.tx) => Promise<T>) => fn(mocks.tx),
   },
@@ -186,7 +188,7 @@ describe('PATCH /api/account', () => {
     expect(response.status).toBe(401);
   });
 
-  it('validates displayName length and updates PostgreSQL User.displayName', async () => {
+  it('validates displayName length and saves PostgreSQL User.displayName', async () => {
     mocks.getAuthenticatedUserId.mockResolvedValue('user-1');
 
     const tooShort = await PATCH(
@@ -197,7 +199,7 @@ describe('PATCH /api/account', () => {
     );
     expect(tooShort.status).toBe(400);
 
-    mocks.tx.user.update.mockResolvedValue({ displayName: 'Robbo Coach' });
+    mocks.tx.user.upsert.mockResolvedValue({ displayName: 'Robbo Coach' });
     const ok = await PATCH(
       new NextRequest('http://localhost/api/account', {
         method: 'PATCH',
@@ -206,11 +208,13 @@ describe('PATCH /api/account', () => {
     );
     expect(ok.status).toBe(200);
     expect(await ok.json()).toEqual({ ok: true, displayName: 'Robbo Coach' });
-    expect(mocks.tx.user.update).toHaveBeenCalledWith({
-      where: { id: 'user-1' },
-      data: { displayName: 'Robbo Coach' },
-      select: { displayName: true },
-    });
+    expect(mocks.tx.user.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'user-1' },
+        update: { displayName: 'Robbo Coach' },
+        select: { displayName: true },
+      })
+    );
   });
 
   it('rejects cross-origin requests and cookie-only requests without a same-origin header', async () => {
@@ -242,6 +246,6 @@ describe('PATCH /api/account', () => {
       })
     );
     expect(crossOriginPatch.status).toBe(403);
-    expect(mocks.tx.user.update).not.toHaveBeenCalled();
+    expect(mocks.tx.user.upsert).not.toHaveBeenCalled();
   });
 });

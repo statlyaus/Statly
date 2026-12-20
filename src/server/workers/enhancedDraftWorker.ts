@@ -54,11 +54,15 @@ const RELEASE_RECONCILIATION_LOCK_SCRIPT = `
   return 0
 `;
 
-// Every `conflict:` from auto-pick means the job lost a race. The bad request is a backstop for a
-// draft that stopped being live after the worker read it.
+// A `conflict:` from auto-pick means the job lost a race, except "not expired": the job fired on
+// this host's clock but the database clock decides, so a worker clock running ahead fails the job
+// and BullMQ retries it. The bad request is a backstop for a draft that stopped being live after
+// the worker read it.
 const LOST_PICK_EXPIRY_RACE_BAD_REQUESTS = new Set(['bad_request:Draft is not active']);
+const PICK_CLOCK_NOT_EXPIRED = 'conflict:Pick clock has not expired';
 
 function isLostPickExpiryRace(message: string): boolean {
+  if (message === PICK_CLOCK_NOT_EXPIRED) return false;
   return message.startsWith('conflict:') || LOST_PICK_EXPIRY_RACE_BAD_REQUESTS.has(message);
 }
 

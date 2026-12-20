@@ -26,9 +26,7 @@ export function MatchLogFilters({ table, id }: { table: MatchLogTableState; id: 
           <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[minmax(180px,1fr)_140px_auto]">
             <div className="grid grid-cols-2 gap-2">
               <label htmlFor="min-points-input" className={fieldLabelStyles}>
-                <span className="text-xs font-semibold text-muted-foreground">
-                  Min Statly value
-                </span>
+                <span className="text-xs font-semibold text-muted-foreground">Min Statly Z</span>
                 <input
                   id="min-points-input"
                   type="number"
@@ -39,9 +37,7 @@ export function MatchLogFilters({ table, id }: { table: MatchLogTableState; id: 
                 />
               </label>
               <label htmlFor="max-points-input" className={fieldLabelStyles}>
-                <span className="text-xs font-semibold text-muted-foreground">
-                  Max Statly value
-                </span>
+                <span className="text-xs font-semibold text-muted-foreground">Max Statly Z</span>
                 <input
                   id="max-points-input"
                   type="number"

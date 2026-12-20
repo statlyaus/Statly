@@ -10,7 +10,7 @@
  *   an older game is ingested by the next sweep (within about 6 hours, or once a long live window
  *   ends) and then reaches scoring (#1295). A sweep also counts as a recent refresh.
  *
- * Pure, so the schedule is tested without the guard's Firebase start-up.
+ * Pure, so the schedule is tested without the guard's PostgreSQL start-up.
  */
 export type ResultRefreshKind = 'full' | 'recent';
 
@@ -24,9 +24,9 @@ export const RESULTS_SWEEP_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 export const RESULTS_FULL_SWEEP_TIMEOUT_MS = 30 * 60 * 1000;
 
 /**
- * Whether the 6-hour sweep timer has run out. The guard checks it before asking Firestore whether a
- * game started in the last 7 days, so an off-live pass costs no Firestore read until a sweep could
- * actually be due.
+ * Whether the 6-hour sweep timer has run out. The guard checks it before querying PostgreSQL for
+ * whether a game started in the last 7 days, so an off-live pass avoids a database query until a
+ * sweep could actually be due.
  */
 export function fullSweepTimerDue(input: {
   now: number;

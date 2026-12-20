@@ -31,9 +31,7 @@ async function postJson(url: string, body: unknown) {
       body: JSON.stringify(body),
     });
     const json = (await response.json().catch(() => null)) as
-      | { success: true; data: { id: string } }
-      | { success: false; error?: string }
-      | null;
+      { success: true; data: { id: string } } | { success: false; error?: string } | null;
     return { ok: response.ok && Boolean(json?.success), json };
   } catch {
     return {
@@ -205,7 +203,9 @@ export function CompsHub({
             maxLength={40}
             className={fieldStyles()}
             autoComplete="nickname"
-            aria-describedby={nameError ? 'tipping-name-error tipping-name-hint' : 'tipping-name-hint'}
+            aria-describedby={
+              nameError ? 'tipping-name-error tipping-name-hint' : 'tipping-name-hint'
+            }
             aria-invalid={Boolean(nameError)}
           />
         </label>

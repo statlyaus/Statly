@@ -83,7 +83,9 @@ describe('ShareButton', () => {
     const link = await screen.findByText(`${window.location.origin}/afl/trades/7`);
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(link).toHaveAccessibleDescription('Copy failed. Select the link and copy it.');
-    expect(link).toHaveFocus();
-    expect(window.getSelection()?.toString()).toBe(`${window.location.origin}/afl/trades/7`);
+    await waitFor(() => {
+      expect(link).toHaveFocus();
+      expect(window.getSelection()?.toString()).toBe(`${window.location.origin}/afl/trades/7`);
+    });
   });
 });

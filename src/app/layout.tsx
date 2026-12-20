@@ -6,6 +6,8 @@ import webManifest from '../../public/manifest.json';
 
 import '@/index.css';
 
+import { GoogleAnalytics } from '@/components/analytics/GoogleAnalytics';
+
 import { PageTransitionOverlay } from '@/components/navigation/PageTransitionOverlay';
 import { PageErrorBoundary } from '@/components/ui/ErrorBoundary';
 
@@ -56,6 +58,12 @@ export const metadata: Metadata = {
   },
 };
 
+const rawMeasurementId = process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID?.trim() ?? '';
+const gaMeasurementId =
+  process.env.NODE_ENV === 'production' && /^G-[A-Z0-9]+$/i.test(rawMeasurementId)
+    ? rawMeasurementId
+    : null;
+
 export default function RootLayout({ children }: { readonly children: ReactNode }): ReactElement {
   return (
     <html
@@ -64,6 +72,7 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
       className={`${geist.variable} ${saira.variable} ${caveat.variable}`}
     >
       <body className="font-sans" suppressHydrationWarning>
+        {gaMeasurementId ? <GoogleAnalytics measurementId={gaMeasurementId} /> : null}
         <PageTransitionOverlay />
         <PageErrorBoundary name="RootLayout">{children}</PageErrorBoundary>
       </body>

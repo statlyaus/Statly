@@ -277,7 +277,7 @@ function TeamBoxScoreTable({ matchup, side }: { matchup: MatchupModel; side: 'ho
     <div className={cn(tableStyles.frame, 'overflow-hidden')}>
       <div className="relative overflow-x-auto">
         <table
-          className={cn(tableStyles.table, 'min-w-[720px]')}
+          className={cn(tableStyles.table, 'min-w-[760px] table-fixed')}
           aria-label={`${teamName} box score`}
         >
           <caption className="border-b border-border px-4 py-2.5 text-left font-display text-base font-bold text-foreground">
@@ -287,7 +287,7 @@ function TeamBoxScoreTable({ matchup, side }: { matchup: MatchupModel; side: 'ho
             <tr className={tableStyles.headRow}>
               <th
                 scope="col"
-                className={cn(tableStyles.th, 'sticky left-0 z-10 w-[4.75rem] bg-muted py-2')}
+                className={cn(tableStyles.th, 'sticky left-0 z-20 w-[4.75rem] bg-muted py-2')}
               >
                 Slot
               </th>
@@ -295,7 +295,7 @@ function TeamBoxScoreTable({ matchup, side }: { matchup: MatchupModel; side: 'ho
                 scope="col"
                 className={cn(
                   tableStyles.th,
-                  'sticky left-[4.75rem] z-10 bg-muted px-2 py-2 shadow-[1px_0_0_0_var(--border)]'
+                  'sticky left-[4.75rem] z-20 bg-muted px-2 py-2 shadow-[1px_0_0_0_var(--border)]'
                 )}
               >
                 Player
@@ -367,7 +367,7 @@ function TeamBoxScoreTable({ matchup, side }: { matchup: MatchupModel; side: 'ho
                   colSpan={2}
                   className={cn(
                     tableStyles.td,
-                    'sticky left-0 z-10 bg-muted py-2 text-left text-xs font-semibold'
+                    'sticky left-0 z-10 bg-muted py-2 text-left text-xs font-semibold shadow-[1px_0_0_0_var(--border)]'
                   )}
                 >
                   Team total

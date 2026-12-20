@@ -70,13 +70,15 @@ const PlayerSummaryCard: React.FC<Props> = ({ player }) => {
               <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 Games
               </div>
-              <div className="mt-1 text-3xl font-bold">{games ?? '-'}</div>
+              <div className="mt-1 text-2xl font-bold leading-tight tabular-nums">
+                {games ?? '-'}
+              </div>
             </div>
             <div className="border border-border p-4">
               <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 Position
               </div>
-              <div className="mt-1 text-2xl font-bold">{displayPosition}</div>
+              <div className="mt-1 text-2xl font-bold leading-tight">{displayPosition}</div>
             </div>
           </div>
         </div>

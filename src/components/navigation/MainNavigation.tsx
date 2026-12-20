@@ -337,74 +337,82 @@ export default function MainNavigation({
                     {!isTippingPath ? (
                       <>
                         <div className="rounded-lg border border-border bg-muted p-4">
-                          <p className="text-xs font-semibold text-muted-foreground">Quick actions</p>
-                      <div className="mt-3 space-y-3">
-                        <PlayerSearch placeholder="Search players" size="md" variant="default" />
-                        {showLeagueSwitcher ? <LeagueSwitcher /> : null}
-                      </div>
-                    </div>
+                          <p className="text-xs font-semibold text-muted-foreground">
+                            Quick actions
+                          </p>
+                          <div className="mt-3 space-y-3">
+                            <PlayerSearch
+                              placeholder="Search players"
+                              size="md"
+                              variant="default"
+                            />
+                            {showLeagueSwitcher ? <LeagueSwitcher /> : null}
+                          </div>
+                        </div>
 
-                    <div className="rounded-lg border border-border bg-card p-2 lg:hidden">
-                      <p className="px-3 pt-2 text-xs font-semibold text-muted-foreground">
-                        Navigate
-                      </p>
-                      <div className="mt-2 space-y-1">
-                        {signedInNavigationItems.map((item) => {
-                          const isActive = isNavActive(pathname, item.href);
-                          return (
-                            <Link
-                              key={item.name}
-                              href={item.href}
-                              onClick={() => setIsMobileOpen(false)}
-                              aria-current={isActive ? 'page' : undefined}
-                              className={`flex items-start gap-3 rounded-md px-3 py-3 transition ${
-                                isActive
-                                  ? 'bg-accent text-brand-bar'
-                                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                              }`}
-                            >
-                              <span className="mt-0.5">{item.icon}</span>
-                              <span className="min-w-0">
-                                <span className="block text-sm font-medium">{item.name}</span>
-                                <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                                  {item.description}
-                                </span>
-                              </span>
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    </div>
+                        <div className="rounded-lg border border-border bg-card p-2 lg:hidden">
+                          <p className="px-3 pt-2 text-xs font-semibold text-muted-foreground">
+                            Navigate
+                          </p>
+                          <div className="mt-2 space-y-1">
+                            {signedInNavigationItems.map((item) => {
+                              const isActive = isNavActive(pathname, item.href);
+                              return (
+                                <Link
+                                  key={item.name}
+                                  href={item.href}
+                                  onClick={() => setIsMobileOpen(false)}
+                                  aria-current={isActive ? 'page' : undefined}
+                                  className={`flex items-start gap-3 rounded-md px-3 py-3 transition ${
+                                    isActive
+                                      ? 'bg-accent text-brand-bar'
+                                      : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                                  }`}
+                                >
+                                  <span className="mt-0.5">{item.icon}</span>
+                                  <span className="min-w-0">
+                                    <span className="block text-sm font-medium">{item.name}</span>
+                                    <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                                      {item.description}
+                                    </span>
+                                  </span>
+                                </Link>
+                              );
+                            })}
+                          </div>
+                        </div>
 
-                    <div className="rounded-lg border border-border bg-card p-2 lg:hidden">
-                      <p className="px-3 pt-2 text-xs font-semibold text-muted-foreground">Tools</p>
-                      <div className="mt-2 space-y-1">
-                        {toolsNavigationItem.submenu?.map((item) => {
-                          const isActive = isNavActive(pathname, item.href);
-                          return (
-                            <Link
-                              key={item.name}
-                              href={item.href}
-                              onClick={() => setIsMobileOpen(false)}
-                              aria-current={isActive ? 'page' : undefined}
-                              className={`flex items-start gap-3 rounded-md px-3 py-3 transition ${
-                                isActive
-                                  ? 'bg-accent text-brand-bar'
-                                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                              }`}
-                            >
-                              <span className="mt-0.5">{item.icon}</span>
-                              <span className="min-w-0">
-                                <span className="block text-sm font-medium">{item.name}</span>
-                                <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                                  {item.description}
-                                </span>
-                              </span>
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    </div>
+                        <div className="rounded-lg border border-border bg-card p-2 lg:hidden">
+                          <p className="px-3 pt-2 text-xs font-semibold text-muted-foreground">
+                            Tools
+                          </p>
+                          <div className="mt-2 space-y-1">
+                            {toolsNavigationItem.submenu?.map((item) => {
+                              const isActive = isNavActive(pathname, item.href);
+                              return (
+                                <Link
+                                  key={item.name}
+                                  href={item.href}
+                                  onClick={() => setIsMobileOpen(false)}
+                                  aria-current={isActive ? 'page' : undefined}
+                                  className={`flex items-start gap-3 rounded-md px-3 py-3 transition ${
+                                    isActive
+                                      ? 'bg-accent text-brand-bar'
+                                      : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                                  }`}
+                                >
+                                  <span className="mt-0.5">{item.icon}</span>
+                                  <span className="min-w-0">
+                                    <span className="block text-sm font-medium">{item.name}</span>
+                                    <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                                      {item.description}
+                                    </span>
+                                  </span>
+                                </Link>
+                              );
+                            })}
+                          </div>
+                        </div>
                       </>
                     ) : null}
 

@@ -151,7 +151,7 @@ export function PlayerLeagueAvailabilityPanel({
                     <div className="flex min-w-0 items-start gap-2.5">
                       <span
                         className={cn(
-                          'mt-2 h-2 w-2 shrink-0 rounded-full',
+                          'mt-1.5 h-2 w-2 shrink-0 rounded-full',
                           getStatusDotClass(row.status)
                         )}
                         aria-hidden="true"

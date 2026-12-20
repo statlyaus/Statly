@@ -1,0 +1,181 @@
+import 'server-only';
+
+import { prisma } from '@/lib/prisma';
+import { RANKING_ETL_KEY, type RankingCategory } from '@/server/rankings/getCategoryRankings';
+import { REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
+
+const STATLY_Z_CATEGORIES: readonly RankingCategory[] = REAL_DATA_NINE_CATEGORY_PRESET;
+const BASELINE_CACHE_TTL_MS = 5 * 60 * 1000;
+
+export type CategoryDistribution = {
+  mean: number;
+  stdDev: number;
+  sampleSize: number;
+};
+
+export type SeasonCategoryBaseline = Record<RankingCategory, CategoryDistribution | null>;
+
+export type MatchStatlyZResult = {
+  statlyZScore: number | null;
+  categoryZScores: Partial<Record<RankingCategory, number>>;
+  categoriesScored: number;
+};
+
+type CachedBaseline = {
+  baseline: SeasonCategoryBaseline;
+  expiresAt: number;
+};
+
+const seasonBaselineCache = new Map<number, CachedBaseline>();
+
+function roundZ(value: number): number {
+  const rounded = Math.round(value * 100) / 100;
+  return Object.is(rounded, -0) ? 0 : rounded;
+}
+
+export function readMatchCategoryStat(
+  statsJson: unknown,
+  category: RankingCategory
+): number | null {
+  if (!statsJson || typeof statsJson !== 'object' || Array.isArray(statsJson)) return null;
+  const source = statsJson as Record<string, unknown>;
+  const raw = source[RANKING_ETL_KEY[category]] ?? source[category];
+  if (raw === null || raw === undefined || raw === '') return null;
+  const numeric = typeof raw === 'number' ? raw : Number(raw);
+  return Number.isFinite(numeric) ? numeric : null;
+}
+
+export function computeSeasonCategoryBaselines(
+  rows: ReadonlyArray<{ season: number; statsJson: unknown }>
+): Map<number, SeasonCategoryBaseline> {
+  const buckets = new Map<number, Record<RankingCategory, number[]>>();
+
+  for (const row of rows) {
+    if (!Number.isFinite(row.season) || row.season <= 0) continue;
+    let seasonValues = buckets.get(row.season);
+    if (!seasonValues) {
+      seasonValues = Object.fromEntries(
+        STATLY_Z_CATEGORIES.map((category) => [category, [] as number[]])
+      ) as Record<RankingCategory, number[]>;
+      buckets.set(row.season, seasonValues);
+    }
+
+    for (const category of STATLY_Z_CATEGORIES) {
+      const value = readMatchCategoryStat(row.statsJson, category);
+      if (value !== null) {
+        seasonValues[category].push(value);
+      }
+    }
+  }
+
+  const baselines = new Map<number, SeasonCategoryBaseline>();
+  for (const [season, seasonValues] of buckets.entries()) {
+    const baseline = Object.fromEntries(
+      STATLY_Z_CATEGORIES.map((category) => {
+        const values = seasonValues[category];
+        if (values.length === 0) return [category, null];
+        const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+        const variance =
+          values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length;
+        return [
+          category,
+          {
+            mean,
+            stdDev: Math.sqrt(variance),
+            sampleSize: values.length,
+          },
+        ];
+      })
+    ) as SeasonCategoryBaseline;
+
+    baselines.set(season, baseline);
+  }
+
+  return baselines;
+}
+
+export function scoreMatchStatlyZ(
+  statsJson: unknown,
+  baseline: SeasonCategoryBaseline | undefined
+): MatchStatlyZResult {
+  const categoryZScores: Partial<Record<RankingCategory, number>> = {};
+  let total = 0;
+  let categoriesScored = 0;
+
+  for (const category of STATLY_Z_CATEGORIES) {
+    const value = readMatchCategoryStat(statsJson, category);
+    if (value === null) continue;
+
+    const distribution = baseline?.[category];
+    if (!distribution) continue;
+
+    const rawZ = distribution.stdDev > 0 ? (value - distribution.mean) / distribution.stdDev : 0;
+    total += rawZ;
+    categoriesScored += 1;
+    categoryZScores[category] = roundZ(rawZ);
+  }
+
+  if (categoriesScored === 0) {
+    return {
+      statlyZScore: null,
+      categoryZScores: {},
+      categoriesScored: 0,
+    };
+  }
+
+  return {
+    statlyZScore: roundZ(total),
+    categoryZScores,
+    categoriesScored,
+  };
+}
+
+export async function loadSeasonCategoryBaselines(
+  seasons: readonly number[]
+): Promise<Map<number, SeasonCategoryBaseline>> {
+  const uniqueSeasons = Array.from(
+    new Set(seasons.filter((season) => Number.isFinite(season) && season > 0))
+  );
+  const result = new Map<number, SeasonCategoryBaseline>();
+  if (uniqueSeasons.length === 0) return result;
+
+  const now = Date.now();
+  const missingSeasons: number[] = [];
+
+  for (const season of uniqueSeasons) {
+    const cached = seasonBaselineCache.get(season);
+    if (cached && cached.expiresAt > now) {
+      result.set(season, cached.baseline);
+    } else {
+      missingSeasons.push(season);
+    }
+  }
+
+  if (missingSeasons.length === 0) return result;
+
+  const seasonRows = await prisma.playerMatchStat.findMany({
+    where: { season: { in: missingSeasons } },
+    select: {
+      season: true,
+      statsJson: true,
+    },
+  });
+
+  const computed = computeSeasonCategoryBaselines(seasonRows);
+  for (const season of missingSeasons) {
+    const baseline = computed.get(season);
+    if (baseline) {
+      seasonBaselineCache.set(season, {
+        baseline,
+        expiresAt: now + BASELINE_CACHE_TTL_MS,
+      });
+      result.set(season, baseline);
+    }
+  }
+
+  return result;
+}
+
+export function clearSeasonBaselineCacheForTests(): void {
+  seasonBaselineCache.clear();
+}

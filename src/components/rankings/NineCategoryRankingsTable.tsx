@@ -248,7 +248,7 @@ function NineCategoryRankingsTable({
           >
             <table className={cn(tableStyles.table, 'min-w-full')}>
               <caption className="sr-only">Nine category player rankings table</caption>
-              <thead className="sticky top-0 z-20 border-b-[1.5px] border-foreground bg-muted print:static">
+              <thead className="sticky top-0 z-10 border-b-[1.5px] border-foreground bg-muted print:static">
                 <tr
                   className={cn(tableStyles.headRow, 'border-b-[1.5px] border-foreground bg-muted')}
                 >
@@ -265,7 +265,7 @@ function NineCategoryRankingsTable({
                     aria-sort={ariaSort('playerName')}
                     className={cn(
                       tableStyles.th,
-                      'sticky left-0 z-10 bg-muted px-3 py-0 align-middle'
+                      'sticky left-0 z-20 bg-muted px-3 py-0 align-middle shadow-[1px_0_0_0_var(--border)]'
                     )}
                   >
                     {sortButton('playerName', 'Player', 'Player')}

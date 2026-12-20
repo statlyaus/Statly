@@ -2,6 +2,9 @@ import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { getRoundMatches } from '@/server/etl/etlRoundData';
 
+import { normalizeCompetitionRules } from './competitionRules';
+import { findFinalRoundsWithCorrectedStats } from './finalRoundStatCorrections';
+import { isRoundLineupLocked } from './lineupService';
 import { normalizeRoundMatchStatus, type RawRoundMatch } from './liveStatsAdapter';
 import { recalculateLeagueRoundMatchups } from './matchupReadModel';
 import { withRoundEtlDataCache } from './roundEtlDataCache';
@@ -55,26 +58,41 @@ export interface StalledLeagueRound {
   waitingOnResults?: string[];
 }
 
+/**
+ * A league with started rounds that the run did not score. `no-rostered-players`: no team in the league
+ * has a player (it published its competition but never drafted), so none of its matchups can be scored.
+ * Reported on every run until a team has players; it does not fail the run.
+ */
+export interface SkippedScoringLeague {
+  leagueId: string;
+  reason: 'no-rostered-players';
+}
+
 export interface ScheduledRoundScoringRun {
   leagues: ScheduledRoundScoringLeague[];
   failedLeagueIds: string[];
   stalledRounds: StalledLeagueRound[];
+  skippedLeagues: SkippedScoringLeague[];
 }
 
 /**
- * Gives a published round its official start time once the AFL fixture for it has been loaded.
+ * Keeps each published round's start time on the AFL fixture's first bounce.
  *
- * Publication reads the fixture once and is never repeated, so a competition published before the
- * fixture was ingested keeps rounds with no start time, which the scoring job below never selects.
- * Only rounds still waiting for fixture data (PENDING, no start time) on the league's current
- * fixture version are filled in, with the same earliest-start rule and SCHEDULED status that
- * publication uses. A round whose AFL matches are not loaded yet stays pending.
+ * Publication reads the fixture once and is never repeated. So a round published before the fixture
+ * was loaded (PENDING, no start time) gets its start here, with the same earliest-start rule and
+ * SCHEDULED status that publication uses, and stays pending while its AFL matches are not loaded.
+ * A SCHEDULED round that has not started yet follows the fixture when the AFL moves its first game:
+ * earlier always (player move locks and the Thursday lock read this time), later only while its
+ * lineups have not locked, so a move never reopens a locked round. A round that has started, locked
+ * or finished keeps its start time. Only the league's current fixture version is touched.
  */
-export async function fillPendingRoundStartTimes(): Promise<number> {
-  const pendingRounds = await prisma.leagueCompetitionRound.findMany({
+export async function refreshRoundStartTimes(now = new Date()): Promise<number> {
+  const openRounds = await prisma.leagueCompetitionRound.findMany({
     where: {
-      status: 'PENDING',
-      startsAt: null,
+      OR: [
+        { status: 'PENDING', startsAt: null },
+        { status: 'SCHEDULED', startsAt: { gt: now }, lockedAt: null },
+      ],
       aflRound: { not: null },
       league: {
         settings: { competitionRulesVersion: { gt: 0 }, competitionStatus: { not: 'SETUP' } },
@@ -82,22 +100,31 @@ export async function fillPendingRoundStartTimes(): Promise<number> {
     },
     select: {
       id: true,
+      status: true,
+      startsAt: true,
+      lockedAt: true,
+      fallbackLockAt: true,
       fixtureVersion: true,
       aflRound: true,
       season: { select: { year: true } },
-      league: { select: { settings: { select: { competitionRulesVersion: true } } } },
+      league: {
+        select: {
+          settings: { select: { competitionRulesVersion: true, competitionRulesJson: true } },
+        },
+      },
     },
   });
 
   const startsAtByAflRound = new Map<string, Date | null>();
-  let filled = 0;
-  for (const competitionRound of pendingRounds) {
-    const { aflRound } = competitionRound;
+  let updated = 0;
+  for (const competitionRound of openRounds) {
+    const { aflRound, startsAt: storedStartsAt } = competitionRound;
+    const settings = competitionRound.league.settings;
     const year = competitionRound.season?.year;
     if (
       aflRound === null ||
       year == null ||
-      competitionRound.fixtureVersion !== competitionRound.league.settings.competitionRulesVersion
+      competitionRound.fixtureVersion !== settings.competitionRulesVersion
     ) {
       continue;
     }
@@ -110,28 +137,46 @@ export async function fillPendingRoundStartTimes(): Promise<number> {
       );
     }
     const startsAt = startsAtByAflRound.get(key);
-    if (!startsAt) continue;
+    if (!startsAt || startsAt.getTime() === storedStartsAt?.getTime()) continue;
+    if (
+      storedStartsAt &&
+      startsAt > storedStartsAt &&
+      isRoundLineupLocked(
+        normalizeCompetitionRules(settings.competitionRulesJson, 'goals'),
+        competitionRound,
+        now
+      )
+    ) {
+      continue;
+    }
 
-    await prisma.$transaction([
-      prisma.leagueCompetitionRound.updateMany({
-        where: { id: competitionRound.id, status: 'PENDING', startsAt: null },
+    const moved = await prisma.$transaction(async (tx) => {
+      const round = await tx.leagueCompetitionRound.updateMany({
+        where: {
+          id: competitionRound.id,
+          status: competitionRound.status,
+          startsAt: storedStartsAt,
+          lockedAt: null,
+        },
         data: { status: 'SCHEDULED', startsAt },
-      }),
-      prisma.leagueMatchup.updateMany({
-        where: { competitionRoundId: competitionRound.id, startsAt: null },
+      });
+      if (round.count === 0) return false; // Changed by another run since it was read.
+      await tx.leagueMatchup.updateMany({
+        where: { competitionRoundId: competitionRound.id, startsAt: storedStartsAt },
         data: { startsAt },
-      }),
-    ]);
-    filled += 1;
+      });
+      return true;
+    });
+    if (moved) updated += 1;
   }
 
-  if (filled > 0) logger.info('Filled in official round start times', { rounds: filled });
-  return filled;
+  if (updated > 0) logger.info('Updated official round start times', { rounds: updated });
+  return updated;
 }
 
 /**
- * Rescores every round of a published competition that has started and is not FINAL, after filling
- * in the start times of rounds published before the AFL fixture was loaded.
+ * Rescores every round of a published competition that has started and is not FINAL, after
+ * bringing round start times in line with the AFL fixture (`refreshRoundStartTimes`).
  *
  * It calls the same recalculation as the commissioner route, always with `finalize: false`, so a round
  * becomes FINAL only when `recalculateLeagueRoundMatchups` itself decides it: every AFL match of the
@@ -140,17 +185,21 @@ export async function fillPendingRoundStartTimes(): Promise<number> {
  * run before every AFL match was final again writes a scored matchup back to LIVE while its round
  * stays FINAL (owner decision E5). Nothing else would ever re-finalise that matchup, and a
  * Bloodsucker bite on it stays suspended, freezing the victim (#1343). Such a round is rescored each
- * run until the matchup is FINAL again; its failure never stops the league's later rounds.
+ * run until the matchup is FINAL again; its failure never stops the league's later rounds. A FINAL
+ * regular-season round whose AFL stats were corrected after it was finalised is rescored the same way
+ * (`findFinalRoundsWithCorrectedStats`), within its correction window; each changed result is
+ * audited by the recalculation.
  *
  * A round that stays open is not a league failure (later rounds still score), but once it is still not
  * FINAL past `STALLED_ROUND_GRACE_HOURS` it is returned in `stalledRounds` with its `reason` and logged
- * as an error, so the cron run reports a failure instead of a success.
+ * as an error, so the cron run reports a failure instead of a success. A league where no team has a
+ * player is not scored at all: it is returned in `skippedLeagues` and logged as a warning.
  */
 export async function scoreStartedLeagueRounds(
   now = new Date(),
   recalculate: typeof recalculateLeagueRoundMatchups = recalculateLeagueRoundMatchups
 ): Promise<ScheduledRoundScoringRun> {
-  await fillPendingRoundStartTimes();
+  await refreshRoundStartTimes(now);
 
   const startedRounds = await prisma.leagueCompetitionRound.findMany({
     where: {
@@ -208,6 +257,36 @@ export async function scoreStartedLeagueRounds(
       recovering: competitionRound.status === 'FINAL',
     });
     roundsByLeagueId.set(competitionRound.leagueId, rounds);
+  }
+  const correctedRounds = await findFinalRoundsWithCorrectedStats(now);
+  for (const { leagueId, round, startsAt, season } of correctedRounds) {
+    const rounds = roundsByLeagueId.get(leagueId) ?? [];
+    if (rounds.some((listed) => listed.round === round)) continue;
+    rounds.push({ round, startsAt, season, recovering: true });
+    rounds.sort((a, b) => a.round - b.round);
+    roundsByLeagueId.set(leagueId, rounds);
+  }
+
+  // A league that published its competition but never drafted has no players on any roster, so its
+  // rounds can never be scored. Reporting each one as stalled would fail every run for every league.
+  const rosteredLeagueIds = new Set(
+    (
+      await prisma.leagueRosterPlayer.findMany({
+        where: { leagueId: { in: [...roundsByLeagueId.keys()] } },
+        select: { leagueId: true },
+        distinct: ['leagueId'],
+      })
+    ).map((row) => row.leagueId)
+  );
+  const skippedLeagues: SkippedScoringLeague[] = [];
+  for (const [leagueId, rounds] of roundsByLeagueId) {
+    if (rosteredLeagueIds.has(leagueId)) continue;
+    roundsByLeagueId.delete(leagueId);
+    skippedLeagues.push({ leagueId, reason: 'no-rostered-players' });
+    logger.warn('Scheduled round scoring skipped a league with no rostered players', {
+      leagueId,
+      rounds: rounds.map(({ round }) => round),
+    });
   }
 
   const leagues: ScheduledRoundScoringLeague[] = [];
@@ -269,6 +348,7 @@ export async function scoreStartedLeagueRounds(
     leagues,
     failedLeagueIds: leagues.flatMap((league) => (league.error ? [league.leagueId] : [])),
     stalledRounds,
+    skippedLeagues,
   };
 }
 

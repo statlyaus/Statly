@@ -1,7 +1,7 @@
 /**
  * AFL fixture ingest: turns the rows `fetch_fw_fixture.R` reads from Footywire through fitzRoy into
- * the Firestore `matches` documents that lineup locks, competition timing, live scoring and the
- * stats processor's live gate read. Pure: no Firebase here, so it is tested without credentials.
+ * the PostgreSQL `AflMatch` rows that lineup locks, competition timing, live scoring and the
+ * stats processor's live gate read. Pure: no database client here, so it is tested without credentials.
  *
  * Every rule fails closed. A row with an unknown club, venue or start time, or a completed-match
  * count the fixture cannot explain, rejects the whole batch before anything is written.
@@ -352,6 +352,35 @@ export function changedFixtureMatches(
   });
 }
 
+/**
+ * A match locks for tipping once its stored start has passed, and other tipsters' picks and the tip
+ * split show from then on. A later refresh that pushes the start back (a delayed bounce) must not
+ * reopen it, so a match whose stored start has passed keeps that start and stays at least
+ * `in_progress`. A start moved earlier is taken as listed, and so is a postponement: a start pushed
+ * back by more than `DELAYED_BOUNCE_HOLD_MS` is a different game day, and holding it would keep the
+ * live stats window open and close the final one before the replay ends.
+ */
+export const DELAYED_BOUNCE_HOLD_MS = 6 * 3_600_000;
+
+export function holdStartedMatches(
+  matches: readonly FixtureMatch[],
+  stored: ReadonlyMap<string, Record<string, unknown>>,
+  now: Date
+): FixtureMatch[] {
+  return matches.map((match) => {
+    const storedStart = stored.get(match.match_uid)?.start_time_utc;
+    if (typeof storedStart !== 'string') return match;
+    const storedMs = Date.parse(storedStart);
+    const delayMs = Date.parse(match.start_time_utc) - storedMs;
+    if (storedMs > now.getTime() || delayMs <= 0 || delayMs > DELAYED_BOUNCE_HOLD_MS) return match;
+    return {
+      ...match,
+      start_time_utc: storedStart,
+      status: match.status === 'final' ? 'final' : 'in_progress',
+    };
+  });
+}
+
 export async function ingestFixtureRows(
   rows: readonly FixtureSourceRow[],
   deps: {
@@ -362,7 +391,8 @@ export async function ingestFixtureRows(
   }
 ): Promise<{ matches: number; written: number }> {
   const matches = buildFixtureMatches(rows, deps.now, { round: deps.round });
-  const changed = changedFixtureMatches(matches, await deps.readStored(matches[0].season));
+  const stored = await deps.readStored(matches[0].season);
+  const changed = changedFixtureMatches(holdStartedMatches(matches, stored, deps.now), stored);
   if (changed.length > 0) await deps.write(changed);
   return { matches: matches.length, written: changed.length };
 }

@@ -78,25 +78,37 @@ function roundRobin(teamCount: number, round: number): Array<[number, number]> {
 const GAME_SLOTS_HOURS = [0, 24.2, 42.25, 45.1, 48.1, 65.7, 67.8, 70.2, 72.8];
 
 async function seedAflFixtures({
+  prisma,
   now,
   players,
   liveRound,
 }: {
+  prisma: PrismaClient;
   now: Date;
   players: Array<{ club: string }>;
   liveRound: number;
 }) {
-  if (!process.env.FIRESTORE_EMULATOR_HOST) {
-    console.warn('[local-in-season] FIRESTORE_EMULATOR_HOST not set; skipping AFL fixtures.');
-    return;
-  }
-  // Same local project id the full local stack gives the emulators and the web app.
-  const projectId = process.env.STATLY_LOCAL_PROJECT_ID || 'statly-4cbed';
-  if (!process.env.GCLOUD_PROJECT) process.env.GCLOUD_PROJECT = projectId;
-  if (!process.env.GOOGLE_CLOUD_PROJECT) process.env.GOOGLE_CLOUD_PROJECT = projectId;
-  const { adminDb } = await import('../../src/lib/firebaseAdmin');
   const season = now.getFullYear();
   const clubs = [...new Set(players.map((player) => player.club))].sort();
+  const prefix = `local-in-season-${season}-`;
+
+  await prisma.aflMatch.deleteMany({
+    where: { matchUid: { startsWith: prefix } },
+  });
+
+  const matches: Array<{
+    matchUid: string;
+    season: number;
+    roundNumber: number;
+    homeTeam: string;
+    awayTeam: string;
+    venue: string;
+    startTimeUtc: Date;
+    status: 'scheduled' | 'in_progress' | 'final';
+    confirmedByeTeamsJson: string[];
+    dataSource: string;
+  }> = [];
+
   for (let round = 1; round <= ROUNDS; round += 1) {
     const aflRound = round + 20;
     // Round starts on the same Thursday evening the fantasy round opens.
@@ -104,7 +116,6 @@ async function seedAflFixtures({
     const shift = round % clubs.length;
     const order = [...clubs.slice(shift), ...clubs.slice(0, shift)];
     const byes = round === liveRound + 1 ? order.splice(order.length - 2, 2) : [];
-    const batch = adminDb.batch();
     for (let index = 0; index < order.length / 2; index += 1) {
       const startsAt = new Date(roundStart.getTime() + GAME_SLOTS_HOURS[index] * 60 * 60 * 1000);
       const status =
@@ -117,22 +128,26 @@ async function seedAflFixtures({
               : startsAt.getTime() < now.getTime()
                 ? 'in_progress'
                 : 'scheduled';
-      const id = `local-in-season-${season}-r${aflRound}-${index + 1}`;
-      batch.set(adminDb.collection('matches').doc(id), {
-        match_uid: id,
+      const id = `${prefix}r${aflRound}-${index + 1}`;
+      matches.push({
+        matchUid: id,
         season,
-        round_number: aflRound,
-        home_team: order[index * 2],
-        away_team: order[index * 2 + 1],
-        start_time_utc: startsAt.toISOString(),
+        roundNumber: aflRound,
+        homeTeam: order[index * 2],
+        awayTeam: order[index * 2 + 1],
+        venue: 'MCG',
+        startTimeUtc: startsAt,
         status,
-        confirmed_bye_teams: index === 0 ? byes : [],
-        localFixture: true,
+        confirmedByeTeamsJson: index === 0 ? byes : [],
+        dataSource: 'local_fixture',
       });
     }
-    await batch.commit();
   }
-  console.log(`[local-in-season] Wrote AFL fixtures for rounds 21-${20 + ROUNDS} of ${season}.`);
+
+  await prisma.aflMatch.createMany({ data: matches });
+  console.log(
+    `[local-in-season] Wrote ${matches.length} PostgreSQL AflMatch fixtures for rounds 21-${20 + ROUNDS} of ${season}.`
+  );
 }
 
 async function main() {
@@ -428,9 +443,9 @@ async function main() {
       }
     }
 
-    // AFL fixtures for the league's rounds in the local Firestore emulator, so lineups show each
+    // AFL fixtures for the league's rounds in PostgreSQL (`AflMatch`), so lineups show each
     // player's opponent, game time and byes. Two clubs have a bye in the next round.
-    await seedAflFixtures({ now, players, liveRound: LIVE_ROUND });
+    await seedAflFixtures({ prisma, now, players, liveRound: LIVE_ROUND });
 
     // One trade offer waiting on the development user, and one pending waiver claim.
     const proposer = members[2];

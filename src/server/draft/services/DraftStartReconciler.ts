@@ -1,5 +1,6 @@
 import { DRAFT_JOB_OPTIONS, SCHEDULED_DRAFT_LATE_START_WINDOW_MS } from '@/lib/constants/draft';
 import { logger } from '@/lib/logger';
+import { publishLeagueSystemMessage } from '@/server/leagues/social/socialSystemEvents';
 import { draftQueue, getDraftStartJobId } from '@/server/queue/draftQueue';
 
 import { draftRepository, type ScheduledDraftStartCandidate } from '../repository/DraftRepository';
@@ -10,6 +11,15 @@ import { draftRealtimePublisher } from './DraftRealtimePublisher';
 export { SCHEDULED_DRAFT_LATE_START_WINDOW_MS };
 
 const DEFAULT_HORIZON_MS = 30 * 1000;
+
+/** Activity feed event type of the post that says why a scheduled draft did not start. */
+export const DRAFT_START_REFUSED_EVENT_TYPE = 'DRAFT_START_REFUSED';
+
+/** The league Activity post for a refused scheduled start; `reason` is startDraft's refusal. */
+export function draftStartRefusedContent(reason: string): string {
+  const sentence = /[.!?]$/.test(reason) ? reason : `${reason}.`;
+  return `The draft didn't start at its scheduled time. ${sentence} The commissioner can fix this and press Start, or set a new start time.`;
+}
 
 export type ScheduledStartTiming = 'unscheduled' | 'early' | 'due' | 'too-late';
 
@@ -45,6 +55,12 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+// startDraft refuses a draft that has left SCHEDULED. The candidate list said SCHEDULED, so another
+// worker or the commissioner started it in between: a lost race, not a refusal to report.
+function isAlreadyStarted(message: string, draftId: string): boolean {
+  return message.startsWith(`bad_request:Draft ${draftId} is not in a startable state`);
+}
+
 /**
  * The worker's backstop for scheduled draft starts. BullMQ start jobs can be lost (retries
  * exhausted, Redis data loss, a failed enqueue), so every tick this reads SCHEDULED drafts from
@@ -53,8 +69,8 @@ function errorMessage(error: unknown): string {
  * fences the clock version, so this runs on every worker without a lease.
  */
 export class DraftStartReconciler {
-  // Refusals already logged, keyed by draft and start time, so a refused draft logs once.
-  private readonly loggedRefusals = new Set<string>();
+  // Refusals already posted, keyed by draft and start time, so a refused draft is reported once.
+  private readonly reportedRefusals = new Set<string>();
 
   async reconcileDueDrafts(
     options: { now?: Date; horizonMs?: number } = {}
@@ -96,8 +112,8 @@ export class DraftStartReconciler {
     }
 
     // Forget refusals for drafts that left the window, so the set stays bounded.
-    for (const key of this.loggedRefusals) {
-      if (!seenRefusalKeys.has(key)) this.loggedRefusals.delete(key);
+    for (const key of this.reportedRefusals) {
+      if (!seenRefusalKeys.has(key)) this.reportedRefusals.delete(key);
     }
 
     if (candidates.length > 0) {
@@ -127,14 +143,14 @@ export class DraftStartReconciler {
       result = await draftApplicationService.startDraft({ draftId });
     } catch (error) {
       const message = errorMessage(error);
-      if (message.startsWith('bad_request:')) {
-        this.logRefusalOnce(candidate, message);
-        return 'refused';
-      }
-      if (message.startsWith('conflict:')) {
+      if (message.startsWith('conflict:') || isAlreadyStarted(message, draftId)) {
         // Another worker or the commissioner started it first.
         logger.info('Scheduled draft start lost a race', { draftId, reason: message });
         return 'skipped';
+      }
+      if (message.startsWith('bad_request:')) {
+        await this.reportRefusalOnce(candidate, message);
+        return 'refused';
       }
       throw error;
     }
@@ -174,16 +190,41 @@ export class DraftStartReconciler {
     );
   }
 
-  private logRefusalOnce(candidate: ScheduledDraftStartCandidate, reason: string): void {
+  /**
+   * Tells the league why its draft did not start, in the Activity feed (the channel draft reminders
+   * use), so the commissioner learns of it without reading worker logs. The post is keyed by draft
+   * and start time, so every worker together posts it once; a failed post is retried next tick.
+   */
+  private async reportRefusalOnce(
+    candidate: ScheduledDraftStartCandidate,
+    message: string
+  ): Promise<void> {
     const key = this.refusalKey(candidate);
-    if (this.loggedRefusals.has(key)) return;
-    this.loggedRefusals.add(key);
+    if (this.reportedRefusals.has(key)) return;
+    const { draftId, leagueId, startAt } = candidate;
+    const reason = message.slice('bad_request:'.length).trim();
     logger.warn('Scheduled draft could not start', {
-      draftId: candidate.draftId,
-      leagueId: candidate.leagueId,
-      startAt: candidate.startAt.toISOString(),
-      reason,
+      draftId,
+      leagueId,
+      startAt: startAt.toISOString(),
+      reason: message,
     });
+    try {
+      await publishLeagueSystemMessage({
+        leagueId,
+        eventType: DRAFT_START_REFUSED_EVENT_TYPE,
+        relatedEntityId: `${draftId}:${startAt.getTime()}`,
+        content: draftStartRefusedContent(reason),
+        context: { draftId, draftStartAt: startAt.toISOString(), reason },
+      });
+      this.reportedRefusals.add(key);
+    } catch (error) {
+      logger.warn('Failed to post a scheduled draft start refusal to league activity', {
+        draftId,
+        leagueId,
+        error: errorMessage(error),
+      });
+    }
   }
 }
 

@@ -24,7 +24,10 @@ tests, and this document together.
   lock time. A round published before its AFL fixture was loaded stays pending until the hourly
   scoring job finds the fixture: it then takes the round's first bounce as its start time and becomes
   scheduled, the same as if the fixture had been there at publication, and is scored once it starts.
-  Publication is not reopened.
+  Publication is not reopened. The same hourly run keeps a scheduled round that has not started on
+  its first bounce when the AFL moves that game: an earlier start is always taken, so player move
+  locks and the Thursday lock follow it; a later start only while the round's lineups have not
+  locked. A round that has started, locked or finished keeps its start time.
 - The season status (`LeagueSettings.competitionStatus`) goes `SETUP`, then `PENDING` at publication,
   then `ACTIVE` when its first round is scored (live or final), then `COMPLETE` when every round,
   finals included, is `FINAL` or has no matchup (owner decision 2026-11-15). Finals rounds exist from
@@ -504,6 +507,14 @@ a round whose whole lineup has locked (the Thursday lock or a round deadline has
 the manager can no longer fill his slot there; he leaves the later rounds. Owned by
 `src/server/leagues/playerMoveLock.ts`.
 
+A lineup save takes the League row lock that drops, trades, waiver awards and add-and-drops take,
+then re-reads the roster before it writes. A roster move therefore either commits first, and the save
+answers 409 asking the manager to try again, or waits until the lineup is stored and then removes the
+departed player from it, so a saved open-round lineup never names a player who has left the roster.
+A save that cannot get the row within 8 seconds (round scoring holds it) answers 409 with a "try
+again" message and stores nothing. Owned by `saveMemberLineup` in
+`src/server/leagues/lineupService.ts`.
+
 The same rule keeps a free agent whose AFL game has started in the round in progress from joining a
 roster until the round ends (owner decision 2026-11-11): free-agent Add
 (`POST /api/leagues/[id]/roster/add`, through `src/server/rosters/freeAgentAdd.ts`) answers 409 with
@@ -551,6 +562,22 @@ season, round, matchup, trigger (`manual` with the commissioner as actor, `cron`
 `result-correction`), and the result before and after. A recalculation that reproduces the stored
 result writes none. Standings are recomputed from the corrected round as usual (owner decision
 2026-11-11, process-map finding roster-scoring-11).
+
+AFL stat corrections are applied the same way in every league format. The stats ETL rewrites a
+`PlayerMatchStat` row only when its source checksum changes, and it keeps re-reading the season's
+latest round, so a correction can arrive after a round is `FINAL`. The hourly scoring job re-scores
+a `FINAL` regular-season round when a stat row of its AFL round was written after the round's
+matchups were finalised (with a ten-minute margin for a write that committed while the round was
+being scored), with no actor and trigger `cron`. It does this only while the round started less than
+14 days ago (`FINAL_ROUND_STAT_CORRECTION_WINDOW_DAYS`), and only for the league's active season and
+current fixture version, so an older round or season is never touched. The re-score stamps the
+matchups' `finalizedAt` again, so one correction re-scores a round once (twice at most when the
+correction lands inside the margin). A recorded autosub is never undone, but the re-score runs
+autosub resolution again, so a correction can add one: a bench player who now has a stat row can
+replace a starter who did not play and had no eligible replacement before. Standings follow the new
+result. Finals rounds are never re-scored for a stat correction: their winners advance the bracket
+from the frozen seeds, so a corrected finals stat leaves the stored finals result as it is. A
+corrected regular round still moves the ladder but never the seeds.
 
 In a No Losers league an AFL result can be corrected after the round is `FINAL` (epic #1290 BR-23,
 #1295). The ingest supersedes the stored result row with its reason. The hourly scoring job then
