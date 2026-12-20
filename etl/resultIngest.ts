@@ -81,6 +81,11 @@ export type ResultStoreTransaction = {
   /** The current (not superseded) stored rows of these matches. */
   read(season: number, matchIds: readonly string[]): Promise<StoredMatchResult[]>;
   insert(id: string, result: MatchResult, fetchedAt: Date): Promise<void>;
+  /** Optional batched insert used by PostgreSQL stores to avoid per-row round trips. */
+  insertMany?(
+    entries: ReadonlyArray<{ id: string; result: MatchResult }>,
+    fetchedAt: Date
+  ): Promise<void>;
   markSuperseded(previousId: string, nextId: string, reason: string): Promise<void>;
 };
 
@@ -325,7 +330,14 @@ async function storeMatchResults(
         );
       }
     }
-    for (const result of planned.inserts) await tx.insert(newId(), result, deps.fetchedAt);
+    if (planned.inserts.length > 0) {
+      if (tx.insertMany) {
+        const entries = planned.inserts.map((result) => ({ id: newId(), result }));
+        await tx.insertMany(entries, deps.fetchedAt);
+      } else {
+        for (const result of planned.inserts) await tx.insert(newId(), result, deps.fetchedAt);
+      }
+    }
     for (const { previous, next, reason } of planned.supersedes) {
       // The old row stops being current first: one current row per match is a unique index.
       const id = newId();

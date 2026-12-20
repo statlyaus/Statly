@@ -131,30 +131,44 @@ export async function saveTips(
           },
         });
 
-        const landed: { matchUid: string; pickedClub: string; margin: number | null }[] = [];
-        for (const tip of eligibleTips) {
-          const rows = await tx.$queryRaw<
-            { matchUid: string; pickedClub: string; margin: number | null }[]
-          >(
-            Prisma.sql`
-              INSERT INTO "Tip" ("id", "userId", "matchUid", "season", "round", "pickedClub", "margin", "createdAt", "updatedAt")
-              SELECT ${randomUUID()}, ${userId}, m."matchUid", m."season", m."roundNumber", ${tip.pickedClub}, ${tip.margin}::integer,
-                     (now() AT TIME ZONE 'UTC'), (now() AT TIME ZONE 'UTC')
-                FROM "AflMatch" m
-               WHERE m."matchUid" = ${tip.matchUid}
-                 AND m."season" = ${season}
-                 AND m."roundNumber" = ${round}
-                 AND m."status" = 'scheduled'
-                 AND m."startTimeUtc" > (now() AT TIME ZONE 'UTC')
-                 AND ${tip.pickedClub} IN (m."homeTeam", m."awayTeam")
-              ON CONFLICT ("userId", "matchUid") DO UPDATE
-                 SET "pickedClub" = EXCLUDED."pickedClub",
-                     "margin" = EXCLUDED."margin",
-                     "updatedAt" = EXCLUDED."updatedAt"
-              RETURNING "matchUid", "pickedClub", "margin"`
+        const ids = eligibleTips.map(() => randomUUID());
+        const matchUids = eligibleTips.map((tip) => tip.matchUid);
+        const pickedClubs = eligibleTips.map((tip) => tip.pickedClub);
+        const margins = eligibleTips.map((tip) => tip.margin);
+
+        const landedRows = await tx.$queryRaw<
+          { matchUid: string; pickedClub: string; margin: number | null }[]
+        >(
+          Prisma.sql`
+            INSERT INTO "Tip" ("id", "userId", "matchUid", "season", "round", "pickedClub", "margin", "createdAt", "updatedAt")
+            SELECT t.id, ${userId}, m."matchUid", m."season", m."roundNumber", t.picked_club, t.margin,
+                   (now() AT TIME ZONE 'UTC'), (now() AT TIME ZONE 'UTC')
+              FROM unnest(
+                ${ids}::text[],
+                ${matchUids}::text[],
+                ${pickedClubs}::text[],
+                ${margins}::int4[]
+              ) AS t(id, match_uid, picked_club, margin)
+              JOIN "AflMatch" m ON m."matchUid" = t.match_uid
+             WHERE m."season" = ${season}
+               AND m."roundNumber" = ${round}
+               AND m."status" = 'scheduled'
+               AND m."startTimeUtc" > (now() AT TIME ZONE 'UTC')
+               AND t.picked_club IN (m."homeTeam", m."awayTeam")
+            ON CONFLICT ("userId", "matchUid") DO UPDATE
+               SET "pickedClub" = EXCLUDED."pickedClub",
+                   "margin" = EXCLUDED."margin",
+                   "updatedAt" = EXCLUDED."updatedAt"
+            RETURNING "matchUid", "pickedClub", "margin"`
+        );
+
+        const landedByUid = new Map(landedRows.map((row) => [row.matchUid, row]));
+        const landed = eligibleTips
+          .map((tip) => landedByUid.get(tip.matchUid))
+          .filter(
+            (row): row is { matchUid: string; pickedClub: string; margin: number | null } =>
+              row !== undefined
           );
-          if (rows[0]) landed.push(rows[0]);
-        }
         // Read why the others did not land before the commit: a read failing after it would
         // report tips that did land as not saved.
         const landedUids = new Set(landed.map((tip) => tip.matchUid));

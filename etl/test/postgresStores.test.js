@@ -2,6 +2,8 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 
 const { pgFixtureStore } = require('../dist/fixtureStore');
+const { ingestResultRows } = require('../dist/resultIngest');
+const { pgResultStore } = require('../dist/resultStore');
 const { pgStatsStore } = require('../dist/statsStore');
 
 function createMockPool(queryHandler) {
@@ -270,4 +272,58 @@ test('pgStatsStore.upsertStats skips INSERT when all rows are unchanged and roll
     failingMock.calls.some((call) => call.sql === 'ROLLBACK'),
     true
   );
+});
+
+test('pgResultStore batches new result inserts into a single UNNEST statement', async () => {
+  const mock = createMockPool();
+  const store = pgResultStore(mock.pool);
+
+  const summary = await ingestResultRows(
+    [
+      {
+        season: 2026,
+        match_id: '20001',
+        round_label: 'Round 1',
+        home_team: 'Carlton',
+        away_team: 'Collingwood',
+        home_points: 95,
+        away_points: 88,
+        date: '2026-03-19',
+        last_home_and_away_round: 24,
+      },
+      {
+        season: 2026,
+        match_id: '20002',
+        round_label: 'Round 1',
+        home_team: 'Geelong',
+        away_team: 'Hawthorn',
+        home_points: 102,
+        away_points: 77,
+        date: '2026-03-20',
+        last_home_and_away_round: 24,
+      },
+    ],
+    {
+      store,
+      fetchedAt: new Date('2026-03-21T00:00:00.000Z'),
+      newId: (() => {
+        let index = 0;
+        return () => `res-${++index}`;
+      })(),
+    }
+  );
+
+  assert.deepEqual(summary, { results: 2, inserted: 2, superseded: 0, unchanged: 0 });
+  assert.equal(mock.released, 1);
+
+  const insertCalls = mock.calls.filter((call) =>
+    call.sql.startsWith('INSERT INTO "AflMatchResult"')
+  );
+  assert.equal(insertCalls.length, 1);
+  assert.match(insertCalls[0].sql, /FROM unnest\(/);
+  assert.deepEqual(insertCalls[0].params[0], ['res-1', 'res-2']);
+  assert.deepEqual(insertCalls[0].params[3], ['20001', '20002']);
+  assert.deepEqual(insertCalls[0].params[7], [95, 102]);
+  assert.deepEqual(insertCalls[0].params[8], [88, 77]);
+  assert.deepEqual(insertCalls[0].params[9], [7, 25]);
 });
