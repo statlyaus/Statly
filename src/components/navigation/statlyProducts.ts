@@ -59,9 +59,18 @@ export const STATLY_HOME_PRODUCT: StatlyProduct = {
 /**
  * Returns the href to another Statly product from the given current space.
  * Stays on relative paths between Statly home and AFL Trades (both on statly.com.au),
- * and uses canonical product origins across subdomains.
+ * and uses canonical product origins across subdomains. Pass `currentHref` on signed-out
+ * product home pages so selecting the current ("Here") item stays on the landing page
+ * instead of redirecting to sign-in.
  */
-export function getStatlyProductHref(target: StatlyProductId, current: StatlyProductId): string {
+export function getStatlyProductHref(
+  target: StatlyProductId,
+  current: StatlyProductId,
+  options?: { readonly currentHref?: string }
+): string {
+  if (target === current && options?.currentHref) {
+    return options.currentHref;
+  }
   if (target === 'home') {
     return current === 'home' || current === 'trades' ? '/' : STATLY_PUBLIC_ORIGIN;
   }

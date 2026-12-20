@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 const navigation = vi.hoisted(() => ({ pathname: '/tipping/hub' }));
@@ -24,6 +24,7 @@ vi.mock('@/contexts/AuthContext', () => ({
 }));
 
 import { AflTradesSubNav } from '@/components/aflTradesHome/AflTradesSubNav';
+import { getStatlyProductHref } from '@/components/navigation/statlyProducts';
 import { TippingAppShell } from '@/components/tipping/TippingAppShell';
 import { TippingHomePage } from '@/components/tipping/TippingHomePage';
 import { TippingHub } from '@/components/tipping/TippingHub';
@@ -75,6 +76,30 @@ describe('TippingAppShell isolation and cross-product links', () => {
       'href',
       'https://fantasy.statly.com.au'
     );
+  });
+
+  it('closes the mobile tipping drawer when Escape is pressed', () => {
+    navigation.pathname = '/tipping/hub';
+    render(
+      <TippingAppShell>
+        <h1>Tipping hub</h1>
+      </TippingAppShell>
+    );
+
+    const toggle = screen.getByRole('button', { name: 'Open navigation' });
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('navigation', { name: 'Tipping menu' })).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('respects currentHref override for signed-out product landing switchers', () => {
+    expect(getStatlyProductHref('tipping', 'tipping')).toBe('/tipping/hub');
+    expect(getStatlyProductHref('tipping', 'tipping', { currentHref: '/' })).toBe('/');
+    expect(getStatlyProductHref('fantasy', 'fantasy')).toBe('/dashboard');
+    expect(getStatlyProductHref('fantasy', 'fantasy', { currentHref: '/' })).toBe('/');
   });
 });
 

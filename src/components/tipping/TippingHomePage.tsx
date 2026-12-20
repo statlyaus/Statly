@@ -96,7 +96,7 @@ export function TippingHomePage({
               <StatlyWordmark className="py-3" />
             </Link>
             <span aria-hidden="true" className="hidden h-6 w-px bg-border sm:block" />
-            <StatlyProductSwitcher current="tipping" />
+            <StatlyProductSwitcher current="tipping" currentHref={homeHref} />
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">

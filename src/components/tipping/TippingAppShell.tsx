@@ -76,7 +76,8 @@ const footerLink = `inline-flex min-h-11 items-center font-medium underline-offs
  */
 export function TippingAppShell({ children }: { readonly children: ReactNode }): ReactElement {
   const pathname = usePathname() ?? '';
-  const { user, logout, loading } = useAuth();
+  const { user, initialUserId, logout, loading } = useAuth();
+  const isAuthenticated = Boolean(user || (loading && initialUserId));
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -98,10 +99,22 @@ export function TippingAppShell({ children }: { readonly children: ReactNode }):
     setIsMobileOpen(false);
   }, [pathname]);
 
+  useEffect(() => {
+    if (!isMobileOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsMobileOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isMobileOpen]);
+
   const handleLogout = async () => {
     try {
       setIsLoggingOut(true);
       await logout();
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- A full load leaves the protected page and drops its client and router-cached data.
       window.location.assign('/login?next=%2Ftipping%2Fhub');
     } catch (error) {
       logger.error('Tipping logout failed', error);
@@ -264,7 +277,7 @@ export function TippingAppShell({ children }: { readonly children: ReactNode }):
                     </div>
                   </MenuItems>
                 </Menu>
-              ) : (
+              ) : isAuthenticated ? null : (
                 <Link
                   href="/login?next=%2Ftipping%2Fhub"
                   className={buttonStyles({ variant: 'primary', size: 'sm' })}
@@ -285,7 +298,13 @@ export function TippingAppShell({ children }: { readonly children: ReactNode }):
               aria-controls="mobile-tipping-navigation"
               aria-label={isMobileOpen ? 'Close navigation' : 'Open navigation'}
             >
-              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg
+                aria-hidden="true"
+                className="h-5 w-5"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
                 {isMobileOpen ? (
                   <path
                     strokeLinecap="round"

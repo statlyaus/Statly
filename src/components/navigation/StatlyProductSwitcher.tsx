@@ -35,9 +35,11 @@ const CURRENT_LABEL: Record<StatlyProductId, string> = {
  */
 export function StatlyProductSwitcher({
   current,
+  currentHref,
   className,
 }: {
   readonly current: StatlyProductId;
+  readonly currentHref?: string;
   readonly className?: string;
 }): ReactElement {
   const label = CURRENT_LABEL[current];
@@ -69,7 +71,7 @@ export function StatlyProductSwitcher({
         <div className="p-2">
           {STATLY_PRODUCTS.map((product) => {
             const isCurrent = product.id === current;
-            const href = getStatlyProductHref(product.id, current);
+            const href = getStatlyProductHref(product.id, current, { currentHref });
             return (
               <MenuItem key={product.id}>
                 <Link
@@ -104,7 +106,7 @@ export function StatlyProductSwitcher({
           <MenuSeparator className="my-1.5 border-t border-border" />
           <MenuItem>
             <Link
-              href={getStatlyProductHref('home', current)}
+              href={getStatlyProductHref('home', current, { currentHref })}
               aria-current={current === 'home' ? 'page' : undefined}
               className={cn(menuItemStyles(), 'gap-2.5')}
             >
@@ -121,9 +123,11 @@ export function StatlyProductSwitcher({
 /** Mobile drawer section listing every Statly product for one-tap switching. */
 export function StatlyProductList({
   current,
+  currentHref,
   onSelect,
 }: {
   readonly current: StatlyProductId;
+  readonly currentHref?: string;
   readonly onSelect?: () => void;
 }): ReactElement {
   return (
@@ -132,7 +136,7 @@ export function StatlyProductList({
       <div className="mt-2 space-y-1">
         {STATLY_PRODUCTS.map((product) => {
           const isCurrent = product.id === current;
-          const href = getStatlyProductHref(product.id, current);
+          const href = getStatlyProductHref(product.id, current, { currentHref });
           return (
             <Link
               key={product.id}
@@ -163,8 +167,9 @@ export function StatlyProductList({
           );
         })}
         <Link
-          href={getStatlyProductHref('home', current)}
+          href={getStatlyProductHref('home', current, { currentHref })}
           onClick={onSelect}
+          aria-current={current === 'home' ? 'page' : undefined}
           className={cn(
             'flex min-h-11 items-center gap-3 px-3 py-2.5 text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground',
             focusInset
