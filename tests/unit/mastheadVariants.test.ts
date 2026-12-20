@@ -6,7 +6,12 @@ import { describe, expect, it } from 'vitest';
 // The Fantasy and Tipping mastheads reuse the home MCG drawing in their own colours (style guide,
 // "Product colours"). Each copy must be the original with only its colours and comment changed.
 const read = (name: string) => readFileSync(join(process.cwd(), 'public/brand', name), 'utf8');
-const withoutComment = (svg: string) => svg.replace(/<!--[\s\S]*?-->/u, '');
+// Each file keeps its one comment on its own line; drop that line and compare the drawing.
+const withoutComment = (svg: string) =>
+  svg
+    .split('\n')
+    .filter((line) => !line.startsWith('<!--'))
+    .join('\n');
 const original = withoutComment(read('masthead-mcg.svg'));
 
 describe('product masthead drawings', () => {
