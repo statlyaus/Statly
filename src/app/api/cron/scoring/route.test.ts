@@ -35,6 +35,11 @@ vi.mock('@/server/leagues/matchupReadModel', () => ({
   recalculateLeagueRoundMatchups: (...args: unknown[]) => recalculateMock(...args),
 }));
 
+// Stat corrections on FINAL rounds have their own tests (finalRoundStatCorrection); none here.
+vi.mock('@/server/leagues/finalRoundStatCorrections', () => ({
+  findFinalRoundsWithCorrectedStats: async () => [],
+}));
+
 vi.mock('@/server/leagues/noLosersResultCorrections', () => ({
   rescoreCorrectedResultRounds: (...args: unknown[]) => rescoreCorrectionsMock(...args),
 }));
