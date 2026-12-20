@@ -37,7 +37,7 @@ export default async function LeagueTeamRosterPage({
       <div className="mx-auto max-w-[var(--app-shell-max-width)]">
         <Link
           href={standingsHref}
-          className="inline-flex min-h-10 items-center text-sm font-semibold text-brand-bar underline decoration-transparent underline-offset-4 transition-colors hover:decoration-current focus:outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-brand-bar"
+          className="inline-flex min-h-10 items-center text-sm font-semibold text-brand-bar underline decoration-transparent underline-offset-4 transition-colors hover:decoration-current focus:outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-product-ring"
         >
           Back to standings
         </Link>

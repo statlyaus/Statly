@@ -228,9 +228,7 @@ export function BoxScoreSlot({ slot }: { slot: string }) {
   return (
     <span
       className={`inline-flex h-6 w-11 items-center justify-center rounded-sm text-[0.6875rem] font-bold ${
-        isInterchange
-          ? 'border border-border text-foreground'
-          : 'bg-brand-bar text-brand-bar-foreground'
+        isInterchange ? 'border border-border text-foreground' : 'bg-foreground text-background'
       }`}
     >
       {label}

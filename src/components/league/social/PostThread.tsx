@@ -148,13 +148,13 @@ export default function PostThread({
         >
           <div className="flex flex-wrap items-center gap-2">
             {post.isAnnouncement ? (
-              <span className="inline-flex items-center gap-1 bg-brand-bar px-2.5 py-1 text-xs font-semibold text-brand-bar-foreground">
+              <span className="inline-flex items-center gap-1 bg-product-accent px-2.5 py-1 text-xs font-semibold text-product-accent-foreground">
                 <Megaphone className="size-3.5" aria-hidden="true" />
                 Announcement
               </span>
             ) : null}
             {post.isPinned ? (
-              <span className="inline-flex items-center gap-1 border border-brand-bar bg-secondary px-2.5 py-1 text-xs font-semibold text-secondary-foreground">
+              <span className="inline-flex items-center gap-1 border border-product-ring bg-secondary px-2.5 py-1 text-xs font-semibold text-secondary-foreground">
                 <Pin className="size-3.5" aria-hidden="true" />
                 Pinned
               </span>

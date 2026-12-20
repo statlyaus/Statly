@@ -91,12 +91,12 @@ describe('SocialComposer', () => {
 
     await user.type(screen.getByRole('textbox', { name: 'League message' }), 'State check');
     expect(send).toBeEnabled();
-    expect(send).toHaveClass('bg-brand-bar', 'text-brand-bar-foreground');
+    expect(send).toHaveClass('bg-product-accent', 'text-product-accent-foreground');
 
     await user.click(send);
     const loading = screen.getByRole('button', { name: 'Sending message' });
     expect(loading).toBeDisabled();
-    expect(loading).toHaveClass('cursor-wait', 'bg-brand-bar');
+    expect(loading).toHaveClass('cursor-wait', 'bg-product-accent');
 
     await act(async () => rejectSubmission?.(new Error('Connection interrupted')));
     const retry = await screen.findByRole('button', { name: 'Retry sending message' });

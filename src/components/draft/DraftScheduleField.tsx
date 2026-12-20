@@ -84,7 +84,7 @@ function ScheduleCalendarPane({
   return (
     <div className="min-w-0">
       <div className="mb-3 flex items-start gap-3">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-bar text-xs font-bold text-brand-bar-foreground">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-product-accent text-xs font-bold text-product-accent-foreground">
           1
         </span>
         <div>
@@ -152,7 +152,7 @@ function ScheduleDetailsPane({
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex items-start gap-3">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-bar text-xs font-bold text-brand-bar-foreground">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-product-accent text-xs font-bold text-product-accent-foreground">
           2
         </span>
         <div>
@@ -179,7 +179,7 @@ function ScheduleDetailsPane({
             onChange={(event) => onChange({ time: event.target.value })}
             aria-describedby={fieldDescription}
             aria-invalid={Boolean(errorMessage)}
-            className="h-11 w-full rounded-lg border border-border bg-card pl-10 pr-3 text-sm font-medium text-foreground outline-none transition focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/25"
+            className="h-11 w-full rounded-lg border border-border bg-card pl-10 pr-3 text-sm font-medium text-foreground outline-none transition focus:border-product-ring focus:ring-2 focus:ring-product-ring/25"
           />
         </div>
       </div>
@@ -194,7 +194,7 @@ function ScheduleDetailsPane({
           onChange={(event) => onChange({ timeZone: event.target.value })}
           aria-describedby={fieldDescription}
           aria-invalid={Boolean(errorMessage)}
-          className="mt-2 h-11 w-full rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground outline-none transition focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/25"
+          className="mt-2 h-11 w-full rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground outline-none transition focus:border-product-ring focus:ring-2 focus:ring-product-ring/25"
         >
           {timeZoneOptions.map((option) => (
             <option key={option.value} value={option.value}>

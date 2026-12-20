@@ -8,6 +8,7 @@ import { AlertTriangle, ArrowLeft, LockKeyhole } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { DraftProvider } from '@/contexts/DraftContext';
 import UnifiedDraftRoom from '@/components/draft/UnifiedDraftRoom';
+import { cn } from '@/lib/utils';
 import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import DraftErrorBoundary from '@/components/ui/ErrorBoundary';
 import { Spinner } from '@/components/ui/Spinner';
@@ -51,20 +52,24 @@ function DraftAccessState({
 /**
  * The draft room fills the screen without the app bar (`isImmersiveAppPath`), so this bar keeps one
  * way out on screen in every state: loading, failed, finished, even crashed, since it sits outside
- * the room's error boundary (Apple HIG, "Going full screen").
+ * the room's error boundary (Apple HIG, "Going full screen"). It is Fantasy's red bar, and its
+ * `data-product` gives the whole room Fantasy's colours (style guide, "Product colours").
  */
 function DraftRoomBar() {
   return (
-    <nav
-      aria-label="Draft room"
-      data-draft-room-bar
-      className="ground-white sticky top-0 z-40 flex min-h-[var(--draft-room-bar)] items-center border-b border-border bg-card px-4 py-1.5 text-foreground sm:px-6 lg:px-8"
-    >
-      <Link href="/drafts" className={buttonStyles()}>
-        <ArrowLeft className="size-5" aria-hidden="true" />
-        Back to drafts
-      </Link>
-    </nav>
+    // The marker sits on a wrapper: on the bar itself it would override the red ground's ring.
+    <div data-product="fantasy" className="sticky top-0 z-40">
+      <nav
+        aria-label="Draft room"
+        data-draft-room-bar
+        className="ground-red flex min-h-[var(--draft-room-bar)] items-center border-b border-border px-4 py-1.5 sm:px-6 lg:px-8"
+      >
+        <Link href="/drafts" className={cn(buttonStyles(), 'hover:bg-brand-bar-hover')}>
+          <ArrowLeft className="size-5" aria-hidden="true" />
+          Back to drafts
+        </Link>
+      </nav>
+    </div>
   );
 }
 

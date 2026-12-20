@@ -138,7 +138,7 @@ function RosterSideButton({
       onClick={onClick}
       className={`-mb-px inline-flex h-12 min-w-0 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
         pressed
-          ? 'border-brand-bar text-foreground'
+          ? 'border-product-ring text-foreground'
           : 'border-transparent text-muted-foreground hover:border-muted-foreground hover:text-foreground'
       }`}
     >
@@ -149,7 +149,9 @@ function RosterSideButton({
       <span className="hidden max-w-[12rem] truncate sm:inline">{teamName}</span>
       <span
         className={`min-w-5 px-1.5 text-center text-xs font-bold leading-5 tabular-nums ${
-          selectedCount > 0 ? 'bg-brand-bar text-brand-bar-foreground' : 'text-muted-foreground'
+          selectedCount > 0
+            ? 'bg-product-accent text-product-accent-foreground'
+            : 'text-muted-foreground'
         }`}
       >
         {selectedCount}

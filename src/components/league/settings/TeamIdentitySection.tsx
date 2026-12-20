@@ -69,7 +69,7 @@ export function TeamIdentitySection({ form, league }: { form: TeamSettingsForm; 
                   setPendingTeamSymbolUploadDataUrl(null);
                   setTeamSymbolUrl(event.target.value);
                 }}
-                className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+                className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
               />
             </label>
 
@@ -147,7 +147,7 @@ export function TeamIdentitySection({ form, league }: { form: TeamSettingsForm; 
                   onChange={(event) =>
                     setTeamSymbolZoom(getTeamLogoZoomValue(Number(event.target.value)))
                   }
-                  className={`min-h-11 w-full accent-brand-bar ${focusOutline}`}
+                  className={`min-h-11 w-full accent-product-ring ${focusOutline}`}
                 />
                 <span aria-hidden="true" className="w-10 text-right text-xs text-muted-foreground">
                   {MAX_TEAM_SYMBOL_ZOOM}x
@@ -177,7 +177,7 @@ export function TeamIdentitySection({ form, league }: { form: TeamSettingsForm; 
                   onChange={(event) =>
                     setTeamSymbolPositionX(getTeamLogoPositionValue(Number(event.target.value)))
                   }
-                  className={`min-h-11 w-full accent-brand-bar ${focusOutline}`}
+                  className={`min-h-11 w-full accent-product-ring ${focusOutline}`}
                 />
                 <span aria-hidden="true" className="w-10 text-right text-xs text-muted-foreground">
                   Right
@@ -207,7 +207,7 @@ export function TeamIdentitySection({ form, league }: { form: TeamSettingsForm; 
                   onChange={(event) =>
                     setTeamSymbolPositionY(getTeamLogoPositionValue(Number(event.target.value)))
                   }
-                  className={`min-h-11 w-full accent-brand-bar ${focusOutline}`}
+                  className={`min-h-11 w-full accent-product-ring ${focusOutline}`}
                 />
                 <span aria-hidden="true" className="w-10 text-right text-xs text-muted-foreground">
                   Bottom

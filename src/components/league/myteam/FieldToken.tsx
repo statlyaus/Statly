@@ -63,7 +63,7 @@ export function Token({
   const pill = view.selected
     ? 'bg-warning text-warning-foreground'
     : view.target
-      ? 'bg-card text-foreground ring-2 ring-brand-bar'
+      ? 'bg-card text-foreground ring-2 ring-product-ring'
       : onGrass
         ? view.player
           ? 'bg-card text-foreground'
@@ -77,7 +77,7 @@ export function Token({
       disabled={view.disabled}
       onClick={view.onClick}
       className={`group relative flex w-full flex-col items-center rounded-md pt-2.5 focus-visible:outline-none focus-visible:ring-2 disabled:cursor-default ${
-        onGrass ? 'focus-visible:ring-background' : 'focus-visible:ring-brand-bar'
+        onGrass ? 'focus-visible:ring-background' : 'focus-visible:ring-product-ring'
       }`}
     >
       {/* The Swap/Here badge and the empty spot's line letters repeat what the button's label already
@@ -112,7 +112,7 @@ export function Token({
                   ? 'border-background bg-primary text-primary-foreground'
                   : 'border-background bg-foreground text-background'
                 : view.target
-                  ? 'border-brand-bar text-foreground'
+                  ? 'border-product-ring text-foreground'
                   : 'border-border text-muted-foreground'
             }`}
           />

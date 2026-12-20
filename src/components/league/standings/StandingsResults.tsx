@@ -221,7 +221,7 @@ function ResultCell({
     onFocus: () => onShow(label),
     onBlur: onHide,
     className:
-      'mx-auto flex min-h-10 w-full max-w-16 items-center justify-center rounded-md hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar',
+      'mx-auto flex min-h-10 w-full max-w-16 items-center justify-center rounded-md hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-product-ring',
   };
   return href ? (
     <Link href={href} {...common}>

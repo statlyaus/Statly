@@ -28,7 +28,7 @@ function getStatusLabel(slot: DraftPickTrainSlot): string {
 
 function getSlotClasses(slot: DraftPickTrainSlot): string {
   if (slot.status === 'current') {
-    return 'border-brand-bar bg-muted text-foreground';
+    return 'border-product-ring bg-muted text-foreground';
   }
 
   if (slot.isUserPick && slot.status === 'upcoming') {
@@ -43,7 +43,7 @@ function getSlotClasses(slot: DraftPickTrainSlot): string {
 }
 
 function getSlotAccentClass(slot: DraftPickTrainSlot): string {
-  if (slot.status === 'current') return 'bg-brand-bar';
+  if (slot.status === 'current') return 'bg-product-accent';
   if (slot.isUserPick && slot.status === 'upcoming') {
     return 'bg-warning';
   }
@@ -58,7 +58,7 @@ function getStatusBadgeClasses(slot: DraftPickTrainSlot): string {
   }
 
   if (slot.status === 'current') {
-    return 'border-brand-bar bg-accent text-foreground';
+    return 'border-product-ring bg-accent text-foreground';
   }
 
   if (slot.status === 'completed') {
@@ -74,7 +74,7 @@ function getResultPanelClasses(slot: DraftPickTrainSlot): string {
   }
 
   if (slot.status === 'current') {
-    return 'border-brand-bar/50 bg-field text-foreground';
+    return 'border-product-ring/50 bg-field text-foreground';
   }
 
   if (slot.status === 'completed') {
@@ -108,7 +108,7 @@ export default function DraftPickTrain({
       role="region"
       aria-label="Draft pick train"
       className={cn(
-        'overflow-hidden border border-t-4 border-border border-t-brand-bar bg-card text-foreground',
+        'overflow-hidden border border-t-4 border-border border-t-product-ring bg-card text-foreground',
         className
       )}
     >

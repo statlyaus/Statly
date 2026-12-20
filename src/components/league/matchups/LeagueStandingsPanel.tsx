@@ -132,7 +132,7 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
             // Bar tabs draw the ring inside, so it never covers the next tab (Apple, Lockups).
             className={`-mb-px min-h-11 border-b-[3px] px-3 text-sm font-semibold ${focusInset} ${
               view === entry.id
-                ? 'border-brand-bar text-foreground'
+                ? 'border-product-ring text-foreground'
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >

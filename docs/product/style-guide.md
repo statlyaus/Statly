@@ -137,6 +137,16 @@ Each Statly product has its own colour (owner, 2026-12-21). The shell of each pr
   `masthead-mcg-red.svg` and `masthead-mcg-sun.svg`. `tests/unit/mastheadVariants.test.ts` keeps
   them in step with the original.
 - The product switcher shows each product's icon on a 36px square of its colour.
+- Inside a product, a cobalt fill such as a count badge, the current pick or a send button reads
+  `bg-product-accent` with `text-product-accent-foreground`. A selected edge, a focus ring or a
+  checkbox reads `border-product-ring`, `ring-product-ring` or `accent-product-ring`. Words such as
+  links and the current place stay cobalt. Buttons on a coloured bar keep `hover:bg-brand-bar-hover`,
+  which each ground sets for its own colour.
+- The draft room has no app bar, so its way-out bar is the red ground inside a wrapper that carries
+  `data-product="fantasy"`, and the whole room takes Fantasy's colours from it. The marker never
+  sits on the ground element itself, because the product block would override the ground's ring.
+- Position labels and the normal pick clock stay ink, so red in Fantasy still means live, a loss or
+  time running out.
 - `tests/unit/designContrast.test.ts` checks every pair in this section. The brand audit accepts
   Fantasy's red only on `.ground-red` and `.bg-product-accent`.
 

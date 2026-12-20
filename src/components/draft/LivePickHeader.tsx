@@ -104,8 +104,8 @@ export default function LivePickHeader({
                 label: timerState.label,
               }
             : {
-                badge: 'border-brand-bar bg-accent text-foreground',
-                bar: 'bg-brand-bar',
+                badge: 'border-foreground bg-accent text-foreground',
+                bar: 'bg-foreground',
                 rail: 'bg-accent',
                 label: timerState.label,
               };
@@ -146,14 +146,14 @@ export default function LivePickHeader({
       <div className="flex min-w-0 flex-col gap-4">
         <div
           className={` border border-t-4 border-border p-4 text-foreground ${
-            isYourTurn ? 'border-t-warning bg-warning/20' : 'border-t-brand-bar bg-card'
+            isYourTurn ? 'border-t-warning bg-warning/20' : 'border-t-foreground bg-card'
           }`}
           role="region"
           aria-label="Draft clock"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center rounded-cut border border-brand-bar bg-accent px-2.5 py-1 text-xs font-semibold text-foreground">
+              <span className="inline-flex items-center rounded-cut border border-product-ring bg-accent px-2.5 py-1 text-xs font-semibold text-foreground">
                 {statusCopy.title}
               </span>
               <span className="border border-border bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">

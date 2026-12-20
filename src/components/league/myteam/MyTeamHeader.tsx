@@ -53,7 +53,7 @@ export function MyTeamHeader({ team }: { team: MyTeamPanelState }) {
             value={round}
             disabled={isLoading}
             onChange={(event) => goToRound(event.target.value)}
-            className="h-11 rounded-md border border-border bg-card px-3 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+            className="h-11 rounded-md border border-border bg-card px-3 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
           >
             {rounds.map((entry) => (
               <option key={entry.round} value={entry.round}>

@@ -68,8 +68,8 @@ const DraftControls = memo(function DraftControls({
         status: 'border-warning bg-warning text-warning-foreground',
       }
     : {
-        icon: 'border-brand-bar bg-accent text-foreground',
-        status: 'border-brand-bar bg-accent text-foreground',
+        icon: 'border-product-ring bg-accent text-foreground',
+        status: 'border-product-ring bg-accent text-foreground',
       };
 
   // Cleanup AbortController on unmount

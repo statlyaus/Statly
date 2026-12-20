@@ -408,7 +408,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                   </Link>
                   <Link
                     href={historyHref}
-                    className={`rounded-cut border border-brand-bar bg-brand-bar p-4 text-left text-brand-bar-foreground transition-colors hover:border-brand-bar-hover hover:bg-brand-bar-hover ${focusOutline}`}
+                    className={`rounded-cut border border-product-ring bg-product-accent p-4 text-left text-product-accent-foreground transition-colors hover:border-product-ring hover:bg-product-accent/90 ${focusOutline}`}
                   >
                     <span className="block text-sm font-semibold">Review completed draft</span>
                     <span className="mt-2 block text-xs leading-5">

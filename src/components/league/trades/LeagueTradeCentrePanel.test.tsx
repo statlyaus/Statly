@@ -209,7 +209,7 @@ describe('LeagueTradeCentrePanel', () => {
     const offersHeading = screen.getByRole('heading', { name: 'Offers' });
     const inboxButton = screen.getByRole('button', { name: /Inbox/ });
     expect(offersHeading).toHaveClass('text-lg');
-    expect(inboxButton).toHaveClass('h-11', 'border-b-2', 'border-brand-bar');
+    expect(inboxButton).toHaveClass('h-11', 'border-b-2', 'border-product-ring');
     expect(screen.getByRole('button', { name: /Sent/ })).toHaveClass('border-transparent');
     expect(inboxButton).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('button', { name: 'Propose trade' })).toBeInTheDocument();

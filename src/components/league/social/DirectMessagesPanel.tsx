@@ -447,7 +447,7 @@ export default function DirectMessagesPanel({
                         <span className="text-xs text-muted-foreground">{timestamp}</span>
                       ) : null}
                       {conversation.unread > 0 ? (
-                        <span className="inline-flex min-h-5 min-w-5 items-center justify-center rounded-cut bg-brand-bar px-1.5 text-xs font-bold text-brand-bar-foreground">
+                        <span className="inline-flex min-h-5 min-w-5 items-center justify-center rounded-cut bg-product-accent px-1.5 text-xs font-bold text-product-accent-foreground">
                           <span className="sr-only">{conversation.unread} unread</span>
                           <span aria-hidden="true">
                             {conversation.unread > 99 ? '99+' : conversation.unread}

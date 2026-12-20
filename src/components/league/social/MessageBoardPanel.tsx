@@ -205,7 +205,7 @@ export default function MessageBoardPanel({
                 onChange={(event) => setTitle(event.target.value)}
                 maxLength={150}
                 required
-                className="mt-1 block h-11 w-full rounded-cut border border-border bg-card px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-brand-bar focus-visible:ring-2 focus-visible:ring-ring"
+                className="mt-1 block h-11 w-full rounded-cut border border-border bg-card px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-product-ring focus-visible:ring-2 focus-visible:ring-ring"
                 placeholder="What should the league discuss?"
               />
               <p className="mt-1 text-xs text-muted-foreground">{title.length} / 150</p>
@@ -241,7 +241,7 @@ export default function MessageBoardPanel({
               maxLength={10000}
               rows={compact ? 5 : 7}
               required
-              className="mt-1 block w-full resize-y rounded-cut border border-border bg-card px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-brand-bar focus-visible:ring-2 focus-visible:ring-ring"
+              className="mt-1 block w-full resize-y rounded-cut border border-border bg-card px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-product-ring focus-visible:ring-2 focus-visible:ring-ring"
               placeholder="Add the details league members will need…"
             />
             <p className="mt-1 text-xs text-muted-foreground">
@@ -254,7 +254,7 @@ export default function MessageBoardPanel({
                 type="checkbox"
                 checked={isAnnouncement}
                 onChange={(event) => setIsAnnouncement(event.target.checked)}
-                className="size-4 border-border text-brand-bar focus:ring-ring"
+                className="size-4 border-border accent-product-ring focus:ring-ring"
               />
               Publish as an official announcement
             </label>
@@ -353,13 +353,13 @@ export default function MessageBoardPanel({
                 >
                   <span id={`post-${post.id}-tags`} className="flex flex-wrap items-center gap-2">
                     {post.isAnnouncement ? (
-                      <span className="inline-flex items-center gap-1 bg-brand-bar px-2.5 py-1 text-xs font-semibold text-brand-bar-foreground">
+                      <span className="inline-flex items-center gap-1 bg-product-accent px-2.5 py-1 text-xs font-semibold text-product-accent-foreground">
                         <Megaphone className="size-3.5" aria-hidden="true" />
                         Announcement
                       </span>
                     ) : null}
                     {post.isPinned ? (
-                      <span className="inline-flex items-center gap-1 border border-brand-bar bg-secondary px-2.5 py-1 text-xs font-semibold text-secondary-foreground">
+                      <span className="inline-flex items-center gap-1 border border-product-ring bg-secondary px-2.5 py-1 text-xs font-semibold text-secondary-foreground">
                         <Pin className="size-3.5" aria-hidden="true" />
                         Pinned
                       </span>

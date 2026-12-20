@@ -164,7 +164,9 @@ export default function LeagueSocialShell({
           </div>
         ) : null}
         {controller.summary && !controller.summary.standardsAccepted ? (
-          <div className={` border border-brand-bar bg-secondary p-3 ${compact ? 'm-3' : 'mb-3'}`}>
+          <div
+            className={` border border-product-ring bg-secondary p-3 ${compact ? 'm-3' : 'mb-3'}`}
+          >
             <p className="text-sm font-semibold text-foreground">Community standards</p>
             <p className="mt-1 text-sm text-muted-foreground">
               Keep league discussion respectful, safe, and relevant. You can read league social
@@ -223,7 +225,7 @@ export default function LeagueSocialShell({
           >
             <span>League chat</span>
             {(controller.summary?.unread.chat ?? 0) > 0 && chatMode !== 'league' ? (
-              <span className="inline-flex min-h-4 min-w-4 items-center justify-center rounded-cut bg-brand-bar px-1 text-xs font-bold text-brand-bar-foreground">
+              <span className="inline-flex min-h-4 min-w-4 items-center justify-center rounded-cut bg-product-accent px-1 text-xs font-bold text-product-accent-foreground">
                 {controller.summary?.unread.chat}
               </span>
             ) : null}
@@ -239,7 +241,7 @@ export default function LeagueSocialShell({
           >
             <span>Direct messages</span>
             {(controller.summary?.unread.conversations ?? 0) > 0 ? (
-              <span className="inline-flex min-h-4 min-w-4 items-center justify-center rounded-cut bg-brand-bar px-1 text-xs font-bold text-brand-bar-foreground">
+              <span className="inline-flex min-h-4 min-w-4 items-center justify-center rounded-cut bg-product-accent px-1 text-xs font-bold text-product-accent-foreground">
                 <span className="sr-only">
                   {controller.summary?.unread.conversations} unread direct messages
                 </span>

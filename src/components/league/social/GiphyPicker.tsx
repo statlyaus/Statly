@@ -268,7 +268,7 @@ export default function GiphyPicker({
               onKeyDown={handleSearchKeyDown}
               maxLength={50}
               placeholder="Search GIPHY"
-              className="min-h-11 min-w-0 flex-1 rounded-cut border border-border bg-card px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-brand-bar focus-visible:ring-2 focus-visible:ring-ring"
+              className="min-h-11 min-w-0 flex-1 rounded-cut border border-border bg-card px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-product-ring focus-visible:ring-2 focus-visible:ring-ring"
             />
             <button
               type="button"
