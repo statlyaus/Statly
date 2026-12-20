@@ -259,6 +259,39 @@ jobs:
               --quiet
           fi
 
+      # Firebase Hosting caches Next.js prerendered pages for a year (s-maxage=31536000) and only
+      # clears its CDN on a new Hosting release, so a Cloud Run rollout alone leaves old pages live.
+      # Cloning the live version and releasing the clone changes nothing but the cache.
+      - name: Purge the Firebase Hosting cache after web deploy
+        if: needs.detect-targets.outputs.web == 'true'
+        env:
+          HOSTING_SITE: statly-fantasy
+        run: |
+          set -euo pipefail
+          API="https://firebasehosting.googleapis.com/v1beta1"
+          AUTH=(-H "Authorization: Bearer $(gcloud auth print-access-token)" \
+            -H "x-goog-user-project: ${GCP_PROJECT_ID}" -H "Content-Type: application/json")
+          json() { python3 -c "import json,sys; print(json.load(sys.stdin)$1)"; }
+
+          LIVE=$(curl -fsS "${AUTH[@]}" "${API}/sites/${HOSTING_SITE}/channels/live" \
+            | json '["release"]["version"]["name"]')
+          OP=$(curl -fsS -X POST "${AUTH[@]}" \
+            -d "{\"sourceVersion\":\"${LIVE}\",\"finalize\":true}" \
+            "${API}/sites/${HOSTING_SITE}/versions:clone" | json '["name"]')
+
+          for _ in $(seq 1 40); do
+            RESULT=$(curl -fsS "${AUTH[@]}" "${API}/${OP}")
+            if echo "$RESULT" | python3 -c 'import json,sys; sys.exit(0 if json.load(sys.stdin).get("done") else 1)'; then
+              break
+            fi
+            sleep 3
+          done
+          CLONE=$(echo "$RESULT" | json '["response"]["name"]')
+
+          curl -fsS -X POST "${AUTH[@]}" \
+            -d "{\"message\":\"Purge CDN cache after Cloud Run web ${IMAGE_TAG}\"}" \
+            "${API}/sites/${HOSTING_SITE}/releases?versionName=${CLONE}" | json '["name"]'
+
       - name: Verify live /api/ping after web deploy
         if: needs.detect-targets.outputs.web == 'true'
         run: |
