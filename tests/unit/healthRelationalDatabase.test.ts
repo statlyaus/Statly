@@ -9,7 +9,6 @@ const { prisma } = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/prisma', () => ({ prisma }));
-vi.mock('@/lib/firebaseAdmin', () => ({ adminDb: {} }));
 vi.mock('@/lib/redis', () => ({ redisClient: {} }));
 vi.mock('@/lib/metrics', () => ({ metricsCollector: {} }));
 
@@ -59,7 +58,8 @@ describe('health relational database probe', () => {
     expect(source).toContain('database: relationalDatabase,');
     expect(source).toContain('const criticalServices = [database, metricsCheck]');
     expect(source).toContain('relationalDatabase: relationalDatabase.status');
-    expect(source).toContain("adminDb.collection('_health').doc('ping').get()");
+    expect(source).not.toContain('adminDb');
+    expect(source).not.toContain("'_health'");
     expect(source).not.toContain("doc('health_check')");
   });
 });

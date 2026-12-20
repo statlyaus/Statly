@@ -27,8 +27,8 @@ it has been deployed. Go-live remains blocked until the
 | Compatibility projections                                                         | Firestore, temporarily                        | Rebuild from canonical relational state; never reverse ownership silently. |
 | Queues, locks, caches, rate limits, Pub/Sub                                       | Redis                                         | Ephemeral coordination only, never durable fantasy truth.                  |
 | Bidirectional realtime delivery                                                   | Socket.IO                                     | Transport for server-authoritative events and commands.                    |
-| Delayed/background work                                                           | BullMQ workers                                | Idempotent jobs with durable results written through domain services.      |
-| Web-vitals telemetry                                                              | Firestore `analytics_web_vitals` by default   | Written by the web-vitals worker only; isolated from league data.          |
+| Delayed/background work                                                           | BullMQ draft worker                           | Idempotent jobs with durable results written through domain services.      |
+| Web-vitals telemetry                                                              | Structured logs + Cloudflare / Sentry         | Logged by `/api/analytics/performance`; zero Redis queue or Firestore IO.  |
 
 Waiver settings, including the FAAB budget, are part of Prisma's league settings; Firestore holds no
 waiver settings.
@@ -147,13 +147,11 @@ BullMQ owns draft delays and background jobs. Timers use idempotent IDs, bounded
 reconciliation, graceful shutdown, and queue monitoring. Scheduled jobs may enqueue coarse work but
 must not become a second authoritative draft clock.
 
-Two BullMQ workers run as separate processes. The draft worker
-(`src/server/workers/enhancedDraftWorker.ts`) owns draft timers. The web-vitals worker
-(`src/server/workers/webVitalsWorker.ts`) stores the metrics `/api/analytics/performance` queues, in
-Firestore by default or in a PostgreSQL `web_vitals` table when `METRICS_BACKEND=postgres`. The
-local stack starts it next to the draft worker (`dev:up`, `dev:full:local`), and production runs it
-from its own container target. The [monitoring runbook](../runbooks/monitoring-and-alerts.md#web-vitals-worker) has the
-settings and checks.
+The draft worker (`src/server/workers/enhancedDraftWorker.ts`) runs as a separate BullMQ process
+owning draft timers. Core Web Vitals posted to `/api/analytics/performance` are validated,
+rate-limited, deduplicated, and emitted as structured JSON logs (alongside Cloudflare Web Analytics
+and Sentry) with no background worker or Firestore writes. See the
+[monitoring runbook](../runbooks/monitoring-and-alerts.md#web-vitals-telemetry) for details.
 
 See [realtime delivery](realtime.md) for command and catch-up invariants.
 

@@ -7,7 +7,7 @@ import { privateSentryDataCollection } from '@/lib/sentry/dataCollection';
 // as the web app (#1158). Sentry's default Node integrations report uncaught exceptions and unhandled
 // rejections, and `logger.error` forwards to Sentry once this has run.
 
-export type MonitoredService = 'socket-server' | 'draft-worker' | 'web-vitals-worker';
+export type MonitoredService = 'socket-server' | 'draft-worker';
 
 export function initProcessSentry(service: MonitoredService): boolean {
   const dsn = process.env.SENTRY_DSN;

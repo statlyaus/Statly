@@ -31,12 +31,9 @@ describe('local full stack draft worker wiring', () => {
     expect(fullStackScript).toContain('export SOCKETIO_PORT="3002"');
   });
 
-  it('shuts down the shared Redis connection in both production worker entrypoints', () => {
-    for (const workerPath of [
-      'src/server/workers/enhancedDraftWorker.ts',
-      'src/server/workers/webVitalsWorker.ts',
-    ]) {
-      expect(readRepoFile(workerPath)).toContain('ScalableRedisConnection.shutdownInstance()');
-    }
+  it('shuts down the shared Redis connection in the production draft worker entrypoint', () => {
+    expect(readRepoFile('src/server/workers/enhancedDraftWorker.ts')).toContain(
+      'ScalableRedisConnection.shutdownInstance()'
+    );
   });
 });
