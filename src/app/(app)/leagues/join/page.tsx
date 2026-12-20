@@ -1,11 +1,18 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { CalendarPlus, CheckCircle2, ChevronLeft, KeyRound, UserPlus } from 'lucide-react';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import {
+  alertStyles,
+  badgeStyles,
+  buttonStyles,
+  fieldStyles,
+  noTilt,
+} from '@/components/ui/controlStyles';
 import { Spinner } from '@/components/ui/Spinner';
+import { cn } from '@/lib/utils';
 
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchApi } from '@/lib/api';
@@ -33,7 +40,7 @@ function buildJoinReturnPath(code: string, teamName: string): string {
   return query ? `/leagues/join?${query}` : '/leagues/join';
 }
 
-export default function JoinLeaguePage() {
+export default function JoinLeaguePage(): ReactElement {
   const [code, setCode] = useState('');
   const [teamName, setTeamName] = useState('');
   const [loading, setLoading] = useState(false);
@@ -121,13 +128,13 @@ export default function JoinLeaguePage() {
     const activeInviteCode = code || searchCode;
     return (
       <div className="min-h-screen bg-muted px-4 py-10 text-foreground">
-        <section className="mx-auto max-w-md border border-border bg-card p-6 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-brand-bar">
+        <section className="mx-auto max-w-md rounded-cut border-2 border-foreground bg-card p-6 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-cut bg-accent text-brand-bar">
             <UserPlus className="h-5 w-5" aria-hidden="true" />
           </div>
-          <h1 className="mt-4 text-2xl font-semibold tracking-tight">Join league</h1>
+          <h1 className="mt-4 font-display text-2xl font-extrabold tracking-tight">Join league</h1>
           {activeInviteCode ? (
-            <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-border bg-muted px-3 py-1 text-xs font-semibold text-foreground">
+            <p className={cn(badgeStyles({ tone: 'neutral', size: 'md', caps: false }), 'mt-3')}>
               <span>Invite code</span>
               <span className="font-mono tracking-[0.15em]">{activeInviteCode}</span>
             </p>
@@ -138,11 +145,11 @@ export default function JoinLeaguePage() {
           <div className="mt-5 flex flex-col gap-3">
             <Link
               href={loginHref}
-              className={buttonStyles({ variant: 'primary', className: 'w-full' })}
+              className={cn(buttonStyles({ variant: 'primary', className: 'w-full' }), noTilt)}
             >
               Log in
             </Link>
-            <Link href={registerHref} className={buttonStyles({ className: 'w-full' })}>
+            <Link href={registerHref} className={cn(buttonStyles({ className: 'w-full' }), noTilt)}>
               Create account
             </Link>
           </div>
@@ -154,11 +161,13 @@ export default function JoinLeaguePage() {
   if (joinedLeague) {
     return (
       <div className="min-h-screen bg-muted px-4 py-10 text-foreground">
-        <section className="mx-auto max-w-lg border border-border bg-card p-6 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-success-soft text-success">
+        <section className="mx-auto max-w-lg rounded-cut border-2 border-foreground bg-card p-6 text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-cut bg-success-soft text-success">
             <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
           </div>
-          <h1 className="mt-4 text-2xl font-semibold tracking-tight">Joined {joinedLeague.name}</h1>
+          <h1 className="mt-4 font-display text-2xl font-extrabold tracking-tight">
+            Joined {joinedLeague.name}
+          </h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
             Your team is connected. Continue to the league or save the draft time to your calendar.
           </p>
@@ -226,9 +235,11 @@ export default function JoinLeaguePage() {
                 spellCheck={false}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? 'code-hint join-league-error' : 'code-hint'}
-                className={`mt-2 h-12 w-full rounded-2xl border bg-field px-3 text-center font-mono text-lg font-semibold tracking-[0.2em] text-foreground outline-none transition placeholder:tracking-normal placeholder:text-muted-foreground focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20 ${
-                  error ? 'border-destructive' : 'border-border'
-                }`}
+                className={cn(
+                  fieldStyles(),
+                  'mt-2 h-12 text-center font-mono text-lg font-semibold tracking-[0.2em] placeholder:tracking-normal',
+                  error && 'border-destructive'
+                )}
                 disabled={loading}
                 required
               />
@@ -251,7 +262,7 @@ export default function JoinLeaguePage() {
                 autoComplete="off"
                 autoCorrect="off"
                 aria-describedby="teamName-hint"
-                className="mt-2 h-11 w-full rounded-2xl border border-border bg-field px-3 text-sm font-medium text-foreground outline-none transition placeholder:text-muted-foreground focus:border-brand-bar focus:ring-2 focus:ring-brand-bar/20"
+                className={cn(fieldStyles(), 'mt-2 font-medium')}
                 disabled={loading}
               />
               <p id="teamName-hint" className="mt-2 text-sm text-muted-foreground">
@@ -263,7 +274,7 @@ export default function JoinLeaguePage() {
               <div
                 id="join-league-error"
                 role="alert"
-                className="rounded-2xl border border-destructive-text/30 bg-destructive-soft px-4 py-3 text-sm font-medium text-destructive-text"
+                className={cn(alertStyles({ tone: 'error' }), 'px-4 py-3 text-sm font-medium')}
               >
                 {error}
               </div>
@@ -272,7 +283,7 @@ export default function JoinLeaguePage() {
             <button
               type="submit"
               disabled={loading || code.length !== LEAGUE_CONSTRAINTS.code.length}
-              className={buttonStyles({ variant: 'primary', className: 'w-full' })}
+              className={cn(buttonStyles({ variant: 'primary', className: 'w-full' }), noTilt)}
             >
               {loading && <Spinner size="sm" inherit />}
               {loading ? 'Joining league' : 'Join league'}
@@ -281,8 +292,11 @@ export default function JoinLeaguePage() {
         </section>
 
         <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
-          <section aria-labelledby="invite-code-title" className="border border-border bg-card p-5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-accent text-brand-bar">
+          <section
+            aria-labelledby="invite-code-title"
+            className="rounded-cut border border-border bg-card p-5"
+          >
+            <div className="flex h-10 w-10 items-center justify-center rounded-cut bg-accent text-brand-bar">
               <KeyRound className="h-5 w-5" aria-hidden="true" />
             </div>
             <h2 id="invite-code-title" className="mt-4 text-base font-semibold text-foreground">
@@ -293,11 +307,14 @@ export default function JoinLeaguePage() {
             </p>
           </section>
 
-          <div className="border border-border bg-card p-5">
+          <div className="rounded-cut border border-border bg-card p-5">
             <p className="text-sm leading-6 text-muted-foreground">
               Need to run your own competition?
             </p>
-            <Link href="/leagues/new" className={buttonStyles({ className: 'mt-4 w-full' })}>
+            <Link
+              href="/leagues/new"
+              className={cn(buttonStyles({ className: 'mt-4 w-full' }), noTilt)}
+            >
               Create a league
             </Link>
           </div>
