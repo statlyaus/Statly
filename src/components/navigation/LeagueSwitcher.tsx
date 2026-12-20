@@ -69,7 +69,7 @@ export default function LeagueSwitcher() {
                   <button
                     type="button"
                     onClick={retryLoad}
-                    className="rounded-md border border-border px-3 py-1.5 font-semibold text-foreground hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+                    className="rounded-md border border-border px-3 py-1.5 font-semibold text-foreground hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
                   >
                     Try again
                   </button>

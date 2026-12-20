@@ -109,6 +109,7 @@
   --color-field-placeholder: var(--field-placeholder);
   --color-ring: var(--ring);
   --color-product-accent: var(--product-accent);
+  --color-product-ring: var(--product-ring);
   --color-product-accent-foreground: var(--product-accent-foreground);
   --color-product-danger: var(--product-danger);
   --color-product-danger-foreground: var(--product-danger-foreground);

@@ -36,7 +36,7 @@ export function LeagueBasicsSection({
             autoCorrect="off"
             value={settings.league.name}
             onChange={(event) => updateLeagueSettings({ name: event.target.value })}
-            className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar disabled:bg-muted"
+            className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-product-ring disabled:bg-muted"
           />
         </label>
         {/* Nobody can change the code, so it reads as text people can select and copy, not a field. */}
@@ -54,7 +54,7 @@ export function LeagueBasicsSection({
           value={settings.league.maxTeams}
           onValueChange={(maxTeams) => updateLeagueSettings({ maxTeams })}
           onErrorChange={reportFieldError}
-          inputClassName="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+          inputClassName="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
         />
         <SeasonYearControl leagueId={league.id} currentUserId={currentUserId} />
         <div className="flex flex-col gap-2 text-sm font-medium text-foreground">
@@ -73,7 +73,7 @@ export function LeagueBasicsSection({
               className="mt-3 h-2 rounded-full bg-muted"
             >
               <div
-                className="h-2 rounded-full bg-brand-bar"
+                className="h-2 rounded-full bg-product-accent"
                 style={{ width: `${teamFillPercent}%` }}
               />
             </div>

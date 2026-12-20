@@ -69,8 +69,8 @@ describe('MessageBoardPanel colour hierarchy', () => {
       'bg-card'
     );
     expect(screen.getByText('Announcement')).toHaveClass(
-      'bg-brand-bar',
-      'text-brand-bar-foreground'
+      'bg-product-accent',
+      'text-product-accent-foreground'
     );
     expect(screen.getByText('Pinned')).toHaveClass('bg-secondary');
     expect(screen.getByText('Locked')).toHaveClass('bg-accent');

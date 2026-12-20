@@ -48,7 +48,7 @@ describe('the way out of the draft room', () => {
     expect(wayOut()).toHaveAttribute('href', '/drafts');
     expect(screen.getByTestId('draft-room')).toBeInTheDocument();
     // Leaving the room is a quiet secondary action, never the loudest control on the page.
-    expect(wayOut().className).not.toMatch(/bg-brand-bar\b|rounded-full/);
+    expect(wayOut().className).not.toMatch(/bg-product-accent\b|rounded-full/);
   });
 
   it('stays on screen when the room crashes', () => {

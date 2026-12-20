@@ -130,7 +130,7 @@ describe('LeagueChatPanel', () => {
     expect(mention).toHaveAccessibleName('Message mentioning you from Alex Smith');
     expect(mention).toHaveClass('border-primary', 'bg-card');
     expect(within(mention).getByText('Mentions you')).toBeInTheDocument();
-    expect(within(mention).getByText('@My Team')).toHaveClass('bg-brand-bar');
+    expect(within(mention).getByText('@My Team')).toHaveClass('bg-product-accent');
     expect(within(mention).getByText('@Cats')).toHaveAttribute('data-mention');
     expect(within(mention).getByText('@former member')).toHaveAttribute('data-mention');
     expect(mention).not.toHaveTextContent('<@');

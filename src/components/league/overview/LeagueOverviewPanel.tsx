@@ -125,7 +125,7 @@ export function LeagueOverviewPanel({
       {premierTeamName && grandFinal ? (
         <div
           role="status"
-          className="mb-5 flex flex-wrap items-center justify-between gap-4 border-2 border-brand-bar bg-card px-4 py-4 text-foreground"
+          className="mb-5 flex flex-wrap items-center justify-between gap-4 border-2 border-product-ring bg-card px-4 py-4 text-foreground"
         >
           <div className="flex items-center gap-3">
             <Trophy className="size-7 shrink-0 text-primary" aria-hidden="true" />
@@ -426,7 +426,7 @@ function LadderTable({
                   />
                   <Link
                     href={`/leagues/${encodeURIComponent(leagueId)}/teams/${encodeURIComponent(row.memberId)}`}
-                    className={`min-w-0 truncate hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar ${
+                    className={`min-w-0 truncate hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-product-ring ${
                       isYou ? 'font-bold text-foreground' : 'font-semibold text-foreground'
                     }`}
                   >

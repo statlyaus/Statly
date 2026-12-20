@@ -45,9 +45,7 @@ export function SlotBadge({ spot }: { spot: LineupFieldSpot }) {
     <span
       title={spot.label}
       className={`inline-flex h-7 w-12 items-center justify-center rounded text-[0.75rem] font-bold ${
-        interchange
-          ? 'border border-border text-foreground'
-          : 'bg-brand-bar text-brand-bar-foreground'
+        interchange ? 'border border-border text-foreground' : 'bg-foreground text-background'
       }`}
     >
       {interchange ? `INT ${spot.slotIndex}` : spot.slot}
@@ -74,7 +72,7 @@ export function PlayerCell({
         <span className="flex min-w-0 items-center gap-1.5">
           <Link
             href={`/players/${encodeURIComponent(player.playerId)}`}
-            className="truncate font-semibold text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+            className="truncate font-semibold text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
           >
             {player.name}
           </Link>

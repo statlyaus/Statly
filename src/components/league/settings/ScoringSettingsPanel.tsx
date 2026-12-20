@@ -48,7 +48,7 @@ interface ScoringSettingsPanelProps {
 }
 
 const SELECT_CLASS =
-  'h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar';
+  'h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-product-ring';
 
 const SLOT_LABELS: Record<keyof LeagueLineupSlotSettings, string> = {
   FWD: 'Forwards',
@@ -109,7 +109,7 @@ export function ScoringSettingsPanel({
               onChange={(event) =>
                 onChange({ ...value, scoringMode: event.target.value as LeagueScoringMode })
               }
-              className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+              className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
             >
               <option value="H2H_EACH_CATEGORY">H2H Each Category</option>
               <option value="H2H_MOST_CATEGORIES">H2H Most Categories</option>
@@ -204,7 +204,7 @@ export function ScoringSettingsPanel({
                 onChange({ ...value, lineupSlots: { ...value.lineupSlots, [slot]: count } })
               }
               onErrorChange={onFieldError}
-              inputClassName="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+              inputClassName="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
             />
           ))}
         </div>
@@ -226,7 +226,7 @@ export function ScoringSettingsPanel({
                   },
                 })
               }
-              className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+              className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
             >
               <option value="HIGH_WINS">Higher wins</option>
               <option value="LOW_WINS">Lower wins</option>

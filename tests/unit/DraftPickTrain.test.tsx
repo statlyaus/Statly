@@ -86,7 +86,7 @@ describe('DraftPickTrain', () => {
     }
 
     expect(pickItems[1]).toHaveClass('bg-muted');
-    expect(pickItems[1]).toHaveClass('border-brand-bar');
+    expect(pickItems[1]).toHaveClass('border-product-ring');
     expect(pickItems[3]).toHaveClass('bg-muted');
     expect(pickItems[3]).toHaveClass('border-warning');
     expect(pickItems[3]).not.toHaveClass('bg-accent');

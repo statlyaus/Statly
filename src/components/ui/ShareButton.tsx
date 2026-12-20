@@ -122,7 +122,7 @@ export function ShareButton({
             ref={manualRef}
             tabIndex={-1}
             aria-describedby={manualId}
-            className="mt-1 select-all break-all rounded-md bg-muted px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+            className="mt-1 select-all break-all rounded-md bg-muted px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
           >
             {outcome.url}
           </p>

@@ -47,7 +47,7 @@ export function MatchupStrip({ data, leagueId }: { data: MyTeamData; leagueId: s
             href={`/leagues/${encodeURIComponent(leagueId)}?tab=matchups${
               data.requestedRound ? `&round=${encodeURIComponent(String(data.requestedRound))}` : ''
             }`}
-            className="inline-flex min-h-11 shrink-0 items-center gap-0.5 rounded-md px-2 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+            className="inline-flex min-h-11 shrink-0 items-center gap-0.5 rounded-md px-2 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
           >
             Matchup
             <ChevronRight aria-hidden="true" className="size-4" />
