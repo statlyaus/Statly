@@ -24,6 +24,7 @@ import type { TippingCompView } from '@/server/tipping/readModels';
 import { MISSED_TIP_HINT, MISSED_TIP_LABEL, roundLabel } from './tippingFormat';
 
 const RULES = ['AWAY', 'HOME', 'NONE'] as const;
+const BONUS_OPTIONS = [0, 1, 2, 3, 4, 5] as const;
 
 async function send(url: string, method: string, body?: unknown) {
   try {
@@ -167,7 +168,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-sans text-sm text-foreground">
           <span>
             Comp code{' '}
-            <strong className="select-all font-display font-extrabold tracking-[0.08em]">
+            <strong className="select-all font-mono font-extrabold tracking-[0.08em]">
               {comp.inviteCode}
             </strong>
           </span>
@@ -431,7 +432,10 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
       ) : null}
 
       {comp.isOwner ? (
-        <section aria-labelledby="settings-heading" className="space-y-4">
+        <section
+          aria-labelledby="settings-heading"
+          className="space-y-4 rounded-cut border-2 border-foreground bg-card p-6"
+        >
           <h2 id="settings-heading" className="font-display text-xl font-extrabold text-foreground">
             Comp settings
           </h2>
@@ -441,6 +445,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
               value={name}
               onChange={(event) => setName(event.target.value)}
               maxLength={60}
+              placeholder="e.g. Office Tipping 2026"
               className={fieldStyles()}
               autoComplete="off"
               autoCorrect="off"
@@ -474,21 +479,26 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
                     </button>
                   ))}
                 </div>
+                <p className="font-sans text-xs text-muted-foreground">{MISSED_TIP_HINT[rule]}</p>
               </fieldset>
-              <label className={cn(fieldLabelStyles, 'max-w-xs')}>
-                Bonus points for a perfect round
-                <select
-                  value={bonus}
-                  onChange={(event) => setBonus(Number(event.target.value))}
-                  className={fieldStyles()}
-                >
-                  {[0, 1, 2, 3, 4, 5].map((value) => (
-                    <option key={value} value={value}>
-                      {value === 0 ? 'None' : value}
-                    </option>
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium text-foreground">
+                  Bonus points for a perfect round
+                </legend>
+                <div className="flex flex-wrap gap-2">
+                  {BONUS_OPTIONS.map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={bonus === value}
+                      onClick={() => setBonus(value)}
+                      className={chipStyles({ picked: bonus === value })}
+                    >
+                      {value === 0 ? 'None' : `+${value}`}
+                    </button>
                   ))}
-                </select>
-              </label>
+                </div>
+              </fieldset>
             </>
           )}
           <div className="flex flex-wrap gap-3">
@@ -513,7 +523,10 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
       ) : null}
 
       {!comp.isOwner || view.ladder.length === 1 ? (
-        <section aria-labelledby="leave-heading" className="space-y-3">
+        <section
+          aria-labelledby="leave-heading"
+          className="space-y-3 rounded-cut border-2 border-destructive/60 bg-card p-6"
+        >
           <h2 id="leave-heading" className="font-display text-xl font-extrabold text-foreground">
             {comp.isOwner ? 'Delete comp' : 'Leave comp'}
           </h2>

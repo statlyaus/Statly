@@ -153,16 +153,34 @@ export function TipSheet({ initialView }: { initialView: TippingRoundView }): Re
     }
   }
 
+  const tippedOpenCount = openMatches.length - untipped;
+  const hasPendingSave = changed.length > 0 || marginError !== null;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+        <div className="space-y-1">
           <p className="font-display text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-muted-foreground">
             {view.season} season
           </p>
-          <h1 className="font-display text-3xl font-black tracking-[-0.03em] text-foreground">
-            {roundLabel(view.round)}
-          </h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="font-display text-3xl font-black tracking-[-0.03em] text-foreground">
+              {roundLabel(view.round)}
+            </h1>
+            {openMatches.length > 0 ? (
+              <span
+                className={badgeStyles({
+                  tone: untipped === 0 ? 'win' : 'neutral',
+                  size: 'md',
+                  caps: false,
+                })}
+              >
+                {untipped === 0
+                  ? `All ${openMatches.length} tipped`
+                  : `${tippedOpenCount} of ${openMatches.length} tipped`}
+              </span>
+            ) : null}
+          </div>
         </div>
         <nav aria-label="Rounds" className="flex flex-wrap items-center gap-2">
           {previous !== null ? (
@@ -327,7 +345,14 @@ export function TipSheet({ initialView }: { initialView: TippingRoundView }): Re
       ) : null}
 
       {openMatches.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-4">
+        <div
+          data-sticky-save={hasPendingSave ? 'true' : 'false'}
+          className={cn(
+            'flex flex-wrap items-center gap-4',
+            hasPendingSave &&
+              'sticky bottom-4 z-20 rounded-cut border-2 border-foreground bg-card px-4 py-3 shadow-hard'
+          )}
+        >
           <button
             type="button"
             onClick={save}
