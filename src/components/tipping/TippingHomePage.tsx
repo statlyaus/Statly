@@ -43,18 +43,18 @@ const RULES = [
 const FEATURE_CARDS = [
   {
     tag: 'Tip sheet',
-    title: 'Locks match by match',
-    body: 'Every match locks at its scheduled bounce. Picks and tip splits stay hidden until lock so nobody can copy the office expert.',
+    title: 'Shows what’s left to tip',
+    body: 'The sheet counts the matches you still need to tip, and the save button stays on screen.',
   },
   {
     tag: 'Private comps',
     title: 'Invite with one code or link',
-    body: 'Share an eight-character invite code or link. Choose away, home or no-tip missed-tip rules and optional perfect-round bonuses.',
+    body: 'Send an eight-character code or a link. You choose what a missed tip gets (the away team, the home team or nothing) and whether a perfect round earns bonus points.',
   },
   {
     tag: 'Scoring',
-    title: 'Official results, automatic re-scores',
-    body: 'Ladders derive directly from official AFL results with margin tie-breaks, current streaks and each round’s top tipster.',
+    title: 'Ladders from official results',
+    body: 'Each ladder shows streaks and the round’s top tipster. If the AFL corrects a result, every comp re-scores.',
   },
 ] as const;
 
@@ -188,12 +188,9 @@ export function TippingHomePage({
           <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-12">
             <div className="space-y-6">
               <div>
-                <p className="font-hand text-2xl font-bold text-primary">
-                  One tip sheet, every comp
-                </p>
                 <h2
                   id="tipping-rules-heading"
-                  className="mt-1 text-balance font-display text-3xl font-black tracking-[-0.03em] text-foreground sm:text-4xl"
+                  className="text-balance font-display text-3xl font-black tracking-[-0.03em] text-foreground sm:text-4xl"
                 >
                   How tipping works
                 </h2>
@@ -335,12 +332,8 @@ export function TippingHomePage({
                 id="tipping-features-heading"
                 className="font-display text-3xl font-black tracking-[-0.03em] text-foreground sm:text-4xl"
               >
-                Built for office comps, family ladders and group chats
+                Running a comp
               </h2>
-              <p className="mt-2 font-sans text-base leading-relaxed text-muted-foreground">
-                No ads, no spreadsheets, and one set of picks that follows you across every private
-                comp you join.
-              </p>
             </div>
 
             <div className="mt-8 grid gap-6 md:grid-cols-3">
@@ -374,10 +367,10 @@ export function TippingHomePage({
                 id="tipping-start-heading"
                 className="font-display text-2xl font-black tracking-[-0.03em] text-foreground sm:text-3xl"
               >
-                Ready for the next bounce
+                Start a comp
               </h2>
               <p className="mt-2 font-sans text-base leading-relaxed text-muted-foreground">
-                Start a private comp in under a minute, or enter an invite code from your organiser.
+                Create a comp and share the code, or join one with a code from your organiser.
               </p>
             </div>
             <div className="mt-6 flex flex-wrap items-center gap-3 lg:mt-0 lg:shrink-0">
@@ -413,8 +406,7 @@ export function TippingHomePage({
                 </Link>
               </p>
               <p className="m-0 max-w-[42ch] font-sans leading-relaxed text-muted-foreground">
-                Tips are scored from each match’s final result. If a result is corrected, every comp
-                re-scores.
+                Footy tipping comps for every AFL round.
               </p>
             </div>
             <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-6 gap-y-2">

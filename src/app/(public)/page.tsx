@@ -12,7 +12,7 @@ import {
   STATLY_TIPPING_ORIGIN,
 } from '@/components/navigation/statlyProducts';
 import StatlyIcon, { type StatlyIconName } from '@/components/ui/StatlyIcon';
-import { badgeStyles, buttonStyles, textLinkStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, textLinkStyles } from '@/components/ui/controlStyles';
 import { publicTradeStoryReads } from '@/server/aflTradeIntelligence/publication/publicTradeStoryReads';
 
 export const dynamic = 'force-dynamic';
@@ -20,12 +20,11 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = publicPageMetadata({
   title: 'Statly | AFL trades, fantasy and tipping',
   description:
-    'One home for AFL trade valuations since 2019, category head-to-head AFL fantasy leagues, and footy tipping comps.',
+    'Which club won every AFL trade since 2019, fantasy leagues won on stat categories, and footy tipping comps.',
   path: '/',
 });
 
 interface ProductHubCard {
-  readonly tag: string;
   readonly name: string;
   readonly icon: StatlyIconName;
   readonly summary: string;
@@ -36,64 +35,43 @@ interface ProductHubCard {
 
 const PRODUCT_HUBS: readonly ProductHubCard[] = [
   {
-    tag: 'Trade hub',
     name: 'AFL Trades',
     icon: 'trade',
     summary:
-      'Every AFL trade since 2019 valued by what the players and picks actually went on to deliver for the club that got them.',
+      'Every AFL trade since 2019, valued by what the players and picks went on to do for the club that got them.',
     highlights: [
-      'Club trade ladders and biggest wins by season',
-      'General manager rankings across modern trade periods',
-      'Deep-dive trade stories and transparent PAV methodology',
+      'A ladder of clubs and the biggest wins each season',
+      'Every general manager ranked on their trades',
+      'The full story of each big trade, and how the values are worked out',
     ],
     primaryCta: { label: 'Open AFL Trades', href: '/afl' },
     secondaryCta: { label: 'See every trade', href: '/afl/trades' },
   },
   {
-    tag: 'Fantasy leagues',
     name: 'Statly Fantasy',
     icon: 'bolt',
     summary:
-      'Draft your AFL squad, set your weekly 22, and compete head to head across nine real Footywire stat categories.',
+      'Draft a squad, pick your 22 each round and play one opponent across nine stat categories.',
     highlights: [
-      'Live snake and auction drafts with instant reconnect',
-      'Nine default stat categories or your league’s own mix',
-      'Waivers, trade review, live scoring and commissioner desk',
+      'Live snake drafts that survive a dropped connection',
+      'Nine default categories, or your league picks its own',
+      'Waivers, trades and a commissioner desk',
     ],
     primaryCta: { label: 'Open Fantasy', href: STATLY_FANTASY_ORIGIN },
     secondaryCta: { label: 'Join with invite code', href: `${STATLY_FANTASY_ORIGIN}/leagues/join` },
   },
   {
-    tag: 'Footy tipping',
     name: 'Statly Tipping',
     icon: 'footy',
     summary:
-      'Tip the winner of every AFL match, run private comps for work or mates, and see how tips split once each match bounces.',
+      'Tip the winner of every AFL match, run a comp for work or your mates, and see how the tips split once each match starts.',
     highlights: [
-      'One set of tips counts across every comp you join',
-      'Each match locks at its own bounce — never lose Sunday to Thursday',
-      'Margin tie-breaks, streaks and configurable comp rules',
+      'One set of tips counts in every comp you join',
+      'Each match locks at its own start time, so Thursday night never locks Sunday',
+      'Each comp sets its own rules for missed tips and bonuses',
     ],
     primaryCta: { label: 'Open Tipping', href: STATLY_TIPPING_ORIGIN },
     secondaryCta: { label: 'Join a comp', href: `${STATLY_TIPPING_ORIGIN}/tipping/comps` },
-  },
-] as const;
-
-const WEEKLY_RHYTHM = [
-  {
-    number: '01',
-    title: 'Match week: Tipping & Fantasy',
-    body: 'Lock your weekly AFL tips before each match bounces and track live nine-category fantasy matchups across the weekend.',
-  },
-  {
-    number: '02',
-    title: 'Between rounds: Comps & waivers',
-    body: 'Check comp ladders once official results settle, work the fantasy waiver wire, and negotiate trades with your league.',
-  },
-  {
-    number: '03',
-    title: 'All year: AFL Trade outcomes',
-    body: 'Measure every AFL club and general manager against realised on-field output across every trade since 2019.',
   },
 ] as const;
 
@@ -144,8 +122,8 @@ export default async function HomePage(): Promise<ReactElement> {
               afl trades, fantasy and tipping.
             </h1>
             <p className="max-w-[54ch] font-sans text-base leading-relaxed sm:text-lg">
-              One AFL platform with three focused spaces: trade valuations since 2019, category
-              head-to-head fantasy leagues, and footy tipping comps with your mates.
+              See which club won every AFL trade since 2019, run a fantasy league won on stat
+              categories, or start a tipping comp with your mates.
             </p>
           </div>
 
@@ -175,17 +153,12 @@ export default async function HomePage(): Promise<ReactElement> {
         className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-10 lg:py-16"
       >
         <div className="max-w-2xl">
-          <p className="font-hand text-2xl font-bold text-primary">Three spaces, one AFL home</p>
           <h2
             id="statly-hubs-heading"
-            className="mt-1 text-balance font-display text-3xl font-black tracking-[-0.03em] text-foreground sm:text-4xl"
+            className="text-balance font-display text-3xl font-black tracking-[-0.03em] text-foreground sm:text-4xl"
           >
             Choose where to start
           </h2>
-          <p className="mt-2 font-sans text-base leading-relaxed text-muted-foreground">
-            Each product has its own dedicated hub and navigation, while staying one click apart
-            across the Statly network.
-          </p>
         </div>
 
         <div className="mt-8 grid gap-6 lg:grid-cols-3">
@@ -196,14 +169,13 @@ export default async function HomePage(): Promise<ReactElement> {
             >
               <div>
                 <div className="flex items-center justify-between gap-3">
-                  <span className={badgeStyles({ tone: 'brand', size: 'sm' })}>{hub.tag}</span>
+                  <h3 className="font-display text-2xl font-black tracking-[-0.02em] text-foreground">
+                    {hub.name}
+                  </h3>
                   <span className="text-primary" aria-hidden="true">
                     <StatlyIcon name={hub.icon} className="size-6" />
                   </span>
                 </div>
-                <h3 className="mt-4 font-display text-2xl font-black tracking-[-0.02em] text-foreground">
-                  {hub.name}
-                </h3>
                 <p className="mt-2 font-sans text-sm leading-relaxed text-muted-foreground">
                   {hub.summary}
                 </p>
@@ -263,39 +235,6 @@ export default async function HomePage(): Promise<ReactElement> {
           </div>
         </section>
       ) : null}
-
-      <section
-        aria-labelledby="statly-week-heading"
-        className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-10 lg:py-16"
-      >
-        <div className="max-w-2xl">
-          <h2
-            id="statly-week-heading"
-            className="font-display text-3xl font-black tracking-[-0.03em] text-foreground sm:text-4xl"
-          >
-            Built for the full AFL calendar
-          </h2>
-          <p className="mt-2 font-sans text-base leading-relaxed text-muted-foreground">
-            From Thursday night bounce to October trade period, every Statly product runs on real
-            AFL fixtures, results and player data.
-          </p>
-        </div>
-
-        <ol className="mt-8 grid gap-6 md:grid-cols-3">
-          {WEEKLY_RHYTHM.map((step) => (
-            <li
-              key={step.number}
-              className="ground-white flex flex-col gap-3 border border-border bg-card p-6"
-            >
-              <span className="font-display text-2xl font-black leading-none text-primary tabular-nums">
-                {step.number}
-              </span>
-              <h3 className="font-display text-lg font-extrabold text-foreground">{step.title}</h3>
-              <p className="font-sans text-sm leading-relaxed text-muted-foreground">{step.body}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
     </div>
   );
 }
