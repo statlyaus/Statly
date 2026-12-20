@@ -77,9 +77,11 @@ describe('CompsHub tipping name validation', () => {
     render(<CompsHub comps={[]} initialCode="K7M9P2Q4" initialDisplayName="Robert Addison" />);
 
     expect(screen.getByText('Invite link')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Join comp' }).className).toContain('bg-primary');
+    expect(screen.getByRole('button', { name: 'Join comp' }).className).toContain(
+      'bg-product-accent'
+    );
     expect(screen.getByRole('button', { name: 'Start comp' }).className).not.toContain(
-      'bg-primary'
+      'bg-product-accent'
     );
   });
 
