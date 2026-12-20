@@ -2,8 +2,10 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 
 import LegalLinks from '@/components/LegalLinks';
+import { BrandMasthead } from '@/components/brand/BrandMasthead';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import { CategoryMatchupSpecimen } from '@/components/fantasyHome/CategoryMatchupSpecimen';
+import { SkipToContentLink } from '@/components/navigation/SkipToContentLink';
 import { StatlyProductSwitcher } from '@/components/navigation/StatlyProductSwitcher';
 import {
   STATLY_PUBLIC_ORIGIN,
@@ -52,12 +54,7 @@ const FEATURE_CARDS = [
 export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string } = {}) {
   return (
     <div className="flex min-h-dvh flex-col bg-muted text-foreground">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-cut focus:border-2 focus:border-foreground focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-foreground focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-brand-bar-foreground focus-visible:outline-offset-4"
-      >
-        Skip to content
-      </a>
+      <SkipToContentLink />
 
       <header className="ground-cobalt sticky top-0 z-40 border-b border-border">
         <nav
@@ -98,69 +95,39 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
 
       <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
         {/* Cobalt masthead with MCG line drawing and the page's single sun CTA */}
-        <section
-          aria-labelledby="fantasy-hero-heading"
-          data-illustration
-          className="ground-cobalt relative overflow-hidden"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element -- decorative SVG cropped by CSS */}
-          <img
-            src="/brand/masthead-mcg.svg"
-            alt=""
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 hidden h-full w-full object-cover object-bottom sm:block"
-          />
-          <div className="relative mx-auto max-w-6xl px-4 pb-12 pt-8 sm:px-6 sm:pb-16 sm:pt-10 lg:px-10 lg:pb-20">
-            <div className="relative">
-              {/* eslint-disable-next-line @next/next/no-img-element -- decorative SVG cropped by CSS */}
-              <img
-                src="/brand/masthead-mcg.svg"
-                alt=""
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-8 bottom-0 -left-4 -right-4 h-[calc(100%+2rem)] w-[calc(100%+2rem)] max-w-none object-cover object-right-bottom sm:hidden"
-              />
-              <p className="relative m-0 justify-self-start pt-[0.3em]">
-                <StatlyWordmark size="mast" className="mb-[0.12em] -ml-[0.034em]" />
-              </p>
-            </div>
-
-            <div className="mt-4 max-w-2xl space-y-4">
-              <h1
-                id="fantasy-hero-heading"
-                className="text-balance font-display text-[clamp(2rem,5vw,3.5rem)] font-black leading-[0.95] tracking-[-0.04em]"
-              >
-                afl fantasy, won by categories.
-              </h1>
-              <p className="max-w-[54ch] font-sans text-base leading-relaxed sm:text-lg">
-                Draft your AFL squad, set your weekly lineup, and go head to head across nine real
-                Footywire stat categories — built for leagues that want strategy beyond raw
-                disposals.
-              </p>
-            </div>
-
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link
-                href="/register?next=%2Fleagues%2Fnew"
-                className={buttonStyles({ variant: 'primary', size: 'lg' })}
-              >
-                Create a league
-                <ArrowRight className="size-5" aria-hidden="true" />
-              </Link>
-              <Link
-                href="/leagues/join"
-                className={buttonStyles({ variant: 'outline', size: 'lg' })}
-              >
-                Join with invite code
-              </Link>
-              <Link
-                href="/login?next=%2Fdashboard"
-                className={buttonStyles({ variant: 'ghost', size: 'lg' })}
-              >
-                Sign in to your leagues
-              </Link>
-            </div>
+        <BrandMasthead ariaLabelledBy="fantasy-hero-heading">
+          <div className="mt-4 max-w-2xl space-y-4">
+            <h1
+              id="fantasy-hero-heading"
+              className="text-balance font-display text-[clamp(2rem,5vw,3.5rem)] font-black leading-[0.95] tracking-[-0.04em]"
+            >
+              afl fantasy, won by categories.
+            </h1>
+            <p className="max-w-[54ch] font-sans text-base leading-relaxed sm:text-lg">
+              Draft your AFL squad, set your weekly lineup, and go head to head across nine real
+              Footywire stat categories — built for leagues that want strategy beyond raw disposals.
+            </p>
           </div>
-        </section>
+
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <Link
+              href="/register?next=%2Fleagues%2Fnew"
+              className={buttonStyles({ variant: 'primary', size: 'lg' })}
+            >
+              Create a league
+              <ArrowRight className="size-5" aria-hidden="true" />
+            </Link>
+            <Link href="/leagues/join" className={buttonStyles({ variant: 'outline', size: 'lg' })}>
+              Join with invite code
+            </Link>
+            <Link
+              href="/login?next=%2Fdashboard"
+              className={buttonStyles({ variant: 'ghost', size: 'lg' })}
+            >
+              Sign in to your leagues
+            </Link>
+          </div>
+        </BrandMasthead>
 
         {/* How it works + interactive 9-category scoreboard specimen */}
         <section

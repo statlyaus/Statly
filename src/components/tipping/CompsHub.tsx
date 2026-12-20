@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/controlStyles';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { RowChevron } from '@/components/ui/RowChevron';
-import { authenticatedFetch } from '@/lib/authenticatedFetch';
+import { createTippingComp, joinTippingComp } from '@/lib/tippingClient';
 import { cn } from '@/lib/utils';
 import type { TippingCompSummary } from '@/server/tipping/readModels';
 
@@ -45,28 +45,6 @@ function extractTippingCode(raw: string): { value: string; extracted: boolean } 
 
 function looksLikeUrl(value: string): boolean {
   return /:\/\/|\//.test(value);
-}
-
-async function postJson(url: string, body: unknown) {
-  try {
-    const response = await authenticatedFetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    const json = (await response.json().catch(() => null)) as
-      { success: true; data: { id: string } } | { success: false; error?: string } | null;
-    return { ok: response.ok && Boolean(json?.success), json };
-  } catch {
-    return {
-      ok: false,
-      json: { success: false as const, error: 'Check your connection and try again.' },
-    };
-  }
-}
-
-function errorText(json: { success: boolean; error?: string } | null, fallback: string): string {
-  return json && 'error' in json && json.error ? json.error : fallback;
 }
 
 export function CompsHub({
@@ -121,15 +99,12 @@ export function CompsHub({
     setJoining(true);
     setJoinError(null);
     try {
-      const { ok, json } = await postJson('/api/tipping/comps/join', {
-        code: joinCode,
-        displayName,
-      });
-      if (!ok || !json || !json.success) {
-        setJoinError(`Not joined. ${errorText(json, 'Check your connection and try again.')}`);
+      const result = await joinTippingComp({ code: joinCode, displayName });
+      if (!result.ok) {
+        setJoinError(`Not joined. ${result.error}`);
         return;
       }
-      router.push(`/tipping/comps/${json.data.id}`);
+      router.push(`/tipping/comps/${result.data.id}`);
     } finally {
       setJoining(false);
     }
@@ -141,19 +116,17 @@ export function CompsHub({
     setCreating(true);
     setCreateError(null);
     try {
-      const { ok, json } = await postJson('/api/tipping/comps', {
+      const result = await createTippingComp({
         name: compName,
         displayName,
         missedTip: rule,
         perfectRoundBonus: bonus,
       });
-      if (!ok || !json || !json.success) {
-        setCreateError(
-          `Comp not created. ${errorText(json, 'Nothing was saved. Check your connection and try again.')}`
-        );
+      if (!result.ok) {
+        setCreateError(`Comp not created. ${result.error}`);
         return;
       }
-      router.push(`/tipping/comps/${json.data.id}`);
+      router.push(`/tipping/comps/${result.data.id}`);
     } finally {
       setCreating(false);
     }

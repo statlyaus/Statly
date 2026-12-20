@@ -6,7 +6,7 @@ import { ArrowRight } from 'lucide-react';
 import { publicPageMetadata } from '@/app/siteMetadata';
 import { FeaturedTradesStrip } from '@/components/aflTradesHome/FeaturedTradesStrip';
 import { selectFeaturedTrades } from '@/components/aflTradesHome/featuredTrades';
-import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
+import { BrandMasthead } from '@/components/brand/BrandMasthead';
 import {
   STATLY_FANTASY_ORIGIN,
   STATLY_TIPPING_ORIGIN,
@@ -110,65 +110,39 @@ export default async function HomePage(): Promise<ReactElement> {
 
   return (
     <div className="bg-muted text-foreground">
-      <section
-        aria-labelledby="statly-home-heading"
-        data-illustration
-        className="ground-cobalt relative overflow-hidden"
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element -- decorative SVG cropped by CSS */}
-        <img
-          src="/brand/masthead-mcg.svg"
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 hidden h-full w-full object-cover object-bottom sm:block"
-        />
-        <div className="relative mx-auto max-w-6xl px-4 pb-12 pt-8 sm:px-6 sm:pb-16 sm:pt-10 lg:px-10 lg:pb-20">
-          <div className="relative">
-            {/* eslint-disable-next-line @next/next/no-img-element -- decorative SVG cropped by CSS */}
-            <img
-              src="/brand/masthead-mcg.svg"
-              alt=""
-              aria-hidden="true"
-              className="pointer-events-none absolute -top-8 bottom-0 -left-4 -right-4 h-[calc(100%+2rem)] w-[calc(100%+2rem)] max-w-none object-cover object-right-bottom sm:hidden"
-            />
-            <p className="relative m-0 justify-self-start pt-[0.3em]">
-              <StatlyWordmark size="mast" className="mb-[0.12em] -ml-[0.034em]" />
-            </p>
-          </div>
-
-          <div className="mt-4 max-w-2xl space-y-4">
-            <h1
-              id="statly-home-heading"
-              className="text-balance font-display text-[clamp(2rem,5vw,3.5rem)] font-black leading-[0.95] tracking-[-0.04em]"
-            >
-              afl trades, fantasy and tipping.
-            </h1>
-            <p className="max-w-[54ch] font-sans text-base leading-relaxed sm:text-lg">
-              One AFL platform with three focused spaces: trade valuations since 2019, category
-              head-to-head fantasy leagues, and footy tipping comps with your mates.
-            </p>
-          </div>
-
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Link href="/afl" className={buttonStyles({ variant: 'primary', size: 'lg' })}>
-              Explore AFL Trades
-              <ArrowRight className="size-5" aria-hidden="true" />
-            </Link>
-            <Link
-              href={STATLY_FANTASY_ORIGIN}
-              className={buttonStyles({ variant: 'outline', size: 'lg' })}
-            >
-              Open Fantasy
-            </Link>
-            <Link
-              href={STATLY_TIPPING_ORIGIN}
-              className={buttonStyles({ variant: 'outline', size: 'lg' })}
-            >
-              Open Tipping
-            </Link>
-          </div>
+      <BrandMasthead ariaLabelledBy="statly-home-heading">
+        <div className="mt-4 max-w-2xl space-y-4">
+          <h1
+            id="statly-home-heading"
+            className="text-balance font-display text-[clamp(2rem,5vw,3.5rem)] font-black leading-[0.95] tracking-[-0.04em]"
+          >
+            afl trades, fantasy and tipping.
+          </h1>
+          <p className="max-w-[54ch] font-sans text-base leading-relaxed sm:text-lg">
+            One AFL platform with three focused spaces: trade valuations since 2019, category
+            head-to-head fantasy leagues, and footy tipping comps with your mates.
+          </p>
         </div>
-      </section>
+
+        <div className="mt-8 flex flex-wrap items-center gap-3">
+          <Link href="/afl" className={buttonStyles({ variant: 'primary', size: 'lg' })}>
+            Explore AFL Trades
+            <ArrowRight className="size-5" aria-hidden="true" />
+          </Link>
+          <Link
+            href={STATLY_FANTASY_ORIGIN}
+            className={buttonStyles({ variant: 'outline', size: 'lg' })}
+          >
+            Open Fantasy
+          </Link>
+          <Link
+            href={STATLY_TIPPING_ORIGIN}
+            className={buttonStyles({ variant: 'outline', size: 'lg' })}
+          >
+            Open Tipping
+          </Link>
+        </div>
+      </BrandMasthead>
 
       <section
         aria-labelledby="statly-hubs-heading"

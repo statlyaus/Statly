@@ -6,6 +6,11 @@ import {
   isServerDevelopmentAuthEnabled,
 } from '@/lib/devAuth';
 import { isSameOriginRequest } from '@/lib/requestOrigin';
+import {
+  STATLY_FANTASY_ORIGIN,
+  STATLY_PUBLIC_ORIGIN,
+  STATLY_TIPPING_ORIGIN,
+} from '@/lib/statlyOrigins';
 import { isServedInTradesOnlyMode, isTradesOnlyMode } from '@/lib/tradesOnlyMode';
 
 function getBearerToken(request: NextRequest): string | null {
@@ -83,23 +88,19 @@ export function proxy(request: NextRequest): NextResponse {
   // AFL Trades routes stay on statly.com.au.
   if (FANTASY_HOSTS.has(host)) {
     if (pathname === '/tipping' || pathname.startsWith('/tipping/')) {
-      return NextResponse.redirect(
-        new URL(`${pathname}${url.search}`, 'https://tipping.statly.com.au')
-      );
+      return NextResponse.redirect(new URL(`${pathname}${url.search}`, STATLY_TIPPING_ORIGIN));
     }
     if (matchesPrefix(pathname, PUBLIC_TRADES_PREFIXES)) {
-      return NextResponse.redirect(new URL(`${pathname}${url.search}`, 'https://statly.com.au'));
+      return NextResponse.redirect(new URL(`${pathname}${url.search}`, STATLY_PUBLIC_ORIGIN));
     }
   }
 
   if (TIPPING_HOSTS.has(host)) {
     if (matchesPrefix(pathname, FANTASY_ONLY_PREFIXES)) {
-      return NextResponse.redirect(
-        new URL(`${pathname}${url.search}`, 'https://fantasy.statly.com.au')
-      );
+      return NextResponse.redirect(new URL(`${pathname}${url.search}`, STATLY_FANTASY_ORIGIN));
     }
     if (matchesPrefix(pathname, PUBLIC_TRADES_PREFIXES)) {
-      return NextResponse.redirect(new URL(`${pathname}${url.search}`, 'https://statly.com.au'));
+      return NextResponse.redirect(new URL(`${pathname}${url.search}`, STATLY_PUBLIC_ORIGIN));
     }
   }
 

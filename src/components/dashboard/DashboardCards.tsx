@@ -15,6 +15,7 @@ import {
 import { DisclosureChevron } from '@/components/ui/Disclosure';
 import { badgeStyles, buttonStyles, focusInset, focusOutline } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
+import { leagueJoinUrl } from '@/lib/statlyOrigins';
 import type {
   CategoryResult,
   FormResult,
@@ -226,7 +227,7 @@ export function DraftBody({ league, now }: { league: ManagerHomeLeague; now: Dat
       scheduleReset();
       return;
     }
-    const url = `https://fantasy.statly.com.au/leagues/join?code=${encodeURIComponent(league.inviteCode)}`;
+    const url = leagueJoinUrl(league.inviteCode);
     void navigator.clipboard
       .writeText(url)
       .then(() => {

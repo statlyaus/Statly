@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 
 import { publicPageMetadata } from '@/app/siteMetadata';
-import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
+import { BrandMasthead } from '@/components/brand/BrandMasthead';
 import { TradesFrontPage } from '@/components/aflTradesHome/TradesFrontPage';
 import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import { publicTradeStoryReads } from '@/server/aflTradeIntelligence/publication/publicTradeStoryReads';
@@ -19,47 +19,6 @@ export const metadata: Metadata = publicPageMetadata({
   path: '/afl',
 });
 
-function AflTradesMasthead() {
-  return (
-    <section
-      aria-label="Statly AFL Trades"
-      data-illustration
-      className="ground-cobalt relative overflow-hidden"
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element -- a decorative SVG cropped by CSS */}
-      <img
-        src="/brand/masthead-mcg.svg"
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 hidden h-full w-full object-cover object-bottom sm:block"
-      />
-      <div className="relative mx-auto grid max-w-6xl gap-4 px-4 py-8 sm:px-6 lg:px-10">
-        <div className="relative">
-          {/* eslint-disable-next-line @next/next/no-img-element -- a decorative SVG cropped by CSS */}
-          <img
-            src="/brand/masthead-mcg.svg"
-            alt=""
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-8 bottom-0 -right-4 -left-4 h-[calc(100%+2rem)] w-[calc(100%+2rem)] max-w-none object-cover object-right-bottom sm:hidden"
-          />
-          <p className="relative m-0 justify-self-start pt-[0.3em]">
-            <StatlyWordmark size="mast" className="mb-[0.12em] -ml-[0.034em]" />
-          </p>
-        </div>
-        <p className="m-0 max-w-[56ch] font-sans text-base leading-normal">
-          Every AFL trade since 2019, valued by what the players and picks went on to do for the
-          club that got them.
-        </p>
-      </div>
-    </section>
-  );
-}
-
-/**
- * The dedicated AFL Trades hub. Hosts the full trade front page (hero, club badges, Jeremy Cameron
- * record deal, featured trades, trade ladder, general manager board, biggest wins deck, and
- * season-by-season breakdown) while `/afl/trades` serves the full filterable trade list.
- */
 export default async function AflHubPage(): Promise<ReactElement> {
   const trades = await publicTradeStoryReads.listStories();
 
@@ -68,7 +27,12 @@ export default async function AflHubPage(): Promise<ReactElement> {
       className={trades.available ? 'bg-background text-foreground' : 'bg-muted text-foreground'}
       data-surface={trades.available ? 'paper' : undefined}
     >
-      <AflTradesMasthead />
+      <BrandMasthead ariaLabel="Statly AFL Trades" compact>
+        <p className="m-0 max-w-[56ch] font-sans text-base leading-normal">
+          Every AFL trade since 2019, valued by what the players and picks went on to do for the
+          club that got them.
+        </p>
+      </BrandMasthead>
       {trades.available ? (
         <TradesFrontPage list={trades.value} />
       ) : (

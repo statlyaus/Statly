@@ -1,8 +1,11 @@
 import type { StatlyIconName } from '@/components/ui/StatlyIcon';
+import {
+  STATLY_FANTASY_ORIGIN,
+  STATLY_PUBLIC_ORIGIN,
+  STATLY_TIPPING_ORIGIN,
+} from '@/lib/statlyOrigins';
 
-export const STATLY_PUBLIC_ORIGIN = 'https://statly.com.au';
-export const STATLY_FANTASY_ORIGIN = 'https://fantasy.statly.com.au';
-export const STATLY_TIPPING_ORIGIN = 'https://tipping.statly.com.au';
+export { STATLY_FANTASY_ORIGIN, STATLY_PUBLIC_ORIGIN, STATLY_TIPPING_ORIGIN };
 
 export type StatlyProductId = 'home' | 'trades' | 'fantasy' | 'tipping';
 

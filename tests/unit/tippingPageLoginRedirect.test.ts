@@ -21,9 +21,9 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/lib/serverAuth', () => ({
   getAuthenticatedUserIdFromServerContext: vi.fn(async () => null),
 }));
-vi.mock('@/lib/prisma', () => ({ prisma: {} }));
 vi.mock('@/server/tipping/readModels', () => ({
-  loadMyTippingComps: vi.fn(),
+  loadTippingHubView: vi.fn(),
+  loadTippingCompsHubView: vi.fn(),
   loadTippingRound: vi.fn(),
   loadTippingCompView: vi.fn(),
 }));

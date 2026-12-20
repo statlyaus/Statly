@@ -5,25 +5,17 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-import { Menu, MenuButton, MenuItem, MenuItems, MenuSeparator } from '@headlessui/react';
 import { AnimatePresence, motion } from 'framer-motion';
 
 import { useAuth } from '@/contexts/AuthContext';
-import { formatSignInMethod } from '@/lib/authSignInMethod';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import PlayerSearch from '@/components/players/PlayerSearch';
 import { AlertContainer, useAlert } from '@/components/ui/Alert';
-import {
-  buttonStyles,
-  floatingStyles,
-  focusInset,
-  menuItemStyles,
-  noTilt,
-} from '@/components/ui/controlStyles';
+import { buttonStyles, focusInset, noTilt } from '@/components/ui/controlStyles';
 import { logger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
 
-import { AccountAvatar } from './AccountAvatar';
+import { AccountMenu, MobileAccountCard } from './AccountMenu';
 import { GlobalNotificationBell } from './GlobalNotificationBell';
 import LeagueSwitcher from './LeagueSwitcher';
 
@@ -93,11 +85,6 @@ export default function MainNavigation({
   };
 
   const brandHref = isAuthenticated ? '/dashboard' : '/';
-  const accountLabel = user?.displayName || user?.email || 'Account';
-  const accountEmail =
-    user?.displayName && user?.email && user.displayName !== user.email ? user.email : null;
-  const signInMethod = formatSignInMethod(user?.providerIds);
-  const accountInitial = accountLabel.charAt(0).toUpperCase() || 'S';
   const showLeagueSwitcher = Boolean(user) && shouldShowLeagueSwitcher(pathname);
   const signedInNavigationItems = showBasketball
     ? primaryNavigationItems
@@ -175,99 +162,19 @@ export default function MainNavigation({
             {user ? <GlobalNotificationBell currentUserId={user.uid} /> : null}
 
             {user ? (
-              <Menu as="div" className="relative">
-                <MenuButton
-                  aria-label={`Account menu (${accountLabel})`}
-                  className={cn(
-                    buttonStyles({ size: 'sm' }),
-                    'min-h-11 gap-3 px-2.5 hover:bg-brand-bar-hover'
-                  )}
-                >
-                  <AccountAvatar
-                    photoURL={user.photoURL}
-                    initial={accountInitial}
-                    className="h-8 w-8 rounded-full bg-foreground text-xs font-bold text-background"
-                  />
-                  <span className="hidden max-w-[160px] truncate 2xl:block">{accountLabel}</span>
-                  <svg
-                    aria-hidden="true"
-                    className="h-4 w-4 text-muted-foreground"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M19 9l-7 7-7-7"
-                    />
-                  </svg>
-                </MenuButton>
-
-                <MenuItems
-                  portal
-                  anchor="bottom end"
-                  className={cn(
-                    floatingStyles(),
-                    'z-[120] w-56 origin-top-right overflow-hidden [--anchor-gap:0.5rem] focus:outline-none'
-                  )}
-                >
-                  <div className="border-b border-border bg-muted px-4 py-3 text-sm">
-                    <p className="font-semibold text-foreground">{signInMethod ?? 'Signed in'}</p>
-                    <p className="truncate text-muted-foreground">{accountLabel}</p>
-                    {accountEmail ? (
-                      <p className="truncate text-xs text-muted-foreground">{accountEmail}</p>
-                    ) : null}
-                  </div>
-                  <div className="p-2">
-                    <MenuItem>
-                      <Link href="/dashboard" className={menuItemStyles()}>
-                        Dashboard
-                      </Link>
-                    </MenuItem>
-                    <MenuItem>
-                      <Link href="/account" className={menuItemStyles()}>
-                        Account settings
-                      </Link>
-                    </MenuItem>
-                    <MenuItem>
-                      <Link href="/help" className={menuItemStyles()}>
-                        Help
-                      </Link>
-                    </MenuItem>
-                    <MenuItem>
-                      <Link href="/privacy" className={menuItemStyles()}>
-                        Privacy
-                      </Link>
-                    </MenuItem>
-                    <MenuItem>
-                      <Link href="/terms" className={menuItemStyles()}>
-                        Terms
-                      </Link>
-                    </MenuItem>
-                    <MenuItem>
-                      <Link href="/data-deletion" className={menuItemStyles()}>
-                        Delete account
-                      </Link>
-                    </MenuItem>
-                    <MenuSeparator className="my-1 border-t border-border" />
-                    <MenuItem disabled={isLoggingOut || loading}>
-                      <button
-                        type="button"
-                        className={menuItemStyles()}
-                        onClick={() => {
-                          void handleLogout();
-                        }}
-                        disabled={isLoggingOut || loading}
-                        aria-busy={isLoggingOut || loading}
-                      >
-                        {isLoggingOut ? 'Signing out…' : 'Sign out'}
-                      </button>
-                    </MenuItem>
-                  </div>
-                </MenuItems>
-              </Menu>
+              <AccountMenu
+                user={user}
+                links={[
+                  { href: '/dashboard', label: 'Dashboard' },
+                  { href: '/account', label: 'Account settings' },
+                  { href: '/help', label: 'Help' },
+                ]}
+                onSignOut={() => {
+                  void handleLogout();
+                }}
+                isLoggingOut={isLoggingOut}
+                disabled={isLoggingOut || loading}
+              />
             ) : (
               <Link href="/login" className={buttonStyles({ variant: 'primary' })}>
                 Sign in
@@ -391,74 +298,19 @@ export default function MainNavigation({
 
                     <StatlyProductList current="fantasy" onSelect={() => setIsMobileOpen(false)} />
 
-                    <div className="rounded-lg border border-border bg-muted p-4 lg:hidden">
-                      <div className="flex items-center gap-3">
-                        <AccountAvatar
-                          photoURL={user.photoURL}
-                          initial={accountInitial}
-                          className="h-10 w-10 rounded-full bg-brand-bar text-sm font-semibold text-brand-bar-foreground"
-                        />
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-foreground">
-                            {accountLabel}
-                          </p>
-                          {accountEmail ? (
-                            <p className="truncate text-xs text-muted-foreground">{accountEmail}</p>
-                          ) : null}
-                          <p className="text-xs text-muted-foreground">
-                            {signInMethod ?? 'Signed in'}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="mt-4 grid gap-2">
-                        <Link
-                          href="/dashboard"
-                          onClick={() => setIsMobileOpen(false)}
-                          className={cn(buttonStyles(), noTilt)}
-                        >
-                          Dashboard
-                        </Link>
-                        <Link
-                          href="/account"
-                          onClick={() => setIsMobileOpen(false)}
-                          className={cn(buttonStyles(), noTilt)}
-                        >
-                          Account settings
-                        </Link>
-                        <Link
-                          href="/privacy"
-                          onClick={() => setIsMobileOpen(false)}
-                          className={cn(buttonStyles(), noTilt)}
-                        >
-                          Privacy
-                        </Link>
-                        <Link
-                          href="/terms"
-                          onClick={() => setIsMobileOpen(false)}
-                          className={cn(buttonStyles(), noTilt)}
-                        >
-                          Terms
-                        </Link>
-                        <Link
-                          href="/data-deletion"
-                          onClick={() => setIsMobileOpen(false)}
-                          className={cn(buttonStyles(), noTilt)}
-                        >
-                          Delete account
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsMobileOpen(false);
-                            void handleLogout();
-                          }}
-                          disabled={isLoggingOut || loading}
-                          className={cn(buttonStyles(), noTilt)}
-                        >
-                          {isLoggingOut ? 'Signing out…' : 'Sign out'}
-                        </button>
-                      </div>
-                    </div>
+                    <MobileAccountCard
+                      user={user}
+                      links={[
+                        { href: '/dashboard', label: 'Dashboard' },
+                        { href: '/account', label: 'Account settings' },
+                      ]}
+                      onNavigate={() => setIsMobileOpen(false)}
+                      onSignOut={() => {
+                        void handleLogout();
+                      }}
+                      isLoggingOut={isLoggingOut}
+                      disabled={isLoggingOut || loading}
+                    />
                   </>
                 ) : (
                   <div className="rounded-lg border border-border bg-card p-2">

@@ -16,8 +16,16 @@ import {
   tableStyles,
 } from '@/components/ui/controlStyles';
 import { ShareButton } from '@/components/ui/ShareButton';
-import { authenticatedFetch } from '@/lib/authenticatedFetch';
+import { tippingCompInviteUrl } from '@/lib/statlyOrigins';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
+import {
+  leaveTippingComp,
+  removeTippingCompMember,
+  rotateTippingCompInvite,
+  updateTippingComp,
+  type TippingActionResult,
+  type UpdateTippingCompInput,
+} from '@/lib/tippingClient';
 import { cn } from '@/lib/utils';
 import type { TippingCompView } from '@/server/tipping/readModels';
 
@@ -25,23 +33,6 @@ import { MISSED_TIP_HINT, MISSED_TIP_LABEL, roundLabel } from './tippingFormat';
 
 const RULES = ['AWAY', 'HOME', 'NONE'] as const;
 const BONUS_OPTIONS = [0, 1, 2, 3, 4, 5] as const;
-
-async function send(url: string, method: string, body?: unknown) {
-  try {
-    const response = await authenticatedFetch(url, {
-      method,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    const json = (await response.json().catch(() => null)) as {
-      success?: boolean;
-      error?: string;
-    } | null;
-    return { ok: response.ok && Boolean(json?.success), error: json?.error };
-  } catch {
-    return { ok: false, error: 'Check your connection and try again.' };
-  }
-}
 
 export function CompView({ view }: { view: TippingCompView }): React.JSX.Element {
   const router = useRouter();
@@ -71,7 +62,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
   const lastWinners = view.roundWinners.at(-1);
 
   async function run(
-    action: () => Promise<{ ok: boolean; error?: string }>,
+    action: () => Promise<TippingActionResult<unknown>>,
     done: string,
     failed: string
   ) {
@@ -84,7 +75,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
           ? { tone: 'success', text: done }
           : {
               tone: 'error',
-              text: `${failed} ${result.error ?? 'Check your connection and try again.'}`,
+              text: `${failed} ${result.error}`,
             }
       );
       if (result.ok) router.refresh();
@@ -95,12 +86,15 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
   }
 
   async function saveSettings() {
-    const changes: Record<string, unknown> = {};
-    if (name.trim() !== comp.name) changes.name = name;
-    if (!comp.rulesLocked && rule !== comp.missedTip) changes.missedTip = rule;
-    if (!comp.rulesLocked && bonus !== comp.perfectRoundBonus) changes.perfectRoundBonus = bonus;
+    const changes: UpdateTippingCompInput = {
+      ...(name.trim() !== comp.name ? { name } : {}),
+      ...(!comp.rulesLocked && rule !== comp.missedTip ? { missedTip: rule } : {}),
+      ...(!comp.rulesLocked && bonus !== comp.perfectRoundBonus
+        ? { perfectRoundBonus: bonus }
+        : {}),
+    };
     await run(
-      () => send(`/api/tipping/comps/${comp.id}`, 'PATCH', changes),
+      () => updateTippingComp(comp.id, changes),
       'Comp settings saved.',
       'Settings not saved.'
     );
@@ -115,7 +109,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
     });
     if (!ok) return;
     await run(
-      () => send(`/api/tipping/comps/${comp.id}/invite/rotate`, 'POST'),
+      () => rotateTippingCompInvite(comp.id),
       'New comp code issued. The old one no longer works.',
       'Code not changed.'
     );
@@ -130,7 +124,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
     });
     if (!ok) return;
     await run(
-      () => send(`/api/tipping/comps/${comp.id}/members/${encodeURIComponent(userId)}`, 'DELETE'),
+      () => removeTippingCompMember(comp.id, userId),
       `${memberName} removed. Share the new code with anyone still to join.`,
       'Tipster not removed.'
     );
@@ -148,7 +142,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
     });
     if (!ok) return;
     const left = await run(
-      () => send(`/api/tipping/comps/${comp.id}/leave`, 'POST'),
+      () => leaveTippingComp(comp.id),
       alone ? 'Comp deleted.' : 'You left the comp.',
       alone ? 'Comp not deleted.' : 'You are still in the comp.'
     );
@@ -175,7 +169,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
           <ShareButton
             title={`Join ${comp.name} on Statly tipping`}
             text={`Join my tipping comp ${comp.name} with code ${comp.inviteCode}.`}
-            url={`https://tipping.statly.com.au/tipping/comps?code=${comp.inviteCode}`}
+            url={tippingCompInviteUrl(comp.inviteCode)}
             label="Share invite"
             size="sm"
           />

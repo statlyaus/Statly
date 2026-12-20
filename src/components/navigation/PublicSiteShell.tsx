@@ -6,6 +6,7 @@ import { AflTradesSubNav } from '@/components/aflTradesHome/AflTradesSubNav';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import { NavigationProgress } from '@/components/navigation/NavigationProgress';
 import { PublicNavigation } from '@/components/navigation/PublicNavigation';
+import { SkipToContentLink } from '@/components/navigation/SkipToContentLink';
 import {
   STATLY_FANTASY_ORIGIN,
   STATLY_TIPPING_ORIGIN,
@@ -57,12 +58,7 @@ export function PublicSiteShell({
 }) {
   return (
     <>
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-cut focus:border focus:border-border focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-brand-bar-foreground focus-visible:outline-offset-4"
-      >
-        Skip to content
-      </a>
+      <SkipToContentLink />
       <div className="flex min-h-dvh flex-col">
         <header
           data-sticky-header="public"

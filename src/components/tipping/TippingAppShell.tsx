@@ -3,13 +3,13 @@
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Menu, MenuButton, MenuItem, MenuItems, MenuSeparator } from '@headlessui/react';
 import { AnimatePresence, motion } from 'framer-motion';
 
 import SignInExpiredPrompt from '@/components/auth/SignInExpiredPrompt';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import LegalLinks from '@/components/LegalLinks';
-import { AccountAvatar } from '@/components/navigation/AccountAvatar';
+import { AccountMenu, MobileAccountCard } from '@/components/navigation/AccountMenu';
+import { SkipToContentLink } from '@/components/navigation/SkipToContentLink';
 import {
   StatlyProductList,
   StatlyProductSwitcher,
@@ -22,16 +22,13 @@ import { TabText } from '@/components/navigation/TabText';
 import { AlertContainer, useAlert } from '@/components/ui/Alert';
 import {
   buttonStyles,
-  floatingStyles,
   focusInset,
   focusOutline,
   menuItemStyles,
-  noTilt,
 } from '@/components/ui/controlStyles';
 import { SectionErrorBoundary } from '@/components/ui/ErrorBoundary';
 import StatlyIcon, { type StatlyIconName } from '@/components/ui/StatlyIcon';
 import { useAuth } from '@/contexts/AuthContext';
-import { formatSignInMethod } from '@/lib/authSignInMethod';
 import { logger } from '@/lib/logger';
 import { clearLoginAutoRedirect } from '@/lib/loginLoopGuard';
 import { cn } from '@/lib/utils';
@@ -125,24 +122,13 @@ export function TippingAppShell({ children }: { readonly children: ReactNode }):
     }
   };
 
-  const accountLabel = user?.displayName || user?.email || 'Account';
-  const accountEmail =
-    user?.displayName && user?.email && user.displayName !== user.email ? user.email : null;
-  const signInMethod = formatSignInMethod(user?.providerIds);
-  const accountInitial = accountLabel.charAt(0).toUpperCase() || 'S';
-
   return (
     <SectionErrorBoundary name="TippingAppShell">
       <SignInExpiredPrompt />
       <AlertContainer alerts={alerts} onRemove={removeAlert} />
 
       <div data-tipping-shell className="flex min-h-dvh flex-col bg-muted text-foreground">
-        <a
-          href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-cut focus:border focus:border-border focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-brand-bar-foreground focus-visible:outline-offset-4"
-        >
-          Skip to content
-        </a>
+        <SkipToContentLink />
 
         <header
           data-sticky-header="tipping"
@@ -189,94 +175,19 @@ export function TippingAppShell({ children }: { readonly children: ReactNode }):
 
             <div className="hidden items-center gap-2 lg:flex">
               {user ? (
-                <Menu as="div" className="relative">
-                  <MenuButton
-                    aria-label={`Account menu (${accountLabel})`}
-                    className={cn(
-                      buttonStyles({ size: 'sm' }),
-                      'min-h-11 gap-3 px-2.5 hover:bg-brand-bar-hover'
-                    )}
-                  >
-                    <AccountAvatar
-                      photoURL={user.photoURL}
-                      initial={accountInitial}
-                      className="h-8 w-8 rounded-full bg-foreground text-xs font-bold text-background"
-                    />
-                    <span className="hidden max-w-[160px] truncate xl:block">{accountLabel}</span>
-                    <svg
-                      aria-hidden="true"
-                      className="h-4 w-4 text-muted-foreground"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M19 9l-7 7-7-7"
-                      />
-                    </svg>
-                  </MenuButton>
-
-                  <MenuItems
-                    portal
-                    anchor="bottom end"
-                    className={cn(
-                      floatingStyles(),
-                      'z-[120] w-56 origin-top-right overflow-hidden [--anchor-gap:0.5rem] focus:outline-none'
-                    )}
-                  >
-                    <div className="border-b border-border bg-muted px-4 py-3 text-sm">
-                      <p className="font-semibold text-foreground">{signInMethod ?? 'Signed in'}</p>
-                      <p className="truncate text-muted-foreground">{accountLabel}</p>
-                      {accountEmail ? (
-                        <p className="truncate text-xs text-muted-foreground">{accountEmail}</p>
-                      ) : null}
-                    </div>
-                    <div className="p-2">
-                      <MenuItem>
-                        <Link href="/tipping/hub" className={menuItemStyles()}>
-                          Tipping hub
-                        </Link>
-                      </MenuItem>
-                      <MenuItem>
-                        <Link href="/account" className={menuItemStyles()}>
-                          Account settings
-                        </Link>
-                      </MenuItem>
-                      <MenuItem>
-                        <Link href="/privacy" className={menuItemStyles()}>
-                          Privacy
-                        </Link>
-                      </MenuItem>
-                      <MenuItem>
-                        <Link href="/terms" className={menuItemStyles()}>
-                          Terms
-                        </Link>
-                      </MenuItem>
-                      <MenuItem>
-                        <Link href="/data-deletion" className={menuItemStyles()}>
-                          Delete account
-                        </Link>
-                      </MenuItem>
-                      <MenuSeparator className="my-1 border-t border-border" />
-                      <MenuItem disabled={isLoggingOut || loading}>
-                        <button
-                          type="button"
-                          className={menuItemStyles()}
-                          onClick={() => {
-                            void handleLogout();
-                          }}
-                          disabled={isLoggingOut || loading}
-                          aria-busy={isLoggingOut || loading}
-                        >
-                          {isLoggingOut ? 'Signing out…' : 'Sign out'}
-                        </button>
-                      </MenuItem>
-                    </div>
-                  </MenuItems>
-                </Menu>
+                <AccountMenu
+                  user={user}
+                  links={[
+                    { href: '/tipping/hub', label: 'Tipping hub' },
+                    { href: '/account', label: 'Account settings' },
+                  ]}
+                  onSignOut={() => {
+                    void handleLogout();
+                  }}
+                  isLoggingOut={isLoggingOut}
+                  disabled={isLoggingOut || loading}
+                  labelBreakpointClass="xl:block"
+                />
               ) : isAuthenticated ? null : (
                 <Link
                   href="/login?next=%2Ftipping%2Fhub"
@@ -374,46 +285,17 @@ export function TippingAppShell({ children }: { readonly children: ReactNode }):
                   <StatlyProductList current="tipping" onSelect={() => setIsMobileOpen(false)} />
 
                   {user ? (
-                    <div className="border border-border bg-muted p-4">
-                      <div className="flex items-center gap-3">
-                        <AccountAvatar
-                          photoURL={user.photoURL}
-                          initial={accountInitial}
-                          className="h-10 w-10 rounded-full bg-brand-bar text-sm font-semibold text-brand-bar-foreground"
-                        />
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-foreground">
-                            {accountLabel}
-                          </p>
-                          {accountEmail ? (
-                            <p className="truncate text-xs text-muted-foreground">{accountEmail}</p>
-                          ) : null}
-                          <p className="text-xs text-muted-foreground">
-                            {signInMethod ?? 'Signed in'}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="mt-4 grid gap-2">
-                        <Link
-                          href="/account"
-                          onClick={() => setIsMobileOpen(false)}
-                          className={cn(buttonStyles(), noTilt)}
-                        >
-                          Account settings
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsMobileOpen(false);
-                            void handleLogout();
-                          }}
-                          disabled={isLoggingOut || loading}
-                          className={cn(buttonStyles(), noTilt)}
-                        >
-                          {isLoggingOut ? 'Signing out…' : 'Sign out'}
-                        </button>
-                      </div>
-                    </div>
+                    <MobileAccountCard
+                      user={user}
+                      links={[{ href: '/account', label: 'Account settings' }]}
+                      includeLegalLinks={false}
+                      onNavigate={() => setIsMobileOpen(false)}
+                      onSignOut={() => {
+                        void handleLogout();
+                      }}
+                      isLoggingOut={isLoggingOut}
+                      disabled={isLoggingOut || loading}
+                    />
                   ) : null}
                 </div>
               </motion.nav>
