@@ -185,7 +185,9 @@ export function TippingHub({ round, comps, displayName }: TippingHubProps): Reac
                     ) : match.locked ? (
                       <span className={badgeStyles({ tone: 'muted', size: 'sm' })}>No tip</span>
                     ) : (
-                      <span className={badgeStyles({ tone: 'warning', size: 'sm' })}>Untipped</span>
+                      <span className={badgeStyles({ tone: 'warning', size: 'sm' })}>
+                        Not tipped
+                      </span>
                     )}
                   </div>
                 </li>

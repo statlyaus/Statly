@@ -330,11 +330,9 @@ export function TippingAppShell({ children }: { readonly children: ReactNode }):
                             onClick={() => setIsMobileOpen(false)}
                             aria-current={active ? 'page' : undefined}
                             className={cn(
-                              'flex min-h-11 items-start gap-3 px-3 py-2.5 transition',
-                              active
-                                ? 'bg-accent text-brand-bar'
-                                : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                              focusInset
+                              menuItemStyles(),
+                              'items-start gap-3 py-2.5',
+                              active ? 'bg-accent text-brand-bar' : 'text-muted-foreground'
                             )}
                           >
                             <span className="mt-0.5 shrink-0">

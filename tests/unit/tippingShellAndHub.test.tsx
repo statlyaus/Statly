@@ -60,7 +60,7 @@ describe('TippingAppShell isolation and cross-product links', () => {
 
     // Cross-product switcher and ecosystem footer connect Tipping to Trades and Fantasy.
     expect(
-      screen.getByRole('button', { name: 'Switch Statly product (current: Tipping)' })
+      screen.getByRole('button', { name: /Tipping\s+— switch Statly product/i })
     ).toBeInTheDocument();
     const footerProducts = screen.getByRole('navigation', { name: 'Statly products' });
     expect(within(footerProducts).getByRole('link', { name: 'Statly home' })).toHaveAttribute(
@@ -141,7 +141,7 @@ describe('TippingHub', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Tipping hub · Rob' })).toBeVisible();
     expect(screen.getByText('1 of 2')).toBeVisible();
     expect(screen.getByText('Tip: Carlton by 18')).toBeVisible();
-    expect(screen.getByText('Untipped')).toBeVisible();
+    expect(screen.getByText('Not tipped')).toBeVisible();
     expect(screen.getByRole('link', { name: /Office Footy/ })).toHaveAttribute(
       'href',
       '/tipping/comps/comp-1'

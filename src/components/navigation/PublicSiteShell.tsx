@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import Link from 'next/link';
 
+import { AflTradesSubNav } from '@/components/aflTradesHome/AflTradesSubNav';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import { NavigationProgress } from '@/components/navigation/NavigationProgress';
 import { PublicNavigation } from '@/components/navigation/PublicNavigation';
@@ -82,6 +83,7 @@ export function PublicSiteShell({
             <PublicNavigation markCurrentPage={markCurrentPage} />
           </nav>
           <NavigationProgress />
+          <AflTradesSubNav />
         </header>
         <main id="main-content" tabIndex={-1} className="w-full min-w-0 flex-1 outline-none">
           {children}

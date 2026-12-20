@@ -43,17 +43,23 @@ function activeTabFor(pathname: string): TabId | null {
   return null;
 }
 
-/** Contextual section bar for the AFL Trades hub, sitting directly under the cobalt Statly bar. */
-export function AflTradesSubNav(): ReactElement {
+/**
+ * Contextual section bar for the AFL Trades hub, rendered inside the public site header directly
+ * under the cobalt bar whenever the visitor is inside `/afl` or `/afl/*`.
+ */
+export function AflTradesSubNav(): ReactElement | null {
   const pathname = usePathname() ?? '';
+  if (pathname !== '/afl' && !pathname.startsWith('/afl/')) {
+    return null;
+  }
   const activeId = activeTabFor(pathname);
 
   return (
     <nav
       aria-label="AFL Trades sections"
-      className="border-b border-border bg-background print:hidden"
+      className="ground-white border-b border-border bg-background text-foreground print:hidden"
     >
-      <div className="mx-auto flex max-w-6xl items-center gap-6 overflow-x-auto px-4 [scrollbar-width:thin] sm:px-6 lg:px-10">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-0 px-4 sm:gap-x-6 sm:px-6 lg:px-10">
         {AFL_TRADES_TABS.map((tab) => {
           const active = tab.id === activeId;
           const phoneLabel = 'phoneLabel' in tab ? tab.phoneLabel : null;

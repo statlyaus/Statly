@@ -8,6 +8,7 @@ import { ChevronDown } from 'lucide-react';
 import StatlyIcon from '@/components/ui/StatlyIcon';
 import {
   badgeStyles,
+  buttonStyles,
   floatingStyles,
   focusInset,
   menuItemStyles,
@@ -44,13 +45,13 @@ export function StatlyProductSwitcher({
   return (
     <Menu as="div" className={cn('relative inline-flex items-center', className)}>
       <MenuButton
-        aria-label={`Switch Statly product (current: ${label})`}
         className={cn(
-          'inline-flex min-h-11 items-center gap-1.5 rounded-cut border border-border px-2.5 py-1.5 font-display text-sm font-bold text-foreground transition hover:bg-brand-bar-hover',
-          focusInset
+          buttonStyles({ size: 'sm' }),
+          'min-h-11 gap-1.5 px-2.5 hover:bg-brand-bar-hover'
         )}
       >
         <span>{label}</span>
+        <span className="sr-only"> — switch Statly product</span>
         <ChevronDown className="size-4 text-muted-foreground" aria-hidden="true" />
       </MenuButton>
 
@@ -139,11 +140,9 @@ export function StatlyProductList({
               onClick={onSelect}
               aria-current={isCurrent ? 'page' : undefined}
               className={cn(
-                'flex min-h-11 items-start gap-3 px-3 py-2.5 transition',
-                isCurrent
-                  ? 'bg-accent text-brand-bar'
-                  : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                focusInset
+                menuItemStyles(),
+                'items-start gap-3 py-2.5',
+                isCurrent ? 'bg-accent text-brand-bar' : 'text-muted-foreground'
               )}
             >
               <span className="mt-0.5 shrink-0">

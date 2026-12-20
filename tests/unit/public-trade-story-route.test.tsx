@@ -419,10 +419,10 @@ describe('public trade pages', () => {
     expect(screen.getByRole('button', { name: 'Start again' })).toBeVisible();
   });
 
-  it('makes the home page the trades’ front page: ladder, biggest win and seasons', async () => {
+  it('makes the AFL hub the trades’ front page: ladder, biggest win and seasons', async () => {
     listStoriesMock.mockResolvedValue(available(list));
     loadStoryMock.mockImplementation(async (tradeId: string) => available(source.load(tradeId)));
-    render(await HomePage());
+    render(await AflHubPage());
     expect(
       screen.getByRole('heading', { level: 1, name: 'Every October, footy goes to market.' })
     ).toBeVisible();
@@ -457,19 +457,21 @@ describe('public trade pages', () => {
     expect(document.body.innerHTML).not.toMatch(/\/dev\/afl-trade-stories|Private/u);
   });
 
-  it('keeps the home page to its own links while the trades are not being served', async () => {
+  it('keeps the home page and AFL hub to their own links while the trades are not being served', async () => {
     listStoriesMock.mockResolvedValue(UNAVAILABLE);
-    render(await HomePage());
+    const { unmount } = render(await HomePage());
     expect(screen.getByRole('link', { name: 'See every trade' })).toHaveAttribute(
       'href',
       '/afl/trades'
     );
     expect(screen.queryByRole('heading', { name: 'Pick your club' })).toBeNull();
-  });
+    unmount();
 
-  it('sends the AFL hub to the trades while they are its only section', () => {
-    // The draft record is hidden until a reviewed factual release is published.
-    expect(() => AflHubPage()).toThrow('NEXT_REDIRECT /afl/trades');
-    expect(redirectMock).toHaveBeenCalledWith('/afl/trades');
+    render(await AflHubPage());
+    expect(screen.getByRole('link', { name: 'See every trade' })).toHaveAttribute(
+      'href',
+      '/afl/trades'
+    );
+    expect(screen.queryByRole('heading', { name: 'Pick your club' })).toBeNull();
   });
 });
