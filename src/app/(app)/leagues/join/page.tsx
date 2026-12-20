@@ -280,7 +280,7 @@ export default function JoinLeaguePage() {
           </form>
         </section>
 
-        <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+        <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
           <section aria-labelledby="invite-code-title" className="border border-border bg-card p-5">
             <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-accent text-brand-bar">
               <KeyRound className="h-5 w-5" aria-hidden="true" />

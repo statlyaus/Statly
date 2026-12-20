@@ -268,7 +268,7 @@ export default function NewLeaguePage() {
 
         <aside
           aria-labelledby="league-summary-title"
-          className="space-y-4 border border-border bg-card p-4 lg:sticky lg:top-24 lg:self-start"
+          className="space-y-4 border border-border bg-card p-4 lg:sticky lg:top-20 lg:self-start"
         >
           <h2 id="league-summary-title" className="text-base font-semibold text-foreground">
             League summary

@@ -254,7 +254,7 @@ export function PlayerDecisionDashboard({
                   key={category.key}
                   className={
                     hasCategoryZ
-                      ? 'grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 py-2.5 sm:grid-cols-[minmax(0,180px)_minmax(96px,1fr)_56px_68px]'
+                      ? 'grid grid-cols-[minmax(0,1fr)_56px_68px] items-center gap-x-3 py-2.5 sm:grid-cols-[minmax(0,180px)_minmax(96px,1fr)_56px_68px]'
                       : 'flex items-center justify-between gap-4 py-2.5'
                   }
                 >
