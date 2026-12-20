@@ -143,7 +143,7 @@ export function FeaturedTradesStrip({
                     </svg>
                   </span>
                   <span
-                    className={`absolute -bottom-2 left-1/2 -translate-x-1/2 border border-foreground tabular-nums ${badgeStyles({ tone: 'neutral', size: 'sm' })}`}
+                    className={`absolute -bottom-2.5 left-1/2 -translate-x-1/2 border border-foreground tabular-nums transition-[translate] duration-200 ease-out motion-safe:group-hover:-translate-y-1 motion-safe:group-focus-visible:-translate-y-1 motion-reduce:transition-none ${badgeStyles({ tone: 'neutral', size: 'sm' })}`}
                   >
                     {trade.year}
                   </span>

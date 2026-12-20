@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import '@testing-library/jest-dom/vitest';
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -84,5 +87,13 @@ describe('FeaturedTradesStrip', () => {
   it('renders nothing when no trades are supplied', () => {
     const { container } = render(<FeaturedTradesStrip trades={[]} titleClassName="text-5xl" />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('does not let storyCollage.css leak an unscoped .tape rule over badgeStyles', () => {
+    const collageCss = readFileSync(
+      join(process.cwd(), 'src/components/aflStories/storyCollage.css'),
+      'utf8'
+    );
+    expect(collageCss).not.toMatch(/(^|\n)\.tape\s*\{/u);
   });
 });
