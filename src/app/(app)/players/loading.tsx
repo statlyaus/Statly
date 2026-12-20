@@ -5,7 +5,8 @@ export default function PlayersLoading() {
         <p className="text-sm text-muted-foreground">Loading players…</p>
         <div className="animate-pulse motion-reduce:animate-none space-y-4">
           <div className="h-8 w-40 bg-muted" />
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px_140px]">
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px_150px_140px]">
+            <div className="h-11 bg-muted" />
             <div className="h-11 bg-muted" />
             <div className="h-11 bg-muted" />
             <div className="h-11 bg-muted" />
