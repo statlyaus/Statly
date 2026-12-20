@@ -1,8 +1,8 @@
 'use client';
 
 import React from 'react';
-import { Search } from 'lucide-react';
 
+import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles, fieldLabelStyles, fieldStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
@@ -164,7 +164,6 @@ interface PlayerGridEmptyStateProps {
   emptyStateMessage?: string;
   className?: string;
   onClearFilters: () => void;
-  onScrollToTop: () => void;
 }
 
 export function PlayerGridEmptyState({
@@ -172,29 +171,19 @@ export function PlayerGridEmptyState({
   emptyStateMessage,
   className,
   onClearFilters,
-  onScrollToTop,
 }: PlayerGridEmptyStateProps): React.JSX.Element {
   return (
-    <div
-      className={cn(
-        'flex h-full min-h-[28rem] flex-col items-center justify-center border border-border bg-card px-6 py-12 text-center text-card-foreground',
-        className
-      )}
-    >
-      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center border border-border bg-field text-muted-foreground">
-        <Search aria-hidden="true" className="size-6" />
-      </div>
-      <h3 className="text-lg font-semibold text-foreground">
-        {hasActiveFilters ? 'No players match your filters' : 'No players found'}
-      </h3>
-      <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
-        {hasActiveFilters
+    <EmptyState
+      title={hasActiveFilters ? 'No players match your filters' : 'No players found'}
+      headingLevel={3}
+      message={
+        hasActiveFilters
           ? 'Clear your search or filters to bring the full board back into view.'
           : (emptyStateMessage ??
-            'The player pool is empty right now. Refresh the draft room or try again once players are loaded.')}
-      </p>
-      {hasActiveFilters && (
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
+            'The player pool is empty right now. Refresh the draft room or try again once players are loaded.')
+      }
+      action={
+        hasActiveFilters ? (
           <button
             type="button"
             onClick={onClearFilters}
@@ -202,11 +191,12 @@ export function PlayerGridEmptyState({
           >
             Clear filters
           </button>
-          <button type="button" onClick={onScrollToTop} className={buttonStyles()}>
-            Scroll to top
-          </button>
-        </div>
+        ) : undefined
+      }
+      className={cn(
+        'h-full min-h-[28rem] justify-center border border-border bg-card text-card-foreground',
+        className
       )}
-    </div>
+    />
   );
 }

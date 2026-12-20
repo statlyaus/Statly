@@ -116,7 +116,7 @@ export default function CommissionerWorkspace({
           <ShareButton
             title={`Join ${league.name} on Statly`}
             text={`Join ${league.name} on Statly with invite code ${league.inviteCode}.`}
-            url={`/leagues/join?code=${encodeURIComponent(league.inviteCode)}`}
+            url={`https://fantasy.statly.com.au/leagues/join?code=${encodeURIComponent(league.inviteCode)}`}
             label="Share invite"
             // Stacked on a phone, every action is full width (Apple, Lockups: same size in a group).
             className="max-sm:items-stretch"

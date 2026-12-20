@@ -223,7 +223,7 @@ export default function Modal({
                     variant === 'bottom-sheet' ? 'pb-4' : 'border-b border-border'
                   }`}
                 >
-                  <div className="flex-1">
+                  <div className="min-w-0 flex-1">
                     {title && (
                       <h3 id={titleId} className="font-display text-xl font-black text-foreground">
                         {title}
@@ -242,7 +242,7 @@ export default function Modal({
                       onClick={handleCloseClick}
                       className={cn(
                         buttonStyles({ variant: 'ghost', size: 'md' }),
-                        'ml-4 w-11 px-0'
+                        'ml-4 w-11 shrink-0 px-0'
                       )}
                       aria-label="Close modal"
                     >

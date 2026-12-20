@@ -74,7 +74,9 @@ describe('LeagueOverviewPanel first-run checklist', () => {
     expect(
       await within(checklist()).findByRole('button', { name: 'Link copied' })
     ).toBeInTheDocument();
-    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/leagues/join?code=JOIN1234`);
+    expect(writeText).toHaveBeenCalledWith(
+      'https://fantasy.statly.com.au/leagues/join?code=JOIN1234'
+    );
     Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
   });
 

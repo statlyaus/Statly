@@ -15,6 +15,7 @@ import {
   readCookieValue,
 } from '@/lib/uiPreferences';
 import type { DraftHistoryListResult } from '@/server/draft/readModels/draftHistoryReadModel';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
 import { Spinner } from '@/components/ui/Spinner';
 
@@ -236,18 +237,12 @@ export default function DraftHistoryPage() {
         )}
 
         {!isLoading && !error && filteredDrafts.length === 0 && (
-          <section className="border border-dashed border-border bg-card p-8 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-md bg-muted text-muted-foreground">
-              <Archive className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <h2 className="mt-4 text-lg font-semibold">
-              {history?.drafts.length ? 'No matching drafts' : 'No completed drafts yet'}
-            </h2>
-            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
-              Completed rooms will appear here with full rosters, pick counts, and round-by-round
-              selection history.
-            </p>
-          </section>
+          <EmptyState
+            title={history?.drafts.length ? 'No matching drafts' : 'No completed drafts yet'}
+            headingLevel={2}
+            message="Completed rooms will appear here with full rosters, pick counts, and round-by-round selection history."
+            className="border border-border bg-card"
+          />
         )}
 
         {!isLoading && !error && filteredDrafts.length > 0 && (

@@ -1,5 +1,6 @@
 'use client';
 
+import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { LineupField } from './LineupField';
 import { MatchupStrip, ReadinessRow } from './MyTeamSummary';
@@ -121,20 +122,21 @@ export function LeagueMyTeamPanel(props: {
           ) : null}
 
           {data.rosterPlayers.length === 0 ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 border border-border bg-card px-4 py-4">
-              <p className="text-sm text-muted-foreground">
-                Your squad is empty. Players arrive through the draft, waivers and trades.
-              </p>
-              {onNavigate ? (
-                <button
-                  type="button"
-                  onClick={() => onNavigate(draftCompleted ? 'waivers' : 'draft')}
-                  className={buttonStyles({ variant: 'primary', className: 'shrink-0' })}
-                >
-                  {draftCompleted ? 'Open waivers' : 'Open draft'}
-                </button>
-              ) : null}
-            </div>
+            <EmptyState
+              message="Your squad is empty. Players arrive through the draft, waivers and trades."
+              action={
+                onNavigate ? (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate(draftCompleted ? 'waivers' : 'draft')}
+                    className={buttonStyles({ variant: 'primary' })}
+                  >
+                    {draftCompleted ? 'Open waivers' : 'Open draft'}
+                  </button>
+                ) : undefined
+              }
+              className="border border-border bg-card"
+            />
           ) : (
             <>
               <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,27rem)_minmax(0,1fr)]">
