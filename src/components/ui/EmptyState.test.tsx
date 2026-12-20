@@ -48,4 +48,23 @@ describe('EmptyState', () => {
 
     expect(new Set(ids).size).toBe(2);
   });
+
+  it('supports a compact inline layout with optional detail copy', () => {
+    const { container } = render(
+      <EmptyState
+        layout="inline"
+        message="You are not in a comp yet."
+        detail="Your weekly tips count automatically in every comp you join."
+      />
+    );
+
+    expect(screen.getByText('You are not in a comp yet.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Your weekly tips count automatically in every comp you join.')
+    ).toBeInTheDocument();
+    expect(container.firstElementChild?.className).toContain('sm:flex-row');
+    expect(container.querySelector('svg')?.getAttribute('class')).toContain(
+      'motion-safe:animate-sherrin-roll'
+    );
+  });
 });

@@ -6,6 +6,7 @@ import { useRef, useState, type FormEvent } from 'react';
 
 import {
   alertStyles,
+  badgeStyles,
   buttonStyles,
   chipStyles,
   fieldLabelStyles,
@@ -21,7 +22,30 @@ import type { TippingCompSummary } from '@/server/tipping/readModels';
 import { MISSED_TIP_HINT, MISSED_TIP_LABEL } from './tippingFormat';
 
 const RULES = ['AWAY', 'HOME', 'NONE'] as const;
+const BONUS_OPTIONS = [0, 1, 2, 3, 4, 5] as const;
 type Rule = (typeof RULES)[number];
+
+/** Extracts an invite code when a user pastes a full tipping invite URL. */
+function extractTippingCode(raw: string): { value: string; extracted: boolean } {
+  const match = /[?&]code=([^&#]+)/i.exec(raw);
+  if (!match) return { value: raw, extracted: false };
+  let decoded = match[1];
+  try {
+    decoded = decodeURIComponent(match[1]);
+  } catch {
+    // Keep the raw query token if percent-encoding is malformed.
+  }
+  const cleaned = decoded
+    .replace(/[^a-z0-9]/gi, '')
+    .toUpperCase()
+    .slice(0, 16);
+  if (!cleaned) return { value: raw, extracted: false };
+  return { value: cleaned, extracted: true };
+}
+
+function looksLikeUrl(value: string): boolean {
+  return /:\/\/|\//.test(value);
+}
 
 async function postJson(url: string, body: unknown) {
   try {
@@ -56,15 +80,19 @@ export function CompsHub({
 }): React.JSX.Element {
   const router = useRouter();
   const nameInputRef = useRef<HTMLInputElement>(null);
+  const hasInitialCode = Boolean(initialCode.trim());
   const [displayName, setDisplayName] = useState(initialDisplayName);
+  const [editingName, setEditingName] = useState(!initialDisplayName.trim());
   const [nameError, setNameError] = useState<string | null>(null);
   const [joinCode, setJoinCode] = useState(initialCode);
+  const [codeExtractedFromLink, setCodeExtractedFromLink] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
 
   const [compName, setCompName] = useState('');
   const [rule, setRule] = useState<Rule>('AWAY');
   const [bonus, setBonus] = useState(0);
+  const [showRules, setShowRules] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
 
@@ -73,9 +101,18 @@ export function CompsHub({
       setNameError(null);
       return true;
     }
+    setEditingName(true);
     setNameError('Enter your tipping name above first.');
     nameInputRef.current?.focus();
+    queueMicrotask(() => nameInputRef.current?.focus());
     return false;
+  }
+
+  function handleJoinCodeChange(raw: string): void {
+    const parsed = extractTippingCode(raw);
+    setJoinCode(parsed.value);
+    setCodeExtractedFromLink(parsed.extracted);
+    if (joinError) setJoinError(null);
   }
 
   async function join(event: FormEvent) {
@@ -122,8 +159,14 @@ export function CompsHub({
     }
   }
 
+  const missedTipSummary =
+    rule === 'NONE' ? 'No points for missed tips' : `${MISSED_TIP_LABEL[rule]} for missed tips`;
+  const bonusSummary = bonus === 0 ? 'no perfect-round bonus' : `+${bonus} perfect-round bonus`;
+  const showCompactIdentity = !editingName && Boolean(displayName.trim());
+  const formatCodeAsMonospace = Boolean(joinCode.trim()) && !looksLikeUrl(joinCode);
+
   return (
-    <div className="space-y-10">
+    <div className="space-y-6">
       <section aria-labelledby="my-comps-heading" className="space-y-4">
         <h1
           id="my-comps-heading"
@@ -132,7 +175,11 @@ export function CompsHub({
           Your comps
         </h1>
         {comps.length === 0 ? (
-          <EmptyState message="You are not in a comp yet. Start one for your mates or join one with a code below." />
+          <EmptyState
+            layout="inline"
+            message="You are not in a comp yet. Start one for your mates or join with a code below."
+            detail="Your weekly tips count automatically in every comp you join."
+          />
         ) : (
           <div className={tableStyles.frame}>
             <table className={tableStyles.table}>
@@ -190,51 +237,101 @@ export function CompsHub({
         )}
       </section>
 
-      <div className="max-w-md space-y-2">
-        <label className={fieldLabelStyles}>
-          Your tipping name
-          <input
-            ref={nameInputRef}
-            value={displayName}
-            onChange={(event) => {
-              setDisplayName(event.target.value);
-              if (nameError && event.target.value.trim()) setNameError(null);
+      {showCompactIdentity ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-cut border border-border bg-muted/40 px-4 py-3">
+          <div className="min-w-0">
+            <p className="font-sans text-sm text-foreground">
+              Tipping as <span className="font-display font-bold">{displayName.trim()}</span>
+            </p>
+            <p id="tipping-name-hint" className="font-sans text-xs text-muted-foreground">
+              Shown on the ladder in any comp you join or start.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setEditingName(true);
+              queueMicrotask(() => nameInputRef.current?.focus());
             }}
-            maxLength={40}
-            className={fieldStyles()}
-            autoComplete="nickname"
-            aria-describedby={
-              nameError ? 'tipping-name-error tipping-name-hint' : 'tipping-name-hint'
-            }
-            aria-invalid={Boolean(nameError)}
-          />
-        </label>
-        <p id="tipping-name-hint" className="font-sans text-xs text-muted-foreground">
-          Shown on the ladder in any comp you join or start.
-        </p>
-        {nameError ? (
-          <p
-            id="tipping-name-error"
-            role="alert"
-            className={cn(alertStyles({ tone: 'error' }), 'p-3 font-sans text-sm')}
+            className={cn(buttonStyles({ variant: 'ghost', size: 'sm' }), 'min-h-11 shrink-0')}
           >
-            {nameError}
+            Change name
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-2 rounded-cut border border-border bg-muted/40 p-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <label className={cn(fieldLabelStyles, 'flex-1 sm:max-w-md')}>
+              Your tipping name
+              <input
+                ref={nameInputRef}
+                value={displayName}
+                onChange={(event) => {
+                  setDisplayName(event.target.value);
+                  if (nameError && event.target.value.trim()) setNameError(null);
+                }}
+                maxLength={40}
+                placeholder="e.g. Sam"
+                className={fieldStyles()}
+                autoComplete="nickname"
+                aria-describedby={
+                  nameError ? 'tipping-name-error tipping-name-hint' : 'tipping-name-hint'
+                }
+                aria-invalid={Boolean(nameError)}
+              />
+            </label>
+            {displayName.trim() ? (
+              <button
+                type="button"
+                onClick={() => setEditingName(false)}
+                className={cn(buttonStyles({ variant: 'outline', size: 'md' }), 'shrink-0')}
+              >
+                Done
+              </button>
+            ) : null}
+          </div>
+          <p id="tipping-name-hint" className="font-sans text-xs text-muted-foreground">
+            Shown on the ladder in any comp you join or start.
           </p>
-        ) : null}
-      </div>
+          {nameError ? (
+            <p
+              id="tipping-name-error"
+              role="alert"
+              className={cn(alertStyles({ tone: 'error' }), 'p-3 font-sans text-sm')}
+            >
+              {nameError}
+            </p>
+          ) : null}
+        </div>
+      )}
 
-      <div className="grid gap-10 md:grid-cols-2">
-        <section aria-labelledby="join-heading" className="space-y-4">
-          <h2 id="join-heading" className="font-display text-xl font-extrabold text-foreground">
-            Join a comp
-          </h2>
+      <div className="grid items-start gap-6 md:grid-cols-2">
+        <section
+          aria-labelledby="join-heading"
+          className={cn(
+            'space-y-4 rounded-cut border-2 bg-card p-6',
+            hasInitialCode ? 'border-primary' : 'border-foreground'
+          )}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="join-heading" className="font-display text-xl font-extrabold text-foreground">
+              Join a comp
+            </h2>
+            {hasInitialCode ? (
+              <span className={badgeStyles({ tone: 'brand', size: 'sm' })}>Invite link</span>
+            ) : null}
+          </div>
           <form onSubmit={join} className="space-y-4">
             <label className={fieldLabelStyles}>
               Comp code
               <input
                 value={joinCode}
-                onChange={(event) => setJoinCode(event.target.value)}
-                className={cn(fieldStyles(), 'uppercase')}
+                onChange={(event) => handleJoinCodeChange(event.target.value)}
+                placeholder="e.g. K7M9P2Q4 or paste invite link"
+                className={cn(
+                  fieldStyles(),
+                  formatCodeAsMonospace && 'font-mono uppercase tracking-wider'
+                )}
                 autoComplete="off"
                 autoCorrect="off"
                 autoCapitalize="characters"
@@ -244,7 +341,9 @@ export function CompsHub({
               />
             </label>
             <p id="join-code-hint" className="-mt-2 font-sans text-xs text-muted-foreground">
-              Enter the 8-character code from your comp organiser, or paste their invite link.
+              {codeExtractedFromLink
+                ? 'Invite code extracted from the pasted link.'
+                : 'Enter the 8-character code from your comp organiser, or paste their invite link.'}
             </p>
             {joinError ? (
               <p
@@ -257,14 +356,17 @@ export function CompsHub({
             <button
               type="submit"
               disabled={joining || !joinCode.trim()}
-              className={buttonStyles({ variant: 'outline' })}
+              className={buttonStyles({ variant: hasInitialCode ? 'primary' : 'outline' })}
             >
               {joining ? 'Joining comp' : 'Join comp'}
             </button>
           </form>
         </section>
 
-        <section aria-labelledby="create-heading" className="space-y-4">
+        <section
+          aria-labelledby="create-heading"
+          className="space-y-4 rounded-cut border-2 border-foreground bg-card p-6"
+        >
           <h2 id="create-heading" className="font-display text-xl font-extrabold text-foreground">
             Start a comp
           </h2>
@@ -275,6 +377,7 @@ export function CompsHub({
                 value={compName}
                 onChange={(event) => setCompName(event.target.value)}
                 maxLength={60}
+                placeholder="e.g. Office Tipping 2026"
                 className={fieldStyles()}
                 autoComplete="off"
                 autoCorrect="off"
@@ -285,39 +388,73 @@ export function CompsHub({
             <p id="create-code-hint" className="-mt-2 font-sans text-xs text-muted-foreground">
               An 8-character invite code and link are auto-generated when you start the comp.
             </p>
-            <fieldset className="space-y-2">
-              <legend className="text-sm font-medium text-foreground">
-                A forgotten tip counts as
-              </legend>
-              <div className="flex flex-wrap gap-2">
-                {RULES.map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    aria-pressed={rule === option}
-                    onClick={() => setRule(option)}
-                    className={chipStyles({ picked: rule === option })}
-                  >
-                    {MISSED_TIP_LABEL[option]}
-                  </button>
-                ))}
+            <div className="space-y-3 rounded-cut border border-border bg-muted/40 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+                    Scoring rules
+                  </p>
+                  <p className="font-sans text-sm text-foreground">
+                    {missedTipSummary} · {bonusSummary}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-expanded={showRules}
+                  aria-controls="comp-scoring-rules"
+                  onClick={() => setShowRules((open) => !open)}
+                  className={cn(
+                    buttonStyles({ variant: 'ghost', size: 'sm' }),
+                    'min-h-11 shrink-0'
+                  )}
+                >
+                  {showRules ? 'Hide rules' : 'Customise'}
+                </button>
               </div>
-              <p className="font-sans text-xs text-muted-foreground">{MISSED_TIP_HINT[rule]}</p>
-            </fieldset>
-            <label className={fieldLabelStyles}>
-              Bonus points for a perfect round
-              <select
-                value={bonus}
-                onChange={(event) => setBonus(Number(event.target.value))}
-                className={cn(fieldStyles(), 'max-w-32')}
-              >
-                {[0, 1, 2, 3, 4, 5].map((value) => (
-                  <option key={value} value={value}>
-                    {value === 0 ? 'None' : value}
-                  </option>
-                ))}
-              </select>
-            </label>
+              {showRules ? (
+                <div id="comp-scoring-rules" className="space-y-4 border-t border-border pt-4">
+                  <fieldset className="space-y-2">
+                    <legend className="text-sm font-medium text-foreground">
+                      A forgotten tip counts as
+                    </legend>
+                    <div className="flex flex-wrap gap-2">
+                      {RULES.map((option) => (
+                        <button
+                          key={option}
+                          type="button"
+                          aria-pressed={rule === option}
+                          onClick={() => setRule(option)}
+                          className={chipStyles({ picked: rule === option })}
+                        >
+                          {MISSED_TIP_LABEL[option]}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="font-sans text-xs text-muted-foreground">
+                      {MISSED_TIP_HINT[rule]}
+                    </p>
+                  </fieldset>
+                  <fieldset className="space-y-2">
+                    <legend className="text-sm font-medium text-foreground">
+                      Bonus points for a perfect round
+                    </legend>
+                    <div className="flex flex-wrap gap-2">
+                      {BONUS_OPTIONS.map((value) => (
+                        <button
+                          key={value}
+                          type="button"
+                          aria-pressed={bonus === value}
+                          onClick={() => setBonus(value)}
+                          className={chipStyles({ picked: bonus === value })}
+                        >
+                          {value === 0 ? 'None' : `+${value}`}
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+                </div>
+              ) : null}
+            </div>
             {createError ? (
               <p
                 role="alert"
@@ -329,7 +466,7 @@ export function CompsHub({
             <button
               type="submit"
               disabled={creating || !compName.trim()}
-              className={buttonStyles({ variant: 'primary' })}
+              className={buttonStyles({ variant: hasInitialCode ? 'outline' : 'primary' })}
             >
               {creating ? 'Starting comp' : 'Start comp'}
             </button>
