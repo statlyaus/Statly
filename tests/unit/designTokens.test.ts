@@ -11,6 +11,8 @@ describe('design tokens', () => {
     expect(light).toMatch(/--brand-cobalt: #1a2cff;/);
     expect(light).toMatch(/--primary: var\(--brand-cobalt\);/);
     expect(light).toMatch(/--brand-bar: var\(--brand-cobalt\);/);
-    expect(light).toMatch(/--ring: var\(--brand-bar\);/);
+    // Focus follows the product (style guide, "Product colours"); AFL Trades and the default are cobalt.
+    expect(light).toMatch(/--product-ring: var\(--brand-cobalt\);/);
+    expect(light).toMatch(/--ring: var\(--product-ring\);/);
   });
 });

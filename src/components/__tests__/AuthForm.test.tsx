@@ -155,7 +155,7 @@ describe('AuthForm', () => {
   it('uses the primary action and Statly tokens instead of the blue gradient', () => {
     const { container } = render(<AuthForm initialMode="login" />);
 
-    expect(screen.getByRole('button', { name: 'Sign In' })).toHaveClass('bg-primary');
+    expect(screen.getByRole('button', { name: 'Sign In' })).toHaveClass('bg-product-accent');
     expect(container.innerHTML).not.toMatch(/bg-gradient|from-blue-|(bg|text|border)-slate-|dark:/);
   });
 

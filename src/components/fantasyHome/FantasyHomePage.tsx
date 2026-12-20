@@ -51,7 +51,7 @@ const FEATURE_CARDS = [
 
 export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string } = {}) {
   return (
-    <div className="flex min-h-dvh flex-col bg-muted text-foreground">
+    <div data-product="fantasy" className="flex min-h-dvh flex-col bg-muted text-foreground">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-cut focus:border-2 focus:border-foreground focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-foreground focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-brand-bar-foreground focus-visible:outline-offset-4"
@@ -59,7 +59,7 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
         Skip to content
       </a>
 
-      <header className="ground-cobalt sticky top-0 z-40 border-b border-border">
+      <header className="ground-red sticky top-0 z-40 border-b border-border">
         <nav
           aria-label="Primary"
           className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2 sm:h-16 sm:px-6 sm:py-0 lg:px-10"
@@ -97,15 +97,15 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
       </header>
 
       <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
-        {/* Cobalt masthead with MCG line drawing and the page's single sun CTA */}
+        {/* Red Fantasy masthead with the MCG line drawing */}
         <section
           aria-labelledby="fantasy-hero-heading"
           data-illustration
-          className="ground-cobalt relative overflow-hidden"
+          className="ground-red relative overflow-hidden"
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- decorative SVG cropped by CSS */}
           <img
-            src="/brand/masthead-mcg.svg"
+            src="/brand/masthead-mcg-red.svg"
             alt=""
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 hidden h-full w-full object-cover object-bottom sm:block"
@@ -114,7 +114,7 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
             <div className="relative">
               {/* eslint-disable-next-line @next/next/no-img-element -- decorative SVG cropped by CSS */}
               <img
-                src="/brand/masthead-mcg.svg"
+                src="/brand/masthead-mcg-red.svg"
                 alt=""
                 aria-hidden="true"
                 className="pointer-events-none absolute -top-8 bottom-0 -left-4 -right-4 h-[calc(100%+2rem)] w-[calc(100%+2rem)] max-w-none object-cover object-right-bottom sm:hidden"
@@ -307,7 +307,7 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
         </section>
       </main>
 
-      <footer className="ground-cobalt pb-[env(safe-area-inset-bottom)]">
+      <footer className="ground-red pb-[env(safe-area-inset-bottom)]">
         <div className="mx-auto max-w-6xl px-4 py-10 text-sm sm:px-6 lg:px-10">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
             <div className="space-y-2">

@@ -1,7 +1,7 @@
 export default function DashboardLoading() {
   return (
     <div className="min-h-screen bg-muted">
-      <div className="ground-cobalt h-16 w-full" aria-hidden="true" />
+      <div className="ground-red h-16 w-full" aria-hidden="true" />
       <main
         className="mx-auto flex max-w-[var(--app-shell-max-width)] flex-col gap-5 px-4 pb-12 pt-6 sm:px-6 lg:px-8 2xl:px-10"
         role="main"

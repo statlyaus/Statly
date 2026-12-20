@@ -14,6 +14,8 @@ export interface StatlyProduct {
   readonly href: string;
   readonly localPath: string;
   readonly icon: StatlyIconName;
+  /** The product's colour as a ground (style guide, "Product colours"): its bar, masthead and badge. */
+  readonly ground: 'ground-cobalt' | 'ground-red' | 'ground-sun';
 }
 
 export const STATLY_PRODUCTS: readonly StatlyProduct[] = [
@@ -25,6 +27,7 @@ export const STATLY_PRODUCTS: readonly StatlyProduct[] = [
     href: `${STATLY_PUBLIC_ORIGIN}/afl`,
     localPath: '/afl',
     icon: 'trade',
+    ground: 'ground-cobalt',
   },
   {
     id: 'fantasy',
@@ -34,6 +37,7 @@ export const STATLY_PRODUCTS: readonly StatlyProduct[] = [
     href: STATLY_FANTASY_ORIGIN,
     localPath: '/fantasy',
     icon: 'bolt',
+    ground: 'ground-red',
   },
   {
     id: 'tipping',
@@ -43,6 +47,7 @@ export const STATLY_PRODUCTS: readonly StatlyProduct[] = [
     href: STATLY_TIPPING_ORIGIN,
     localPath: '/tipping',
     icon: 'footy',
+    ground: 'ground-sun',
   },
 ] as const;
 
@@ -54,6 +59,7 @@ export const STATLY_HOME_PRODUCT: StatlyProduct = {
   href: STATLY_PUBLIC_ORIGIN,
   localPath: '/',
   icon: 'home',
+  ground: 'ground-cobalt',
 };
 
 /**

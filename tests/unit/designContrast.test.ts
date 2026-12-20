@@ -126,7 +126,7 @@ describe('club squares', () => {
 // Each ground redefines the roles a component reads (style guide, "Grounds"); every pair must hold
 // on every ground.
 const css = readFileSync(join(process.cwd(), 'src/index.css'), 'utf8');
-const GROUNDS = ['white', 'stone', 'tint', 'cobalt', 'ink', 'sun'] as const;
+const GROUNDS = ['white', 'stone', 'tint', 'cobalt', 'ink', 'sun', 'red'] as const;
 
 // Every top-level rule whose selector list names the ground, in source order.
 function groundTokens(ground: string): Map<string, string> {
@@ -172,6 +172,51 @@ describe.each(GROUNDS)('the %s ground', (ground) => {
     );
     expect(outline).toBeGreaterThanOrEqual(3);
   });
+});
+
+// Product colours (style guide, "Product colours", owner 2026-12-21): AFL Trades keeps the :root
+// values, Fantasy and Tipping redefine them. The main action's words, the focus ring on every light
+// ground, and Fantasy's danger action, which must never match its red main action.
+const PRODUCTS = {
+  trades: tokens,
+  fantasy: new Map([...tokens, ...readTokenBlock(css, ":root:has([data-product='fantasy'])")]),
+  tipping: new Map([...tokens, ...readTokenBlock(css, ":root:has([data-product='tipping'])")]),
+};
+
+describe.each(Object.entries(PRODUCTS))('the %s product colour', (_product, productTokens) => {
+  const pair = (foreground: string, background: string) =>
+    contrastRatio(
+      resolveColour(productTokens, foreground),
+      resolveColour(productTokens, background)
+    );
+
+  it.each([
+    ['main action label', '--product-accent-foreground', '--product-accent', 4.5],
+    ['danger action label', '--product-danger-foreground', '--product-danger', 4.5],
+    ['focus ring on paper', '--product-ring', '--brand-paper', 3],
+    ['focus ring on white', '--product-ring', '--card', 3],
+    ['focus ring on stone', '--product-ring', '--brand-stone', 3],
+  ])('%s holds', (_role, foreground, background, minimum) => {
+    expect(pair(foreground, background)).toBeGreaterThanOrEqual(minimum);
+  });
+
+  it('keeps the danger action apart from the main action', () => {
+    expect(resolveColour(productTokens, '--product-danger')).not.toBe(
+      resolveColour(productTokens, '--product-accent')
+    );
+  });
+
+  it('draws focus in the product ring', () => {
+    expect(resolveColour(productTokens, '--ring')).toBe(
+      resolveColour(productTokens, '--product-ring')
+    );
+  });
+});
+
+it('keeps LIVE a darker red than Fantasy', () => {
+  expect(resolveColour(PRODUCTS.fantasy, '--status-live')).not.toBe(
+    resolveColour(PRODUCTS.fantasy, '--product')
+  );
 });
 
 // Result bars (`resultFill`) sit only on white and tint, split by 1px ink gaps; the three fills must

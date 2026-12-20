@@ -44,12 +44,14 @@ export const buttonStyles = cva(
   {
     variants: {
       variant: {
-        primary: `border-foreground bg-primary text-primary-foreground hover:bg-primary/90 ${tilt}`,
+        // The product's colour (cobalt, Fantasy red, Tipping sun); a coloured ground swaps in its own.
+        primary: `border-foreground bg-product-accent text-product-accent-foreground hover:bg-product-accent/90 ${tilt}`,
         outline: `border-foreground bg-background text-foreground hover:bg-muted ${tilt}`,
         // No tilt: the ghost is an underlined word that gains a quiet fill on hover.
         ghost:
           'border-transparent bg-transparent text-foreground underline decoration-2 underline-offset-[5px] hover:bg-muted',
-        danger: `border-foreground bg-destructive text-destructive-foreground hover:bg-destructive/90 ${tilt}`,
+        // Red fill; inside Fantasy, whose main action is red, red words on white instead.
+        danger: `border-foreground bg-product-danger text-product-danger-foreground hover:bg-product-danger/90 ${tilt}`,
       },
       size: {
         lg: 'min-h-12 border-[2.5px] text-base',
