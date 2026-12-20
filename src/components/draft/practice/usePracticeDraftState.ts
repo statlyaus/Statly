@@ -1,0 +1,635 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import {
+  applyPracticePick,
+  buildPracticeDraftReportCard,
+  buildPracticeDraftSummary,
+  chooseBotPick,
+  chooseUserAutoPick,
+  computeByeStackWarnings,
+  computePositionalCliffAlerts,
+  computeRecommendedPicks,
+  computeTeamCategoryProfile,
+  createPracticeDraftState,
+  createTeamDraftFitChecker,
+  getEffectiveOverall,
+  getOnClockTeam,
+  getPicksUntilUserTurn,
+  getRoundAndPickInRound,
+  getTeamIndexForPick,
+  getTeamRosterAllocation,
+  getTotalRounds,
+  PRACTICE_DRAFT_PRESETS,
+  PRACTICE_NINE_CATEGORIES,
+  undoToLastUserTurn,
+  type PracticeBotSpeed,
+  type PracticeCategoryKey,
+  type PracticeDraftConfig,
+  type PracticeDraftFormat,
+  type PracticeDraftPlayer,
+  type PracticeDraftPresetId,
+  type PracticeDraftState,
+  type PracticeLeaguePreset,
+} from '@/lib/draft/practiceDraftEngine';
+import type { DraftPositionLimits } from '@/lib/draftSettings';
+import { positionSuitsSlot } from '@/lib/leagues/lineupAutoFill';
+import {
+  BOT_SPEED_DELAY_MS,
+  clearSavedActiveDraft,
+  loadSavedActiveDraft,
+  loadSavedCheatSheet,
+  loadSavedHistory,
+  makeFreshSeed,
+  playClockChime,
+  saveActiveDraftSnapshot,
+  saveCheatSheetIds,
+  saveHistoryEntries,
+  type PickTrainSlot,
+  type PositionFilter,
+  type RailTab,
+  type SavedActiveDraft,
+  type SavedMockDraftEntry,
+  type SortKey,
+} from './practiceDraftHelpers';
+
+export function usePracticeDraftState(players: PracticeDraftPlayer[]) {
+  // Setup state
+  const [teamCount, setTeamCount] = useState<number>(8);
+  const [userSlotChoice, setUserSlotChoice] = useState<number | 'RANDOM'>('RANDOM');
+  const [format, setFormat] = useState<PracticeDraftFormat>('SNAKE');
+  const [presetId, setPresetId] = useState<PracticeDraftPresetId>('QUICK_10');
+  const [customLimits, setCustomLimits] = useState<DraftPositionLimits | null>(null);
+  const [selectedLeagueName, setSelectedLeagueName] = useState<string | null>(null);
+  const [pickSeconds, setPickSeconds] = useState<number>(60);
+  const [botSpeed, setBotSpeed] = useState<PracticeBotSpeed>('FAST');
+
+  // Active draft state
+  const [draftState, setDraftState] = useState<PracticeDraftState | null>(null);
+  const [paused, setPaused] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [secondsLeft, setSecondsLeft] = useState<number>(60);
+  const [queueIds, setQueueIds] = useState<string[]>([]);
+  const [puntedCategories, setPuntedCategories] = useState<PracticeCategoryKey[]>([]);
+  const [search, setSearch] = useState('');
+  const [positionFilter, setPositionFilter] = useState<PositionFilter>('ALL');
+  const [clubFilter, setClubFilter] = useState<string>('ALL');
+  const [hideUnranked, setHideUnranked] = useState(false);
+  const [sortKey, setSortKey] = useState<SortKey>('rank');
+  const [railTab, setRailTab] = useState<RailTab>('SQUAD');
+  const [visibleLimit, setVisibleLimit] = useState(80);
+  const [inspectedPlayerId, setInspectedPlayerId] = useState<string | null>(null);
+  const [boardOpen, setBoardOpen] = useState(false);
+  const [copiedRecap, setCopiedRecap] = useState(false);
+  const [savedHistory, setSavedHistory] = useState<SavedMockDraftEntry[]>([]);
+  const [savedActiveDraft, setSavedActiveDraft] = useState<SavedActiveDraft | null>(null);
+  const [cheatSheetIds, setCheatSheetIds] = useState<string[]>([]);
+  const [useCheatSheetOrder, setUseCheatSheetOrder] = useState(false);
+  const savedCompletionRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setSavedHistory(loadSavedHistory());
+    setSavedActiveDraft(loadSavedActiveDraft());
+    setCheatSheetIds(loadSavedCheatSheet());
+  }, []);
+
+  const persistCheatSheet = useCallback((next: string[]) => {
+    setCheatSheetIds(next);
+    saveCheatSheetIds(next);
+  }, []);
+
+  const toggleCheatSheet = useCallback(
+    (playerId: string) => {
+      const next = cheatSheetIds.includes(playerId)
+        ? cheatSheetIds.filter((id) => id !== playerId)
+        : [...cheatSheetIds, playerId];
+      persistCheatSheet(next);
+    },
+    [cheatSheetIds, persistCheatSheet]
+  );
+
+  const moveCheatSheetItem = useCallback(
+    (playerId: string, direction: -1 | 1) => {
+      const idx = cheatSheetIds.indexOf(playerId);
+      if (idx < 0) return;
+      const target = idx + direction;
+      if (target < 0 || target >= cheatSheetIds.length) return;
+      const next = [...cheatSheetIds];
+      [next[idx], next[target]] = [next[target], next[idx]];
+      persistCheatSheet(next);
+    },
+    [cheatSheetIds, persistCheatSheet]
+  );
+
+  const allClubs = useMemo(
+    () => Array.from(new Set(players.map((p) => p.club).filter(Boolean))).sort(),
+    [players]
+  );
+
+  const onClockTeam = useMemo(() => (draftState ? getOnClockTeam(draftState) : null), [draftState]);
+  const isUserTurn = Boolean(onClockTeam?.isUser && draftState && !draftState.completed);
+  const picksUntilUser = useMemo(
+    () => (draftState ? getPicksUntilUserTurn(draftState) : null),
+    [draftState]
+  );
+
+  const applyLeaguePreset = useCallback((league: PracticeLeaguePreset) => {
+    setTeamCount(league.teamCount);
+    setFormat(league.format);
+    setCustomLimits({ ...league.positionLimits });
+    setSelectedLeagueName(league.leagueName);
+    setPresetId('STANDARD_22');
+    setUserSlotChoice('RANDOM');
+  }, []);
+
+  const selectPreset = useCallback((id: PracticeDraftPresetId) => {
+    setPresetId(id);
+    setCustomLimits(null);
+    setSelectedLeagueName(null);
+  }, []);
+
+  const handleSelectTeamCount = useCallback((count: number) => {
+    setTeamCount(count);
+    setUserSlotChoice((prev) => (typeof prev === 'number' && prev > count ? 'RANDOM' : prev));
+  }, []);
+
+  const resumeSavedDraft = useCallback(() => {
+    if (!savedActiveDraft) return;
+    setDraftState(savedActiveDraft.draftState);
+    setQueueIds(savedActiveDraft.queueIds);
+    setPuntedCategories(savedActiveDraft.puntedCategories);
+    setSecondsLeft(savedActiveDraft.draftState.config.pickSeconds);
+    setPaused(false);
+    setInspectedPlayerId(null);
+    setBoardOpen(false);
+    savedCompletionRef.current = null;
+    setSavedActiveDraft(null);
+  }, [savedActiveDraft]);
+
+  const discardSavedDraft = useCallback(() => {
+    clearSavedActiveDraft();
+    setSavedActiveDraft(null);
+  }, []);
+
+  const handleResetDraft = useCallback(() => {
+    clearSavedActiveDraft();
+    setSavedActiveDraft(null);
+    setDraftState(null);
+  }, []);
+
+  const startDraft = useCallback(() => {
+    clearSavedActiveDraft();
+    setSavedActiveDraft(null);
+    const seed = makeFreshSeed();
+    const resolvedSlot =
+      userSlotChoice === 'RANDOM'
+        ? (seed % teamCount) + 1
+        : Math.min(teamCount, Math.max(1, userSlotChoice));
+    const limits = customLimits
+      ? { ...customLimits }
+      : { ...PRACTICE_DRAFT_PRESETS[presetId].positionLimits };
+    const config: PracticeDraftConfig = {
+      teamCount,
+      userSlot: resolvedSlot,
+      format,
+      presetId,
+      positionLimits: limits,
+      pickSeconds,
+      botSpeed,
+      seed,
+    };
+    setDraftState(createPracticeDraftState(config, players.length));
+    setPaused(false);
+    setSecondsLeft(pickSeconds);
+    setQueueIds([]);
+    setPuntedCategories([]);
+    setSearch('');
+    setPositionFilter('ALL');
+    setClubFilter('ALL');
+    setSortKey('rank');
+    setRailTab('SQUAD');
+    setVisibleLimit(80);
+    setInspectedPlayerId(null);
+    setBoardOpen(false);
+    setCopiedRecap(false);
+    savedCompletionRef.current = null;
+  }, [
+    botSpeed,
+    customLimits,
+    format,
+    pickSeconds,
+    players.length,
+    presetId,
+    teamCount,
+    userSlotChoice,
+  ]);
+
+  const handleUserDraft = useCallback((player: PracticeDraftPlayer) => {
+    setDraftState((current) => {
+      if (!current || current.completed) return current;
+      const team = getOnClockTeam(current);
+      if (!team?.isUser) return current;
+      return applyPracticePick(current, player, false);
+    });
+    setQueueIds((prev) => prev.filter((id) => id !== player.id));
+    setInspectedPlayerId((prev) => (prev === player.id ? null : prev));
+  }, []);
+
+  const handleUserAutoPick = useCallback(() => {
+    setDraftState((current) => {
+      if (!current || current.completed) return current;
+      const team = getOnClockTeam(current);
+      if (!team?.isUser) return current;
+      const priorityIds = useCheatSheetOrder ? [...queueIds, ...cheatSheetIds] : queueIds;
+      const picked = chooseUserAutoPick(current, players, priorityIds);
+      if (!picked) return { ...current, completed: true };
+      return applyPracticePick(current, picked, true);
+    });
+  }, [cheatSheetIds, players, queueIds, useCheatSheetOrder]);
+
+  const handleSimToUserTurn = useCallback(() => {
+    setDraftState((current) => {
+      if (!current || current.completed) return current;
+      let next = current;
+      while (!next.completed) {
+        const team = getOnClockTeam(next);
+        if (!team || team.isUser) break;
+        const picked = chooseBotPick(next, players, team);
+        if (!picked) {
+          next = { ...next, completed: true };
+          break;
+        }
+        next = applyPracticePick(next, picked, true);
+      }
+      return next;
+    });
+  }, [players]);
+
+  const handleUndoLastPick = useCallback(() => {
+    setDraftState((current) => (current ? undoToLastUserTurn(current) : current));
+  }, []);
+
+  const togglePuntCategory = useCallback((key: PracticeCategoryKey) => {
+    setPuntedCategories((prev) =>
+      prev.includes(key) ? prev.filter((cat) => cat !== key) : [...prev, key]
+    );
+  }, []);
+
+  // Audio chime when it becomes the user's turn
+  useEffect(() => {
+    if (soundEnabled && isUserTurn && !paused) {
+      playClockChime(740, 0.14);
+    }
+  }, [draftState?.currentPickNumber, isUserTurn, paused, soundEnabled]);
+
+  // Bot turn progression
+  useEffect(() => {
+    if (!draftState || draftState.completed || paused) return;
+    const team = getOnClockTeam(draftState);
+    if (!team || team.isUser) return;
+
+    const delay = BOT_SPEED_DELAY_MS[draftState.config.botSpeed];
+    const timer = window.setTimeout(() => {
+      setDraftState((current) => {
+        if (!current || current.completed) return current;
+        const activeTeam = getOnClockTeam(current);
+        if (!activeTeam || activeTeam.isUser) return current;
+        const picked = chooseBotPick(current, players, activeTeam);
+        if (!picked) return { ...current, completed: true };
+        return applyPracticePick(current, picked, true);
+      });
+    }, delay);
+
+    return () => window.clearTimeout(timer);
+  }, [draftState, paused, players]);
+
+  // Reset user pick timer whenever the pick number changes
+  useEffect(() => {
+    if (!draftState || draftState.completed) return;
+    setSecondsLeft(draftState.config.pickSeconds);
+  }, [draftState?.currentPickNumber, draftState?.completed, draftState?.config.pickSeconds]);
+
+  // User countdown timer + 10-second warning chime
+  useEffect(() => {
+    if (!draftState || draftState.completed || paused) return;
+    if (draftState.config.pickSeconds <= 0) return;
+    const team = getOnClockTeam(draftState);
+    if (!team?.isUser) return;
+
+    if (secondsLeft === 10 && soundEnabled) {
+      playClockChime(520, 0.18);
+    }
+
+    if (secondsLeft <= 0) {
+      handleUserAutoPick();
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setSecondsLeft((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [draftState, handleUserAutoPick, paused, secondsLeft, soundEnabled]);
+
+  // Persist in-progress draft so a page refresh doesn't lose picks
+  useEffect(() => {
+    if (!draftState) return;
+    if (draftState.completed) {
+      clearSavedActiveDraft();
+      return;
+    }
+    saveActiveDraftSnapshot({ draftState, queueIds, puntedCategories });
+  }, [draftState, puntedCategories, queueIds]);
+
+  // Save completed mock draft to localStorage once per draft seed
+  useEffect(() => {
+    if (!draftState?.completed) return;
+    if (savedCompletionRef.current === draftState.config.seed) return;
+    savedCompletionRef.current = draftState.config.seed;
+
+    const report = buildPracticeDraftReportCard(draftState);
+    const summaries = buildPracticeDraftSummary(draftState);
+    const userSummary = summaries.find((s) => s.isUser);
+    const uTeam = draftState.teams.find((t) => t.isUser);
+    if (!report || !userSummary || !uTeam) return;
+
+    const entry: SavedMockDraftEntry = {
+      id: `${draftState.config.seed}`,
+      savedAt: new Date().toLocaleDateString('en-AU', {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+      teamCount: draftState.config.teamCount,
+      format: draftState.config.format,
+      rounds: getTotalRounds(draftState.config.positionLimits),
+      grade: report.grade,
+      rank: userSummary.rank,
+      totalZ: Number(userSummary.totalOverall.toFixed(1)),
+      topPicks: uTeam.picks.slice(0, 3).map((p) => p.player.name),
+      punts: puntedCategories.map(
+        (key) => PRACTICE_NINE_CATEGORIES.find((c) => c.key === key)?.short ?? key
+      ),
+    };
+
+    const next = [entry, ...loadSavedHistory().filter((item) => item.id !== entry.id)].slice(0, 5);
+    saveHistoryEntries(next);
+    setSavedHistory(next);
+  }, [draftState, puntedCategories]);
+
+  const draftedIdSet = useMemo(
+    () => new Set(draftState?.draftedPlayerIds ?? []),
+    [draftState?.draftedPlayerIds]
+  );
+
+  const userTeam = useMemo(
+    () => draftState?.teams.find((team) => team.isUser) ?? null,
+    [draftState?.teams]
+  );
+
+  const userRosterAllocation = useMemo(
+    () => (draftState ? getTeamRosterAllocation(userTeam, draftState.config.positionLimits) : null),
+    [draftState, userTeam]
+  );
+
+  const checkUserRosterFit = useMemo(
+    () =>
+      draftState
+        ? createTeamDraftFitChecker(userTeam, draftState.config.positionLimits)
+        : (): { allowed: boolean; reason?: string } => ({ allowed: false }),
+    [draftState, userTeam]
+  );
+
+  const userCategoryProfile = useMemo(() => computeTeamCategoryProfile(userTeam), [userTeam]);
+
+  const recommendations = useMemo(
+    () => (draftState ? computeRecommendedPicks(draftState, players, userTeam, 3) : []),
+    [draftState, players, userTeam]
+  );
+
+  const cliffAlerts = useMemo(
+    () => (draftState ? computePositionalCliffAlerts(draftState, players, puntedCategories) : []),
+    [draftState, players, puntedCategories]
+  );
+
+  const byeStackWarnings = useMemo(() => computeByeStackWarnings(userTeam), [userTeam]);
+
+  const cheatSheetPlayers = useMemo(() => {
+    const byId = new Map(players.map((player) => [player.id, player]));
+    return cheatSheetIds
+      .map((id) => byId.get(id))
+      .filter((player): player is PracticeDraftPlayer => Boolean(player));
+  }, [cheatSheetIds, players]);
+
+  const inspectedPlayer = useMemo(
+    () =>
+      inspectedPlayerId && !draftedIdSet.has(inspectedPlayerId)
+        ? (players.find((p) => p.id === inspectedPlayerId) ?? null)
+        : null,
+    [draftedIdSet, inspectedPlayerId, players]
+  );
+
+  const filteredPlayers = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const list = players.filter((player) => {
+      if (draftedIdSet.has(player.id)) return false;
+      if (hideUnranked && player.overall === null) return false;
+      if (positionFilter !== 'ALL' && !positionSuitsSlot(player.position, positionFilter)) {
+        return false;
+      }
+      if (clubFilter !== 'ALL' && player.club !== clubFilter) return false;
+      if (!query) return true;
+      return (
+        player.name.toLowerCase().includes(query) ||
+        player.club.toLowerCase().includes(query) ||
+        player.position.toLowerCase().includes(query)
+      );
+    });
+
+    const sortMetric = (player: PracticeDraftPlayer): number => {
+      if (sortKey === 'rank') {
+        const eff = getEffectiveOverall(player, puntedCategories);
+        return eff !== null ? eff : -999 - player.rank;
+      }
+      if (sortKey === 'games') return player.games ?? -1;
+      const val = player.perGame?.[sortKey];
+      return val !== null && val !== undefined && Number.isFinite(val) ? val : -1;
+    };
+
+    if (useCheatSheetOrder && cheatSheetIds.length > 0 && sortKey === 'rank') {
+      const sheetIndex = new Map(cheatSheetIds.map((id, i) => [id, i]));
+      return [...list].sort((a, b) => {
+        const ai = sheetIndex.get(a.id) ?? Number.MAX_SAFE_INTEGER;
+        const bi = sheetIndex.get(b.id) ?? Number.MAX_SAFE_INTEGER;
+        if (ai !== bi) return ai - bi;
+        return sortMetric(b) - sortMetric(a) || a.rank - b.rank;
+      });
+    }
+
+    if (sortKey === 'rank' && puntedCategories.length === 0) return list;
+    return [...list].sort((a, b) => sortMetric(b) - sortMetric(a) || a.rank - b.rank);
+  }, [
+    cheatSheetIds,
+    clubFilter,
+    draftedIdSet,
+    hideUnranked,
+    players,
+    positionFilter,
+    puntedCategories,
+    search,
+    sortKey,
+    useCheatSheetOrder,
+  ]);
+
+  const queuedPlayers = useMemo(() => {
+    const byId = new Map(players.map((player) => [player.id, player]));
+    return queueIds
+      .filter((id) => !draftedIdSet.has(id))
+      .map((id) => byId.get(id))
+      .filter((player): player is PracticeDraftPlayer => Boolean(player));
+  }, [draftedIdSet, players, queueIds]);
+
+  const toggleQueue = useCallback((playerId: string) => {
+    setQueueIds((prev) =>
+      prev.includes(playerId) ? prev.filter((id) => id !== playerId) : [...prev, playerId]
+    );
+  }, []);
+
+  const moveQueueItem = useCallback((playerId: string, direction: -1 | 1) => {
+    setQueueIds((prev) => {
+      const idx = prev.indexOf(playerId);
+      if (idx < 0) return prev;
+      const target = idx + direction;
+      if (target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      [next[idx], next[target]] = [next[target], next[idx]];
+      return next;
+    });
+  }, []);
+
+  const pickTrainSlots = useMemo<PickTrainSlot[]>(() => {
+    if (!draftState || draftState.completed) return [];
+    const start = Math.max(1, draftState.currentPickNumber - 2);
+    const end = Math.min(draftState.totalPicks, draftState.currentPickNumber + 8);
+    const pickByNum = new Map(draftState.picks.map((p) => [p.pickNumber, p]));
+    const slots: PickTrainSlot[] = [];
+    for (let num = start; num <= end; num += 1) {
+      const teamIdx = getTeamIndexForPick(
+        num,
+        draftState.config.teamCount,
+        draftState.config.format
+      );
+      const team = draftState.teams[teamIdx];
+      const { round, pickInRound } = getRoundAndPickInRound(num, draftState.config.teamCount);
+      slots.push({
+        pickNumber: num,
+        round,
+        pickInRound,
+        team,
+        pick: pickByNum.get(num) ?? null,
+        status:
+          num < draftState.currentPickNumber
+            ? 'done'
+            : num === draftState.currentPickNumber
+              ? 'current'
+              : 'upcoming',
+      });
+    }
+    return slots;
+  }, [draftState]);
+
+  const clearCheatSheet = useCallback(() => {
+    persistCheatSheet([]);
+    setUseCheatSheetOrder(false);
+  }, [persistCheatSheet]);
+
+  return {
+    // Setup state & actions
+    teamCount,
+    handleSelectTeamCount,
+    userSlotChoice,
+    setUserSlotChoice,
+    format,
+    setFormat,
+    presetId,
+    selectPreset,
+    customLimits,
+    selectedLeagueName,
+    pickSeconds,
+    setPickSeconds,
+    botSpeed,
+    setBotSpeed,
+    applyLeaguePreset,
+    savedActiveDraft,
+    resumeSavedDraft,
+    discardSavedDraft,
+    savedHistory,
+    startDraft,
+
+    // Active draft state & actions
+    draftState,
+    paused,
+    setPaused,
+    soundEnabled,
+    setSoundEnabled,
+    secondsLeft,
+    queueIds,
+    puntedCategories,
+    setPuntedCategories,
+    togglePuntCategory,
+    search,
+    setSearch,
+    positionFilter,
+    setPositionFilter,
+    clubFilter,
+    setClubFilter,
+    hideUnranked,
+    setHideUnranked,
+    sortKey,
+    setSortKey,
+    railTab,
+    setRailTab,
+    visibleLimit,
+    setVisibleLimit,
+    inspectedPlayerId,
+    setInspectedPlayerId,
+    boardOpen,
+    setBoardOpen,
+    copiedRecap,
+    setCopiedRecap,
+    cheatSheetIds,
+    useCheatSheetOrder,
+    setUseCheatSheetOrder,
+    toggleCheatSheet,
+    moveCheatSheetItem,
+    clearCheatSheet,
+    handleResetDraft,
+    handleUserDraft,
+    handleUserAutoPick,
+    handleSimToUserTurn,
+    handleUndoLastPick,
+    toggleQueue,
+    moveQueueItem,
+
+    // Derived values
+    allClubs,
+    onClockTeam,
+    isUserTurn,
+    picksUntilUser,
+    draftedIdSet,
+    userTeam,
+    userRosterAllocation,
+    checkUserRosterFit,
+    userCategoryProfile,
+    recommendations,
+    cliffAlerts,
+    byeStackWarnings,
+    cheatSheetPlayers,
+    inspectedPlayer,
+    filteredPlayers,
+    queuedPlayers,
+    pickTrainSlots,
+  };
+}
