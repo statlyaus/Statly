@@ -192,9 +192,8 @@
   --product-accent-foreground: var(--product-foreground);
   --product-danger: var(--brand-red);
   --product-danger-foreground: #fff;
-  --ring: var(
-    --product-ring
-  ); /* Focus is the product colour on light grounds (cobalt by default) */
+  /* Focus is the product colour on light grounds (cobalt by default). */
+  --ring: var(--product-ring);
   --app-shell-max-width: 2100px;
   --draft-room-bar: 3.75rem; /* The draft room's own bar: a 44px button plus 6px above and below */
 }

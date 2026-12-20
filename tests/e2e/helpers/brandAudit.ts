@@ -162,11 +162,9 @@ export function audit(exclusions: readonly string[]): AuditResult {
 
   const checkRed = ({ element, style, box, ownText }: Ctx) => {
     if (element.closest('[role="alert"], [data-status="live"]')) return;
-    // Fantasy's product colour (owner 2026-12-21): its red bar and masthead (.ground-red) and its
-    // main action (.bg-product-accent, red with white words, white with red words on the red bar).
-    const product = element.closest('.bg-product-accent');
-    if (ownText.length > 0 && isRed(style.color) && !product) out.red.push(name(element));
-    if (product || element.closest('.ground-red')) return;
+    // Fantasy's product colour (owner 2026-12-21): its red bar and masthead (.ground-red), where the
+    // white chips carry red words, and its main action (.bg-product-accent) on any ground.
+    if (element.closest('.bg-product-accent, .ground-red')) return;
     // A red club's 13px square is club colour, not a status.
     const square = box.width <= 14 && box.height <= 14;
     if (!square && isRed(style.backgroundColor)) out.red.push(`fill ${name(element)}`);
