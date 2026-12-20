@@ -152,8 +152,8 @@ queues the start job for one due before the next tick, and starts one whose star
 then arms its first pick timer. A refused start (for example too few teams) is logged and posted
 once per start time to the league's Activity feed, the channel draft reminders use, as a
 `DRAFT_START_REFUSED` system message that gives the reason and says the commissioner can fix it and
-press Start or set a new time. The post is keyed by draft and start time, so several workers post it
-once, and a failed post is retried on the next tick. A refusal because the draft has already left
+press Start or set a new time. The post is keyed by draft and start time, so workers that refuse
+it one after another post it once, and a failed post is retried on the next tick. A refusal because the draft has already left
 `SCHEDULED` is a lost race with another start, not a refusal, and is not posted. A draft may start late by itself only within 15 minutes of its start time; past that
 it waits for the commissioner to press Start or set a new time (owner decision, 2026-12-12). A
 start job re-reads `LeagueSettings.startAt` when it runs, and does nothing if the time was
@@ -228,7 +228,9 @@ such as "No open roster spot for a midfield player". A resent pick the server al
 before this check. An expiry job can lose a race to a pause, a manual pick or the
 final pick. The auto-pick command checks the scheduling version first, so a stale job gets
 `conflict:Draft scheduling changed`, and the worker logs any `conflict:` result as a skip instead of
-failing and retrying the job.
+failing and retrying the job. The exception is `conflict:Pick clock has not expired`: the job fired
+on the worker's clock but the database clock had not reached the deadline, so the job fails and
+BullMQ retries it.
 
 `clockDurationSeconds` is captured for the current turn and is immutable for that scheduling revision.
 Changing league settings affects a later turn; it cannot stretch or reset the clock already on the
