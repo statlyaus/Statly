@@ -153,7 +153,7 @@ export default function DraftQueue({
             onMove={handleMovePlayer}
             busy={controlsDisabled}
             label="Queued players"
-            className="mt-3 flex max-h-72 flex-col gap-2 overflow-y-auto pr-1"
+            className="mt-3 flex max-h-72 flex-col gap-2 overflow-y-auto pr-3 [scrollbar-gutter:stable]"
             rowClassName="rounded-md border border-border bg-card px-3 py-2 text-card-foreground transition-colors"
             renderRow={({ playerId, player }, index, handle) => (
               <>

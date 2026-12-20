@@ -131,7 +131,7 @@ export function PlayerGridTable({
         <div className="min-h-0 flex-1">
           <div
             ref={scrollContainerRef}
-            className="h-full overflow-auto bg-card"
+            className="h-full overflow-auto bg-card [scrollbar-gutter:stable]"
             onScroll={(event) => {
               if (shouldWindowRows) {
                 setScrollTop(event.currentTarget.scrollTop);

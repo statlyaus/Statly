@@ -485,7 +485,7 @@ describe('PlayerGrid accessibility', () => {
       'flex h-full min-h-0 flex-col overflow-hidden border border-border bg-card text-card-foreground'
     );
     expect(source).toContain('className="relative min-h-0 flex-1"');
-    expect(source).toContain('className="h-full overflow-auto bg-card"');
+    expect(source).toContain('className="h-full overflow-auto bg-card [scrollbar-gutter:stable]"');
     expect(source).toContain('sticky left-0 z-20 bg-muted');
     expect(source).toContain('sticky left-0 z-[1] bg-card');
     expect(source).toContain("onClick={() => onSortChange('statlyZ')}");

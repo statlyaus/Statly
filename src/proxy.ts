@@ -58,6 +58,34 @@ export function proxy(request: NextRequest): NextResponse {
     );
   }
 
+  // Keep Fantasy app routes on fantasy.statly.com.au rather than tipping.statly.com.au.
+  const fantasyOnlyPrefixes = [
+    '/dashboard',
+    '/app',
+    '/fantasy',
+    '/league',
+    '/leagues',
+    '/draft',
+    '/drafts',
+    '/players',
+    '/waivers',
+    '/rankings',
+    '/matches',
+    '/live-scoring',
+    '/team-analytics',
+    '/rosters',
+    '/commissioner',
+    '/basketball',
+  ];
+  if (
+    host === 'tipping.statly.com.au' &&
+    fantasyOnlyPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
+  ) {
+    return NextResponse.redirect(
+      new URL(`${pathname}${url.search}`, 'https://fantasy.statly.com.au')
+    );
+  }
+
   // Dedicated Fantasy and Tipping hostnames land on their own home pages instead of the public
   // AFL Trades landing page, while keeping localhost / statly.com.au / staging unchanged.
   if (pathname === '/') {

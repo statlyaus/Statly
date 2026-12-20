@@ -226,7 +226,7 @@ export function DraftBody({ league, now }: { league: ManagerHomeLeague; now: Dat
       scheduleReset();
       return;
     }
-    const url = `${window.location.origin}/leagues/join?code=${encodeURIComponent(league.inviteCode)}`;
+    const url = `https://fantasy.statly.com.au/leagues/join?code=${encodeURIComponent(league.inviteCode)}`;
     void navigator.clipboard
       .writeText(url)
       .then(() => {
