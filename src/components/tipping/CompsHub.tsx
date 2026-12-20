@@ -271,7 +271,7 @@ export function CompsHub({
                   if (nameError && event.target.value.trim()) setNameError(null);
                 }}
                 maxLength={40}
-                placeholder="e.g. Robbo"
+                placeholder="e.g. Sam"
                 className={fieldStyles()}
                 autoComplete="nickname"
                 aria-describedby={
