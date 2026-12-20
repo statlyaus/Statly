@@ -1,7 +1,15 @@
 import { Fragment } from 'react';
 
 import type { TreeLane } from './tradeTreeModel';
-import { clip, nameLines, textWidth, valueText } from './tradeTreeText';
+import {
+  BID_BASIS,
+  bidPickText,
+  clip,
+  nameLines,
+  playerText,
+  textWidth,
+  valueText,
+} from './tradeTreeText';
 import {
   fitNote,
   HALO,
@@ -84,7 +92,49 @@ export function LaneBars({
   );
 }
 
-/** The draft dot, the onward-trade marker, the end cap and their notes. */
+/**
+ * How far left of its column the onward-trade ring sits: further when a bid ring shares the column,
+ * so the two never meet.
+ */
+export const onwardGap = (lane: TreeLane) =>
+  lane.bid?.basis && lane.bid.column === lane.onward?.beforeColumn ? 26 : 18;
+
+/**
+ * Where a pick was spent matching a bid: a ring like the onward-trade marker's, with A, FS or NG for
+ * why the club could match (a plain ring when the reason is not known).
+ */
+export function BidMark({
+  bid,
+  x,
+  y,
+  r = 11,
+}: {
+  bid: NonNullable<TreeLane['bid']>;
+  x: number;
+  y: number;
+  r?: number;
+}) {
+  const mark = bid.basis ? BID_BASIS[bid.basis].mark : '';
+  // Never under 11 units: two letters fill the ring, one sits larger.
+  const size = mark.length > 1 ? 11 : 13;
+  return (
+    <g data-key={bid.basis ?? undefined}>
+      <circle cx={x} cy={y} r={r} fill={PAPER} stroke={INK} strokeWidth="1.5" />
+      <text
+        x={x}
+        y={y + size * 0.36}
+        textAnchor="middle"
+        fontSize={size}
+        fontWeight="700"
+        fill={INK}
+      >
+        {mark}
+      </text>
+    </g>
+  );
+}
+
+/** The draft dot, the bid ring, the onward-trade marker, the end cap and their notes. */
 export function LaneMarks({
   lane,
   y,
@@ -100,9 +150,9 @@ export function LaneMarks({
   stop: number;
   layout: Layout;
 }) {
-  const onwardX = lane.onward ? colX(lane.onward.beforeColumn) - 18 : 0;
+  const onwardX = lane.onward ? colX(lane.onward.beforeColumn) - onwardGap(lane) : 0;
   const took = lane.player
-    ? `; ${lane.player.clubName} took ${lane.player.name}${lane.drafted?.selection ? ` at ${lane.drafted.selection}` : ''}`
+    ? `; ${lane.player.clubName} took ${playerText(lane)}${lane.drafted?.selection ? ` at ${lane.drafted.selection}` : ''}`
     : '';
   const endNote = lane.endReason === 'not_used' ? 'not used' : 'stint ended';
   const onwardNote = lane.onward
@@ -114,6 +164,21 @@ export function LaneMarks({
       {lane.drafted?.selection && !lane.onward ? (
         <text x={colX(lane.drafted.column) + 8} y={y + w / 2 + 14} fontSize="14" fill={MUTED}>
           drafted at {lane.drafted.selection}
+        </text>
+      ) : null}
+      {/* A bid whose reason is not known keeps the plain draft dot: a ring with no letter says nothing. */}
+      {lane.bid?.basis ? <BidMark bid={lane.bid} x={colX(lane.bid.column)} y={y} /> : null}
+      {lane.bid && !lane.bid.basis ? (
+        <circle cx={colX(lane.bid.column)} cy={y} r="4" fill={INK} />
+      ) : null}
+      {lane.bid?.selection && !lane.onward ? (
+        <text
+          x={colX(lane.bid.column) - 11}
+          y={y + Math.max(w / 2, 11) + 16}
+          fontSize="14"
+          fill={MUTED}
+        >
+          matched bid at {lane.bid.selection}
         </text>
       ) : null}
       {lane.onward ? (
@@ -176,11 +241,13 @@ function clubLines(club: string, ended: boolean, room: number): string[] {
 export function PlayerCell({ lane, y, layout }: { lane: TreeLane; y: number; layout: Layout }) {
   const { BECAME_X, W } = layout;
   const away = lane.player?.away ?? false;
-  const name = lane.player?.name ?? (lane.endReason === 'not_used' ? 'Not used' : 'Value pending');
+  const name = playerText(lane) ?? (lane.endReason === 'not_used' ? 'Not used' : 'Value pending');
   const valueSize = lane.value === null ? 15 : 30;
   // The room left of the PAV, which sits level with the name and the club.
   const room = W - valueText(lane).length * valueSize * 0.6 - 12 - BECAME_X;
-  const club = lane.player?.clubName ?? '';
+  // At the receiving club, "academy pick" stands in for the club; away, the club is named and the
+  // ring alone says why it was a bid, so the line is never cut short.
+  const club = (!away && bidPickText(lane)) || (lane.player?.clubName ?? '');
   const names = nameLines(name, room, true);
   const under = clubLines(club, lane.endReason === 'closed', room);
   // A name with no club under it sits level with the lane; a second line of name goes above it.
@@ -304,10 +371,19 @@ export function HaloLayer({
             hatch={hatch}
             halo
           />
+          {lane.bid?.basis ? (
+            <circle
+              data-key={lane.bid.basis}
+              cx={colX(lane.bid.column)}
+              cy={laneY}
+              r="17"
+              fill={HALO}
+            />
+          ) : null}
           {lane.onward ? (
             <circle
               data-key="traded"
-              cx={colX(lane.onward.beforeColumn) - 18}
+              cx={colX(lane.onward.beforeColumn) - onwardGap(lane)}
               cy={laneY}
               r="17"
               fill={HALO}

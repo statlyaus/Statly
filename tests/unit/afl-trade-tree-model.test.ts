@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createAflTradeStoryBundleSource } from '@/server/aflTradeIntelligence/development/tradeStoryBundle';
 import { laneLabel, pavScale, tradeTree } from '@/components/aflTradeStory/tradeTreeModel';
+import { bidPickText, pathText, playerText } from '@/components/aflTradeStory/tradeTreeText';
 
 import { sampleTradeStoryBundle } from '../fixtures/aflTradeStorySampleBundle';
 
@@ -83,5 +84,72 @@ describe('trade tree', () => {
       checked += 1;
     }
     expect(checked).toBeGreaterThan(0);
+  });
+});
+
+describe('trade tree bid lanes', () => {
+  const source = createAflTradeStoryBundleSource(sampleTradeStoryBundle());
+
+  /** A sample story with its first drafted pick turned into a 66% share of a matched bid. */
+  function bidStory() {
+    for (const summary of source.list().stories) {
+      const { story } = source.load(summary.tradeId)!;
+      const at = story.lineage.assets.findIndex(
+        ({ outcome, line }) => outcome.kind === 'player' && line[0]?.state === 'pick'
+      );
+      if (at === -1) continue;
+      const asset = story.lineage.assets[at]!;
+      if (asset.outcome.kind !== 'player') continue;
+      const spent = {
+        ...asset,
+        outcome: { ...asset.outcome, kind: 'bid_share' as const, share: 0.658 },
+      };
+      const assets = story.lineage.assets.map((one, index) => (index === at ? spent : one));
+      return { story: { ...story, lineage: { ...story.lineage, assets } }, spent };
+    }
+    throw new Error('The sample bundle has no drafted pick.');
+  }
+
+  it('marks a pick spent on a bid as a share with its basis, not as drafting the player', () => {
+    const { story, spent } = bidStory();
+    const bidMatches = [
+      { match: { basis: 'academy', spentPicks: [{ pickId: spent.assetId }] } },
+    ] as unknown as Parameters<typeof tradeTree>[1];
+    const lane = tradeTree(story, bidMatches)
+      .groups.flatMap(({ lanes }) => lanes)
+      .find(({ asset }) => asset.transferId === spent.transferId)!;
+    expect(lane.drafted).toBeNull();
+    expect(lane.bid).toMatchObject({ share: 0.658, basis: 'academy' });
+    expect(playerText(lane)).toBe(`66% of ${spent.outcome.playerName}`);
+    expect(bidPickText(lane)).toBe('academy pick');
+    expect(pathText(lane)).toContain('matched academy bid');
+  });
+
+  it('finds the basis by nominee when the spent pick carries another id', () => {
+    const { story, spent } = bidStory();
+    const bidMatches = [
+      {
+        match: {
+          basis: 'father_son',
+          spentPicks: [{ pickId: 'draft-pick:another-id' }],
+          nominee: { playerId: spent.outcome.playerId },
+        },
+      },
+    ] as unknown as Parameters<typeof tradeTree>[1];
+    const lane = tradeTree(story, bidMatches)
+      .groups.flatMap(({ lanes }) => lanes)
+      .find(({ asset }) => asset.transferId === spent.transferId)!;
+    expect(lane.bid?.basis).toBe('father_son');
+    expect(bidPickText(lane)).toBe('father-son pick');
+  });
+
+  it('still shows the share when the bid behind it is not known', () => {
+    const { story, spent } = bidStory();
+    const lane = tradeTree(story)
+      .groups.flatMap(({ lanes }) => lanes)
+      .find(({ asset }) => asset.transferId === spent.transferId)!;
+    expect(lane.bid).toMatchObject({ share: 0.658, basis: null });
+    expect(bidPickText(lane)).toBeNull();
+    expect(pathText(lane)).toContain('matched bid');
   });
 });

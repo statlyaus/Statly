@@ -1,5 +1,6 @@
 import { Fragment, useId } from 'react';
 
+import type { AflTradePageBidMatch } from '@/server/aflTradeIntelligence/valuation/realizedTradePageContracts';
 import type { AflTradeStory } from '@/server/aflTradeIntelligence/valuation/realizedTradeStory';
 
 import './tradeTree.css';
@@ -10,7 +11,7 @@ import { TradeTreeRail } from './TradeTreeRail';
 import { checkpointText, clubSquare, formatPav } from './tradePageModel';
 import { tradeTree, type TradeTree as TreeModel, type TreeLane } from './tradeTreeModel';
 import { TradeTreePhone } from './TradeTreePhone';
-import { marginPointText, pathText, valueText } from './tradeTreeText';
+import { marginPointText, pathText, playerText, valueText } from './tradeTreeText';
 import {
   chartGeometry,
   clubLabel,
@@ -240,11 +241,20 @@ function TreeChart({
  * preview-size chart for tablets (640px to 1023px) and the phone tree below 640px; the list under
  * them is the screen-reader text at every width.
  */
-export function TradeTree({ story, compact = false }: { story: AflTradeStory; compact?: boolean }) {
+export function TradeTree({
+  story,
+  bidMatches = [],
+  compact = false,
+}: {
+  story: AflTradeStory;
+  /** The trade's matched bids, so a pick spent on one shows why its club could match. */
+  bidMatches?: readonly AflTradePageBidMatch[];
+  compact?: boolean;
+}) {
   const layout = compact ? COMPACT : FULL;
   const { W, LANE_X } = layout;
   const hatch = `tt-hatch-${useId().replace(/[^a-zA-Z0-9_-]/gu, '')}`;
-  const tree = tradeTree(story);
+  const tree = tradeTree(story, bidMatches);
   const { groups } = tree;
   const clubIds = new Set(story.trade.clubs.map(({ clubId }) => clubId));
   const heldBy =
@@ -341,7 +351,7 @@ export function TradeTree({ story, compact = false }: { story: AflTradeStory; co
                 <li key={lane.asset.transferId}>
                   {lane.label}
                   {lane.player && lane.player.name !== lane.label
-                    ? ` → ${lane.player.name}${lane.player.away ? `, at ${lane.player.clubName}` : ''}`
+                    ? ` → ${playerText(lane)}${lane.player.away ? `, at ${lane.player.clubName}` : ''}`
                     : ''}
                   {pathText(lane) ? `. ${sentence(pathText(lane))}` : ''}.{' '}
                   {sentence(valueText(lane))}

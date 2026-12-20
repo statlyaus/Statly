@@ -3,6 +3,7 @@ import type {
   AflTradeStoryAssetPoint,
   AflTradeStoryLineageAsset,
 } from '@/server/aflTradeIntelligence/valuation/realizedTradeStory';
+import type { AflTradePageBidMatch } from '@/server/aflTradeIntelligence/valuation/realizedTradePageContracts';
 
 import { knownPav } from './tradePageModel';
 
@@ -47,6 +48,17 @@ export interface TreeLane {
   readonly onward: TreeOnward | null;
   /** The draft it was used in, with the selection, when it became a player in a draft. */
   readonly drafted: { readonly column: number; readonly selection: number | null } | null;
+  /**
+   * A pick spent matching a bid (owner, 2026-12-21): the draft it was spent in, the nominee's
+   * selection, the share of him it bought, and why his club could match. Such a lane has no
+   * `drafted`: the pick did not draft him on its own.
+   */
+  readonly bid: {
+    readonly column: number;
+    readonly selection: number | null;
+    readonly share: number;
+    readonly basis: BidBasis | null;
+  } | null;
   /** The column the stint closed at, or the draft it was not used in. */
   readonly endColumn: number | null;
   readonly endReason: 'closed' | 'not_used' | null;
@@ -70,6 +82,9 @@ interface TreeGroup {
   /** PAV that went to other clubs. */
   readonly elsewhere: number;
 }
+
+/** Why a club could match a bid: academy, father-son or Next Generation Academy. */
+export type BidBasis = AflTradePageBidMatch['match']['basis'];
 
 export interface TradeTree {
   readonly columns: readonly TreeColumn[];
@@ -245,7 +260,11 @@ function viaOf(before: readonly Hop[]): string | null {
   return before.length === 1 ? `via a ${before[0]!.year} trade` : `via ${before.length} trades`;
 }
 
-function lane(columns: readonly TreeColumn[], asset: AflTradeStoryLineageAsset): TreeLane {
+function lane(
+  columns: readonly TreeColumn[],
+  asset: AflTradeStoryLineageAsset,
+  bases: ReadonlyMap<string, BidBasis>
+): TreeLane {
   const thisHop = asset.hops.find(({ relation }) => relation === 'this')!;
   const before = asset.hops.filter(({ relation }) => relation === 'before');
   const after = asset.hops.filter(({ relation }) => relation === 'after');
@@ -253,9 +272,18 @@ function lane(columns: readonly TreeColumn[], asset: AflTradeStoryLineageAsset):
   const draft = draftPoint(asset.line);
   const draftColumn = draft ? columnAt(columns, draft.checkpoint) : null;
   const onwardColumn = onwardColumnOf(columns, after, draft);
-  const drafted =
+  const used =
     draft && draft.checkpoint.kind === 'draft' && draft.state !== 'not_used'
       ? { column: draftColumn!, selection: draft.selectionNumber }
+      : null;
+  const { outcome } = asset;
+  const bid =
+    used && outcome.kind === 'bid_share'
+      ? {
+          ...used,
+          share: outcome.share,
+          basis: bases.get(asset.assetId) ?? bases.get(outcome.playerId) ?? null,
+        }
       : null;
   return {
     asset,
@@ -271,7 +299,8 @@ function lane(columns: readonly TreeColumn[], asset: AflTradeStoryLineageAsset):
             clubNames: after.map(({ clubName }) => clubName),
             years: after.map(({ year }) => year),
           },
-    drafted,
+    drafted: bid ? null : used,
+    bid,
     ...endOf(columns, asset.line),
     player: playerOf(asset, thisHop.clubId),
     value: knownPav(asset.value),
@@ -308,10 +337,23 @@ function marginOf(
   };
 }
 
-/** The tree: a group per club of the trade, its lanes biggest value first. */
-export function tradeTree(story: AflTradeStory): TradeTree {
+/**
+ * The tree: a group per club of the trade, its lanes biggest value first. `bidMatches` name why each
+ * spent pick's club could match its bid; without them a bid lane still shows its share.
+ */
+export function tradeTree(
+  story: AflTradeStory,
+  bidMatches: readonly AflTradePageBidMatch[] = []
+): TradeTree {
   const columns = columnsOf(story);
-  const lanes = story.lineage.assets.map((asset) => lane(columns, asset));
+  // By spent pick, and by nominee: some spent picks carry another id for the same pick than the
+  // value line does (11 of 107 in bundle f9d841e0), but the reason a club could match is the player's.
+  const bases = new Map<string, BidBasis>();
+  for (const { match } of bidMatches) {
+    for (const { pickId } of match.spentPicks) if (pickId !== null) bases.set(pickId, match.basis);
+    if (match.nominee) bases.set(match.nominee.playerId, match.basis);
+  }
+  const lanes = story.lineage.assets.map((asset) => lane(columns, asset, bases));
   const groups = story.trade.clubs.map((club) => {
     const own = lanes
       .filter(({ receiverId }) => receiverId === club.clubId)

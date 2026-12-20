@@ -2,7 +2,13 @@ import type { AflTradeStory } from '@/server/aflTradeIntelligence/valuation/real
 import { getTeamAbbreviation } from '@/lib/teamLogos';
 
 import { sideStrokes } from './valueLineChart';
-import type { TradeTree as TreeModel, TreeColumn, TreeLane, TreeMargin } from './tradeTreeModel';
+import type {
+  BidBasis,
+  TradeTree as TreeModel,
+  TreeColumn,
+  TreeLane,
+  TreeMargin,
+} from './tradeTreeModel';
 import { clip, nameLines, textWidth } from './tradeTreeText';
 
 /** Where the chart's parts sit, in SVG units (drawn 1:1 at full width, so 14 units is 14px). */
@@ -95,7 +101,7 @@ export type Span = TreeLane['spans'][number];
 /** Who holds a span: the club that received it, the other club in the trade, or a club outside it. */
 export type HeldBy = 'received' | 'other' | 'away';
 /** Every kind of mark the key can point at. */
-export type MarkKind = HeldBy | 'pick' | 'traded';
+export type MarkKind = HeldBy | 'pick' | 'traded' | BidBasis;
 
 /** The sun copy of a mark that the key lights up: the mark's shape, 6 units wider all round. */
 export const HALO = 'var(--warning)';
@@ -131,6 +137,7 @@ export function markKinds(laneRows: readonly LaneRow[], heldBy: HeldByOf): MarkK
   for (const { lane } of laneRows) {
     for (const span of lane.spans) kinds.add(span.pick ? 'pick' : heldBy(lane)(span));
     if (lane.onward) kinds.add('traded');
+    if (lane.bid?.basis) kinds.add(lane.bid.basis);
   }
   return [...kinds];
 }
