@@ -175,9 +175,7 @@ function loadSavedCheatSheet(): string[] {
     const raw = window.localStorage.getItem(CHEAT_SHEET_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed)
-      ? parsed.filter((id): id is string => typeof id === 'string')
-      : [];
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
   } catch {
     return [];
   }
@@ -308,10 +306,7 @@ export default function PracticeDraftWorkspace({
     [players]
   );
 
-  const onClockTeam = useMemo(
-    () => (draftState ? getOnClockTeam(draftState) : null),
-    [draftState]
-  );
+  const onClockTeam = useMemo(() => (draftState ? getOnClockTeam(draftState) : null), [draftState]);
   const isUserTurn = Boolean(onClockTeam?.isUser && draftState && !draftState.completed);
   const picksUntilUser = useMemo(
     () => (draftState ? getPicksUntilUserTurn(draftState) : null),
@@ -577,8 +572,7 @@ export default function PracticeDraftWorkspace({
   );
 
   const userRosterAllocation = useMemo(
-    () =>
-      draftState ? getTeamRosterAllocation(userTeam, draftState.config.positionLimits) : null,
+    () => (draftState ? getTeamRosterAllocation(userTeam, draftState.config.positionLimits) : null),
     [draftState, userTeam]
   );
 
@@ -590,10 +584,7 @@ export default function PracticeDraftWorkspace({
     [draftState, userTeam]
   );
 
-  const userCategoryProfile = useMemo(
-    () => computeTeamCategoryProfile(userTeam),
-    [userTeam]
-  );
+  const userCategoryProfile = useMemo(() => computeTeamCategoryProfile(userTeam), [userTeam]);
 
   const recommendations = useMemo(
     () => (draftState ? computeRecommendedPicks(draftState, players, userTeam, 3) : []),
@@ -750,8 +741,9 @@ export default function PracticeDraftWorkspace({
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
               Full 9-category AFL Fantasy mock draft room powered by the live {players.length}
-              -player pool{statsSeason ? ` and ${statsSeason} rankings` : ''}. Includes punt-category
-              re-ranking, snake pick train, tier-cliff alerts, live team balance, and report cards.
+              -player pool{statsSeason ? ` and ${statsSeason} rankings` : ''}. Includes
+              punt-category re-ranking, snake pick train, tier-cliff alerts, live team balance, and
+              report cards.
             </p>
           </div>
 
@@ -830,7 +822,8 @@ export default function PracticeDraftWorkspace({
                       variant: selectedLeagueName === league.leagueName ? 'primary' : 'outline',
                     })}
                   >
-                    {league.leagueName} ({league.teamCount}T · {getTotalRounds(league.positionLimits)}
+                    {league.leagueName} ({league.teamCount}T ·{' '}
+                    {getTotalRounds(league.positionLimits)}
                     R)
                   </button>
                 ))}
@@ -1336,11 +1329,7 @@ export default function PracticeDraftWorkspace({
                   </>
                 )}
               </button>
-              <button
-                type="button"
-                onClick={handleResetDraft}
-                className={buttonStyles()}
-              >
+              <button type="button" onClick={handleResetDraft} className={buttonStyles()}>
                 <RotateCcw className="size-4" aria-hidden="true" />
                 Reset
               </button>
@@ -1454,7 +1443,8 @@ export default function PracticeDraftWorkspace({
                       className={buttonStyles({
                         variant: 'outline',
                         size: 'sm',
-                        className: 'h-auto min-w-0 flex-1 justify-start border-0 bg-transparent p-0 text-left',
+                        className:
+                          'h-auto min-w-0 flex-1 justify-start border-0 bg-transparent p-0 text-left',
                       })}
                     >
                       <ClubSquare club={rec.player.club} />
@@ -1508,7 +1498,9 @@ export default function PracticeDraftWorkspace({
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      disabled={!isUserTurn || !checkUserRosterFit(inspectedPlayer.position).allowed}
+                      disabled={
+                        !isUserTurn || !checkUserRosterFit(inspectedPlayer.position).allowed
+                      }
                       onClick={() => handleUserDraft(inspectedPlayer)}
                       className={buttonStyles({ variant: 'primary', size: 'sm' })}
                     >
@@ -1707,7 +1699,9 @@ export default function PracticeDraftWorkspace({
                         </th>
                       );
                     })}
-                    <th className="sticky right-0 z-20 bg-card py-2 pl-2 pr-4 text-right">Action</th>
+                    <th className="sticky right-0 z-20 bg-card py-2 pl-2 pr-4 text-right shadow-[-1px_0_0_0_var(--border)]">
+                      Action
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -1784,7 +1778,7 @@ export default function PracticeDraftWorkspace({
                         <td className="py-2 pr-1.5 text-right tabular-nums text-muted-foreground">
                           {formatStat(player.perGame?.hitouts)}
                         </td>
-                        <td className="sticky right-0 bg-card py-2 pl-2 pr-4 text-right">
+                        <td className="sticky right-0 z-[1] bg-card py-2 pl-2 pr-4 text-right shadow-[-1px_0_0_0_var(--border)]">
                           <div className="inline-flex items-center gap-1">
                             <button
                               type="button"
@@ -2218,9 +2212,7 @@ export default function PracticeDraftWorkspace({
                             }`}
                           >
                             <div className="min-w-0 truncate">
-                              <span className="mr-1 text-muted-foreground">
-                                #{pick.pickNumber}
-                              </span>
+                              <span className="mr-1 text-muted-foreground">#{pick.pickNumber}</span>
                               <span>{team?.name}</span>
                               <span className="mx-1 text-muted-foreground">→</span>
                               <span>{pick.player.name}</span>
