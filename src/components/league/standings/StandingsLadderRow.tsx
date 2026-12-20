@@ -74,7 +74,7 @@ export function StandingsLadderRow({
             <span className="flex items-center gap-1.5">
               <span className="truncate font-semibold text-foreground">{team.teamName}</span>
               {isYou ? (
-                <span className="shrink-0 rounded-sm bg-brand-bar px-1 text-[0.6875rem] font-bold leading-4 text-brand-bar-foreground">
+                <span className="shrink-0 rounded-sm bg-product-accent px-1 text-[0.6875rem] font-bold leading-4 text-product-accent-foreground">
                   YOU
                 </span>
               ) : null}

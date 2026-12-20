@@ -31,7 +31,7 @@ export function LeagueRosterSettingsSection({ form }: { form: LeagueSettingsForm
             disabled={Boolean(draftStructureLock)}
             onValueChange={(value) => updatePositionLimit(key, value)}
             onErrorChange={reportFieldError}
-            inputClassName="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+            inputClassName="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
           />
         ))}
       </div>

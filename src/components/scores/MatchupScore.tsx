@@ -47,7 +47,7 @@ export function TeamMark({
   return (
     <span
       className={`${box} flex shrink-0 items-center justify-center overflow-hidden font-display font-bold leading-none ${
-        logoUrl ? 'bg-muted' : 'bg-brand-bar text-brand-bar-foreground'
+        logoUrl ? 'bg-muted' : 'bg-product-accent text-product-accent-foreground'
       }`}
       aria-hidden="true"
     >

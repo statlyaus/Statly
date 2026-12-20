@@ -82,7 +82,7 @@ export function StandingsFinalsBracket({
       {premierName ? (
         <div
           role="status"
-          className="flex items-center gap-3 border-2 border-brand-bar bg-card px-4 py-3 text-foreground"
+          className="flex items-center gap-3 border-2 border-product-ring bg-card px-4 py-3 text-foreground"
         >
           <Trophy className="size-6 shrink-0 text-primary" aria-hidden="true" />
           <div>

@@ -77,6 +77,13 @@ const ROLES: Swatch[] = [
   { name: '--field', swatch: 'bg-field' },
   { name: '--field-foreground', swatch: 'bg-field-foreground' },
   { name: '--field-placeholder', swatch: 'bg-field-placeholder' },
+  { name: '--product', swatch: 'bg-(--product)' },
+  { name: '--product-foreground', swatch: 'bg-(--product-foreground)' },
+  { name: '--product-ring', swatch: 'bg-(--product-ring)' },
+  { name: '--product-accent', swatch: 'bg-product-accent' },
+  { name: '--product-accent-foreground', swatch: 'bg-product-accent-foreground' },
+  { name: '--product-danger', swatch: 'bg-product-danger', red: true },
+  { name: '--product-danger-foreground', swatch: 'bg-product-danger-foreground' },
   { name: '--ring', swatch: 'bg-ring' },
 ];
 

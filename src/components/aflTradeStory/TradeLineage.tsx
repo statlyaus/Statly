@@ -60,8 +60,8 @@ export function TradeLineage({
     [isPublic, story]
   );
   const tradeTreeElement = useMemo(
-    () => (isPublic ? <TradeTree story={story} /> : null),
-    [isPublic, story]
+    () => (isPublic ? <TradeTree story={story} bidMatches={bidMatches} /> : null),
+    [bidMatches, isPublic, story]
   );
   const [open, setOpen] = useState<OpenTrade | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);

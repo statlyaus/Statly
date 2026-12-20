@@ -55,14 +55,16 @@ export function TradeOffersSection({
                   onClick={() => navigateToView(view)}
                   className={`inline-flex h-11 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60 ${
                     isActive
-                      ? 'border-brand-bar text-foreground'
+                      ? 'border-product-ring text-foreground'
                       : 'border-transparent text-muted-foreground hover:border-muted-foreground hover:text-foreground'
                   }`}
                 >
                   {VIEW_LABELS[view]}
                   <span
                     className={`min-w-5 px-1.5 text-center text-xs font-bold leading-5 tabular-nums ${
-                      count > 0 ? 'bg-brand-bar text-brand-bar-foreground' : 'text-muted-foreground'
+                      count > 0
+                        ? 'bg-product-accent text-product-accent-foreground'
+                        : 'text-muted-foreground'
                     }`}
                   >
                     {count}

@@ -61,8 +61,8 @@ export function TeamSymbolWell({ form, teamName }: { form: TeamSettingsForm; tea
           setPendingTeamSymbolUploadDataUrl(null);
           setTeamSymbolUrl('');
         }}
-        className={`relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-2xl border bg-muted shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar ${
-          dropping ? 'border-brand-bar ring-2 ring-brand-bar' : 'border-border'
+        className={`relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-2xl border bg-muted shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-product-ring ${
+          dropping ? 'border-product-ring ring-2 ring-product-ring' : 'border-border'
         }`}
       >
         {previewSrc ? (

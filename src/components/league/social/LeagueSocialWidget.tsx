@@ -124,7 +124,7 @@ export default function LeagueSocialWidget({
         >
           <MessageCircle className="size-7" aria-hidden="true" />
           {totalUnread > 0 ? (
-            <span className="absolute -right-1 -top-1 inline-flex min-h-5 min-w-5 items-center justify-center bg-brand-bar px-1.5 text-xs font-bold text-brand-bar-foreground ring-2 ring-card">
+            <span className="absolute -right-1 -top-1 inline-flex min-h-5 min-w-5 items-center justify-center bg-product-accent px-1.5 text-xs font-bold text-product-accent-foreground ring-2 ring-card">
               <span className="sr-only">{totalUnread} unread</span>
               <span aria-hidden="true">{formatUnread(totalUnread)}</span>
             </span>
@@ -157,7 +157,7 @@ export default function LeagueSocialWidget({
           <div className="flex min-h-[4.5rem] shrink-0 items-center gap-3 bg-muted px-4 pt-[env(safe-area-inset-top)] text-foreground">
             <span
               aria-hidden="true"
-              className="flex size-11 shrink-0 items-center justify-center bg-brand-bar text-sm font-bold tracking-wide text-brand-bar-foreground"
+              className="flex size-11 shrink-0 items-center justify-center bg-product-accent text-sm font-bold tracking-wide text-product-accent-foreground"
             >
               {leagueInitials(displayLeagueName) || (
                 <MessageCircle aria-hidden="true" className="size-5" />

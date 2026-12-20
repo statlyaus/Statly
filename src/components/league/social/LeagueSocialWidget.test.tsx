@@ -105,7 +105,7 @@ describe('LeagueSocialWidget', () => {
       'shadow-hard',
       'bottom-[calc(1.5rem+env(safe-area-inset-bottom))]',
       'right-[calc(1.5rem+env(safe-area-inset-right))]',
-      'bg-primary'
+      'bg-product-accent'
     );
     expect(launcher.querySelector('svg')).toHaveClass('size-7');
     await waitFor(() =>

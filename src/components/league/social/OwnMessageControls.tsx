@@ -75,7 +75,7 @@ export function MessageEditForm({
             void save();
           }
         }}
-        className={`block w-full resize-y rounded-cut border border-border bg-card px-2 py-1.5 text-sm text-foreground focus-visible:border-brand-bar ${focusOutline}`}
+        className={`block w-full resize-y rounded-cut border border-border bg-card px-2 py-1.5 text-sm text-foreground focus-visible:border-product-ring ${focusOutline}`}
       />
       {error ? (
         <p role="alert" className="mt-1 text-xs font-medium text-destructive-text">

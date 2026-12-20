@@ -3,8 +3,28 @@ import type { ReactElement, ReactNode } from 'react';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import { cn } from '@/lib/utils';
 
+export type BrandMastheadVariant = 'cobalt' | 'red' | 'sun';
+
+const MASTHEAD_VARIANTS: Record<
+  BrandMastheadVariant,
+  { readonly groundClass: string; readonly illustrationSrc: string }
+> = {
+  cobalt: {
+    groundClass: 'ground-cobalt',
+    illustrationSrc: '/brand/masthead-mcg.svg',
+  },
+  red: {
+    groundClass: 'ground-red',
+    illustrationSrc: '/brand/masthead-mcg-red.svg',
+  },
+  sun: {
+    groundClass: 'ground-sun',
+    illustrationSrc: '/brand/masthead-mcg-sun.svg',
+  },
+};
+
 /**
- * Shared cobalt masthead carrying the MCG line drawing behind the giant Statly wordmark.
+ * Shared masthead carrying the MCG line drawing behind the giant Statly wordmark.
  * Used across Statly Home, the AFL Trades hub, Fantasy landing, and Tipping landing so brand
  * framing, responsive MCG cropping, and spacing stay consistent across every surface.
  */
@@ -12,23 +32,27 @@ export function BrandMasthead({
   ariaLabel,
   ariaLabelledBy,
   compact = false,
+  variant = 'cobalt',
   children,
 }: {
   readonly ariaLabel?: string;
   readonly ariaLabelledBy?: string;
   readonly compact?: boolean;
+  readonly variant?: BrandMastheadVariant;
   readonly children: ReactNode;
 }): ReactElement {
+  const { groundClass, illustrationSrc } = MASTHEAD_VARIANTS[variant];
+
   return (
     <section
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}
       data-illustration
-      className="ground-cobalt relative overflow-hidden"
+      className={cn(groundClass, 'relative overflow-hidden')}
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- decorative SVG cropped by CSS */}
       <img
-        src="/brand/masthead-mcg.svg"
+        src={illustrationSrc}
         alt=""
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 hidden h-full w-full object-cover object-bottom sm:block"
@@ -42,7 +66,7 @@ export function BrandMasthead({
         <div className="relative">
           {/* eslint-disable-next-line @next/next/no-img-element -- decorative SVG cropped by CSS */}
           <img
-            src="/brand/masthead-mcg.svg"
+            src={illustrationSrc}
             alt=""
             aria-hidden="true"
             className="pointer-events-none absolute -top-8 bottom-0 -left-4 -right-4 h-[calc(100%+2rem)] w-[calc(100%+2rem)] max-w-none object-cover object-right-bottom sm:hidden"

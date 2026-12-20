@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 
 import PracticeDraftWorkspace from '@/components/draft/PracticeDraftWorkspace';
+import { cn } from '@/lib/utils';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import {
   PRACTICE_NINE_CATEGORIES,
@@ -234,26 +235,33 @@ async function loadUserLeaguePresets(userId: string): Promise<PracticeLeaguePres
   }
 }
 
+// Fantasy's red bar; its `data-product` gives the whole room Fantasy's colours.
 function DraftRoomBar({ isAuthenticated }: { isAuthenticated: boolean }) {
   return (
-    <nav
-      aria-label="Draft room"
-      data-draft-room-bar
-      className="ground-white sticky top-0 z-40 flex min-h-[var(--draft-room-bar)] items-center justify-between border-b border-border bg-card px-4 py-1.5 text-foreground sm:px-6 lg:px-8"
-    >
-      <Link href={isAuthenticated ? '/drafts' : '/'} className={buttonStyles()}>
-        <ArrowLeft className="size-5" aria-hidden="true" />
-        {isAuthenticated ? 'Back to drafts' : 'Home'}
-      </Link>
-      {!isAuthenticated && (
+    // The marker sits on a wrapper: on the bar itself it would override the red ground's ring.
+    <div data-product="fantasy" className="sticky top-0 z-40">
+      <nav
+        aria-label="Draft room"
+        data-draft-room-bar
+        className="ground-red flex min-h-[var(--draft-room-bar)] items-center justify-between border-b border-border px-4 py-1.5 sm:px-6 lg:px-8"
+      >
         <Link
-          href={`/login?next=${encodeURIComponent('/drafts/practice')}`}
-          className={buttonStyles({ variant: 'primary', size: 'sm' })}
+          href={isAuthenticated ? '/drafts' : '/'}
+          className={cn(buttonStyles(), 'hover:bg-brand-bar-hover')}
         >
-          Sign in
+          <ArrowLeft className="size-5" aria-hidden="true" />
+          {isAuthenticated ? 'Back to drafts' : 'Home'}
         </Link>
-      )}
-    </nav>
+        {!isAuthenticated && (
+          <Link
+            href={`/login?next=${encodeURIComponent('/drafts/practice')}`}
+            className={buttonStyles({ variant: 'primary', size: 'sm' })}
+          >
+            Sign in
+          </Link>
+        )}
+      </nav>
+    </div>
   );
 }
 

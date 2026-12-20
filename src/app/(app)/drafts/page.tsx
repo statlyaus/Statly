@@ -96,7 +96,7 @@ export default async function DraftsPage() {
               <li key={draft.id}>
                 <Link
                   href={`/leagues/${encodeURIComponent(draft.leagueId)}?tab=draft`}
-                  className="flex flex-col gap-1 rounded-2xl border border-border bg-card p-4 transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-1 rounded-2xl border border-border bg-card p-4 transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-product-ring sm:flex-row sm:items-center sm:justify-between"
                 >
                   <span className="font-semibold">{draft.leagueName}</span>
                   <span className="flex items-center gap-3 text-sm text-muted-foreground">

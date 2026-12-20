@@ -99,7 +99,12 @@ describe('Button accessibility', () => {
     render(<Button onClick={vi.fn()}>Save</Button>);
 
     const button = screen.getByRole('button', { name: 'Save' });
-    expect(button).toHaveClass('bg-primary', 'text-primary-foreground', 'min-h-11', 'rounded-cut');
+    expect(button).toHaveClass(
+      'bg-product-accent',
+      'text-product-accent-foreground',
+      'min-h-11',
+      'rounded-cut'
+    );
     expect(button.className).not.toMatch(/bg-blue-/);
     const motionClasses = button.className
       .split(/\s+/)
@@ -115,7 +120,7 @@ describe('Button accessibility', () => {
       </Button>
     );
 
-    expect(screen.getByRole('button', { name: 'Delete' })).toHaveClass('bg-destructive');
+    expect(screen.getByRole('button', { name: 'Delete' })).toHaveClass('bg-product-danger');
   });
 
   it('lets a caller override recipe classes instead of stacking conflicting ones', () => {

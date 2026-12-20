@@ -49,6 +49,7 @@ is given.
 | Theme                             | Light only. The `.dark` tokens and `dark:` utilities are deleted (done).                                                                                                                                                                                                                                                                                                                   |
 | Brand colour                      | Cobalt `#1a2cff` replaces navy `#0f2a44` everywhere (2026-11-19). It is also the only accent: `#185fa5` is gone and `text-blue-700` is gone from the public layout. The `--statly-navy` and `--statly-blue` aliases were deleted in ticket 11 (2026-11-22).                                                                                                                                |
 | Warm accent                       | Sun `#ffc247`: your turn, deadlines, selection and highlights. Always ink text on sun (2026-11-20).                                                                                                                                                                                                                                                                                        |
+| Product colours                   | Each product has its own colour (2026-12-21): AFL Trades cobalt with white text, Fantasy brand red `#c81e1e` with white text, Tipping sun with ink text. The bar and the hub masthead take it, and so do the main button and the focus ring. See [Product colours](#product-colours).                                                                                                      |
 | Typefaces                         | Geist for display and UI, Saira for reading and table numbers, Caveat for hand notes, on both surfaces (2026-11-19, replacing Saira Extra Condensed).                                                                                                                                                                                                                                      |
 | Controls                          | The Marker direction (2026-11-20): hand-drawn icons, hand-cut edges on anything pressed or floating, torn-tape badges. Pages, tiles and tables stay square.                                                                                                                                                                                                                                |
 | Logo                              | The lowercase "statly" wordmark with the hand-drawn Sherrin tilted −14°, resting on the tip of the y. One source, `StatlyWordmark` (bar, masthead, and the sign-in lockup: ink word, cobalt ball filled white); the favicon and home-screen icon are the Sherrin alone, white on a cobalt square. The old PNG logos are deleted (2026-11-22).                                              |
@@ -78,8 +79,8 @@ Six colours, each with one job. Ratios are WCAG 2.2 contrast ratios against whit
 | Tint   | `#d9ddff` | Provisional, info alerts, table leaders                                | Ink; deep cobalt `#1220c9`               |
 | Sun    | `#ffc247` | Yours and now: your pick, deadlines, selection, highlighter            | Ink only (11.7:1). Never white or cobalt |
 
-Supporting values: secondary text `#55534e`, hairline `#c9c5bc`, red `#c81e1e` for live, errors and
-destructive actions only, and amber `#7a4a06` (`text-warning-text`) for warning words. Sun is a fill:
+Supporting values: secondary text `#55534e`, hairline `#c9c5bc`, red `#c81e1e` for live, errors,
+destructive actions and Fantasy's product colour only, and amber `#7a4a06` (`text-warning-text`) for warning words. Sun is a fill:
 `bg-warning` with `text-warning-foreground`. NEVER `text-warning`; sun text is 1.6:1 on white. Words
 that must hold on stone and tint at the 5.5:1 small-label rule use their own text roles: red words
 `#a81919` (`text-destructive-text`, 5.97 on stone; the destructive button fill stays `#c81e1e`, while live and league danger use `#a81919` as both words and fill) and success
@@ -91,7 +92,7 @@ stone field reads as disabled.
 
 ### Grounds
 
-Every tile, card or band sits on one of six grounds (white, stone, tint, cobalt, ink, sun), and the
+Every tile, card or band sits on one of seven grounds (white, stone, tint, cobalt, ink, sun, and red for Fantasy's bar and masthead), and the
 ground sets the colours of everything on it: text, secondary text, rules, marks, the primary action,
 focus, win and provisional. Components read those roles, so a button or badge is correct on any ground
 by construction. The `.ground-white`, `.ground-stone`, `.ground-tint`, `.ground-cobalt`, `.ground-ink`
@@ -110,6 +111,44 @@ a trade of three or four clubs keeps guernsey lines (owner, 2026-11-20; done 202
   ink.
 - Cobalt never touches cobalt, and sun never sits next to tint.
 - One sun moment per screen: a second sun area means neither reads as "yours".
+
+### Product colours
+
+Each Statly product has its own colour (owner, 2026-12-21). The shell of each product carries
+`data-product` (`fantasy` or `tipping`; AFL Trades and Statly home keep the `:root` values), and the
+`:root:has()` form of the same rule reaches dialogs and menus that portal to the page body.
+
+| Product    | Colour              | Text on it    | Bar and masthead | Focus ring on light grounds         |
+| ---------- | ------------------- | ------------- | ---------------- | ----------------------------------- |
+| AFL Trades | Cobalt `#1a2cff`    | White, 7.37:1 | `.ground-cobalt` | Cobalt                              |
+| Fantasy    | Brand red `#c81e1e` | White, 5.74:1 | `.ground-red`    | Red, 5.5:1 on paper                 |
+| Tipping    | Sun `#ffc247`       | Ink, 11.7:1   | `.ground-sun`    | Ink, because sun is 1.55:1 on paper |
+
+- The main button (`buttonStyles` primary) reads `--product-accent`. On a coloured ground it takes
+  that ground's main action instead: sun on cobalt and ink, ink on sun, and white with red words on
+  red, since sun on red is 3.6:1. Links and the current place stay `--primary`, so Fantasy links are
+  still cobalt and no product writes words in sun.
+- Red already means live and loss inside Fantasy, a risk the owner accepted. Live keeps
+  `--status-live` `#a81919` with its word and dot, losses keep their L, and the danger button turns
+  into red words on white (`--product-danger`) so it never matches the red main button.
+- Tipping's main button is sun on paper, so a Tipping screen can show two sun areas, the bar and the
+  button. The owner approved this exception to one sun moment per screen.
+- The Fantasy and Tipping mastheads use recoloured copies of the MCG drawing,
+  `masthead-mcg-red.svg` and `masthead-mcg-sun.svg`. `tests/unit/mastheadVariants.test.ts` keeps
+  them in step with the original.
+- The product switcher shows each product's icon on a 36px square of its colour.
+- Inside a product, a cobalt fill such as a count badge, the current pick or a send button reads
+  `bg-product-accent` with `text-product-accent-foreground`. A selected edge, a focus ring or a
+  checkbox reads `border-product-ring`, `ring-product-ring` or `accent-product-ring`. Words such as
+  links and the current place stay cobalt. Buttons on a coloured bar keep `hover:bg-brand-bar-hover`,
+  which each ground sets for its own colour.
+- The draft room has no app bar, so its way-out bar is the red ground inside a wrapper that carries
+  `data-product="fantasy"`, and the whole room takes Fantasy's colours from it. The marker never
+  sits on the ground element itself, because the product block would override the ground's ring.
+- Position labels and the normal pick clock stay ink, so red in Fantasy still means live, a loss or
+  time running out.
+- `tests/unit/designContrast.test.ts` checks every pair in this section. The brand audit accepts
+  Fantasy's red only on `.ground-red` and `.bg-product-accent`.
 
 ### Graphic language
 

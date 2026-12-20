@@ -110,10 +110,10 @@ export default function SocialComposer({
         ? 'Sending unavailable while offline'
         : submitLabel;
   const submitButtonTone = isSubmitting
-    ? 'cursor-wait border-brand-bar bg-brand-bar text-brand-bar-foreground'
+    ? 'cursor-wait border-product-ring bg-product-accent text-product-accent-foreground'
     : hasFailure
       ? 'border-destructive bg-card text-destructive-text hover:bg-destructive-soft active:bg-destructive-soft'
-      : 'border-brand-bar bg-brand-bar text-brand-bar-foreground hover:border-brand-bar-hover hover:bg-brand-bar-hover active:border-brand-bar-hover active:bg-brand-bar-hover disabled:border-border disabled:bg-muted disabled:text-muted-foreground';
+      : 'border-product-ring bg-product-accent text-product-accent-foreground hover:border-product-ring hover:bg-product-accent/90 active:border-product-ring active:bg-product-accent/90 disabled:border-border disabled:bg-muted disabled:text-muted-foreground';
 
   return (
     <form className="relative space-y-2" onSubmit={handleSubmit}>
@@ -127,7 +127,7 @@ export default function SocialComposer({
             ? `flex min-h-14 items-end gap-0.5 rounded-cut border bg-card p-1.5 transition-colors focus-within:ring-2 focus-within:ring-ring/30 ${
                 visibleError
                   ? 'border-destructive focus-within:border-destructive'
-                  : 'border-border focus-within:border-brand-bar'
+                  : 'border-border focus-within:border-foreground'
               }`
             : undefined
         }
@@ -158,7 +158,7 @@ export default function SocialComposer({
           className={
             compact
               ? 'block min-h-11 max-h-24 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-2 py-3 text-sm leading-5 text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground'
-              : 'block w-full resize-y rounded-cut border border-border bg-card px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-brand-bar focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground'
+              : 'block w-full resize-y rounded-cut border border-border bg-card px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-product-ring focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground'
           }
         />
         <button

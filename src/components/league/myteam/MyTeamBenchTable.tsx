@@ -109,7 +109,7 @@ export function MyTeamBenchTable({ team, data }: { team: MyTeamPanelState; data:
                             type="button"
                             onClick={() => void handleDrop(player)}
                             aria-label={`Drop ${player.name}`}
-                            className="inline-flex min-h-11 items-center rounded-md px-2 text-xs font-semibold text-destructive-text hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+                            className="inline-flex min-h-11 items-center rounded-md px-2 text-xs font-semibold text-destructive-text hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
                           >
                             Drop
                           </button>

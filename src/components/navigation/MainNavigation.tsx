@@ -100,7 +100,7 @@ export default function MainNavigation({
 
       <header
         data-sticky-header="app"
-        className={`ground-cobalt sticky top-0 z-50 border-b border-transparent print:hidden ${
+        className={`ground-red sticky top-0 z-50 border-b border-transparent print:hidden ${
           scrolled ? 'shadow-md' : ''
         }`}
         role="banner"

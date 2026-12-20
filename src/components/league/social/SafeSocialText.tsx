@@ -51,7 +51,7 @@ export default function SafeSocialText({
                   <span
                     key={pieceIndex}
                     data-mention
-                    className="rounded-cut bg-brand-bar px-1 font-semibold text-brand-bar-foreground"
+                    className="rounded-cut bg-product-accent px-1 font-semibold text-product-accent-foreground"
                   >
                     {teamName ? `@${teamName}` : FORMER_MEMBER_MENTION}
                   </span>

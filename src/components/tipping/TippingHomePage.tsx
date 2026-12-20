@@ -76,10 +76,10 @@ export function TippingHomePage({
   readonly preview?: PublicTippingPreview | null;
 } = {}): ReactElement {
   return (
-    <div className="flex min-h-dvh flex-col bg-muted text-foreground">
-      <SkipToContentLink />
+    <div data-product="tipping" className="flex min-h-dvh flex-col bg-muted text-foreground">
+      <SkipToContentLink outlineTone="ring" />
 
-      <header className="ground-cobalt sticky top-0 z-40 border-b border-border">
+      <header className="ground-sun sticky top-0 z-40 border-b border-border">
         <nav
           aria-label="Primary"
           className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2 sm:h-16 sm:px-6 sm:py-0 lg:px-10"
@@ -117,7 +117,7 @@ export function TippingHomePage({
       </header>
 
       <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
-        <BrandMasthead ariaLabelledBy="tipping-hero-heading">
+        <BrandMasthead variant="sun" ariaLabelledBy="tipping-hero-heading">
           <div className="mt-4 max-w-2xl space-y-4">
             <h1
               id="tipping-hero-heading"
@@ -365,7 +365,7 @@ export function TippingHomePage({
         </section>
       </main>
 
-      <footer className="ground-cobalt pb-[env(safe-area-inset-bottom)]">
+      <footer className="ground-sun pb-[env(safe-area-inset-bottom)]">
         <div className="mx-auto max-w-6xl px-4 py-10 text-sm sm:px-6 lg:px-10">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
             <div className="space-y-2">

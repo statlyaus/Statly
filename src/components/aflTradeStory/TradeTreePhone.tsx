@@ -3,7 +3,8 @@ import { getTeamAbbreviation } from '@/lib/teamLogos';
 import type { HeldBy } from './TradeTree';
 import { clubSquare, formatPav } from './tradePageModel';
 import type { TradeTree, TreeLane } from './tradeTreeModel';
-import { clip, pathText, textWidth, valueText, wrap } from './tradeTreeText';
+import { BidMark } from './TradeTreeLayers';
+import { clip, pathText, playerText, textWidth, valueText, wrap } from './tradeTreeText';
 
 /**
  * The trade tree on a phone (owner, 2026-11-28: "a similar graphic to the desktop"): the desktop's
@@ -41,7 +42,7 @@ const whereOf = (lane: TreeLane) => (lane.player?.away ? ` at ${lane.player.club
 
 /** Whether the away club fits after the name over the lane. */
 const whereFits = (lane: TreeLane) =>
-  textWidth((lane.player?.name ?? lane.label) + whereOf(lane), true, NAME) <= W - LANE_X;
+  textWidth((playerText(lane) ?? lane.label) + whereOf(lane), true, NAME) <= W - LANE_X;
 
 /**
  * The note under a lane: the pick a player came from, then the path. An away club with no room
@@ -83,6 +84,9 @@ export function TradeTreePhone({
   // A trade on is drawn a little before the draft it came ahead of, as on the desktop.
   const xOf = (lane: TreeLane, at: number) =>
     colX(at) - (at === lane.onward?.beforeColumn ? 10 : 0);
+  // A bid ring that shares its column with an onward-trade ring sits a little after it instead.
+  const bidX = (lane: TreeLane, at: number) =>
+    colX(at) + (at === lane.onward?.beforeColumn ? 9 : 0);
 
   // Top to bottom: each club's heading, then its lanes, each lane as tall as its note.
   let y = HEAD + 14;
@@ -181,6 +185,15 @@ export function TradeTreePhone({
                   strokeLinecap="round"
                 />
                 {bars(row, true)}
+                {row.lane.bid?.basis ? (
+                  <circle
+                    data-key={row.lane.bid.basis}
+                    cx={bidX(row.lane, row.lane.bid.column)}
+                    cy={row.y}
+                    r="14"
+                    fill={HALO}
+                  />
+                ) : null}
                 {row.lane.onward ? (
                   <circle
                     data-key="traded"
@@ -307,16 +320,18 @@ export function TradeTreePhone({
       {all.map((row) => {
         const { lane, w, notes, y: laneY, stop } = row;
         const away = lane.player?.away ?? false;
-        const name = lane.player?.name ?? lane.label;
+        const name = playerText(lane) ?? lane.label;
         const where = whereOf(lane);
-        const nameRoom = W - LANE_X;
+        // The PAV sits at the right on the lane's line, so a long name stops short of it.
+        const nameRoom =
+          W - LANE_X - (lane.value === null ? 0 : valueText(lane).length * 20 * 0.6 + 12);
         const withWhere = whereFits(lane);
         const noteTop = laneY + Math.max(w / 2, 5) + 14;
         return (
           <g key={lane.asset.transferId}>
             <text
               x={LANE_X}
-              y={laneY - Math.max(w / 2, lane.onward ? 8 : 3) - 6}
+              y={laneY - Math.max(w / 2, lane.onward || lane.bid?.basis ? 8 : 3) - 6}
               fontSize={NAME}
               fontWeight="600"
               fill={away ? MUTED : INK}
@@ -325,8 +340,11 @@ export function TradeTreePhone({
               {withWhere && where ? <tspan fontWeight="400">{where}</tspan> : null}
             </text>
             {bars(row, false)}
-            {lane.drafted ? (
-              <circle cx={colX(lane.drafted.column)} cy={laneY} r="3.2" fill={INK} />
+            {lane.drafted || (lane.bid && !lane.bid.basis) ? (
+              <circle cx={colX((lane.drafted ?? lane.bid)!.column)} cy={laneY} r="3.2" fill={INK} />
+            ) : null}
+            {lane.bid?.basis ? (
+              <BidMark bid={lane.bid} x={bidX(lane, lane.bid.column)} y={laneY} r={8.5} />
             ) : null}
             {lane.onward ? (
               <g data-key="traded">

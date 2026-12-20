@@ -34,7 +34,7 @@ export function StandingsTeamDetail({
         </p>
         <Link
           href={`/leagues/${encodeURIComponent(leagueId)}/teams/${encodeURIComponent(team.memberId)}`}
-          className="text-xs font-semibold text-foreground underline underline-offset-4 hover:no-underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+          className="text-xs font-semibold text-foreground underline underline-offset-4 hover:no-underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
         >
           View {team.teamName} roster
         </Link>
@@ -67,7 +67,7 @@ export function StandingsTeamDetail({
               {involvesYou && result.status !== 'BYE' && result.status !== 'SCHEDULED' ? (
                 <Link
                   href={matchCentreHref(leagueId, result.round)}
-                  className="flex min-h-9 items-center gap-2 rounded-md border border-border bg-card px-2 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar"
+                  className="flex min-h-9 items-center gap-2 rounded-md border border-border bg-card px-2 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
                 >
                   {body}
                   <span className="sr-only">, open in Match Centre</span>

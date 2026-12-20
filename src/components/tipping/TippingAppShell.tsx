@@ -127,12 +127,16 @@ export function TippingAppShell({ children }: { readonly children: ReactNode }):
       <SignInExpiredPrompt />
       <AlertContainer alerts={alerts} onRemove={removeAlert} />
 
-      <div data-tipping-shell className="flex min-h-dvh flex-col bg-muted text-foreground">
-        <SkipToContentLink />
+      <div
+        data-tipping-shell
+        data-product="tipping"
+        className="flex min-h-dvh flex-col bg-muted text-foreground"
+      >
+        <SkipToContentLink outlineTone="ring" />
 
         <header
           data-sticky-header="tipping"
-          className={`ground-cobalt sticky top-0 z-50 border-b border-transparent print:hidden ${
+          className={`ground-sun sticky top-0 z-50 border-b border-transparent print:hidden ${
             scrolled ? 'shadow-md' : ''
           }`}
           role="banner"
@@ -307,7 +311,7 @@ export function TippingAppShell({ children }: { readonly children: ReactNode }):
           <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">{children}</div>
         </main>
 
-        <footer className="ground-cobalt pb-[env(safe-area-inset-bottom)] print:hidden">
+        <footer className="ground-sun pb-[env(safe-area-inset-bottom)] print:hidden">
           <div className="mx-auto max-w-6xl px-4 py-10 text-sm sm:px-6 lg:px-10">
             <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
               <div className="space-y-2">

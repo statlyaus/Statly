@@ -108,6 +108,11 @@
   --color-field-foreground: var(--field-foreground);
   --color-field-placeholder: var(--field-placeholder);
   --color-ring: var(--ring);
+  --color-product-accent: var(--product-accent);
+  --color-product-ring: var(--product-ring);
+  --color-product-accent-foreground: var(--product-accent-foreground);
+  --color-product-danger: var(--product-danger);
+  --color-product-danger-foreground: var(--product-danger-foreground);
 }
 
 :root {
@@ -170,7 +175,7 @@
   --brand-bar-foreground: #fff;
   --brand-bar-hover: var(
     --brand-cobalt-deep
-  ); /* Hover on a brand-bar fill; no ground redefines it */
+  ); /* Hover on a brand-bar fill; the red and sun grounds redefine it for their bars */
   --overlay: color-mix(in srgb, var(--brand-ink) 60%, transparent); /* Scrim behind dialogs */
   --border: var(--brand-hairline); /* Decorative only; never the only edge of a control */
   --input: var(--brand-ink); /* Field edge: 2px ink, 18.9:1 on white (WCAG 1.4.11 needs 3:1) */
@@ -178,9 +183,46 @@
   --field: #fff;
   --field-foreground: var(--brand-ink);
   --field-placeholder: var(--brand-secondary-text);
-  --ring: var(--brand-bar); /* Focus is cobalt on light grounds */
+  /* Product colours (style guide, "Product colours"): AFL Trades is cobalt, and these are its
+     values. Fantasy and Tipping redefine them below. The main action and focus on light grounds read
+     --product-accent and --product-ring; links and the current place stay --primary. */
+  --product: var(--brand-cobalt);
+  --product-foreground: #fff;
+  --product-ring: var(--brand-cobalt);
+  --product-accent: var(--product);
+  --product-accent-foreground: var(--product-foreground);
+  --product-danger: var(--brand-red);
+  --product-danger-foreground: #fff;
+  /* Focus is the product colour on light grounds (cobalt by default). */
+  --ring: var(--product-ring);
   --app-shell-max-width: 2100px;
   --draft-room-bar: 3.75rem; /* The draft room's own bar: a 44px button plus 6px above and below */
+}
+
+/* Product colours (style guide, "Product colours", owner 2026-12-21). Each product's shell carries
+   data-product; the :root:has() form reaches dialogs and menus portalled to <body>. Fantasy is brand
+   red with white text, so its danger action turns into red words on white and never matches the main
+   action; LIVE keeps --status-live with its word and dot. Tipping is sun with ink text and an ink
+   focus ring: a sun ring is 1.55:1 on paper. */
+[data-product='fantasy'],
+:root:has([data-product='fantasy']) {
+  --product: var(--brand-red);
+  --product-foreground: #fff;
+  --product-ring: var(--brand-red);
+  --product-accent: var(--product);
+  --product-accent-foreground: var(--product-foreground);
+  --product-danger: #fff;
+  --product-danger-foreground: var(--destructive-text);
+  --ring: var(--product-ring);
+}
+[data-product='tipping'],
+:root:has([data-product='tipping']) {
+  --product: var(--brand-sun);
+  --product-foreground: var(--brand-ink);
+  --product-ring: var(--brand-ink);
+  --product-accent: var(--product);
+  --product-accent-foreground: var(--product-foreground);
+  --ring: var(--product-ring);
 }
 
 @media (prefers-contrast: more) {
@@ -209,7 +251,11 @@
     --muted-foreground: var(--brand-secondary-text);
     --primary: var(--brand-cobalt);
     --primary-foreground: #fff;
-    --ring: var(--brand-cobalt);
+    /* The product's main action and focus; a light card inside a coloured bar takes them back. */
+    --product-accent: var(--product);
+    --product-accent-foreground: var(--product-foreground);
+    --ring: var(--product-ring);
+    --brand-bar-hover: var(--brand-cobalt-deep);
     --border: var(--brand-hairline);
     /* Reset what cobalt and ink change, so a light card inside them shows light-ground results. */
     --result-win: var(--brand-cobalt);
@@ -234,6 +280,8 @@
     --muted-foreground: var(--brand-tint);
     --primary: var(--brand-sun);
     --primary-foreground: var(--brand-ink);
+    --product-accent: var(--brand-sun);
+    --product-accent-foreground: var(--brand-ink);
     --ring: #fff;
     --border: rgb(255 255 255 / 30%);
     --result-win: #fff;
@@ -248,6 +296,8 @@
     --muted-foreground: var(--brand-hairline);
     --primary: var(--brand-sun);
     --primary-foreground: var(--brand-ink);
+    --product-accent: var(--brand-sun);
+    --product-accent-foreground: var(--brand-ink);
     --ring: var(--brand-sun);
     --border: rgb(255 255 255 / 20%);
     --result-win: #fff;
@@ -262,10 +312,32 @@
     --muted-foreground: #403e3a;
     --primary: var(--brand-ink);
     --primary-foreground: #fff;
+    --product-accent: var(--brand-ink);
+    --product-accent-foreground: #fff;
     --ring: var(--brand-ink);
+    --brand-bar-hover: color-mix(in srgb, var(--brand-ink) 15%, var(--brand-sun));
     --border: rgb(17 17 17 / 20%);
     --result-win: var(--brand-cobalt);
     --result-win-foreground: #fff;
+    --result-draw: var(--brand-stone);
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+  /* Fantasy's bar and masthead (owner 2026-12-21): white words 5.74:1. The main action is white with
+     red words; sun on red would be 3.6:1. */
+  .ground-red {
+    --background: var(--brand-red);
+    --foreground: #fff;
+    --muted-foreground: #fff;
+    --primary: #fff;
+    --primary-foreground: var(--brand-red);
+    --product-accent: #fff;
+    --product-accent-foreground: var(--brand-red);
+    --ring: #fff;
+    --border: rgb(255 255 255 / 35%);
+    --brand-bar-hover: color-mix(in srgb, var(--brand-ink) 15%, var(--brand-red));
+    --result-win: #fff;
+    --result-win-foreground: var(--brand-red);
     --result-draw: var(--brand-stone);
     background-color: var(--background);
     color: var(--foreground);
@@ -437,7 +509,8 @@
   }
 
   body .ground-ink,
-  body .ground-cobalt {
+  body .ground-cobalt,
+  body .ground-red {
     background-color: #ffffff !important;
     color: var(--brand-ink) !important;
   }

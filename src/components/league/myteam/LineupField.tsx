@@ -146,7 +146,7 @@ export function LineupField(props: LineupFieldProps): React.JSX.Element {
                   <li
                     aria-hidden="true"
                     title={line.label}
-                    className="absolute -left-10 bottom-0 flex h-[1.125rem] w-8 items-center sm:-left-12 sm:w-9 justify-center bg-brand-bar text-[0.6875rem] font-bold tracking-wide text-brand-bar-foreground"
+                    className="absolute -left-10 bottom-0 flex h-[1.125rem] w-8 items-center sm:-left-12 sm:w-9 justify-center bg-foreground text-[0.6875rem] font-bold tracking-wide text-background"
                   >
                     {line.short}
                   </li>

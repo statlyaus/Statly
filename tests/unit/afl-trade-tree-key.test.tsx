@@ -7,6 +7,8 @@ import { LaneBars } from '@/components/aflTradeStory/TradeTreeLayers';
 import { tradeTree } from '@/components/aflTradeStory/tradeTreeModel';
 import { TradeTreePhone } from '@/components/aflTradeStory/TradeTreePhone';
 import { aflTradeStorySamples } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
+import type { AflTradePageBidMatch } from '@/server/aflTradeIntelligence/valuation/realizedTradePageContracts';
+import type { AflTradeStory } from '@/server/aflTradeIntelligence/valuation/realizedTradeStory';
 
 /**
  * The trade tree's key (owner, 2026-11-28): one icon per kind of mark the trade draws, each mark
@@ -14,6 +16,22 @@ import { aflTradeStorySamples } from '@/server/aflTradeIntelligence/development/
  */
 
 const trades = aflTradeStorySamples.list().stories.map(({ tradeId }) => tradeId);
+/** The marks drawn as a ring: an onward trade, or a bid by why its club could match. */
+const RINGS = ['traded', 'academy', 'father_son', 'next_generation_academy'];
+
+/** The sample's matched bids, with every pick spent on one read as an academy bid. */
+const academyBids = (story: AflTradeStory) =>
+  [
+    {
+      match: {
+        basis: 'academy',
+        spentPicks: story.lineage.assets
+          .filter(({ outcome }) => outcome.kind === 'bid_share')
+          .map(({ assetId }) => ({ pickId: assetId })),
+      },
+    },
+  ] as unknown as readonly AflTradePageBidMatch[];
+
 const keysOf = (node: Element) => (node.getAttribute('data-key') ?? '').split(' ');
 
 describe('trade tree key', () => {
@@ -21,7 +39,9 @@ describe('trade tree key', () => {
     'tags every bar, branch and ring, and mirrors them in the highlighter in %s',
     (tradeId) => {
       const story = aflTradeStorySamples.load(tradeId)!.story;
-      const { container, unmount } = render(<TradeTree story={story} />);
+      const { container, unmount } = render(
+        <TradeTree story={story} bidMatches={academyBids(story)} />
+      );
       const svg = container.querySelector('.tt-chart svg')!;
       const halo = svg.querySelector('.tt-halo')!;
       const drawn = [...svg.querySelectorAll('[data-key]')].filter((node) => !halo.contains(node));
@@ -29,11 +49,11 @@ describe('trade tree key', () => {
       for (const rect of svg.querySelectorAll('.tt-lane > rect'))
         expect(rect.getAttribute('data-key')).toBeTruthy();
       for (const ring of svg.querySelectorAll('.tt-lane circle[r="11"]'))
-        expect(ring.closest('[data-key]')?.getAttribute('data-key')).toBe('traded');
+        expect(RINGS).toContain(ring.closest('[data-key]')?.getAttribute('data-key'));
       // The highlighter holds a copy for each, of the same kind.
       const count = (nodes: Element[], kind: string) =>
         nodes.filter((n) => keysOf(n).includes(kind)).length;
-      for (const kind of ['received', 'other', 'away', 'pick', 'traded'])
+      for (const kind of ['received', 'other', 'away', 'pick', ...RINGS])
         expect(count([...halo.querySelectorAll('[data-key]')], kind), kind).toBe(
           count(drawn, kind)
         );
@@ -43,7 +63,9 @@ describe('trade tree key', () => {
 
   it.each(trades)('shows an icon only for the kinds of mark %s draws', (tradeId) => {
     const story = aflTradeStorySamples.load(tradeId)!.story;
-    const { container, unmount } = render(<TradeTree story={story} />);
+    const { container, unmount } = render(
+      <TradeTree story={story} bidMatches={academyBids(story)} />
+    );
     const svg = container.querySelector('.tt-chart svg')!;
     const drawn = new Set(
       [...svg.querySelectorAll('.tt-halo [data-key]')].flatMap(keysOf).filter((k) => k !== 'bar')

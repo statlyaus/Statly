@@ -88,7 +88,7 @@ export function LeagueTabNav({ activeTab, tabGroups, onTabChange, preDraft }: Le
               'scroll-mx-3 inline-flex min-h-12 shrink-0 cursor-pointer items-center justify-center border-b-[3px] px-3 text-sm font-semibold transition-colors',
               focusInset,
               isActive
-                ? 'border-brand-bar text-foreground'
+                ? 'border-product-ring text-foreground'
                 : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
             );
             const tabContent = (
@@ -153,7 +153,7 @@ export function LeagueTabNav({ activeTab, tabGroups, onTabChange, preDraft }: Le
                       'scroll-mx-3 inline-flex min-h-12 shrink-0 cursor-pointer items-center justify-center gap-1.5 border-b-[3px] px-3 text-sm font-semibold transition-colors',
                       focusInset,
                       activeOverflowTab
-                        ? 'border-brand-bar text-foreground'
+                        ? 'border-product-ring text-foreground'
                         : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
                     )}
                   >

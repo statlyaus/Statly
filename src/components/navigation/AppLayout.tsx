@@ -39,7 +39,11 @@ export default function AppLayout({
   // Only server-authenticated pages render this shell: reaching it means the /login redirect landed.
   useEffect(clearLoginAutoRedirect, []);
   const shell = (
-    <div data-app-shell className="min-h-screen w-full min-w-0 bg-background">
+    <div
+      data-app-shell
+      data-product="fantasy"
+      className="min-h-screen w-full min-w-0 bg-background"
+    >
       <SkipToContentLink href="#main-content">Skip to content</SkipToContentLink>
       <MainNavigation showBasketball={basketballVisible} />
       <main id="main-content" tabIndex={-1} className="w-full min-w-0 outline-none">
