@@ -60,7 +60,7 @@ export function AflTradesSubNav(): ReactElement | null {
       data-afl-subnav=""
       className="ground-white border-b border-border bg-background text-foreground print:hidden"
     >
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-0 px-4 sm:gap-x-6 sm:px-6 lg:px-10">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-0 px-4 sm:gap-x-6 sm:px-6 lg:px-10">
         {AFL_TRADES_TABS.map((tab) => {
           const active = tab.id === activeId;
           const phoneLabel = 'phoneLabel' in tab ? tab.phoneLabel : null;
