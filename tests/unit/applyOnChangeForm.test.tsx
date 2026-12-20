@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { Activity } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const push = vi.fn();
@@ -83,6 +84,21 @@ describe('ApplyOnChangeForm', () => {
     fireEvent.focusOut(year);
     vi.runAllTimers();
     expect(push).toHaveBeenCalledTimes(1);
+  });
+
+  it('still applies a waiting choice after React tears its effects down and sets them up again', () => {
+    // Strict Mode does this in development straight after hydration, and a hidden Activity does it
+    // too. A choice made just before must not be dropped with the old effects.
+    const shown = (mode: 'visible' | 'hidden') => <Activity mode={mode}>{filters()}</Activity>;
+    const { rerender } = render(shown('visible'));
+    choose(screen.getByRole('combobox', { name: 'Year', hidden: true }), '2025');
+    rerender(shown('hidden'));
+    rerender(shown('visible'));
+    vi.advanceTimersByTime(400);
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith('/afl/trades?year=2025&club=&sort=biggest', {
+      scroll: false,
+    });
   });
 
   it('keeps a newer choice when an earlier page lands before it applies', () => {

@@ -374,7 +374,9 @@ re-score sent it back to `LIVE`), until that matchup is `FINAL` again; a failure
 does not stop the league's later rounds. A round
 becomes `FINAL`, with standings and finals seeding updated, only when that function decides it: every
 AFL match of the round is final and every matchup with two teams was scored. A round with no official
-start time is left pending. Leagues are scored one at a time; a league whose round throws or is refused
+start time is left pending. Before scoring, the run gives a pending round its first bounce once the
+fixture is loaded, and moves a scheduled round that has not started to its first bounce when the AFL
+moves that game (later only while its lineups have not locked). Leagues are scored one at a time; a league whose round throws or is refused
 (`UNSCORED_MATCHUP_IN_FINAL_ROUND`, see `docs/runbooks/unscored-finalized-matchups.md`) stops at that
 round, is logged at error level and listed in `failedLeagueIds`, and the response is 500, while the
 other leagues are still scored. A round that stays open does not stop the league, but once it is

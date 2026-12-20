@@ -38,6 +38,18 @@ The other crons (daily, injuries, trades, draft reminders, the other NBA jobs) a
 the plan's included quota is billed. To monitor one, add it to `CRON_MONITORS` and wrap its route in
 `monitorCronRun`; a unit test keeps each monitor's schedule equal to its Netlify function's.
 
+On fantasy production (Cloud Run, since 2026-12-14) Cloud Scheduler calls these routes, and
+`compute.tf` sets `SENTRY_CRON_MONITORS_DISABLED=true`, so no route checks in there: Sentry Developer
+Free includes one cron monitor. A failed run still shows in Cloud Scheduler's job status and logs,
+and anything a route logs as an error still reaches Sentry. Turning monitors back on, or adding them
+for the other six scheduled routes, is a Sentry plan decision for the owner.
+
+`tests/unit/fantasyProductionSchedulerRoutes.test.ts` reads every job in
+`infrastructure/fantasy-production/scheduler.tf` and fails when its route file is missing, does not
+export the job's `http_method` (`POST`), or never reaches `isCronOrSchedulerAuthorized`, the shared
+helper that accepts the scheduler's Google OIDC token as well as `CRON_SECRET`. #1904 fixed
+`/api/cron/prune-lobby`, which exported only `GET` and answered every scheduled run with 405.
+
 ## Stalled scoring round
 
 `/api/cron/scoring` reports a league round that is still not FINAL 12 hours

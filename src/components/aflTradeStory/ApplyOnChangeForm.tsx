@@ -52,12 +52,21 @@ export function ApplyOnChangeForm({ action, values, children, ...props }: Props)
     pushFormValues();
   }, [pushFormValues]);
 
-  useEffect(
-    () => () => {
+  /** Starts, or starts again, the rest before a waiting choice applies. */
+  const wait = useCallback(() => {
+    if (pending.current) clearTimeout(pending.current);
+    pending.current = setTimeout(apply, SETTLE_MS);
+  }, [apply]);
+
+  // React can tear effects down and set them up again while a choice waits: Strict Mode does it
+  // straight after hydration in development, and a hidden Activity does it too. Setting up again
+  // restarts the wait, so the timer the teardown cleared does not take the choice with it.
+  useEffect(() => {
+    if (pending.current) wait();
+    return () => {
       if (pending.current) clearTimeout(pending.current);
-    },
-    []
-  );
+    };
+  }, [wait]);
 
   const valuesKey = JSON.stringify(values);
   useEffect(() => {
@@ -94,8 +103,7 @@ export function ApplyOnChangeForm({ action, values, children, ...props }: Props)
       action={action}
       method="get"
       onChange={() => {
-        if (pending.current) clearTimeout(pending.current);
-        pending.current = setTimeout(apply, SETTLE_MS);
+        wait();
         setSettling(true);
       }}
       onBlur={() => {

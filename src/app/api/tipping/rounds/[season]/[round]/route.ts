@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server';
 
+import { logger } from '@/lib/logger';
 import { rateLimitConfigs, withRateLimit } from '@/lib/rateLimit';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { loadTippingRound } from '@/server/tipping/readModels';
@@ -76,7 +77,15 @@ export async function PUT(request: NextRequest, { params }: Params) {
 
   const result = await saveTips({ userId, ...parsed, tips });
   if (!result.ok) return tippingFailure(result);
-  const view = await loadTippingRound({ userId, ...parsed });
+  // The tips are committed: a failed re-read must not report them as not saved. The sheet keeps
+  // its own copy when `round` is null.
+  const view = await loadTippingRound({ userId, ...parsed }).catch((error: unknown) => {
+    logger.error('tipping: round re-read failed after tips were saved', error, {
+      season: parsed.season,
+      round: parsed.round,
+    });
+    return null;
+  });
   return tippingJson({
     success: true,
     data: { saved: result.saved, refused: result.refused, round: view },
