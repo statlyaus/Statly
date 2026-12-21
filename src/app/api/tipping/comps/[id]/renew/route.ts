@@ -5,7 +5,7 @@ import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { renewTippingComp } from '@/server/tipping/compCommands';
 
 import {
-  readJsonBody,
+  badBody,
   tippingFailure,
   tippingJson,
   tippingUnauthorized,
@@ -33,8 +33,20 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return response;
   }
   const { id } = await params;
-  // The body is optional: no body keeps the comp's name.
-  const body = (await readJsonBody(request)) ?? {};
+  // The body is optional: an empty one keeps the comp's name. A body that is there must be a JSON
+  // object.
+  const text = await request.text();
+  let body: Record<string, unknown> = {};
+  if (text.trim() !== '') {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      return badBody();
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return badBody();
+    body = parsed as Record<string, unknown>;
+  }
   const result = await renewTippingComp({ userId, compId: id, name: body.name });
   if (!result.ok) return tippingFailure(result);
   return tippingJson({ success: true, data: result.data }, result.data.created ? 201 : 200);
