@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { formatLeagueTime } from '@/lib/leagueTime';
 
@@ -97,10 +97,10 @@ function PlayerGroups({
                 {inGroup.map((player) => (
                   <li key={player.id}>
                     <label
-                      className={`flex min-h-11 items-center gap-3 rounded-md border px-3 py-2 text-sm ${
+                      className={`flex min-h-11 items-center gap-3 rounded-cut border-2 px-3 py-2 text-sm transition-colors ${
                         selected === player.id
-                          ? 'border-destructive-text bg-destructive-soft'
-                          : 'border-border'
+                          ? 'border-destructive bg-muted'
+                          : 'border-border bg-card hover:bg-muted/50'
                       } ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
                     >
                       <input
@@ -110,7 +110,7 @@ function PlayerGroups({
                         checked={selected === player.id}
                         onChange={() => onSelect(player.id)}
                         disabled={disabled}
-                        className="h-4 w-4 shrink-0 accent-destructive-text"
+                        className={`h-4 w-4 shrink-0 accent-destructive-text ${focusOutline}`}
                       />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{player.name}</span>
@@ -148,7 +148,7 @@ export function BitePicker({
   userId?: string;
   timeZone?: string;
   initial: BitePickerView;
-}) {
+}): React.JSX.Element {
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const [picker, setPicker] = useState(initial);
   const [taken, setTaken] = useState<string | null>(null);
@@ -249,7 +249,7 @@ export function BitePicker({
     <div className="mx-auto max-w-5xl space-y-4 px-4 py-6 text-foreground sm:px-6">
       <Link
         href={`/leagues/${encodeURIComponent(leagueId)}`}
-        className="inline-block text-sm font-medium underline underline-offset-2"
+        className={`inline-flex min-h-11 items-center rounded-cut text-sm font-medium underline underline-offset-2 ${focusOutline}`}
       >
         Back to the league
       </Link>
@@ -278,7 +278,7 @@ export function BitePicker({
         <p
           id="bite-blocked-reason"
           role="status"
-          className="rounded-md border border-warning-text bg-warning-soft p-3 text-sm"
+          className={alertStyles({ tone: 'deadline', className: 'p-3 text-sm' })}
         >
           <span className="font-semibold">
             {refusalHeading(blocked.code)} ({blocked.code}).
@@ -356,7 +356,7 @@ function BiteState({
   deadlineText: string;
   nameOf: (id: string | null) => string;
 }) {
-  const card = 'rounded-lg border border-border bg-card p-4 text-sm';
+  const card = 'border border-border bg-card p-4 text-sm';
   if (!open) {
     return (
       <section role="status" className={card}>
@@ -397,16 +397,13 @@ function BiteFeedback({ command }: { command: Command }) {
     <>
       <div aria-live="polite">
         {command.status === 'saved' ? (
-          <p className="rounded-md border border-success bg-success-soft p-3 text-sm font-medium">
+          <p className={alertStyles({ tone: 'success', className: 'p-3 text-sm font-medium' })}>
             Done. You took {command.taken} and sent back {command.returned}.
           </p>
         ) : null}
       </div>
       {command.status === 'failed' ? (
-        <p
-          role="alert"
-          className="rounded-md border border-destructive-text bg-destructive-soft p-3 text-sm"
-        >
+        <p role="alert" className={alertStyles({ tone: 'error', className: 'p-3 text-sm' })}>
           <span className="font-semibold">
             The bite did not save. {refusalHeading(command.code)} ({command.code}).
           </span>{' '}

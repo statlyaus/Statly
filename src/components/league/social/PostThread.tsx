@@ -4,7 +4,7 @@ import { ArrowLeft, Link as LinkIcon, Lock, Megaphone, MessageSquare, Pin } from
 import Link from 'next/link';
 import { useLayoutEffect, useRef, useState } from 'react';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import type { SocialPost, SocialReply, SocialReportReason } from '@/types/social';
 
@@ -84,6 +84,8 @@ export default function PostThread({
   const scrollRef = useRef<HTMLDivElement>(null);
   const muted = Boolean(mutedUntil && new Date(mutedUntil).getTime() > Date.now());
 
+  const latestReplyId = replies.at(-1)?.id;
+
   useLayoutEffect(() => {
     const element = scrollRef.current;
     if (!visible || !element) {
@@ -91,7 +93,7 @@ export default function PostThread({
       return;
     }
     onLatestVisibleChange?.(isNearBottom(element));
-  }, [onLatestVisibleChange, post.latestActivityAt, replies.at(-1)?.id, visible]);
+  }, [latestReplyId, onLatestVisibleChange, post.latestActivityAt, visible]);
 
   async function handleReply(body: string, idempotencyKey: string): Promise<void> {
     setReplying(true);
@@ -122,14 +124,14 @@ export default function PostThread({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex min-h-10 items-center gap-2 rounded-cut px-2 text-sm font-semibold text-foreground transition-colors hover:bg-secondary active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={`inline-flex min-h-10 items-center gap-2 rounded-cut px-2 text-sm font-semibold text-foreground transition-colors hover:bg-secondary active:bg-accent ${focusOutline}`}
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
           Back to discussions
         </button>
         <Link
           href={`/leagues/${encodeURIComponent(post.leagueId)}/social/posts/${encodeURIComponent(post.id)}`}
-          className="inline-flex min-h-10 items-center gap-2 rounded-cut px-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={`inline-flex min-h-10 items-center gap-2 rounded-cut px-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:bg-accent ${focusOutline}`}
         >
           <LinkIcon className="size-4" aria-hidden="true" />
           Open discussion page
@@ -241,7 +243,7 @@ export default function PostThread({
               Loading replies…
             </p>
           ) : error && replies.length === 0 ? (
-            <div className="mt-4 border border-destructive bg-destructive-soft p-4 text-center">
+            <div className={alertStyles({ tone: 'error', className: 'mt-4 p-4 text-center' })}>
               <p role="alert" className="text-sm font-medium text-destructive-text">
                 {error}
               </p>

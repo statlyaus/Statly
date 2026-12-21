@@ -3,7 +3,7 @@
 import { MessageCircle } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import type {
   CreateSocialMessageInput,
@@ -241,7 +241,12 @@ export default function LeagueChatPanel({
               Loading league chat…
             </p>
           ) : error && messages.length === 0 ? (
-            <div className="mx-auto max-w-sm border border-destructive bg-destructive-soft p-4 text-center">
+            <div
+              className={alertStyles({
+                tone: 'error',
+                className: 'mx-auto max-w-sm p-4 text-center',
+              })}
+            >
               <p role="alert" className="text-sm font-medium text-destructive-text">
                 {error}
               </p>
