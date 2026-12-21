@@ -164,8 +164,8 @@ correction` and the run answers 500. `FINAL_ROUND_RESULTS_UNJOINED` there means 
    finalizes the round. The fixture row itself is left alone: the fixture ingest may keep calling
    the game in progress, and that does not reopen the round. Only this command marks a game
    abandoned.
-4. For `Unjoined AFL result`, compare the result's `matchUid` with the fixture game's `match_uid` in
-   Firestore `matches`. A different round number means Footywire and the fixture disagree on the
+4. For `Unjoined AFL result`, compare the result's `matchUid` with the fixture game's `matchUid` in
+   PostgreSQL `AflMatch`. A different round number means Footywire and the fixture disagree on the
    round; fix the source that is wrong and re-run the ingest.
 
 ## Web-vitals telemetry
