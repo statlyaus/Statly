@@ -1,6 +1,6 @@
 import { Lock } from 'lucide-react';
 
-import { badgeStyles } from '@/components/ui/controlStyles';
+import { badgeStyles, focusOutline } from '@/components/ui/controlStyles';
 import { guernseyFor } from '@/lib/clubGuernseys';
 
 import { GuernseyIcon } from './FieldArt';
@@ -26,7 +26,7 @@ export function StripRow({
   views: TokenView[];
   dim: (view: TokenView) => boolean;
   empty?: string;
-}) {
+}): React.JSX.Element | null {
   if (views.length === 0 && !empty) return null;
   return (
     <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-2 px-3 py-2">
@@ -58,7 +58,7 @@ export function Token({
   view: TokenView;
   surface: Surface;
   dimmed: boolean;
-}) {
+}): React.JSX.Element {
   const onGrass = surface === 'grass';
   const pill = view.selected
     ? 'bg-warning text-warning-foreground'
@@ -76,8 +76,8 @@ export function Token({
       aria-pressed={view.selected}
       disabled={view.disabled}
       onClick={view.onClick}
-      className={`group relative flex w-full flex-col items-center rounded-md pt-2.5 focus-visible:outline-none focus-visible:ring-2 disabled:cursor-default ${
-        onGrass ? 'focus-visible:ring-background' : 'focus-visible:ring-product-ring'
+      className={`group relative flex w-full flex-col items-center rounded-cut pt-2.5 ${focusOutline} disabled:cursor-default ${
+        onGrass ? 'focus-visible:outline-background' : ''
       }`}
     >
       {/* The Swap/Here badge and the empty spot's line letters repeat what the button's label already

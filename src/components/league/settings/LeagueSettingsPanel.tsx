@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import type { League } from '@/types/leagues';
-import { buttonStyles, textLinkStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles, textLinkStyles } from '@/components/ui/controlStyles';
 import { Spinner } from '@/components/ui/Spinner';
 import { CompetitionSettingsPanel } from './CompetitionSettingsPanel';
 import { ScoringSettingsPanel } from './ScoringSettingsPanel';
@@ -26,7 +26,7 @@ export function LeagueSettingsPanel({
   canAccessCompetitionRules: boolean;
   isActive: boolean;
   currentUserId?: string;
-}) {
+}): React.JSX.Element {
   const form = useLeagueSettings({ league, memberCount, isAdmin, isActive, currentUserId });
   const {
     settings,
@@ -113,7 +113,10 @@ export function LeagueSettingsPanel({
         {settingsHeader}
         <div
           role="alert"
-          className="flex flex-col gap-3 rounded-lg border border-border bg-card px-4 py-4"
+          className={alertStyles({
+            tone: 'error',
+            className: 'flex flex-col gap-3 px-4 py-4',
+          })}
         >
           <p className="text-sm font-semibold text-foreground">Settings could not load.</p>
           <p className="text-sm text-muted-foreground">

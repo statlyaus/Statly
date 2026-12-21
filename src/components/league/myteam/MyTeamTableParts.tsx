@@ -9,13 +9,19 @@ import {
   type ClubRecord,
 } from '@/components/league/noLosers/noLosersDisplay';
 import { ClubSquare } from '@/components/ui/ClubSquare';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
 
 import type { LineupFieldSpot } from '../matchups/lineupBuilderTypes';
 import { formatGameTime, type SquadPlayer } from './myTeamHelpers';
 
-export function GroupRow({ label, statCount }: { label: string; statCount: number }) {
+export function GroupRow({
+  label,
+  statCount,
+}: {
+  label: string;
+  statCount: number;
+}): React.JSX.Element {
   // One row per breakpoint, each spanning exactly the visible columns (the opponent column
   // appears from sm), so the fixed table layout gains no phantom columns.
   const variants = [
@@ -39,7 +45,7 @@ export function GroupRow({ label, statCount }: { label: string; statCount: numbe
   );
 }
 
-export function SlotBadge({ spot }: { spot: LineupFieldSpot }) {
+export function SlotBadge({ spot }: { spot: LineupFieldSpot }): React.JSX.Element {
   const interchange = spot.slot === 'INTERCHANGE';
   return (
     <span
@@ -65,14 +71,14 @@ export function PlayerCell({
   outOfPosition?: string | null;
   /** Persisted autosub badge for a replacement or subbed-off starter. */
   autosubTag?: { tone: 'warn' | 'bad'; label: string; title: string } | null;
-}) {
+}): React.JSX.Element {
   return (
     <span className="flex min-w-0 items-center gap-2.5">
       <span className="flex min-w-0 flex-col">
         <span className="flex min-w-0 items-center gap-1.5">
           <Link
             href={`/players/${encodeURIComponent(player.playerId)}`}
-            className="truncate font-semibold text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
+            className={`truncate rounded-cut font-semibold text-foreground hover:underline ${focusOutline}`}
           >
             {player.name}
           </Link>
@@ -123,7 +129,7 @@ export function Tag({
   tone: 'warn' | 'bad';
   label: string;
   title: string;
-}) {
+}): React.JSX.Element {
   return (
     <span
       title={title}
@@ -139,7 +145,7 @@ export function Tag({
   );
 }
 
-export function ClubRecordText({ record }: { record: ClubRecord }) {
+export function ClubRecordText({ record }: { record: ClubRecord }): React.JSX.Element {
   return (
     <>
       <span aria-hidden="true">{formatClubRecord(record)}</span>
@@ -148,7 +154,13 @@ export function ClubRecordText({ record }: { record: ClubRecord }) {
   );
 }
 
-export function OpponentText({ player, locked }: { player: SquadPlayer; locked: boolean }) {
+export function OpponentText({
+  player,
+  locked,
+}: {
+  player: SquadPlayer;
+  locked: boolean;
+}): React.JSX.Element {
   const record = player.clubRecord ? (
     <>
       {' · '}
@@ -169,7 +181,13 @@ export function OpponentText({ player, locked }: { player: SquadPlayer; locked: 
   );
 }
 
-export function OpponentCell({ player, locked }: { player: SquadPlayer; locked: boolean }) {
+export function OpponentCell({
+  player,
+  locked,
+}: {
+  player: SquadPlayer;
+  locked: boolean;
+}): React.JSX.Element {
   if (player.bye) {
     return <span className="text-xs font-bold text-warning-text">BYE</span>;
   }
@@ -201,7 +219,7 @@ export function ActionButton({
   ariaLabel: string;
   onClick: () => void;
   tone?: 'default' | 'target';
-}) {
+}): React.JSX.Element {
   return (
     <button
       type="button"

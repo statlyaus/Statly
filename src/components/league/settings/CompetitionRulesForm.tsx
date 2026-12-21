@@ -3,6 +3,7 @@
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
 import { useFieldErrors, WholeNumberField } from '@/components/ui/WholeNumberField';
+import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { LeagueFixtureGenerationMode } from '@/types/leagues';
 import { MAX_AFL_SEASON_ROUND } from '@/lib/leagues/competitionRuleConstants';
@@ -13,7 +14,7 @@ import {
 } from './competitionSettingsModel';
 import type { CompetitionSettingsState } from './useCompetitionSettings';
 
-const NUMBER_INPUT_CLASS = 'h-10 rounded-md border border-border bg-field px-3';
+const NUMBER_INPUT_CLASS = fieldStyles();
 
 /** Competition rules form with save and publish, read-only once published. */
 export function CompetitionRulesForm({
@@ -24,7 +25,7 @@ export function CompetitionRulesForm({
   settings: CompetitionSettingsState;
   snapshot: CompetitionSnapshot;
   rules: CompetitionRules;
-}) {
+}): React.JSX.Element {
   const {
     fixtureGenerationMode,
     onFixtureGenerationModeChange,
@@ -91,7 +92,7 @@ export function CompetitionRulesForm({
             onChange={(event) =>
               onFixtureGenerationModeChange(event.target.value as LeagueFixtureGenerationMode)
             }
-            className="h-10 rounded-md border border-input bg-background px-3 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={fieldStyles()}
           >
             <option value="AUTOMATIC">Automatic by league teams</option>
             <option value="MANUAL">Manual commissioner setup</option>
@@ -169,7 +170,7 @@ export function CompetitionRulesForm({
               autoComplete="off"
               aria-invalid={roundsError ? true : undefined}
               aria-describedby={roundsError ? 'excluded-rounds-error' : undefined}
-              className="h-10 rounded-md border border-border bg-field px-3 aria-[invalid=true]:border-destructive"
+              className={cn(fieldStyles(), 'aria-[invalid=true]:border-destructive')}
             />
           </label>
           {roundsError ? (

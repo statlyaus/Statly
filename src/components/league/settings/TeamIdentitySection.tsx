@@ -1,12 +1,23 @@
 import { useId } from 'react';
 import type { League } from '@/types/leagues';
-import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
+import {
+  alertStyles,
+  buttonStyles,
+  fieldStyles,
+  focusOutline,
+} from '@/components/ui/controlStyles';
 import { MAX_TEAM_SYMBOL_ZOOM, MIN_TEAM_SYMBOL_ZOOM } from '@/lib/teamSymbol';
 import { getTeamLogoPositionValue, getTeamLogoZoomValue } from '../leagueTabPanelUtils';
 import type { TeamSettingsForm } from './useTeamSettings';
 
 /** Team symbol URL or upload, save and clear, and the zoom and centre sliders. */
-export function TeamIdentitySection({ form, league }: { form: TeamSettingsForm; league: League }) {
+export function TeamIdentitySection({
+  form,
+  league,
+}: {
+  form: TeamSettingsForm;
+  league: League;
+}): React.JSX.Element {
   const titleId = useId();
   const {
     teamSymbolUrl,
@@ -32,7 +43,7 @@ export function TeamIdentitySection({ form, league }: { form: TeamSettingsForm; 
   const positionYId = useId();
 
   return (
-    <section className="rounded-lg border border-border bg-card p-5" aria-labelledby={titleId}>
+    <section className="border border-border bg-card p-5" aria-labelledby={titleId}>
       <div className="grid gap-6 lg:grid-cols-[minmax(280px,360px)_minmax(0,1fr)] lg:items-start">
         <div>
           <h3 id={titleId} className="text-base font-semibold text-foreground">
@@ -47,11 +58,10 @@ export function TeamIdentitySection({ form, league }: { form: TeamSettingsForm; 
           {teamSymbolMessage && (
             <div
               role="status"
-              className={`rounded-lg border px-4 py-3 text-sm ${
-                teamSymbolMessage.type === 'success'
-                  ? 'border-border bg-muted text-foreground'
-                  : 'border-destructive-text/30 bg-destructive-soft text-destructive-text'
-              }`}
+              className={alertStyles({
+                tone: teamSymbolMessage.type === 'success' ? 'success' : 'error',
+                className: 'px-4 py-3 text-sm',
+              })}
             >
               {teamSymbolMessage.text}
             </div>
@@ -69,7 +79,7 @@ export function TeamIdentitySection({ form, league }: { form: TeamSettingsForm; 
                   setPendingTeamSymbolUploadDataUrl(null);
                   setTeamSymbolUrl(event.target.value);
                 }}
-                className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
+                className={fieldStyles()}
               />
             </label>
 
@@ -82,7 +92,7 @@ export function TeamIdentitySection({ form, league }: { form: TeamSettingsForm; 
                     accept="image/png,image/jpeg,image/webp"
                     aria-describedby={uploadHintId}
                     onChange={(event) => void handleTeamSymbolUpload(event.target.files?.[0])}
-                    className="block w-full text-sm text-muted-foreground file:mr-4 file:rounded-md file:border-0 file:bg-muted file:px-4 file:py-2 file:text-sm file:font-semibold file:text-foreground"
+                    className="block w-full text-sm text-muted-foreground file:mr-4 file:rounded-cut file:border-0 file:bg-muted file:px-4 file:py-2 file:text-sm file:font-semibold file:text-foreground"
                   />
                 </label>
                 <span id={uploadHintId} className="text-xs font-normal text-muted-foreground">

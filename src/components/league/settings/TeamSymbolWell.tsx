@@ -1,4 +1,5 @@
 import { useId, useState, type DragEvent } from 'react';
+import { focusOutline } from '@/components/ui/controlStyles';
 import { getTeamInitials, getTeamLogoImageStyle } from '../leagueTabPanelUtils';
 import { toSafeImagePreviewSrc } from './teamSettingsModel';
 import type { TeamSettingsForm } from './useTeamSettings';
@@ -10,7 +11,13 @@ const carriesFiles = (event: DragEvent) => Array.from(event.dataTransfer.types).
  * an image onto it, or press Delete to clear it. Each is an unsaved change until Save team symbol.
  * Copying or dragging the picture out is the browser's own image behaviour.
  */
-export function TeamSymbolWell({ form, teamName }: { form: TeamSettingsForm; teamName: string }) {
+export function TeamSymbolWell({
+  form,
+  teamName,
+}: {
+  form: TeamSettingsForm;
+  teamName: string;
+}): React.JSX.Element {
   const {
     teamSymbolUrl,
     setTeamSymbolUrl,
@@ -61,11 +68,14 @@ export function TeamSymbolWell({ form, teamName }: { form: TeamSettingsForm; tea
           setPendingTeamSymbolUploadDataUrl(null);
           setTeamSymbolUrl('');
         }}
-        className={`relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-2xl border bg-muted shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-product-ring ${
-          dropping ? 'border-product-ring ring-2 ring-product-ring' : 'border-border'
+        className={`relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-cut border bg-muted shadow-sm ${focusOutline} ${
+          dropping
+            ? 'border-product-ring outline-[3px] outline-dashed outline-ring'
+            : 'border-border'
         }`}
       >
         {previewSrc ? (
+          // eslint-disable-next-line @next/next/no-img-element -- Renders local data-URL or user-supplied image preview with live framing transforms.
           <img
             src={previewSrc}
             alt={`${teamName} symbol preview`}
@@ -88,7 +98,7 @@ export function TeamSymbolWell({ form, teamName }: { form: TeamSettingsForm; tea
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-4 rounded-xl border border-background/45 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_18%,transparent)]"
+          className="pointer-events-none absolute inset-4 rounded-cut border border-background/45 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_18%,transparent)]"
         />
       </div>
       <p id={hintId} className="text-xs text-muted-foreground">

@@ -1,16 +1,21 @@
 'use client';
 
 import { useId } from 'react';
+import { fieldStyles } from '@/components/ui/controlStyles';
 import { WholeNumberField } from '@/components/ui/WholeNumberField';
 import type { LeagueSettingsForm } from './useLeagueSettings';
 
 /** How auto-pick works (always on), and the FAAB budget (waivers are otherwise rolling priority). */
-export function LeagueAutoPickWaiverSection({ form }: { form: LeagueSettingsForm }) {
+export function LeagueAutoPickWaiverSection({
+  form,
+}: {
+  form: LeagueSettingsForm;
+}): React.JSX.Element {
   const titleId = useId();
   const { settings, setSettings, reportFieldError } = form;
 
   return (
-    <section className="rounded-lg border border-border bg-card p-5" aria-labelledby={titleId}>
+    <section className="border border-border bg-card p-5" aria-labelledby={titleId}>
       <h3 id={titleId} className="text-base font-semibold text-foreground">
         Auto-pick and waivers
       </h3>
@@ -50,7 +55,7 @@ export function LeagueAutoPickWaiverSection({ form }: { form: LeagueSettingsForm
             }))
           }
           onErrorChange={reportFieldError}
-          inputClassName="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
+          inputClassName={fieldStyles()}
         />
       </div>
     </section>

@@ -12,7 +12,11 @@ import {
 import type { LeagueSettingsForm } from './useLeagueSettings';
 
 /** Draft date, type, pick order, time per pick and time zone. */
-export function LeagueDraftSettingsSection({ form }: { form: LeagueSettingsForm }) {
+export function LeagueDraftSettingsSection({
+  form,
+}: {
+  form: LeagueSettingsForm;
+}): React.JSX.Element {
   const titleId = useId();
   const { settings, updateDraftSettings, draftStructureLock } = form;
   // A zone saved before the menu existed, or set through the API, stays listed so it is not lost.
@@ -22,7 +26,7 @@ export function LeagueDraftSettingsSection({ form }: { form: LeagueSettingsForm 
     : [{ value: savedZone, label: savedZone }, ...COMMON_TIMEZONES];
 
   return (
-    <section className="rounded-lg border border-border bg-card p-5" aria-labelledby={titleId}>
+    <section className="border border-border bg-card p-5" aria-labelledby={titleId}>
       <h3 id={titleId} className="text-base font-semibold text-foreground">
         Draft settings
       </h3>
