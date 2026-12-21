@@ -17,8 +17,7 @@ import SocialReportButton from './SocialReportButton';
 
 const quietButton = `inline-flex min-h-8 items-center gap-1 rounded-cut px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:bg-accent ${focusOutline}`;
 
-const destructiveQuietButton =
-  'inline-flex min-h-8 items-center gap-1 rounded-cut px-2 text-xs font-medium text-destructive-text transition-colors hover:bg-destructive-soft active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const destructiveQuietButton = `inline-flex min-h-8 items-center gap-1 rounded-cut px-2 text-xs font-medium text-destructive-text transition-colors hover:bg-muted active:bg-accent ${focusOutline}`;
 
 interface ChatMessageRowProps {
   message: SocialMessage;
@@ -196,7 +195,7 @@ export default function ChatMessageRow({
                   mentions={mentions}
                   className={
                     filled
-                      ? '!text-brand-bar-foreground [&_a]:!text-brand-bar-foreground [&_a]:!decoration-brand-bar-foreground [&_a]:focus-visible:!ring-brand-bar-foreground [&_[data-mention]]:!bg-brand-bar-foreground [&_[data-mention]]:!text-brand-bar'
+                      ? '!text-brand-bar-foreground [&_a]:!text-brand-bar-foreground [&_a]:!decoration-brand-bar-foreground [&_a]:focus-visible:!outline-brand-bar-foreground [&_[data-mention]]:!bg-brand-bar-foreground [&_[data-mention]]:!text-brand-bar'
                       : ''
                   }
                 />

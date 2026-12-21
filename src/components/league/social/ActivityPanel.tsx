@@ -15,7 +15,7 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { EmptyState } from '@/components/ui/EmptyState';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import type { SocialMessage } from '@/types/social';
 
@@ -252,7 +252,12 @@ export default function ActivityPanel({
               Loading league activity…
             </p>
           ) : error && activity.length === 0 ? (
-            <div className="mx-auto max-w-sm border border-destructive bg-destructive-soft p-4 text-center">
+            <div
+              className={alertStyles({
+                tone: 'error',
+                className: 'mx-auto max-w-sm p-4 text-center',
+              })}
+            >
               <p role="alert" className="text-sm font-medium text-destructive-text">
                 {error}
               </p>

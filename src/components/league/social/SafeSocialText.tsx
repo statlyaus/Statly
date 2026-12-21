@@ -1,3 +1,4 @@
+import { focusOutline } from '@/components/ui/controlStyles';
 import { FORMER_MEMBER_MENTION, MENTION_TOKEN_PATTERN } from '@/lib/socialMentions';
 import type { SocialMention } from '@/types/social';
 
@@ -66,7 +67,7 @@ export default function SafeSocialText({
             href={href}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-medium text-primary underline decoration-primary underline-offset-2 transition-colors hover:text-brand-bar-hover active:text-brand-bar-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={`rounded-cut font-medium text-primary underline decoration-primary underline-offset-2 transition-colors hover:text-brand-bar-hover active:text-brand-bar-hover ${focusOutline}`}
           >
             {part}
             <span className="sr-only"> (opens in a new tab)</span>

@@ -2,7 +2,7 @@
 
 import { useId, useState } from 'react';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import type { SocialNotificationPreferences } from '@/types/social';
 
 const preferenceLabels: Array<{
@@ -111,7 +111,7 @@ export default function SocialPreferencesPanel({
                   [preference.key]: event.target.checked,
                 }));
               }}
-              className="row-span-2 mt-1 size-4 border-border text-brand-bar focus:ring-ring"
+              className={`row-span-2 mt-1 size-4 border-border text-brand-bar ${focusOutline}`}
             />
             <span
               id={`${fieldPrefix}-${preference.key}-label`}

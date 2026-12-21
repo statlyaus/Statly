@@ -4,6 +4,7 @@ import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { focusOutline } from '@/components/ui/controlStyles';
 
 export default function SocialRemoveButton({
   label,
@@ -44,7 +45,7 @@ export default function SocialRemoveButton({
         disabled={submitting}
         aria-haspopup="dialog"
         onClick={() => void handleRemove()}
-        className="inline-flex min-h-8 items-center gap-1 rounded-cut px-2 text-xs font-medium text-destructive-text transition-colors hover:bg-destructive-soft active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+        className={`inline-flex min-h-8 items-center gap-1 rounded-cut px-2 text-xs font-medium text-destructive-text transition-colors hover:bg-muted active:bg-accent ${focusOutline} disabled:opacity-60`}
       >
         <Trash2 className="size-3.5" aria-hidden="true" />
         {submitting ? 'Removing…' : `Remove ${label}`}

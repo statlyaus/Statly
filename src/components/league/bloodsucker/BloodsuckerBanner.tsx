@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 
 import { biteStatusLabel, isBiteOpen } from './bloodsuckerDisplay';
 import type { BloodsuckerSummaryView } from './useBloodsuckerSummary';
@@ -10,8 +10,6 @@ import type { BloodsuckerSummaryView } from './useBloodsuckerSummary';
 type Bite = BloodsuckerSummaryView['bites'][number];
 
 const MUTED = 'text-sm text-muted-foreground';
-const FOCUS =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2';
 
 /**
  * The Bloodsucker banner (BR-40, #1343): who the Bloodsucker is, its record, and every bite this
@@ -29,13 +27,10 @@ export function BloodsuckerBanner({
   summary: BloodsuckerSummaryView | null;
   failed: boolean;
   compact?: boolean;
-}) {
+}): React.JSX.Element | null {
   if (!summary) {
     return failed && !compact ? (
-      <section
-        aria-label="Bloodsucker"
-        className={`rounded-lg border border-border bg-card p-4 ${MUTED}`}
-      >
+      <section aria-label="Bloodsucker" className={`border border-border bg-card p-4 ${MUTED}`}>
         The Bloodsucker&apos;s record could not load. Refresh to try again.
       </section>
     ) : null;
@@ -52,7 +47,7 @@ export function BloodsuckerBanner({
   return (
     <section
       aria-labelledby="bloodsucker-banner-title"
-      className={`rounded-lg border border-destructive-text bg-destructive-soft text-foreground ${compact ? 'p-3' : 'p-4 sm:p-5'}`}
+      className={alertStyles({ tone: 'error', className: compact ? 'p-3' : 'p-4 sm:p-5' })}
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
@@ -143,7 +138,7 @@ function CommissionerLink({ href, bite }: { href: string; bite: Bite }) {
     <Link
       href={href}
       aria-label={`${verb} the round ${bite.round} bite on ${bite.victim.teamName}`}
-      className={`inline-flex min-h-11 items-center self-start rounded-md font-semibold underline underline-offset-2 sm:self-auto ${FOCUS}`}
+      className={`inline-flex min-h-11 items-center self-start rounded-cut font-semibold underline underline-offset-2 sm:self-auto ${focusOutline}`}
     >
       {verb}
     </Link>

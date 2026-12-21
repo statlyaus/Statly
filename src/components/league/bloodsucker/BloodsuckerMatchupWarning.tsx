@@ -1,3 +1,5 @@
+import { alertStyles } from '@/components/ui/controlStyles';
+
 /**
  * US-8 AC2 (BR-40): before lock, the Bloodsucker's opponent is told what losing costs. A finals
  * matchup grants no bite (BR-18), so it gets no warning.
@@ -24,12 +26,12 @@ export function BloodsuckerMatchupWarning({
   bloodsuckerTeamName,
 }: {
   bloodsuckerTeamName: string;
-}) {
+}): React.JSX.Element {
   return (
     <div
       role="note"
       aria-label="Bloodsucker matchup"
-      className="rounded-md border border-destructive-text bg-destructive-soft p-3 text-sm text-foreground"
+      className={alertStyles({ tone: 'error', className: 'p-3 text-sm' })}
     >
       <p className="font-semibold">You play the Bloodsucker, {bloodsuckerTeamName}, this round.</p>
       <p className="mt-1">

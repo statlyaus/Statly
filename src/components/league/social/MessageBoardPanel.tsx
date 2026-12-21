@@ -4,7 +4,13 @@ import { Lock, Megaphone, MessageSquare, Pin } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 
 import { EmptyState } from '@/components/ui/EmptyState';
-import { buttonStyles, fieldStyles, focusInset } from '@/components/ui/controlStyles';
+import {
+  alertStyles,
+  buttonStyles,
+  fieldStyles,
+  focusInset,
+  focusOutline,
+} from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { cn } from '@/lib/utils';
 import type { CreateSocialPostInput, SocialBoardCategory, SocialPost } from '@/types/social';
@@ -113,6 +119,8 @@ export default function MessageBoardPanel({
     setShowForm(false);
   }
 
+  const latestPostId = sortedPosts[0]?.id;
+
   useLayoutEffect(() => {
     const element = scrollRef.current;
     if (!visible || !element) {
@@ -120,7 +128,7 @@ export default function MessageBoardPanel({
       return;
     }
     onLatestVisibleChange?.(element.scrollTop <= 72);
-  }, [onLatestVisibleChange, sortedPosts[0]?.id, visible]);
+  }, [latestPostId, onLatestVisibleChange, visible]);
 
   async function handleCreate(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -177,7 +185,10 @@ export default function MessageBoardPanel({
       {muted ? (
         <p
           role="status"
-          className="border-b border-warning-text bg-warning-soft px-4 py-3 text-sm text-warning-text"
+          className={alertStyles({
+            tone: 'deadline',
+            className: 'border-b border-border px-4 py-3 text-sm',
+          })}
         >
           Posting is unavailable until{' '}
           <time dateTime={mutedUntil ?? undefined}>
@@ -205,7 +216,7 @@ export default function MessageBoardPanel({
                 onChange={(event) => setTitle(event.target.value)}
                 maxLength={150}
                 required
-                className="mt-1 block h-11 w-full rounded-cut border border-border bg-card px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-product-ring focus-visible:ring-2 focus-visible:ring-ring"
+                className={cn(fieldStyles(), 'mt-1 block')}
                 placeholder="What should the league discuss?"
               />
               <p className="mt-1 text-xs text-muted-foreground">{title.length} / 150</p>
@@ -241,7 +252,7 @@ export default function MessageBoardPanel({
               maxLength={10000}
               rows={compact ? 5 : 7}
               required
-              className="mt-1 block w-full resize-y rounded-cut border border-border bg-card px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-product-ring focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn(fieldStyles({ size: 'area' }), 'mt-1 block resize-y')}
               placeholder="Add the details league members will need…"
             />
             <p className="mt-1 text-xs text-muted-foreground">
@@ -254,7 +265,7 @@ export default function MessageBoardPanel({
                 type="checkbox"
                 checked={isAnnouncement}
                 onChange={(event) => setIsAnnouncement(event.target.checked)}
-                className="size-4 border-border accent-product-ring focus:ring-ring"
+                className={`size-4 border-border accent-product-ring ${focusOutline}`}
               />
               Publish as an official announcement
             </label>
@@ -290,7 +301,7 @@ export default function MessageBoardPanel({
             <select
               value={sort}
               onChange={(event) => onSortChange(event.target.value as SocialPostSort)}
-              className="h-10 rounded-cut border border-border bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn(fieldStyles({ size: 'sm' }), 'w-auto')}
             >
               <option value="latestActivity">Latest activity</option>
               <option value="createdAt">Creation date</option>
@@ -302,7 +313,12 @@ export default function MessageBoardPanel({
             Loading message board…
           </p>
         ) : error && posts.length === 0 ? (
-          <div className="mx-auto max-w-sm border border-destructive bg-destructive-soft p-4 text-center">
+          <div
+            className={alertStyles({
+              tone: 'error',
+              className: 'mx-auto max-w-sm p-4 text-center',
+            })}
+          >
             <p role="alert" className="text-sm font-medium text-destructive-text">
               {error}
             </p>
