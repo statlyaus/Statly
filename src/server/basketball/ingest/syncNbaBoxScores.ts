@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { Prisma } from '@prisma/client';
 
 import { addDays, toEasternDate } from '@/lib/basketball/fantasyWeeks';
@@ -278,21 +280,43 @@ async function writeBoxScore(
       const playerIds = new Map(
         identities.map((identity) => [identity.externalId, identity.playerId])
       );
-      let created = 0;
+      const toCreate: Array<{
+        id: string;
+        externalId: string;
+        fullName: string;
+        positions: string[];
+        teamId: string | undefined;
+      }> = [];
       for (const { player, teamCode } of box.lines) {
         if (playerIds.has(player.externalId)) continue;
-        const row = await tx.nbaPlayer.create({
-          data: {
-            fullName: player.fullName,
-            positions: player.positions,
-            teamId: teamIds.get(teamCode),
-            identities: { create: { provider: providerId, externalId: player.externalId } },
-          },
-          select: { id: true },
+        const id = randomUUID();
+        playerIds.set(player.externalId, id);
+        toCreate.push({
+          id,
+          externalId: player.externalId,
+          fullName: player.fullName,
+          positions: player.positions,
+          teamId: teamIds.get(teamCode),
         });
-        playerIds.set(player.externalId, row.id);
-        created += 1;
       }
+      if (toCreate.length > 0) {
+        await tx.nbaPlayer.createMany({
+          data: toCreate.map(({ id, fullName, positions, teamId }) => ({
+            id,
+            fullName,
+            positions,
+            teamId,
+          })),
+        });
+        await tx.nbaPlayerIdentity.createMany({
+          data: toCreate.map(({ id, externalId }) => ({
+            playerId: id,
+            provider: providerId,
+            externalId,
+          })),
+        });
+      }
+      const created = toCreate.length;
 
       // The box score is the whole truth for this game: replace its lines, which also drops a
       // player a stat correction removed.

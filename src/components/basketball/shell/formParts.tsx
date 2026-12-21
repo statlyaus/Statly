@@ -2,6 +2,7 @@
 
 import { forwardRef, useId, type ReactNode } from 'react';
 
+import { alertStyles, focusOutline } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 /**
@@ -16,7 +17,13 @@ export function describedBy(id: string, help?: ReactNode, error?: string): strin
   );
 }
 
-export function FieldHelp({ id, children }: { id: string; children?: ReactNode }) {
+export function FieldHelp({
+  id,
+  children,
+}: {
+  id: string;
+  children?: ReactNode;
+}): React.JSX.Element | null {
   return children ? (
     <p id={`${id}-help`} className="text-xs text-muted-foreground">
       {children}
@@ -24,7 +31,13 @@ export function FieldHelp({ id, children }: { id: string; children?: ReactNode }
   ) : null;
 }
 
-export function FieldError({ id, error }: { id: string; error?: string }) {
+export function FieldError({
+  id,
+  error,
+}: {
+  id: string;
+  error?: string;
+}): React.JSX.Element | null {
   return error ? (
     <p id={`${id}-error`} className="text-sm font-medium text-destructive-text">
       {error}
@@ -47,7 +60,7 @@ export function Field({
   error?: string;
   children: ReactNode;
   className?: string;
-}) {
+}): React.JSX.Element {
   return (
     <div className={cn('flex min-w-0 flex-col gap-1', className)}>
       <label htmlFor={id} className="text-sm font-semibold text-foreground">
@@ -71,7 +84,7 @@ export function FormSection({
   title: string;
   summary?: ReactNode;
   children: ReactNode;
-}) {
+}): React.JSX.Element {
   return (
     <section
       aria-labelledby={`${id}-title`}
@@ -109,7 +122,7 @@ export const ErrorSummary = forwardRef<
       tabIndex={-1}
       role="group"
       aria-labelledby={titleId}
-      className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className={alertStyles({ tone: 'error', className: `p-4 ${focusOutline}` })}
     >
       <h2 id={titleId} className="text-sm font-bold text-foreground">
         {title}
@@ -129,7 +142,7 @@ export const ErrorSummary = forwardRef<
                 target.focus();
                 target.scrollIntoView({ block: 'center' });
               }}
-              className="font-medium text-destructive-text underline underline-offset-2"
+              className={`rounded-cut font-medium text-destructive-text underline underline-offset-2 ${focusOutline}`}
             >
               {error.message}
             </a>

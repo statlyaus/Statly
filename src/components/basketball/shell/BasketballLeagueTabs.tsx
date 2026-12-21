@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
+import { focusInset } from '@/components/ui/controlStyles';
+
 import { basketballLeagueHref } from './basketballFormat';
 
 const TAB_GROUPS = [
@@ -26,7 +28,7 @@ const TAB_GROUPS = [
  * The league's section tabs: one underlined row, decisions first, then league admin. On a phone the
  * row scrolls sideways; the current tab is scrolled into view and a fade marks more tabs to the right.
  */
-export function BasketballLeagueTabs({ leagueId }: { leagueId: string }) {
+export function BasketballLeagueTabs({ leagueId }: { leagueId: string }): React.JSX.Element {
   const pathname = usePathname() ?? '';
   const base = basketballLeagueHref(leagueId);
   const scroller = useRef<HTMLDivElement>(null);
@@ -71,7 +73,7 @@ export function BasketballLeagueTabs({ leagueId }: { leagueId: string }) {
                   key={tab.label}
                   href={href}
                   aria-current={active ? 'page' : undefined}
-                  className={`inline-flex h-12 shrink-0 items-center border-b-2 px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-bar motion-reduce:transition-none ${
+                  className={`inline-flex h-12 shrink-0 items-center border-b-2 px-3 text-sm font-semibold transition-colors ${focusInset} motion-reduce:transition-none ${
                     active
                       ? 'border-brand-bar text-foreground'
                       : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'

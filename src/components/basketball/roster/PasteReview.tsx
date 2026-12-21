@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-import { badgeStyles, buttonStyles } from '@/components/ui/controlStyles';
+import { badgeStyles, buttonStyles, focusInset } from '@/components/ui/controlStyles';
 import type {
   NbaPlayerCandidate,
   PastedRosterLine,
@@ -56,7 +56,7 @@ function LineChoice({
   const status = STATUS[line.status];
   const groupName = `paste-line-${line.line}`;
   return (
-    <fieldset className="rounded-md border border-border p-3">
+    <fieldset className="border border-border p-3">
       <legend className="sr-only">
         Line {line.line}: {line.text}
       </legend>
@@ -82,7 +82,7 @@ function LineChoice({
             return (
               <label
                 key={candidate.id}
-                className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-sm px-2 hover:bg-muted has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+                className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-cut px-2 hover:bg-muted has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-dashed has-[:focus-visible]:outline-ring"
               >
                 <input
                   type="radio"
@@ -105,7 +105,7 @@ function LineChoice({
               </label>
             );
           })}
-          <label className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm text-muted-foreground hover:bg-muted has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
+          <label className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-cut px-2 text-sm text-muted-foreground hover:bg-muted has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-dashed has-[:focus-visible]:outline-ring">
             <input
               type="radio"
               name={groupName}
@@ -121,8 +121,7 @@ function LineChoice({
   );
 }
 
-const DISCLOSURE_SUMMARY =
-  'flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const DISCLOSURE_SUMMARY = `flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold text-foreground ${focusInset}`;
 
 /**
  * The review step of a pasted roster. Every line shows what was read and the proposed player;
@@ -148,7 +147,7 @@ export function PasteReview({
   busy: boolean;
   onConfirm: (playerIds: string[]) => void;
   onCancel: () => void;
-}) {
+}): React.JSX.Element {
   const [choices, setChoices] = useState<Choice[]>(() => lines.map(initialChoice));
   const [matchedOpen, setMatchedOpen] = useState(false);
 
@@ -231,7 +230,7 @@ export function PasteReview({
               // Opens by itself when a duplicate choice needs one of these lines skipped.
               open={matchedOpen}
               onToggle={(event) => setMatchedOpen(event.currentTarget.open)}
-              className="rounded-md border border-border"
+              className="border border-border"
             >
               <summary className={DISCLOSURE_SUMMARY}>
                 Show {plural(ofStatus('matched').length, 'matched player', 'matched players')}
@@ -242,7 +241,7 @@ export function PasteReview({
             </details>
           ) : null}
           {ofStatus('none').length > 0 ? (
-            <details className="rounded-md border border-border">
+            <details className="border border-border">
               <summary className={DISCLOSURE_SUMMARY}>
                 Show {plural(ofStatus('none').length, 'line', 'lines')} with no match
               </summary>

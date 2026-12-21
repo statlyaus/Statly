@@ -28,6 +28,7 @@ export const NBA_TEAM_COUNT = 30;
 export const MIN_ROSTERED_PLAYERS = 300;
 export const MAX_ROSTERED_PLAYERS = 700;
 const CREATE_CHUNK = 500;
+const UPDATE_CONCURRENCY = 25;
 
 export interface NbaPlayersSummary {
   teams: number;
@@ -77,16 +78,42 @@ async function fetchRosteredPlayers(provider: NbaStatsProvider, teams: NbaProvid
   return { players: [...players.values()], duplicates };
 }
 
-async function upsertTeams(prisma: NbaIngestPrisma, teams: NbaProviderTeam[]) {
+async function upsertTeams(
+  prisma: NbaIngestPrisma,
+  teams: NbaProviderTeam[]
+): Promise<Map<string, string>> {
+  const existing = await prisma.nbaTeam.findMany({
+    where: { code: { in: teams.map((team) => team.code) } },
+    select: { id: true, code: true, name: true },
+  });
+  const byCode = new Map(existing.map((team) => [team.code, team]));
   const ids = new Map<string, string>();
+  const toCreate: Array<{ id: string; code: string; name: string }> = [];
+  const toUpdate: Array<{ id: string; name: string }> = [];
+
   for (const team of teams) {
-    const row = await prisma.nbaTeam.upsert({
-      where: { code: team.code },
-      create: { code: team.code, name: team.name },
-      update: { name: team.name },
-      select: { id: true },
-    });
-    ids.set(team.code, row.id);
+    const current = byCode.get(team.code);
+    if (!current) {
+      const id = randomUUID();
+      toCreate.push({ id, code: team.code, name: team.name });
+      ids.set(team.code, id);
+      continue;
+    }
+    ids.set(team.code, current.id);
+    if (current.name !== team.name) {
+      toUpdate.push({ id: current.id, name: team.name });
+    }
+  }
+
+  if (toCreate.length > 0) {
+    await prisma.nbaTeam.createMany({ data: toCreate });
+  }
+  if (toUpdate.length > 0) {
+    await Promise.all(
+      toUpdate.map((team) =>
+        prisma.nbaTeam.update({ where: { id: team.id }, data: { name: team.name } })
+      )
+    );
   }
   return ids;
 }
@@ -129,7 +156,7 @@ export async function syncNbaPlayers(
       player: Prisma.NbaPlayerCreateManyInput & { id: string };
       externalId: string;
     }> = [];
-    let updated = 0;
+    const toUpdate: Array<{ id: string; data: Prisma.NbaPlayerUncheckedUpdateInput }> = [];
     for (const player of players) {
       const data = {
         fullName: player.fullName,
@@ -154,10 +181,17 @@ export async function syncNbaPlayers(
         (existing.birthDate ? dateOnlyToString(existing.birthDate) : null) === player.birthDate &&
         existing.active;
       if (!unchanged) {
-        await prisma.nbaPlayer.update({ where: { id: existing.id }, data });
-        updated += 1;
+        toUpdate.push({ id: existing.id, data });
       }
     }
+
+    for (let index = 0; index < toUpdate.length; index += UPDATE_CONCURRENCY) {
+      const chunk = toUpdate.slice(index, index + UPDATE_CONCURRENCY);
+      await Promise.all(
+        chunk.map(({ id, data }) => prisma.nbaPlayer.update({ where: { id }, data }))
+      );
+    }
+    const updated = toUpdate.length;
 
     // New players (about 530 on the first run) go in with their identities in one transaction, a
     // few statements per chunk, so no player is ever left without its provider identity.

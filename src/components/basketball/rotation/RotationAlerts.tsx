@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-import { badgeStyles } from '@/components/ui/controlStyles';
+import { badgeStyles, focusOutline } from '@/components/ui/controlStyles';
 import type { AlertLevel } from '@/lib/basketball/rotation';
 import type { RotationPlayerView } from '@/server/basketball/readModels/rotationModel';
 
@@ -14,7 +14,7 @@ const LEVELS = {
 } as const;
 
 /** An alert level as an icon and a word on its token, never colour alone. */
-export function AlertBadge({ level }: { level: AlertLevel }) {
+export function AlertBadge({ level }: { level: AlertLevel }): React.JSX.Element {
   const style = LEVELS[level];
   return (
     <span className={badgeStyles({ tone: style.tone, size: 'xs' })}>
@@ -32,9 +32,9 @@ export function RotationPanel({
   id: string;
   title: ReactNode;
   children: ReactNode;
-}) {
+}): React.JSX.Element {
   return (
-    <section aria-labelledby={id} className="rounded-lg border border-border bg-card p-4">
+    <section aria-labelledby={id} className="border border-border bg-card p-4">
       <h2 id={id} className="font-display text-lg font-bold text-foreground">
         {title}
       </h2>
@@ -50,7 +50,7 @@ export function PlayerAlertList({
 }: {
   players: RotationPlayerView[];
   empty: ReactNode;
-}) {
+}): React.JSX.Element {
   if (players.length === 0) return <p className="py-2 text-sm text-muted-foreground">{empty}</p>;
   return (
     <ul className="divide-y divide-border">
@@ -77,11 +77,17 @@ export function PlayerAlertList({
   );
 }
 
-export function PanelLink({ href, children }: { href: string; children: ReactNode }) {
+export function PanelLink({
+  href,
+  children,
+}: {
+  href: string;
+  children: ReactNode;
+}): React.JSX.Element {
   return (
     <Link
       href={href}
-      className="inline-flex min-h-11 items-center text-sm font-semibold text-foreground underline underline-offset-4 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className={`inline-flex min-h-11 items-center rounded-cut text-sm font-semibold text-foreground underline underline-offset-4 hover:no-underline ${focusOutline}`}
     >
       {children}
     </Link>

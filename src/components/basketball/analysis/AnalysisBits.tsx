@@ -6,12 +6,25 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-import { badgeStyles, buttonStyles, resultTone } from '@/components/ui/controlStyles';
+import {
+  alertStyles,
+  badgeStyles,
+  buttonStyles,
+  focusInset,
+  focusOutline,
+  resultTone,
+} from '@/components/ui/controlStyles';
 import type { PlayerOwner, PoolPlayerInjury } from '@/server/basketball/readModels/playerPool';
 
 import { formatAge, formatGameDate } from './format';
 
-export function PageHeading({ title, children }: { title: string; children: ReactNode }) {
+export function PageHeading({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}): React.JSX.Element {
   return (
     <header className="space-y-1">
       <h1 className="font-display text-2xl font-bold text-foreground sm:text-3xl">{title}</h1>
@@ -21,10 +34,12 @@ export function PageHeading({ title, children }: { title: string; children: Reac
 }
 
 /** The collapsible plain-language method note every analysis page carries. */
-export function HowCalculated({ children }: { children: ReactNode }) {
+export function HowCalculated({ children }: { children: ReactNode }): React.JSX.Element {
   return (
-    <details className="group rounded-lg border border-border bg-card text-sm">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <details className="group border border-border bg-card text-sm">
+      <summary
+        className={`flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 font-semibold text-foreground ${focusInset}`}
+      >
         How this is calculated
         <span aria-hidden="true" className="text-muted-foreground group-open:rotate-180">
           ▾
@@ -40,15 +55,18 @@ export function HowCalculated({ children }: { children: ReactNode }) {
 const STALE_HOURS = 24;
 
 /** Shown only when the latest successful box-score ingest is over a day old (or never ran). */
-export function StaleStatsNotice({ updatedAt, now }: { updatedAt: string | null; now: Date }) {
+export function StaleStatsNotice({
+  updatedAt,
+  now,
+}: {
+  updatedAt: string | null;
+  now: Date;
+}): React.JSX.Element | null {
   if (updatedAt && now.getTime() - new Date(updatedAt).getTime() < STALE_HOURS * 3_600_000) {
     return null;
   }
   return (
-    <p
-      role="status"
-      className="rounded-md border border-warning/50 bg-warning/10 px-3 py-2 text-sm text-foreground"
-    >
+    <p role="status" className={alertStyles({ tone: 'deadline', className: 'px-3 py-2 text-sm' })}>
       {updatedAt
         ? `NBA stats last updated ${formatAge(updatedAt, now)}. Numbers may be behind.`
         : 'NBA stats have not been updated by the scheduled job yet. Numbers may be behind.'}
@@ -64,9 +82,9 @@ export function EmptyState({
   title: string;
   children?: ReactNode;
   action?: { href: string; label: string };
-}) {
+}): React.JSX.Element {
   return (
-    <div className="rounded-lg border border-border bg-card px-4 py-8 text-center">
+    <div className="border border-border bg-card px-4 py-8 text-center">
       <p className="font-semibold text-foreground">{title}</p>
       {children ? <p className="mt-1 text-sm text-muted-foreground">{children}</p> : null}
       {action ? (
@@ -93,7 +111,7 @@ export function InjuryBadge({
   injury: PoolPlayerInjury | null;
   seasonEnding?: boolean;
   stale?: boolean;
-}) {
+}): React.JSX.Element | null {
   if (!injury) return null;
   const out = injury.status === 'OUT';
   const when = seasonEnding
@@ -120,7 +138,7 @@ export function InjuryBadge({
   );
 }
 
-export function OwnerLabel({ owner }: { owner: PlayerOwner }) {
+export function OwnerLabel({ owner }: { owner: PlayerOwner }): React.JSX.Element {
   switch (owner.kind) {
     case 'MINE':
       return <span className={badgeStyles({ tone: 'brand', size: 'xs' })}>You</span>;
@@ -155,7 +173,13 @@ const CALL_STYLE: Record<Call, { letter: string; label: string; className: strin
 };
 
 /** W, L or T on its result token. */
-export function CallChip({ call, className = '' }: { call: Call; className?: string }) {
+export function CallChip({
+  call,
+  className = '',
+}: {
+  call: Call;
+  className?: string;
+}): React.JSX.Element {
   const style = CALL_STYLE[call];
   return (
     <span
@@ -198,13 +222,13 @@ export function SortHeaderLink({
   className?: string;
   align?: 'left' | 'right';
   children: ReactNode;
-}) {
+}): React.JSX.Element {
   return (
     <th scope="col" aria-sort={state} className={`py-2 font-semibold ${className}`}>
       <Link
         href={href}
         scroll={false}
-        className={`inline-flex min-h-8 w-full items-center gap-1 rounded-sm px-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+        className={`inline-flex min-h-8 w-full items-center gap-1 rounded-cut px-2 hover:text-foreground ${focusOutline} ${
           align === 'right' ? 'justify-end' : 'justify-start'
         } ${state === 'none' ? '' : 'text-foreground'}`}
       >
