@@ -4,6 +4,8 @@ import { RotateCcw, SendHorizontal, X } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import { Spinner } from '@/components/ui/Spinner';
+import { alertStyles, fieldStyles, focusOutline } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import type { SocialMention } from '@/types/social';
 
 import type { SocialComposerDraftScope } from './socialComposerDraft';
@@ -112,8 +114,8 @@ export default function SocialComposer({
   const submitButtonTone = isSubmitting
     ? 'cursor-wait border-product-ring bg-product-accent text-product-accent-foreground'
     : hasFailure
-      ? 'border-destructive bg-card text-destructive-text hover:bg-destructive-soft active:bg-destructive-soft'
-      : 'border-product-ring bg-product-accent text-product-accent-foreground hover:border-product-ring hover:bg-product-accent/90 active:border-product-ring active:bg-product-accent/90 disabled:border-border disabled:bg-muted disabled:text-muted-foreground';
+      ? 'border-destructive bg-card text-destructive-text hover:bg-muted active:bg-muted'
+      : 'border-product-ring bg-product-accent text-product-accent-foreground hover:border-product-ring hover:bg-product-accent/90 active:border-product-ring active:bg-product-accent/90 disabled:border-dashed disabled:border-muted-foreground disabled:bg-muted disabled:text-muted-foreground';
 
   return (
     <form className="relative space-y-2" onSubmit={handleSubmit}>
@@ -124,10 +126,10 @@ export default function SocialComposer({
       <div
         className={
           compact
-            ? `flex min-h-14 items-end gap-0.5 rounded-cut border bg-card p-1.5 transition-colors focus-within:ring-2 focus-within:ring-ring/30 ${
+            ? `flex min-h-14 items-end gap-0.5 rounded-cut border-2 bg-field p-1.5 transition-colors focus-within:outline-[3px] focus-within:outline-dashed focus-within:outline-ring focus-within:outline-offset-2 ${
                 visibleError
                   ? 'border-destructive focus-within:border-destructive'
-                  : 'border-border focus-within:border-foreground'
+                  : 'border-input focus-within:border-foreground'
               }`
             : undefined
         }
@@ -157,15 +159,15 @@ export default function SocialComposer({
           aria-describedby={`${helpId} ${statusId}${visibleError ? ` ${errorId}` : ''}`}
           className={
             compact
-              ? 'block min-h-11 max-h-24 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-2 py-3 text-sm leading-5 text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground'
-              : 'block w-full resize-y rounded-cut border border-border bg-card px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-product-ring focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground'
+              ? 'block min-h-11 max-h-24 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-2 py-3 text-sm leading-5 text-field-foreground outline-none placeholder:text-field-placeholder disabled:cursor-not-allowed disabled:bg-muted disabled:text-field-placeholder'
+              : cn(fieldStyles({ size: 'area' }), 'block resize-y')
           }
         />
         <button
           type="submit"
           disabled={!canSubmit}
           aria-label={compact ? sendLabel : undefined}
-          className={`inline-flex shrink-0 items-center justify-center border font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-not-allowed ${
+          className={`inline-flex shrink-0 items-center justify-center border-2 font-semibold transition-colors ${focusOutline} disabled:cursor-not-allowed ${
             compact ? 'size-11 rounded-cut' : 'min-h-11 rounded-cut px-4 text-sm'
           } ${submitButtonTone}`}
         >
@@ -218,13 +220,16 @@ export default function SocialComposer({
         <div
           id={errorId}
           role="alert"
-          className="flex items-start justify-between gap-2 border border-destructive bg-destructive-soft px-3 py-2"
+          className={alertStyles({
+            tone: 'error',
+            className: 'flex items-start justify-between gap-2 px-3 py-2',
+          })}
         >
           <p className="text-sm font-medium text-destructive-text">{visibleError}</p>
           <button
             type="button"
             onClick={dismissError}
-            className="inline-flex size-11 shrink-0 items-center justify-center rounded-cut text-destructive-text transition-colors hover:bg-card active:bg-destructive-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={`inline-flex size-11 shrink-0 items-center justify-center rounded-cut text-destructive-text transition-colors hover:bg-muted active:bg-accent ${focusOutline}`}
             aria-label="Dismiss send error"
           >
             <X className="size-4" aria-hidden="true" />

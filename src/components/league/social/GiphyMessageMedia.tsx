@@ -3,7 +3,7 @@
 import { Expand, Pause, Play, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import { usePrefersReducedMotion } from '@/lib/motionPreference';
 import type { SocialGif } from '@/types/social';
 
@@ -91,6 +91,7 @@ export default function GiphyMessageMedia({ gif }: GiphyMessageMediaProps): Reac
           {/* The whole GIF, scaled to fit: cropping it to a fixed box cut off the captions many GIFs
               carry along the bottom. */}
           <div className="ground-white relative bg-accent">
+            {/* eslint-disable-next-line @next/next/no-img-element -- Dynamic GIPHY CDN GIFs must load directly without Next image re-encoding. */}
             <img
               src={resolvedImage.url}
               alt={imageAlt}
@@ -152,7 +153,7 @@ export default function GiphyMessageMedia({ gif }: GiphyMessageMediaProps): Reac
               <button
                 type="button"
                 onClick={() => setExpanded(false)}
-                className="inline-flex size-10 items-center justify-center rounded-cut text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className={`inline-flex size-10 items-center justify-center rounded-cut text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:bg-accent ${focusOutline}`}
                 aria-label="Close GIF preview"
               >
                 <X className="size-4" aria-hidden="true" />
@@ -160,6 +161,7 @@ export default function GiphyMessageMedia({ gif }: GiphyMessageMediaProps): Reac
             </div>
             <div className="max-h-[calc(90dvh-3.5rem)] overflow-auto p-4">
               <div className="mx-auto max-w-2xl overflow-hidden bg-accent">
+                {/* eslint-disable-next-line @next/next/no-img-element -- Dynamic GIPHY CDN GIFs must load directly without Next image re-encoding. */}
                 <img
                   src={resolvedImage.url}
                   alt={imageAlt}
@@ -173,7 +175,7 @@ export default function GiphyMessageMedia({ gif }: GiphyMessageMediaProps): Reac
                 href="https://giphy.com/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-2 block text-right text-xs font-bold tracking-wide text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className={`mt-2 block rounded-cut text-right text-xs font-bold tracking-wide text-muted-foreground underline-offset-4 hover:text-foreground hover:underline ${focusOutline}`}
               >
                 Powered by GIPHY
                 <span className="sr-only"> (opens in a new tab)</span>
@@ -204,7 +206,7 @@ export default function GiphyMessageMedia({ gif }: GiphyMessageMediaProps): Reac
           href="https://giphy.com/"
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-1 block text-right text-[0.6875rem] font-bold tracking-wide underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 text-muted-foreground hover:text-foreground focus-visible:ring-ring"
+          className={`mt-1 block rounded-cut text-right text-[0.6875rem] font-bold tracking-wide text-muted-foreground underline-offset-4 hover:text-foreground hover:underline ${focusOutline}`}
         >
           Powered by GIPHY
           <span className="sr-only"> (opens in a new tab)</span>

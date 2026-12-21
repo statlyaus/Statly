@@ -5,7 +5,8 @@ import type { ReactElement } from 'react';
 import { TipSheet } from '@/components/tipping/TipSheet';
 import { loginRedirectPath } from '@/lib/safeRedirect';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
-import { loadTippingRound } from '@/server/tipping/readModels';
+import { loadGauntletView } from '@/server/tipping/gauntlet';
+import { loadMyTippingComps, loadTippingRound } from '@/server/tipping/readModels';
 
 export const metadata: Metadata = { title: 'My tips' };
 export const dynamic = 'force-dynamic';
@@ -22,12 +23,21 @@ export default async function TippingPlayPage({
   const params = await searchParams;
   const userId = await getAuthenticatedUserIdFromServerContext();
   if (!userId) redirect(loginRedirectPath('/tipping/play', params));
-  const view = await loadTippingRound({
-    userId,
-    season: wholeNumber(params.season),
-    round: wholeNumber(params.round),
-  });
+  const season = wholeNumber(params.season);
+  const round = wholeNumber(params.round);
+  const [view, comps, gauntlet] = await Promise.all([
+    loadTippingRound({ userId, season, round }),
+    loadMyTippingComps({ userId }),
+    loadGauntletView({ userId, season, round }).catch(() => null),
+  ]);
   if (!view) notFound();
   // Keyed by round so moving between rounds starts a fresh sheet.
-  return <TipSheet key={`${view.season}-${view.round}`} initialView={view} />;
+  return (
+    <TipSheet
+      key={`${view.season}-${view.round}`}
+      initialView={view}
+      comps={comps}
+      gauntlet={gauntlet}
+    />
+  );
 }

@@ -3,7 +3,12 @@
 import { ArrowLeft, EyeOff, Mail, Plus, Search, UserX } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
+import {
+  alertStyles,
+  buttonStyles,
+  fieldStyles,
+  focusOutline,
+} from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import type { SocialMention, SocialMessage, SocialReportReason } from '@/types/social';
 
@@ -208,7 +213,12 @@ export default function DirectMessagesPanel({
               Loading direct messages…
             </p>
           ) : dm.messagesError && dm.messages.length === 0 ? (
-            <div className="mx-auto max-w-sm border border-destructive bg-destructive-soft p-4 text-center">
+            <div
+              className={alertStyles({
+                tone: 'error',
+                className: 'mx-auto max-w-sm p-4 text-center',
+              })}
+            >
               <p role="alert" className="text-sm font-medium text-destructive-text">
                 {dm.messagesError}
               </p>
@@ -343,10 +353,7 @@ export default function DirectMessagesPanel({
               value={coachQuery}
               onChange={(event) => setCoachQuery(event.target.value)}
               placeholder="Filter coaches by team name…"
-              className={cn(
-                'w-full rounded-cut border border-border bg-card py-1.5 pl-8 pr-3 text-sm text-foreground placeholder:text-muted-foreground',
-                focusOutline
-              )}
+              className={cn(fieldStyles({ size: 'sm' }), 'pl-8')}
             />
           </div>
           {filteredCoaches.length === 0 ? (
@@ -384,8 +391,10 @@ export default function DirectMessagesPanel({
 
       <div className="flex-1 overflow-y-auto p-3" aria-busy={dm.loadingList}>
         {dm.listError ? (
-          <div className="mb-3 border border-destructive bg-destructive-soft p-3 text-sm text-destructive-text">
-            <p role="alert">{dm.listError}</p>
+          <div className={alertStyles({ tone: 'error', className: 'mb-3 p-3 text-sm' })}>
+            <p role="alert" className="font-medium text-destructive-text">
+              {dm.listError}
+            </p>
             <button
               type="button"
               onClick={() => void dm.refreshConversations()}

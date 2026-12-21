@@ -41,7 +41,7 @@ export function TippingHub({ round, comps, displayName }: TippingHubProps): Reac
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className={badgeStyles({ tone: 'brand', size: 'sm' })}>
+              <span className={badgeStyles({ tone: 'accent', size: 'sm' })}>
                 {round && totalMatches > 0
                   ? `${round.season} · ${roundLabel(round.round)}`
                   : 'AFL tipping'}
@@ -52,6 +52,11 @@ export function TippingHub({ round, comps, displayName }: TippingHubProps): Reac
                 <span className={badgeStyles({ tone: 'warning', size: 'sm' })}>
                   {untippedOpen} {untippedOpen === 1 ? 'tip' : 'tips'} to enter
                 </span>
+              ) : null}
+              {round?.jokerRound === round?.round &&
+              round?.jokerRound !== null &&
+              round?.jokerRound !== undefined ? (
+                <span className={badgeStyles({ tone: 'accent', size: 'sm' })}>2× Joker</span>
               ) : null}
             </div>
             <h1 className="font-display text-3xl font-black tracking-[-0.03em] text-foreground sm:text-4xl">
@@ -67,6 +72,12 @@ export function TippingHub({ round, comps, displayName }: TippingHubProps): Reac
             <Link href="/tipping/play" className={buttonStyles({ variant: 'primary', size: 'md' })}>
               {untippedOpen > 0 ? 'Enter my tips' : 'Open tip sheet'}
               <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+            <Link
+              href="/tipping/gauntlet"
+              className={buttonStyles({ variant: 'outline', size: 'md' })}
+            >
+              The Gauntlet
             </Link>
             <Link
               href="/tipping/comps"
@@ -176,7 +187,7 @@ export function TippingHub({ round, comps, displayName }: TippingHubProps): Reac
 
                   <div className="flex items-center gap-2">
                     {match.myTip ? (
-                      <span className={badgeStyles({ tone: 'brand', size: 'sm', caps: false })}>
+                      <span className={badgeStyles({ tone: 'accent', size: 'sm', caps: false })}>
                         Tip: {match.myTip.pickedClub}
                         {match.isMarginMatch && match.myTip.margin !== null
                           ? ` by ${match.myTip.margin}`

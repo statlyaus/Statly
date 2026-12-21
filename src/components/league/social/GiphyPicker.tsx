@@ -11,7 +11,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 
-import { buttonStyles, focusInset } from '@/components/ui/controlStyles';
+import { buttonStyles, fieldStyles, focusInset, focusOutline } from '@/components/ui/controlStyles';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useDebounce } from '@/hooks/useDebounce';
 import { usePrefersReducedMotion } from '@/lib/motionPreference';
@@ -240,7 +240,7 @@ export default function GiphyPicker({
           aria-label="Add a GIF"
           className={
             compact
-              ? 'inline-flex size-11 items-center justify-center rounded-cut text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground'
+              ? `inline-flex size-11 items-center justify-center rounded-cut text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:bg-accent ${focusOutline} disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground`
               : buttonStyles()
           }
         >
@@ -268,7 +268,7 @@ export default function GiphyPicker({
               onKeyDown={handleSearchKeyDown}
               maxLength={50}
               placeholder="Search GIPHY"
-              className="min-h-11 min-w-0 flex-1 rounded-cut border border-border bg-card px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-product-ring focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn(fieldStyles(), 'min-w-0 flex-1')}
             />
             <button
               type="button"
@@ -320,6 +320,7 @@ export default function GiphyPicker({
                       onClick={() => void selectGif(gif)}
                       className={`group relative min-h-24 overflow-hidden rounded-cut bg-card text-foreground ${focusInset} disabled:cursor-wait disabled:opacity-60`}
                     >
+                      {/* eslint-disable-next-line @next/next/no-img-element -- Dynamic GIPHY CDN previews must load directly without Next image re-encoding. */}
                       <img
                         src={preview.url}
                         alt=""
@@ -356,7 +357,7 @@ export default function GiphyPicker({
             href="https://giphy.com/"
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-3 block text-right text-xs font-bold tracking-wide text-foreground underline-offset-4 hover:text-brand-bar hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={`mt-3 block rounded-cut text-right text-xs font-bold tracking-wide text-foreground underline-offset-4 hover:text-brand-bar hover:underline ${focusOutline}`}
           >
             Powered by GIPHY
             <span className="sr-only"> (opens in a new tab)</span>

@@ -43,6 +43,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     name: body.name,
     missedTip: body.missedTip,
     perfectRoundBonus: body.perfectRoundBonus,
+    jokerEnabled: body.jokerEnabled,
   });
   if (!result.ok) return tippingFailure(result);
   return tippingJson({ success: true, data: result.data });

@@ -103,6 +103,8 @@ export const badgeStyles = cva(
         neutral: 'bg-muted text-field-foreground',
         muted: 'bg-muted text-field-foreground',
         brand: 'bg-secondary text-secondary-foreground',
+        // Product colour fill (cobalt on AFL Trades, red on Fantasy, sun on Tipping).
+        accent: 'bg-product-accent text-product-accent-foreground',
         // Results: see resultTone.
         win: `min-w-7 justify-center ${resultTone.win}`,
         loss: `min-w-7 justify-center ${resultTone.loss}`,

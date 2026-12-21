@@ -12,11 +12,11 @@ goes to the one Sentry project the web app already uses; no other vendor is invo
 | A monitored cron run answers 400 or more, or throws         | `error` check-in on its Crons monitor                                                                       | `src/server/cron/cronMonitors.ts`        |
 | A monitored cron never runs, or runs over 10 minutes        | missed / timed-out check-in                                                                                 | same                                     |
 | Socket.IO server: uncaught exception or unhandled rejection | Sentry's Node handlers, flushed before shutdown                                                             | `src/server/socketioServer.ts`           |
-| Draft worker or web-vitals worker: a job fails              | `reportJobFailure`, tagged `queue`, `job_name`, `league_id`, `season_id`, `draft_id` where the job has them | `src/server/monitoring/processSentry.ts` |
+| Draft worker: a job fails                                   | `reportJobFailure`, tagged `queue`, `job_name`, `league_id`, `season_id`, `draft_id` where the job has them | `src/server/monitoring/processSentry.ts` |
 | Either worker: uncaught exception or unhandled rejection    | Sentry's Node handlers                                                                                      | same                                     |
 | An AFL match result is missing 6 h after the game's end     | `logger.error` per game from the hourly `/api/cron/afl-results` check                                       | `src/server/etl/missingAflResults.ts`    |
 
-Every process tags its events with `service` (`socket-server`, `draft-worker`, `web-vitals-worker`;
+Every process tags its events with `service` (`socket-server`, `draft-worker`;
 web app events have none). Job failures are reported once, from the worker's `failed` event; the
 job-level log lines are warnings so they do not report the same failure again.
 
@@ -164,36 +164,17 @@ correction` and the run answers 500. `FINAL_ROUND_RESULTS_UNJOINED` there means 
    finalizes the round. The fixture row itself is left alone: the fixture ingest may keep calling
    the game in progress, and that does not reopen the round. Only this command marks a game
    abandoned.
-4. For `Unjoined AFL result`, compare the result's `matchUid` with the fixture game's `match_uid` in
-   Firestore `matches`. A different round number means Footywire and the fixture disagree on the
+4. For `Unjoined AFL result`, compare the result's `matchUid` with the fixture game's `matchUid` in
+   PostgreSQL `AflMatch`. A different round number means Footywire and the fixture disagree on the
    round; fix the source that is wrong and re-run the ingest.
 
-## Web-vitals worker
+## Web-vitals telemetry
 
-Browsers post Core Web Vitals to `/api/analytics/performance`. The route checks and rate-limits each
-metric, strips the query string from its URL, and queues it on the BullMQ `web-vitals` queue. The
-web-vitals worker (`src/server/workers/webVitalsWorker.ts`) takes metrics off that queue and writes
-them in batches of `METRICS_BATCH_SIZE` (default 50), or every `METRICS_BATCH_INTERVAL_MS` (default
-1000), to the backend `METRICS_BACKEND` names:
-
-- `firestore` (default): the Firestore collection `METRICS_COLLECTION`, default
-  `analytics_web_vitals`, one document per metric with a `day` field (`YYYY-MM-DD`). The worker needs
-  the web app's Firebase Admin settings: a project id and credentials. Without them it still starts,
-  and every write fails.
-- `postgres` (or `timescale`): the `web_vitals` table at `TIMESCALE_URL`, else `DATABASE_URL`. No
-  migration creates that table; create it before switching.
-
-It runs as its own process: `npm run web-vitals-worker:dev` locally (`dev:up` and `dev:full:local`
-start it), `npm run web-vitals-worker:start`, or the `web-vitals-worker` container target. A
-deployment with no Redis queues nothing: the route logs the metric and answers 204.
-
-A job completes once its metric is buffered, so a failed write is not a job failure. The worker
-retries the batch, then logs `Batch write failed after retries; data may be lost`, which reaches
-Sentry through `logger.error`. If metrics stop arriving, check in this order:
-
-1. The worker's log shows `WebVitals worker started` and no Redis errors.
-2. `bull:web-vitals:wait` in Redis is not growing. A growing list means the worker is not running.
-3. The worker's log has no `Batch write failed` lines. If it does, check the backend's credentials.
+Browsers post Core Web Vitals to `/api/analytics/performance`. The route validates, rate-limits, and
+deduplicates each beacon, strips the query string from its URL, writes a structured JSON log line
+(`Performance metric received`) for Cloud Logging, and answers `204` (`202` for duplicates). No
+BullMQ queue, background worker, or Firestore collection is used; real-user Core Web Vitals
+dashboards come from Cloudflare Web Analytics and Sentry.
 
 ## Settings only the owner can make
 

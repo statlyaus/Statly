@@ -21,22 +21,6 @@ vi.mock('@/lib/requestTracing', () => ({
   })),
 }));
 
-vi.mock('@/lib/firebaseAdmin', () => ({
-  firebaseAdminIsDisabled: vi.fn(() => false),
-  adminDb: {
-    collection: vi.fn(() => ({
-      limit: vi.fn(() => ({
-        get: vi.fn(() => Promise.resolve()),
-      })),
-      doc: vi.fn(() => ({
-        get: vi.fn(() => Promise.resolve()),
-        set: vi.fn(() => Promise.resolve()),
-        delete: vi.fn(() => Promise.resolve()),
-      })),
-    })),
-  },
-}));
-
 vi.mock('@/lib/redis', () => ({
   redisClient: {
     isConnected: vi.fn(() => true),
@@ -258,21 +242,6 @@ describe('Health API', () => {
       expect(data.data.services.database).toBe('unhealthy');
       expect(data.data.services.relationalDatabase).toBe('unhealthy');
       expect(JSON.stringify(data)).not.toContain('connectivity issue');
-    });
-
-    it('treats a Firestore projection failure as degraded, not a database outage', async () => {
-      const { adminDb } = await import('@/lib/firebaseAdmin');
-      vi.mocked(adminDb.collection).mockImplementationOnce(() => {
-        throw new Error('Firestore unavailable');
-      });
-
-      const response = await GET(mockRequest);
-      const data = await response.json();
-
-      expect(response.status).toBe(200);
-      expect(data.data.status).toBe('degraded');
-      expect(data.data.services.database).toBe('healthy');
-      expect(data.data.services.firestoreProjection).toBe('degraded');
     });
 
     it('waits for production Redis that is still connecting on a cold start', async () => {

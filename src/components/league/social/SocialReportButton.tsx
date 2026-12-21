@@ -4,7 +4,7 @@ import { Flag } from 'lucide-react';
 import { useState } from 'react';
 
 import Modal from '@/components/ui/Modal';
-import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, fieldStyles, focusOutline } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import type { SocialReportReason } from '@/types/social';
 
@@ -51,7 +51,7 @@ export default function SocialReportButton({
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="inline-flex min-h-8 items-center gap-1 rounded-cut px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className={`inline-flex min-h-8 items-center gap-1 rounded-cut px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:bg-accent ${focusOutline}`}
       >
         <Flag className="size-3.5" aria-hidden="true" />
         Report

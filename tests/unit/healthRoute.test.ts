@@ -3,21 +3,10 @@ import type { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  firestoreGet: vi.fn(),
-  firebaseAdminDisabled: false,
   checkRelationalDatabase: vi.fn(),
   metricsHealthCheck: vi.fn(),
   collectAllMetrics: vi.fn(),
 }));
-
-const firebaseAdmin = vi.hoisted(() => () => ({
-  adminDb: {
-    collection: () => ({ doc: () => ({ get: mocks.firestoreGet }) }),
-  },
-  firebaseAdminIsDisabled: () => mocks.firebaseAdminDisabled,
-}));
-vi.mock('@/lib/firebaseAdmin', firebaseAdmin);
-vi.mock('../../src/lib/firebaseAdmin', firebaseAdmin);
 
 const redis = vi.hoisted(() => () => ({
   redisClient: {
@@ -75,8 +64,6 @@ describe('health route', () => {
       ...v8.getHeapStatistics(),
       heap_size_limit: 200 * 1024 * 1024,
     });
-    mocks.firestoreGet.mockResolvedValue({ exists: true });
-    mocks.firebaseAdminDisabled = false;
     mocks.checkRelationalDatabase.mockResolvedValue({
       status: 'unhealthy',
       responseTime: 3,
@@ -103,7 +90,6 @@ describe('health route', () => {
       services: {
         database: 'unhealthy',
         relationalDatabase: 'unhealthy',
-        firestoreProjection: 'healthy',
         memory: expect.any(String),
         redis: 'healthy',
         metrics: 'healthy',
@@ -119,29 +105,9 @@ describe('health route', () => {
     await GET(request());
 
     expect(mocks.checkRelationalDatabase).toHaveBeenCalledTimes(1);
-    expect(mocks.firestoreGet).toHaveBeenCalledTimes(1);
-  });
-
-  it('skips the Firestore ping and reports healthy when Firebase Admin is disabled', async () => {
-    mocks.firebaseAdminDisabled = true;
-    mocks.checkRelationalDatabase.mockResolvedValue({
-      status: 'healthy',
-      responseTime: 2,
-      lastChecked: new Date().toISOString(),
-    });
-
-    const { GET } = await import('../../src/app/api/health/route');
-    const response = await GET(request());
-    const body = await response.json();
-
-    expect(response.status).toBe(200);
-    expect(body.data.status).toBe('healthy');
-    expect(body.data.services.firestoreProjection).toBe('healthy');
-    expect(mocks.firestoreGet).not.toHaveBeenCalled();
   });
 
   it('reports degraded when heap utilization is elevated', async () => {
-    mocks.firebaseAdminDisabled = true;
     mocks.checkRelationalDatabase.mockResolvedValue({
       status: 'healthy',
       responseTime: 2,
@@ -162,7 +128,6 @@ describe('health route', () => {
   });
 
   it('reports healthy when V8 heapTotal is tight but heapUsed is well below heap_size_limit', async () => {
-    mocks.firebaseAdminDisabled = true;
     mocks.checkRelationalDatabase.mockResolvedValue({
       status: 'healthy',
       responseTime: 2,

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import Link from 'next/link';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 
 import { revealFrame, type RevealDraw } from './bloodsuckerDisplay';
@@ -49,7 +49,7 @@ export function BloodsuckerDrawPanel({
   userId?: string;
   /** Called once a reveal has finished, so the room can re-read readiness. */
   onSettled?: () => void;
-}) {
+}): React.JSX.Element | null {
   const [state, setState] = useState<LobbyState | null>(null);
   const [command, setCommand] = useState<DrawCommand>({ status: 'idle' });
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
@@ -293,7 +293,7 @@ function DrawControls({
         </div>
       ) : null}
       {command.status === 'failed' ? (
-        <p role="alert" className="mt-3 text-sm">
+        <p role="alert" className={alertStyles({ tone: 'error', className: 'mt-3 p-3 text-sm' })}>
           <span className="font-semibold">The draw did not run ({command.code}).</span>{' '}
           {command.message}
         </p>
@@ -302,7 +302,7 @@ function DrawControls({
         <p className="mt-3 text-sm">
           <Link
             href={`/leagues/${encodeURIComponent(leagueId)}?tab=league-settings`}
-            className="font-medium underline underline-offset-2"
+            className={`rounded-cut font-medium underline underline-offset-2 ${focusOutline}`}
           >
             Choose a different member in league settings
           </Link>

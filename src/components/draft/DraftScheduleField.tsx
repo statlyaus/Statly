@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import { CalendarDays, CheckCircle2, Clock3, Plus, Sparkles, X } from 'lucide-react';
 
 import { Calendar } from '@/components/ui/calendar';
-import { buttonStyles, chipStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, chipStyles, fieldStyles } from '@/components/ui/controlStyles';
 import {
   calendarDateToDraftDate,
   draftScheduleDateForCalendar,
@@ -179,7 +179,7 @@ function ScheduleDetailsPane({
             onChange={(event) => onChange({ time: event.target.value })}
             aria-describedby={fieldDescription}
             aria-invalid={Boolean(errorMessage)}
-            className="h-11 w-full rounded-lg border border-border bg-card pl-10 pr-3 text-sm font-medium text-foreground outline-none transition focus:border-product-ring focus:ring-2 focus:ring-product-ring/25"
+            className={cn(fieldStyles(), 'pl-10 font-medium', errorMessage && 'border-destructive')}
           />
         </div>
       </div>
@@ -194,7 +194,7 @@ function ScheduleDetailsPane({
           onChange={(event) => onChange({ timeZone: event.target.value })}
           aria-describedby={fieldDescription}
           aria-invalid={Boolean(errorMessage)}
-          className="mt-2 h-11 w-full rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground outline-none transition focus:border-product-ring focus:ring-2 focus:ring-product-ring/25"
+          className={cn(fieldStyles(), 'mt-2 font-medium', errorMessage && 'border-destructive')}
         >
           {timeZoneOptions.map((option) => (
             <option key={option.value} value={option.value}>
@@ -231,7 +231,7 @@ function ScheduleDetailsPane({
         id={summaryId}
         aria-live="polite"
         className={cn(
-          'mt-auto rounded-xl border px-4 py-3',
+          'mt-auto rounded-cut border px-4 py-3',
           hasResolvedSchedule ? 'border-success/30 bg-success-soft' : 'border-border bg-muted'
         )}
       >
@@ -269,7 +269,7 @@ export function DraftScheduleField({
   allowUnscheduled = true,
   minimumInstant,
   className,
-}: DraftScheduleFieldProps) {
+}: DraftScheduleFieldProps): ReactElement {
   const generatedId = useId();
   const headingId = `${generatedId}-heading`;
   const descriptionId = `${generatedId}-description`;

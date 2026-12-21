@@ -86,12 +86,24 @@ async function rulesLocked(client: Pick<PrismaClient, 'aflMatch'>, season: numbe
 export interface CompRulesInput {
   missedTip?: unknown;
   perfectRoundBonus?: unknown;
+  jokerEnabled?: unknown;
 }
 
 function parseRules(
   input: CompRulesInput
-): { ok: true; missedTip?: TippingMissedTipRule; perfectRoundBonus?: number } | { ok: false } {
-  const out: { missedTip?: TippingMissedTipRule; perfectRoundBonus?: number } = {};
+):
+  | {
+      ok: true;
+      missedTip?: TippingMissedTipRule;
+      perfectRoundBonus?: number;
+      jokerEnabled?: boolean;
+    }
+  | { ok: false } {
+  const out: {
+    missedTip?: TippingMissedTipRule;
+    perfectRoundBonus?: number;
+    jokerEnabled?: boolean;
+  } = {};
   if (input.missedTip !== undefined) {
     if (!MISSED_TIP_RULES.includes(input.missedTip as TippingMissedTipRule)) return { ok: false };
     out.missedTip = input.missedTip as TippingMissedTipRule;
@@ -102,6 +114,10 @@ function parseRules(
       return { ok: false };
     }
     out.perfectRoundBonus = bonus;
+  }
+  if (input.jokerEnabled !== undefined) {
+    if (typeof input.jokerEnabled !== 'boolean') return { ok: false };
+    out.jokerEnabled = input.jokerEnabled;
   }
   return { ok: true, ...out };
 }
@@ -145,6 +161,7 @@ export async function createTippingComp(
             season,
             missedTip: rules.missedTip ?? 'AWAY',
             perfectRoundBonus: rules.perfectRoundBonus ?? 0,
+            jokerEnabled: rules.jokerEnabled ?? false,
           },
         });
         await tx.tippingCompMember.create({
@@ -218,7 +235,8 @@ export async function updateTippingComp(
   if (!rules.ok) return fail('invalid-input', 'Choose a missed-tip rule and a bonus from 0 to 9.');
   const changesRules =
     (rules.missedTip !== undefined && rules.missedTip !== comp.missedTip) ||
-    (rules.perfectRoundBonus !== undefined && rules.perfectRoundBonus !== comp.perfectRoundBonus);
+    (rules.perfectRoundBonus !== undefined && rules.perfectRoundBonus !== comp.perfectRoundBonus) ||
+    (rules.jokerEnabled !== undefined && rules.jokerEnabled !== comp.jokerEnabled);
   if (changesRules && (await rulesLocked(client, comp.season, input.now ?? new Date()))) {
     return fail(
       'rules-locked',
@@ -234,6 +252,7 @@ export async function updateTippingComp(
       ...(rules.perfectRoundBonus !== undefined
         ? { perfectRoundBonus: rules.perfectRoundBonus }
         : {}),
+      ...(rules.jokerEnabled !== undefined ? { jokerEnabled: rules.jokerEnabled } : {}),
     },
   });
   return { ok: true, data: { id: comp.id } };

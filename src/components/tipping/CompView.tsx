@@ -42,17 +42,22 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
   const [name, setName] = useState(comp.name);
   const [rule, setRule] = useState(comp.missedTip);
   const [bonus, setBonus] = useState(comp.perfectRoundBonus);
+  const [jokerEnabled, setJokerEnabled] = useState(Boolean(comp.jokerEnabled));
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     setName(comp.name);
     setRule(comp.missedTip);
     setBonus(comp.perfectRoundBonus);
-  }, [comp.name, comp.missedTip, comp.perfectRoundBonus]);
+    setJokerEnabled(Boolean(comp.jokerEnabled));
+  }, [comp.name, comp.missedTip, comp.perfectRoundBonus, comp.jokerEnabled]);
 
   const hasSettingsChanges =
     name.trim() !== comp.name ||
-    (!comp.rulesLocked && (rule !== comp.missedTip || bonus !== comp.perfectRoundBonus));
+    (!comp.rulesLocked &&
+      (rule !== comp.missedTip ||
+        bonus !== comp.perfectRoundBonus ||
+        jokerEnabled !== Boolean(comp.jokerEnabled)));
 
   const roundIndex = view.round === null ? -1 : view.rounds.indexOf(view.round);
   const previous = roundIndex > 0 ? view.rounds[roundIndex - 1] : null;
@@ -92,6 +97,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
       ...(!comp.rulesLocked && bonus !== comp.perfectRoundBonus
         ? { perfectRoundBonus: bonus }
         : {}),
+      ...(!comp.rulesLocked && jokerEnabled !== Boolean(comp.jokerEnabled) ? { jokerEnabled } : {}),
     };
     await run(
       () => updateTippingComp(comp.id, changes),
@@ -179,8 +185,9 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
           {MISSED_TIP_HINT[comp.missedTip]}
           {comp.perfectRoundBonus > 0
             ? ` A perfect round adds ${comp.perfectRoundBonus === 1 ? 'one bonus point' : `${comp.perfectRoundBonus} bonus points`}.`
-            : ''}{' '}
-          Ties split on the first match’s margin.
+            : ''}
+          {comp.jokerEnabled ? ' Each tipster can play one 2× Joker round per season.' : ''} Ties
+          split on the first match’s margin.
         </p>
       </header>
 
@@ -351,6 +358,14 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
                           {getTeamAbbreviation(match.homeTeam)} v{' '}
                           {getTeamAbbreviation(match.awayTeam)}
                         </abbr>
+                        {match.homePoints !== null &&
+                        match.homePoints !== undefined &&
+                        match.awayPoints !== null &&
+                        match.awayPoints !== undefined ? (
+                          <span className="mt-0.5 block font-sans text-[0.6875rem] font-normal tabular-nums text-muted-foreground">
+                            {match.homePoints}–{match.awayPoints}
+                          </span>
+                        ) : null}
                       </th>
                     ))}
                     <th scope="col" className={cn(tableStyles.th, tableStyles.number)}>
@@ -368,13 +383,18 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
                           'sticky left-0 z-[1] bg-card font-display font-bold shadow-[1px_0_0_0_var(--border)]'
                         )}
                       >
-                        {row.name}
+                        <span className="inline-flex items-center gap-1.5">
+                          <span>{row.name}</span>
+                          {row.jokerPlayed ? (
+                            <span className={badgeStyles({ tone: 'accent', size: 'xs' })}>2×</span>
+                          ) : null}
+                        </span>
                       </th>
                       {lockedMatches.map((match) => {
                         const pick = row.picks[match.matchUid];
                         const tone =
                           pick?.outcome === 'correct'
-                            ? { tone: 'brand' as const, label: 'Correct' }
+                            ? { tone: 'accent' as const, label: 'Correct' }
                             : pick?.outcome === 'wrong'
                               ? { tone: 'muted' as const, label: 'Wrong' }
                               : pick?.outcome === 'draw'
@@ -489,6 +509,29 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
                       className={chipStyles({ picked: bonus === value })}
                     >
                       {value === 0 ? 'None' : `+${value}`}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium text-foreground">
+                  Joker round (2× points once per season)
+                </legend>
+                <div className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      { value: false, label: 'Off' },
+                      { value: true, label: 'On (2× round)' },
+                    ] as const
+                  ).map((option) => (
+                    <button
+                      key={option.label}
+                      type="button"
+                      aria-pressed={jokerEnabled === option.value}
+                      onClick={() => setJokerEnabled(option.value)}
+                      className={chipStyles({ picked: jokerEnabled === option.value })}
+                    >
+                      {option.label}
                     </button>
                   ))}
                 </div>

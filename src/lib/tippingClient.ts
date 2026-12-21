@@ -1,6 +1,7 @@
 import type { TippingMissedTipRule } from '@prisma/client';
 
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
+import type { GauntletView } from '@/server/tipping/gauntlet';
 import type { TippingRoundView } from '@/server/tipping/readModels';
 
 const CONNECTION_ERROR = 'Check your connection and try again.';
@@ -36,12 +37,21 @@ export interface CreateTippingCompInput {
   readonly displayName: string;
   readonly missedTip: TippingMissedTipRule;
   readonly perfectRoundBonus: number;
+  readonly jokerEnabled?: boolean;
 }
 
 export interface UpdateTippingCompInput {
   readonly name?: string;
   readonly missedTip?: TippingMissedTipRule;
   readonly perfectRoundBonus?: number;
+  readonly jokerEnabled?: boolean;
+}
+
+export interface SaveGauntletPickInput {
+  readonly season: number;
+  readonly round: number;
+  readonly matchUid: string;
+  readonly pickedClub: string;
 }
 
 async function requestJson<T>(
@@ -121,4 +131,33 @@ export function removeTippingCompMember(
 
 export function leaveTippingComp(compId: string): Promise<TippingActionResult<unknown>> {
   return requestJson(`/api/tipping/comps/${encodeURIComponent(compId)}/leave`, 'POST');
+}
+
+export function setTippingJokerRound(input: {
+  readonly season: number;
+  readonly round: number;
+}): Promise<TippingActionResult<{ season: number; round: number }>> {
+  return requestJson('/api/tipping/joker', 'PUT', input, 'Joker could not be updated. Try again.');
+}
+
+export function clearTippingJokerRound(input: {
+  readonly season: number;
+}): Promise<TippingActionResult<{ season: number; cleared: boolean }>> {
+  return requestJson(
+    '/api/tipping/joker',
+    'DELETE',
+    input,
+    'Joker could not be updated. Try again.'
+  );
+}
+
+export function saveGauntletPick(
+  input: SaveGauntletPickInput
+): Promise<TippingActionResult<{ gauntlet: GauntletView | null }>> {
+  return requestJson(
+    '/api/tipping/gauntlet',
+    'PUT',
+    input,
+    `Gauntlet pick not saved. ${CONNECTION_ERROR}`
+  );
 }

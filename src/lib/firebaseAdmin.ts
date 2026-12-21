@@ -91,6 +91,40 @@ function getConfiguredAdminApp(credential: Credential, projectId: string): App {
   );
 }
 
+function createLazyFirestore(app: App, projectId: string): Firestore {
+  let instance: Firestore | null = null;
+  const resolve = (): Firestore => {
+    if (!instance) {
+      instance = getFirestore(app);
+      console.log(
+        '[firebaseAdmin] Firestore initialized on demand. Project:',
+        projectId,
+        '| Credential:',
+        credentialSource
+      );
+    }
+    return instance;
+  };
+
+  return new Proxy({} as Firestore, {
+    get(_target, property) {
+      if (property === 'then') return undefined;
+      const target = resolve();
+      const value = Reflect.get(target, property, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+    has(_target, property) {
+      return property in resolve();
+    },
+    ownKeys() {
+      return Reflect.ownKeys(resolve());
+    },
+    getOwnPropertyDescriptor(_target, property) {
+      return Object.getOwnPropertyDescriptor(resolve(), property);
+    },
+  });
+}
+
 let db: Firestore;
 let auth: Auth;
 
@@ -109,15 +143,16 @@ if (firebaseAdminIsDisabled()) {
   }
 
   const app = getConfiguredAdminApp(credential, projectId);
+  const opts = (app as unknown as { options?: { projectId?: string } })?.options;
+  const resolvedProjectId = opts?.projectId || projectId;
 
-  db = getFirestore(app);
+  db = createLazyFirestore(app, resolvedProjectId);
   auth = getAuth(app);
 
   try {
-    const opts = (app as unknown as { options?: { projectId?: string } })?.options;
     console.log(
-      '[firebaseAdmin] Firestore initialized. Project:',
-      opts?.projectId || projectId,
+      '[firebaseAdmin] Auth initialized (Firestore lazy). Project:',
+      resolvedProjectId,
       '| Credential:',
       credentialSource
     );

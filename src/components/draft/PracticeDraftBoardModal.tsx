@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactElement } from 'react';
 import { ArrowLeft, ArrowRight, X } from 'lucide-react';
 
 import { buttonStyles } from '@/components/ui/controlStyles';
@@ -32,7 +33,10 @@ function positionTileClasses(position: string): string {
   }
 }
 
-export default function PracticeDraftBoardModal({ state, onClose }: PracticeDraftBoardModalProps) {
+export default function PracticeDraftBoardModal({
+  state,
+  onClose,
+}: PracticeDraftBoardModalProps): ReactElement {
   const totalRounds = getTotalRounds(state.config.positionLimits);
   const teamCount = state.config.teamCount;
 
@@ -48,7 +52,7 @@ export default function PracticeDraftBoardModal({ state, onClose }: PracticeDraf
       aria-modal="true"
       aria-label="Full draft board"
     >
-      <div className="flex max-h-[90vh] w-full max-w-[1400px] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
+      <div className="flex max-h-[90vh] w-full max-w-[1400px] flex-col overflow-hidden rounded-cut-float border-[2.5px] border-foreground bg-card shadow-hard">
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
           <div>
             <h2 className="text-lg font-semibold">Full Draft Board</h2>

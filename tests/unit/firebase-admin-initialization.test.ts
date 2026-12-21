@@ -73,7 +73,8 @@ describe('firebaseAdmin initialization', () => {
     const applicationDefault = vi.fn(() => ({ type: 'adc' }));
     const initializeApp = vi.fn(() => configuredApp);
     const getApps = vi.fn(() => [defaultApp]);
-    const getFirestore = vi.fn(() => ({ kind: 'firestore' }));
+    const collection = vi.fn((name: string) => ({ collectionName: name }));
+    const getFirestore = vi.fn(() => ({ kind: 'firestore', collection }));
     const getAuth = vi.fn(() => ({ kind: 'auth' }));
 
     vi.doMock('firebase-admin/app', () => ({
@@ -89,7 +90,7 @@ describe('firebaseAdmin initialization', () => {
       getAuth,
     }));
 
-    await import('../../src/lib/firebaseAdmin');
+    const { adminDb } = await import('../../src/lib/firebaseAdmin');
 
     expect(applicationDefault).not.toHaveBeenCalled();
     expect(initializeApp).toHaveBeenCalledWith(
@@ -99,8 +100,16 @@ describe('firebaseAdmin initialization', () => {
       }),
       'statly-admin'
     );
-    expect(getFirestore).toHaveBeenCalledWith(configuredApp);
     expect(getAuth).toHaveBeenCalledWith(configuredApp);
+    // Firestore is initialized lazily on first adminDb access, not on module load.
+    expect(getFirestore).not.toHaveBeenCalled();
+
+    expect(adminDb.collection('users')).toEqual({ collectionName: 'users' });
+    expect(adminDb.collection('leagues')).toEqual({ collectionName: 'leagues' });
+    expect(getFirestore).toHaveBeenCalledTimes(1);
+    expect(getFirestore).toHaveBeenCalledWith(configuredApp);
+    expect(collection).toHaveBeenCalledWith('users');
+    expect(collection).toHaveBeenCalledWith('leagues');
   });
 
   it('fails Firebase operations immediately when the integration is disabled', async () => {

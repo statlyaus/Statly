@@ -5,8 +5,14 @@ import { useId, useRef, useState } from 'react';
 import Link from 'next/link';
 
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import {
+  alertStyles,
+  buttonStyles,
+  fieldStyles,
+  focusOutline,
+} from '@/components/ui/controlStyles';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
+import { cn } from '@/lib/utils';
 import type { BiteCommissionerAction } from '@/server/leagues/biteCommissionerActions';
 
 import {
@@ -46,9 +52,7 @@ type Command =
   | { status: 'saved'; action: BiteCommissionerAction };
 
 const REASON_MAX = 500;
-const FIELD =
-  'mt-1 w-full rounded-md border border-border bg-card px-3 py-2 text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground';
-const CARD = 'rounded-lg border border-border bg-card p-4 text-sm';
+const CARD = 'border border-border bg-card p-4 text-sm';
 
 const invalid = (message: string): Command => ({
   status: 'failed',
@@ -69,7 +73,7 @@ export function BiteCommissionerPanel({
   leagueId: string;
   userId?: string;
   initial: BiteReviewView;
-}) {
+}): React.JSX.Element {
   const [review, setReview] = useState(initial);
   const [action, setAction] = useState<BiteCommissionerAction>(initial.actions[0] ?? 'cancel');
   const [reason, setReason] = useState('');
@@ -169,7 +173,7 @@ export function BiteCommissionerPanel({
     <div className="mx-auto max-w-3xl space-y-4 px-4 py-6 text-foreground sm:px-6">
       <Link
         href={`/leagues/${encodeURIComponent(leagueId)}`}
-        className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-2"
+        className={`inline-flex min-h-11 items-center rounded-cut text-sm font-medium underline underline-offset-2 ${focusOutline}`}
       >
         Back to the league
       </Link>
@@ -185,10 +189,7 @@ export function BiteCommissionerPanel({
       <BiteStanding review={review} executed={executed} />
 
       {review.refusal && review.actions.length === 0 ? (
-        <p
-          role="status"
-          className="rounded-md border border-warning-text bg-warning-soft p-3 text-sm"
-        >
+        <p role="status" className={alertStyles({ tone: 'deadline', className: 'p-3 text-sm' })}>
           <span className="font-semibold">
             {refusalHeading(review.refusal.code)} ({review.refusal.code}).
           </span>{' '}
@@ -251,7 +252,7 @@ export function BiteCommissionerPanel({
               disabled={saving}
               aria-invalid={reasonInvalid}
               aria-describedby={`${ids}-reason-hint`}
-              className={FIELD}
+              className={cn(fieldStyles({ size: 'area' }), 'mt-1 text-base')}
             />
             <p id={`${ids}-reason-hint`} className="mt-1 text-muted-foreground">
               Required, up to {REASON_MAX} characters ({reason.length} used). It is posted to league
@@ -315,8 +316,10 @@ function ActionChoice({
         {actions.map((option) => (
           <label
             key={option}
-            className={`grid min-h-11 cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 rounded-md border px-3 py-2 ${
-              chosen === option ? 'border-destructive-text bg-destructive-soft' : 'border-border'
+            className={`grid min-h-11 cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 rounded-cut border-2 px-3 py-2 transition-colors ${
+              chosen === option
+                ? 'border-destructive bg-muted'
+                : 'border-border bg-card hover:bg-muted/50'
             }`}
           >
             <input
@@ -325,7 +328,7 @@ function ActionChoice({
               value={option}
               checked={chosen === option}
               onChange={() => onChoose(option)}
-              className="mt-1 h-4 w-4 shrink-0 accent-destructive-text"
+              className={`mt-1 h-4 w-4 shrink-0 accent-destructive-text ${focusOutline}`}
             />
             <span className="font-medium">
               {option === 'cancel' ? 'Cancel the bite' : 'Redo it with different players'}
@@ -346,7 +349,7 @@ function CommandOutcome({ command }: { command: Command }) {
     <>
       <div aria-live="polite">
         {command.status === 'saved' ? (
-          <p className="rounded-md border border-success bg-success-soft p-3 text-sm font-medium">
+          <p className={alertStyles({ tone: 'success', className: 'p-3 text-sm font-medium' })}>
             {command.action === 'cancel'
               ? 'Done. The bite is cancelled and the league has been told.'
               : 'Done. The bite is redone and the league has been told.'}
@@ -354,10 +357,7 @@ function CommandOutcome({ command }: { command: Command }) {
         ) : null}
       </div>
       {command.status === 'failed' ? (
-        <p
-          role="alert"
-          className="rounded-md border border-destructive-text bg-destructive-soft p-3 text-sm"
-        >
+        <p role="alert" className={alertStyles({ tone: 'error', className: 'p-3 text-sm' })}>
           <span className="font-semibold">
             {command.refusal.code === 'NETWORK_ERROR' ? '' : 'Not saved. '}
             {refusalHeading(command.refusal.code)} ({command.refusal.code}).
@@ -410,7 +410,7 @@ function PlayerSelect({
         required
         disabled={disabled}
         aria-invalid={isInvalid}
-        className={`${FIELD} min-h-11`}
+        className={cn(fieldStyles(), 'mt-1 text-base')}
       >
         <option value="">Choose a player</option>
         {players.map((player) => (

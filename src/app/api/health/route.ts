@@ -3,7 +3,6 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
 import { commonErrors } from '@/lib/apiResponse';
 import { withRequestTracing } from '@/lib/requestTracing';
-import { adminDb, firebaseAdminIsDisabled } from '@/lib/firebaseAdmin';
 import { redisClient } from '@/lib/redis';
 import { metricsCollector } from '@/lib/metrics';
 import { checkRelationalDatabase } from '@/server/health/relationalDatabaseHealth';
@@ -19,14 +18,13 @@ interface ServiceChecks {
   // Prisma is the authoritative database; `relationalDatabase` is the same probe under its older name.
   database: ServiceStatus;
   relationalDatabase: ServiceStatus;
-  firestoreProjection: ServiceStatus;
   memory: ServiceStatus;
   redis: ServiceStatus;
   metrics: ServiceStatus;
 }
 
-// The route is public, so one round of checks (a Prisma query, a Firestore read and Redis writes)
-// serves every caller for this long instead of running per request.
+// The route is public, so one round of checks (a Prisma query and Redis probe) serves every
+// caller for this long instead of running per request.
 const CHECK_TTL_MS = 10_000;
 // A fresh instance's Redis client is still connecting; ioredis queues the ping until it is ready.
 const REDIS_PING_TIMEOUT_MS = 2_000;
@@ -58,42 +56,6 @@ function redisFailureStatus(error: string, responseTime: number): ServiceStatus 
     error: required ? error : `Optional local Redis unavailable: ${error}`,
     lastChecked: new Date().toISOString(),
   };
-}
-
-// Firestore is an ingestion and compatibility projection, never the authority, so its failure
-// degrades the service rather than making it unhealthy.
-async function checkFirestoreProjection(): Promise<ServiceStatus> {
-  if (firebaseAdminIsDisabled()) {
-    return {
-      status: 'healthy',
-      lastChecked: new Date().toISOString(),
-    };
-  }
-
-  const start = Date.now();
-  try {
-    await adminDb.collection('_health').doc('ping').get();
-
-    const responseTime = Date.now() - start;
-
-    return {
-      status: responseTime < 1000 ? 'healthy' : 'degraded', // Warn if slow
-      responseTime,
-      lastChecked: new Date().toISOString(),
-    };
-  } catch (error) {
-    return {
-      status: 'degraded',
-      responseTime: Date.now() - start,
-      error:
-        process.env.NODE_ENV === 'production'
-          ? 'Firestore projection connectivity issue'
-          : error instanceof Error
-            ? error.message
-            : String(error),
-      lastChecked: new Date().toISOString(),
-    };
-  }
 }
 
 function pingRedisWithin(timeoutMs: number): Promise<string> {
@@ -201,24 +163,20 @@ function runChecks(): Promise<ServiceChecks> {
   if (cachedChecks && now - cachedChecks.at < CHECK_TTL_MS) {
     return cachedChecks.result;
   }
-  const result = Promise.all([
-    checkRelationalDatabase(),
-    checkFirestoreProjection(),
-    checkRedis(),
-    checkMetrics(),
-  ]).then(([relationalDatabase, firestoreProjection, redis, metrics]) => ({
-    database: relationalDatabase,
-    relationalDatabase,
-    firestoreProjection,
-    memory: checkMemory(),
-    redis,
-    metrics,
-  }));
+  const result = Promise.all([checkRelationalDatabase(), checkRedis(), checkMetrics()]).then(
+    ([relationalDatabase, redis, metrics]) => ({
+      database: relationalDatabase,
+      relationalDatabase,
+      memory: checkMemory(),
+      redis,
+      metrics,
+    })
+  );
   cachedChecks = { at: now, result };
   return result;
 }
 
-export async function GET(req: NextRequest) {
+export async function GET(req: NextRequest): Promise<NextResponse> {
   const tracer = withRequestTracing(req, { endpoint: 'health' });
 
   try {
@@ -263,7 +221,6 @@ export async function GET(req: NextRequest) {
           services: {
             database: services.database.status,
             relationalDatabase: services.relationalDatabase.status,
-            firestoreProjection: services.firestoreProjection.status,
             memory: services.memory.status,
             redis: services.redis.status,
             metrics: services.metrics.status,
@@ -286,7 +243,7 @@ export async function GET(req: NextRequest) {
 }
 
 // Liveness probe - simple endpoint that returns 200 if the service is running
-export async function HEAD(req: NextRequest) {
+export async function HEAD(req: NextRequest): Promise<NextResponse> {
   const tracer = withRequestTracing(req, { endpoint: 'health-liveness' });
 
   try {
@@ -302,20 +259,13 @@ export async function HEAD(req: NextRequest) {
 }
 
 // Readiness probe - comprehensive check for Kubernetes readiness
-export async function PATCH(req: NextRequest) {
+export async function PATCH(req: NextRequest): Promise<NextResponse> {
   const tracer = withRequestTracing(req, { endpoint: 'health-readiness' });
 
   try {
-    const {
-      database,
-      relationalDatabase,
-      firestoreProjection,
-      redis,
-      metrics: metricsCheck,
-    } = await runChecks();
+    const { database, relationalDatabase, redis, metrics: metricsCheck } = await runChecks();
 
-    // For readiness, we require all critical services to be healthy. The Firestore projection is
-    // reported but not critical.
+    // For readiness, we require all critical services to be healthy.
     const criticalServices = [database, metricsCheck];
     const redisReady = isRedisRequired()
       ? redis.status === 'healthy'
@@ -335,7 +285,6 @@ export async function PATCH(req: NextRequest) {
         services: {
           database: database.status,
           relationalDatabase: relationalDatabase.status,
-          firestoreProjection: firestoreProjection.status,
           redis: redis.status,
           metrics: metricsCheck.status,
         },

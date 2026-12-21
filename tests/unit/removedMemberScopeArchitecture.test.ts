@@ -31,7 +31,7 @@ describe('removed members stay out of new competition, ladder, and draft state',
   it('counts only active members for league settings and the user league list', () => {
     const activeCount = '_count: { select: { members: { where: { isActive: true } } } }';
 
-    expect(read('src/app/api/leagues/[id]/settings/route.ts')).toContain(activeCount);
+    expect(read('src/server/leagues/leagueSettingsService.ts')).toContain(activeCount);
     expect(read('src/app/api/leagues/user/[userId]/route.ts')).toContain(activeCount);
   });
 

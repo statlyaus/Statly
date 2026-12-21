@@ -112,12 +112,25 @@ describe('TipSheet progress and sticky save bar', () => {
     expect(screen.getByText('0 of 2 tipped')).toBeInTheDocument();
     expect(container.querySelector('[data-sticky-save="false"]')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Carlton$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Carlton/ }));
     expect(screen.getByText('1 of 2 tipped')).toBeInTheDocument();
     expect(container.querySelector('[data-sticky-save="true"]')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save tips' })).toBeEnabled();
 
-    fireEvent.click(screen.getByRole('button', { name: /Geelong$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Geelong/ }));
     expect(screen.getByText('All 2 tipped')).toBeInTheDocument();
+  });
+
+  it('supports quick-fill, margin presets, and discarding unsaved changes', () => {
+    render(<TipSheet initialView={SAMPLE_ROUND_VIEW} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tip all home' }));
+    expect(screen.getByText('All 2 tipped')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '18 pts' }));
+    expect(screen.getByLabelText('Winning margin')).toHaveValue(18);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(screen.getByText('0 of 2 tipped')).toBeInTheDocument();
   });
 });

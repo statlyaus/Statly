@@ -12,6 +12,8 @@ export interface TippingRules {
   readonly missedTip: TippingMissedTipRule;
   /** Extra points for a round where every played match was tipped right. */
   readonly perfectRoundBonus: number;
+  /** Whether a tipster's once-per-season Joker doubles their round points. */
+  readonly jokerEnabled?: boolean;
 }
 
 export const DEFAULT_TIPPING_RULES: TippingRules = { missedTip: 'AWAY', perfectRoundBonus: 0 };
@@ -74,6 +76,8 @@ export interface ScoredRound {
   /** Every match has a final or abandoned result. */
   readonly complete: boolean;
   readonly perfect: boolean;
+  /** True when the tipster's Joker doubled this round's points under the active rules. */
+  readonly jokerApplied?: boolean;
 }
 
 export interface TipsterScore {
@@ -221,6 +225,7 @@ export function scoreTipster(input: {
   tips: readonly StoredTip[];
   rules: TippingRules;
   now: Date;
+  jokerRound?: number | null;
 }): TipsterScore {
   const { rules, now } = input;
   const index =
@@ -322,15 +327,18 @@ export function scoreTipster(input: {
     });
 
     const perfect = complete && anyPlayed && allRight;
+    const basePoints = correct + (perfect ? rules.perfectRoundBonus : 0);
+    const jokerApplied = Boolean(rules.jokerEnabled && input.jokerRound === round);
     rounds.push({
       round,
       picks,
       marginMatchUid: marginMatch.matchUid,
       correct,
-      points: correct + (perfect ? rules.perfectRoundBonus : 0),
+      points: jokerApplied ? basePoints * 2 : basePoints,
       marginError,
       complete,
       perfect,
+      ...(jokerApplied ? { jokerApplied: true } : {}),
     });
   }
 

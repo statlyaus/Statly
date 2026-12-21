@@ -2,23 +2,13 @@ import crypto from 'node:crypto';
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const queueAddMock = vi.hoisted(() => vi.fn());
 const redisSetMock = vi.hoisted(() => vi.fn());
-const redisEvalMock = vi.hoisted(() => vi.fn());
 const countRateLimitHitMock = vi.hoisted(() => vi.fn());
+const loggerInfoMock = vi.hoisted(() => vi.fn());
 
-vi.mock('bullmq', () => ({
-  // Vitest 4 only constructs mocks whose implementation uses `function` or `class`.
-  Queue: vi.fn(function () {
-    return { add: queueAddMock };
-  }),
-}));
 vi.mock('@/server/realtime/scalableConnection', () => ({
   getPublisherClient: () => ({
     set: redisSetMock,
-    eval: redisEvalMock,
-    incr: vi.fn().mockResolvedValue(1),
-    expire: vi.fn().mockResolvedValue(1),
   }),
 }));
 vi.mock('@/lib/redis', () => ({ redisClient: { getClient: () => null } }));
@@ -28,7 +18,7 @@ vi.mock('@/lib/rateLimit', async (importOriginal) => ({
 }));
 vi.mock('@/lib/logger', () => ({
   logger: {
-    info: vi.fn(),
+    info: loggerInfoMock,
     warn: vi.fn(),
     error: vi.fn(),
   },
@@ -64,28 +54,25 @@ describe('performance analytics contract', () => {
     vi.clearAllMocks();
     vi.unstubAllEnvs();
     vi.stubEnv('REDIS_URL', 'redis://127.0.0.1:6379');
-    queueAddMock.mockResolvedValue({ id: 'queued-job' });
     redisSetMock.mockResolvedValue('OK');
-    redisEvalMock.mockResolvedValue(1);
     countRateLimitHitMock.mockResolvedValue({ count: 1, resetAt: Date.now() + 60_000 });
   });
 
   it.each(['FCP', 'TTFB'] as const)(
-    'queues valid %s metrics with a BullMQ-safe job ID',
+    'logs sanitized %s metrics and answers 204 without enqueuing to Redis',
     async (name) => {
       const suffix = `${name.toLowerCase()}-${Date.now()}`;
       const response = await POST(metricRequest(name, suffix));
 
-      expect(response.status).toBe(200);
-      expect(queueAddMock).toHaveBeenCalledOnce();
-      const [, payload, options] = queueAddMock.mock.calls[0] as [
-        string,
-        { url: string },
-        { jobId: string },
-      ];
-      expect(payload.url).toBe('http://localhost:3000/dashboard');
-      expect(options.jobId).toMatch(/^[a-f0-9]{64}$/);
-      expect(options.jobId).not.toContain(':');
+      expect(response.status).toBe(204);
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      expect(loggerInfoMock).toHaveBeenCalledWith(
+        'Performance metric received',
+        expect.objectContaining({
+          metric: name,
+          url: 'http://localhost:3000/dashboard',
+        })
+      );
       const expectedRateLimitHash = crypto
         .createHash('sha256')
         .update('203.0.113.7')
@@ -107,7 +94,7 @@ describe('performance analytics contract', () => {
     expect(first).toBe(second);
   });
 
-  it('returns 429 without queueing once a client spends its 60 per minute', async () => {
+  it('returns 429 once a client spends its 60 per minute', async () => {
     countRateLimitHitMock.mockResolvedValueOnce({ count: 61, resetAt: Date.now() + 30_000 });
 
     const response = await POST(metricRequest('FCP', `limited-${Date.now()}`));
@@ -115,7 +102,6 @@ describe('performance analytics contract', () => {
     expect(response.status).toBe(429);
     await expect(response.json()).resolves.toEqual({ success: false, error: 'Too Many Requests' });
     expect(response.headers.get('cache-control')).toBe('no-store');
-    expect(queueAddMock).not.toHaveBeenCalled();
     expect(redisSetMock).not.toHaveBeenCalled();
   });
 
@@ -124,11 +110,11 @@ describe('performance analytics contract', () => {
 
     const response = await POST(metricRequest('TTFB', `edge-${Date.now()}`));
 
-    expect(response.status).toBe(200);
-    expect(queueAddMock).toHaveBeenCalledOnce();
+    expect(response.status).toBe(204);
+    expect(loggerInfoMock).toHaveBeenCalledOnce();
   });
 
-  it('returns 400 for an invalid metric without touching the queue', async () => {
+  it('returns 400 for an invalid metric', async () => {
     const response = await POST(
       new NextRequest('http://localhost:3000/api/analytics/performance', {
         method: 'POST',
@@ -141,10 +127,20 @@ describe('performance analytics contract', () => {
     );
 
     expect(response.status).toBe(400);
-    expect(queueAddMock).not.toHaveBeenCalled();
+    expect(loggerInfoMock).not.toHaveBeenCalled();
   });
 
-  it('logs the metric and answers 204 without a queue when Redis is not configured', async () => {
+  it('ignores duplicate (sessionId, id) beacons with 202', async () => {
+    const suffix = `dup-${Date.now()}`;
+
+    const first = await POST(metricRequest('FCP', suffix));
+    const second = await POST(metricRequest('FCP', suffix));
+
+    expect(first.status).toBe(204);
+    expect(second.status).toBe(202);
+  });
+
+  it('logs the metric and answers 204 when Redis is not configured', async () => {
     vi.stubEnv('REDIS_URL', '');
     vi.stubEnv('REDIS_HOST', '');
     vi.stubEnv('REDIS_CLUSTER_NODES', '');
@@ -152,32 +148,8 @@ describe('performance analytics contract', () => {
     const response = await POST(metricRequest('FCP', `no-redis-${Date.now()}`));
 
     expect(response.status).toBe(204);
-    expect(queueAddMock).not.toHaveBeenCalled();
-  });
-
-  it('reports enqueue failures as retryable and releases the de-duplication claim', async () => {
-    const suffix = `retry-${Date.now()}`;
-    queueAddMock.mockRejectedValueOnce(new Error('queue unavailable'));
-
-    const failedResponse = await POST(metricRequest('FCP', suffix));
-
-    expect(failedResponse.status).toBe(503);
-    await expect(failedResponse.json()).resolves.toEqual({
-      success: false,
-      error: 'Performance metric service unavailable',
-    });
-    const [, claimToken] = redisSetMock.mock.calls[0] as [string, string];
-    expect(claimToken).toMatch(/^[0-9a-f-]{36}$/);
-    expect(redisEvalMock).toHaveBeenCalledWith(
-      expect.stringContaining("redis.call('get', KEYS[1]) == ARGV[1]"),
-      1,
-      `metrics:dedup:session-${suffix}:v5-${suffix}`,
-      claimToken
-    );
-
-    const retryResponse = await POST(metricRequest('FCP', suffix));
-    expect(retryResponse.status).toBe(200);
-    expect(queueAddMock).toHaveBeenCalledTimes(2);
+    expect(redisSetMock).not.toHaveBeenCalled();
+    expect(loggerInfoMock).toHaveBeenCalledOnce();
   });
 
   it('distinguishes Web Vitals from custom application timings', () => {
