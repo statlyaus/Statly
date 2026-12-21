@@ -16,11 +16,11 @@ export interface LiveMatchData {
 }
 
 /**
- * The AFL matches in progress and their player stats, read from the ETL's Firestore projection.
- * The Match Centre reads this instead of the browser Firestore SDK, which the rules do not allow
- * to read `player_match_stats`.
+ * The AFL matches in progress and their player stats, read from the canonical PostgreSQL
+ * `afl_matches` and `player_match_stats` tables. The Match Centre reads this authenticated route
+ * instead of querying a datastore directly from the browser.
  */
-export async function GET(request: NextRequest) {
+export async function GET(request: NextRequest): Promise<NextResponse> {
   const userId = await getAuthenticatedUserId(request);
   if (!userId) return commonErrors.unauthorized();
 

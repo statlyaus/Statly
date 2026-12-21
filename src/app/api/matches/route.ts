@@ -1,14 +1,14 @@
 export const runtime = 'nodejs';
 
-import type { NextRequest } from 'next/server';
+import type { NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
 import { commonErrors, successResponse } from '@/lib/apiResponse';
 import { mapRoundFixture, parseFixtureRound, parseFixtureSeason } from '@/lib/matchMapper';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { getRoundMatchesResult } from '@/server/etl/etlRoundData';
 
-/** A round's AFL fixture, as the ETL wrote it to Firestore `matches`. */
-export async function GET(request: NextRequest) {
+/** A round's AFL fixture, read from the PostgreSQL `afl_matches` table populated by the ETL. */
+export async function GET(request: NextRequest): Promise<NextResponse> {
   const userId = await getAuthenticatedUserId(request);
   if (!userId) return commonErrors.unauthorized();
 

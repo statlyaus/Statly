@@ -205,7 +205,7 @@ async function resolveTradePlayerSelection(
 
 /**
  * A player whose AFL game has started this round cannot be traded until the round ends. Match
- * timing is read before the trade transaction, so the transaction never waits on Firestore.
+ * timing is read before the trade transaction so the write transaction stays short and self-contained.
  */
 async function enforcePlayersMovable(
   leagueId: string,

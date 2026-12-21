@@ -1,5 +1,5 @@
-// Maps the AFL fixture the ETL writes to Firestore `matches` (etl/fixtureIngest.ts) into the DTO
-// the round matches page and `/api/matches` serve.
+// Maps the AFL fixture rows the ETL writes to PostgreSQL `afl_matches` (etl/fixtureIngest.ts) into
+// the DTO the round matches page and `/api/matches` serve.
 
 import type { ETLMatch } from '@/lib/etlIntegration';
 
