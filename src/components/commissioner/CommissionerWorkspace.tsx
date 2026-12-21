@@ -13,6 +13,7 @@ import type {
 import { alertStyles, buttonStyles, fieldStyles, tableStyles } from '@/components/ui/controlStyles';
 import { ShareButton } from '@/components/ui/ShareButton';
 import { INVITE_ACCESS_SUMMARY } from '@/lib/leagues/inviteAccess';
+import { leagueJoinUrl } from '@/lib/statlyOrigins';
 import { cn } from '@/lib/utils';
 
 interface CommissionerWorkspaceProps {
@@ -116,7 +117,7 @@ export default function CommissionerWorkspace({
           <ShareButton
             title={`Join ${league.name} on Statly`}
             text={`Join ${league.name} on Statly with invite code ${league.inviteCode}.`}
-            url={`https://fantasy.statly.com.au/leagues/join?code=${encodeURIComponent(league.inviteCode)}`}
+            url={leagueJoinUrl(league.inviteCode)}
             label="Share invite"
             // Stacked on a phone, every action is full width (Apple, Lockups: same size in a group).
             className="max-sm:items-stretch"

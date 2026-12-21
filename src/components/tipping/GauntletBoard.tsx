@@ -13,7 +13,7 @@ import {
   noTilt,
 } from '@/components/ui/controlStyles';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { authenticatedFetch } from '@/lib/authenticatedFetch';
+import { saveGauntletPick } from '@/lib/tippingClient';
 import { cn } from '@/lib/utils';
 import type { GauntletMatchOption, GauntletView } from '@/server/tipping/gauntlet';
 import type { TeamFormPip, TeamLadderStanding } from '@/server/tipping/matchIntel';
@@ -182,41 +182,25 @@ export function GauntletBoard({
     setSavingClub(pickedClub);
     setMessage(null);
     try {
-      const response = await authenticatedFetch('/api/tipping/gauntlet', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          season: view.season,
-          round: view.round,
-          matchUid,
-          pickedClub,
-        }),
+      const result = await saveGauntletPick({
+        season: view.season,
+        round: view.round,
+        matchUid,
+        pickedClub,
       });
-      const body = (await response.json().catch(() => null)) as
-        | { success: true; data: { gauntlet: GauntletView | null } }
-        | { success: false; error?: string }
-        | null;
-      if (!response.ok || !body?.success) {
+      if (!result.ok) {
         setMessage({
           tone: 'error',
-          text:
-            body && !body.success && body.error
-              ? body.error
-              : 'Gauntlet pick not saved. Check your connection and try again.',
+          text: result.error,
         });
         return;
       }
-      if (body.data.gauntlet) {
-        setView(body.data.gauntlet);
+      if (result.data.gauntlet) {
+        setView(result.data.gauntlet);
       }
       setMessage({
         tone: 'success',
         text: `Gauntlet pick set to ${pickedClub} for ${roundLabel(view.round)}.`,
-      });
-    } catch {
-      setMessage({
-        tone: 'error',
-        text: 'Gauntlet pick not saved. Check your connection and try again.',
       });
     } finally {
       setSavingClub(null);

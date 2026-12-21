@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 
+import { STATLY_PUBLIC_ORIGIN } from '@/lib/statlyOrigins';
+
 /** The public site's address. The root layout's `metadataBase`, so page paths resolve against it. */
-export const SITE_ORIGIN = 'https://statly.com.au';
+export const SITE_ORIGIN = STATLY_PUBLIC_ORIGIN;
 
 export interface ShareImage {
   readonly url: string;

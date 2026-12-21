@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 
 import { INVITE_ACCESS_SUMMARY } from '@/lib/leagues/inviteAccess';
 import { MIN_LEAGUE_TEAMS } from '@/lib/leagues/leagueCapacity';
+import { leagueJoinUrl } from '@/lib/statlyOrigins';
 import { CategoryBoxScore, MatchupScoreLine } from '@/components/scores/MatchupScore';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { ShareButton } from '@/components/ui/ShareButton';
@@ -131,7 +132,7 @@ export function SetupChecklist({
           <ShareButton
             title={`Join ${league.name} on Statly`}
             text={`Join ${league.name} on Statly with invite code ${league.code}.`}
-            url={`https://fantasy.statly.com.au/leagues/join?code=${encodeURIComponent(league.code)}`}
+            url={leagueJoinUrl(league.code)}
             label="Share invite"
             variant="primary"
           />

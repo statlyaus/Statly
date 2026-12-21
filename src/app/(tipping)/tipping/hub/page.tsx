@@ -3,10 +3,9 @@ import { redirect } from 'next/navigation';
 import type { ReactElement } from 'react';
 
 import { TippingHub } from '@/components/tipping/TippingHub';
-import { prisma } from '@/lib/prisma';
 import { loginRedirectPath } from '@/lib/safeRedirect';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
-import { loadMyTippingComps, loadTippingRound } from '@/server/tipping/readModels';
+import { loadTippingHubView } from '@/server/tipping/readModels';
 
 export const metadata: Metadata = { title: 'Hub' };
 export const dynamic = 'force-dynamic';
@@ -20,11 +19,6 @@ export default async function TippingHubPage({
   const userId = await getAuthenticatedUserIdFromServerContext();
   if (!userId) redirect(loginRedirectPath('/tipping/hub', params));
 
-  const [round, comps, user] = await Promise.all([
-    loadTippingRound({ userId }),
-    loadMyTippingComps({ userId }),
-    prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } }),
-  ]);
-
-  return <TippingHub round={round} comps={comps} displayName={user?.displayName ?? ''} />;
+  const view = await loadTippingHubView({ userId });
+  return <TippingHub round={view.round} comps={view.comps} displayName={view.displayName} />;
 }

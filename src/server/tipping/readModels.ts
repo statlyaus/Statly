@@ -622,3 +622,48 @@ export async function loadPublicTippingPreview(
     return null;
   }
 }
+
+export interface TippingHubView {
+  readonly round: TippingRoundView | null;
+  readonly comps: readonly TippingCompSummary[];
+  readonly displayName: string;
+}
+
+export interface TippingCompsHubView {
+  readonly comps: readonly TippingCompSummary[];
+  readonly displayName: string;
+}
+
+type HubReadClient = ReadClient & Pick<PrismaClient, 'user'>;
+
+/** Loads all data needed by the signed-in Tipping Hub in one server boundary call. */
+export async function loadTippingHubView(
+  input: { userId: string; now?: Date },
+  client: HubReadClient = prisma
+): Promise<TippingHubView> {
+  const [round, comps, user] = await Promise.all([
+    loadTippingRound({ userId: input.userId, now: input.now }, client),
+    loadMyTippingComps({ userId: input.userId, now: input.now }, client),
+    client.user.findUnique({ where: { id: input.userId }, select: { displayName: true } }),
+  ]);
+  return {
+    round,
+    comps,
+    displayName: user?.displayName ?? '',
+  };
+}
+
+/** Loads the signed-in user's tipping comps and default tipping display name. */
+export async function loadTippingCompsHubView(
+  input: { userId: string; now?: Date },
+  client: HubReadClient = prisma
+): Promise<TippingCompsHubView> {
+  const [comps, user] = await Promise.all([
+    loadMyTippingComps({ userId: input.userId, now: input.now }, client),
+    client.user.findUnique({ where: { id: input.userId }, select: { displayName: true } }),
+  ]);
+  return {
+    comps,
+    displayName: user?.displayName ?? '',
+  };
+}

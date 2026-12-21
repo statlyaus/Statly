@@ -1,5 +1,6 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 
+import { STATLY_PUBLIC_ORIGIN } from '@/lib/statlyOrigins';
 import { createUnsubscribeToken } from './unsubscribeToken';
 
 export const RESEND_API_URL = 'https://api.resend.com/emails';
@@ -188,7 +189,7 @@ export async function dispatchPendingEmailNotifications(
   const baseUrl = (
     options.baseUrl ??
     process.env.NEXT_PUBLIC_APP_URL ??
-    'https://statly.com.au'
+    STATLY_PUBLIC_ORIGIN
   ).trim();
   const now = options.now ?? new Date();
 

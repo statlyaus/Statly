@@ -3,7 +3,9 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 
 import LegalLinks from '@/components/LegalLinks';
+import { BrandMasthead } from '@/components/brand/BrandMasthead';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
+import { SkipToContentLink } from '@/components/navigation/SkipToContentLink';
 import { StatlyProductSwitcher } from '@/components/navigation/StatlyProductSwitcher';
 import {
   STATLY_FANTASY_ORIGIN,
@@ -75,12 +77,7 @@ export function TippingHomePage({
 } = {}): ReactElement {
   return (
     <div data-product="tipping" className="flex min-h-dvh flex-col bg-muted text-foreground">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-cut focus:border-2 focus:border-foreground focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-foreground focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:outline-offset-4"
-      >
-        Skip to content
-      </a>
+      <SkipToContentLink outlineTone="ring" />
 
       <header className="ground-sun sticky top-0 z-40 border-b border-border">
         <nav
@@ -120,66 +117,35 @@ export function TippingHomePage({
       </header>
 
       <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
-        <section
-          aria-labelledby="tipping-hero-heading"
-          data-illustration
-          className="ground-sun relative overflow-hidden"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element -- decorative SVG cropped by CSS */}
-          <img
-            src="/brand/masthead-mcg-sun.svg"
-            alt=""
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 hidden h-full w-full object-cover object-bottom sm:block"
-          />
-          <div className="relative mx-auto max-w-6xl px-4 pb-12 pt-8 sm:px-6 sm:pb-16 sm:pt-10 lg:px-10 lg:pb-20">
-            <div className="relative">
-              {/* eslint-disable-next-line @next/next/no-img-element -- decorative SVG cropped by CSS */}
-              <img
-                src="/brand/masthead-mcg-sun.svg"
-                alt=""
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-8 bottom-0 -left-4 -right-4 h-[calc(100%+2rem)] w-[calc(100%+2rem)] max-w-none object-cover object-right-bottom sm:hidden"
-              />
-              <p className="relative m-0 justify-self-start pt-[0.3em]">
-                <StatlyWordmark size="mast" className="mb-[0.12em] -ml-[0.034em]" />
-              </p>
-            </div>
-            <div className="mt-4 max-w-2xl space-y-4">
-              <h1
-                id="tipping-hero-heading"
-                className="text-balance font-display text-[clamp(2rem,5vw,3.5rem)] font-black leading-[0.95] tracking-[-0.04em]"
-              >
-                footy tipping with your mates.
-              </h1>
-              <p className="max-w-[54ch] font-sans text-base leading-relaxed sm:text-lg">
-                Tip the winner of every AFL match, start a comp for your office or family, and see
-                who tipped what once each game bounces.
-              </p>
-            </div>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link
-                href={REGISTER_HREF}
-                className={buttonStyles({ variant: 'primary', size: 'lg' })}
-              >
-                Start tipping
-                <ArrowRight className="size-5" aria-hidden="true" />
-              </Link>
-              <Link
-                href={COMPS_LOGIN_HREF}
-                className={buttonStyles({ variant: 'outline', size: 'lg' })}
-              >
-                Join a comp with a code
-              </Link>
-              <Link
-                href={HUB_LOGIN_HREF}
-                className={buttonStyles({ variant: 'ghost', size: 'lg' })}
-              >
-                Sign in to your comps
-              </Link>
-            </div>
+        <BrandMasthead variant="sun" ariaLabelledBy="tipping-hero-heading">
+          <div className="mt-4 max-w-2xl space-y-4">
+            <h1
+              id="tipping-hero-heading"
+              className="text-balance font-display text-[clamp(2rem,5vw,3.5rem)] font-black leading-[0.95] tracking-[-0.04em]"
+            >
+              footy tipping with your mates.
+            </h1>
+            <p className="max-w-[54ch] font-sans text-base leading-relaxed sm:text-lg">
+              Tip the winner of every AFL match, start a comp for your office or family, and see who
+              tipped what once each game bounces.
+            </p>
           </div>
-        </section>
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <Link href={REGISTER_HREF} className={buttonStyles({ variant: 'primary', size: 'lg' })}>
+              Start tipping
+              <ArrowRight className="size-5" aria-hidden="true" />
+            </Link>
+            <Link
+              href={COMPS_LOGIN_HREF}
+              className={buttonStyles({ variant: 'outline', size: 'lg' })}
+            >
+              Join a comp with a code
+            </Link>
+            <Link href={HUB_LOGIN_HREF} className={buttonStyles({ variant: 'ghost', size: 'lg' })}>
+              Sign in to your comps
+            </Link>
+          </div>
+        </BrandMasthead>
 
         <section
           aria-labelledby="tipping-rules-heading"

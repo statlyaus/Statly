@@ -2,6 +2,7 @@ import 'server-only';
 
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
+import { STATLY_FANTASY_ORIGIN } from '@/lib/statlyOrigins';
 
 import { buildUnsubscribeUrl, enqueueEmailNotification } from './emailDispatcher';
 
@@ -12,7 +13,7 @@ function resolveAppBaseUrl(): string {
   return (
     process.env.NEXT_PUBLIC_APP_URL?.trim() ||
     process.env.APP_URL?.trim() ||
-    'https://fantasy.statly.com.au'
+    STATLY_FANTASY_ORIGIN
   ).replace(/\/+$/, '');
 }
 

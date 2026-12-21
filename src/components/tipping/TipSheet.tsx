@@ -11,8 +11,8 @@ import {
   textLinkStyles,
 } from '@/components/ui/controlStyles';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
+import { clearTippingJokerRound, saveRoundTips, setTippingJokerRound } from '@/lib/tippingClient';
 import { cn } from '@/lib/utils';
 import type { GauntletView } from '@/server/tipping/gauntlet';
 import type {
@@ -191,49 +191,26 @@ export function TipSheet({
         pickedClub: draft[match.matchUid]?.pickedClub,
         margin: match.isMarginMatch ? (draft[match.matchUid]?.margin ?? null) : null,
       }));
-      const response = await authenticatedFetch(
-        `/api/tipping/rounds/${view.season}/${view.round}`,
-        {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ tips }),
-        }
-      );
-      const body = (await response.json().catch(() => null)) as
-        | {
-            success: true;
-            data: {
-              saved: { matchUid: string }[];
-              refused: { matchUid: string; reason: keyof typeof REFUSAL_TEXT }[];
-              round: TippingRoundView | null;
-            };
-          }
-        | { success: false; error?: string }
-        | null;
-      if (!response.ok || !body || !body.success) {
+      const result = await saveRoundTips({ season: view.season, round: view.round, tips });
+      if (!result.ok) {
         setMessage({
           tone: 'error',
-          text: `Tips not saved. ${body && !body.success && body.error ? body.error : 'Nothing changed. Check your connection and try again.'}`,
+          text: `Tips not saved. ${result.error}`,
         });
         return;
       }
-      if (body.data.round) {
-        setView(body.data.round);
-        setDraft(draftFrom(body.data.round));
+      if (result.data.round) {
+        setView(result.data.round);
+        setDraft(draftFrom(result.data.round));
       }
       const names = new Map(view.matches.map((match) => [match.matchUid, matchName(match)]));
-      const refused = body.data.refused
+      const refused = result.data.refused
         .map((tip) => `${names.get(tip.matchUid) ?? tip.matchUid}: ${REFUSAL_TEXT[tip.reason]}`)
         .join('; ');
-      const saved = body.data.saved.length;
+      const saved = result.data.saved.length;
       setMessage({
         tone: refused ? 'error' : 'success',
         text: `${saved === 1 ? 'One tip' : `${saved} tips`} saved for ${roundLabel(view.round)}.${refused ? ` Not saved: ${refused}.` : ''}`,
-      });
-    } catch {
-      setMessage({
-        tone: 'error',
-        text: 'Tips not saved. Check your connection and try again.',
       });
     } finally {
       setSaving(false);
@@ -245,26 +222,14 @@ export function TipSheet({
     setJokerError(null);
     const activeHere = jokerRound === view.round;
     try {
-      const response = await authenticatedFetch('/api/tipping/joker', {
-        method: activeHere ? 'DELETE' : 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(
-          activeHere ? { season: view.season } : { season: view.season, round: view.round }
-        ),
-      });
-      const body = (await response.json().catch(() => null)) as
-        { success: true } | { success: false; error?: string } | null;
-      if (!response.ok || !body?.success) {
-        setJokerError(
-          body && !body.success && body.error
-            ? body.error
-            : 'Joker could not be updated. Try again.'
-        );
+      const result = activeHere
+        ? await clearTippingJokerRound({ season: view.season })
+        : await setTippingJokerRound({ season: view.season, round: view.round });
+      if (!result.ok) {
+        setJokerError(result.error);
         return;
       }
       setJokerRound(activeHere ? null : view.round);
-    } catch {
-      setJokerError('Joker could not be updated. Check your connection and try again.');
     } finally {
       setJokerBusy(false);
     }
