@@ -118,7 +118,6 @@ Browser Firebase code is split by capability instead of passing through a combin
 - the authentication boundary initializes Auth synchronously so session restoration can subscribe
   immediately, preferring IndexedDB persistence before browser-local persistence and preserving the
   popup/redirect resolver;
-- the Firestore boundary owns the browser database instance and optional emulator connection;
 - the analytics boundary initializes asynchronously after hydration, only when supported and when a
   measurement ID is configured, and never while emulators are active.
 
@@ -127,10 +126,9 @@ authentication service worker is a separate JavaScript realm and intentionally p
 initialization with IndexedDB persistence; it must not import the browser boundary.
 
 `src/lib/etlIntegration.ts` holds only the ETL record types and the transform into the legacy
-player-stat format; it no longer reads Firestore. Server ETL reads go through the Admin SDK in
-`src/server/etl/etlRoundData.ts`, and the Match Centre (`/matches`) reads `GET /api/matches/live`,
-an authenticated route over the same module, because the Firestore rules give the browser no read of
-`player_match_stats`.
+player-stat format; it no longer reads Firestore. Server ETL reads go through PostgreSQL
+(`AflMatch`, `AflMatchResult`, and `PlayerMatchStat`) via `src/server/etl/etlRoundData.ts`, and the
+Match Centre (`/matches`) reads `GET /api/matches/live` over the same module.
 
 Firestore is not the long-term authority for transactional fantasy state. Every remaining fallback or
 dual-write path needs an owner, parity check, removal condition, and failure policy. A projection
