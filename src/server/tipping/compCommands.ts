@@ -1,11 +1,6 @@
 import { randomInt } from 'node:crypto';
 
-import {
-  Prisma,
-  type PrismaClient,
-  type TippingComp,
-  type TippingMissedTipRule,
-} from '@prisma/client';
+import { Prisma, type PrismaClient, type TippingMissedTipRule } from '@prisma/client';
 
 import { buildExternalUserEmail } from '@/lib/externalUserEmail';
 import { prisma } from '@/lib/prisma';
@@ -30,7 +25,8 @@ export type CompCommandCode =
   | 'owner-cannot-leave'
   | 'not-member'
   | 'season-not-over'
-  | 'already-renewed';
+  | 'already-renewed'
+  | 'comp-renewed';
 
 export type CompCommandResult<T> =
   { ok: true; data: T } | { ok: false; code: CompCommandCode; message: string };
@@ -201,20 +197,6 @@ export async function createTippingComp(
   throw new Error('Could not reserve a unique tipping invite code');
 }
 
-async function newestRenewal(
-  tx: Prisma.TransactionClient,
-  comp: TippingComp
-): Promise<TippingComp> {
-  let current = comp;
-  // Each step is a later season, so the chain is short; the bound only guards against a bad row.
-  for (let hop = 0; hop < 100; hop += 1) {
-    const next = await tx.tippingComp.findUnique({ where: { renewedFromCompId: current.id } });
-    if (!next) return current;
-    current = next;
-  }
-  return current;
-}
-
 export async function joinTippingComp(
   input: { userId: string; code: unknown; displayName: unknown },
   client: CompClient = prisma
@@ -231,19 +213,26 @@ export async function joinTippingComp(
     return fail('invalid-input', 'Give yourself a tipping name of up to 40 characters.');
 
   return client.$transaction(async (tx) => {
-    const found = await tx.tippingComp.findUnique({ where: { inviteCode: code } });
-    if (!found) return fail('not-found', 'No comp uses that code. Check it with whoever sent it.');
+    const comp = await tx.tippingComp.findUnique({ where: { inviteCode: code } });
+    if (!comp) return fail('not-found', 'No comp uses that code. Check it with whoever sent it.');
     // Lock the comp row so the member cap holds against joins at the same moment, and re-check
     // the code under the lock in case the owner just issued a new one.
     const locked = await tx.$queryRaw<{ id: string }[]>`
-      SELECT "id" FROM "TippingComp" WHERE "id" = ${found.id} AND "inviteCode" = ${code} FOR UPDATE`;
+      SELECT "id" FROM "TippingComp" WHERE "id" = ${comp.id} AND "inviteCode" = ${code} FOR UPDATE`;
     if (locked.length === 0) {
       return fail('not-found', 'No comp uses that code. Check it with whoever sent it.');
     }
-    // A renewed comp's code joins the newest season of it, so last year's link still works.
-    const comp = await newestRenewal(tx, found);
-    if (comp.id !== found.id && !(await lockComp(tx, comp.id))) {
-      return fail('not-found', 'No comp uses that code. Check it with whoever sent it.');
+    // A renewed comp's code is retired: it must not let anyone (a removed tipster included) into
+    // the renewal, which has its own code.
+    const renewal = await tx.tippingComp.findUnique({
+      where: { renewedFromCompId: comp.id },
+      select: { season: true },
+    });
+    if (renewal) {
+      return fail(
+        'comp-renewed',
+        `${comp.name} continues in ${renewal.season}. Ask the owner for the new code.`
+      );
     }
     const existing = await tx.tippingCompMember.findUnique({
       where: { compId_userId: { compId: comp.id, userId: input.userId } },
@@ -348,7 +337,8 @@ export async function removeTippingMember(
     if (input.memberUserId === comp.ownerId) {
       return fail('owner-cannot-leave', 'The owner stays in the comp they run.');
     }
-    // Same lock as renew, so a renewal at the same moment cannot carry the removed tipster over.
+    // Same lock as renew, so the two never interleave. A removal after a renew does not touch the
+    // renewal; the owner removes the tipster there too.
     await lockComp(tx, comp.id);
     const removed = await tx.tippingCompMember.deleteMany({
       where: { compId: comp.id, userId: input.memberUserId },
@@ -370,8 +360,8 @@ export async function leaveTippingComp(
       where: { compId_userId: { compId: comp.id, userId: input.userId } },
     });
     if (!membership) return fail('not-member', 'You are not in this comp.');
-    // Lock the comp row so a concurrent join cannot land between the count and delete, and a
-    // renewal at the same moment cannot carry a tipster who is leaving.
+    // Lock the comp row so a concurrent join cannot land between the count and delete, and so a
+    // leave and a renew never interleave. Leaving after a renew does not touch the renewal.
     await lockComp(tx, comp.id);
     if (comp.ownerId === input.userId) {
       const others = await tx.tippingCompMember.count({

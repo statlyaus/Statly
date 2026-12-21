@@ -26,6 +26,7 @@ const STATUS: Record<FailureCode, number> = {
   'owner-cannot-leave': 409,
   'season-not-over': 409,
   'already-renewed': 409,
+  'comp-renewed': 409,
   eliminated: 409,
   'club-already-used': 409,
   'match-locked': 409,

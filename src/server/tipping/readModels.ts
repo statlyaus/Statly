@@ -417,7 +417,8 @@ export interface TippingCompView {
     readonly id: string;
     readonly name: string;
     readonly season: number;
-    readonly inviteCode: string;
+    /** Null once the comp has been renewed: its code is retired. */
+    readonly inviteCode: string | null;
     readonly missedTip: TippingMissedTipRule;
     readonly perfectRoundBonus: number;
     readonly jokerEnabled?: boolean;
@@ -561,7 +562,7 @@ export async function loadTippingCompView(
       id: comp.id,
       name: comp.name,
       season: comp.season,
-      inviteCode: comp.inviteCode,
+      inviteCode: comp.renewal ? null : comp.inviteCode,
       missedTip: comp.missedTip,
       perfectRoundBonus: comp.perfectRoundBonus,
       jokerEnabled: comp.jokerEnabled,

@@ -197,7 +197,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
         <h1 className="break-words font-display text-3xl font-black tracking-[-0.03em] text-foreground">
           {comp.name}
         </h1>
-        {continuesIn ? null : (
+        {continuesIn || !comp.inviteCode ? null : (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-sans text-sm text-foreground">
             <span>
               Comp code{' '}

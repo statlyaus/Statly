@@ -514,14 +514,38 @@ describe('tipping comps', () => {
       expect(view?.renewal?.continuesIn).toEqual({ season: NEXT, compId: null });
     });
 
-    it('sends a join with last season’s code to the renewed comp', async () => {
+    it('retires a renewed comp’s code, so nobody joins through it', async () => {
       const old = await compWithMember();
       const renewed = await renewTippingComp({ userId: OWNER, compId: old.id, season: NEXT });
       if (!renewed.ok) throw new Error('renew failed');
       expect(
         await joinTippingComp({ userId: OUTSIDER, code: old.inviteCode, displayName: 'New' })
-      ).toMatchObject({ ok: true, data: { id: renewed.data.id } });
+      ).toMatchObject({ ok: false, code: 'comp-renewed' });
       expect(await prisma.tippingCompMember.count({ where: { compId: old.id } })).toBe(2);
+      expect(await prisma.tippingCompMember.count({ where: { compId: renewed.data.id } })).toBe(2);
+      const view = await loadTippingCompView({ userId: MEMBER, compId: old.id });
+      expect(view?.comp.inviteCode).toBeNull();
+    });
+
+    it('keeps a tipster removed from the renewal out, even with last season’s code', async () => {
+      const old = await compWithMember();
+      const renewed = await renewTippingComp({ userId: OWNER, compId: old.id, season: NEXT });
+      if (!renewed.ok) throw new Error('renew failed');
+      const removed = await removeTippingMember({
+        userId: OWNER,
+        compId: renewed.data.id,
+        memberUserId: MEMBER,
+      });
+      if (!removed.ok) throw new Error('remove failed');
+
+      expect(
+        await joinTippingComp({ userId: MEMBER, code: old.inviteCode, displayName: 'Jess' })
+      ).toMatchObject({ ok: false, code: 'comp-renewed' });
+      expect(
+        await prisma.tippingCompMember.count({
+          where: { compId: renewed.data.id, userId: MEMBER },
+        })
+      ).toBe(0);
     });
 
     it('answers an owner who is no longer in the renewal with a conflict', async () => {
