@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
@@ -26,7 +25,6 @@ export function TeamSettingsPanel({
   currentMember?: LeagueMember;
   onMemberChange?: (member: LeagueMember) => void;
 }): React.JSX.Element {
-  const router = useRouter();
   const form = useTeamSettings({ league, currentUserId, currentMember, onMemberChange });
   const { teamSettingsMessage } = form;
   const [socialPreferences, setSocialPreferences] = useState<SocialNotificationPreferences>(() => ({
@@ -101,13 +99,14 @@ export function TeamSettingsPanel({
         setLeaveError(body?.error || 'Could not leave this league right now.');
         return;
       }
-      router.push('/dashboard');
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- Leaving a league intentionally reloads to clear mounted league providers.
+      window.location.assign('/dashboard');
     } catch {
       setLeaveError('Could not leave this league right now. Please try again.');
     } finally {
       setLeavingLeague(false);
     }
-  }, [confirm, currentUserId, isOwner, league.id, league.name, router]);
+  }, [confirm, currentUserId, isOwner, league.id, league.name]);
 
   if (!currentMember) {
     return (
