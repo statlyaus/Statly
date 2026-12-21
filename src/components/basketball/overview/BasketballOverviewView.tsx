@@ -1,7 +1,12 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-import { buttonStyles, textLinkStyles } from '@/components/ui/controlStyles';
+import {
+  alertStyles,
+  buttonStyles,
+  focusInset,
+  textLinkStyles,
+} from '@/components/ui/controlStyles';
 import type {
   BasketballOverview,
   BasketballOverviewPlayer,
@@ -15,7 +20,7 @@ function Freshness({ overview, now }: { overview: BasketballOverview; now: Date 
   const { stats, injuryReport } = overview;
   if (!stats.updatedAt) {
     return (
-      <p className="rounded-md border border-warning/50 bg-warning/10 px-3 py-2 text-sm text-foreground">
+      <p className={alertStyles({ tone: 'deadline', className: 'px-3 py-2 text-sm' })}>
         NBA stats haven&apos;t been loaded yet. Games left and injuries appear after the first
         update.
       </p>
@@ -30,7 +35,7 @@ function Freshness({ overview, now }: { overview: BasketballOverview; now: Date 
     <p
       className={
         stale
-          ? 'rounded-md border border-warning/50 bg-warning/10 px-3 py-2 text-sm text-foreground'
+          ? alertStyles({ tone: 'deadline', className: 'px-3 py-2 text-sm' })
           : 'text-sm text-muted-foreground'
       }
     >
@@ -67,10 +72,7 @@ function ThisWeek({ overview, leagueId }: { overview: BasketballOverview; league
           ? "This week's matchup"
           : 'This week';
   return (
-    <section
-      aria-labelledby="bb-week-title"
-      className="rounded-lg border border-border bg-card p-4 sm:p-5"
-    >
+    <section aria-labelledby="bb-week-title" className="border border-border bg-card p-4 sm:p-5">
       <h2 id="bb-week-title" className="font-display text-lg font-bold text-foreground">
         {title}
       </h2>
@@ -143,7 +145,7 @@ function MyRoster({
         </Link>
       </div>
       {rows.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">
+        <p className="border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">
           Your roster is empty.{' '}
           <Link href={basketballLeagueHref(leagueId, 'roster')} className={textLinkStyles}>
             Add your players on the Roster page
@@ -154,7 +156,7 @@ function MyRoster({
         <div
           role="region"
           aria-label="My roster"
-          className="relative overflow-x-auto rounded-lg border border-border bg-card focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={`relative overflow-x-auto border border-border bg-card ${focusInset}`}
         >
           <table className="w-full min-w-[22rem] table-fixed text-sm">
             <caption className="sr-only">
@@ -222,10 +224,7 @@ function Injuries({ overview }: { overview: BasketballOverview }) {
     )
   );
   return (
-    <section
-      aria-labelledby="bb-injuries-title"
-      className="rounded-lg border border-border bg-card p-4"
-    >
+    <section aria-labelledby="bb-injuries-title" className="border border-border bg-card p-4">
       <h2 id="bb-injuries-title" className="font-display text-lg font-bold text-foreground">
         Injuries
       </h2>
@@ -276,7 +275,7 @@ export function BasketballOverviewView({
   now: Date;
   /** The projected result and best adds, rendered under this week's matchup. */
   insights?: ReactNode;
-}) {
+}): React.JSX.Element {
   return (
     <div className="flex flex-col gap-5">
       <Freshness overview={overview} now={now} />
@@ -286,10 +285,7 @@ export function BasketballOverviewView({
         <MyRoster players={overview.me.players} leagueId={leagueId} />
         <div className="flex flex-col gap-5">
           <Injuries overview={overview} />
-          <nav
-            aria-label="More for this league"
-            className="rounded-lg border border-border bg-card p-4"
-          >
+          <nav aria-label="More for this league" className="border border-border bg-card p-4">
             <h2 className="font-display text-lg font-bold text-foreground">Next</h2>
             <ul className="mt-2 flex flex-col gap-2 text-sm">
               <li>

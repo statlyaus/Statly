@@ -311,4 +311,37 @@ describe('syncNbaBoxScores', () => {
       expect(forbiddenWrites).toEqual([]);
     }
   );
+
+  it('creates unseen box-score players and identities in one batch per game', async () => {
+    const { prisma, transactionCalls } = pendingDatabase(1, { writes: true });
+    const provider = fakeProvider({
+      fetchScoreboard: async () => [],
+      fetchBoxScore: async (id) => box(10, 10, { externalId: id }),
+    });
+
+    const { summary } = await syncNbaBoxScores({ prisma, provider, season: 2027, now: NOW });
+
+    expect(summary).toMatchObject({ ingested: 1, playersCreated: 20 });
+    expect(transactionCalls.map(({ model, method }) => `${model}.${method}`)).toEqual([
+      'nbaGame.upsert',
+      'nbaPlayerIdentity.findMany',
+      'nbaPlayer.createMany',
+      'nbaPlayerIdentity.createMany',
+      'nbaPlayerGameStat.deleteMany',
+      'nbaPlayerGameStat.createMany',
+    ]);
+    const playerBatch = (
+      transactionCalls.find((call) => call.model === 'nbaPlayer')?.args as {
+        data: Array<{ id: string }>;
+      }
+    ).data;
+    const identityBatch = (
+      transactionCalls.find(
+        (call) => call.model === 'nbaPlayerIdentity' && call.method === 'createMany'
+      )?.args as { data: Array<{ playerId: string; externalId: string }> }
+    ).data;
+    expect(playerBatch).toHaveLength(20);
+    expect(identityBatch).toHaveLength(20);
+    expect(identityBatch[0]).toMatchObject({ playerId: playerBatch[0].id, externalId: 'h0' });
+  });
 });

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { focusOutline } from '@/components/ui/controlStyles';
 import { shortDate } from '@/lib/basketball/rotation';
 import type { RotationTeamView } from '@/server/basketball/readModels/rotationModel';
 
@@ -39,13 +40,13 @@ export function RotationTeamsTable({
   teams: RotationTeamView[];
   /** Filters the player table to one team. */
   teamHref: (teamCode: string) => string;
-}) {
+}): React.JSX.Element {
   const number = 'px-2 text-right tabular-nums text-foreground';
   return (
     <div
       role="region"
       aria-label="NBA teams table"
-      className="relative max-h-[70vh] overflow-auto rounded-lg border border-border bg-card"
+      className="relative max-h-[70vh] overflow-auto border border-border bg-card"
     >
       <table className="w-full min-w-[54rem] table-fixed text-sm">
         <caption className="sr-only">
@@ -98,7 +99,7 @@ export function RotationTeamsTable({
                 <Link
                   href={teamHref(team.teamCode)}
                   scroll={false}
-                  className="inline-flex min-h-8 items-center rounded-sm font-display text-base font-bold text-foreground underline decoration-transparent underline-offset-4 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className={`inline-flex min-h-8 items-center rounded-cut font-display text-base font-bold text-foreground underline decoration-transparent underline-offset-4 hover:decoration-current ${focusOutline}`}
                 >
                   {team.teamCode}
                   <span className="sr-only">: show its players</span>

@@ -68,12 +68,19 @@ describe('syncNbaPlayers', () => {
   });
 
   it('creates new players and their identities in batches inside one transaction', async () => {
+    const teamCreateBatches: Array<Array<{ id: string; code: string; name: string }>> = [];
     const { prisma, transactionCalls } = fakeIngestPrisma(
       {
         nbaTeam: {
-          upsert: (async ({ where }: { where: { code: string } }) => ({
-            id: `team-${where.code}`,
-          })) as never,
+          findMany: (async () => []) as never,
+          createMany: (async ({
+            data,
+          }: {
+            data: Array<{ id: string; code: string; name: string }>;
+          }) => {
+            teamCreateBatches.push(data);
+            return { count: data.length };
+          }) as never,
         },
       },
       { transaction: () => ({ count: 0 }) }
@@ -83,6 +90,8 @@ describe('syncNbaPlayers', () => {
     const { summary } = await syncNbaPlayers({ prisma, provider, season: 2027 });
 
     expect(summary).toMatchObject({ players: 360, created: 360, updated: 0 });
+    expect(teamCreateBatches).toHaveLength(1);
+    expect(teamCreateBatches[0]).toHaveLength(30);
     expect(transactionCalls.map(({ model, method }) => `${model}.${method}`)).toEqual([
       'nbaPlayer.createMany',
       'nbaPlayerIdentity.createMany',
@@ -93,7 +102,11 @@ describe('syncNbaPlayers', () => {
     expect(players).toHaveLength(360);
     expect(identities).toHaveLength(360);
     expect(identities[0]).toEqual({ playerId: players[0].id, provider: 'fake', externalId: '1-0' });
-    expect(players[0]).toMatchObject({ fullName: 'Player 1-0', teamId: 'team-T00', active: true });
+    expect(players[0]).toMatchObject({
+      fullName: 'Player 1-0',
+      teamId: teamCreateBatches[0][0].id,
+      active: true,
+    });
   });
 
   it('rejects a roster fetch failure before writing', async () => {

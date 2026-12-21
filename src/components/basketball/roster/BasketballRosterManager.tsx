@@ -2,7 +2,13 @@
 
 import { useId } from 'react';
 
-import { badgeStyles, buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
+import {
+  alertStyles,
+  badgeStyles,
+  buttonStyles,
+  fieldStyles,
+  focusInset,
+} from '@/components/ui/controlStyles';
 import type { FantasyWeekRange } from '@/lib/basketball/fantasyWeeks';
 import type { BasketballLeagueDetail } from '@/server/basketball/leagues/basketballLeagueDto';
 
@@ -26,7 +32,7 @@ export function BasketballRosterManager({
 }: {
   initialLeague: BasketballLeagueDetail;
   week: FantasyWeekRange;
-}) {
+}): React.JSX.Element {
   const targetId = useId();
   const {
     league,
@@ -55,7 +61,12 @@ export function BasketballRosterManager({
       <RosterChecklist steps={checklist} />
       <div aria-live="polite" className="empty:hidden">
         {notice ? (
-          <div className="flex min-h-11 items-center justify-between gap-3 rounded-md border border-success/30 bg-success/5 px-3 py-1.5">
+          <div
+            className={alertStyles({
+              tone: 'success',
+              className: 'flex min-h-11 items-center justify-between gap-3 px-3 py-1.5',
+            })}
+          >
             <p className="text-sm font-medium text-foreground">{notice.message}</p>
             {notice.undo ? (
               <button
@@ -74,7 +85,7 @@ export function BasketballRosterManager({
       {error ? (
         <p
           role="alert"
-          className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm font-medium text-foreground"
+          className={alertStyles({ tone: 'error', className: 'px-3 py-2 text-sm font-medium' })}
         >
           {error}
         </p>
@@ -84,7 +95,7 @@ export function BasketballRosterManager({
         <section
           id="opponent"
           aria-labelledby="bb-opponent-title"
-          className="scroll-mt-24 rounded-lg border border-border bg-card p-4"
+          className="scroll-mt-24 border border-border bg-card p-4"
         >
           <h2
             id="bb-opponent-title"
@@ -106,7 +117,7 @@ export function BasketballRosterManager({
         <section
           id="add-players"
           aria-labelledby="bb-add-title"
-          className="scroll-mt-24 rounded-lg border border-border bg-card p-4"
+          className="scroll-mt-24 border border-border bg-card p-4"
         >
           <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
             <h2 id="bb-add-title" className="font-display text-lg font-bold text-foreground">
@@ -139,8 +150,10 @@ export function BasketballRosterManager({
             disabled={disabled}
             onAdd={addFromSearch}
           />
-          <details className="group mt-2 rounded-md border border-border">
-            <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <details className="group mt-2 border border-border">
+            <summary
+              className={`flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold text-foreground ${focusInset}`}
+            >
               Paste a roster instead
             </summary>
             <div className="border-t border-border p-3">
@@ -199,7 +212,7 @@ export function BasketballRosterManager({
               </span>
             </div>
             {group.spots.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-border px-4 py-5 text-sm text-muted-foreground">
+              <p className="border border-dashed border-border px-4 py-5 text-sm text-muted-foreground">
                 No players yet. Choose &ldquo;{group.name}&rdquo; under Add to, then search or
                 paste.
               </p>

@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react';
 
-import { badgeStyles } from '@/components/ui/controlStyles';
+import { badgeStyles, focusOutline } from '@/components/ui/controlStyles';
 
 export interface RosterChecklistStep {
   title: string;
@@ -15,9 +15,9 @@ export interface RosterChecklistStep {
  * The order that makes a profile useful: your team, this week's opponent, then everyone rostered
  * on other teams. Each step says Done or To do in words; the tick is extra.
  */
-export function RosterChecklist({ steps }: { steps: RosterChecklistStep[] }) {
+export function RosterChecklist({ steps }: { steps: RosterChecklistStep[] }): React.JSX.Element {
   return (
-    <section aria-labelledby="bb-setup-steps" className="rounded-lg border border-border bg-card">
+    <section aria-labelledby="bb-setup-steps" className="border border-border bg-card">
       <h2
         id="bb-setup-steps"
         className="border-b border-border px-4 py-2 text-sm font-semibold text-foreground"
@@ -40,7 +40,7 @@ export function RosterChecklist({ steps }: { steps: RosterChecklistStep[] }) {
             <span className="flex min-w-0 flex-col gap-0.5">
               <a
                 href={step.href}
-                className="text-sm font-semibold text-foreground underline decoration-transparent underline-offset-4 hover:decoration-current focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className={`rounded-cut text-sm font-semibold text-foreground underline decoration-transparent underline-offset-4 hover:decoration-current ${focusOutline}`}
               >
                 <span className="sr-only">Step {index + 1}: </span>
                 {step.title}

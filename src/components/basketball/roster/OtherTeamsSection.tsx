@@ -3,7 +3,7 @@
 import { useState } from 'react';
 
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, focusInset } from '@/components/ui/controlStyles';
 import type { BasketballRosterSpotDto } from '@/server/basketball/leagues/basketballLeagueDto';
 
 import { OTHER_TEAMS_ANCHOR } from '../shell/TakenPlayersNotice';
@@ -39,7 +39,7 @@ export function OtherTeamsSection({
   actions: RosterActions;
   onPasteConfirm: (playerIds: string[]) => Promise<string | null>;
   onClear: () => void;
-}) {
+}): React.JSX.Element {
   const { confirm, dialog } = useConfirmDialog();
   const [showList, setShowList] = useState(false);
   const count = spots.length;
@@ -58,7 +58,7 @@ export function OtherTeamsSection({
     <section
       id={OTHER_TEAMS_ANCHOR}
       aria-labelledby={headingId}
-      className="flex scroll-mt-24 flex-col gap-3 rounded-lg border border-border bg-card p-4"
+      className="flex scroll-mt-24 flex-col gap-3 border border-border bg-card p-4"
     >
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2
@@ -95,9 +95,11 @@ export function OtherTeamsSection({
           <details
             open={showList}
             onToggle={(event) => setShowList(event.currentTarget.open)}
-            className="rounded-md border border-border"
+            className="border border-border"
           >
-            <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <summary
+              className={`flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold text-foreground ${focusInset}`}
+            >
               Show the {plural(count)} marked as taken
             </summary>
             {/* Rendered only when open: a whole league is a long list of controls. */}
