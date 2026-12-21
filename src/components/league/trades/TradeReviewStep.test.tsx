@@ -108,7 +108,7 @@ describe('TradeReviewStep', () => {
 
     const heading = screen.getByRole('heading', { level: 4, name: 'Send to AFL Legends?' });
     expect(heading).toHaveAttribute('tabindex', '-1');
-    expect(heading).toHaveClass('focus-visible:ring-[3px]');
+    expect(heading).toHaveClass('focus-visible:outline-[3px]');
     headingRef.current?.focus();
     expect(heading).toHaveFocus();
   });
@@ -263,7 +263,7 @@ describe('TradeReviewStep', () => {
 
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent('The roster changed. Review the proposal again.');
-    expect(alert).toHaveClass('bg-warning-soft');
+    expect(alert).toHaveClass('ground-sun');
     expect(screen.getByRole('textbox', { name: 'Note (optional)' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Edit' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Send offer to AFL Legends' })).toBeEnabled();

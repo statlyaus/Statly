@@ -2,7 +2,7 @@
 
 import React from 'react';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
 import { REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
 import type {
   WaiverClaimSubmitResult,
@@ -124,7 +124,10 @@ export default function WaiverFAABSystem({
         {confirmation && (
           <p
             role="status"
-            className="border-b border-border bg-success-soft px-4 py-3 text-sm font-medium text-success sm:px-5"
+            className={alertStyles({
+              tone: 'success',
+              className: 'border-x-0 border-t-0 px-4 py-3 text-sm font-medium sm:px-5',
+            })}
           >
             {confirmation}
           </p>

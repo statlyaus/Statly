@@ -4,7 +4,7 @@ import { useId, useState } from 'react';
 import type React from 'react';
 
 import { DisclosureChevron } from '@/components/ui/Disclosure';
-import { focusOutline } from '@/components/ui/controlStyles';
+import { fieldStyles, focusOutline } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import type {
   TradePlayerDto,
@@ -101,7 +101,7 @@ export function TradeReviewStep({
               }
             }}
             onChange={(event) => onMessageChange(event.target.value)}
-            className="mt-1.5 w-full resize-y rounded-cut border border-input bg-card px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-60"
+            className={cn(fieldStyles({ size: 'area' }), 'mt-1.5 resize-y')}
           />
           <div className="mt-1 flex justify-between gap-3 text-xs text-muted-foreground">
             <p id={messageHelpId}>They’ll see this with the offer.</p>

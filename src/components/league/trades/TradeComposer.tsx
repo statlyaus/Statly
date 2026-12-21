@@ -6,8 +6,9 @@ import type React from 'react';
 
 import { TeamMark } from '@/components/scores/MatchupScore';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
 import { useVisualViewport } from '@/hooks/useVisualViewport';
+import { cn } from '@/lib/utils';
 import type { TradeRulesDto, TradeTeamDto } from '@/server/leagues/trades/tradeContracts';
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
 
@@ -107,7 +108,12 @@ export function TradeComposer({
 
   if (isCounter && !counterPartner) {
     return (
-      <div className="flex flex-col gap-4 border border-warning-text bg-warning-soft p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div
+        className={alertStyles({
+          tone: 'deadline',
+          className: 'flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between',
+        })}
+      >
         <div role="alert">
           <p className="text-base font-bold text-foreground">Can’t counter this offer</p>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -179,7 +185,10 @@ export function TradeComposer({
                 onChange={(event) =>
                   dispatch({ type: 'selectPartner', partnerId: event.target.value })
                 }
-                className="h-11 w-full cursor-pointer sm:w-auto appearance-none truncate rounded-cut border border-input bg-card pl-10 pr-9 text-base font-semibold text-foreground transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-80"
+                className={cn(
+                  fieldStyles(),
+                  'w-full cursor-pointer appearance-none truncate pl-10 pr-9 text-base font-semibold sm:w-auto'
+                )}
               >
                 {partners.map((team) => (
                   <option key={team.memberId} value={team.memberId}>
@@ -238,7 +247,10 @@ export function TradeComposer({
             <p
               id={errorId}
               role="alert"
-              className="border border-warning-text bg-warning-soft px-3 py-2 text-sm font-semibold text-foreground"
+              className={alertStyles({
+                tone: 'deadline',
+                className: 'px-3 py-2 text-sm font-semibold',
+              })}
             >
               {validationError ?? error}
             </p>

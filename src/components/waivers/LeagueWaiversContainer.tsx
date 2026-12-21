@@ -25,7 +25,7 @@ export default function LeagueWaiversContainer(
   if (!effectiveUserId) {
     return (
       <div
-        className="rounded-md border border-border bg-muted/30 p-4 text-sm text-muted-foreground"
+        className="border border-border bg-muted/30 p-4 text-sm text-muted-foreground"
         role="status"
       >
         Sign in to manage waiver claims for this league.
@@ -53,10 +53,7 @@ export default function LeagueWaiversContainer(
         </div>
       )}
       {waivers.submitError && (
-        <div
-          className="mb-4 rounded-md border border-destructive-text/30 bg-destructive-soft p-3 text-destructive-text text-sm"
-          role="alert"
-        >
+        <div className={alertStyles({ tone: 'error', className: 'mb-4 p-3 text-sm' })} role="alert">
           {waivers.submitError}
         </div>
       )}
@@ -76,7 +73,11 @@ export default function LeagueWaiversContainer(
           availablePlayers: waivers.availablePlayers,
           rosterDropOptions: waivers.rosterDropOptions,
           selectedCategories: waivers.selectedCategories,
-          onLoadMorePlayers: waivers.hasMorePlayers ? waivers.handleLoadMorePlayers : undefined,
+          onLoadMorePlayers: waivers.hasMorePlayers
+            ? () => {
+                void waivers.handleLoadMorePlayers();
+              }
+            : undefined,
           loadingMorePlayers: waivers.loadingMorePlayers,
           hasMorePlayers: waivers.hasMorePlayers,
           initialPlayerId: props.initialPlayerId,
@@ -87,7 +88,9 @@ export default function LeagueWaiversContainer(
         actions={{
           onSubmitClaim: waivers.handleSubmitClaim,
           onAddFreeAgent: waivers.handleAddFreeAgent,
-          onCancelClaim: waivers.handleCancelClaim,
+          onCancelClaim: (claimId) => {
+            void waivers.handleCancelClaim(claimId);
+          },
         }}
         timeZone={props.timeZone}
       />

@@ -3,7 +3,7 @@
 import { AlertTriangle } from 'lucide-react';
 import { useId } from 'react';
 
-import { tableStyles } from '@/components/ui/controlStyles';
+import { focusInset, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, formatStatValue } from '@/types/fantasyCategories';
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
@@ -71,7 +71,7 @@ export function TradeComparisonTable({
       <div
         tabIndex={0}
         aria-label="Category comparison, horizontally scrollable"
-        className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className={`overflow-x-auto ${focusInset}`}
       >
         <table className={cn(tableStyles.table, 'sm:min-w-[36rem]')}>
           <caption className="sr-only">

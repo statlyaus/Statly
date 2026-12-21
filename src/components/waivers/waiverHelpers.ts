@@ -169,14 +169,14 @@ export function claimStatusLabel(status: WaiverClaimStatus): string {
   return status.charAt(0).toUpperCase() + status.slice(1);
 }
 
-export function getClaimStatusClass(status: WaiverClaimStatus): string {
+export function getClaimStatusTone(status: WaiverClaimStatus): 'brand' | 'danger' | 'neutral' {
   if (status === 'successful') {
-    return 'border-success/30 bg-success-soft text-success';
+    return 'brand';
   }
   if (status === 'failed') {
-    return 'border-destructive-text/30 bg-destructive-soft text-destructive-text';
+    return 'danger';
   }
-  return 'border-border bg-muted text-muted-foreground';
+  return 'neutral';
 }
 
 export function getSortValue(player: PlayerOption, sortBy: WaiverSortKey): string | number {

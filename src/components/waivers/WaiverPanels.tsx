@@ -8,6 +8,7 @@ import { clubRecordSrText, formatClubRecord } from '@/components/league/noLosers
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SearchField } from '@/components/ui/SearchField';
 import {
+  badgeStyles,
   buttonStyles,
   fieldLabelStyles,
   fieldStyles,
@@ -18,7 +19,7 @@ import { formatLeagueTime } from '@/lib/leagueTime';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
 import {
   claimStatusLabel,
-  getClaimStatusClass,
+  getClaimStatusTone,
   type ActivityFeedItem,
   type WaiverClaim,
   type WaiverClaimStatus,
@@ -27,7 +28,7 @@ import {
 } from './waiverHelpers';
 
 /** BR-42: "Rd 5 v HAW · 8-3-0", facts only. */
-export function NoLosersClubLine({ club }: { club: WaiverNoLosersClub }) {
+export function NoLosersClubLine({ club }: { club: WaiverNoLosersClub }): React.JSX.Element {
   const next = club.next;
   const away = next?.isHome === false;
   const game = !next
@@ -237,7 +238,7 @@ export function MyClaimsPanel({
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">Pending and processed waiver claims.</p>
         </div>
-        <span className="rounded-md border border-border bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
+        <span className={badgeStyles({ tone: 'neutral', size: 'sm', caps: false })}>
           {claims.length}
         </span>
       </div>
@@ -268,9 +269,11 @@ export function MyClaimsPanel({
                 </div>
                 <div className="flex flex-shrink-0 items-center gap-2">
                   <span
-                    className={`rounded-md border px-2 py-1 text-xs font-medium ${getClaimStatusClass(
-                      claim.status
-                    )}`}
+                    className={badgeStyles({
+                      tone: getClaimStatusTone(claim.status),
+                      size: 'sm',
+                      caps: false,
+                    })}
                   >
                     {claimStatusLabel(claim.status)}
                   </span>

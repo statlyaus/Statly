@@ -3,7 +3,7 @@
 import { ArrowRight } from 'lucide-react';
 import { useId } from 'react';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, focusInset } from '@/components/ui/controlStyles';
 import type { TradeTeamDto } from '@/server/leagues/trades/tradeContracts';
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
 
@@ -136,7 +136,7 @@ function RosterSideButton({
       aria-pressed={pressed}
       aria-controls={controls}
       onClick={onClick}
-      className={`-mb-px inline-flex h-12 min-w-0 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+      className={`-mb-px inline-flex h-12 min-w-0 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-sm transition-colors ${focusInset} ${
         pressed
           ? 'border-product-ring text-foreground'
           : 'border-transparent text-muted-foreground hover:border-muted-foreground hover:text-foreground'

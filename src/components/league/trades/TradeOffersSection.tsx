@@ -1,7 +1,7 @@
 import { TRADE_VIEWS } from '@/lib/trades/tradeViews';
 import type { LeagueTradeCentreSnapshot } from '@/server/leagues/trades/tradeContracts';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles, focusInset, focusOutline } from '@/components/ui/controlStyles';
 
 import { TradeCards } from './TradeCards';
 import { VIEW_LABELS } from './tradeCentreCommands';
@@ -16,7 +16,7 @@ export function TradeOffersSection({
   centre: TradeCentreState;
   snapshot: LeagueTradeCentreSnapshot;
   leagueId: string;
-}) {
+}): React.JSX.Element {
   const {
     offersHeadingRef,
     isNavigating,
@@ -37,7 +37,7 @@ export function TradeOffersSection({
           id="trade-offers-heading"
           ref={offersHeadingRef}
           tabIndex={-1}
-          className="pb-2.5 text-lg font-bold leading-tight text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={`rounded-cut pb-2.5 text-lg font-bold leading-tight text-foreground ${focusOutline}`}
         >
           Offers
         </h3>
@@ -53,7 +53,7 @@ export function TradeOffersSection({
                   aria-current={isActive ? 'page' : undefined}
                   disabled={isNavigating}
                   onClick={() => navigateToView(view)}
-                  className={`inline-flex h-11 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60 ${
+                  className={`inline-flex h-11 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-sm font-semibold transition-colors ${focusInset} disabled:cursor-wait disabled:opacity-60 ${
                     isActive
                       ? 'border-product-ring text-foreground'
                       : 'border-transparent text-muted-foreground hover:border-muted-foreground hover:text-foreground'
@@ -79,7 +79,7 @@ export function TradeOffersSection({
       {mutationError && (
         <p
           role="alert"
-          className="border border-warning-text bg-warning-soft p-3 text-sm font-semibold text-foreground"
+          className={alertStyles({ tone: 'deadline', className: 'p-3 text-sm font-semibold' })}
         >
           {mutationError}
         </p>

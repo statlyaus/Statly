@@ -1,6 +1,6 @@
 import type { LeagueTradeCentreSnapshot } from '@/server/leagues/trades/tradeContracts';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 
 import { TradeComposer } from './TradeComposer';
 import type { TradeCentreState } from './useTradeCentre';
@@ -18,7 +18,7 @@ export function TradeComposerSection({
   leagueId: string;
   requestedPlayerId?: string | null;
   ownerMemberId?: string | null;
-}) {
+}): React.JSX.Element {
   const {
     counterTrade,
     isComposerSubmitting,
@@ -66,7 +66,7 @@ export function TradeComposerSection({
             id="trade-composer-heading"
             ref={composerHeadingRef}
             tabIndex={-1}
-            className="text-lg font-bold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={`rounded-cut text-lg font-bold text-foreground ${focusOutline}`}
           >
             {counterTrade ? 'Counteroffer' : 'New trade'}
           </h3>

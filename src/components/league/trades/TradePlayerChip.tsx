@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 
 import { GuernseyIcon } from '@/components/league/myteam/FieldArt';
+import { focusOutline } from '@/components/ui/controlStyles';
 import { guernseyFor } from '@/lib/clubGuernseys';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
 import type { TradePlayerDto } from '@/server/leagues/trades/tradeContracts';
@@ -61,7 +62,7 @@ export function TradePlayerChip({
           type="button"
           onClick={onRemove}
           aria-label={`Remove ${player.name}`}
-          className="inline-flex size-8 shrink-0 items-center justify-center rounded-cut text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={`inline-flex size-8 shrink-0 items-center justify-center rounded-cut text-muted-foreground hover:bg-accent hover:text-foreground ${focusOutline}`}
         >
           <X aria-hidden="true" className="size-4" />
         </button>
