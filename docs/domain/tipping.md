@@ -98,10 +98,23 @@ replaced it, so a home and away swap keeps the tip, its margin and its place in 
 (`tipLookup`). If the tipster has a tip on both rows, the one on the current row counts. A tip on a
 match moved to another round no longer counts; the tipster tips the moved match again.
 
+## Side-games and match intel
+
+- **Match intel (`src/server/tipping/matchIntel.ts`):** Every match card on the tip sheet and Gauntlet
+  derives objective AFL ladder rank, W–L–D record (falling back to the prior season's ladder before
+  Round 1 results land), last-5 form pips, last-5 head-to-head results, and home venue record purely
+  from stored `AflMatch` and `AflMatchResult` rows. Pre-bounce privacy is preserved: other tipsters'
+  picks and tip splits still appear only once a match has locked.
+- **The Gauntlet (`TippingGauntletPick`, `/tipping/gauntlet`):** Pick one AFL club per round to win,
+  with no club reused in the same season. A win or draw survives; a loss or a missed round eliminates
+  you. An abandoned match neither eliminates you nor burns the club.
+- **Joker round (`TippingJokerRound`, `TippingComp.jokerEnabled`):** Each tipster may activate one
+  2× Joker round per season before that round's first match bounces. Comps can opt in to Joker
+  scoring before the season starts.
+
 ## Not built yet
 
-Reminders before the first lock of a round, a survivor game (one club per round, no reuse), joker
-rounds and a confidence mode are candidates for later changes.
+Reminders before the first lock of a round and a confidence mode are candidates for later changes.
 
 ## Local walkthrough
 

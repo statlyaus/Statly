@@ -2,9 +2,15 @@ import { NextResponse } from 'next/server';
 
 import { PRIVATE_NO_STORE_HEADERS } from '@/lib/apiResponse';
 import type { CompCommandCode } from '@/server/tipping/compCommands';
+import type { GauntletCommandCode } from '@/server/tipping/gauntlet';
+import type { JokerCommandCode } from '@/server/tipping/jokerCommands';
 import type { SaveTipsResult } from '@/server/tipping/tipCommands';
 
-type FailureCode = CompCommandCode | Extract<SaveTipsResult, { ok: false }>['code'];
+type FailureCode =
+  | CompCommandCode
+  | GauntletCommandCode
+  | JokerCommandCode
+  | Extract<SaveTipsResult, { ok: false }>['code'];
 
 const STATUS: Record<FailureCode, number> = {
   'invalid-input': 400,
@@ -18,6 +24,12 @@ const STATUS: Record<FailureCode, number> = {
   'too-many-comps': 409,
   'rules-locked': 409,
   'owner-cannot-leave': 409,
+  eliminated: 409,
+  'club-already-used': 409,
+  'match-locked': 409,
+  'pick-locked': 409,
+  'round-locked': 409,
+  'joker-locked': 409,
 };
 
 export function tippingJson(body: unknown, status = 200): NextResponse {

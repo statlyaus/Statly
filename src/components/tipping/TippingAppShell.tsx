@@ -57,6 +57,12 @@ const TIPPING_NAV_ITEMS: readonly TippingNavItem[] = [
     icon: 'footy',
   },
   {
+    href: '/tipping/gauntlet',
+    label: 'Gauntlet',
+    description: 'Pick one club each round with no repeats',
+    icon: 'bolt',
+  },
+  {
     href: '/tipping/comps',
     label: 'Comps',
     description: 'Ladders, round picks, create or join a comp',
@@ -426,7 +432,7 @@ export function TippingAppShell({ children }: { readonly children: ReactNode }):
         </header>
 
         <main id="main-content" tabIndex={-1} className="w-full min-w-0 flex-1 outline-none">
-          <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">{children}</div>
+          <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-10">{children}</div>
         </main>
 
         <footer className="ground-sun pb-[env(safe-area-inset-bottom)] print:hidden">

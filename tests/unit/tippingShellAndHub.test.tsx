@@ -46,6 +46,7 @@ describe('TippingAppShell isolation and cross-product links', () => {
     ).toEqual([
       ['Hub', '/tipping/hub'],
       ['My tips', '/tipping/play'],
+      ['Gauntlet', '/tipping/gauntlet'],
       ['Comps', '/tipping/comps'],
     ]);
     expect(within(tippingNav).getByRole('link', { name: 'Hub' })).toHaveAttribute(
