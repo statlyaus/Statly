@@ -61,10 +61,6 @@ export async function listDraftTradeYears() {
   return (await resolveDraftTradeReadRepository()).listYears();
 }
 
-export async function getLatestDraftTradeYear(): Promise<number | null> {
-  return (await listDraftTradeYears())[0] ?? null;
-}
-
 export async function getDraftTradeById(tradeId: string) {
   return (await resolveDraftTradeReadRepository()).getById(tradeId);
 }
