@@ -2212,9 +2212,14 @@ model TippingComp {
   missedTip         TippingMissedTipRule @default(AWAY)
   perfectRoundBonus Int                  @default(0)
   jokerEnabled      Boolean              @default(false)
+  /// The comp this one continues from the season before (owner's Renew). Unique, so a comp is
+  /// renewed at most once; deleting the earlier comp keeps this one and clears the link.
+  renewedFromCompId String?              @unique
   createdAt         DateTime             @default(now())
   updatedAt         DateTime             @updatedAt
   owner             User                 @relation("TippingCompOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  renewedFrom       TippingComp?         @relation("TippingCompRenewal", fields: [renewedFromCompId], references: [id], onDelete: SetNull)
+  renewal           TippingComp?         @relation("TippingCompRenewal")
   members           TippingCompMember[]
 
   @@index([ownerId])
