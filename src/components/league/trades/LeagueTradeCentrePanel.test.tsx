@@ -320,7 +320,7 @@ describe('LeagueTradeCentrePanel', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Trades' })).toHaveClass('font-display', 'text-2xl');
-    expect(screen.getByRole('alert')).toHaveClass('bg-warning-soft');
+    expect(screen.getByRole('alert')).toHaveClass('ground-sun');
   });
 
   it('keeps offer filters in the canonical league tab URL', async () => {
@@ -577,7 +577,7 @@ describe('LeagueTradeCentrePanel', () => {
     const submissionAlert = await screen.findByRole('alert');
 
     expect(submissionAlert).toHaveTextContent('Temporary response failure');
-    expect(submissionAlert).toHaveClass('bg-warning-soft');
+    expect(submissionAlert).toHaveClass('ground-sun');
     expect(screen.getByRole('heading', { name: 'Send to Beta FC?' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Note (optional)' })).toHaveValue('Retry me');
     expect(screen.getByRole('region', { name: 'You send package' })).toHaveTextContent(
@@ -795,7 +795,7 @@ describe('LeagueTradeCentrePanel', () => {
     await user.click(screen.getByRole('button', { name: 'Accept' }));
     await user.click(screen.getByRole('button', { name: 'Accept trade' }));
     const actionAlert = await screen.findByRole('alert');
-    expect(actionAlert).toHaveClass('bg-warning-soft');
+    expect(actionAlert).toHaveClass('ground-sun');
     await user.click(screen.getByRole('button', { name: 'Accept' }));
     await user.click(screen.getByRole('button', { name: 'Accept trade' }));
 

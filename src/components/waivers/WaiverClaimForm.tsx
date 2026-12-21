@@ -78,7 +78,7 @@ export function WaiverClaimForm({
               }}
               aria-invalid={error ? true : undefined}
               aria-describedby={describedBy}
-              className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+              className={cn(fieldStyles({ size: 'sm' }), 'mt-1')}
             />
           </div>
         ) : null}

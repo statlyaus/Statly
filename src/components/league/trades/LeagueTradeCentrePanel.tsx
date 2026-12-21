@@ -2,7 +2,7 @@
 
 import type { LeagueTradeCentreSnapshot } from '@/server/leagues/trades/tradeContracts';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
 
 import { TradeComposerSection } from './TradeComposerSection';
 import { TradeOffersSection } from './TradeOffersSection';
@@ -45,7 +45,7 @@ export function LeagueTradeCentrePanel({
               Trades
             </h2>
           </div>
-          <div role="alert" className="border border-warning-text bg-warning-soft p-4">
+          <div role="alert" className={alertStyles({ tone: 'deadline', className: 'p-4' })}>
             <p className="text-sm font-semibold text-foreground">
               {initialError ?? "Trades can't load right now."}
             </p>

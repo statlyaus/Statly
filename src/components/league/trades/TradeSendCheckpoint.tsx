@@ -5,7 +5,7 @@ import { useId } from 'react';
 import type React from 'react';
 
 import { GuernseyIcon } from '@/components/league/myteam/FieldArt';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import { guernseyFor } from '@/lib/clubGuernseys';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
 import type { TradePlayerDto, TradeRulesDto } from '@/server/leagues/trades/tradeContracts';
@@ -67,7 +67,7 @@ export function TradeSendCheckpoint({
           ref={headingRef}
           id={headingId}
           tabIndex={-1}
-          className="text-lg font-bold leading-tight text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+          className={`rounded-cut text-lg font-bold leading-tight text-foreground ${focusOutline}`}
         >
           Send to {recipientTeamName}?
         </h4>
@@ -101,7 +101,10 @@ export function TradeSendCheckpoint({
         {error && (
           <div
             role="alert"
-            className="flex items-start gap-2 border border-warning-text bg-warning-soft p-3 text-sm font-semibold text-foreground"
+            className={alertStyles({
+              tone: 'deadline',
+              className: 'flex items-start gap-2 p-3 text-sm font-semibold',
+            })}
           >
             <AlertTriangle
               aria-hidden="true"

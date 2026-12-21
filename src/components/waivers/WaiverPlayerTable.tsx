@@ -4,7 +4,13 @@ import React from 'react';
 import Link from 'next/link';
 
 import { ClubSquare } from '@/components/ui/ClubSquare';
-import { buttonStyles, noTilt, tableStyles } from '@/components/ui/controlStyles';
+import {
+  badgeStyles,
+  buttonStyles,
+  focusOutline,
+  noTilt,
+  tableStyles,
+} from '@/components/ui/controlStyles';
 import { StatlyZInfoPopover } from '@/components/ui/StatlyZInfoPopover';
 import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
@@ -191,21 +197,25 @@ export function WaiverPlayerTable({
                         <div className="break-words text-base font-semibold leading-snug text-foreground">
                           <Link
                             href={`/players/${encodeURIComponent(player.id)}`}
-                            className="underline-offset-2 hover:underline"
+                            className={`rounded-cut underline-offset-2 hover:underline ${focusOutline}`}
                           >
                             {player.name}
                           </Link>
                         </div>
                         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                          <span className="rounded-md border border-border bg-muted px-2 py-0.5 font-semibold text-foreground">
+                          <span className={badgeStyles({ tone: 'neutral', size: 'xs' })}>
                             {player.position || 'UNK'}
                           </span>
                           {player.waiverOnly === false ? (
-                            <span className="rounded-md border border-success bg-success-soft px-2 py-0.5 font-semibold text-success">
+                            <span
+                              className={badgeStyles({ tone: 'brand', size: 'xs', caps: false })}
+                            >
                               Free agent
                             </span>
                           ) : player.waiverOnly === true ? (
-                            <span className="rounded-md border border-warning-text bg-warning-soft px-2 py-0.5 font-semibold text-warning-text">
+                            <span
+                              className={badgeStyles({ tone: 'warning', size: 'xs', caps: false })}
+                            >
                               Waivers
                             </span>
                           ) : null}

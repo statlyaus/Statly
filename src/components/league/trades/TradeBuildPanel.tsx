@@ -3,6 +3,7 @@
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import type React from 'react';
 
+import { focusInset } from '@/components/ui/controlStyles';
 import type { TradePlayerDto } from '@/server/leagues/trades/tradeContracts';
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
 
@@ -59,7 +60,7 @@ export function TradeBuildPanel({
         aria-expanded={sheetOpen}
         aria-controls="trade-build-panel-body"
         onClick={onToggleSheet}
-        className="flex min-h-12 w-full items-center justify-between gap-3 px-4 text-left text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring lg:hidden"
+        className={`flex min-h-12 w-full items-center justify-between gap-3 px-4 text-left text-sm font-semibold text-foreground ${focusInset} lg:hidden`}
       >
         <span>
           Your trade{' '}
