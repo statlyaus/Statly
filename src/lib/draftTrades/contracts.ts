@@ -17,7 +17,7 @@ export type DraftClubListItem = Pick<
   'clubSlug' | 'clubName' | 'tradeCount' | 'partyCount' | 'assetCount' | 'firstYear' | 'lastYear'
 >;
 
-/** Row for `clubs/{slug}/tradeRefs` in UIs/APIs (no Firestore-only fields). Safe to pass to client components. */
+/** Client-safe club trade reference row for UIs and APIs (no server-only fields). */
 export type DraftClubTradeRefRow = {
   tradeId: string;
   year: number;

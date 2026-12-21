@@ -31,7 +31,11 @@ interface UseLiveDataOptions {
   transformToLegacy?: boolean;
 }
 
-export function useLiveData(options: UseLiveDataOptions = {}) {
+export interface UseLiveDataResult extends LiveDataState {
+  refresh: () => void;
+}
+
+export function useLiveData(options: UseLiveDataOptions = {}): UseLiveDataResult {
   const {
     enablePolling = true,
     pollingInterval = 30000, // 30 seconds default
@@ -66,8 +70,7 @@ export function useLiveData(options: UseLiveDataOptions = {}) {
       // does not flicker every 30 seconds.
       if (!firstReadSettledRef.current) setState((prev) => ({ ...prev, isLoading: true }));
 
-      // One authenticated server read. The browser Firestore SDK may not read
-      // `player_match_stats`, so reading it here failed for every user.
+      // One authenticated server read backed by PostgreSQL (`afl_matches` and `player_match_stats`).
       const [{ fetchApi }, { transformToLegacyPlayerStats }] = await Promise.all([
         import('@/lib/api'),
         import('@/lib/etlIntegration'),

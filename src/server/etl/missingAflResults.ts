@@ -91,7 +91,7 @@ export function findUnjoinedAflResults(
   });
 }
 
-/** Reads the fixture games around the window (Firestore `matches`) and their stored current results. */
+/** Reads the fixture games around the window (PostgreSQL `afl_matches`) and their stored current results. */
 export async function readMissingAflResults(deps: {
   now: Date;
   prisma: Pick<PrismaClient, 'aflMatchResult'>;
