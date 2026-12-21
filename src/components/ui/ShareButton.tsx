@@ -3,7 +3,7 @@
 import { Share } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 
-import { buttonStyles, type ButtonStyleProps } from '@/components/ui/controlStyles';
+import { buttonStyles, focusOutline, type ButtonStyleProps } from '@/components/ui/controlStyles';
 import { copyText } from '@/lib/copyText';
 import { cn } from '@/lib/utils';
 
@@ -45,7 +45,7 @@ export function ShareButton({
   variant = 'outline',
   size = 'md',
   className,
-}: ShareButtonProps) {
+}: ShareButtonProps): React.JSX.Element {
   const [outcome, setOutcome] = useState<Outcome>({ kind: 'idle' });
   const sharingRef = useRef(false);
   const manualRef = useRef<HTMLParagraphElement>(null);
@@ -122,7 +122,7 @@ export function ShareButton({
             ref={manualRef}
             tabIndex={-1}
             aria-describedby={manualId}
-            className="mt-1 select-all break-all rounded-md bg-muted px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
+            className={`mt-1 select-all break-all rounded-cut bg-muted px-3 py-2 text-sm text-foreground ${focusOutline}`}
           >
             {outcome.url}
           </p>
