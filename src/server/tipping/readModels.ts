@@ -389,7 +389,8 @@ export async function loadMyTippingComps(
       myPoints: mine?.points ?? 0,
     });
   }
-  return summaries;
+  // Latest season first, so a renewed comp sits above last year's; join order within a season.
+  return summaries.sort((a, b) => b.season - a.season);
 }
 
 export interface TippingLadderRow {
@@ -416,7 +417,8 @@ export interface TippingCompView {
     readonly id: string;
     readonly name: string;
     readonly season: number;
-    readonly inviteCode: string;
+    /** Null once the comp has been renewed: its code is retired. */
+    readonly inviteCode: string | null;
     readonly missedTip: TippingMissedTipRule;
     readonly perfectRoundBonus: number;
     readonly jokerEnabled?: boolean;
@@ -447,6 +449,15 @@ export interface TippingCompView {
   }[];
   /** Completed rounds and the tipsters who topped each (points, then margin error). */
   readonly roundWinners: readonly { readonly round: number; readonly names: readonly string[] }[];
+  readonly renewal?: TippingCompRenewalView;
+}
+
+/** Links between a comp and its seasons before and after. `compId` is set only for a member. */
+export interface TippingCompRenewalView {
+  /** The season a renew would start now; null unless the viewer owns the comp and can renew it. */
+  readonly nextSeason: number | null;
+  readonly continuesIn: { readonly season: number; readonly compId: string | null } | null;
+  readonly carriedFrom: { readonly season: number; readonly compId: string | null } | null;
 }
 
 export async function loadTippingCompView(
@@ -454,9 +465,18 @@ export async function loadTippingCompView(
   client: ReadClient = prisma
 ): Promise<TippingCompView | null> {
   const now = input.now ?? new Date();
+  const linkedSelect = {
+    id: true,
+    season: true,
+    members: { where: { userId: input.userId }, select: { userId: true } },
+  } as const;
   const comp = await client.tippingComp.findUnique({
     where: { id: input.compId },
-    include: { members: { select: { userId: true, displayName: true } } },
+    include: {
+      members: { select: { userId: true, displayName: true } },
+      renewal: { select: linkedSelect },
+      renewedFrom: { select: linkedSelect },
+    },
   });
   // A comp is visible only to its members; anyone else gets the same answer as no comp at all.
   if (!comp || !comp.members.some((member) => member.userId === input.userId)) return null;
@@ -531,17 +551,22 @@ export async function loadTippingCompView(
   const firstStarted = context.fixture.some(
     (match) => match.startTimeUtc.getTime() <= now.getTime()
   );
+  const isOwner = comp.ownerId === input.userId;
+  const nextSeason =
+    isOwner && !comp.renewal ? await currentTippingSeason(now, client, 'next') : null;
+  const linked = (other: { id: string; season: number; members: unknown[] } | null) =>
+    other ? { season: other.season, compId: other.members.length > 0 ? other.id : null } : null;
 
   return {
     comp: {
       id: comp.id,
       name: comp.name,
       season: comp.season,
-      inviteCode: comp.inviteCode,
+      inviteCode: comp.renewal ? null : comp.inviteCode,
       missedTip: comp.missedTip,
       perfectRoundBonus: comp.perfectRoundBonus,
       jokerEnabled: comp.jokerEnabled,
-      isOwner: comp.ownerId === input.userId,
+      isOwner,
       rulesLocked: firstStarted,
     },
     ladder,
@@ -565,6 +590,11 @@ export async function loadTippingCompView(
     }),
     roundPicks,
     roundWinners,
+    renewal: {
+      nextSeason: nextSeason !== null && nextSeason > comp.season ? nextSeason : null,
+      continuesIn: linked(comp.renewal),
+      carriedFrom: linked(comp.renewedFrom),
+    },
   };
 }
 

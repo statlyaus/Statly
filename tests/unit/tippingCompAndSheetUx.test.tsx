@@ -105,6 +105,70 @@ describe('CompView settings parity', () => {
   });
 });
 
+describe('CompView renewal', () => {
+  it('offers the owner a renewal for next season with the name to carry over', () => {
+    render(
+      <CompView
+        view={{
+          ...SAMPLE_COMP_VIEW,
+          renewal: { nextSeason: 2027, continuesIn: null, carriedFrom: null },
+        }}
+      />
+    );
+
+    expect(screen.getByRole('heading', { name: 'Renew for 2027' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Name for 2027')).toHaveValue('Office Footy');
+    expect(screen.getByRole('button', { name: 'Renew for 2027' })).toBeEnabled();
+  });
+
+  it('points a renewed comp at next season and stops sharing its code', () => {
+    render(
+      <CompView
+        view={{
+          ...SAMPLE_COMP_VIEW,
+          renewal: {
+            nextSeason: null,
+            continuesIn: { season: 2027, compId: 'comp-2' },
+            carriedFrom: null,
+          },
+        }}
+      />
+    );
+
+    expect(screen.getByText(/This comp continues in 2027/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to the 2027 comp' })).toHaveAttribute(
+      'href',
+      '/tipping/comps/comp-2'
+    );
+    expect(screen.queryByText('K7M9P2Q4')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Issue new code' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Renew for/ })).not.toBeInTheDocument();
+  });
+
+  it('tells a carried-over tipster where they came from and that they can leave', () => {
+    render(
+      <CompView
+        view={{
+          ...SAMPLE_COMP_VIEW,
+          comp: { ...SAMPLE_COMP_VIEW.comp, season: 2027, isOwner: false },
+          renewal: {
+            nextSeason: null,
+            continuesIn: null,
+            carriedFrom: { season: 2026, compId: 'comp-1' },
+          },
+        }}
+      />
+    );
+
+    expect(screen.getByText(/Carried over from 2026/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'See the 2026 ladder' })).toHaveAttribute(
+      'href',
+      '/tipping/comps/comp-1'
+    );
+    expect(screen.getByRole('button', { name: 'Leave comp' })).toBeInTheDocument();
+  });
+});
+
 describe('TipSheet progress and sticky save bar', () => {
   it('shows live tipped progress and activates the sticky save bar when picks change', () => {
     const { container } = render(<TipSheet initialView={SAMPLE_ROUND_VIEW} />);
