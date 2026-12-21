@@ -402,11 +402,11 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
                         const pick = row.picks[match.matchUid];
                         const tone =
                           pick?.outcome === 'correct'
-                            ? { tone: 'win' as const, label: 'Correct' }
+                            ? { tone: 'accent' as const, label: 'Correct' }
                             : pick?.outcome === 'wrong'
-                              ? { tone: 'loss' as const, label: 'Wrong' }
+                              ? { tone: 'muted' as const, label: 'Wrong' }
                               : pick?.outcome === 'draw'
-                                ? { tone: 'draw' as const, label: 'Draw' }
+                                ? { tone: 'muted' as const, label: 'Draw' }
                                 : null;
                         return (
                           <td

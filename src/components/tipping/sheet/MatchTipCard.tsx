@@ -11,6 +11,7 @@ import {
   fieldLabelStyles,
   fieldStyles,
   noTilt,
+  resultTone,
 } from '@/components/ui/controlStyles';
 import { WholeNumberField } from '@/components/ui/WholeNumberField';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
@@ -30,12 +31,10 @@ import { TeamFormPips } from './TeamFormPips';
 
 const MARGIN_PRESETS = [6, 12, 18, 24, 36] as const;
 
-const OUTCOME_BADGE: Partial<
-  Record<TipOutcome, { tone: 'win' | 'loss' | 'draw' | 'muted'; label: string }>
-> = {
-  correct: { tone: 'win', label: 'Correct' },
-  wrong: { tone: 'loss', label: 'Wrong' },
-  draw: { tone: 'draw', label: 'Draw' },
+const OUTCOME_BADGE: Partial<Record<TipOutcome, { tone: 'accent' | 'muted'; label: string }>> = {
+  correct: { tone: 'accent', label: 'Correct' },
+  wrong: { tone: 'muted', label: 'Wrong' },
+  draw: { tone: 'muted', label: 'Draw' },
   void: { tone: 'muted', label: 'Void' },
   missed: { tone: 'muted', label: 'No tip' },
   pending: { tone: 'muted', label: 'Awaiting result' },
@@ -231,7 +230,14 @@ export function MatchTipCard({
                     {match.homeTeam}
                   </span>
                   {match.winner === match.homeTeam ? (
-                    <span className={badgeStyles({ tone: 'win', size: 'xs' })}>W</span>
+                    <span
+                      className={cn(
+                        'inline-flex h-5 min-w-5 items-center justify-center px-1 font-display text-[0.6875rem] font-extrabold leading-none',
+                        resultTone.win
+                      )}
+                    >
+                      W
+                    </span>
                   ) : null}
                 </div>
                 {match.homePoints !== null ? (
@@ -257,7 +263,14 @@ export function MatchTipCard({
                     {match.awayTeam}
                   </span>
                   {match.winner === match.awayTeam ? (
-                    <span className={badgeStyles({ tone: 'win', size: 'xs' })}>W</span>
+                    <span
+                      className={cn(
+                        'inline-flex h-5 min-w-5 items-center justify-center px-1 font-display text-[0.6875rem] font-extrabold leading-none',
+                        resultTone.win
+                      )}
+                    >
+                      W
+                    </span>
                   ) : null}
                 </div>
                 {match.awayPoints !== null ? (

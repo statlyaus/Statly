@@ -30,12 +30,12 @@ import {
 } from './tippingFormat';
 
 const HISTORY_BADGE = {
-  survived: { tone: 'win' as const, label: 'Survived' },
-  eliminated: { tone: 'loss' as const, label: 'Eliminated' },
+  survived: { tone: 'accent' as const, label: 'Survived' },
+  eliminated: { tone: 'danger' as const, label: 'Eliminated' },
   open: { tone: 'accent' as const, label: 'Locked in' },
   pending: { tone: 'muted' as const, label: 'In play' },
   void: { tone: 'muted' as const, label: 'Void' },
-  missed: { tone: 'loss' as const, label: 'Missed' },
+  missed: { tone: 'danger' as const, label: 'Missed' },
 } as const;
 
 function GauntletClubButton({
@@ -232,7 +232,7 @@ export function GauntletBoard({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className={badgeStyles({ tone: view.alive ? 'accent' : 'loss', size: 'sm' })}>
+              <span className={badgeStyles({ tone: view.alive ? 'accent' : 'danger', size: 'sm' })}>
                 {view.alive ? 'Alive' : 'Eliminated'}
               </span>
               <span className="font-display text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-muted-foreground">
