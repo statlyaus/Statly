@@ -5,14 +5,20 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { TeamMark } from '@/components/scores/MatchupScore';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 
 import { describeRecord, formatWhen, type MyTeamData, type SaveState } from './myTeamHelpers';
-import { summarizeLineup } from './myTeamLineup';
+import type { summarizeLineup } from './myTeamLineup';
 
 /** The My Team header: this round's matchup, then the lineup's readiness, lock and save state. */
 
-export function MatchupStrip({ data, leagueId }: { data: MyTeamData; leagueId: string }) {
+export function MatchupStrip({
+  data,
+  leagueId,
+}: {
+  data: MyTeamData;
+  leagueId: string;
+}): React.JSX.Element | null {
   const team = data.team;
   const opponent = data.opponentTeam;
   if (!team) return null;
@@ -47,7 +53,7 @@ export function MatchupStrip({ data, leagueId }: { data: MyTeamData; leagueId: s
             href={`/leagues/${encodeURIComponent(leagueId)}?tab=matchups${
               data.requestedRound ? `&round=${encodeURIComponent(String(data.requestedRound))}` : ''
             }`}
-            className="inline-flex min-h-11 shrink-0 items-center gap-0.5 rounded-md px-2 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
+            className={`inline-flex min-h-11 shrink-0 items-center gap-0.5 rounded-cut px-2 text-sm font-semibold text-foreground hover:bg-muted ${focusOutline}`}
           >
             Matchup
             <ChevronRight aria-hidden="true" className="size-4" />
@@ -92,7 +98,7 @@ export function ReadinessRow({
   onFill: () => void;
   onGoToRound: (round: number) => void;
   timeZone?: string;
-}) {
+}): React.JSX.Element {
   const lockState = data.context?.lockState ?? null;
   const flagged = data.rosterPlayers.filter(
     (player) => selectedIds.has(player.playerId) && (player.bye || player.injury?.blocksSelection)
@@ -221,7 +227,13 @@ export function ReadinessRow({
   );
 }
 
-export function StatusDot({ tone, label }: { tone: 'good' | 'warn' | 'neutral'; label: string }) {
+export function StatusDot({
+  tone,
+  label,
+}: {
+  tone: 'good' | 'warn' | 'neutral';
+  label: string;
+}): React.JSX.Element {
   const dot =
     tone === 'good' ? 'bg-success' : tone === 'warn' ? 'bg-warning-text' : 'bg-muted-foreground';
   return (

@@ -75,7 +75,7 @@ export function LineupField(props: LineupFieldProps): React.JSX.Element {
           aria-controls="my-team-field-oval"
           onClick={props.onToggleCollapsed}
           className={cn(
-            'inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-semibold text-foreground hover:bg-muted lg:hidden',
+            'inline-flex min-h-11 items-center gap-1 rounded-cut px-2 text-sm font-semibold text-foreground hover:bg-muted lg:hidden',
             focusOutline
           )}
         >

@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { fieldStyles } from '@/components/ui/controlStyles';
 import { WholeNumberField } from '@/components/ui/WholeNumberField';
 import { MAX_LINEUP_SLOTS } from '@/lib/leagues/lineupConstants';
 import {
@@ -47,8 +48,7 @@ interface ScoringSettingsPanelProps {
   onFormatChange: (format: LeagueFormatSettingsValue) => void;
 }
 
-const SELECT_CLASS =
-  'h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-product-ring';
+const SELECT_CLASS = fieldStyles();
 
 const SLOT_LABELS: Record<keyof LeagueLineupSlotSettings, string> = {
   FWD: 'Forwards',
@@ -67,7 +67,7 @@ export function ScoringSettingsPanel({
   format,
   formatLockReason,
   onFormatChange,
-}: ScoringSettingsPanelProps) {
+}: ScoringSettingsPanelProps): React.JSX.Element {
   const titleId = useId();
   const bloodsuckerId = useId();
   const bloodsuckerHintId = `${bloodsuckerId}-hint`;
@@ -77,7 +77,7 @@ export function ScoringSettingsPanel({
     Boolean(formatLockReason) || (isLocked && format.leagueFormat === 'NO_LOSERS');
 
   return (
-    <section className="rounded-lg border border-border bg-card p-5" aria-labelledby={titleId}>
+    <section className="border border-border bg-card p-5" aria-labelledby={titleId}>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h3 id={titleId} className="text-base font-semibold text-foreground">
@@ -109,7 +109,7 @@ export function ScoringSettingsPanel({
               onChange={(event) =>
                 onChange({ ...value, scoringMode: event.target.value as LeagueScoringMode })
               }
-              className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
+              className={SELECT_CLASS}
             >
               <option value="H2H_EACH_CATEGORY">H2H Each Category</option>
               <option value="H2H_MOST_CATEGORIES">H2H Most Categories</option>
@@ -204,7 +204,7 @@ export function ScoringSettingsPanel({
                 onChange({ ...value, lineupSlots: { ...value.lineupSlots, [slot]: count } })
               }
               onErrorChange={onFieldError}
-              inputClassName="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
+              inputClassName={SELECT_CLASS}
             />
           ))}
         </div>
@@ -226,7 +226,7 @@ export function ScoringSettingsPanel({
                   },
                 })
               }
-              className="h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
+              className={SELECT_CLASS}
             >
               <option value="HIGH_WINS">Higher wins</option>
               <option value="LOW_WINS">Lower wins</option>

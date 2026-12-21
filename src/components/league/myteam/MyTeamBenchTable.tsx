@@ -1,6 +1,6 @@
 'use client';
 
-import { tableStyles } from '@/components/ui/controlStyles';
+import { focusOutline, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import { formatStat } from './myTeamHelpers';
 import { hasGameStarted } from './myTeamLineup';
@@ -10,7 +10,13 @@ import type { MyTeamData } from './myTeamHelpers';
 import type { MyTeamPanelState } from './LeagueMyTeamPanel';
 
 /** Squad players not in the lineup, with move and drop actions. */
-export function MyTeamBenchTable({ team, data }: { team: MyTeamPanelState; data: MyTeamData }) {
+export function MyTeamBenchTable({
+  team,
+  data,
+}: {
+  team: MyTeamPanelState;
+  data: MyTeamData;
+}): React.JSX.Element {
   const {
     selection,
     now,
@@ -109,7 +115,7 @@ export function MyTeamBenchTable({ team, data }: { team: MyTeamPanelState; data:
                             type="button"
                             onClick={() => void handleDrop(player)}
                             aria-label={`Drop ${player.name}`}
-                            className="inline-flex min-h-11 items-center rounded-md px-2 text-xs font-semibold text-destructive-text hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
+                            className={`inline-flex min-h-11 items-center rounded-cut px-2 text-xs font-semibold text-destructive-text hover:bg-muted ${focusOutline}`}
                           >
                             Drop
                           </button>

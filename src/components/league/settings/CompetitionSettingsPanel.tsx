@@ -6,7 +6,7 @@ import { CompetitionFixtureEditor } from './CompetitionFixtureEditor';
 import { CompetitionRulesForm } from './CompetitionRulesForm';
 import { useCompetitionSettings } from './useCompetitionSettings';
 
-export function CompetitionSettingsPanel(props: CompetitionSettingsPanelProps) {
+export function CompetitionSettingsPanel(props: CompetitionSettingsPanelProps): React.JSX.Element {
   const settings = useCompetitionSettings(props);
   const { snapshot, rules, message, isLoading, isPublished, canManage, preflightSummary } =
     settings;
@@ -27,7 +27,7 @@ export function CompetitionSettingsPanel(props: CompetitionSettingsPanelProps) {
     <section
       id="competition-rules"
       aria-labelledby="competition-rules-title"
-      className="scroll-mt-6 rounded-lg border border-border bg-card p-5"
+      className="scroll-mt-6 border border-border bg-card p-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>

@@ -1,13 +1,13 @@
 'use client';
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import { roundStateLabel } from './myTeamHelpers';
 import type { MyTeamPanelState } from './LeagueMyTeamPanel';
 
 /** Heading, round state and the round switcher. */
-export function MyTeamHeader({ team }: { team: MyTeamPanelState }) {
+export function MyTeamHeader({ team }: { team: MyTeamPanelState }): React.JSX.Element {
   const { data, isLoading, now, round, rounds, roundIndex, goToRound } = team;
 
   return (
@@ -53,7 +53,7 @@ export function MyTeamHeader({ team }: { team: MyTeamPanelState }) {
             value={round}
             disabled={isLoading}
             onChange={(event) => goToRound(event.target.value)}
-            className="h-11 rounded-md border border-border bg-card px-3 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
+            className={cn(fieldStyles(), 'w-auto font-semibold')}
           >
             {rounds.map((entry) => (
               <option key={entry.round} value={entry.round}>

@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from 'react';
 
+import { fieldStyles } from '@/components/ui/controlStyles';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { defaultLeagueSeasonYear, SEASON_CHANGE_LOCKED_MESSAGE } from '@/lib/leagues/seasonYear';
 
-const SELECT_CLASS =
-  'h-10 rounded-md border border-border bg-field px-3 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-product-ring';
+const SELECT_CLASS = fieldStyles();
 
 /** The AFL season the league plays; the commissioner can change it only while in setup. */
 export function SeasonYearControl({
@@ -15,7 +15,7 @@ export function SeasonYearControl({
 }: {
   leagueId: string;
   currentUserId?: string;
-}) {
+}): React.JSX.Element {
   const [year, setYear] = useState<number | null>(null);
   const [inSetup, setInSetup] = useState(false);
   const [isSaving, setIsSaving] = useState(false);

@@ -1,8 +1,9 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type { League, LeagueMember } from '@/types/leagues';
 import {
@@ -24,7 +25,8 @@ export function TeamSettingsPanel({
   currentUserId?: string;
   currentMember?: LeagueMember;
   onMemberChange?: (member: LeagueMember) => void;
-}) {
+}): React.JSX.Element {
+  const router = useRouter();
   const form = useTeamSettings({ league, currentUserId, currentMember, onMemberChange });
   const { teamSettingsMessage } = form;
   const [socialPreferences, setSocialPreferences] = useState<SocialNotificationPreferences>(() => ({
@@ -99,17 +101,17 @@ export function TeamSettingsPanel({
         setLeaveError(body?.error || 'Could not leave this league right now.');
         return;
       }
-      window.location.assign('/dashboard');
+      router.push('/dashboard');
     } catch {
       setLeaveError('Could not leave this league right now. Please try again.');
     } finally {
       setLeavingLeague(false);
     }
-  }, [confirm, currentUserId, isOwner, league.id, league.name]);
+  }, [confirm, currentUserId, isOwner, league.id, league.name, router]);
 
   if (!currentMember) {
     return (
-      <div className="rounded-lg border border-border bg-card p-5 text-sm text-muted-foreground">
+      <div className="border border-border bg-card p-5 text-sm text-muted-foreground">
         Join this league to manage team settings.
       </div>
     );
@@ -127,11 +129,10 @@ export function TeamSettingsPanel({
       {teamSettingsMessage && (
         <div
           role="status"
-          className={`rounded-lg border px-4 py-3 text-sm ${
-            teamSettingsMessage.type === 'success'
-              ? 'border-border bg-muted text-foreground'
-              : 'border-destructive-text/30 bg-destructive-soft text-destructive-text'
-          }`}
+          className={alertStyles({
+            tone: teamSettingsMessage.type === 'success' ? 'success' : 'error',
+            className: 'px-4 py-3 text-sm',
+          })}
         >
           {teamSettingsMessage.text}
         </div>
@@ -152,7 +153,7 @@ export function TeamSettingsPanel({
       {currentUserId && !isOwner ? (
         <section
           aria-labelledby="leave-league-heading"
-          className="rounded-lg border border-destructive-text/30 bg-card p-5"
+          className="border border-destructive-text/30 bg-card p-5"
         >
           <h3 id="leave-league-heading" className="text-base font-semibold text-foreground">
             Leave league
