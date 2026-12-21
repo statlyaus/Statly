@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactElement } from 'react';
 import { AlertTriangle, ArrowDown, ArrowUp, Plus, Star, X } from 'lucide-react';
 
 import { ClubSquare } from '@/components/ui/ClubSquare';
@@ -7,7 +8,7 @@ import { buttonStyles } from '@/components/ui/controlStyles';
 import {
   BOT_PERSONALITY_LABELS,
   getEffectiveOverall,
-  getTeamRosterAllocation,
+  type getTeamRosterAllocation,
   PRACTICE_NINE_CATEGORIES,
   type PracticeByeStackWarning,
   type PracticeCategoryKey,
@@ -59,9 +60,9 @@ export function PracticeDraftRightRail({
   onMoveCheatSheetItem,
   onToggleCheatSheet,
   onClearCheatSheet,
-}: PracticeDraftRightRailProps) {
+}: PracticeDraftRightRailProps): ReactElement {
   return (
-    <aside className="flex min-w-0 flex-col rounded-2xl border border-border bg-card p-3.5 lg:col-span-4 xl:col-span-3">
+    <aside className="flex min-w-0 flex-col rounded-cut border border-border bg-card p-3.5 lg:col-span-4 xl:col-span-3">
       <div className="flex flex-wrap gap-1 border-b border-border pb-2.5">
         {(
           [
@@ -75,6 +76,7 @@ export function PracticeDraftRightRail({
           <button
             key={tab.id}
             type="button"
+            aria-pressed={railTab === tab.id}
             onClick={() => onSelectRailTab(tab.id)}
             className={buttonStyles({
               variant: railTab === tab.id ? 'primary' : 'outline',

@@ -1,5 +1,7 @@
 'use client';
 
+import type { ReactElement } from 'react';
+
 import {
   AlertTriangle,
   Bot,
@@ -82,7 +84,7 @@ export function PracticeDraftRoomHeader({
   onClearPunts,
   onInspectPlayer,
   onDraftPlayer,
-}: PracticeDraftRoomHeaderProps) {
+}: PracticeDraftRoomHeaderProps): ReactElement {
   const { round, pickInRound } = getRoundAndPickInRound(
     draftState.currentPickNumber,
     draftState.config.teamCount
@@ -93,8 +95,8 @@ export function PracticeDraftRoomHeader({
     <>
       {/* Top clock, controls, and horizontal Snake Pick Train */}
       <header
-        className={`flex flex-col gap-3 rounded-2xl border p-3.5 shadow-sm ${
-          isUserTurn ? 'border-foreground bg-card ring-2 ring-foreground' : 'border-border bg-card'
+        className={`flex flex-col gap-3 rounded-cut border-2 bg-card p-3.5 ${
+          isUserTurn ? 'border-foreground shadow-hard' : 'border-border'
         }`}
       >
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
@@ -230,7 +232,7 @@ export function PracticeDraftRoomHeader({
       </header>
 
       {/* Interactive Punt-Category Bar + Positional Cliff Alerts */}
-      <section className="flex flex-col gap-2 rounded-2xl border border-border bg-card px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+      <section className="flex flex-col gap-2 rounded-cut border border-border bg-card px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="mr-1 text-xs font-semibold text-muted-foreground">
             Punt strategy (click to punt):
@@ -241,6 +243,7 @@ export function PracticeDraftRoomHeader({
               <button
                 key={cat.key}
                 type="button"
+                aria-pressed={isPunted}
                 onClick={() => onTogglePuntCategory(cat.key)}
                 className={buttonStyles({
                   variant: isPunted ? 'primary' : 'outline',
@@ -276,7 +279,7 @@ export function PracticeDraftRoomHeader({
 
       {/* Smart Recommended Picks Strip */}
       {recommendations.length > 0 && (
-        <section className="flex flex-col gap-2 rounded-2xl border border-border bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <section className="flex flex-col gap-2 rounded-cut border border-border bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
             <Sparkles className="size-3.5" aria-hidden="true" />
             Suggested picks

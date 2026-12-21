@@ -1,9 +1,17 @@
 'use client';
 
+import type { ReactElement } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Bot, Play } from 'lucide-react';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import {
+  badgeStyles,
+  buttonStyles,
+  chipStyles,
+  fieldStyles,
+  textLinkStyles,
+} from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import {
   getTotalRounds,
   PRACTICE_DRAFT_PRESETS,
@@ -73,7 +81,7 @@ export function PracticeDraftSetupView({
   onResumeSavedDraft,
   onDiscardSavedDraft,
   onStartDraft,
-}: PracticeDraftSetupViewProps) {
+}: PracticeDraftSetupViewProps): ReactElement {
   const activeLimits = customLimits ?? PRACTICE_DRAFT_PRESETS[presetId].positionLimits;
 
   return (
@@ -82,12 +90,12 @@ export function PracticeDraftSetupView({
         <div>
           <Link
             href="/drafts"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
+            className={cn(textLinkStyles, 'inline-flex items-center gap-1.5 text-sm')}
           >
             <ArrowLeft className="size-4" aria-hidden="true" />
             Back to Draft Hub
           </Link>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+          <h1 className="mt-2 font-display text-3xl font-black tracking-[-0.03em] sm:text-4xl">
             Practice draft vs bots
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -98,7 +106,7 @@ export function PracticeDraftSetupView({
         </div>
 
         {savedActiveDraft && (
-          <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-foreground bg-card px-5 py-4 shadow-sm">
+          <section className="flex flex-wrap items-center justify-between gap-3 rounded-cut border-2 border-foreground bg-card px-5 py-4">
             <div className="text-sm">
               <span className="font-semibold">Resume draft in progress.</span>{' '}
               <span className="text-muted-foreground">
@@ -129,7 +137,7 @@ export function PracticeDraftSetupView({
         )}
 
         {!isAuthenticated && (
-          <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-5 py-4 shadow-sm">
+          <section className="flex flex-wrap items-center justify-between gap-3 rounded-cut border border-border bg-card px-5 py-4">
             <div className="text-sm">
               <span className="font-semibold">Practising as a guest.</span>{' '}
               <span className="text-muted-foreground">
@@ -147,7 +155,7 @@ export function PracticeDraftSetupView({
         )}
 
         {leaguePresets.length > 0 && (
-          <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <section className="rounded-cut border border-border bg-card p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-semibold">Import from your league</h2>
@@ -157,30 +165,33 @@ export function PracticeDraftSetupView({
                 </p>
               </div>
               {selectedLeagueName && (
-                <span className="rounded-full border border-success bg-success-soft px-2.5 py-0.5 text-xs font-semibold text-success">
+                <span className={badgeStyles({ tone: 'brand', size: 'md', caps: false })}>
                   Loaded: {selectedLeagueName}
                 </span>
               )}
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              {leaguePresets.map((league) => (
-                <button
-                  key={league.leagueId}
-                  type="button"
-                  onClick={() => onApplyLeaguePreset(league)}
-                  className={buttonStyles({
-                    variant: selectedLeagueName === league.leagueName ? 'primary' : 'outline',
-                  })}
-                >
-                  {league.leagueName} ({league.teamCount}T · {getTotalRounds(league.positionLimits)}
-                  R)
-                </button>
-              ))}
+              {leaguePresets.map((league) => {
+                const picked = selectedLeagueName === league.leagueName;
+                return (
+                  <button
+                    key={league.leagueId}
+                    type="button"
+                    aria-pressed={picked}
+                    onClick={() => onApplyLeaguePreset(league)}
+                    className={chipStyles({ picked })}
+                  >
+                    {league.leagueName} ({league.teamCount}T ·{' '}
+                    {getTotalRounds(league.positionLimits)}
+                    R)
+                  </button>
+                );
+              })}
             </div>
           </section>
         )}
 
-        <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+        <section className="rounded-cut border-2 border-foreground bg-card p-6">
           <div className="grid gap-6 md:grid-cols-2">
             <fieldset className="md:col-span-2">
               <legend className="text-sm font-semibold">Draft length &amp; roster spots</legend>
@@ -192,14 +203,17 @@ export function PracticeDraftSetupView({
                     <button
                       key={id}
                       type="button"
+                      aria-pressed={selected}
                       onClick={() => onSelectPreset(id)}
-                      className={buttonStyles({
-                        variant: selected ? 'primary' : 'outline',
-                        className: 'h-auto flex-col items-start p-4 text-left',
-                      })}
+                      className={cn(
+                        chipStyles({ picked: selected }),
+                        'h-auto flex-col items-start gap-1 p-4 text-left'
+                      )}
                     >
-                      <span className="font-semibold">{preset.label}</span>
-                      <span className="mt-1 text-xs font-normal">{preset.description}</span>
+                      <span className="font-display font-bold">{preset.label}</span>
+                      <span className="font-sans text-xs font-normal opacity-80">
+                        {preset.description}
+                      </span>
                     </button>
                   );
                 })}
@@ -209,36 +223,40 @@ export function PracticeDraftSetupView({
             <fieldset>
               <legend className="text-sm font-semibold">League size</legend>
               <div className="mt-2 flex flex-wrap gap-2">
-                {TEAM_COUNT_OPTIONS.map((count) => (
-                  <button
-                    key={count}
-                    type="button"
-                    onClick={() => onSelectTeamCount(count)}
-                    className={buttonStyles({
-                      variant: teamCount === count ? 'primary' : 'outline',
-                    })}
-                  >
-                    {count} teams
-                  </button>
-                ))}
+                {TEAM_COUNT_OPTIONS.map((count) => {
+                  const picked = teamCount === count;
+                  return (
+                    <button
+                      key={count}
+                      type="button"
+                      aria-pressed={picked}
+                      onClick={() => onSelectTeamCount(count)}
+                      className={chipStyles({ picked })}
+                    >
+                      {count} teams
+                    </button>
+                  );
+                })}
               </div>
             </fieldset>
 
             <fieldset>
               <legend className="text-sm font-semibold">Draft order</legend>
-              <div className="mt-2 flex gap-2">
-                {(['SNAKE', 'LINEAR'] as const).map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    onClick={() => onSelectFormat(option)}
-                    className={buttonStyles({
-                      variant: format === option ? 'primary' : 'outline',
-                    })}
-                  >
-                    {option === 'SNAKE' ? 'Snake' : 'Linear'}
-                  </button>
-                ))}
+              <div className="mt-2 flex flex-wrap gap-2">
+                {(['SNAKE', 'LINEAR'] as const).map((option) => {
+                  const picked = format === option;
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      aria-pressed={picked}
+                      onClick={() => onSelectFormat(option)}
+                      className={chipStyles({ picked })}
+                    >
+                      {option === 'SNAKE' ? 'Snake' : 'Linear'}
+                    </button>
+                  );
+                })}
               </div>
             </fieldset>
 
@@ -253,7 +271,7 @@ export function PracticeDraftSetupView({
                   const value = event.target.value;
                   onSelectUserSlotChoice(value === 'RANDOM' ? 'RANDOM' : Number(value));
                 }}
-                className="mt-2 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground"
+                className={cn(fieldStyles(), 'mt-2')}
               >
                 <option value="RANDOM">Random pick slot (1–{teamCount})</option>
                 {Array.from({ length: teamCount }, (_, i) => i + 1).map((slot) => (
@@ -267,18 +285,20 @@ export function PracticeDraftSetupView({
             <fieldset>
               <legend className="text-sm font-semibold">Your pick clock</legend>
               <div className="mt-2 flex flex-wrap gap-2">
-                {TIMER_OPTIONS.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() => onSelectPickSeconds(option.value)}
-                    className={buttonStyles({
-                      variant: pickSeconds === option.value ? 'primary' : 'outline',
-                    })}
-                  >
-                    {option.label}
-                  </button>
-                ))}
+                {TIMER_OPTIONS.map((option) => {
+                  const picked = pickSeconds === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={picked}
+                      onClick={() => onSelectPickSeconds(option.value)}
+                      className={chipStyles({ picked })}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
               </div>
             </fieldset>
 
@@ -291,18 +311,20 @@ export function PracticeDraftSetupView({
                     { id: 'FAST', label: 'Fast (0.3s)' },
                     { id: 'REALISTIC', label: 'Realistic (1s)' },
                   ] as const
-                ).map((option) => (
-                  <button
-                    key={option.id}
-                    type="button"
-                    onClick={() => onSelectBotSpeed(option.id)}
-                    className={buttonStyles({
-                      variant: botSpeed === option.id ? 'primary' : 'outline',
-                    })}
-                  >
-                    {option.label}
-                  </button>
-                ))}
+                ).map((option) => {
+                  const picked = botSpeed === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      aria-pressed={picked}
+                      onClick={() => onSelectBotSpeed(option.id)}
+                      className={chipStyles({ picked })}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
               </div>
             </fieldset>
           </div>
@@ -329,7 +351,7 @@ export function PracticeDraftSetupView({
         </section>
 
         {savedHistory.length > 0 && (
-          <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <section className="rounded-cut border border-border bg-card p-5">
             <h2 className="text-sm font-semibold">Recent practice drafts</h2>
             <ul className="mt-3 divide-y divide-border text-xs">
               {savedHistory.map((item) => (
@@ -338,7 +360,7 @@ export function PracticeDraftSetupView({
                   className="flex flex-wrap items-center justify-between gap-2 py-2.5"
                 >
                   <div className="flex items-center gap-2.5">
-                    <span className="inline-flex size-8 items-center justify-center rounded-lg bg-foreground text-xs font-bold text-background">
+                    <span className="inline-flex size-8 items-center justify-center rounded-cut bg-foreground text-xs font-bold text-background">
                       {item.grade}
                     </span>
                     <div>

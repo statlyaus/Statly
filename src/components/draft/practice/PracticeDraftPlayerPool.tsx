@@ -1,12 +1,14 @@
 'use client';
 
+import type { ReactElement } from 'react';
 import { Search, Star, X } from 'lucide-react';
 
 import { ClubSquare } from '@/components/ui/ClubSquare';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import {
   getEffectiveOverall,
-  getTeamRosterAllocation,
+  type getTeamRosterAllocation,
   PRACTICE_NINE_CATEGORIES,
   type PracticeCategoryKey,
   type PracticeDraftPlayer,
@@ -84,12 +86,12 @@ export function PracticeDraftPlayerPool({
   onToggleQueue,
   onDraftPlayer,
   onShowMore,
-}: PracticeDraftPlayerPoolProps) {
+}: PracticeDraftPlayerPoolProps): ReactElement {
   return (
-    <section className="flex min-w-0 flex-col rounded-2xl border border-border bg-card p-3.5 lg:col-span-8 xl:col-span-9">
+    <section className="flex min-w-0 flex-col rounded-cut border border-border bg-card p-3.5 lg:col-span-8 xl:col-span-9">
       {/* Click-to-inspect Player 9-Cat Breakdown */}
       {inspectedPlayer && (
-        <div className="mb-3 rounded-xl border border-foreground bg-muted p-3">
+        <div className="mb-3 rounded-cut border border-foreground bg-muted p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2.5">
               <ClubSquare club={inspectedPlayer.club} />
@@ -168,7 +170,7 @@ export function PracticeDraftPlayerPool({
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder="Search player or club…"
             aria-label="Search available players"
-            className="w-full rounded-lg border border-border bg-muted py-1.5 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none"
+            className={cn(fieldStyles({ size: 'sm' }), 'pl-9')}
           />
         </div>
 
@@ -182,6 +184,7 @@ export function PracticeDraftPlayerPool({
               <button
                 key={pos}
                 type="button"
+                aria-pressed={positionFilter === pos}
                 title={posUnavailable ? `${pos} and bench are full` : undefined}
                 onClick={() => onPositionFilterChange(pos)}
                 className={buttonStyles({
@@ -200,7 +203,7 @@ export function PracticeDraftPlayerPool({
           aria-label="Filter by AFL club"
           value={clubFilter}
           onChange={(event) => onClubFilterChange(event.target.value)}
-          className="rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs text-foreground"
+          className={cn(fieldStyles({ size: 'sm' }), 'w-auto px-2.5 text-xs')}
         >
           <option value="ALL">All clubs</option>
           {allClubs.map((club) => (
@@ -222,6 +225,7 @@ export function PracticeDraftPlayerPool({
 
         <button
           type="button"
+          aria-pressed={useCheatSheetOrder}
           onClick={onToggleUseCheatSheetOrder}
           disabled={cheatSheetIds.length === 0}
           title="Sort board and auto-pick by your saved custom Cheat Sheet"
