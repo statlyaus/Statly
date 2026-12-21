@@ -21,6 +21,7 @@ import { getTeamAbbreviation } from '@/lib/teamLogos';
 import {
   leaveTippingComp,
   removeTippingCompMember,
+  renewTippingComp,
   rotateTippingCompInvite,
   updateTippingComp,
   type TippingActionResult,
@@ -38,15 +39,20 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
   const router = useRouter();
   const { confirm, dialog } = useConfirmDialog();
   const { comp } = view;
+  const continuesIn = view.renewal?.continuesIn ?? null;
+  const carriedFrom = view.renewal?.carriedFrom ?? null;
+  const nextSeason = view.renewal?.nextSeason ?? null;
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [name, setName] = useState(comp.name);
   const [rule, setRule] = useState(comp.missedTip);
   const [bonus, setBonus] = useState(comp.perfectRoundBonus);
   const [jokerEnabled, setJokerEnabled] = useState(Boolean(comp.jokerEnabled));
+  const [renewName, setRenewName] = useState(comp.name);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     setName(comp.name);
+    setRenewName(comp.name);
     setRule(comp.missedTip);
     setBonus(comp.perfectRoundBonus);
     setJokerEnabled(Boolean(comp.jokerEnabled));
@@ -136,6 +142,32 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
     );
   }
 
+  async function renew() {
+    if (nextSeason === null) return;
+    const newName = renewName.trim();
+    const ok = await confirm({
+      title: `Renew ${comp.name} for ${nextSeason}?`,
+      description: `${newName || comp.name} starts for ${nextSeason} with the same rules and everyone in it now. It gets a new code; this comp stays as the ${comp.season} ladder.`,
+      confirmLabel: `Renew for ${nextSeason}`,
+    });
+    if (!ok) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const result = await renewTippingComp(
+        comp.id,
+        newName && newName !== comp.name ? { name: newName } : {}
+      );
+      if (!result.ok) {
+        setMessage({ tone: 'error', text: `Comp not renewed. ${result.error}` });
+        return;
+      }
+      router.push(`/tipping/comps/${result.data.id}`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function leave() {
     const alone = view.ladder.length === 1;
     const ok = await confirm({
@@ -165,21 +197,23 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
         <h1 className="break-words font-display text-3xl font-black tracking-[-0.03em] text-foreground">
           {comp.name}
         </h1>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-sans text-sm text-foreground">
-          <span>
-            Comp code{' '}
-            <strong className="select-all font-mono font-extrabold tracking-[0.08em]">
-              {comp.inviteCode}
-            </strong>
-          </span>
-          <ShareButton
-            title={`Join ${comp.name} on Statly tipping`}
-            text={`Join my tipping comp ${comp.name} with code ${comp.inviteCode}.`}
-            url={tippingCompInviteUrl(comp.inviteCode)}
-            label="Share invite"
-            size="sm"
-          />
-        </div>
+        {continuesIn ? null : (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-sans text-sm text-foreground">
+            <span>
+              Comp code{' '}
+              <strong className="select-all font-mono font-extrabold tracking-[0.08em]">
+                {comp.inviteCode}
+              </strong>
+            </span>
+            <ShareButton
+              title={`Join ${comp.name} on Statly tipping`}
+              text={`Join my tipping comp ${comp.name} with code ${comp.inviteCode}.`}
+              url={tippingCompInviteUrl(comp.inviteCode)}
+              label="Share invite"
+              size="sm"
+            />
+          </div>
+        )}
         <p className="font-sans text-sm text-muted-foreground">
           One point per correct tip; a draw gives everyone the point.{' '}
           {MISSED_TIP_HINT[comp.missedTip]}
@@ -190,6 +224,37 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
           split on the first match’s margin.
         </p>
       </header>
+
+      {continuesIn ? (
+        <p className={cn(alertStyles({ tone: 'info' }), 'p-4 font-sans text-sm')}>
+          This comp continues in {continuesIn.season}.{' '}
+          {continuesIn.compId ? (
+            <Link
+              href={`/tipping/comps/${continuesIn.compId}`}
+              className="font-bold underline underline-offset-4"
+            >
+              Go to the {continuesIn.season} comp
+            </Link>
+          ) : null}
+        </p>
+      ) : null}
+
+      {carriedFrom ? (
+        <p className={cn(alertStyles({ tone: 'info' }), 'p-4 font-sans text-sm')}>
+          Carried over from {carriedFrom.season}
+          {comp.isOwner
+            ? ' with everyone who was in it.'
+            : '. Not tipping this season? You can leave the comp at the bottom of this page.'}{' '}
+          {carriedFrom.compId ? (
+            <Link
+              href={`/tipping/comps/${carriedFrom.compId}`}
+              className="font-bold underline underline-offset-4"
+            >
+              See the {carriedFrom.season} ladder
+            </Link>
+          ) : null}
+        </p>
+      ) : null}
 
       {message ? (
         <p
@@ -547,15 +612,51 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
             >
               Save settings
             </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={rotateCode}
-              className={buttonStyles({ variant: 'outline' })}
-            >
-              Issue new code
-            </button>
+            {continuesIn ? null : (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={rotateCode}
+                className={buttonStyles({ variant: 'outline' })}
+              >
+                Issue new code
+              </button>
+            )}
           </div>
+        </section>
+      ) : null}
+
+      {comp.isOwner && nextSeason !== null ? (
+        <section
+          aria-labelledby="renew-heading"
+          className="space-y-4 rounded-cut border-2 border-foreground bg-card p-6"
+        >
+          <h2 id="renew-heading" className="font-display text-xl font-extrabold text-foreground">
+            Renew for {nextSeason}
+          </h2>
+          <p className="font-sans text-sm text-muted-foreground">
+            Start this comp again for {nextSeason} with the same rules and everyone in it now. It
+            gets a new code, and this page stays as the {comp.season} ladder.
+          </p>
+          <label className={cn(fieldLabelStyles, 'max-w-md')}>
+            Name for {nextSeason}
+            <input
+              value={renewName}
+              onChange={(event) => setRenewName(event.target.value)}
+              maxLength={60}
+              className={fieldStyles()}
+              autoComplete="off"
+              autoCorrect="off"
+            />
+          </label>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={renew}
+            className={buttonStyles({ variant: 'primary' })}
+          >
+            Renew for {nextSeason}
+          </button>
         </section>
       ) : null}
 
