@@ -18,8 +18,16 @@ describe('Badge accessibility', () => {
     const buttonBadge = screen.getByRole('button', { name: 'Open details' });
     const linkBadge = screen.getByRole('link', { name: 'Browse players' });
 
-    expect(buttonBadge).toHaveClass('focus-visible:ring-2', 'focus-visible:ring-ring');
-    expect(linkBadge).toHaveClass('focus-visible:ring-2', 'focus-visible:ring-ring');
+    expect(buttonBadge).toHaveClass(
+      'focus-visible:outline-[3px]',
+      'focus-visible:outline-dashed',
+      'focus-visible:outline-ring'
+    );
+    expect(linkBadge).toHaveClass(
+      'focus-visible:outline-[3px]',
+      'focus-visible:outline-dashed',
+      'focus-visible:outline-ring'
+    );
 
     await user.tab();
     expect(buttonBadge).toHaveFocus();
@@ -39,7 +47,11 @@ describe('Badge accessibility', () => {
     );
 
     const removeButton = screen.getByRole('button', { name: 'Remove Midfielder' });
-    expect(removeButton).toHaveClass('focus-visible:ring-2', 'focus-visible:ring-ring');
+    expect(removeButton).toHaveClass(
+      'focus-visible:outline-[3px]',
+      'focus-visible:outline-dashed',
+      'focus-visible:outline-ring'
+    );
 
     await user.click(removeButton);
     expect(onRemove).toHaveBeenCalledOnce();

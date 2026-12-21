@@ -5,7 +5,7 @@ import { DayPicker, DayFlag, SelectionState, UI, type ChevronProps } from 'react
 import { enAU } from 'react-day-picker/locale';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 
-import { focusInset } from '@/components/ui/controlStyles';
+import { focusInset, focusOutline } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 function CalendarChevron({ className, disabled, orientation = 'right' }: ChevronProps) {
@@ -28,7 +28,7 @@ export function Calendar({
   locale = enAU,
   showOutsideDays = true,
   ...props
-}: ComponentProps<typeof DayPicker>) {
+}: ComponentProps<typeof DayPicker>): React.JSX.Element {
   return (
     <DayPicker
       locale={locale}
@@ -52,11 +52,11 @@ export function Calendar({
           classNames?.[UI.Nav]
         ),
         [UI.PreviousMonthButton]: cn(
-          'pointer-events-auto absolute left-0 top-0 z-10 inline-flex h-11 w-11 items-center justify-center rounded-cut border border-border bg-background text-foreground transition-colors hover:border-accent-foreground/30 hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40',
+          `pointer-events-auto absolute left-0 top-0 z-10 inline-flex h-11 w-11 items-center justify-center rounded-cut border border-border bg-background text-foreground transition-colors hover:border-accent-foreground/30 hover:bg-accent hover:text-accent-foreground ${focusOutline} disabled:cursor-not-allowed disabled:opacity-40`,
           classNames?.[UI.PreviousMonthButton]
         ),
         [UI.NextMonthButton]: cn(
-          'pointer-events-auto absolute right-0 top-0 z-10 inline-flex h-11 w-11 items-center justify-center rounded-cut border border-border bg-background text-foreground transition-colors hover:border-accent-foreground/30 hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40',
+          `pointer-events-auto absolute right-0 top-0 z-10 inline-flex h-11 w-11 items-center justify-center rounded-cut border border-border bg-background text-foreground transition-colors hover:border-accent-foreground/30 hover:bg-accent hover:text-accent-foreground ${focusOutline} disabled:cursor-not-allowed disabled:opacity-40`,
           classNames?.[UI.NextMonthButton]
         ),
         [UI.Chevron]: cn('text-foreground', classNames?.[UI.Chevron]),
@@ -85,7 +85,7 @@ export function Calendar({
         ),
         [DayFlag.hidden]: cn('invisible', classNames?.[DayFlag.hidden]),
         [DayFlag.focused]: cn(
-          '[&>button]:ring-2 [&>button]:ring-ring',
+          '[&>button]:outline-[3px] [&>button]:outline-dashed [&>button]:outline-ring [&>button]:outline-offset-[-3px]',
           classNames?.[DayFlag.focused]
         ),
         [SelectionState.selected]: cn(

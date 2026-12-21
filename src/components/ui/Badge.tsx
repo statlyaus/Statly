@@ -5,6 +5,8 @@ import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { motion } from 'framer-motion';
 
+import { focusOutline } from '@/components/ui/controlStyles';
+
 // Badge variants
 export type BadgeVariant =
   'default' | 'secondary' | 'success' | 'danger' | 'warning' | 'info' | 'outline' | 'ghost';
@@ -120,7 +122,7 @@ const SIZE_CONFIG = {
 
 // Shape configurations
 const SHAPE_CONFIG = {
-  rounded: 'rounded-md',
+  rounded: 'rounded-cut',
   pill: 'rounded-full',
   square: 'rounded-none',
 };
@@ -141,7 +143,7 @@ export default function Badge({
   onClick,
   disabled = false,
   style,
-}: BadgeProps) {
+}: BadgeProps): React.JSX.Element {
   const variantConfig = VARIANT_CONFIG[variant];
   const sizeConfig = SIZE_CONFIG[size];
   const shapeConfig = SHAPE_CONFIG[shape];
@@ -159,11 +161,7 @@ export default function Badge({
     inline-flex items-center font-medium
     ${sizeConfig.padding} ${sizeConfig.text} ${shapeConfig}
     ${variantConfig.background} ${variantConfig.text} ${variantConfig.border}
-    ${
-      isClickable
-        ? `${variantConfig.hover} cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background`
-        : ''
-    }
+    ${isClickable ? `${variantConfig.hover} cursor-pointer transition-colors ${focusOutline}` : ''}
     ${disabled ? 'opacity-50 cursor-not-allowed' : ''}
     ${className}
   `;
@@ -205,7 +203,7 @@ export default function Badge({
         <button
           type="button"
           onClick={handleRemove}
-          className={`${sizeConfig.remove} text-current hover:text-opacity-70 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background`}
+          className={`${sizeConfig.remove} rounded-cut text-current hover:text-opacity-70 transition-opacity ${focusOutline}`}
           aria-label={accessibleRemoveLabel}
         >
           <X aria-hidden="true" className="w-full h-full" />
@@ -276,7 +274,7 @@ export function StatusBadge({
   size = 'sm',
   showText = false,
   className = '',
-}: StatusBadgeProps) {
+}: StatusBadgeProps): React.JSX.Element {
   const statusConfig = {
     online: { variant: 'success' as const, text: 'Online', dotClass: 'bg-success' },
     offline: { variant: 'default' as const, text: 'Offline', dotClass: 'bg-muted-foreground' },

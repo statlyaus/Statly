@@ -1,10 +1,12 @@
 'use client';
 
 import { Mail, AlertTriangle } from 'lucide-react';
+import { fieldStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import type { AuthFormState } from './useAuthForm';
 
 /** Email field with inline validation. */
-export function AuthEmailField({ form }: { form: AuthFormState }) {
+export function AuthEmailField({ form }: { form: AuthFormState }): React.JSX.Element {
   const { showEmailError, email, setEmail, setTouched, validation } = form;
 
   return (
@@ -28,11 +30,11 @@ export function AuthEmailField({ form }: { form: AuthFormState }) {
           type="email"
           autoComplete="email"
           placeholder="Enter your email address"
-          className={`block w-full pl-10 pr-10 py-3 border rounded-md placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-all duration-200 ${
-            showEmailError
-              ? 'border-destructive bg-field text-field-foreground'
-              : 'border-input bg-background text-foreground'
-          }`}
+          className={cn(
+            fieldStyles(),
+            'block h-12 pl-10 pr-10 text-base',
+            showEmailError && 'border-destructive'
+          )}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           onBlur={() => setTouched((current) => ({ ...current, email: true }))}

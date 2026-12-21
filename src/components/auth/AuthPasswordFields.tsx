@@ -1,12 +1,13 @@
 'use client';
 
 import { AlertTriangle, Eye, EyeOff, Lock } from 'lucide-react';
-import { focusOutline } from '@/components/ui/controlStyles';
+import { fieldStyles, focusOutline } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import { getPasswordStrength, getPasswordStrengthLabel } from './authFormValidation';
 import type { AuthFormState } from './useAuthForm';
 
 /** Password field with strength meter, plus the confirm field when signing up. */
-export function AuthPasswordFields({ form }: { form: AuthFormState }) {
+export function AuthPasswordFields({ form }: { form: AuthFormState }): React.JSX.Element {
   const {
     showPasswordError,
     isSignup,
@@ -49,11 +50,11 @@ export function AuthPasswordFields({ form }: { form: AuthFormState }) {
             type={showPassword ? 'text' : 'password'}
             autoComplete={isSignup ? 'new-password' : 'current-password'}
             placeholder="Enter your password"
-            className={`block w-full pl-10 pr-10 py-3 border rounded-md placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-all duration-200 ${
-              showPasswordError
-                ? 'border-destructive bg-field text-field-foreground'
-                : 'border-input bg-background text-foreground'
-            }`}
+            className={cn(
+              fieldStyles(),
+              'block h-12 pl-10 pr-12 text-base',
+              showPasswordError && 'border-destructive'
+            )}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             onBlur={() => setTouched((current) => ({ ...current, password: true }))}
@@ -152,11 +153,11 @@ export function AuthPasswordFields({ form }: { form: AuthFormState }) {
               type={showConfirmPassword ? 'text' : 'password'}
               autoComplete="new-password"
               placeholder="Confirm your password"
-              className={`block w-full pl-10 pr-12 py-3 border rounded-md placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-all duration-200 ${
-                showConfirmMismatch
-                  ? 'border-destructive bg-field text-field-foreground'
-                  : 'border-input bg-background text-foreground'
-              }`}
+              className={cn(
+                fieldStyles(),
+                'block h-12 pl-10 pr-12 text-base',
+                showConfirmMismatch && 'border-destructive'
+              )}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               required
