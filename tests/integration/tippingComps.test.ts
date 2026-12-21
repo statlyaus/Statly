@@ -12,7 +12,9 @@ import {
   createTippingComp,
   joinTippingComp,
   leaveTippingComp,
+  MAX_COMPS_OWNED,
   removeTippingMember,
+  renewTippingComp,
   updateTippingComp,
 } from '@/server/tipping/compCommands';
 import { currentTippingSeason } from '@/server/tipping/fixture';
@@ -32,7 +34,8 @@ const SEASON = 1903;
 const OWNER = 'tipping-int-owner';
 const MEMBER = 'tipping-int-member';
 const OUTSIDER = 'tipping-int-outsider';
-const USERS = [OWNER, MEMBER, OUTSIDER];
+const THIRD = 'tipping-int-third';
+const USERS = [OWNER, MEMBER, OUTSIDER, THIRD];
 
 const hoursFromNow = (hours: number) => new Date(Date.now() + hours * 3_600_000);
 const PLAYED = `${SEASON}-R1-GEE-HAW`;
@@ -372,5 +375,243 @@ describe('tipping comps', () => {
     } as unknown as Parameters<typeof currentTippingSeason>[1];
     await expect(currentTippingSeason(new Date(), offSeason)).resolves.toBe(2026);
     await expect(currentTippingSeason(new Date(), offSeason, 'next')).resolves.toBe(2027);
+  });
+
+  describe('renewing for next season', () => {
+    const NEXT = SEASON + 1;
+
+    async function compWithMember(name = 'Office tipping') {
+      const created = await createTippingComp({
+        userId: OWNER,
+        name,
+        displayName: 'Robbo',
+        season: SEASON,
+        missedTip: 'NONE',
+        perfectRoundBonus: 3,
+        jokerEnabled: true,
+      });
+      if (!created.ok) throw new Error('create failed');
+      await joinTippingComp({ userId: MEMBER, code: created.data.inviteCode, displayName: 'Jess' });
+      return created.data;
+    }
+
+    it('starts a new comp with the same rules and members, and keeps the old one as history', async () => {
+      const old = await compWithMember();
+      const renewed = await renewTippingComp({ userId: OWNER, compId: old.id, season: NEXT });
+      expect(renewed).toMatchObject({ ok: true, data: { season: NEXT, created: true } });
+      if (!renewed.ok) return;
+      expect(renewed.data.id).not.toBe(old.id);
+      expect(renewed.data.inviteCode).not.toBe(old.inviteCode);
+
+      const next = await prisma.tippingComp.findUniqueOrThrow({
+        where: { id: renewed.data.id },
+        include: { members: { orderBy: { joinedAt: 'asc' } } },
+      });
+      expect(next).toMatchObject({
+        name: 'Office tipping',
+        ownerId: OWNER,
+        season: NEXT,
+        missedTip: 'NONE',
+        perfectRoundBonus: 3,
+        jokerEnabled: true,
+        renewedFromCompId: old.id,
+      });
+      const oldMembers = await prisma.tippingCompMember.findMany({
+        where: { compId: old.id },
+        orderBy: { joinedAt: 'asc' },
+      });
+      expect(next.members.map((m) => [m.userId, m.displayName, m.joinedAt.getTime()])).toEqual(
+        oldMembers.map((m) => [m.userId, m.displayName, m.joinedAt.getTime()])
+      );
+      expect(await prisma.tippingComp.findUnique({ where: { id: old.id } })).toMatchObject({
+        season: SEASON,
+        inviteCode: old.inviteCode,
+      });
+
+      // Each comp links to the other for a member, and the hub lists the new season first.
+      const oldView = await loadTippingCompView({ userId: MEMBER, compId: old.id });
+      expect(oldView?.renewal).toMatchObject({
+        nextSeason: null,
+        continuesIn: { season: NEXT, compId: renewed.data.id },
+      });
+      const newView = await loadTippingCompView({ userId: MEMBER, compId: renewed.data.id });
+      expect(newView?.renewal?.carriedFrom).toEqual({ season: SEASON, compId: old.id });
+      const hub = await loadMyTippingComps({ userId: MEMBER });
+      expect(hub.map((c) => c.id)).toEqual([renewed.data.id, old.id]);
+
+      // Rules on the new season stay editable until it starts.
+      expect(
+        await updateTippingComp({ userId: OWNER, compId: renewed.data.id, missedTip: 'HOME' })
+      ).toMatchObject({ ok: true });
+    });
+
+    it('takes a new name, and refuses anyone but the owner', async () => {
+      const old = await compWithMember();
+      expect(
+        await renewTippingComp({ userId: MEMBER, compId: old.id, season: NEXT })
+      ).toMatchObject({ ok: false, code: 'not-owner' });
+      expect(
+        await renewTippingComp({ userId: OUTSIDER, compId: old.id, season: NEXT })
+      ).toMatchObject({ ok: false, code: 'not-owner' });
+      expect(
+        await renewTippingComp({ userId: OWNER, compId: 'no-such-comp', season: NEXT })
+      ).toMatchObject({ ok: false, code: 'not-found' });
+      expect(
+        await renewTippingComp({ userId: OWNER, compId: old.id, name: '  ', season: NEXT })
+      ).toMatchObject({ ok: false, code: 'invalid-input' });
+
+      const renewed = await renewTippingComp({
+        userId: OWNER,
+        compId: old.id,
+        name: 'Office tipping 1904',
+        season: NEXT,
+      });
+      if (!renewed.ok) throw new Error('renew failed');
+      expect(await prisma.tippingComp.findUnique({ where: { id: renewed.data.id } })).toMatchObject(
+        { name: 'Office tipping 1904' }
+      );
+    });
+
+    it('waits until the comp’s season is no longer the one tipping is on', async () => {
+      const old = await compWithMember();
+      expect(
+        await renewTippingComp({ userId: OWNER, compId: old.id, season: SEASON })
+      ).toMatchObject({ ok: false, code: 'season-not-over' });
+      expect(await prisma.tippingComp.count({ where: { renewedFromCompId: old.id } })).toBe(0);
+    });
+
+    it('renews once, even when asked several times at the same moment', async () => {
+      const old = await compWithMember();
+      const results = await Promise.all(
+        [1, 2, 3].map(() => renewTippingComp({ userId: OWNER, compId: old.id, season: NEXT }))
+      );
+      const ids = new Set(results.map((r) => (r.ok ? r.data.id : r.code)));
+      expect(ids.size).toBe(1);
+      expect(results.filter((r) => r.ok && r.data.created)).toHaveLength(1);
+      expect(await prisma.tippingComp.count({ where: { renewedFromCompId: old.id } })).toBe(1);
+    });
+
+    it('does not carry a tipster who was removed or left, and links them to nothing new', async () => {
+      const old = await compWithMember();
+      await joinTippingComp({ userId: THIRD, code: old.inviteCode, displayName: 'Kim' });
+      const removed = await removeTippingMember({
+        userId: OWNER,
+        compId: old.id,
+        memberUserId: THIRD,
+      });
+      if (!removed.ok) throw new Error('remove failed');
+
+      const renewed = await renewTippingComp({ userId: OWNER, compId: old.id, season: NEXT });
+      if (!renewed.ok) throw new Error('renew failed');
+      const carried = await prisma.tippingCompMember.findMany({
+        where: { compId: renewed.data.id },
+        select: { userId: true },
+      });
+      expect(carried.map((m) => m.userId).sort()).toEqual([MEMBER, OWNER].sort());
+
+      await leaveTippingComp({ userId: MEMBER, compId: renewed.data.id });
+      const view = await loadTippingCompView({ userId: MEMBER, compId: old.id });
+      expect(view?.renewal?.continuesIn).toEqual({ season: NEXT, compId: null });
+    });
+
+    it('sends a join with last season’s code to the renewed comp', async () => {
+      const old = await compWithMember();
+      const renewed = await renewTippingComp({ userId: OWNER, compId: old.id, season: NEXT });
+      if (!renewed.ok) throw new Error('renew failed');
+      expect(
+        await joinTippingComp({ userId: OUTSIDER, code: old.inviteCode, displayName: 'New' })
+      ).toMatchObject({ ok: true, data: { id: renewed.data.id } });
+      expect(await prisma.tippingCompMember.count({ where: { compId: old.id } })).toBe(2);
+    });
+
+    it('answers an owner who is no longer in the renewal with a conflict', async () => {
+      const old = await compWithMember();
+      await joinTippingComp({ userId: THIRD, code: old.inviteCode, displayName: 'Kim' });
+      const renewed = await renewTippingComp({ userId: OWNER, compId: old.id, season: NEXT });
+      if (!renewed.ok) throw new Error('renew failed');
+      await leaveTippingComp({ userId: MEMBER, compId: renewed.data.id });
+
+      // The owner's account goes: the old comp passes to MEMBER, the renewal to THIRD.
+      await deleteAccountForUser(OWNER);
+      expect((await prisma.tippingComp.findUniqueOrThrow({ where: { id: old.id } })).ownerId).toBe(
+        MEMBER
+      );
+      expect(
+        (await prisma.tippingComp.findUniqueOrThrow({ where: { id: renewed.data.id } })).ownerId
+      ).toBe(THIRD);
+      expect(
+        await renewTippingComp({ userId: MEMBER, compId: old.id, season: NEXT })
+      ).toMatchObject({ ok: false, code: 'already-renewed' });
+    });
+
+    it('locks the carried rules when the new season has already started', async () => {
+      const created = await createTippingComp({
+        userId: OWNER,
+        name: 'Late renewal',
+        displayName: 'Robbo',
+        season: SEASON - 1,
+      });
+      if (!created.ok) throw new Error('create failed');
+      const renewed = await renewTippingComp({
+        userId: OWNER,
+        compId: created.data.id,
+        season: SEASON,
+      });
+      if (!renewed.ok) throw new Error('renew failed');
+      await playFirstMatch(90, 70);
+      expect(
+        await updateTippingComp({ userId: OWNER, compId: renewed.data.id, missedTip: 'HOME' })
+      ).toMatchObject({ ok: false, code: 'rules-locked' });
+    });
+
+    it('renews again once the renewal is deleted, and keeps a renewal whose old comp is deleted', async () => {
+      const old = await compWithMember();
+      const first = await renewTippingComp({ userId: OWNER, compId: old.id, season: NEXT });
+      if (!first.ok) throw new Error('renew failed');
+      await prisma.tippingComp.delete({ where: { id: first.data.id } });
+
+      const second = await renewTippingComp({ userId: OWNER, compId: old.id, season: NEXT });
+      expect(second).toMatchObject({ ok: true, data: { created: true } });
+      if (!second.ok) return;
+
+      await prisma.tippingComp.delete({ where: { id: old.id } });
+      expect(
+        await prisma.tippingComp.findUniqueOrThrow({ where: { id: second.data.id } })
+      ).toMatchObject({ renewedFromCompId: null });
+      const view = await loadTippingCompView({ userId: OWNER, compId: second.data.id });
+      expect(view?.renewal?.carriedFrom).toBeNull();
+    });
+
+    it('caps the comps an owner runs per season, also against a create and a renew at once', async () => {
+      const old = await compWithMember();
+      for (let i = 1; i < MAX_COMPS_OWNED; i += 1) {
+        const made = await createTippingComp({
+          userId: OWNER,
+          name: `Next ${i}`,
+          displayName: 'Robbo',
+          season: NEXT,
+        });
+        if (!made.ok) throw new Error(`create ${i} failed`);
+      }
+      // One slot left in the next season; the comp from this season does not count against it.
+      const [created, renewed] = await Promise.all([
+        createTippingComp({ userId: OWNER, name: 'Last', displayName: 'Robbo', season: NEXT }),
+        renewTippingComp({ userId: OWNER, compId: old.id, season: NEXT }),
+      ]);
+      const outcomes = [created, renewed].map((r) => (r.ok ? 'ok' : r.code)).sort();
+      expect(outcomes).toEqual(['ok', 'too-many-comps']);
+      expect(await prisma.tippingComp.count({ where: { ownerId: OWNER, season: NEXT } })).toBe(
+        MAX_COMPS_OWNED
+      );
+      // Eleven comps in all, but this season still has room.
+      expect(
+        await createTippingComp({
+          userId: OWNER,
+          name: 'This year',
+          displayName: 'Robbo',
+          season: SEASON,
+        })
+      ).toMatchObject({ ok: true });
+    });
   });
 });
