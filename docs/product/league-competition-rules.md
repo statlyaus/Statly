@@ -32,7 +32,27 @@ tests, and this document together.
   then `ACTIVE` when its first round is scored (live or final), then `COMPLETE` when every round,
   finals included, is `FINAL` or has no matchup (owner decision 2026-11-15). Finals rounds exist from
   publication, so `COMPLETE` means the grand final, or the last regular round in a league with no
-  finals. Both changes are written in the round-scoring transaction.
+  finals. Both changes are written in the round-scoring transaction. Starting the next season sets it
+  back to `SETUP`.
+
+## Starting the next season
+
+- Only the league owner can start it, from the commissioner page. Co-commissioners cannot.
+- It needs a `COMPLETE` season with a completed draft, and waits until the last regular round began 14
+  days ago (`FINAL_ROUND_STAT_CORRECTION_WINDOW_DAYS`), because AFL stat corrections stop re-scoring a
+  season once the league has left it.
+- The league keeps its members, settings and history. Rosters clear, and there are no keepers. A
+  member who was removed or left stays out.
+- The Bloodsucker, the first AFL round, the excluded AFL rounds, the trade deadline and the draft time
+  are cleared, because each belongs to one season.
+- Chat and boards start empty. A mute that is still running carries over, and the confirmation says so.
+- Claims, trades and bites still open are closed. Last season's scores, lineups, standings, picks and
+  fixtures do not change.
+- It does not create a draft. The owner goes to draft setup next, and publishes the fixture as in a
+  first season.
+
+Owned by `src/server/leagues/startNextSeason.ts` and `src/server/leagues/seasonRollover.ts`; see
+[fantasy-model.md](../domain/fantasy-model.md#starting-the-next-season).
 
 ## Category scoring
 
@@ -353,10 +373,11 @@ Built in #1286. The UI never uses the word "Vampire".
   derived from the draw id, so a client joining or refreshing mid-reveal sees the same frame and one
   arriving later sees the winner. A draw is refused (409) outside a Bloodsucker league
   (`NOT_BLOODSUCKER_LEAGUE`), after the draft starts (`DRAFT_STRUCTURE_LOCKED`), while a Bloodsucker
-  is set (`BLOODSUCKER_ALREADY_SET`), and while any earlier drawn winner is still in the league
+  is set (`BLOODSUCKER_ALREADY_SET`), and while any winner drawn this season is still in the league
   (`BLOODSUCKER_ALREADY_DRAWN`), so clearing the setting cannot re-roll. After a draw the only change
   is choosing a member in settings. A drawn Bloodsucker who leaves (BR-07) may be replaced by a new
-  draw.
+  draw. Each season has its own draw: the audit row names its `seasonId`, and only the active season's
+  rows count. A row from before 2026-12-22 names none and counts while the league has had one season.
 - **League banner (BR-40, #1343).** `GET /api/leagues/[id]/bloodsucker` gives every member the
   Bloodsucker, its won-lost-drawn record from the current fixture's FINAL matchups, and every bite
   this season with both players (`src/server/leagues/bloodsuckerReadModel.ts`). The banner is on

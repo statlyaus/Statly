@@ -1,6 +1,7 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { deleteLeagueFixtures } from './helpers/deleteLeagueFixtures';
+import { activateLeagueSeason } from './helpers/leagueSeason';
 
 vi.mock('server-only', () => ({}));
 
@@ -162,6 +163,7 @@ async function seedDraft(client: PrismaClient): Promise<void> {
     data: {
       id: ids.draft,
       leagueId: ids.league,
+      seasonId: await activateLeagueSeason(client, ids.league),
       status: 'LIVE',
       currentPick: 1,
       totalPicks: 2,

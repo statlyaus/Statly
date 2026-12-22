@@ -139,6 +139,7 @@ export async function seedWaiverScenario(): Promise<void> {
         data: {
           id: draftId,
           leagueId,
+          seasonId: season.id,
           status: 'COMPLETED',
           currentPick: 3,
           totalPicks: 2,

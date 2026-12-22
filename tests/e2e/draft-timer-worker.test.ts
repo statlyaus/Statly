@@ -246,6 +246,7 @@ async function seedLiveTimerFixture() {
         data: {
           id: FIXTURE.draftId,
           leagueId: FIXTURE.leagueId,
+          seasonId: FIXTURE.seasonId,
           status: DraftStatus.LIVE,
           currentPick: 1,
           totalPicks: 2,

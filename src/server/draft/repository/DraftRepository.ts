@@ -397,6 +397,18 @@ export class DraftRepository {
     return draft?.leagueId ?? null;
   }
 
+  /** The season each draft belongs to, by draft id. */
+  async listDraftSeasonIds(
+    tx: TxClient,
+    draftIds: readonly string[]
+  ): Promise<Map<string, string>> {
+    const drafts = await tx.draft.findMany({
+      where: { id: { in: [...draftIds] } },
+      select: { id: true, seasonId: true },
+    });
+    return new Map(drafts.map((draft) => [draft.id, draft.seasonId]));
+  }
+
   /**
    * Whether the current pick's deadline has passed by the database clock. The web app and the draft
    * worker run on different hosts, so their clocks can disagree; this one decides whether a late

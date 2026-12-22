@@ -75,6 +75,7 @@ describe('publishBiteGrantActivity', () => {
     expect(publishMock).toHaveBeenCalledTimes(1);
     expect(publishMock).toHaveBeenCalledWith({
       leagueId: 'league-1',
+      seasonId: 'season-1',
       eventType: 'BLOODSUCKER_BITE_GRANTED',
       relatedEntityId: 'bite-1:grant:2',
       content:

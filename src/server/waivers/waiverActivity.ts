@@ -22,7 +22,8 @@ export async function publishWaiverOutcome(input: {
   reason?: string;
 }): Promise<void> {
   const { leagueId, claim, type, reason } = input;
-  const [member, player, dropped] = await Promise.all([
+  const [action, member, player, dropped] = await Promise.all([
+    prisma.teamAction.findFirst({ where: { id: claim.id, leagueId }, select: { seasonId: true } }),
     prisma.leagueMember.findFirst({
       where: { id: claim.teamId, leagueId },
       select: { teamName: true },
@@ -39,6 +40,7 @@ export async function publishWaiverOutcome(input: {
 
   await publishLeagueSystemMessage({
     leagueId,
+    seasonId: action?.seasonId ?? undefined,
     eventType: WAIVER_OUTCOME_EVENT_TYPES[type],
     relatedEntityId: claim.id,
     content:

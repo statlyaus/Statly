@@ -105,6 +105,7 @@ async function seedFixture() {
     data: {
       id: DRAFT,
       leagueId: LEAGUE,
+      seasonId,
       status: 'LIVE',
       currentPick: 1,
       totalPicks: 2,
@@ -146,7 +147,13 @@ beforeEach(async () => {
 
 afterAll(removeFixture);
 
+/** Claims open once the season's draft is complete; the fixture's draft is live. */
+const completeDraft = () =>
+  prisma.draft.update({ where: { id: DRAFT }, data: { status: 'COMPLETED' } });
+
 describe('waiver FAAB under two writers', () => {
+  beforeEach(completeDraft);
+
   it('reserves at most the budget when two claims race past it', async () => {
     for (let round = 0; round < ROUNDS; round += 1) {
       await prisma.teamAction.deleteMany({ where: { leagueId: LEAGUE } });
@@ -281,6 +288,8 @@ describe('waiver FAAB under two writers', () => {
 });
 
 describe('waiver processing under two runs', () => {
+  beforeEach(completeDraft);
+
   it('awards and debits each claim once when two runs overlap', async () => {
     // The league is FAAB because Prisma says so; Firestore serves no waiver settings here.
     await prisma.leagueSettings.update({
@@ -394,6 +403,8 @@ function crashOnFirstRosterCreate(): typeof prisma {
 }
 
 describe('waiver processing after a crash', () => {
+  beforeEach(completeDraft);
+
   it('leaves a claim untouched when its run dies after the debit, and settles it once on the next run', async () => {
     await prisma.leagueSettings.update({
       where: { id: SETTINGS },

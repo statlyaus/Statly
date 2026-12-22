@@ -6,6 +6,7 @@ import { prisma } from '@/lib/prisma';
 import { loadDraftPlayerStatsLookup } from '@/server/draft/readModels/draftPlayerReadModel';
 
 import { isActivePrismaMembership } from './activeMembership';
+import { activeSeasonIdOf, currentFixtureMatchupWhere } from './activeSeason';
 import {
   BITE_PARTY_MESSAGE,
   commissionerBiteActions,
@@ -100,6 +101,7 @@ async function loadMembership(leagueId: string, userId: string) {
   const league = await prisma.league.findUnique({
     where: { id: leagueId },
     select: {
+      id: true,
       activeSeasonId: true,
       settings: {
         select: { leagueFormat: true, bloodsuckerMemberId: true, competitionRulesVersion: true },
@@ -151,22 +153,24 @@ export async function loadBloodsuckerSummary(input: {
     return { ...base, bloodsucker: null, record: { wins: 0, losses: 0, draws: 0 }, bites: [] };
   }
 
+  const seasonId = activeSeasonIdOf(league);
   const [matchups, bites] = await Promise.all([
     prisma.leagueMatchup.findMany({
       where: {
-        leagueId: input.leagueId,
-        fixtureVersion: settings.competitionRulesVersion,
+        ...currentFixtureMatchupWhere({
+          leagueId: input.leagueId,
+          seasonId,
+          fixtureVersion: settings.competitionRulesVersion,
+        }),
         status: 'FINAL',
-        OR: [{ homeMemberId: bloodsuckerId }, { awayMemberId: bloodsuckerId }],
+        AND: { OR: [{ homeMemberId: bloodsuckerId }, { awayMemberId: bloodsuckerId }] },
       },
       select: { winnerMemberId: true, homeMemberId: true, awayMemberId: true },
     }),
-    league.activeSeasonId
-      ? prisma.leagueBite.findMany({
-          where: { leagueId: input.leagueId, seasonId: league.activeSeasonId },
-          orderBy: [{ round: 'asc' }, { opensAt: 'asc' }, { id: 'asc' }],
-        })
-      : Promise.resolve([] as LeagueBite[]),
+    prisma.leagueBite.findMany({
+      where: { leagueId: input.leagueId, seasonId },
+      orderBy: [{ round: 'asc' }, { opensAt: 'asc' }, { id: 'asc' }],
+    }),
   ]);
 
   const record = { wins: 0, losses: 0, draws: 0 };

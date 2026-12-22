@@ -110,6 +110,7 @@ async function seed() {
   await prisma.draft.create({
     data: {
       leagueId: LEAGUE,
+      seasonId: SEASON,
       status: 'COMPLETED',
       totalPicks: 0,
       completedAt: new Date(NOW.getTime() - 30 * 24 * HOUR),

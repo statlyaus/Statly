@@ -622,6 +622,7 @@ async function globalSetup() {
         data: {
           id: E2E_DRAFT_ID,
           leagueId: E2E_LEAGUE_ID,
+          seasonId: E2E_SEASON_ID,
           status: DraftStatus.COMPLETED,
           currentPick: 4,
           totalPicks: 4,

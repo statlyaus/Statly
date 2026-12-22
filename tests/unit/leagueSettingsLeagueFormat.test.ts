@@ -91,6 +91,7 @@ let activeMemberCount = 8;
 function storedLeague() {
   return {
     id: 'league-1',
+    activeSeasonId: 'season-1',
     name: 'Statly Premier League',
     inviteCode: 'CODE1234',
     categoriesJson: REAL_DATA_NINE_CATEGORY_PRESET,
@@ -133,7 +134,7 @@ beforeEach(() => {
   mocks.transaction.mockImplementation(async (run: (tx: unknown) => Promise<unknown>) =>
     run({
       $queryRaw: mocks.queryRaw,
-      league: { update: mocks.updateLeague },
+      league: { findUnique: mocks.findLeague, update: mocks.updateLeague },
       leagueSettings: { update: mocks.updateSettings },
       leagueCompetitionAudit: { create: mocks.createAudit },
       draft: { findFirst: mocks.findDraft },
@@ -267,6 +268,7 @@ describe('league format settings', () => {
         eventType: 'LEAGUE_FORMAT_CHANGED',
         payloadJson: {
           reason: 'SETTINGS_UPDATED',
+          seasonId: 'season-1',
           // US-2 AC1: a Bloodsucker set in settings is audited as chosen, not drawn.
           method: 'CHOSEN',
           before: { leagueFormat: 'STANDARD', bloodsuckerMemberId: null },
@@ -320,6 +322,7 @@ describe('league format settings', () => {
         eventType: 'LEAGUE_FORMAT_CHANGED',
         payloadJson: {
           reason: 'SETTINGS_UPDATED',
+          seasonId: 'season-1',
           before: { leagueFormat: 'BLOODSUCKER', bloodsuckerMemberId: 'member-2' },
           after: { leagueFormat: 'NO_LOSERS', bloodsuckerMemberId: null },
         },

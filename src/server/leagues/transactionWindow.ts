@@ -1,7 +1,5 @@
-import 'server-only';
-
-import { NextResponse } from 'next/server';
-
+// No `server-only` or `next/*` import: the waiver claim store asks this guard, and the browser-test
+// fixtures load that store outside Next.js. The HTTP answer is in transactionsClosedResponse.ts.
 import { prisma } from '@/lib/prisma';
 
 import {
@@ -25,6 +23,14 @@ export type TransactionWindow =
   | { open: false; code: 'DRAFT_NOT_COMPLETE'; reason: string }
   | { open: false; code: 'BLOODSUCKER_WINDOW_OPEN'; reason: string; closesAt: string }
   | { open: false; code: 'BLOODSUCKER_AUTO_FILL_PENDING'; reason: string };
+
+/** Thrown by a command that re-checks the window under the League lock; answer with `window`. */
+export class TransactionsClosedError extends Error {
+  constructor(readonly window: Extract<TransactionWindow, { open: false }>) {
+    super(window.reason);
+    this.name = 'TransactionsClosedError';
+  }
+}
 
 export const BLOODSUCKER_AUTO_FILL_PENDING_MESSAGE =
   "The Bloodsucker's window has closed and its empty roster spots are being filled. Adds, drops, waiver claims and trades open in a few minutes.";
@@ -99,17 +105,4 @@ export async function getTransactionWindow(
     reason: `The Bloodsucker has first pick of free agents until ${formatCloseTime(closesAt, state.timeZone)}. Adds, drops, waiver claims and trades open then.`,
     closesAt: closesAt.toISOString(),
   };
-}
-
-export function transactionsClosedResponse(
-  window: Extract<TransactionWindow, { open: false }>
-): NextResponse {
-  return NextResponse.json(
-    {
-      error: window.reason,
-      code: window.code,
-      ...('closesAt' in window ? { closesAt: window.closesAt } : {}),
-    },
-    { status: 409 }
-  );
 }

@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { describe, expect, it, vi } from 'vitest';
 
 import { changeLeagueSeasonYear } from '@/server/leagues/changeSeasonYear';
@@ -70,5 +71,23 @@ describe('changeLeagueSeasonYear', () => {
     );
 
     expect(result).toEqual({ ok: false, status: 404, error: 'League not found' });
+  });
+
+  it('says so when the league has already played that year', async () => {
+    const client = buildClient(setupLeague);
+    client.leagueSeason.update.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: 'test',
+      })
+    );
+
+    await expect(
+      changeLeagueSeasonYear({ leagueId: 'league-1', year: 2026 }, client as never)
+    ).resolves.toEqual({
+      ok: false,
+      status: 409,
+      error: 'This league already has a 2026 season. Choose another year.',
+    });
   });
 });

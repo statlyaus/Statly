@@ -11,6 +11,7 @@ import {
   RosterSwapError,
   swapRosterPlayers,
 } from '@/server/leagues/rosterSwap';
+import { requireActiveSeasonId } from '@/server/leagues/activeSeason';
 import { findBiteFreeze } from '@/server/leagues/bitePending';
 import { resolveBloodsuckerMemberId } from '@/server/leagues/leagueFormat';
 import {
@@ -411,6 +412,7 @@ async function moveStrandedAdminReviews(
     JOIN "League" l ON l."id" = t."leagueId"
     JOIN "LeagueMember" m ON m."id" IN (t."memberOneId", t."memberTwoId")
     WHERE t."status" = 'PENDING_ADMIN_REVIEW'
+      AND t."seasonId" = l."activeSeasonId"
       AND m."isActive" AND m."status" = 'ACTIVE'
       AND (m."isCoCommissioner" OR m."userId" = l."ownerId")
     LIMIT ${take}`;
@@ -1404,6 +1406,10 @@ async function executeIdempotentTradeCommand<T extends Prisma.InputJsonValue>(
         },
       });
       if (existing) return readIdempotentResult<T>(existing, commandType, requestHash);
+      // Access was read before the lock: the league may have started its next season since.
+      if ((await requireActiveSeasonId(tx, access.leagueId)) !== access.seasonId) {
+        throw new TradeServiceError('INVALID_STATE', 'The trade season is no longer active.', 409);
+      }
 
       const command = await tx.leagueTradeCommand.create({
         data: {

@@ -11,6 +11,7 @@ import { prisma } from '@/lib/prisma';
 import { calculateDraftTurn } from '@/server/draft/domain/draftRules';
 import { ensureLeagueDraftSetupConverged } from '@/server/draft/services/DraftSetupConvergenceService';
 import { joinLeague, removeLeagueMember } from '@/server/leagues/memberCommands';
+import { activateLeagueSeason } from './helpers/leagueSeason';
 
 const LEAGUE = 'int-bs-order-league';
 const SETTINGS = 'int-bs-order-settings';
@@ -34,6 +35,8 @@ async function removeFixture() {
     await tx.player.deleteMany({ where: { id: { in: playerIds } } });
   });
 }
+
+let seasonId: string;
 
 async function seedFixture(leagueFormat: 'BLOODSUCKER' | 'STANDARD') {
   const now = new Date();
@@ -73,6 +76,7 @@ async function seedFixture(leagueFormat: 'BLOODSUCKER' | 'STANDARD') {
       settingsId: SETTINGS,
     },
   });
+  seasonId = await activateLeagueSeason(prisma, LEAGUE);
   // Twelve members; the thirteenth user joins in a test.
   await prisma.leagueMember.createMany({
     data: memberIds.slice(0, 12).map((id, index) => ({
@@ -98,6 +102,7 @@ async function createDraftWithFullOrder() {
     data: {
       id: DRAFT,
       leagueId: LEAGUE,
+      seasonId,
       status: DraftStatus.SCHEDULED,
       lobbyStatus: 'COUNTDOWN',
       currentPick: 1,

@@ -1369,23 +1369,22 @@ export async function recalculateLeagueRoundMatchups({
   const seasonId = activeSeasonIdOf(settings.league);
   // A league back in setup after an earlier publication has started a new season: its fixture
   // version still names last season's rounds, which are history and are never re-scored.
-  if (settings.competitionStatus === 'SETUP' && fixtureVersion > 0) {
-    return {
-      round,
-      status: 'SCHEDULED' as const,
-      recalculated: 0,
-      scores: [],
-      blocked: 'COMPETITION_NOT_PUBLISHED' as const,
-      roundStatus: {
-        earliestStartAt: null,
-        latestEndAt: null,
-        anyLive: false,
-        allFinal: false,
-        hasUnavailableStatus: true,
-        matches: [],
-      },
-    };
-  }
+  const seasonNotPublished = {
+    round,
+    status: 'SCHEDULED' as const,
+    recalculated: 0,
+    scores: [],
+    blocked: 'COMPETITION_NOT_PUBLISHED' as const,
+    roundStatus: {
+      earliestStartAt: null,
+      latestEndAt: null,
+      anyLive: false,
+      allFinal: false,
+      hasUnavailableStatus: true,
+      matches: [],
+    },
+  };
+  if (settings.competitionStatus === 'SETUP' && fixtureVersion > 0) return seasonNotPublished;
   const currentFixture = { leagueId, seasonId, fixtureVersion };
   const [competitionRound, matchups, initialLineups, members] = await Promise.all([
     fixtureVersion > 0
@@ -1675,12 +1674,15 @@ export async function recalculateLeagueRoundMatchups({
   // Scores, the round status and the standings are written in one transaction, so a crash or timeout
   // cannot leave some matchups final while the round and the ladder are stale. The no-op write on the
   // league row (as in joinLeague) makes a second run for the same league wait for this one, so two
-  // runs cannot interleave their standings.
+  // runs cannot interleave their standings. It matches only while the season this run read is still
+  // the active one: a run that waited behind "Start next season" writes nothing to the season it left.
   // Set when bite rights were synced, so open bites are announced after the commit.
   const biteSync = { ran: false };
   const finalized = await prisma.$transaction(
     async (tx) => {
-      await tx.$executeRaw`UPDATE "League" SET "ownerId" = "ownerId" WHERE "id" = ${leagueId}`;
+      const locked =
+        await tx.$executeRaw`UPDATE "League" SET "ownerId" = "ownerId" WHERE "id" = ${leagueId} AND "activeSeasonId" = ${seasonId}`;
+      if (locked === 0) return 'SEASON_CHANGED' as const;
       const finalBefore = await loadFinalMatchupSnapshots(
         tx,
         leagueId,
@@ -1896,7 +1898,10 @@ export async function recalculateLeagueRoundMatchups({
         // COMPLETE once every round is FINAL. Finals rounds exist from publication, so this is
         // the grand final, or the last regular round in a league with no finals.
         const roundsLeft = await tx.leagueCompetitionRound.count({
-          where: { leagueId, fixtureVersion, status: { notIn: ['FINAL', 'NO_MATCHUP'] } },
+          where: {
+            ...currentFixtureRoundWhere(currentFixture),
+            status: { notIn: ['FINAL', 'NO_MATCHUP'] },
+          },
         });
         if (roundsLeft === 0) {
           await tx.leagueSettings.updateMany({
@@ -1939,6 +1944,8 @@ export async function recalculateLeagueRoundMatchups({
     { timeout: ROUND_SCORING_TRANSACTION_TIMEOUT_MS }
   );
 
+  if (finalized === 'SEASON_CHANGED') return seasonNotPublished;
+
   // #1343: the league is told about each bite granted in this round. Best effort, after the commit.
   if (biteSync.ran) await publishBiteGrantActivity({ leagueId, seasonId, round });
 
@@ -1952,8 +1959,7 @@ export async function recalculateLeagueRoundMatchups({
     if (fixtureVersion > 0 && isSupportedFinalsTeamCount(finalsTeams)) {
       const incompleteRegularRounds = await prisma.leagueCompetitionRound.count({
         where: {
-          leagueId,
-          fixtureVersion,
+          ...currentFixtureRoundWhere(currentFixture),
           phase: 'REGULAR',
           status: { notIn: ['FINAL', 'NO_MATCHUP'] },
         },
@@ -1980,6 +1986,7 @@ export async function recalculateLeagueRoundMatchups({
         // Only the first seeding uses this live order; later passes reuse the seeds it froze.
         await synchronizeFinalsFixtures({
           leagueId,
+          seasonId,
           fixtureVersion,
           finalsTeams,
           orderedRegularSeasonMemberIds,

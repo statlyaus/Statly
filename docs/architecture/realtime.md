@@ -171,13 +171,12 @@ showing; the join is refused unless that is the active season, never trusted. A 
 socket out of any earlier season room of the league, and `social:leave` leaves every season room of
 the league. The cross-instance Redis channel is `social-events:<leagueId>:<seasonId>`.
 
-Nothing changes the active season of an existing league today. When season rollover lands, a socket
+When the owner starts the next season, a socket
 joined before it stays in the earlier season's room until it reconnects or rejoins; the REST summary
 already carries `seasonId`, so the browser sees the new season on its next resync.
 
 There are no league-only rooms. Waivers, matchups and rosters have no Socket.IO room; trades share
-the season social room. `Draft` has no `seasonId`: if a league ever gets a draft per season, the
-draft needs one before its room name can stay season-safe.
+the season social room. Each season has its own `Draft`, so a room named by draft id is season-safe.
 
 ## Process model
 

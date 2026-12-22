@@ -4,7 +4,8 @@ import { activeSeasonDraftWhere } from '@/server/draft/activeSeasonDraft';
 
 import { currentFixtureRoundWhere } from './activeSeason';
 import { computeBloodsuckerWindow } from './bloodsuckerWindow';
-import { getTransactionWindow, transactionsClosedResponse } from './transactionWindow';
+import { transactionsClosedResponse } from './transactionsClosedResponse';
+import { getTransactionWindow } from './transactionWindow';
 
 const HOUR = 60 * 60 * 1000;
 const DRAFTED_AT = new Date('2026-03-01T02:00:00.000Z');
@@ -30,8 +31,8 @@ function bloodsuckerDraft(
     id: 'draft-1',
     status: 'COMPLETED',
     completedAt: DRAFTED_AT,
+    seasonId: 'season-1',
     league: {
-      activeSeasonId: 'season-1',
       settings: {
         leagueFormat: 'BLOODSUCKER',
         competitionRulesVersion: overrides.competitionRulesVersion ?? 0,

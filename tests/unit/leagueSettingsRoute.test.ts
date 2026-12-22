@@ -59,7 +59,7 @@ function runWriteTransaction() {
           competitionPublishedAt: loaded?.settings.competitionPublishedAt ?? null,
         },
       ]),
-      league: { update: mocks.updateLeague },
+      league: { findUnique: mocks.findLeague, update: mocks.updateLeague },
       leagueSettings: { update: mocks.updateSettings },
       leagueCompetitionAudit: { create: vi.fn() },
       draft: { findFirst: mocks.findDraft },
@@ -80,6 +80,7 @@ function draftRow(status: string) {
 
 const league = {
   id: 'league-1',
+  activeSeasonId: 'season-2',
   name: 'Statly Premier League',
   inviteCode: 'CODE1234',
   categoriesJson: REAL_DATA_NINE_CATEGORY_PRESET,
@@ -448,6 +449,23 @@ describe('league settings route locks', () => {
     );
 
     expect(response.status).toBe(200);
+  });
+
+  it('saves a form loaded this season and refuses one loaded last season', async () => {
+    const save = (seasonId: string) =>
+      PUT(settingsRequest({ seasonId, trade: { tradeLimit: 4 } }), {
+        params: Promise.resolve({ id: 'league-1' }),
+      });
+
+    const current = await save('season-2');
+    expect(current.status).toBe(200);
+    expect((await current.json()).data.seasonId).toBe('season-2');
+    mocks.updateSettings.mockClear();
+
+    const stale = await save('season-1');
+    expect(stale.status).toBe(409);
+    await expect(stale.json()).resolves.toMatchObject({ code: 'SEASON_CHANGED' });
+    expect(mocks.updateSettings).not.toHaveBeenCalled();
   });
 
   it('reports both locks and their reasons in the settings response', async () => {

@@ -6,6 +6,7 @@ import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeS
 
 import { isActivePrismaMembership } from './activeMembership';
 import { memberRemovalBlock } from './memberCommands';
+import { loadSeasonRolloverState, seasonRolloverLeagueSelect } from './seasonRollover';
 
 export interface CommissionerLeagueMember {
   userId: string;
@@ -13,6 +14,15 @@ export interface CommissionerLeagueMember {
   managerName: string | null;
   isOwner: boolean;
   joinedAt: string;
+}
+
+/** The next season a finished league can start, now or from a date. */
+export interface CommissionerNextSeason {
+  /** Sent back with the command, so a stale page cannot start a second season. */
+  fromSeasonId: string;
+  year: number;
+  /** When it can start, while last season's stats can still be corrected; null when it can now. */
+  availableFrom: string | null;
 }
 
 export interface CommissionerLeague {
@@ -24,14 +34,22 @@ export interface CommissionerLeague {
   memberRemovalOpen: boolean;
   /** Why removal is closed (the command's own message), or null while it is open. */
   memberRemovalClosedReason: string | null;
+  /** Set once the season is complete; the startNextSeason command enforces the same rule. */
+  nextSeason: CommissionerNextSeason | null;
   members: CommissionerLeagueMember[];
 }
 
 const commissionerLeagueSelect = {
-  id: true,
+  ...seasonRolloverLeagueSelect,
   name: true,
   inviteCode: true,
-  settings: { select: { maxTeams: true, competitionPublishedAt: true } },
+  settings: {
+    select: {
+      ...seasonRolloverLeagueSelect.settings.select,
+      maxTeams: true,
+      competitionPublishedAt: true,
+    },
+  },
   drafts: {
     ...ACTIVE_SEASON_DRAFT,
     select: {
@@ -55,7 +73,25 @@ const commissionerLeagueSelect = {
   },
 } satisfies Prisma.LeagueSelect;
 
-type CommissionerClient = { league: Pick<PrismaClient['league'], 'findMany'> };
+type CommissionerClient = {
+  league: Pick<PrismaClient['league'], 'findMany'>;
+  leagueCompetitionRound: Pick<PrismaClient['leagueCompetitionRound'], 'aggregate'>;
+};
+
+async function loadNextSeason(
+  client: CommissionerClient,
+  league: Prisma.LeagueGetPayload<{ select: typeof commissionerLeagueSelect }>,
+  now: Date
+): Promise<CommissionerNextSeason | null> {
+  if (league.settings.competitionStatus !== 'COMPLETE') return null;
+  const { seasonId, nextYear, block } = await loadSeasonRolloverState(client, league, now);
+  if (block && !block.availableFrom) return null;
+  return {
+    fromSeasonId: seasonId,
+    year: nextYear,
+    availableFrom: block?.availableFrom?.toISOString() ?? null,
+  };
+}
 
 function memberRemovalState(
   draft: Parameters<typeof memberRemovalBlock>[0],
@@ -68,7 +104,8 @@ function memberRemovalState(
 /** Leagues the user owns, which are the leagues whose members they may remove or hand over. */
 export async function loadCommissionerLeagues(
   userId: string,
-  client: CommissionerClient = defaultPrisma
+  client: CommissionerClient = defaultPrisma,
+  now = new Date()
 ): Promise<CommissionerLeague[]> {
   const leagues = await client.league.findMany({
     where: { ownerId: userId },
@@ -76,12 +113,16 @@ export async function loadCommissionerLeagues(
     select: commissionerLeagueSelect,
   });
 
-  return leagues.map((league) => ({
+  const nextSeasons = await Promise.all(
+    leagues.map((league) => loadNextSeason(client, league, now))
+  );
+  return leagues.map((league, index) => ({
     id: league.id,
     name: league.name,
     inviteCode: league.inviteCode,
     maxTeams: league.settings.maxTeams,
     ...memberRemovalState(activeSeasonDraftOf(league), league.settings.competitionPublishedAt),
+    nextSeason: nextSeasons[index],
     members: league.members.filter(isActivePrismaMembership).map((member) => ({
       userId: member.userId,
       teamName: member.teamName,

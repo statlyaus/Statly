@@ -37,6 +37,7 @@ describe('GET /api/leagues/[id]/competition fixture teams', () => {
   beforeEach(() => {
     mocks.findLeague.mockReset().mockResolvedValue({
       ownerId: 'owner-user',
+      activeSeasonId: 'season-1',
       categoriesJson: ['goals'],
       settings: {
         id: 'settings-1',

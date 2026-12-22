@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const prismaMocks = vi.hoisted(() => ({
+  league: { findUnique: vi.fn() },
   leagueSettings: { findFirst: vi.fn() },
   leagueCompetitionRound: { findMany: vi.fn() },
   player: { findMany: vi.fn() },
@@ -62,6 +63,7 @@ describe('round in progress', () => {
 describe('findPlayersLockedForMove', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    prismaMocks.league.findUnique.mockResolvedValue({ activeSeasonId: 'season-1' });
     prismaMocks.leagueSettings.findFirst.mockResolvedValue({ competitionRulesVersion: 1 });
     prismaMocks.leagueCompetitionRound.findMany.mockResolvedValue([roundOne, roundTwo, roundThree]);
     prismaMocks.player.findMany.mockResolvedValue([
@@ -95,7 +97,9 @@ describe('findPlayersLockedForMove', () => {
     });
     expect(getRoundMatchesResult).toHaveBeenCalledWith(2026, 2);
     expect(prismaMocks.leagueCompetitionRound.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { leagueId: 'league-1', fixtureVersion: 1 } })
+      expect.objectContaining({
+        where: { leagueId: 'league-1', seasonId: 'season-1', fixtureVersion: 1 },
+      })
     );
   });
 

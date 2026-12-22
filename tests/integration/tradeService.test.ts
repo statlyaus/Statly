@@ -1441,7 +1441,13 @@ async function seedLeague(): Promise<void> {
     data: { id: ids.season, leagueId: ids.league, label: '2026', year: 2026 },
   });
   await prisma.draft.create({
-    data: { id: ids.draft, leagueId: ids.league, status: 'COMPLETED', totalPicks: 8 },
+    data: {
+      id: ids.draft,
+      leagueId: ids.league,
+      seasonId: ids.season,
+      status: 'COMPLETED',
+      totalPicks: 8,
+    },
   });
   await prisma.league.update({
     where: { id: ids.league },

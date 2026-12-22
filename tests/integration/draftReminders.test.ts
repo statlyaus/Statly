@@ -61,7 +61,14 @@ async function createFixture({
   });
   seasonId = await activateLeagueSeason(prisma, LEAGUE);
   await prisma.draft.create({
-    data: { id: DRAFT, leagueId: LEAGUE, status, totalPicks: 8, remindersEnabled },
+    data: {
+      id: DRAFT,
+      leagueId: LEAGUE,
+      seasonId,
+      status,
+      totalPicks: 8,
+      remindersEnabled,
+    },
   });
 }
 

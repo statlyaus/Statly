@@ -6,6 +6,7 @@ import {
   DraftClockConvergenceService,
   hasValidLiveDraftClockAnchors,
 } from '@/server/draft/services/DraftClockConvergenceService';
+import { activateLeagueSeason } from './helpers/leagueSeason';
 
 const FIXTURE = {
   leagueId: 'integration-clock-convergence-league',
@@ -58,6 +59,7 @@ async function seedMalformedLiveDraft(): Promise<void> {
       data: {
         id: FIXTURE.draftId,
         leagueId: FIXTURE.leagueId,
+        seasonId: await activateLeagueSeason(tx, FIXTURE.leagueId),
         status: DraftStatus.LIVE,
         currentPick: 1,
         totalPicks: 264,

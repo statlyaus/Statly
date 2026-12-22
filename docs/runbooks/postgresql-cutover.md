@@ -162,6 +162,46 @@ stats import is built from `etl/Dockerfile`.
 Any failure blocks go-live. A database that accepts connections but breaks a domain rule has not gone
 live.
 
+## Applying the season rollover migration
+
+`.github/workflows/deploy-fantasy-gcp.yml` builds and rolls out images on a push to `main`. It does
+not run migrations, so run `npx prisma migrate deploy` against `DIRECT_DATABASE_URL` by hand.
+`20261222110000_season_rollover` must be applied before any league starts its next season: until then
+the database allows one draft per league, so a league that rolled over could not set up its new draft.
+
+Run it from the pull request's branch before merging, because the merge deploys. The release before it
+works on the new schema, but this release fails on the old one when it reads a draft or round that
+still has no season.
+
+Check first, read-only. `20261222100000_draft_season_id` must already be applied (it adds
+`Draft.seasonId`). Any row returned stops the migration:
+
+```bash
+PGOPTIONS='-c default_transaction_read_only=on' psql "$DIRECT_DATABASE_URL" <<'SQL'
+SELECT 'draft without a season' AS problem, d."id", d."leagueId"
+  FROM "Draft" d JOIN "League" l ON l."id" = d."leagueId"
+  WHERE d."seasonId" IS NULL AND l."activeSeasonId" IS NULL
+UNION ALL
+SELECT 'round without a season', r."id", r."leagueId"
+  FROM "LeagueCompetitionRound" r JOIN "League" l ON l."id" = r."leagueId"
+  WHERE r."seasonId" IS NULL AND l."activeSeasonId" IS NULL
+UNION ALL
+SELECT 'season with several drafts', string_agg(d."id", ', '), min(d."leagueId")
+  FROM "Draft" d WHERE d."seasonId" IS NOT NULL GROUP BY d."seasonId" HAVING count(*) > 1;
+SQL
+```
+
+The migration gives a draft or round with no season its league's active season. If one cannot be
+resolved it raises an error that names each row, and PostgreSQL rolls the whole file back. Prisma then
+refuses later migrations until the failure is recorded as rolled back. Decide each row's season by
+review, never by deleting it, then:
+
+```bash
+npx prisma migrate resolve --rolled-back 20261222110000_season_rollover
+npx prisma migrate deploy
+npx prisma migrate status
+```
+
 ## 7. Watch the first week
 
 Monitor connection use and pool waits, query latency and lock waits, transaction failures, 5xx rates,

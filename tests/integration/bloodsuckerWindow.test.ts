@@ -148,6 +148,7 @@ describe.sequential('Bloodsucker exclusive window and auto-fill', () => {
       data: {
         id: DRAFT,
         leagueId: LEAGUE,
+        seasonId,
         status: 'COMPLETED',
         totalPicks: 3,
         completedAt: DRAFTED_AT,

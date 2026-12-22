@@ -105,6 +105,7 @@ async function seedFixture(): Promise<void> {
       data: {
         id: FIXTURE.draftId,
         leagueId: FIXTURE.leagueId,
+        seasonId: await activateLeagueSeason(tx, FIXTURE.leagueId),
         status: DraftStatus.LIVE,
         currentPick: 2,
         totalPicks: 2,
@@ -152,6 +153,10 @@ describe('draft completion roster projection', () => {
   });
 
   it('rolls the final pick and the draft completion back when the roster projection fails', async () => {
+    await prisma.league.update({
+      where: { id: FIXTURE.leagueId },
+      data: { activeSeasonId: null },
+    });
     await expect(
       service.makePick({
         draftId: FIXTURE.draftId,

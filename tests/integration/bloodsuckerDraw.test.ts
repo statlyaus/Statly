@@ -15,6 +15,7 @@ import {
 } from '@/server/leagues/bloodsuckerDraw';
 
 import { deleteLeagueFixtures } from './helpers/deleteLeagueFixtures';
+import { activateLeagueSeason } from './helpers/leagueSeason';
 
 const P = 'int-bs-draw';
 const LEAGUE = `${P}-league`;
@@ -72,7 +73,12 @@ async function seed(options: { draftStatus?: 'SCHEDULED' | 'LIVE' } = {}) {
     ],
   });
   await prisma.draft.create({
-    data: { leagueId: LEAGUE, status: options.draftStatus ?? 'SCHEDULED', totalPicks: 4 },
+    data: {
+      leagueId: LEAGUE,
+      seasonId: await activateLeagueSeason(prisma, LEAGUE),
+      status: options.draftStatus ?? 'SCHEDULED',
+      totalPicks: 4,
+    },
   });
 }
 
@@ -110,7 +116,7 @@ describe('drawBloodsucker (BR-04b)', () => {
     expect(state.canDraw).toBe(false);
 
     // BR-09: the drawn Bloodsucker leaves the draft order at once.
-    const draft = await prisma.draft.findUniqueOrThrow({
+    const draft = await prisma.draft.findFirstOrThrow({
       where: { leagueId: LEAGUE },
       select: { orders: { select: { memberId: true } } },
     });

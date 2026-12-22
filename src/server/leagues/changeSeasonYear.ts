@@ -1,6 +1,6 @@
 import 'server-only';
 
-import type { PrismaClient } from '@prisma/client';
+import { Prisma, type PrismaClient } from '@prisma/client';
 
 import { prisma as defaultPrisma } from '@/lib/prisma';
 import { leagueSeasonData, SEASON_CHANGE_LOCKED_MESSAGE } from '@/server/leagues/seasonYear';
@@ -19,20 +19,32 @@ export async function changeLeagueSeasonYear(
   input: { leagueId: string; year: number },
   client: ChangeSeasonYearClient = defaultPrisma
 ): Promise<ChangeLeagueSeasonYearResult> {
-  return client.$transaction(async (tx) => {
-    const league = await tx.league.findUnique({
-      where: { id: input.leagueId },
-      select: { activeSeasonId: true, settings: { select: { competitionStatus: true } } },
-    });
-    if (!league) return { ok: false, status: 404, error: 'League not found' };
-    if (league.settings?.competitionStatus !== 'SETUP' || !league.activeSeasonId) {
-      return { ok: false, status: 409, error: SEASON_CHANGE_LOCKED_MESSAGE };
-    }
+  try {
+    return await client.$transaction(async (tx) => {
+      const league = await tx.league.findUnique({
+        where: { id: input.leagueId },
+        select: { activeSeasonId: true, settings: { select: { competitionStatus: true } } },
+      });
+      if (!league) return { ok: false, status: 404, error: 'League not found' };
+      if (league.settings?.competitionStatus !== 'SETUP' || !league.activeSeasonId) {
+        return { ok: false, status: 409, error: SEASON_CHANGE_LOCKED_MESSAGE };
+      }
 
-    await tx.leagueSeason.update({
-      where: { id: league.activeSeasonId },
-      data: leagueSeasonData(input.year),
+      await tx.leagueSeason.update({
+        where: { id: league.activeSeasonId },
+        data: leagueSeasonData(input.year),
+      });
+      return { ok: true, year: input.year };
     });
-    return { ok: true, year: input.year };
-  });
+  } catch (error) {
+    // One season per league and year: the year belongs to a season this league has already played.
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      return {
+        ok: false,
+        status: 409,
+        error: `This league already has a ${input.year} season. Choose another year.`,
+      };
+    }
+    throw error;
+  }
 }

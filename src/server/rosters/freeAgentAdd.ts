@@ -240,6 +240,15 @@ export async function addFreeAgentToRoster(
       data: { leagueId, memberId: member.id, playerId, acquiredBy: 'FREE_AGENT' },
       select: { id: true },
     });
+    if (!drop) {
+      // A plain add holds no League lock until this insert, whose foreign key takes one until commit.
+      // If it waited there while the owner started the next season, that season's roster stays empty.
+      const windowNow = await getTransactionWindow(leagueId, tx, {
+        memberId: member.id,
+        now: input.now,
+      });
+      if (!windowNow.open) throw new FreeAgentAddError(windowNow.code, windowNow.reason, 409);
+    }
     return {
       memberId: member.id,
       rosterPlayerId: rosterPlayer.id,

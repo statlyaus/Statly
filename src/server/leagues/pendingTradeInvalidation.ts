@@ -22,23 +22,57 @@ export async function invalidatePendingTradesForPlayers(
     now: Date;
   }
 ): Promise<void> {
-  const { leagueId, now } = input;
-  const conflicts = await tx.leagueTradeThread.findMany({
+  await closePendingTrades(tx, {
+    ...input,
     where: {
       ...(input.excludeThreadId ? { id: { not: input.excludeThreadId } } : {}),
+      currentOffer: { players: { some: { playerId: { in: [...input.playerIds] } } } },
+    },
+    status: 'INVALIDATED',
+  });
+}
+
+/** Expires every pending trade of a season that has ended. Returns how many it closed. */
+export async function expirePendingTradesForSeason(
+  tx: Transaction,
+  input: { leagueId: string; seasonId: string; now: Date }
+): Promise<number> {
+  return closePendingTrades(tx, {
+    ...input,
+    where: {},
+    status: 'EXPIRED',
+    reasonCode: 'SEASON_ENDED',
+  });
+}
+
+/** Ends the matching pending trades of one season: thread, current offer, event and outbox row. */
+async function closePendingTrades(
+  tx: Transaction,
+  input: {
+    leagueId: string;
+    seasonId: string;
+    where: Prisma.LeagueTradeThreadWhereInput;
+    status: 'INVALIDATED' | 'EXPIRED';
+    reasonCode: string;
+    now: Date;
+  }
+): Promise<number> {
+  const { leagueId, now, status } = input;
+  const conflicts = await tx.leagueTradeThread.findMany({
+    where: {
+      ...input.where,
       leagueId,
       seasonId: input.seasonId,
       status: { in: [...activeTradeStatuses] },
-      currentOffer: { players: { some: { playerId: { in: [...input.playerIds] } } } },
     },
     select: { id: true, currentOfferId: true, status: true },
   });
-  if (!conflicts.length) return;
+  if (!conflicts.length) return 0;
 
   await tx.leagueTradeThread.updateMany({
     where: { id: { in: conflicts.map((conflict) => conflict.id) } },
     data: {
-      status: 'INVALIDATED',
+      status,
       resolvedAt: now,
       reviewEndsAt: null,
       version: { increment: 1 },
@@ -46,15 +80,15 @@ export async function invalidatePendingTradesForPlayers(
   });
   await tx.leagueTradeOffer.updateMany({
     where: { id: { in: conflicts.flatMap((conflict) => conflict.currentOfferId ?? []) } },
-    data: { status: 'INVALIDATED', resolvedAt: now, version: { increment: 1 } },
+    data: { status, resolvedAt: now, version: { increment: 1 } },
   });
   await tx.leagueTradeEvent.createMany({
     data: conflicts.map((conflict) => ({
       threadId: conflict.id,
       offerId: conflict.currentOfferId,
-      eventType: 'INVALIDATED',
+      eventType: status,
       previousStatus: conflict.status,
-      nextStatus: 'INVALIDATED',
+      nextStatus: status,
       reasonCode: input.reasonCode,
     })),
   });
@@ -65,12 +99,13 @@ export async function invalidatePendingTradesForPlayers(
       seasonId: input.seasonId,
       threadId: conflict.id,
       offerId: conflict.currentOfferId,
-      eventType: 'trade:invalidated',
+      eventType: `trade:${status.toLowerCase()}`,
       payloadJson: {
         threadId: conflict.id,
         offerId: conflict.currentOfferId,
-        status: 'INVALIDATED',
+        status,
       },
     })),
   });
+  return conflicts.length;
 }

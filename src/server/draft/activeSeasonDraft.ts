@@ -5,20 +5,12 @@ import { IN_ACTIVE_SEASON, inActiveSeason } from '@/server/leagues/activeSeason'
 /**
  * A league's draft is the draft of its active season. Every read of "the league's draft" goes
  * through this file (tests/unit/activeSeasonDraftReaders.test.ts enforces it), so a league that has
- * moved to a new season never reads last season's draft, picks or order.
- *
- * Draft.seasonId is nullable until season rollover makes it required. Every draft writer sets it
- * and the migration backfilled it, so NULL only comes from rows written around the writers (test
- * fixtures); while Draft.leagueId is still unique such a row is the league's only draft, so it counts.
+ * moved to a new season never reads last season's draft, picks or order. A season has one draft.
  */
-const NO_SEASON_RECORDED = { seasonId: null } satisfies Prisma.DraftWhereInput;
 
 /** Where-filter for the draft of one league's active season. */
 export function activeSeasonDraftWhere(leagueId: string) {
-  return {
-    leagueId,
-    OR: [NO_SEASON_RECORDED, inActiveSeason(leagueId)],
-  } satisfies Prisma.DraftWhereInput;
+  return { leagueId, ...inActiveSeason(leagueId) } satisfies Prisma.DraftWhereInput;
 }
 
 /**
@@ -26,7 +18,7 @@ export function activeSeasonDraftWhere(leagueId: string) {
  * Spread the reader's own select or include over it, then take the row with activeSeasonDraftOf.
  */
 export const ACTIVE_SEASON_DRAFT = {
-  where: { OR: [NO_SEASON_RECORDED, IN_ACTIVE_SEASON] },
+  where: IN_ACTIVE_SEASON,
   take: 1,
 } satisfies Prisma.League$draftsArgs;
 

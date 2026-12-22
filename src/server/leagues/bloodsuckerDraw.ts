@@ -8,6 +8,7 @@ import { prisma } from '@/lib/prisma';
 import { ensureLeagueDraftSetupConverged } from '@/server/draft/services/DraftSetupConvergenceService';
 
 import { isActivePrismaMembership, leagueManagerUserIds } from './activeMembership';
+import { activeSeasonIdOf, requireActiveSeasonId } from './activeSeason';
 import { readDraftStarted } from './draftStarted';
 import {
   buildLeagueFormatAudit,
@@ -19,8 +20,9 @@ import { lockLeagueRow } from './leagueRowLock';
 // The live Bloodsucker draw in the draft lobby (Bloodsucker 9/9, #1286; BR-04b, US-2 AC1b).
 // The server draws and commits the winner and the audit (method and candidates) in one transaction
 // before any client sees it. Clients only replay a reveal from the committed row, so a refresh shows
-// the same winner and never draws again. A draw cannot be repeated: once a drawn Bloodsucker is set
-// the only change is choosing a member in settings, which is audited with method CHOSEN.
+// the same winner and never draws again. A draw cannot be repeated in the same season: once a drawn
+// Bloodsucker is set the only change is choosing a member in settings, which is audited with method
+// CHOSEN. The league's next season has its own draw.
 
 /** How long every client's reveal runs, measured from the committed `drawnAt`. */
 export const BLOODSUCKER_REVEAL_MS = 6000;
@@ -96,27 +98,35 @@ function readDrawPayload(id: string, createdAt: Date, payload: unknown): Bloodsu
   };
 }
 
-/** Every draw ever committed for the league, newest first. */
-async function loadDraws(client: Client, leagueId: string): Promise<BloodsuckerDraw[]> {
-  const rows = await client.leagueCompetitionAudit.findMany({
-    where: {
-      leagueId,
-      eventType: 'LEAGUE_FORMAT_CHANGED',
-      payloadJson: { path: ['reason'], equals: BLOODSUCKER_DRAWN },
-    },
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    select: { id: true, createdAt: true, payloadJson: true },
+/**
+ * The active season's format audits, newest first. A row names its season in the payload. One from
+ * before that was recorded names none; it can only be the league's first season's, so it counts while
+ * the league has had no other.
+ */
+async function readSeasonFormatAudits(client: Client, leagueId: string) {
+  const [rows, seasons, seasonId] = await Promise.all([
+    client.leagueCompetitionAudit.findMany({
+      where: { leagueId, eventType: 'LEAGUE_FORMAT_CHANGED' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { id: true, createdAt: true, payloadJson: true },
+    }),
+    client.leagueSeason.count({ where: { leagueId } }),
+    requireActiveSeasonId(client, leagueId),
+  ]);
+  return rows.filter((row) => {
+    const rowSeasonId = (row.payloadJson as Record<string, unknown> | null)?.seasonId;
+    return rowSeasonId === undefined ? seasons === 1 : rowSeasonId === seasonId;
   });
-  return rows.flatMap((row) => readDrawPayload(row.id, row.createdAt, row.payloadJson) ?? []);
 }
 
-async function loadLatestMethod(client: Client, leagueId: string, memberId: string) {
-  const rows = await client.leagueCompetitionAudit.findMany({
-    where: { leagueId, eventType: 'LEAGUE_FORMAT_CHANGED' },
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    select: { payloadJson: true },
-  });
-  for (const row of rows) {
+type FormatAudit = Awaited<ReturnType<typeof readSeasonFormatAudits>>[number];
+
+function readDraws(audits: readonly FormatAudit[]): BloodsuckerDraw[] {
+  return audits.flatMap((row) => readDrawPayload(row.id, row.createdAt, row.payloadJson) ?? []);
+}
+
+function readLatestMethod(audits: readonly FormatAudit[], memberId: string) {
+  for (const row of audits) {
     const payload = row.payloadJson as Record<string, unknown> | null;
     const after = payload?.after as Record<string, unknown> | undefined;
     if (after?.bloodsuckerMemberId !== memberId) continue;
@@ -130,8 +140,9 @@ async function loadLatestMethod(client: Client, leagueId: string, memberId: stri
 
 /**
  * Why a draw is refused, or null when it may run. A draw may run only in a Bloodsucker league
- * before the draft starts, with no Bloodsucker set, and when no earlier drawn winner is still in the
- * league (BR-07: a drawn Bloodsucker who left may be replaced by a new draw; otherwise no re-roll).
+ * before the draft starts, with no Bloodsucker set, and when no winner drawn this season is still in
+ * the league (BR-07: a drawn Bloodsucker who left may be replaced by a new draw; otherwise no
+ * re-roll).
  */
 function drawRefusal(input: {
   leagueFormat: string;
@@ -183,6 +194,7 @@ async function loadLeague(client: Client, leagueId: string) {
     where: { id: leagueId },
     select: {
       ownerId: true,
+      activeSeasonId: true,
       settings: { select: { id: true, leagueFormat: true, bloodsuckerMemberId: true } },
       members: {
         select: {
@@ -215,11 +227,12 @@ export async function loadBloodsuckerLobbyState(input: {
   }
   const activeIds = active.map((member) => member.id);
   const bloodsuckerId = resolveBloodsuckerMemberId(settings, activeIds);
-  const [draws, draftStarted, method] = await Promise.all([
-    loadDraws(prisma, input.leagueId),
+  const [audits, draftStarted] = await Promise.all([
+    readSeasonFormatAudits(prisma, input.leagueId),
     readDraftStarted(prisma, input.leagueId),
-    bloodsuckerId ? loadLatestMethod(prisma, input.leagueId, bloodsuckerId) : null,
   ]);
+  const draws = readDraws(audits);
+  const method = bloodsuckerId ? readLatestMethod(audits, bloodsuckerId) : null;
   const canManage = leagueManagerUserIds({ ownerId: league.ownerId, members: active }).includes(
     input.userId
   );
@@ -278,7 +291,7 @@ export async function drawBloodsucker(input: {
       draftStarted: await readDraftStarted(tx, input.leagueId),
       bloodsuckerMemberId: bloodsuckerId,
       activeMemberIds: activeIds,
-      draws: await loadDraws(tx, input.leagueId),
+      draws: readDraws(await readSeasonFormatAudits(tx, input.leagueId)),
     });
     if (refusal) throw refusal;
 
@@ -295,6 +308,7 @@ export async function drawBloodsucker(input: {
     });
     const audit = buildLeagueFormatAudit({
       leagueId: input.leagueId,
+      seasonId: activeSeasonIdOf({ id: input.leagueId, activeSeasonId: league.activeSeasonId }),
       actorMemberId: actor.id,
       before: { leagueFormat: 'BLOODSUCKER', bloodsuckerMemberId: settings.bloodsuckerMemberId },
       after: { leagueFormat: 'BLOODSUCKER', bloodsuckerMemberId: winner.memberId },

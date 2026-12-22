@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import { activeSeasonIdOf } from '@/server/leagues/activeSeason';
+import { activeSeasonIdOf, currentFixtureMatchupWhere } from '@/server/leagues/activeSeason';
 import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 import { normalizeCategoryDirections } from '@/server/leagues/categoryDirections';
 import { normalizeCompetitionRules } from '@/server/leagues/competitionRules';
@@ -82,7 +82,7 @@ export async function loadLeagueStandingsHistory(
       select: { memberId: true, categoriesJson: true },
     }),
     prisma.leagueMatchup.findMany({
-      where: { leagueId, fixtureVersion },
+      where: currentFixtureMatchupWhere({ leagueId, seasonId, fixtureVersion }),
       orderBy: [{ round: 'asc' }, { createdAt: 'asc' }],
       select: {
         id: true,

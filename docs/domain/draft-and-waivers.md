@@ -7,7 +7,10 @@ queue/watchlist state, event/outbox records, and canonical roster projection. So
 persisted results; it does not decide or store picks independently.
 
 Every draft belongs to a league and to the league season it was created in (`Draft.seasonId`, the
-league's active season). The league's draft is its active season's: readers go through
+league's active season), one draft per season. After the owner
+[starts the next season](fantasy-model.md#starting-the-next-season) the league has no draft until a
+commissioner sets one up, and no start time, so nothing starts it early. Draft slots stay as they were
+last season until the order is changed. The league's draft is its active season's: readers go through
 `src/server/draft/activeSeasonDraft.ts` (see [fantasy-model.md](fantasy-model.md#league-and-season-scope)),
 and waiver priority seeds from the picks of that draft only. A commissioner creates and schedules it
 from the league's Draft tab (`/leagues/<id>?tab=draft`); `POST /api/drafts` refuses a request
@@ -323,7 +326,12 @@ in the league's social Activity channel; submitted and cancelled claims, and the
 Waiver state is season-scoped (2026-11-08). Claims and drops (`TeamAction`) and each member's priority
 and FAAB balance (`WaiverPriority`, one row per member per season) carry the season they were created
 in. Every waiver read and write is filtered to the league's active season, so a claim from an earlier
-season never shows, settles or holds a player, and balances start again in a new season.
+season never shows, settles or holds a player, and balances start again in a new season. Starting the
+next season cancels the claims and drop holds still pending in the old one. Submitting a claim takes
+the League row lock and checks the transaction window again under it, so a claim racing the rollover
+either commits first and is cancelled by it, or is refused (409); a league another writer holds for
+more than 8 seconds answers 503. The waiver run settles only claims of the season that is active once
+it holds that lock.
 
 Claims validate membership, league settings, player availability, optional drop ownership, roster
 capacity, and priority/FAAB rules at the server boundary. Roster capacity is the league's

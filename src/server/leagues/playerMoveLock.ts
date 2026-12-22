@@ -3,7 +3,7 @@ import type { LeagueLineupSlot, Prisma } from '@prisma/client';
 import { positionSuitsSlot } from '@/lib/leagues/lineupAutoFill';
 import { prisma } from '@/lib/prisma';
 
-import { requireActiveSeasonId } from './activeSeason';
+import { currentFixtureRoundWhere, requireActiveSeasonId } from './activeSeason';
 import { normalizeCompetitionRules } from './competitionRules';
 import {
   isLineupPlayerLocked,
@@ -83,7 +83,11 @@ export async function findPlayersLockedForMove({
   if (!settings || settings.competitionRulesVersion < 1) return { ok: true, lockedPlayers: [] };
 
   const rounds = await prisma.leagueCompetitionRound.findMany({
-    where: { leagueId, fixtureVersion: settings.competitionRulesVersion },
+    where: currentFixtureRoundWhere({
+      leagueId,
+      seasonId: await requireActiveSeasonId(prisma, leagueId),
+      fixtureVersion: settings.competitionRulesVersion,
+    }),
     select: {
       round: true,
       aflRound: true,
@@ -243,7 +247,11 @@ async function findOpenLineupRounds(
     return { seasonId, fromRound: 1, lockedRounds: [] };
   }
   const rounds = await tx.leagueCompetitionRound.findMany({
-    where: { leagueId, fixtureVersion: settings.competitionRulesVersion },
+    where: currentFixtureRoundWhere({
+      leagueId,
+      seasonId,
+      fixtureVersion: settings.competitionRulesVersion,
+    }),
     select: {
       round: true,
       status: true,
@@ -253,6 +261,8 @@ async function findOpenLineupRounds(
       fallbackLockAt: true,
     },
   });
+  // A new season before its fixture is published: only setup lineups exist, and all can change.
+  if (rounds.length === 0) return { seasonId, fromRound: 1, lockedRounds: [] };
   const fromRound = findFirstOpenRound(rounds, now);
   if (fromRound === null) return null;
   const rules = normalizeCompetitionRules(settings.competitionRulesJson, 'goals');

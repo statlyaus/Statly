@@ -12,6 +12,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '@/lib/prisma';
 import { publishCompetition } from '@/server/leagues/competitionService';
 import { findPrismaLeagueIdByInviteCode, joinLeague } from '@/server/leagues/memberCommands';
+import { activateLeagueSeason } from './helpers/leagueSeason';
 
 // Publication looks up AFL round timings; `duringPublish` runs once inside that lookup, after
 // publication has read the teams and before it writes the fixtures.
@@ -129,6 +130,7 @@ async function seedFixture(): Promise<void> {
       data: {
         id: FIXTURE.draftId,
         leagueId: FIXTURE.leagueId,
+        seasonId: await activateLeagueSeason(tx, FIXTURE.leagueId),
         status: DraftStatus.SCHEDULED,
         lobbyStatus: 'COUNTDOWN',
         currentPick: 1,

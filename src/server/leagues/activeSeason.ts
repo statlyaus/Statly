@@ -72,9 +72,9 @@ export const IN_ACTIVE_SEASON = { season: { activeForLeague: { isNot: null } } }
 /**
  * The league's current fixture: competition rounds of its active season at the league's current
  * rules version. Rounds of an older season are that season's history, never current, so a league
- * that has moved to a new season and not yet published its fixture has no current round. A round
- * with no season recorded predates LeagueCompetitionRound.seasonId being written everywhere; it
- * counts until season rollover makes the column required.
+ * that has moved to a new season and not yet published its fixture has no current round, even though
+ * its rules version still names last season's fixture. Every read of "the league's rounds" goes
+ * through this rule (tests/unit/activeSeasonFixtureReaders.test.ts enforces it).
  */
 export function currentFixtureRoundWhere(input: {
   leagueId: string;
@@ -83,9 +83,22 @@ export function currentFixtureRoundWhere(input: {
 }) {
   return {
     leagueId: input.leagueId,
+    seasonId: input.seasonId,
     fixtureVersion: input.fixtureVersion,
-    OR: [{ seasonId: input.seasonId }, { seasonId: null }],
   } satisfies Prisma.LeagueCompetitionRoundWhereInput;
+}
+
+/**
+ * Matchups in no competition round, from before a league's first published fixture. They name no
+ * season, so they count only for a league that has never had another one; after a rollover they are
+ * history.
+ */
+export function roundlessMatchupWhere(input: { leagueId: string; seasonId: string }) {
+  return {
+    leagueId: input.leagueId,
+    competitionRoundId: null,
+    league: { seasons: { every: { id: input.seasonId } } },
+  } satisfies Prisma.LeagueMatchupWhereInput;
 }
 
 /** Matchups of the current fixture: those in a current round, or in no round at all (legacy). */
@@ -97,9 +110,6 @@ export function currentFixtureMatchupWhere(input: {
   return {
     leagueId: input.leagueId,
     fixtureVersion: input.fixtureVersion,
-    OR: [
-      { competitionRoundId: null },
-      { competitionRound: { OR: [{ seasonId: input.seasonId }, { seasonId: null }] } },
-    ],
+    OR: [roundlessMatchupWhere(input), { competitionRound: { seasonId: input.seasonId } }],
   } satisfies Prisma.LeagueMatchupWhereInput;
 }

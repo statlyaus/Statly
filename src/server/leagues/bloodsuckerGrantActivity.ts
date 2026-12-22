@@ -77,6 +77,7 @@ export async function publishBiteGrantActivity(input: {
       try {
         await publishLeagueSystemMessage({
           leagueId,
+          seasonId,
           eventType: 'BLOODSUCKER_BITE_GRANTED',
           relatedEntityId: `${bite.id}:grant:${bite.grantedScoreVersion}`,
           content:

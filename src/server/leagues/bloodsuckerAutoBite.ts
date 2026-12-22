@@ -336,6 +336,7 @@ async function announceNoPair(bite: LeagueBite) {
     });
     await publishLeagueSystemMessage({
       leagueId: bite.leagueId,
+      seasonId: bite.seasonId,
       eventType: 'BLOODSUCKER_BITE_CANCELLED',
       relatedEntityId: `${bite.id}:${bite.version}`,
       content: `The Bloodsucker's round ${bite.round} bite on ${victim?.teamName ?? 'their opponent'} ended unused: a roster was empty at the deadline, so there was no player to swap.`,

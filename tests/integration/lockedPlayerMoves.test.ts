@@ -123,7 +123,9 @@ async function seed() {
     data: { id: SEASON, leagueId: LEAGUE, label: '2026 season', year: 2026 },
   });
   await prisma.league.update({ where: { id: LEAGUE }, data: { activeSeasonId: SEASON } });
-  await prisma.draft.create({ data: { leagueId: LEAGUE, status: 'COMPLETED', totalPicks: 10 } });
+  await prisma.draft.create({
+    data: { leagueId: LEAGUE, seasonId: SEASON, status: 'COMPLETED', totalPicks: 10 },
+  });
   await prisma.leagueMember.createMany({
     data: [
       { id: FIRST, leagueId: LEAGUE, userId: FIRST_USER, role: 'OWNER', teamName: 'First' },

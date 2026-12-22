@@ -17,6 +17,7 @@ import { MAX_LEAGUE_TEAMS, MIN_LEAGUE_TEAMS } from '@/server/leagues/leagueCapac
 import { calculateDraftCapacity } from '@/server/draft/domain/draftCapacity';
 import { writeDraftOrder } from '@/server/draft/draftOrderWriter';
 import { findActiveSeasonDraft } from '@/server/draft/activeSeasonDraft';
+import { activeSeasonIdOf } from '@/server/leagues/activeSeason';
 import { splitDraftingMembers } from '@/server/leagues/leagueFormat';
 import {
   FANTASY_CATEGORIES,
@@ -197,7 +198,7 @@ class DraftAlreadyExistsError extends Error {
   }
 }
 
-/** Two creates racing past the check: the second hits Draft.leagueId's unique index (P2002). */
+/** Two creates racing past the check: the second hits Draft.seasonId's unique index (P2002). */
 function isUniqueConstraintError(error: unknown): boolean {
   return (
     typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'P2002'
@@ -303,7 +304,7 @@ export async function POST(request: NextRequest) {
       const draft = await tx.draft.create({
         data: {
           leagueId: league.id,
-          seasonId: league.activeSeasonId,
+          seasonId: activeSeasonIdOf(league),
           status: DraftStatus.SCHEDULED,
           lobbyStatus: body.scheduledTime ? 'CLOSED' : 'COUNTDOWN',
           lobbyOpenAt: body.scheduledTime ? undefined : new Date(),

@@ -6,6 +6,7 @@ import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 import { calculateDraftCapacity } from '@/server/draft/domain/draftCapacity';
 import { writeDraftOrder } from '@/server/draft/draftOrderWriter';
 import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeSeasonDraft';
+import { activeSeasonIdOf } from '@/server/leagues/activeSeason';
 import { splitDraftingMembers } from '@/server/leagues/leagueFormat';
 import type { DraftOperationalReadiness } from '@/types/draftReadiness';
 
@@ -127,7 +128,7 @@ async function ensureDraftRoomExists(client: ConvergenceClient, leagueId: string
     const draft = await tx.draft.create({
       data: {
         leagueId: league.id,
-        seasonId: league.activeSeasonId,
+        seasonId: activeSeasonIdOf(league),
         status: DraftStatus.SCHEDULED,
         lobbyStatus: 'COUNTDOWN',
         lobbyOpenAt: new Date(),

@@ -44,11 +44,8 @@ lacked it. A draft's final pick needs it: the roster projection seeds waiver pri
 `seasonId`, a foreign key to `LeagueSeason` that cascades on delete:
 
 - social and trade rows, since they were added;
-- `LeagueCompetitionRound` (nullable; rows without one were backfilled to the league's active season
-  on 2026-12-21, and the publisher always writes it);
-- since 2026-12-21: `Draft` (nullable). Every draft writer sets it to the league's active season and
-  existing drafts were backfilled. `Draft.leagueId` is still unique: one draft per league until
-  season rollover makes `seasonId` required and moves the uniqueness to the season;
+- `LeagueCompetitionRound` and `Draft`, both required since 2026-12-22. `Draft.seasonId` is unique:
+  one draft per season, so a league keeps the drafts of its earlier seasons;
 - since 2026-11-08: `LeagueLineup` (and its players and autosubs through the lineup),
   `LeagueMatchupScore`, `LeagueStanding`, `WaiverPriority` and `TeamAction` (waiver claims and drops).
   Existing rows were backfilled to the league's active season, and all five columns are required. Keys:
@@ -64,23 +61,50 @@ scores and standings, and standings are rebuilt from that season's final scores 
 A league's draft is the draft of its active season. Every server read of it goes through
 `src/server/draft/activeSeasonDraft.ts`: `findActiveSeasonDraft` for a direct read,
 `ACTIVE_SEASON_DRAFT` with `activeSeasonDraftOf` for a league's `drafts` relation, and
-`activeSeasonDraftWhere` for picks and order rows filtered by their draft. A draft with no season
-recorded still counts while `Draft.leagueId` is unique. `tests/unit/activeSeasonDraftReaders.test.ts`
-fails on any server or API source that reads a draft by league alone or takes the latest of a
-league's drafts.
+`activeSeasonDraftWhere` for picks and order rows filtered by their draft.
+`tests/unit/activeSeasonDraftReaders.test.ts` fails on any server or API source that reads a draft by
+league alone or takes the latest of a league's drafts.
 
 The current fixture is the active season's: competition rounds of the active season at the league's
 current rules version (`competitionRulesVersion`). `currentFixtureRoundWhere` and
-`currentFixtureMatchupWhere` in `activeSeason.ts` express it, and the matchup read model, round
-recalculation, lineup round context and save, the Bloodsucker window and fill, fixture edits and the
-fallback deadline read through them. A round of an older season is that season's history, never
-current. A matchup is current when its round is, or when it has no round (legacy rows). Round
+`currentFixtureMatchupWhere` in `activeSeason.ts` express it, and every server read of a league's
+rounds or matchups goes through them (`tests/unit/activeSeasonFixtureReaders.test.ts` fails on one
+that matches the version alone or reads every season). A round of an older season is that season's
+history, never current. A matchup is current when its round is. One with no round (legacy rows) names
+no season, so it counts only while the league has had a single season. Round
 recalculation refuses (`COMPETITION_NOT_PUBLISHED`) while a league with a published fixture version
 is back in setup, and a lineup save in setup falls back to the setup lineup when the active season
 has no round.
 
-Not yet season-scoped, pending season rollover: `LeagueMatchup` (only through its competition round)
-and `LeagueRosterPlayer`.
+`LeagueMatchup` carries its season only through its competition round. `LeagueRosterPlayer` and
+`QueueItem` carry none: they are the current season's, and a rollover deletes them.
+
+### Starting the next season
+
+`startNextSeason` (`src/server/leagues/startNextSeason.ts`, `POST /api/leagues/[id]/seasons` with the
+`fromSeasonId` being left) moves a finished league to its next season. Only the league's owner may;
+co-commissioners get 403. It runs in one transaction under the League row lock, so two calls make one
+season and the second gets 409. `loadSeasonRolloverState` (`src/server/leagues/seasonRollover.ts`)
+holds the conditions, and the commissioner page asks the same function, so it never offers a rollover
+the command refuses. The transaction:
+
+- creates the `LeagueSeason` and makes it active. Its year is the one after the season just played, or
+  the season now being drafted for if that is later;
+- sets the competition back to `SETUP`, unlocks scoring settings and clears the draft start time (the
+  worker would otherwise start the new draft from last season's), trade deadline, Bloodsucker, first
+  AFL round and excluded AFL rounds. Every other setting is kept. `competitionRulesVersion` is not
+  reset, so a new fixture never reuses a version an older season's rounds hold;
+- deletes rosters and pre-draft queues, and creates no draft: the commissioner sets one up next;
+- closes what was still open in the old season: pending claims and drop holds become `CANCELLED`,
+  trades `EXPIRED` and bites `CANCELLED`, both with reason `SEASON_ENDED`;
+- copies mutes that are still running to the new season. Chat, boards and Activity start empty.
+
+The old season's draft, picks, rounds, matchups, lineups, scores and standings are never written.
+A round recalculation that was already running when the season changed writes nothing: it takes the
+League row only while the season it read is still active. A waiver claim is checked again under the
+same lock. A league settings save sends the `seasonId` its form was loaded with and is refused (409
+`SEASON_CHANGED`) once that season is no longer active, because the form sends every field and would
+put the old draft time, trade deadline and Bloodsucker back.
 
 Firebase identity establishes who the user is. Prisma membership and role data decide what that user
 may see or change in a league. Owner, commissioner, member, roster owner, draft participant, and waiver
