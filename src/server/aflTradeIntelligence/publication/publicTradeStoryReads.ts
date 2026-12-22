@@ -148,5 +148,6 @@ export const publicTradeStoryReads = createPublicTradeStoryReads({
   loadBundleText: (approvedId) =>
     loadStoredTradeStoryBundle(approvedId, {
       AFL_TRADE_STORY_PUBLIC_BUNDLE_PATH: process.env.AFL_TRADE_STORY_PUBLIC_BUNDLE_PATH,
+      AFL_TRADE_STORY_PUBLIC_BUNDLE_BUCKET: process.env.AFL_TRADE_STORY_PUBLIC_BUNDLE_BUCKET,
     }),
 });

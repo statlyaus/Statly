@@ -6,14 +6,15 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildPublicPageCachingHeaders,
-  PUBLIC_PAGE_BROWSER_CACHE_CONTROL,
-  PUBLIC_PAGE_CDN_CACHE_CONTROL,
+  PUBLIC_PAGE_CACHE_CONTROL,
   STATIC_ASSET_CACHE_CONTROL,
 } from '../../config/publicPageCaching.mjs';
 
 /**
- * The public pages are cached at Netlify's CDN so visits, crawlers and link prefetches stop
- * rendering in a function each time. Only anonymous public pages may be cached.
+ * Dynamic public pages override Next.js's default `no-store` with `max-age=0, s-maxage=3600` so
+ * Firebase Hosting's CDN caches them at the edge while browsers keep back/forward cache support
+ * and revalidate on fresh visits. Prerendered / ISR public pages keep Next.js's own `s-maxage`.
+ * Authenticated and API routes are never matched.
  */
 
 const rules = buildPublicPageCachingHeaders();
@@ -27,10 +28,7 @@ const headersFor = (pathname: string) =>
     )
     .flatMap((rule) => rule.headers);
 
-const cdnHeadersFor = (pathname: string) =>
-  headersFor(pathname).filter(({ key }) => key.startsWith('Netlify-'));
-
-const browserCacheControlFor = (pathname: string) =>
+const cacheControlFor = (pathname: string) =>
   headersFor(pathname)
     .filter(({ key }) => key.toLowerCase() === 'cache-control')
     .map(({ value }) => value);
@@ -54,38 +52,47 @@ function publicPages() {
     });
 }
 
-describe('public page CDN caching', () => {
-  it.each(['/afl/trades', '/draft/trades'])(
-    'caches %s at the CDN, keyed on its query string',
-    (pathname) => {
-      expect(cdnHeadersFor(pathname)).toEqual([
-        { key: 'Netlify-CDN-Cache-Control', value: PUBLIC_PAGE_CDN_CACHE_CONTROL },
-        { key: 'Netlify-Vary', value: 'query' },
-      ]);
-    }
-  );
+describe('public page CDN and browser caching', () => {
+  it('revalidates in browsers while caching for one hour at the shared CDN', () => {
+    expect(PUBLIC_PAGE_CACHE_CONTROL).toBe(
+      'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400'
+    );
+    expect(PUBLIC_PAGE_CACHE_CONTROL).not.toMatch(/private|no-store|no-cache|must-revalidate/);
+  });
+
+  it.each(publicPages())('$pathname: Cache-Control override matches render mode', (page) => {
+    expect(cacheControlFor(page.pathname)).toEqual(page.dynamic ? [PUBLIC_PAGE_CACHE_CONTROL] : []);
+  });
 
   it.each([
     '/',
     '/afl',
-    '/afl/trades/method',
+    '/afl/trades',
     '/afl/trades/general-managers',
-    '/afl/trades/external-transaction:40cb6950',
-    '/afl/trades/clubs/fremantle',
-    '/afl/trades/external-transaction:40cb6950/share-card',
     '/afl/stories/jeremy-cameron',
-    '/draft',
+    '/draft/trades',
+    '/draft/trades/4512',
     '/draft/drafts/2019',
     '/draft/clubs/geelong',
+    '/draft/outcomes',
+    '/sitemap.xml',
+  ])('sets CDN + browser Cache-Control on dynamic public route %s', (pathname) => {
+    expect(cacheControlFor(pathname)).toEqual([PUBLIC_PAGE_CACHE_CONTROL]);
+  });
+
+  it.each([
+    '/afl/trades/method',
+    '/draft/trades/methodology',
     '/draft/outcomes/methodology',
+    '/afl/trades/external-transaction:40cb6950/share-card',
+    // Built on first visit and kept until the next deploy: Next.js supplies s-maxage=31536000.
+    '/afl/trades/external-transaction:40cb6950',
+    '/afl/trades/clubs/gold-coast',
     '/privacy',
     '/terms',
     '/data-deletion',
-    '/sitemap.xml',
-  ])('caches %s at the CDN without varying on query strings', (pathname) => {
-    expect(cdnHeadersFor(pathname)).toEqual([
-      { key: 'Netlify-CDN-Cache-Control', value: PUBLIC_PAGE_CDN_CACHE_CONTROL },
-    ]);
+  ])('leaves prerendered / ISR / route-handler Cache-Control of %s to Next.js', (pathname) => {
+    expect(cacheControlFor(pathname)).toEqual([]);
   });
 
   it.each([
@@ -101,57 +108,10 @@ describe('public page CDN caching', () => {
     expect(headersFor(pathname)).toEqual([]);
   });
 
-  it('lets the shared cache store the page, but only for a bounded time', () => {
-    expect(PUBLIC_PAGE_CDN_CACHE_CONTROL).toMatch(/^public, durable, /);
-    expect(PUBLIC_PAGE_CDN_CACHE_CONTROL).toContain('s-maxage=3600');
-    expect(PUBLIC_PAGE_CDN_CACHE_CONTROL).toContain('stale-while-revalidate=31536000');
-    expect(PUBLIC_PAGE_CDN_CACHE_CONTROL).not.toMatch(/private|no-store|no-cache/);
-  });
-
   it.each(['/Assets/stories/market/stadium.webp', '/brand/masthead-mcg.svg'])(
     'caches static public media %s in the browser and CDN',
     (pathname) => {
-      expect(browserCacheControlFor(pathname)).toEqual([STATIC_ASSET_CACHE_CONTROL]);
-    }
-  );
-});
-
-describe('public page browser caching', () => {
-  it('lets the browser keep the page for back and forward, but revalidate it for a new visit', () => {
-    expect(PUBLIC_PAGE_BROWSER_CACHE_CONTROL).toBe('public, max-age=0, must-revalidate');
-  });
-
-  // Next.js sends no-store for per-request pages, which rules out the back/forward cache. A
-  // prerendered page must keep the Cache-Control Next.js gives it, because Netlify's runtime turns
-  // that header into the page's CDN rule.
-  it.each(publicPages())('$pathname: browser rule matches how the page renders', (page) => {
-    expect(cdnHeadersFor(page.pathname)).toContainEqual({
-      key: 'Netlify-CDN-Cache-Control',
-      value: PUBLIC_PAGE_CDN_CACHE_CONTROL,
-    });
-    expect(browserCacheControlFor(page.pathname)).toEqual(
-      page.dynamic ? [PUBLIC_PAGE_BROWSER_CACHE_CONTROL] : []
-    );
-  });
-
-  it.each([
-    '/afl/trades/method',
-    '/draft/trades/methodology',
-    '/draft/outcomes/methodology',
-    '/afl/trades/external-transaction:40cb6950/share-card',
-    // Built on first visit and kept until the next deploy: Next.js sends no no-store for those.
-    '/afl/trades/external-transaction:40cb6950',
-    '/afl/trades/clubs/gold-coast',
-    '/sitemap.xml',
-    '/privacy',
-  ])('leaves the Cache-Control of %s to Next.js', (pathname) => {
-    expect(browserCacheControlFor(pathname)).toEqual([]);
-  });
-
-  it.each(['/', '/afl/trades', '/afl/trades/general-managers', '/draft/trades/4512'])(
-    'sends %s without no-store',
-    (pathname) => {
-      expect(browserCacheControlFor(pathname)).toEqual([PUBLIC_PAGE_BROWSER_CACHE_CONTROL]);
+      expect(cacheControlFor(pathname)).toEqual([STATIC_ASSET_CACHE_CONTROL]);
     }
   );
 });

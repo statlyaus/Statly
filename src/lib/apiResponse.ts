@@ -59,8 +59,6 @@ export function createErrorResponse(
 
 export const PUBLIC_CACHE_HEADERS: Readonly<Record<string, string>> = {
   'Cache-Control': 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400',
-  'Netlify-CDN-Cache-Control': 'public, durable, s-maxage=3600, stale-while-revalidate=31536000',
-  'Netlify-Vary': 'query',
 };
 
 export const PRIVATE_NO_STORE_HEADERS: Readonly<Record<string, string>> = {

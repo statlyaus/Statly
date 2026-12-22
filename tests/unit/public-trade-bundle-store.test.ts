@@ -1,8 +1,11 @@
 import { gzipSync } from 'node:zlib';
 
+import type { Storage } from '@google-cloud/storage';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  gcsTradeStoryBundleBlobs,
+  hasStoredTradeStoryBundle,
   loadStoredTradeStoryBundle,
   storeApprovedTradeStoryBundle,
   type TradeStoryBundleBlobs,
@@ -95,5 +98,60 @@ describe('trade story bundle store', () => {
     );
     expect(read).toBeNull();
     expect(store.get).not.toHaveBeenCalled();
+  });
+
+  it('stores, checks, and downloads bundles in Google Cloud Storage under afl-trade-story-bundles/<sha256>.json', async () => {
+    const objects = new Map<string, Buffer>();
+    const fakeStorage = {
+      bucket: vi.fn((bucketName: string) => ({
+        file: (objectName: string) => {
+          const fullKey = `${bucketName}/${objectName}`;
+          return {
+            download: vi.fn(async (): Promise<[Buffer]> => {
+              const found = objects.get(fullKey);
+              if (!found) {
+                const err = new Error('No such object') as Error & { code?: number };
+                err.code = 404;
+                throw err;
+              }
+              return [found];
+            }),
+            save: vi.fn(async (data: string | Buffer) => {
+              objects.set(fullKey, Buffer.isBuffer(data) ? data : Buffer.from(data, 'utf8'));
+            }),
+            exists: vi.fn(async (): Promise<[boolean]> => [objects.has(fullKey)]),
+          };
+        },
+      })),
+    } as unknown as Pick<Storage, 'bucket'>;
+
+    const gcsBlobs = await gcsTradeStoryBundleBlobs('statly-4cbed-trade-bundles', fakeStorage);
+    const env = {
+      ...approved,
+      AFL_TRADE_STORY_PUBLIC_BUNDLE_BUCKET: 'statly-4cbed-trade-bundles',
+    };
+
+    expect(await hasStoredTradeStoryBundle(bundle.bundleId, env, gcsBlobs)).toBe(false);
+    expect(await loadStoredTradeStoryBundle(bundle.bundleId, env, gcsBlobs)).toBeNull();
+
+    const stored = await storeApprovedTradeStoryBundle(gzipSync(text), env, gcsBlobs);
+    expect(stored).toEqual({
+      stored: true,
+      bundleId: bundle.bundleId,
+      bytes: Buffer.byteLength(text),
+    });
+
+    const sha = bundle.bundleId.replace('trade-story-bundle:', '');
+    expect(objects.has(`statly-4cbed-trade-bundles/afl-trade-story-bundles/${sha}.json`)).toBe(
+      true
+    );
+    expect(await hasStoredTradeStoryBundle(bundle.bundleId, env, gcsBlobs)).toBe(true);
+    expect(await loadStoredTradeStoryBundle(bundle.bundleId, env, gcsBlobs)).toBe(text);
+  });
+
+  it('rejects unconfigured GCS bucket name cleanly', async () => {
+    await expect(gcsTradeStoryBundleBlobs('   ')).rejects.toThrow(
+      'AFL_TRADE_STORY_PUBLIC_BUNDLE_BUCKET is not configured'
+    );
   });
 });

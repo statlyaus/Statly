@@ -52,11 +52,19 @@ describe('JoinLeaguePage', () => {
   });
 
   it('allows unauthenticated access to /leagues/join in proxy while keeping /leagues protected', () => {
-    const joinResponse = proxy(new NextRequest('https://statly.com.au/leagues/join?code=AB12CD34'));
+    const joinResponse = proxy(
+      new NextRequest('https://fantasy.statly.com.au/leagues/join?code=AB12CD34', {
+        headers: { host: 'fantasy.statly.com.au' },
+      })
+    );
     expect(joinResponse.status).toBe(200);
     expect(joinResponse.headers.get('location')).toBeNull();
 
-    const leaguesResponse = proxy(new NextRequest('https://statly.com.au/leagues'));
+    const leaguesResponse = proxy(
+      new NextRequest('https://fantasy.statly.com.au/leagues', {
+        headers: { host: 'fantasy.statly.com.au' },
+      })
+    );
     expect(leaguesResponse.status).toBe(307);
     expect(leaguesResponse.headers.get('location')).toContain('/login?next=%2Fleagues');
   });

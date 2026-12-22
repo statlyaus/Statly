@@ -42,3 +42,8 @@ output "memorystore_host" {
   description = "VPC-private Memorystore Redis host when use_gcp_memorystore = true; null when using external Redis Cloud."
   value       = var.use_gcp_memorystore ? google_redis_instance.fantasy[0].host : null
 }
+
+output "trade_bundles_bucket_name" {
+  description = "Private GCS bucket storing owner-approved AFL trade story bundles."
+  value       = google_storage_bucket.trade_bundles.name
+}

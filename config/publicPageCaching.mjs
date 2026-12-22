@@ -1,25 +1,18 @@
-// Netlify CDN caching for the public pages (owner, 2026-11-18). They show the same thing to every
-// visitor and change only when a deploy changes the code or the approved trade bundle, and every
-// deploy purges Netlify's cache. Uncached, every visit, crawler hit and link prefetch rendered in a
-// function, which spent the free plan's monthly credits in two days.
+// Firebase Hosting (Fastly CDN) + browser caching for the public pages. They show the same thing to
+// every visitor and change only when a deploy changes the code or the approved trade bundle, and
+// every deploy purges Firebase Hosting's CDN cache.
 
-const PUBLIC_PAGE_SOURCES = [
-  '/',
-  '/afl/:path*',
-  '/draft/:path*',
-  '/privacy',
-  '/terms',
-  '/data-deletion',
-  '/sitemap.xml',
-];
-
-// The public pages rendered on every request (`export const dynamic = 'force-dynamic'`). Next.js
-// sends those with `Cache-Control: private, no-cache, no-store`, and `no-store` keeps the browser
-// from restoring the page from its back/forward cache. Prerendered pages (/afl/trades/method, the
-// methodology and legal pages) and the pages built on first visit and kept until the next deploy
-// (each trade and each club, 2026-12-07) stay off this list: Netlify's runtime builds their CDN rule from the
-// Cache-Control Next.js gives them, so replacing it would stop the CDN caching them.
-// tests/unit/public-page-caching.test.ts checks this list against the page files.
+// The public pages and dynamic metadata routes rendered per request (`export const dynamic =
+// 'force-dynamic'`). Next.js sends dynamic pages with `Cache-Control: private, no-cache, no-store`
+// (which blocks both CDN caching and browser back/forward restoration) and dynamic route handlers
+// like `/sitemap.xml` with `max-age=0, must-revalidate` (no `s-maxage`, so Firebase Hosting's CDN
+// misses on every request).
+//
+// Prerendered pages (`/afl/trades/method`, `/privacy`, `/terms`, `/data-deletion`, methodology
+// pages) and ISR pages built on first visit and kept until the next deploy (each trade and club
+// page) stay off this list so they keep Next.js's own `s-maxage=31536000` CDN rule; trade share
+// cards keep `ImageResponse`'s immutable cache header on 200 and `no-store` on 503.
+// `tests/unit/public-page-caching.test.ts` checks this list against `src/app/(public)/**/page.tsx`.
 const DYNAMIC_PUBLIC_PAGE_SOURCES = [
   '/',
   '/afl',
@@ -33,26 +26,17 @@ const DYNAMIC_PUBLIC_PAGE_SOURCES = [
   '/draft/clubs',
   '/draft/clubs/:clubSlug',
   '/draft/outcomes',
+  '/sitemap.xml',
 ];
 
-// Public pages whose output changes with query parameters (?club=, ?year=, ?sort=, ?q=).
-// Keeping Netlify-Vary: query on these routes only prevents UTM/referrer parameters (?utm_*,
-// ?fbclid=, ?gclid=) from busting the CDN cache on query-independent trade, club, and story pages.
-const QUERY_VARIED_PUBLIC_PAGE_SOURCES = ['/afl/trades', '/draft/trades'];
+// Browsers see `max-age=0` (without `no-store`, so back/forward cache still restores instantly,
+// while new visits revalidate with the edge). Shared CDN caches (Firebase Hosting / Fastly) see
+// `s-maxage=3600, stale-while-revalidate=86400`: one hour fresh at the edge, then served stale up
+// to a day while one background request refreshes it, and purged immediately on every deploy.
+export const PUBLIC_PAGE_CACHE_CONTROL =
+  'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400';
 
-// One hour fresh at the CDN, then served stale until the next deploy while one background request
-// refreshes it. Keeping s-maxage at an hour bounds how long a transient "trades unavailable" page
-// stays fresh, while a long stale-while-revalidate window stops idle pages from blocking visitors on
-// a cold serverless render. Every deploy purges Netlify's cache.
-export const PUBLIC_PAGE_CDN_CACHE_CONTROL =
-  'public, durable, s-maxage=3600, stale-while-revalidate=31536000';
-
-// The browser may keep the page, so back and forward can restore it, but asks the server again
-// before reusing it for a new visit. Netlify's CDN follows Netlify-CDN-Cache-Control, not this.
-export const PUBLIC_PAGE_BROWSER_CACHE_CONTROL = 'public, max-age=0, must-revalidate';
-
-// Unhashed static media under public/ (masthead SVGs, story illustrations). Without an explicit
-// header, Netlify serves them with max-age=0, must-revalidate, forcing a round-trip on every visit.
+// Unhashed static media under public/ (masthead SVGs, story illustrations).
 const STATIC_ASSET_SOURCES = ['/Assets/:path*', '/brand/:path*'];
 
 export const STATIC_ASSET_CACHE_CONTROL = 'public, max-age=86400, stale-while-revalidate=604800';
@@ -60,17 +44,9 @@ export const STATIC_ASSET_CACHE_CONTROL = 'public, max-age=86400, stale-while-re
 /** Header rules for `next.config.mjs`. */
 export function buildPublicPageCachingHeaders() {
   return [
-    ...PUBLIC_PAGE_SOURCES.map((source) => ({
-      source,
-      headers: [{ key: 'Netlify-CDN-Cache-Control', value: PUBLIC_PAGE_CDN_CACHE_CONTROL }],
-    })),
-    ...QUERY_VARIED_PUBLIC_PAGE_SOURCES.map((source) => ({
-      source,
-      headers: [{ key: 'Netlify-Vary', value: 'query' }],
-    })),
     ...DYNAMIC_PUBLIC_PAGE_SOURCES.map((source) => ({
       source,
-      headers: [{ key: 'Cache-Control', value: PUBLIC_PAGE_BROWSER_CACHE_CONTROL }],
+      headers: [{ key: 'Cache-Control', value: PUBLIC_PAGE_CACHE_CONTROL }],
     })),
     ...STATIC_ASSET_SOURCES.map((source) => ({
       source,

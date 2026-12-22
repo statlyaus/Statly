@@ -28,6 +28,7 @@ function hasOptimisticSession(request: NextRequest): boolean {
   return hasBearerToken || hasLegacySession || hasDevelopmentSession;
 }
 
+const PUBLIC_HOSTS = new Set(['statly.com.au']);
 const FANTASY_HOSTS = new Set(['fantasy.statly.com.au', 'statly-fantasy.web.app']);
 const TIPPING_HOSTS = new Set(['tipping.statly.com.au']);
 
@@ -52,6 +53,16 @@ const FANTASY_ONLY_PREFIXES = [
   '/commissioner',
   '/leaderboard',
   '/basketball',
+] as const;
+
+const PUBLIC_HOST_FANTASY_REDIRECT_PREFIXES = [
+  ...FANTASY_ONLY_PREFIXES,
+  '/tradecentre',
+  '/account',
+  '/help',
+  '/login',
+  '/register',
+  '/forgot-password',
 ] as const;
 
 function matchesPrefix(pathname: string, prefixes: readonly string[]): boolean {
@@ -83,9 +94,31 @@ export function proxy(request: NextRequest): NextResponse {
     request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? url.hostname;
   const host = rawHost.split(',')[0].trim().split(':')[0].toLowerCase();
 
+  // Canonicalize www.statly.com.au to the apex public origin before product boundary routing.
+  if (host === 'www.statly.com.au') {
+    return NextResponse.redirect(new URL(`${pathname}${url.search}`, STATLY_PUBLIC_ORIGIN), 308);
+  }
+
   // Enforce strict hostname boundaries across Statly products so Fantasy routes never render under
-  // tipping.statly.com.au, Tipping routes never render under fantasy.statly.com.au, and public
-  // AFL Trades routes stay on statly.com.au.
+  // tipping.statly.com.au or statly.com.au, Tipping routes never render under fantasy.statly.com.au
+  // or statly.com.au, and public AFL Trades routes stay on statly.com.au.
+  if (PUBLIC_HOSTS.has(host)) {
+    if (pathname === '/tipping' || pathname.startsWith('/tipping/')) {
+      return NextResponse.redirect(new URL(`${pathname}${url.search}`, STATLY_TIPPING_ORIGIN));
+    }
+    if (matchesPrefix(pathname, PUBLIC_HOST_FANTASY_REDIRECT_PREFIXES)) {
+      return NextResponse.redirect(new URL(`${pathname}${url.search}`, STATLY_FANTASY_ORIGIN));
+    }
+    if (pathname !== '/api/ping' && !isServedInTradesOnlyMode(pathname)) {
+      if (pathname.startsWith('/api/')) {
+        return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      }
+      url.pathname = '/_trades-only-not-found';
+      url.search = '';
+      return NextResponse.rewrite(url);
+    }
+  }
+
   if (FANTASY_HOSTS.has(host)) {
     if (pathname === '/tipping' || pathname.startsWith('/tipping/')) {
       return NextResponse.redirect(new URL(`${pathname}${url.search}`, STATLY_TIPPING_ORIGIN));

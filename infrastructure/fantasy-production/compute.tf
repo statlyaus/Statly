@@ -39,7 +39,7 @@ resource "google_cloud_run_v2_service" "web" {
       resources {
         limits = {
           cpu    = "1"
-          memory = "512Mi"
+          memory = "1Gi"
         }
         cpu_idle = true
       }
@@ -92,6 +92,22 @@ resource "google_cloud_run_v2_service" "web" {
       env {
         name  = "SENTRY_CRON_MONITORS_DISABLED"
         value = "true"
+      }
+      env {
+        name  = "RATE_LIMIT_TRUSTED_PROXY_COUNT"
+        value = "2"
+      }
+      env {
+        name  = "AFL_TRADE_STORY_PUBLIC_BUNDLE_BUCKET"
+        value = google_storage_bucket.trade_bundles.name
+      }
+      env {
+        name  = "AFL_TRADE_STORY_PUBLIC_ENABLED"
+        value = var.afl_trade_story_public_enabled ? "true" : "false"
+      }
+      env {
+        name  = "AFL_TRADE_STORY_PUBLIC_BUNDLE_ID"
+        value = var.afl_trade_story_public_bundle_id
       }
 
       env {

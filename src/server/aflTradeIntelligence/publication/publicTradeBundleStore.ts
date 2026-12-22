@@ -4,12 +4,15 @@ import { access, readFile } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 
+import type { Storage } from '@google-cloud/storage';
+
 import { verifyAflTradeStoryBundle } from '../development/tradeStoryBundle';
 
 /**
  * Where the public trade pages' bundle lives (statlyaus/Statly#789). The repository is public and
- * never holds generated output, so in production the bundle sits in a private Netlify Blobs store,
- * one blob per bundle id. Only the bundle whose id the owner approved
+ * never holds generated output, so in production the bundle sits in a private Google Cloud Storage
+ * bucket (`AFL_TRADE_STORY_PUBLIC_BUNDLE_BUCKET`), one immutable object per bundle id under
+ * `afl-trade-story-bundles/<sha256>.json`. Only the bundle whose id the owner approved
  * (`AFL_TRADE_STORY_PUBLIC_BUNDLE_ID`) can be stored, so an upload cannot put other numbers in
  * front of readers. A local run reads the file at `AFL_TRADE_STORY_PUBLIC_BUNDLE_PATH` instead.
  */
@@ -18,7 +21,7 @@ const STORE_NAME = 'afl-trade-story-bundles';
 const BUNDLE_ID = /^trade-story-bundle:([a-f0-9]{64})$/u;
 const MAXIMUM_BUNDLE_BYTES = 96 * 1024 * 1024;
 
-/** The blob operations the store needs; the Netlify store in production, a map in tests. */
+/** The blob operations the store needs; Google Cloud Storage in production, a map in tests. */
 export interface TradeStoryBundleBlobs {
   get(key: string): Promise<string | null>;
   set(key: string, value: string): Promise<void>;
@@ -28,6 +31,7 @@ export interface TradeStoryBundleBlobs {
 export interface TradeStoryBundleStoreEnvironment {
   AFL_TRADE_STORY_PUBLIC_BUNDLE_ID?: string;
   AFL_TRADE_STORY_PUBLIC_BUNDLE_PATH?: string;
+  AFL_TRADE_STORY_PUBLIC_BUNDLE_BUCKET?: string;
 }
 
 export type StoreTradeStoryBundleResult =
@@ -38,22 +42,61 @@ export type StoreTradeStoryBundleResult =
     };
 
 const blobKey = (bundleId: string) => BUNDLE_ID.exec(bundleId)?.[1] ?? null;
+const gcsObjectName = (key: string) => `${STORE_NAME}/${key}.json`;
 
-/** The site's private blob store. Outside Netlify there is none, and using it throws. */
-export async function netlifyTradeStoryBundleBlobs(): Promise<TradeStoryBundleBlobs> {
-  const { getStore } = await import('@netlify/blobs');
-  // Bundles are content-addressed by immutable SHA-256 key and never mutated in place. Reading
-  // through eventual consistency lets Netlify Blobs serve the multi-MB JSON from its edge cache
-  // instead of round-tripping to the primary region on every cold start, falling back to strong
-  // consistency only on a miss (e.g. immediately after an upload).
-  const readStore = getStore(STORE_NAME, { consistency: 'eventual' });
-  const strongStore = getStore(STORE_NAME, { consistency: 'strong' });
+let sharedStorageClient: Storage | null = null;
+
+async function getStorageClient(): Promise<Storage> {
+  if (!sharedStorageClient) {
+    const { Storage: GcsStorage } = await import('@google-cloud/storage');
+    sharedStorageClient = new GcsStorage();
+  }
+  return sharedStorageClient;
+}
+
+function isGcsNotFoundError(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  return code === 404 || code === '404';
+}
+
+/** The site's private Google Cloud Storage bundle store. Throws when no bucket is configured. */
+export async function gcsTradeStoryBundleBlobs(
+  bucketName?: string,
+  storageOverride?: Pick<Storage, 'bucket'>
+): Promise<TradeStoryBundleBlobs> {
+  const resolvedBucket = (
+    bucketName ??
+    process.env.AFL_TRADE_STORY_PUBLIC_BUNDLE_BUCKET ??
+    ''
+  ).trim();
+  if (!resolvedBucket) {
+    throw new Error('AFL_TRADE_STORY_PUBLIC_BUNDLE_BUCKET is not configured');
+  }
+  const storage = storageOverride ?? (await getStorageClient());
+  const bucket = storage.bucket(resolvedBucket);
   return {
-    get: async (key) =>
-      (await readStore.get(key, { type: 'text' })) ??
-      (await strongStore.get(key, { type: 'text' })),
-    set: async (key, value) => void (await strongStore.set(key, value)),
-    has: async (key) => (await strongStore.getMetadata(key)) !== null,
+    get: async (key) => {
+      try {
+        const [contents] = await bucket.file(gcsObjectName(key)).download();
+        return contents.toString('utf8');
+      } catch (error) {
+        if (isGcsNotFoundError(error)) return null;
+        throw error;
+      }
+    },
+    set: async (key, value) => {
+      await bucket.file(gcsObjectName(key)).save(value, {
+        resumable: false,
+        contentType: 'application/json; charset=utf-8',
+        metadata: {
+          cacheControl: 'private, max-age=31536000, immutable',
+        },
+      });
+    },
+    has: async (key) => {
+      const [exists] = await bucket.file(gcsObjectName(key)).exists();
+      return exists;
+    },
   };
 }
 
@@ -75,7 +118,9 @@ export async function loadStoredTradeStoryBundle(
   }
   const key = blobKey(approvedId);
   if (key === null) return null;
-  return (blobs ?? (await netlifyTradeStoryBundleBlobs())).get(key);
+  const store =
+    blobs ?? (await gcsTradeStoryBundleBlobs(environment.AFL_TRADE_STORY_PUBLIC_BUNDLE_BUCKET));
+  return store.get(key);
 }
 
 /** Checks whether the approved bundle exists in the store without downloading its full payload. */
@@ -97,7 +142,8 @@ export async function hasStoredTradeStoryBundle(
   }
   const key = blobKey(approvedId);
   if (key === null) return false;
-  const store = blobs ?? (await netlifyTradeStoryBundleBlobs());
+  const store =
+    blobs ?? (await gcsTradeStoryBundleBlobs(environment.AFL_TRADE_STORY_PUBLIC_BUNDLE_BUCKET));
   if (store.has) return store.has(key);
   return (await store.get(key)) !== null;
 }
@@ -124,6 +170,8 @@ export async function storeApprovedTradeStoryBundle(
     return { stored: false, reason: 'not_a_valid_bundle' };
   }
   if (bundleId !== approvedId) return { stored: false, reason: 'not_the_approved_bundle' };
-  await (blobs ?? (await netlifyTradeStoryBundleBlobs())).set(key, text);
+  const store =
+    blobs ?? (await gcsTradeStoryBundleBlobs(environment.AFL_TRADE_STORY_PUBLIC_BUNDLE_BUCKET));
+  await store.set(key, text);
   return { stored: true, bundleId, bytes: Buffer.byteLength(text) };
 }
