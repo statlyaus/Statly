@@ -157,7 +157,7 @@ export function buildLeagueFormatAudit(input: {
   actorMemberId: string | null;
   before: LeagueFormatState;
   after: LeagueFormatState;
-  reason: 'SETTINGS_UPDATED' | 'BLOODSUCKER_LEFT' | 'BLOODSUCKER_DRAWN';
+  reason: 'SETTINGS_UPDATED' | 'BLOODSUCKER_LEFT' | 'BLOODSUCKER_DRAWN' | 'SEASON_STARTED';
 }): Prisma.LeagueCompetitionAuditUncheckedCreateInput {
   // US-2 AC1: the audit names how a new Bloodsucker was set. A draw adds its own payload.
   const chosen =
