@@ -32,7 +32,27 @@ tests, and this document together.
   then `ACTIVE` when its first round is scored (live or final), then `COMPLETE` when every round,
   finals included, is `FINAL` or has no matchup (owner decision 2026-11-15). Finals rounds exist from
   publication, so `COMPLETE` means the grand final, or the last regular round in a league with no
-  finals. Both changes are written in the round-scoring transaction.
+  finals. Both changes are written in the round-scoring transaction. Starting the next season sets it
+  back to `SETUP`.
+
+## Starting the next season
+
+- Only the league owner can start it, from the commissioner page. Co-commissioners cannot.
+- It needs a `COMPLETE` season with a completed draft, and waits until the last regular round began 14
+  days ago (`FINAL_ROUND_STAT_CORRECTION_WINDOW_DAYS`), because AFL stat corrections stop re-scoring a
+  season once the league has left it.
+- The league keeps its members, settings and history. Rosters clear, and there are no keepers. A
+  member who was removed or left stays out.
+- The Bloodsucker, the first AFL round, the excluded AFL rounds, the trade deadline and the draft time
+  are cleared, because each belongs to one season.
+- Chat and boards start empty. A mute that is still running carries over, and the confirmation says so.
+- Claims, trades and bites still open are closed. Last season's scores, lineups, standings, picks and
+  fixtures do not change.
+- It does not create a draft. The owner goes to draft setup next, and publishes the fixture as in a
+  first season.
+
+Owned by `src/server/leagues/startNextSeason.ts` and `src/server/leagues/seasonRollover.ts`; see
+[fantasy-model.md](../domain/fantasy-model.md#starting-the-next-season).
 
 ## Category scoring
 
