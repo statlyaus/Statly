@@ -2,6 +2,7 @@ import 'server-only';
 
 import { prisma } from '@/lib/prisma';
 
+import { currentFixtureMatchupWhere } from './activeSeason';
 import {
   advanceFinalsBracket,
   type FinalsBracketKey,
@@ -10,17 +11,23 @@ import {
 
 export async function synchronizeFinalsFixtures({
   leagueId,
+  seasonId,
   fixtureVersion,
   finalsTeams,
   orderedRegularSeasonMemberIds,
 }: {
   leagueId: string;
+  seasonId: string;
   fixtureVersion: number;
   finalsTeams: FinalsTeamCount;
   orderedRegularSeasonMemberIds: readonly string[];
 }) {
   const finalsFixtures = await prisma.leagueMatchup.findMany({
-    where: { leagueId, fixtureVersion, phase: 'FINALS', bracketKey: { not: null } },
+    where: {
+      ...currentFixtureMatchupWhere({ leagueId, seasonId, fixtureVersion }),
+      phase: 'FINALS',
+      bracketKey: { not: null },
+    },
     orderBy: [{ round: 'asc' }, { createdAt: 'asc' }],
   });
   if (!finalsFixtures.length) return { updated: 0 };

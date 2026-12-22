@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 
 import { isActivePrismaMembership } from './activeMembership';
-import { requireActiveSeasonId } from './activeSeason';
+import { currentFixtureRoundWhere, requireActiveSeasonId } from './activeSeason';
 
 // BR-30 with E7: from a bite's grant until it is done, its victim cannot add or drop players,
 // propose, accept or counter trades, or have a waiver claim settle. The freeze lasts until every
@@ -130,7 +130,6 @@ async function listMembersAwaitingBloodsuckerResult(
   const unscored = await db.leagueMatchup.findMany({
     where: {
       leagueId,
-      fixtureVersion: settings.competitionRulesVersion,
       phase: 'REGULAR',
       status: { not: 'FINAL' },
       OR: [
@@ -138,7 +137,11 @@ async function listMembersAwaitingBloodsuckerResult(
         { homeMemberId: onlyMemberId ?? { not: null }, awayMemberId: bloodsucker.id },
       ],
       competitionRound: {
-        seasonId,
+        ...currentFixtureRoundWhere({
+          leagueId,
+          seasonId,
+          fixtureVersion: settings.competitionRulesVersion,
+        }),
         status: { notIn: ['FINAL', 'NO_MATCHUP'] },
         endsAt: { lte: now },
       },

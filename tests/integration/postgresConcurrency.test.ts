@@ -105,6 +105,7 @@ async function seedFixture() {
     data: {
       id: DRAFT,
       leagueId: LEAGUE,
+      seasonId,
       status: 'LIVE',
       currentPick: 1,
       totalPicks: 2,

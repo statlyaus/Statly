@@ -12,12 +12,19 @@ import { SOCIAL_MESSAGE_MAX_LENGTH } from './socialValidation';
 
 export async function publishLeagueSystemMessage({
   leagueId,
+  seasonId: eventSeasonId,
   eventType,
   relatedEntityId,
   content,
   context,
 }: {
   leagueId: string;
+  /**
+   * The season the event happened in. Pass it when the event belongs to a season's row (a pick, a
+   * bite, a claim): a post that runs after the league has moved on must not open the new season's
+   * feed. Without it the post goes to the active season.
+   */
+  seasonId?: string;
   eventType: string;
   relatedEntityId: string;
   content: string;
@@ -28,7 +35,7 @@ export async function publishLeagueSystemMessage({
   if (!normalizedContent || normalizedContent.length > SOCIAL_MESSAGE_MAX_LENGTH) {
     throw new SocialError('VALIDATION', 'System message content is invalid');
   }
-  const seasonId = await ensureActiveLeagueSeason(leagueId);
+  const seasonId = eventSeasonId ?? (await ensureActiveLeagueSeason(leagueId));
   const commandKey = `system:${eventType}:${relatedEntityId}`.slice(0, 128);
 
   return prisma.$transaction(async (tx) => {

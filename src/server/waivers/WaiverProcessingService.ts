@@ -347,6 +347,7 @@ export class WaiverProcessingService {
     await this.db.teamAction.updateMany({
       where: {
         leagueId,
+        ...inActiveSeason(leagueId),
         actionType: 'DROP_PLAYER',
         status: 'PENDING',
         processingAt: { lte: now },

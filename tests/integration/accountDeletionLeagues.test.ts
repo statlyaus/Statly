@@ -21,6 +21,7 @@ vi.mock('@/lib/firebaseAdmin', () => ({
 
 import { prisma } from '@/lib/prisma';
 import { deleteAccountForUser } from '@/server/account/deleteAccount';
+import { activateLeagueSeason } from './helpers/leagueSeason';
 
 const P = 'int-acctdel';
 const LEAGUE = `${P}-league`;
@@ -107,6 +108,7 @@ async function seed(status: DraftStatus, options: { bloodsucker?: string } = {})
       data: {
         id: DRAFT,
         leagueId: LEAGUE,
+        seasonId: await activateLeagueSeason(tx, LEAGUE),
         status,
         currentPick: 1,
         totalPicks: 6,

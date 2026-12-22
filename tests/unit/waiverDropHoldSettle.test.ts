@@ -4,6 +4,7 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/prisma', () => ({ prisma: {} }));
 vi.mock('@/lib/firebaseAdmin', () => ({ adminDb: {} }));
 
+import { inActiveSeason } from '@/server/leagues/activeSeason';
 import { WaiverProcessingService } from '@/server/waivers/WaiverProcessingService';
 import { previousWaiverRunAt } from '@/server/waivers/nextWaiverRun';
 
@@ -26,6 +27,7 @@ describe('the waiver run settles drop holds that have ended', () => {
     expect(updateMany).toHaveBeenCalledWith({
       where: {
         leagueId: 'league-1',
+        ...inActiveSeason('league-1'),
         actionType: 'DROP_PLAYER',
         status: 'PENDING',
         processingAt: { lte: now },

@@ -59,7 +59,13 @@ async function seed() {
     data: { id: MEMBER, leagueId: LEAGUE, userId: USER, role: 'OWNER', teamName: 'Team' },
   });
   await prisma.draft.create({
-    data: { id: DRAFT, leagueId: LEAGUE, status: 'COMPLETED', totalPicks: 1 },
+    data: {
+      id: DRAFT,
+      leagueId: LEAGUE,
+      seasonId: await activateLeagueSeason(prisma, LEAGUE),
+      status: 'COMPLETED',
+      totalPicks: 1,
+    },
   });
   const now = Date.now();
   await prisma.lobbyActivity.createMany({

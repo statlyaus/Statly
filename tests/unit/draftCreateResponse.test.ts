@@ -43,6 +43,7 @@ function arrangeLeague() {
   tx.league.findUnique.mockResolvedValue({
     id: 'league-1',
     name: 'League',
+    activeSeasonId: 'season-1',
     categoriesJson: ['goals'],
     settings: { id: 'settings-1', leagueFormat: 'STANDARD' },
     members,

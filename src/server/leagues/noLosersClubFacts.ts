@@ -2,6 +2,7 @@ import 'server-only';
 
 import { prisma } from '@/lib/prisma';
 
+import { activeSeasonIdOf, currentFixtureRoundWhere } from './activeSeason';
 import { loadRoundPlayerFixtures } from './lineupService';
 import { resolveCurrentCompetitionRound } from './matchupReadModel';
 import { clubRecordFor, loadClubSeasonRecords, type ClubSeasonRecord } from './noLosersScreens';
@@ -29,13 +30,21 @@ export async function loadNoLosersClubFacts({
 }): Promise<Record<string, NoLosersClubFact> | null> {
   const league = await prisma.league.findUnique({
     where: { id: leagueId },
-    select: { settings: { select: { leagueFormat: true, competitionRulesVersion: true } } },
+    select: {
+      id: true,
+      activeSeasonId: true,
+      settings: { select: { leagueFormat: true, competitionRulesVersion: true } },
+    },
   });
   const settings = league?.settings;
-  if (settings?.leagueFormat !== 'NO_LOSERS') return null;
+  if (!league || settings?.leagueFormat !== 'NO_LOSERS') return null;
 
   const rounds = await prisma.leagueCompetitionRound.findMany({
-    where: { leagueId, fixtureVersion: settings.competitionRulesVersion },
+    where: currentFixtureRoundWhere({
+      leagueId,
+      seasonId: activeSeasonIdOf(league),
+      fixtureVersion: settings.competitionRulesVersion,
+    }),
     orderBy: { round: 'asc' },
     select: {
       round: true,

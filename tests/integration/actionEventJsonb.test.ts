@@ -58,7 +58,7 @@ async function seedLeague() {
     data: { id: MEMBER, leagueId: LEAGUE, userId: USER, role: 'OWNER', teamName: 'Team' },
   });
   await prisma.draft.create({
-    data: { id: DRAFT, leagueId: LEAGUE, status: 'COMPLETED', totalPicks: 1 },
+    data: { id: DRAFT, leagueId: LEAGUE, seasonId, status: 'COMPLETED', totalPicks: 1 },
   });
   await prisma.player.createMany({
     data: [ALIAS, CANONICAL].map((id) => ({

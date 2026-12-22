@@ -11,6 +11,8 @@ const {
 } = vi.hoisted(() => ({
   draftRepository: {
     transaction: vi.fn(),
+    read: vi.fn(),
+    listDraftSeasonIds: vi.fn(),
     releaseStaleDraftEventClaims: vi.fn(),
     listPendingDraftEvents: vi.fn(),
     listPendingDraftEventsBatch: vi.fn(),
@@ -274,6 +276,8 @@ describe('DraftRealtimePublisher', () => {
     draftRepository.listPendingDraftEventsBatch.mockResolvedValue([event]);
     draftRepository.claimDraftEvents.mockResolvedValue(1);
     draftRepository.listClaimedDraftEvents.mockResolvedValue([event]);
+    draftRepository.read.mockImplementation(async (run) => run({}));
+    draftRepository.listDraftSeasonIds.mockResolvedValue(new Map([['draft-1', 'season-1']]));
     publishLeagueSystemMessage.mockRejectedValueOnce(new Error('social write unavailable'));
 
     const publisher = new DraftRealtimePublisher();
@@ -281,6 +285,10 @@ describe('DraftRealtimePublisher', () => {
       'social write unavailable'
     );
 
+    // The pick is posted to its draft's season, not to whichever is active when it is retried.
+    expect(publishLeagueSystemMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ leagueId: 'league-1', seasonId: 'season-1' })
+    );
     expect(draftRepository.markDraftEventsPublished).not.toHaveBeenCalled();
     expect(draftRepository.markDraftEventsFailed).toHaveBeenCalledWith(
       {},

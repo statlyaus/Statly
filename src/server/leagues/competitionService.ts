@@ -11,6 +11,7 @@ import {
   activeSeasonIdOf,
   currentFixtureMatchupWhere,
   currentFixtureRoundWhere,
+  roundlessMatchupWhere,
 } from './activeSeason';
 import { lockLeagueRow } from './leagueRowLock';
 import { generateCompetitionSchedule, generateManualCompetitionSchedule } from './fixtureGenerator';
@@ -266,7 +267,11 @@ export async function publishCompetition({
           await tx.leagueMatchup.deleteMany({
             where: {
               leagueId,
-              OR: [{ competitionRound: { seasonId } }, { competitionRoundId: null }],
+              OR: [
+                { competitionRound: { seasonId } },
+                // Only a first season's leftovers: an earlier season's are history.
+                roundlessMatchupWhere({ leagueId, seasonId }),
+              ],
             },
           })
         ).count,
@@ -279,7 +284,7 @@ export async function publishCompetition({
         const competitionRound = await tx.leagueCompetitionRound.create({
           data: {
             leagueId,
-            seasonId: league.activeSeasonId,
+            seasonId,
             fixtureVersion,
             round: generatedRound.round,
             aflRound: generatedRound.aflRound,
@@ -422,7 +427,11 @@ export async function saveCompetitionFixture({
 
     const existingFixture = fixture.matchupId
       ? await tx.leagueMatchup.findFirst({
-          where: { id: fixture.matchupId, leagueId, fixtureVersion, round },
+          where: {
+            ...currentFixtureMatchupWhere({ leagueId, seasonId, fixtureVersion }),
+            id: fixture.matchupId,
+            round,
+          },
         })
       : null;
     if (fixture.matchupId && !existingFixture) {
@@ -443,15 +452,16 @@ export async function saveCompetitionFixture({
 
     const collision = await tx.leagueMatchup.findFirst({
       where: {
-        leagueId,
-        fixtureVersion,
+        ...currentFixtureMatchupWhere({ leagueId, seasonId, fixtureVersion }),
         round,
         ...(existingFixture ? { id: { not: existingFixture.id } } : {}),
-        OR: participantIds.flatMap((memberId) => [
-          { homeMemberId: memberId },
-          { awayMemberId: memberId },
-          { byeMemberId: memberId },
-        ]),
+        AND: {
+          OR: participantIds.flatMap((memberId) => [
+            { homeMemberId: memberId },
+            { awayMemberId: memberId },
+            { byeMemberId: memberId },
+          ]),
+        },
       },
       select: { id: true },
     });

@@ -113,7 +113,13 @@ describe.sequential('free-agent add refuses waiver-only players', () => {
       ],
     });
     await prisma.draft.create({
-      data: { id: DRAFT, leagueId: LEAGUE, status: 'COMPLETED', totalPicks: 12 },
+      data: {
+        id: DRAFT,
+        leagueId: LEAGUE,
+        seasonId,
+        status: 'COMPLETED',
+        totalPicks: 12,
+      },
     });
   });
 

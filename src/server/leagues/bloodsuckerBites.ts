@@ -6,6 +6,12 @@ import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 
 import { isActivePrismaMembership } from './activeMembership';
+import {
+  activeSeasonIdOf,
+  currentFixtureMatchupWhere,
+  currentFixtureRoundWhere,
+  requireActiveSeasonId,
+} from './activeSeason';
 import { isCommissioner } from './competitionRules';
 import { resolveBloodsuckerMemberId } from './leagueFormat';
 import { INTERACTIVE_LEAGUE_LOCK, LeagueBusyError, lockLeagueRowOrBusy } from './leagueRowLock';
@@ -88,7 +94,11 @@ export async function assertNoRoundInProgress(tx: Transaction, leagueId: string,
   });
   if (!settings || settings.competitionRulesVersion < 1) return;
   const rounds = await tx.leagueCompetitionRound.findMany({
-    where: { leagueId, fixtureVersion: settings.competitionRulesVersion },
+    where: currentFixtureRoundWhere({
+      leagueId,
+      seasonId: await requireActiveSeasonId(tx, leagueId),
+      fixtureVersion: settings.competitionRulesVersion,
+    }),
     select: { round: true, status: true, startsAt: true, endsAt: true },
   });
   const inProgress = findRoundInProgress(rounds, now);
@@ -573,6 +583,7 @@ export async function afterBiteCommitted(
       : described;
     await publishLeagueSystemMessage({
       leagueId: bite.leagueId,
+      seasonId: bite.seasonId,
       eventType:
         change === 'executed' ? 'BLOODSUCKER_BITE' : `BLOODSUCKER_BITE_${change.toUpperCase()}`,
       relatedEntityId: `${bite.id}:${bite.version}`,
@@ -648,6 +659,8 @@ export async function isBloodsuckerRoundSelfOverride(input: {
   const league = await prisma.league.findUnique({
     where: { id: input.leagueId },
     select: {
+      id: true,
+      activeSeasonId: true,
       settings: {
         select: { leagueFormat: true, bloodsuckerMemberId: true, competitionRulesVersion: true },
       },
@@ -663,10 +676,13 @@ export async function isBloodsuckerRoundSelfOverride(input: {
   if (!bloodsucker) return false;
   const matchup = await prisma.leagueMatchup.findFirst({
     where: {
-      leagueId: input.leagueId,
+      ...currentFixtureMatchupWhere({
+        leagueId: input.leagueId,
+        seasonId: activeSeasonIdOf(league),
+        fixtureVersion: settings.competitionRulesVersion,
+      }),
       round: input.round,
-      fixtureVersion: settings.competitionRulesVersion,
-      OR: [{ homeMemberId: bloodsucker }, { awayMemberId: bloodsucker }],
+      AND: { OR: [{ homeMemberId: bloodsucker }, { awayMemberId: bloodsucker }] },
     },
     select: { homeMemberId: true, awayMemberId: true },
   });

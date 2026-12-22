@@ -22,6 +22,7 @@ import {
   loadLeagueMatchupReadModel,
   recalculateLeagueRoundMatchups,
 } from '@/server/leagues/matchupReadModel';
+import { currentFixtureMatchupWhere } from '@/server/leagues/activeSeason';
 import { loadLeagueStandingsHistory } from '@/server/leagues/standingsHistoryLoader';
 
 import { deleteLeagueFixtures } from './helpers/deleteLeagueFixtures';
@@ -260,6 +261,36 @@ describe('fantasy season scope', () => {
     expect(thisSeason?.availableRounds).toEqual([1]);
     expect(thisSeason?.matchups).toHaveLength(1);
     expect(await resolveCurrentCompetitionRoundNumber(LEAGUE)).toBe(1);
+  });
+
+  it('counts matchups in no round only while the league has had one season', async () => {
+    await prisma.leagueMatchup.create({
+      data: { leagueId: LEAGUE, fixtureVersion: 0, round: 1, byeMemberId: MEMBER },
+    });
+    const current = () =>
+      prisma.leagueMatchup.count({
+        where: currentFixtureMatchupWhere({
+          leagueId: LEAGUE,
+          seasonId: SEASON_2027,
+          fixtureVersion: 0,
+        }),
+      });
+
+    // They name no season, so with two seasons they can only be the older one's history.
+    expect(await current()).toBe(0);
+    await prisma.leagueSeason.delete({ where: { id: SEASON_2026 } });
+    expect(await current()).toBe(1);
+  });
+
+  it('keeps one draft per season, not one per league', async () => {
+    const draft = (seasonId: string) =>
+      prisma.draft.create({
+        data: { leagueId: LEAGUE, seasonId, status: 'SCHEDULED', totalPicks: 1 },
+      });
+    await draft(SEASON_2026);
+    await draft(SEASON_2027);
+
+    await expect(draft(SEASON_2027)).rejects.toMatchObject({ code: 'P2002' });
   });
 
   it('never re-scores last season’s round while a new season is in setup', async () => {

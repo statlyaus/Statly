@@ -205,10 +205,15 @@ export class DraftRealtimePublisher {
     );
     if (pickEvents.length === 0) return;
 
+    // A retried pick can post after the league has started its next season.
+    const seasonIds = await draftRepository.read((tx) =>
+      draftRepository.listDraftSeasonIds(tx, [...new Set(pickEvents.map((event) => event.draftId))])
+    );
     await Promise.all(
       pickEvents.map((event) =>
         publishLeagueSystemMessage({
           leagueId: event.leagueId,
+          seasonId: seasonIds.get(event.draftId),
           eventType: 'PLAYER_DRAFTED',
           relatedEntityId: event.payload.id || event.id,
           content: `${event.payload.member.displayName} drafted ${event.payload.player.name}.`,

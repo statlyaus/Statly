@@ -75,6 +75,7 @@ function buildLeagueWithDraft(startAt: Date, memberCount = 2) {
     name: 'AFL Legends',
     inviteCode: '1D3XOXC7',
     ownerId: 'user-1',
+    activeSeasonId: 'season-1',
     settingsId: 'settings-1',
     createdAt: new Date('2026-05-01T00:00:00.000Z'),
     settings: buildSettings(startAt),

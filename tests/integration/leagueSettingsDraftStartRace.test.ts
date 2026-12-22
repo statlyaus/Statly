@@ -81,6 +81,7 @@ async function seedFixture() {
     data: {
       id: DRAFT,
       leagueId: LEAGUE,
+      seasonId: await activateLeagueSeason(prisma, LEAGUE),
       status: 'SCHEDULED',
       currentPick: 1,
       totalPicks: 18,

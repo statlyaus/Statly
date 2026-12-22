@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server';
 import { PRIVATE_NO_STORE_HEADERS } from '@/lib/apiResponse';
 
 import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
+import { activeSeasonIdOf, currentFixtureRoundWhere } from '@/server/leagues/activeSeason';
 import { getLeagueMembership } from '@/lib/leagueMembership';
 import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
@@ -101,10 +102,11 @@ export async function GET(
   );
   const [rounds, audits, commissioners, teams] = await Promise.all([
     prisma.leagueCompetitionRound.findMany({
-      where: {
+      where: currentFixtureRoundWhere({
         leagueId: id,
+        seasonId: activeSeasonIdOf(authorization.league),
         fixtureVersion: authorization.league.settings.competitionRulesVersion,
-      },
+      }),
       orderBy: { round: 'asc' },
       include: {
         matchups: {

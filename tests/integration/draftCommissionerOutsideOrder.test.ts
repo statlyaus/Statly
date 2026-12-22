@@ -88,6 +88,7 @@ async function seedFixture() {
     data: {
       id: DRAFT,
       leagueId: LEAGUE,
+      seasonId: await activateLeagueSeason(prisma, LEAGUE),
       status: 'LIVE',
       lobbyStatus: 'LIVE',
       currentPick: 1,

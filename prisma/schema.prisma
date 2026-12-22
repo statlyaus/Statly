@@ -390,12 +390,12 @@ enum LeagueAutosubReason {
 
 model Draft {
   id                     String               @id @default(cuid())
-  leagueId               String               @unique
+  leagueId               String
   league                 League               @relation(fields: [leagueId], references: [id], onDelete: Cascade)
-  /// The season this draft belongs to. Nullable until season rollover makes it required; every
-  /// writer sets it to the league's active season, and readers go through activeSeasonDraft.ts.
-  seasonId               String?
-  season                 LeagueSeason?        @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  /// The season this draft belongs to: one draft a season, so a league keeps last season's draft as
+  /// history. Every read of "the league's draft" goes through activeSeasonDraft.ts.
+  seasonId               String               @unique
+  season                 LeagueSeason         @relation(fields: [seasonId], references: [id], onDelete: Cascade)
   status                 DraftStatus
   currentPick            Int                  @default(1)
   totalPicks             Int
@@ -430,7 +430,7 @@ model Draft {
   events             DraftEvent[]
   reminderDeliveries DraftReminderDelivery[]
 
-  @@index([seasonId])
+  @@index([leagueId])
   @@index([status])
   @@index([createdAt])
 }
@@ -985,7 +985,7 @@ model LeagueLineupPlayer {
 model LeagueCompetitionRound {
   id                       String                       @id @default(cuid())
   leagueId                 String
-  seasonId                 String?
+  seasonId                 String
   fixtureVersion           Int
   round                    Int
   aflRound                 Int?
@@ -1001,7 +1001,7 @@ model LeagueCompetitionRound {
   updatedAt                DateTime                     @updatedAt
 
   league   League          @relation(fields: [leagueId], references: [id], onDelete: Cascade)
-  season   LeagueSeason?   @relation(fields: [seasonId], references: [id], onDelete: SetNull)
+  season   LeagueSeason    @relation(fields: [seasonId], references: [id], onDelete: Cascade)
   matchups LeagueMatchup[]
 
   @@unique([leagueId, fixtureVersion, round])
@@ -1052,8 +1052,9 @@ model LeagueBite {
   takenSlot             String?
   executedAt            DateTime?
   executedByUserId      String?
-  /// RESULT_CHANGED (a re-score lost the win), COMMISSIONER, or NO_PAIR (a roster was empty at the
-  /// deadline, so the auto-bite had no player to take or return).
+  /// RESULT_CHANGED (a re-score lost the win), COMMISSIONER, NO_PAIR (a roster was empty at the
+  /// deadline, so the auto-bite had no player to take or return), or SEASON_ENDED (the league started
+  /// its next season with the bite still open).
   cancelledBy           String?
   cancelledReason       String?
   /// The auto-bite rule and the Statly-Z inputs it used, so the pick is reproducible (#1284, BR-28).

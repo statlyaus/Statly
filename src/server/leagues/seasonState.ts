@@ -3,6 +3,7 @@ import 'server-only';
 import type { PrismaClient } from '@prisma/client';
 
 import { prisma as defaultPrisma } from '@/lib/prisma';
+import { currentFixtureRoundWhere } from '@/server/leagues/activeSeason';
 import { isActivePrismaMembership } from '@/server/leagues/membership';
 
 type SeasonStateClient = Pick<PrismaClient, 'league' | 'leagueCompetitionRound'>;
@@ -167,7 +168,11 @@ export async function getAuthorizedLeagueSeasonState(
   const fixtureVersion = league.settings.competitionRulesVersion;
   const rounds = league.activeSeason
     ? await client.leagueCompetitionRound.findMany({
-        where: { leagueId: league.id, seasonId: league.activeSeason.id, fixtureVersion },
+        where: currentFixtureRoundWhere({
+          leagueId: league.id,
+          seasonId: league.activeSeason.id,
+          fixtureVersion,
+        }),
         orderBy: { round: 'asc' },
         select: {
           id: true,

@@ -85,6 +85,21 @@ describe('league social system activity', () => {
     expect(mocks.tx.socialMessage.create).toHaveBeenCalledOnce();
   });
 
+  it('posts to the season an event names, not the active one', async () => {
+    await publishLeagueSystemMessage({
+      leagueId: 'league-1',
+      seasonId: 'season-0',
+      eventType: 'PLAYER_DRAFTED',
+      relatedEntityId: 'pick-1',
+      content: 'Jordan Example was drafted.',
+    });
+
+    expect(mocks.ensureActiveLeagueSeason).not.toHaveBeenCalled();
+    expect(mocks.tx.socialMessage.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ seasonId: 'season-0' }) })
+    );
+  });
+
   it('persists automated events as system messages routed only through Activity', async () => {
     await publishLeagueSystemMessage({
       leagueId: 'league-1',

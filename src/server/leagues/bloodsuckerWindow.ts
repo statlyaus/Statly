@@ -78,6 +78,8 @@ export async function hasBloodsuckerAutoFillRun(
 
 export interface LeagueDraftWindowState {
   draftId: string;
+  /** The season the draft belongs to: the league's active season when this was read. */
+  seasonId: string;
   draftStatus: string;
   /** The league's configured display time zone (IANA name). */
   timeZone: string;
@@ -96,9 +98,9 @@ export async function loadLeagueDraftWindowState(
     id: true,
     status: true,
     completedAt: true,
+    seasonId: true,
     league: {
       select: {
-        activeSeasonId: true,
         settings: {
           select: {
             leagueFormat: true,
@@ -122,19 +124,24 @@ export async function loadLeagueDraftWindowState(
     !bloodsuckerMember ||
     !isActivePrismaMembership(bloodsuckerMember)
   ) {
-    return { draftId: draft.id, draftStatus: draft.status, timeZone, bloodsucker: null };
+    return {
+      draftId: draft.id,
+      seasonId: draft.seasonId,
+      draftStatus: draft.status,
+      timeZone,
+      bloodsucker: null,
+    };
   }
 
   // Round 1's first lock is its first AFL game start. An unpublished competition has no round yet,
   // so the window runs its full 24 hours.
-  const seasonId = draft.league.activeSeasonId;
   const roundOne =
-    settings.competitionRulesVersion > 0 && seasonId
+    settings.competitionRulesVersion > 0
       ? await db.leagueCompetitionRound.findFirst({
           where: {
             ...currentFixtureRoundWhere({
               leagueId,
-              seasonId,
+              seasonId: draft.seasonId,
               fixtureVersion: settings.competitionRulesVersion,
             }),
             round: 1,
@@ -144,6 +151,7 @@ export async function loadLeagueDraftWindowState(
       : null;
   return {
     draftId: draft.id,
+    seasonId: draft.seasonId,
     draftStatus: draft.status,
     timeZone,
     bloodsucker: {

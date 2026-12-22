@@ -97,7 +97,13 @@ async function createLeague(leagueFormat: 'BLOODSUCKER' | 'STANDARD') {
 /** A finished snake draft between the two drafters: EARLY makes the last pick, so it seeds first. */
 async function completeDraft() {
   await prisma.draft.create({
-    data: { id: DRAFT, leagueId: LEAGUE, status: 'COMPLETED', totalPicks: 4 },
+    data: {
+      id: DRAFT,
+      leagueId: LEAGUE,
+      seasonId: await activateLeagueSeason(prisma, LEAGUE),
+      status: 'COMPLETED',
+      totalPicks: 4,
+    },
   });
   const order = [EARLY, LATE, LATE, EARLY];
   await prisma.pick.createMany({

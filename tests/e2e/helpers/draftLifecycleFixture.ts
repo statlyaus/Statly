@@ -15,6 +15,7 @@ import {
 } from '../../../src/server/draft/readModels/draftPlayerReadModel';
 import { listSeasonStatPlayers } from '../../../src/server/players/playerPoolReadModel';
 import { REAL_DATA_NINE_CATEGORY_PRESET } from '../../../src/types/fantasyCategories';
+import { activateLeagueSeason } from '../../integration/helpers/leagueSeason';
 
 export const DRAFT_LIFECYCLE_FIXTURE = {
   leagueId: 'e2e-draft-lifecycle-league',
@@ -277,6 +278,7 @@ async function createLeagueAndDraft(tx: TxClient, queuedBotPlayerId: string) {
     data: {
       id: DRAFT_LIFECYCLE_FIXTURE.draftId,
       leagueId: DRAFT_LIFECYCLE_FIXTURE.leagueId,
+      seasonId: await activateLeagueSeason(tx, DRAFT_LIFECYCLE_FIXTURE.leagueId),
       status: DraftStatus.LIVE,
       currentPick: 1,
       totalPicks: DRAFT_LIFECYCLE_FIXTURE.totalPicks,

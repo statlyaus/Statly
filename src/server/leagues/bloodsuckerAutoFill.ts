@@ -65,7 +65,7 @@ export async function closeBloodsuckerWindow(
     // Re-read under the League row lock: a concurrent close has either committed its audit row or not started.
     const state = await readCloseState(tx, leagueId, now);
     if ('reason' in state) return state;
-    const { bloodsucker, draftId } = state;
+    const { bloodsucker, draftId, seasonId } = state;
 
     const league = await tx.league.findUniqueOrThrow({
       where: { id: leagueId },
@@ -144,7 +144,7 @@ export async function closeBloodsuckerWindow(
         },
       },
     });
-    return { draftId, bloodsucker, filledPlayerIds };
+    return { draftId, seasonId, bloodsucker, filledPlayerIds };
   });
   if ('reason' in closed) return { closed: false, reason: closed.reason };
 
@@ -177,7 +177,7 @@ async function readCloseState(
   leagueId: string,
   now: Date
 ): Promise<
-  | { draftId: string; bloodsucker: NonNullable<CloseState> }
+  | { draftId: string; seasonId: string; bloodsucker: NonNullable<CloseState> }
   | { reason: 'NOT_APPLICABLE' | 'WINDOW_OPEN' | 'ALREADY_CLOSED' }
 > {
   const state = await loadLeagueDraftWindowState(leagueId, tx);
@@ -186,7 +186,11 @@ async function readCloseState(
   if (await hasBloodsuckerAutoFillRun(tx, leagueId, state.bloodsucker.window)) {
     return { reason: 'ALREADY_CLOSED' };
   }
-  return { draftId: state.draftId, bloodsucker: state.bloodsucker };
+  return {
+    draftId: state.draftId,
+    seasonId: state.seasonId,
+    bloodsucker: state.bloodsucker,
+  };
 }
 
 /**
@@ -195,7 +199,12 @@ async function readCloseState(
  */
 async function afterClose(
   leagueId: string,
-  closed: { draftId: string; bloodsucker: NonNullable<CloseState>; filledPlayerIds: string[] },
+  closed: {
+    draftId: string;
+    seasonId: string;
+    bloodsucker: NonNullable<CloseState>;
+    filledPlayerIds: string[];
+  },
   now: Date
 ): Promise<void> {
   const { memberId, window } = closed.bloodsucker;
@@ -203,15 +212,14 @@ async function afterClose(
     // BR-14: round 1, or the round in progress when the draft finished after the season started.
     const settings = await prisma.leagueSettings.findFirst({
       where: { league: { id: leagueId } },
-      select: { competitionRulesVersion: true, league: { select: { activeSeasonId: true } } },
+      select: { competitionRulesVersion: true },
     });
-    const seasonId = settings?.league?.activeSeasonId;
     const rounds =
-      settings && settings.competitionRulesVersion > 0 && seasonId
+      settings && settings.competitionRulesVersion > 0
         ? await prisma.leagueCompetitionRound.findMany({
             where: currentFixtureRoundWhere({
               leagueId,
-              seasonId,
+              seasonId: closed.seasonId,
               fixtureVersion: settings.competitionRulesVersion,
             }),
             select: { round: true, status: true, startsAt: true, endsAt: true },
@@ -234,6 +242,7 @@ async function afterClose(
         : `${count} empty roster ${count === 1 ? 'spot was' : 'spots were'} filled with the best available ${count === 1 ? 'player' : 'players'}.`;
     await publishLeagueSystemMessage({
       leagueId,
+      seasonId: closed.seasonId,
       eventType: 'BLOODSUCKER_WINDOW_CLOSED',
       relatedEntityId: `${closed.draftId}:${window.opensAt.toISOString()}`,
       content: `The Bloodsucker's free-agency window has closed. ${filled} Adds, drops, waiver claims and trades are open to everyone.`,

@@ -3,6 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { prisma } from '@/lib/prisma';
 import { draftRepository } from '@/server/draft/repository/DraftRepository';
+import { activateLeagueSeason } from './helpers/leagueSeason';
 
 const OWNER_ID = 'integration-outbox-fairness-owner';
 const FAILING = 'integration-outbox-fairness-failing';
@@ -36,6 +37,7 @@ async function seedDraft(id: string, inviteCode: string): Promise<void> {
     data: {
       id,
       leagueId: id,
+      seasonId: await activateLeagueSeason(prisma, id),
       status: DraftStatus.SCHEDULED,
       currentPick: 1,
       totalPicks: 264,

@@ -1,5 +1,7 @@
 import type { LeagueBiteStatus, Prisma } from '@prisma/client';
 
+import { currentFixtureRoundWhere } from './activeSeason';
+
 // Bloodsucker bite rights (Bloodsucker 6/9, #1283; BR-17 to BR-20, BR-27, BR-33; owner decisions E4,
 // E5, E9). A right is granted, reactivated, cancelled or noted inside the scoring transaction that
 // writes a matchup's result, so the grant and the FINAL result commit together. No `server-only`
@@ -165,8 +167,7 @@ export async function syncBloodsuckerBites(
     if (deadline) return deadline;
     const next = await tx.leagueCompetitionRound.findFirst({
       where: {
-        leagueId: input.leagueId,
-        fixtureVersion: input.fixtureVersion,
+        ...currentFixtureRoundWhere(input),
         phase: 'REGULAR',
         round: { gt: input.round },
         status: { not: 'NO_MATCHUP' },

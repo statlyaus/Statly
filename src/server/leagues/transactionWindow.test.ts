@@ -30,8 +30,8 @@ function bloodsuckerDraft(
     id: 'draft-1',
     status: 'COMPLETED',
     completedAt: DRAFTED_AT,
+    seasonId: 'season-1',
     league: {
-      activeSeasonId: 'season-1',
       settings: {
         leagueFormat: 'BLOODSUCKER',
         competitionRulesVersion: overrides.competitionRulesVersion ?? 0,

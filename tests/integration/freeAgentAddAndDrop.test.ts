@@ -100,7 +100,13 @@ describe.sequential('free-agent add and drop', () => {
       ],
     });
     await prisma.draft.create({
-      data: { id: DRAFT, leagueId: LEAGUE, status: 'COMPLETED', totalPicks: 4 },
+      data: {
+        id: DRAFT,
+        leagueId: LEAGUE,
+        seasonId: await activateLeagueSeason(prisma, LEAGUE),
+        status: 'COMPLETED',
+        totalPicks: 4,
+      },
     });
   });
 

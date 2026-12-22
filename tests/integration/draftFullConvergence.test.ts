@@ -124,6 +124,7 @@ async function seedFixture(): Promise<void> {
       data: {
         id: FIXTURE.draftId,
         leagueId: FIXTURE.leagueId,
+        seasonId: await activateLeagueSeason(tx, FIXTURE.leagueId),
         status: DraftStatus.LIVE,
         currentPick: 1,
         totalPicks: FIXTURE.totalPicks,

@@ -18,6 +18,7 @@ import {
   transferLeagueOwnership,
   updateLeagueMember,
 } from '@/server/leagues/memberCommands';
+import { activateLeagueSeason } from './helpers/leagueSeason';
 
 const FIXTURE = {
   leagueId: 'integration-member-commands-league',
@@ -94,6 +95,7 @@ async function seedFixture(): Promise<void> {
       data: {
         id: FIXTURE.draftId,
         leagueId: FIXTURE.leagueId,
+        seasonId: await activateLeagueSeason(tx, FIXTURE.leagueId),
         status: DraftStatus.SCHEDULED,
         currentPick: 1,
         totalPicks: 8,
