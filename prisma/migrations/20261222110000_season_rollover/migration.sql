@@ -12,17 +12,21 @@ FROM "League" AS l WHERE l."id" = r."leagueId" AND r."seasonId" IS NULL;
 
 DO $$
 DECLARE
-  missing_drafts INTEGER;
-  missing_rounds INTEGER;
-  shared_seasons INTEGER;
+  draft_rows TEXT;
+  round_rows TEXT;
+  shared_seasons TEXT;
 BEGIN
-  SELECT COUNT(*) INTO missing_drafts FROM "Draft" WHERE "seasonId" IS NULL;
-  SELECT COUNT(*) INTO missing_rounds FROM "LeagueCompetitionRound" WHERE "seasonId" IS NULL;
-  SELECT COUNT(*) INTO shared_seasons
-    FROM (SELECT "seasonId" FROM "Draft" GROUP BY "seasonId" HAVING COUNT(*) > 1) AS shared;
-  IF missing_drafts > 0 OR missing_rounds > 0 OR shared_seasons > 0 THEN
-    RAISE EXCEPTION 'Season rollover: % Draft and % LeagueCompetitionRound rows have no season (their league has no active season), and % seasons have more than one draft. Give each row its season, then run this migration again.',
-      missing_drafts, missing_rounds, shared_seasons;
+  SELECT string_agg(format('%s (league %s)', "id", "leagueId"), ', ' ORDER BY "id")
+    INTO draft_rows FROM "Draft" WHERE "seasonId" IS NULL;
+  SELECT string_agg(format('%s (league %s)', "id", "leagueId"), ', ' ORDER BY "id")
+    INTO round_rows FROM "LeagueCompetitionRound" WHERE "seasonId" IS NULL;
+  SELECT string_agg(format('season %s: drafts %s', "seasonId", drafts), '; ' ORDER BY "seasonId")
+    INTO shared_seasons
+    FROM (SELECT "seasonId", string_agg("id", ', ' ORDER BY "id") AS drafts FROM "Draft"
+          WHERE "seasonId" IS NOT NULL GROUP BY "seasonId" HAVING COUNT(*) > 1) AS shared;
+  IF draft_rows IS NOT NULL OR round_rows IS NOT NULL OR shared_seasons IS NOT NULL THEN
+    RAISE EXCEPTION 'Season rollover: every draft and round needs a season, and a season has one draft. Drafts with no season (their league has no active season): %. Rounds with no season: %. Seasons with several drafts: %. Fix these rows, then run this migration again.',
+      COALESCE(draft_rows, 'none'), COALESCE(round_rows, 'none'), COALESCE(shared_seasons, 'none');
   END IF;
 END $$;
 
