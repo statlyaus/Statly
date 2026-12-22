@@ -258,7 +258,11 @@ async function lastSeasonRecord() {
   const orderBy = { id: 'asc' } as const;
   const draft = { draft: { seasonId: LAST_SEASON } };
   const record = {
-    seasons: await prisma.leagueSeason.findMany({ where: { id: LAST_SEASON } }),
+    // The rollover adds the season's final result and nothing else (pastSeasons.test.ts covers it).
+    seasons: await prisma.leagueSeason.findMany({
+      where: { id: LAST_SEASON },
+      omit: { finalResultJson: true, updatedAt: true },
+    }),
     drafts: await prisma.draft.findMany({ where: season, orderBy }),
     draftOrders: await prisma.draftOrder.findMany({ where: draft, orderBy }),
     picks: await prisma.pick.findMany({ where: draft, orderBy }),

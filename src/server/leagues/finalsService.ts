@@ -8,6 +8,7 @@ import {
   type FinalsBracketKey,
   type FinalsTeamCount,
 } from './finalsProgression';
+import { loadFrozenFinalsSeeds } from './finalsSeeds';
 
 export async function synchronizeFinalsFixtures({
   leagueId,
@@ -34,16 +35,7 @@ export async function synchronizeFinalsFixtures({
 
   // Seeds are fixed by the first seeding of this fixture version, recorded in its audit row. A later
   // re-score of a regular round, or a finalist leaving, changes the live ladder but not the bracket.
-  const firstSeeding = await prisma.leagueCompetitionAudit.findFirst({
-    where: {
-      leagueId,
-      eventType: 'FINALS_RESEEDED',
-      payloadJson: { path: ['fixtureVersion'], equals: fixtureVersion },
-    },
-    orderBy: { createdAt: 'asc' },
-    select: { payloadJson: true },
-  });
-  const frozenSeeds = (firstSeeding?.payloadJson as { seeds?: string[] } | undefined)?.seeds;
+  const frozenSeeds = await loadFrozenFinalsSeeds(prisma, leagueId, fixtureVersion);
   const seeds = frozenSeeds ?? orderedRegularSeasonMemberIds;
   if (seeds.length !== finalsTeams) return { updated: 0 };
 

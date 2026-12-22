@@ -75,7 +75,7 @@ const commissionerLeagueSelect = {
 
 type CommissionerClient = {
   league: Pick<PrismaClient['league'], 'findMany'>;
-  leagueCompetitionRound: Pick<PrismaClient['leagueCompetitionRound'], 'aggregate'>;
+  leagueCompetitionRound: Pick<PrismaClient['leagueCompetitionRound'], 'aggregate' | 'count'>;
 };
 
 async function loadNextSeason(

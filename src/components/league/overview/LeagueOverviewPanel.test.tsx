@@ -197,3 +197,73 @@ describe('LeagueOverviewPanel first-run checklist', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('LeagueOverviewPanel premier banner', () => {
+  const grandFinal = {
+    id: 'gf',
+    round: 12,
+    bracketKey: 'GF',
+    status: 'FINAL',
+    homeMemberId: 'fourth',
+    awayMemberId: 'second',
+    homeTeamName: 'Fourth FC',
+    awayTeamName: 'Second United',
+    homeCategoryWins: 4,
+    awayCategoryWins: 4,
+    drawnCategories: 1,
+    winnerMemberId: null,
+  };
+
+  async function renderWithStandings(standings: object) {
+    vi.mocked(authenticatedFetch).mockImplementation(
+      async (url) =>
+        new Response(
+          JSON.stringify({
+            success: true,
+            data: String(url).endsWith('/standings')
+              ? { teams: [], ...standings }
+              : { round: 12, matchups: [], standings: [] },
+          })
+        )
+    );
+    renderPanel({ currentUserId: 'user-0' });
+    await screen.findByRole('table', { name: /preview of your weekly matchup/i });
+  }
+
+  it('names the higher seed after a drawn Grand Final and says why', async () => {
+    await renderWithStandings({
+      champion: { outcome: 'HIGHER_SEED', memberId: 'second' },
+      finalsMatchups: [grandFinal],
+    });
+
+    const banner = (await screen.findByText(/League Premier/)).parentElement!;
+    expect(banner).toHaveTextContent(
+      'League PremierSecond UnitedGrand Final drawn, won as the higher seedGrand Final: Fourth FC 4–4 Second United'
+    );
+  });
+
+  it('names an outright winner with no note', async () => {
+    await renderWithStandings({
+      champion: { outcome: 'GRAND_FINAL_WINNER', memberId: 'fourth' },
+      finalsMatchups: [{ ...grandFinal, homeCategoryWins: 5, winnerMemberId: 'fourth' }],
+    });
+
+    const banner = (await screen.findByText(/League Premier/)).parentElement!;
+    expect(banner).toHaveTextContent(
+      'League PremierFourth FCGrand Final: Fourth FC 5–4 Second United'
+    );
+  });
+
+  it.each([
+    ['before the Grand Final is final', null, 'LIVE'],
+    [
+      'after a drawn one with no seeds to go by',
+      { outcome: 'GRAND_FINAL_DRAWN', memberId: null },
+      'FINAL',
+    ],
+  ])('names no one %s', async (_label, champion, status) => {
+    await renderWithStandings({ champion, finalsMatchups: [{ ...grandFinal, status }] });
+
+    expect(screen.queryByText(/League Premier/)).not.toBeInTheDocument();
+  });
+});

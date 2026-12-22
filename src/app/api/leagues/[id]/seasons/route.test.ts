@@ -1,7 +1,11 @@
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ userId: vi.fn(), startNextSeason: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  userId: vi.fn(),
+  startNextSeason: vi.fn(),
+  loadPastSeasons: vi.fn(),
+}));
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/prisma', () => ({ prisma: {} }));
@@ -10,11 +14,16 @@ vi.mock('@/server/leagues/startNextSeason', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   startNextSeason: mocks.startNextSeason,
 }));
+vi.mock('@/server/leagues/pastSeasons', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  loadPastSeasons: mocks.loadPastSeasons,
+}));
 
 import { LeagueBusyError } from '@/server/leagues/leagueRowLock';
+import { PastSeasonsForbiddenError } from '@/server/leagues/pastSeasons';
 import { StartNextSeasonError } from '@/server/leagues/startNextSeason';
 
-import { POST } from './route';
+import { GET, POST } from './route';
 
 function post(body: unknown) {
   return POST(
@@ -83,5 +92,57 @@ describe('POST /api/leagues/[id]/seasons', () => {
       success: false,
       error: 'Failed to start the next season',
     });
+  });
+});
+
+describe('GET /api/leagues/[id]/seasons', () => {
+  const get = () =>
+    GET(new NextRequest('http://localhost/api/leagues/league-1/seasons'), {
+      params: Promise.resolve({ id: 'league-1' }),
+    });
+  const past = { seasons: [], teams: {}, viewerMemberId: 'member-1' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.userId.mockResolvedValue('manager');
+    mocks.loadPastSeasons.mockResolvedValue(past);
+  });
+
+  it('returns the past seasons to the signed-in member, uncached', async () => {
+    const response = await get();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    await expect(response.json()).resolves.toEqual({ success: true, data: past });
+    expect(mocks.loadPastSeasons).toHaveBeenCalledWith('league-1', 'manager');
+  });
+
+  it('needs a signed-in user', async () => {
+    mocks.userId.mockResolvedValue(null);
+
+    const response = await get();
+
+    expect(response.status).toBe(401);
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(mocks.loadPastSeasons).not.toHaveBeenCalled();
+  });
+
+  it('refuses someone who is not in the league, uncached', async () => {
+    mocks.loadPastSeasons.mockRejectedValue(new PastSeasonsForbiddenError());
+
+    const response = await get();
+
+    expect(response.status).toBe(403);
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    await expect(response.json()).resolves.toMatchObject({ success: false });
+  });
+
+  it('does not leak an unexpected error', async () => {
+    mocks.loadPastSeasons.mockRejectedValue(new Error('connection string'));
+
+    const response = await get();
+
+    expect(response.status).toBe(500);
+    expect(await response.text()).not.toContain('connection string');
   });
 });

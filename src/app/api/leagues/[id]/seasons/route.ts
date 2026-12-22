@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { LeagueBusyError } from '@/server/leagues/leagueRowLock';
+import { loadPastSeasons, PastSeasonsForbiddenError } from '@/server/leagues/pastSeasons';
 import { startNextSeason, StartNextSeasonError } from '@/server/leagues/startNextSeason';
 
 const NO_STORE = { 'Cache-Control': 'private, no-store' };
@@ -13,6 +14,24 @@ function failure(status: number, error: string, code?: string): NextResponse {
     { success: false, error, ...(code ? { code } : {}) },
     { status, headers: NO_STORE }
   );
+}
+
+/** The league's past seasons, newest first, with the result each one finished on. Members only. */
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const userId = await getAuthenticatedUserId(request);
+    if (!userId) return failure(401, 'Unauthorized');
+
+    const { id: leagueId } = await params;
+    const data = await loadPastSeasons(leagueId, userId);
+    return NextResponse.json({ success: true, data }, { headers: NO_STORE });
+  } catch (error) {
+    if (error instanceof PastSeasonsForbiddenError) return failure(403, error.message);
+    logger.error('Failed to load past league seasons', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return failure(500, 'Past seasons did not load. Try again in a few minutes.');
+  }
 }
 
 /**

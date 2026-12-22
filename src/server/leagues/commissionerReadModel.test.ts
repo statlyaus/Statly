@@ -19,11 +19,18 @@ function member(overrides: Record<string, unknown>) {
   };
 }
 
-/** A client whose last regular round of any league began at `lastRoundStartsAt`. */
-function clientFor(leagues: unknown[], lastRoundStartsAt: Date | null = null) {
+/**
+ * A client whose last regular round of any league began at `lastRoundStartsAt`, with `reopenedRounds`
+ * rounds waiting for a re-score.
+ */
+function clientFor(leagues: unknown[], lastRoundStartsAt: Date | null = null, reopenedRounds = 0) {
   const findMany = vi.fn().mockResolvedValue(leagues);
   const aggregate = vi.fn().mockResolvedValue({ _max: { startsAt: lastRoundStartsAt } });
-  return { findMany, client: { league: { findMany }, leagueCompetitionRound: { aggregate } } };
+  const count = vi.fn().mockResolvedValue(reopenedRounds);
+  return {
+    findMany,
+    client: { league: { findMany }, leagueCompetitionRound: { aggregate, count } },
+  };
 }
 
 describe('loadCommissionerLeagues', () => {
@@ -156,8 +163,8 @@ describe('loadCommissionerLeagues', () => {
       members: [member({ userId: 'owner', role: LeagueRole.OWNER })],
       ...overrides,
     });
-    const nextSeasonOf = async (league: unknown, now: string) => {
-      const { client } = clientFor([league], lastRound);
+    const nextSeasonOf = async (league: unknown, now: string, reopenedRounds = 0) => {
+      const { client } = clientFor([league], lastRound, reopenedRounds);
       return (await loadCommissionerLeagues('owner', client, new Date(now)))[0]!.nextSeason;
     };
 
@@ -173,6 +180,10 @@ describe('loadCommissionerLeagues', () => {
       await expect(nextSeasonOf(finished(), '2026-08-25T00:00:00.000Z')).resolves.toMatchObject({
         availableFrom: '2026-09-03T09:00:00.000Z',
       });
+    });
+
+    it('is not offered while a finished round is waiting for a re-score', async () => {
+      await expect(nextSeasonOf(finished(), '2026-12-22T00:00:00.000Z', 1)).resolves.toBeNull();
     });
 
     it('is not offered before the season is complete, or without a finished draft', async () => {

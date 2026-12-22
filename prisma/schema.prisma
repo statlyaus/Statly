@@ -175,6 +175,9 @@ model LeagueSeason {
   year                      Int?
   startsAt                  DateTime?
   endsAt                    DateTime?
+  /// The season's final result, frozen when the league starts its next season: member ids and numbers
+  /// only, never names (src/server/leagues/seasonResult.ts). Null while the season is active.
+  finalResultJson           Json?
   createdAt                 DateTime                   @default(now())
   updatedAt                 DateTime                   @updatedAt
   league                    League                     @relation("LeagueSeasons", fields: [leagueId], references: [id], onDelete: Cascade)

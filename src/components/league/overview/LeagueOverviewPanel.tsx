@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { cn } from '@/lib/utils';
 import { StandingsLadderCompact } from '@/components/league/standings/StandingsLadderCompact';
-import type { StandingsData } from '@/components/league/standings/standingsFormat';
+import { premierOf, type StandingsData } from '@/components/league/standings/standingsFormat';
 import { CategoryPreviewScore } from '@/components/scores/CategoryPreviewScore';
 import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
 import type { LeagueMember } from '@/types/leagues';
@@ -107,22 +107,14 @@ export function LeagueOverviewPanel({
     snapshot?.standings.some((row) => row.wins + row.losses + row.draws > 0) ?? false;
   const membersById = new Map(activeMembers.map((member) => [member.id, member]));
   const openTeamSlots = Math.max(league.maxTeams - activeMembers.length, 0);
-  const grandFinal =
-    standings?.finalsMatchups?.find((matchup) => matchup.bracketKey?.toUpperCase() === 'GF') ??
-    null;
-  const premierTeamName =
-    grandFinal && grandFinal.status === 'FINAL' && grandFinal.winnerMemberId
-      ? grandFinal.winnerMemberId === grandFinal.homeMemberId
-        ? grandFinal.homeTeamName
-        : grandFinal.awayTeamName
-      : null;
+  const premier = premierOf(standings);
 
   return (
     <div>
       <h2 id="league-overview-heading" className="sr-only">
         League overview
       </h2>
-      {premierTeamName && grandFinal ? (
+      {premier ? (
         <div
           role="status"
           className="mb-5 flex flex-wrap items-center justify-between gap-4 border-2 border-product-ring bg-card px-4 py-4 text-foreground"
@@ -133,10 +125,14 @@ export function LeagueOverviewPanel({
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 Season complete · League Premier
               </p>
-              <p className="font-display text-2xl font-bold text-foreground">{premierTeamName}</p>
+              <p className="font-display text-2xl font-bold text-foreground">{premier.teamName}</p>
+              {premier.note ? (
+                <p className="text-sm text-muted-foreground">{premier.note}</p>
+              ) : null}
               <p className="text-sm text-muted-foreground">
-                Grand Final: {grandFinal.homeTeamName ?? 'Home'} {grandFinal.homeCategoryWins}–
-                {grandFinal.awayCategoryWins} {grandFinal.awayTeamName ?? 'Away'}
+                Grand Final: {premier.grandFinal.homeTeamName ?? 'Home'}{' '}
+                {premier.grandFinal.homeCategoryWins}–{premier.grandFinal.awayCategoryWins}{' '}
+                {premier.grandFinal.awayTeamName ?? 'Away'}
               </p>
             </div>
           </div>

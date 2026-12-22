@@ -40,7 +40,8 @@ tests, and this document together.
 - Only the league owner can start it, from the commissioner page. Co-commissioners cannot.
 - It needs a `COMPLETE` season with a completed draft, and waits until the last regular round began 14
   days ago (`FINAL_ROUND_STAT_CORRECTION_WINDOW_DAYS`), because AFL stat corrections stop re-scoring a
-  season once the league has left it.
+  season once the league has left it. It also waits while a finished match has been reopened by a
+  re-score and is not final again, because the recorded season counts final matches only.
 - The league keeps its members, settings and history. Rosters clear, and there are no keepers. A
   member who was removed or left stays out.
 - The Bloodsucker, the first AFL round, the excluded AFL rounds, the trade deadline and the draft time
@@ -50,6 +51,9 @@ tests, and this document together.
   fixtures do not change.
 - It does not create a draft. The owner goes to draft setup next, and publishes the fixture as in a
   first season.
+- The finished season's final ladder, finals results and premier are recorded as it ends. Members read
+  them under Past seasons on the Standings tab, newest first, and nothing the league changes later
+  alters them. Teams appear under their current names, and a deleted account as "Deleted team".
 
 Owned by `src/server/leagues/startNextSeason.ts` and `src/server/leagues/seasonRollover.ts`; see
 [fantasy-model.md](../domain/fantasy-model.md#starting-the-next-season).
@@ -623,6 +627,17 @@ does not change the seeds or the finals already played. A finalist whose members
 their seed and their place in the bracket.
 Finals progression is persisted and recalculated only through the competition service. A drawn final is
 resolved by the higher qualifying seed unless the published rules explicitly change before play.
+
+That includes the Grand Final (owner decision 2026-12-22): the higher seed is the League Premier, and
+the Standings page says the Grand Final was drawn. The seeds are the fixed ones above, never the
+current ladder. The match itself stays a draw. If the seeds cannot be read, no premier is named. A
+season whose Grand Final was not played has no premier, and a league with no finals series takes its
+ladder leader.
+
+A team keeps playing its fixtures after its manager deletes their account, and its results count to the
+end of the season. If it finishes on top it is the premier, in the same way that a departed finalist
+keeps their seed. The live ladder lists only the managers still in the league; the recorded ladder
+lists every team that played.
 
 ## Commissioner changes
 

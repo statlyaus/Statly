@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { StandingsFinalsBracket } from '@/components/league/standings/StandingsFinalsBracket';
 import { StandingsLadder } from '@/components/league/standings/StandingsLadder';
+import { StandingsPastSeasons } from '@/components/league/standings/StandingsPastSeasons';
 import { StandingsRace } from '@/components/league/standings/StandingsRace';
 import { StandingsResults } from '@/components/league/standings/StandingsResults';
 import type { StandingsData } from '@/components/league/standings/standingsFormat';
@@ -16,7 +17,7 @@ interface LeagueStandingsPanelProps {
   currentUserId?: string;
 }
 
-type View = 'ladder' | 'race' | 'results' | 'finals';
+type View = 'ladder' | 'race' | 'results' | 'finals' | 'past';
 
 const VIEWS: Array<{ id: View; label: string }> = [
   { id: 'ladder', label: 'Ladder' },
@@ -24,11 +25,17 @@ const VIEWS: Array<{ id: View; label: string }> = [
   { id: 'results', label: 'Results' },
   { id: 'finals', label: 'Finals' },
 ];
+const PAST_SEASONS_VIEW = { id: 'past', label: 'Past seasons' } as const;
+
+/** The tab strip scrolls sideways on phones, where the last tab starts half hidden. */
+function scrollTabIntoView(tab: HTMLElement) {
+  tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
 
 export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStandingsPanelProps) {
   const [data, setData] = useState<StandingsData | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [view, setView] = useState<View>('ladder');
+  const [chosenView, setView] = useState<View>('ladder');
 
   useEffect(() => {
     let mounted = true;
@@ -60,6 +67,9 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
     };
   }, [leagueId, currentUserId]);
 
+  // The panel can move to a league that has no past seasons.
+  const view = chosenView === 'past' && !data?.hasPastSeasons ? 'ladder' : chosenView;
+  const views = data?.hasPastSeasons ? [...VIEWS, PAST_SEASONS_VIEW] : VIEWS;
   const latestCompleted = data?.completedRounds.at(-1) ?? null;
   const you = data?.teams.find((team) => team.memberId === data.viewerMemberId) ?? null;
   const summary = data
@@ -104,8 +114,12 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
         ) : null}
       </header>
 
-      <div role="tablist" aria-label="Standings view" className="flex gap-1 border-b border-border">
-        {VIEWS.map((entry, index) => (
+      <div
+        role="tablist"
+        aria-label="Standings view"
+        className="flex gap-1 overflow-x-auto overscroll-x-contain border-b border-border [scrollbar-width:thin]"
+      >
+        {views.map((entry, index) => (
           <button
             key={entry.id}
             type="button"
@@ -114,23 +128,28 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
             tabIndex={view === entry.id ? 0 : -1}
             aria-selected={view === entry.id}
             aria-controls="standings-view"
-            onClick={() => setView(entry.id)}
+            onClick={(event) => {
+              setView(entry.id);
+              // Safari does not focus a clicked button.
+              scrollTabIntoView(event.currentTarget);
+            }}
+            onFocus={(event) => scrollTabIntoView(event.currentTarget)}
             onKeyDown={(event) => {
               let nextIndex = -1;
-              if (event.key === 'ArrowRight') nextIndex = (index + 1) % VIEWS.length;
+              if (event.key === 'ArrowRight') nextIndex = (index + 1) % views.length;
               else if (event.key === 'ArrowLeft')
-                nextIndex = (index - 1 + VIEWS.length) % VIEWS.length;
+                nextIndex = (index - 1 + views.length) % views.length;
               else if (event.key === 'Home') nextIndex = 0;
-              else if (event.key === 'End') nextIndex = VIEWS.length - 1;
+              else if (event.key === 'End') nextIndex = views.length - 1;
               if (nextIndex === -1) return;
               event.preventDefault();
-              const next = VIEWS[nextIndex];
+              const next = views[nextIndex];
               if (!next) return;
               setView(next.id);
               document.getElementById(`standings-tab-${next.id}`)?.focus();
             }}
             // Bar tabs draw the ring inside, so it never covers the next tab (Apple, Lockups).
-            className={`-mb-px min-h-11 border-b-[3px] px-3 text-sm font-semibold ${focusInset} ${
+            className={`min-h-11 shrink-0 border-b-[3px] px-3 text-sm font-semibold ${focusInset} ${
               view === entry.id
                 ? 'border-product-ring text-foreground'
                 : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -156,13 +175,14 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
             Loading standings…
           </p>
         ) : null}
-        {data && data.teams.length === 0 ? (
+        {data && view === 'past' ? (
+          <StandingsPastSeasons leagueId={leagueId} currentUserId={currentUserId} />
+        ) : data && data.teams.length === 0 ? (
           <EmptyState
             message="Standings appear once teams join the league."
             className="border border-border bg-card"
           />
-        ) : null}
-        {data && data.teams.length > 0 ? (
+        ) : data ? (
           view === 'ladder' ? (
             <StandingsLadder data={data} leagueId={leagueId} />
           ) : view === 'race' ? (

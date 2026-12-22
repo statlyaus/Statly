@@ -2,6 +2,7 @@ import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { getRoundMatches } from '@/server/etl/etlRoundData';
 
+import { REOPENED_MATCHUP } from './activeSeason';
 import { normalizeCompetitionRules } from './competitionRules';
 import { findFinalRoundsWithCorrectedStats } from './finalRoundStatCorrections';
 import { isRoundLineupLocked } from './lineupService';
@@ -211,12 +212,7 @@ export async function scoreStartedLeagueRounds(
         {
           status: 'FINAL',
           matchups: {
-            some: {
-              status: { not: 'FINAL' },
-              homeMemberId: { not: null },
-              awayMemberId: { not: null },
-              scores: { some: {} },
-            },
+            some: REOPENED_MATCHUP,
           },
         },
       ],
