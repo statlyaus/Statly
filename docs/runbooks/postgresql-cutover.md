@@ -20,6 +20,8 @@ that are still open have no recorded evidence yet; close them with the evidence,
 The Firebase Hosting setup that sends `statly-fantasy.web.app` to Cloud Run is not in this repository
 (`firebase.json` has no `hosting` block). Pushes to `main` deploy changed workloads through
 `.github/workflows/deploy-fantasy-gcp.yml` (#1888); it does not run `tofu apply` or migrations.
+It refuses a release whose migrations are not all applied to the live database; see
+[When the migration gate fails](#when-the-migration-gate-fails).
 Firebase Hosting caches pre-rendered pages for a year and clears its CDN only on a new Hosting
 release, so after a web rollout the workflow clones the live Hosting version and releases the clone.
 The deployer service account has `roles/firebasehosting.admin` for this (granted 2026-12-21). On
@@ -208,6 +210,37 @@ Monitor connection use and pool waits, query latency and lock waits, transaction
 Redis queue depth and stalled jobs, Socket.IO reconnects, draft deadlines, and waiver and trade
 mutations. Investigate any serialization-failure or unique-violation spike: those paths are covered
 by `tests/integration/postgresConcurrency.test.ts`, and a spike means a race the tests do not cover.
+
+## When the migration gate fails
+
+Merging never migrates the live database. Before it builds anything, `deploy-fantasy-gcp.yml` runs
+`Scripts/ci/fantasy-migration-gate.mjs`, which compares `prisma/migrations` in the release with
+`_prisma_migrations` in the live database. It does this through the Cloud Run job
+`statly-fantasy-migration-gate`, which uses the draft worker's image, service account and
+`statly_app` login and only reads. When the gate fails, the running version stays up and every later
+fantasy deploy stops at the same step.
+
+If the error names a missing migration:
+
+1. Get the owner's go-ahead: applying a migration changes the live database.
+2. Read the exact list in the job log. The failed step links to it.
+3. Take a backup: `gcloud sql backups create --instance statly-fantasy-pg16 --project statly-4cbed`.
+4. Apply the migrations from an up-to-date `main` checkout with `npx prisma migrate deploy`. Connect
+   as `statly_migrate`, and set both `DATABASE_URL` and `DIRECT_DATABASE_URL`, or Prisma reads the
+   other one from `.env`. Never print either value.
+5. Run the workflow on `main` with target `all`. A re-run of the failed run deploys its older commit,
+   and a push deploys only the workloads that push changed.
+
+Other errors:
+
+- `may not read _prisma_migrations`: `statly_app` lacks a grant. The owner runs
+  `GRANT SELECT ON _prisma_migrations TO statly_app` as `statly_migrate`.
+- `did not finish`, or a `gcloud` error: the check itself failed, so nothing is known about the
+  migrations. Read the job log, fix the cause and run the workflow again.
+
+To avoid a stopped deploy, apply a migration that only adds to the schema before its pull request
+merges. The gate ignores migrations the database has and the release lacks. The gate compares names
+only: it does not notice a schema change with no migration, or one marked applied by hand.
 
 ## Completion record
 
