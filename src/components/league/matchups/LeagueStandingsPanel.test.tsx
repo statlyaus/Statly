@@ -192,6 +192,7 @@ describe('LeagueStandingsPanel', () => {
             ...history,
             regularSeasonRounds: 11,
             viewerMemberId: 'you',
+            champion: { outcome: 'GRAND_FINAL_WINNER', memberId: 'alpha' },
             finalsMatchups: [
               {
                 id: 'gf-1',
@@ -223,5 +224,73 @@ describe('LeagueStandingsPanel', () => {
       'href',
       '/leagues/league-2?tab=matchups&round=12'
     );
+  });
+
+  describe('past seasons', () => {
+    const live = { ...history, regularSeasonRounds: 11, viewerMemberId: 'you' };
+    const reply = (data: unknown) => ({ ok: true, json: async () => ({ success: true, data }) });
+
+    it('has no Past seasons tab in a first season', async () => {
+      render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
+      await screen.findByText('Finals', { selector: 'span' });
+
+      expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+        'Ladder',
+        'Race',
+        'Results',
+        'Finals',
+      ]);
+      expect(authenticatedFetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens Past seasons by keyboard and loads it only then, even with no current teams', async () => {
+      authenticatedFetchMock.mockImplementation(async (url: string) =>
+        reply(
+          url.endsWith('/seasons')
+            ? {
+                seasons: [{ seasonId: 's-2026', label: '2026 season', result: null }],
+                teams: {},
+                viewerMemberId: 'you',
+              }
+            : { ...live, teams: [], hasPastSeasons: true }
+        )
+      );
+      render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
+      const ladder = await screen.findByRole('tab', { name: 'Ladder' });
+      const past = await screen.findByRole('tab', { name: 'Past seasons' });
+      expect(authenticatedFetchMock).toHaveBeenCalledTimes(1);
+
+      fireEvent.keyDown(ladder, { key: 'ArrowLeft' });
+
+      expect(past).toHaveFocus();
+      expect(past).toHaveAttribute('aria-selected', 'true');
+      expect(past).toHaveClass('min-h-11');
+      expect(await screen.findByRole('heading', { name: '2026 season' })).toBeInTheDocument();
+      expect(authenticatedFetchMock).toHaveBeenLastCalledWith(
+        '/api/leagues/league-1/seasons',
+        {},
+        'user-1'
+      );
+      fireEvent.keyDown(past, { key: 'ArrowRight' });
+      expect(ladder).toHaveFocus();
+    });
+
+    it('goes back to the ladder in a league with no past seasons', async () => {
+      authenticatedFetchMock.mockImplementation(async (url: string) =>
+        reply(
+          url.endsWith('/seasons')
+            ? { seasons: [], teams: {}, viewerMemberId: 'you' }
+            : { ...live, hasPastSeasons: url.includes('league-1') }
+        )
+      );
+      const { rerender } = render(<LeagueStandingsPanel leagueId="league-1" />);
+      fireEvent.click(await screen.findByRole('tab', { name: 'Past seasons' }));
+
+      rerender(<LeagueStandingsPanel leagueId="league-2" />);
+
+      expect(await screen.findByText('Finals', { selector: 'span' })).toBeInTheDocument();
+      expect(screen.queryByRole('tab', { name: 'Past seasons' })).not.toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'Ladder' })).toHaveAttribute('aria-selected', 'true');
+    });
   });
 });

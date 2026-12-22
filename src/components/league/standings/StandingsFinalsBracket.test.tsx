@@ -1,0 +1,57 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import type { SeasonChampion } from '@/server/leagues/seasonChampion';
+
+import { StandingsFinalsBracket } from './StandingsFinalsBracket';
+import type { StandingsData } from './standingsFormat';
+
+function renderGrandFinal(champion: SeasonChampion | null, winnerMemberId: string | null = null) {
+  const data = {
+    teams: [],
+    finalsTeams: 4,
+    champion,
+    finalsMatchups: [
+      {
+        id: 'gf',
+        round: 12,
+        bracketKey: 'GF',
+        status: 'FINAL',
+        homeMemberId: 'fourth',
+        awayMemberId: 'second',
+        homeTeamName: 'Fourth FC',
+        awayTeamName: 'Second United',
+        homeCategoryWins: winnerMemberId ? 5 : 4,
+        awayCategoryWins: 4,
+        drawnCategories: winnerMemberId ? 0 : 1,
+        winnerMemberId,
+      },
+    ],
+  } as unknown as StandingsData;
+  render(<StandingsFinalsBracket data={data} leagueId="league-1" />);
+}
+
+describe('StandingsFinalsBracket', () => {
+  it('names the higher seed as premier of a drawn Grand Final and says why', () => {
+    renderGrandFinal({ outcome: 'HIGHER_SEED', memberId: 'second' });
+
+    const banner = screen.getByRole('status');
+    expect(banner).toHaveTextContent('League Premier');
+    expect(banner).toHaveTextContent('Second United');
+    expect(banner).not.toHaveTextContent('Fourth FC');
+    expect(banner).toHaveTextContent('Grand Final drawn, won as the higher seed');
+  });
+
+  it('says the Grand Final was drawn and names no one when there are no seeds to go by', () => {
+    renderGrandFinal({ outcome: 'GRAND_FINAL_DRAWN', memberId: null });
+
+    expect(screen.queryByText('League Premier')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('The Grand Final was drawn.');
+  });
+
+  it('shows an outright winner with no note', () => {
+    renderGrandFinal({ outcome: 'GRAND_FINAL_WINNER', memberId: 'fourth' }, 'fourth');
+
+    expect(screen.getByRole('status')).toHaveTextContent(/^League PremierFourth FC$/);
+  });
+});

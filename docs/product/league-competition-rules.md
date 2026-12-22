@@ -50,6 +50,9 @@ tests, and this document together.
   fixtures do not change.
 - It does not create a draft. The owner goes to draft setup next, and publishes the fixture as in a
   first season.
+- The finished season's final ladder, finals results and premier are recorded as it ends. Members read
+  them under Past seasons on the Standings tab, newest first, and nothing the league changes later
+  alters them. Teams appear under their current names, and a deleted account as "Deleted team".
 
 Owned by `src/server/leagues/startNextSeason.ts` and `src/server/leagues/seasonRollover.ts`; see
 [fantasy-model.md](../domain/fantasy-model.md#starting-the-next-season).
@@ -623,6 +626,12 @@ does not change the seeds or the finals already played. A finalist whose members
 their seed and their place in the bracket.
 Finals progression is persisted and recalculated only through the competition service. A drawn final is
 resolved by the higher qualifying seed unless the published rules explicitly change before play.
+
+That includes the Grand Final (owner decision 2026-12-22): the higher seed is the League Premier, and
+the Standings page says the Grand Final was drawn. The seeds are the fixed ones above, never the
+current ladder. The match itself stays a draw. If the seeds cannot be read, no premier is named. A
+season whose Grand Final was not played has no premier, and a league with no finals series takes its
+ladder leader.
 
 ## Commissioner changes
 

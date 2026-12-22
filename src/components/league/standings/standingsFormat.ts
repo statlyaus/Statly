@@ -1,4 +1,5 @@
 import type { CategoryResult } from '@/components/scores/MatchupScore';
+import type { SeasonChampion } from '@/server/leagues/seasonChampion';
 import type { LeagueStandingsHistory } from '@/server/leagues/standingsHistoryLoader';
 import type {
   ResultLetter,
@@ -56,3 +57,13 @@ export function describeResult(result: TeamRoundResult, opponentName: string | n
   if (result.status === 'LIVE') return `live ${score}${versus}`;
   return `plays${versus || ' opponent to be confirmed'}`;
 }
+
+/** How a season was decided, or why it has no premier. */
+export const CHAMPION_NOTE: Record<SeasonChampion['outcome'], string> = {
+  GRAND_FINAL_WINNER: 'Won the Grand Final',
+  HIGHER_SEED: 'Grand Final drawn, won as the higher seed',
+  LADDER_LEADER: 'Finished first on the ladder, with no finals series',
+  GRAND_FINAL_DRAWN:
+    'The Grand Final was drawn. No premier is named because the finals seeds could not be read.',
+  GRAND_FINAL_NOT_PLAYED: 'The Grand Final was not played, so there is no premier.',
+};

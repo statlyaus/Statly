@@ -14,6 +14,7 @@ import {
   seasonRolloverLeagueSelect,
   type SeasonRolloverBlock,
 } from './seasonRollover';
+import { buildSeasonResult } from './seasonResult';
 import { leagueSeasonData } from './seasonYear';
 import { publishLeagueSystemMessage } from './social/socialSystemEvents';
 
@@ -66,6 +67,8 @@ const leagueSelect = {
       competitionRulesJson: true,
       leagueFormat: true,
       bloodsuckerMemberId: true,
+      scoringMode: true,
+      categoryDirectionsJson: true,
     },
   },
 } satisfies Prisma.LeagueSelect;
@@ -76,7 +79,8 @@ const leagueSelect = {
  * commissioner sets one up next, and publishes the fixture after that.
  *
  * Last season's draft, rounds, matchups, lineups, scores and standings are not touched. They stay on
- * the old season, which every "current" read leaves out once `activeSeasonId` moves. Rows that were
+ * the old season, which every "current" read leaves out once `activeSeasonId` moves. Its final result
+ * is frozen on the season row, because the settings that rank it can change from here. Rows that were
  * still open (waiver claims, trades, bites) are closed here, because nothing will settle them later.
  *
  * Everything commits in one transaction under the League row lock, so two calls make one season: the
@@ -109,6 +113,14 @@ export async function startNextSeason(input: StartNextSeasonInput): Promise<Star
       const { block, nextYear } = await loadSeasonRolloverState(tx, league, now);
       if (block) throw new StartNextSeasonError(block.code, block.message, 409);
 
+      // While this season is still the league's active one, and before any setting is reset.
+      const finalResult = await buildSeasonResult(tx, league, fromSeasonId);
+      if (finalResult) {
+        await tx.leagueSeason.update({
+          where: { id: fromSeasonId },
+          data: { finalResultJson: finalResult },
+        });
+      }
       await closeOpenBusiness(tx, { leagueId, seasonId: fromSeasonId, now });
 
       const season = await tx.leagueSeason.create({

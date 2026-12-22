@@ -175,6 +175,20 @@ function resolveParticipant(
   return source.type === 'WINNER' ? outcome.winnerMemberId : outcome.loserMemberId;
 }
 
+/**
+ * A drawn final goes to the finalist with the higher qualifying seed (league-competition-rules.md).
+ * Null when either finalist has no seed, so no one is named on a guess.
+ */
+export function drawnFinalWinner(
+  final: { homeMemberId: string; awayMemberId: string },
+  seedByMemberId: ReadonlyMap<string, number>
+): string | null {
+  const homeSeed = seedByMemberId.get(final.homeMemberId);
+  const awaySeed = seedByMemberId.get(final.awayMemberId);
+  if (!homeSeed || !awaySeed) return null;
+  return homeSeed < awaySeed ? final.homeMemberId : final.awayMemberId;
+}
+
 function resolveOutcome(
   outcome: FinalizedFinalsMatchup,
   seedByMemberId: ReadonlyMap<string, number>
@@ -187,11 +201,14 @@ function resolveOutcome(
     throw new Error(`${outcome.bracketKey} contains a member outside the finals seeds`);
   }
 
-  const homeAdvances =
-    outcome.homeCategoryWins > outcome.awayCategoryWins ||
-    (outcome.homeCategoryWins === outcome.awayCategoryWins && homeSeed < awaySeed);
+  const winnerMemberId =
+    outcome.homeCategoryWins === outcome.awayCategoryWins
+      ? drawnFinalWinner(outcome, seedByMemberId)
+      : outcome.homeCategoryWins > outcome.awayCategoryWins
+        ? outcome.homeMemberId
+        : outcome.awayMemberId;
 
-  return homeAdvances
+  return winnerMemberId === outcome.homeMemberId
     ? { winnerMemberId: outcome.homeMemberId, loserMemberId: outcome.awayMemberId }
     : { winnerMemberId: outcome.awayMemberId, loserMemberId: outcome.homeMemberId };
 }

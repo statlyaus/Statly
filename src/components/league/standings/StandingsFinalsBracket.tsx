@@ -1,13 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { Trophy } from 'lucide-react';
 
 import { formatFinalsBracketLabel } from '@/components/league/matchups/matchupTypes';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import type { StandingsFinalsMatchup } from '@/server/leagues/standingsHistoryLoader';
 
-import { matchCentreHref, type StandingsData } from './standingsFormat';
+import { PremierBanner } from './PremierBanner';
+import { CHAMPION_NOTE, matchCentreHref, type StandingsData } from './standingsFormat';
 
 function statusBadgeLabel(status: string): string {
   if (status === 'FINAL') return 'Final';
@@ -29,9 +29,10 @@ export function StandingsFinalsBracket({
 
   const grandFinal =
     finalsMatchups.find((matchup) => matchup.bracketKey?.toUpperCase() === 'GF') ?? null;
+  const champion = data.champion ?? null;
   const premierName =
-    grandFinal && grandFinal.status === 'FINAL' && grandFinal.winnerMemberId
-      ? grandFinal.winnerMemberId === grandFinal.homeMemberId
+    grandFinal && champion?.memberId
+      ? champion.memberId === grandFinal.homeMemberId
         ? grandFinal.homeTeamName
         : grandFinal.awayTeamName
       : null;
@@ -80,18 +81,16 @@ export function StandingsFinalsBracket({
   return (
     <div className="space-y-4">
       {premierName ? (
-        <div
+        <PremierBanner
           role="status"
-          className="flex items-center gap-3 border-2 border-product-ring bg-card px-4 py-3 text-foreground"
-        >
-          <Trophy className="size-6 shrink-0 text-primary" aria-hidden="true" />
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              League Premier
-            </p>
-            <p className="font-display text-xl font-bold text-foreground">{premierName}</p>
-          </div>
-        </div>
+          teamName={premierName}
+          note={champion?.outcome === 'HIGHER_SEED' ? CHAMPION_NOTE.HIGHER_SEED : undefined}
+        />
+      ) : null}
+      {champion?.outcome === 'GRAND_FINAL_DRAWN' ? (
+        <p role="status" className="border border-border bg-card px-4 py-3 text-sm text-foreground">
+          {CHAMPION_NOTE.GRAND_FINAL_DRAWN}
+        </p>
       ) : null}
 
       <div className="grid gap-4 lg:grid-cols-3">

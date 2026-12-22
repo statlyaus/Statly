@@ -88,6 +88,7 @@ season and the second gets 409. `loadSeasonRolloverState` (`src/server/leagues/s
 holds the conditions, and the commissioner page asks the same function, so it never offers a rollover
 the command refuses. The transaction:
 
+- freezes the ended season's result (below) before anything else changes;
 - creates the `LeagueSeason` and makes it active. Its year is the one after the season just played, or
   the season now being drafted for if that is later;
 - sets the competition back to `SETUP`, unlocks scoring settings and clears the draft start time (the
@@ -98,6 +99,20 @@ the command refuses. The transaction:
 - closes what was still open in the old season: pending claims and drop holds become `CANCELLED`,
   trades `EXPIRED` and bites `CANCELLED`, both with reason `SEASON_ENDED`;
 - copies mutes that are still running to the new season. Chat, boards and Activity start empty.
+
+The ended season's result is `LeagueSeason.finalResultJson`, built and validated by
+`src/server/leagues/seasonResult.ts`: the rules used, the ladder in final order, the finals, the finals
+seeds, the Grand Final teams, the Bloodsucker and the champion. A ladder is ranked from settings that
+belong to the league (categories, directions, tie-break, `draftSlot`) and change afterwards, so a past
+season is only read from this column and never ranked again. It holds member ids and numbers and no
+names, because account deletion has to be able to remove a name. A season with no result, or one that
+fails validation, shows "Final standings were not recorded". `GET /api/leagues/[id]/seasons`
+(`pastSeasons.ts`) returns the past seasons to active league members, with team names read from
+`LeagueMember` whether or not the member is still in the league.
+
+The live ladder and the frozen one both come from `loadSeasonLadder`
+(`src/server/leagues/seasonLadder.ts`). The champion of a finals series comes from
+`resolveGrandFinalChampion` (`seasonChampion.ts`) on both.
 
 The old season's draft, picks, rounds, matchups, lineups, scores and standings are never written.
 A round recalculation that was already running when the season changed writes nothing: it takes the

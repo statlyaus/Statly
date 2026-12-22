@@ -202,6 +202,13 @@ npx prisma migrate deploy
 npx prisma migrate status
 ```
 
+### The season result column
+
+`20261222120000_league_season_final_result` adds the nullable column `LeagueSeason.finalResultJson` and
+changes no rows. Apply it the same way, from the pull request's branch before merging. The release
+before it works with the column there. This release fails without it when it creates a league, changes a
+season's year, starts a next season or loads past seasons.
+
 ## 7. Watch the first week
 
 Monitor connection use and pool waits, query latency and lock waits, transaction failures, 5xx rates,

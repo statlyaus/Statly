@@ -1,15 +1,15 @@
 import { prisma } from '@/lib/prisma';
-import { activeSeasonIdOf, currentFixtureMatchupWhere } from '@/server/leagues/activeSeason';
-import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
-import { normalizeCategoryDirections } from '@/server/leagues/categoryDirections';
-import { normalizeCompetitionRules } from '@/server/leagues/competitionRules';
-import { parseLeagueCategories } from '@/server/leagues/defaultLineups';
-import { aggregateFinalizedCategoryTotals } from '@/server/leagues/matchupReadModel';
+import { activeSeasonIdOf } from '@/server/leagues/activeSeason';
 import type { LeagueScoringMode } from '@/server/leagues/scoringTypes';
-import { buildLeagueStandings } from '@/server/leagues/standingsReadModel';
 
+import { loadFrozenFinalsSeeds } from './finalsSeeds';
+import {
+  isDrawnGrandFinal,
+  resolveGrandFinalChampion,
+  type SeasonChampion,
+} from './seasonChampion';
+import { loadSeasonLadder, seasonRulesOf } from './seasonLadder';
 import { buildStandingsHistory, type StandingsHistory } from './standingsHistory';
-import { TEAM_SYMBOL_FRAMING_SELECT } from '@/lib/teamSymbol';
 
 export interface StandingsFinalsMatchup {
   id: string;
@@ -30,6 +30,10 @@ export interface LeagueStandingsHistory extends StandingsHistory {
   regularSeasonRounds: number;
   scoringMode?: LeagueScoringMode;
   finalsMatchups?: StandingsFinalsMatchup[];
+  /** Once the Grand Final is final: who won it, or that it was drawn and no one can be named. */
+  champion?: SeasonChampion | null;
+  /** Whether the league has a season before this one, for the Past seasons tab. */
+  hasPastSeasons?: boolean;
 }
 
 /**
@@ -41,67 +45,17 @@ export async function loadLeagueStandingsHistory(
 ): Promise<LeagueStandingsHistory | null> {
   const league = await prisma.league.findUnique({
     where: { id: leagueId },
-    include: { settings: true },
+    include: { settings: true, _count: { select: { seasons: true } } },
   });
   if (!league?.settings) return null;
 
-  const categories = parseLeagueCategories(league.categoriesJson);
-  const rules = normalizeCompetitionRules(
-    league.settings.competitionRulesJson,
-    categories[0] ?? 'goals'
-  );
-  const categoryDirections = normalizeCategoryDirections(
-    categories,
-    league.settings.categoryDirectionsJson
-  );
-  const fixtureVersion = league.settings.competitionRulesVersion;
-  const seasonId = activeSeasonIdOf(league);
-
-  const [rawMembers, standings, finalizedScores, matchups] = await Promise.all([
-    prisma.leagueMember.findMany({
-      // Removed managers keep their rows but no longer have a team on the ladder.
-      where: { leagueId, isActive: true },
-      select: {
-        id: true,
-        teamName: true,
-        teamLogoUrl: true,
-        ...TEAM_SYMBOL_FRAMING_SELECT,
-        draftSlot: true,
-        isActive: true,
-        status: true,
-      },
-    }),
-    prisma.leagueStanding.findMany({ where: { leagueId, seasonId } }),
-    prisma.leagueMatchupScore.findMany({
-      where: {
-        leagueId,
-        seasonId,
-        status: 'FINAL',
-        matchup: { fixtureVersion, phase: 'REGULAR' },
-      },
-      select: { memberId: true, categoriesJson: true },
-    }),
-    prisma.leagueMatchup.findMany({
-      where: currentFixtureMatchupWhere({ leagueId, seasonId, fixtureVersion }),
-      orderBy: [{ round: 'asc' }, { createdAt: 'asc' }],
-      select: {
-        id: true,
-        round: true,
-        phase: true,
-        bracketKey: true,
-        status: true,
-        homeMemberId: true,
-        awayMemberId: true,
-        byeMemberId: true,
-        homeCategoryWins: true,
-        awayCategoryWins: true,
-        drawnCategories: true,
-        winnerMemberId: true,
-      },
-    }),
-  ]);
-
-  const members = rawMembers.filter(isActivePrismaMembership);
+  const rules = seasonRulesOf({ ...league, settings: league.settings });
+  const { members, ladder, matchups, grandFinal } = await loadSeasonLadder(prisma, {
+    leagueId,
+    seasonId: activeSeasonIdOf(league),
+    rules,
+    teams: 'ACTIVE',
+  });
   const teamNameByMemberId = new Map(members.map((member) => [member.id, member.teamName]));
   const finalsMatchups: StandingsFinalsMatchup[] = matchups
     .filter((matchup) => matchup.phase === 'FINALS')
@@ -124,26 +78,28 @@ export async function loadLeagueStandingsHistory(
       winnerMemberId: matchup.winnerMemberId,
     }));
 
-  const ladder = buildLeagueStandings({
-    members,
-    standings,
-    tieBreakCategoryTotalByMemberId: aggregateFinalizedCategoryTotals(
-      finalizedScores,
-      rules.standingsTieBreakCategory
-    ),
-    tieBreakDirection: categoryDirections[rules.standingsTieBreakCategory],
-  });
+  const champion =
+    grandFinal?.status === 'FINAL'
+      ? resolveGrandFinalChampion(
+          grandFinal,
+          isDrawnGrandFinal(grandFinal)
+            ? await loadFrozenFinalsSeeds(prisma, leagueId, rules.fixtureVersion)
+            : null
+        )
+      : null;
 
   return {
     ...buildStandingsHistory({
       ladder,
       matchups,
       finalsTeams: rules.finalsTeams,
-      scoringMode: league.settings.scoringMode as LeagueScoringMode,
-      categoryCount: categories.length,
+      scoringMode: rules.scoringMode,
+      categoryCount: rules.categories.length,
     }),
     regularSeasonRounds: rules.regularSeasonRounds,
-    scoringMode: league.settings.scoringMode as LeagueScoringMode,
+    scoringMode: rules.scoringMode,
     finalsMatchups,
+    champion,
+    hasPastSeasons: league._count.seasons > 1,
   };
 }
