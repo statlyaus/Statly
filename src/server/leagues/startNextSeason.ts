@@ -116,7 +116,7 @@ export async function startNextSeason(input: StartNextSeasonInput): Promise<Star
         select: { id: true },
       });
       await tx.league.update({ where: { id: leagueId }, data: { activeSeasonId: season.id } });
-      await resetSettings(tx, league);
+      await resetSettings(tx, league, season.id);
       // Rosters and pre-draft queues name no season: they are always the current one's.
       await tx.leagueRosterPlayer.deleteMany({ where: { leagueId } });
       await tx.queueItem.deleteMany({ where: { member: { leagueId } } });
@@ -197,7 +197,8 @@ async function closeOpenBusiness(
  */
 async function resetSettings(
   tx: Prisma.TransactionClient,
-  league: Prisma.LeagueGetPayload<{ select: typeof leagueSelect }>
+  league: Prisma.LeagueGetPayload<{ select: typeof leagueSelect }>,
+  newSeasonId: string
 ): Promise<void> {
   const { settings } = league;
   const [firstCategory] = normalizeFantasyCategoryKeys(league.categoriesJson, ['goals']);
@@ -223,6 +224,7 @@ async function resetSettings(
     await tx.leagueCompetitionAudit.create({
       data: buildLeagueFormatAudit({
         leagueId: league.id,
+        seasonId: newSeasonId,
         actorMemberId: null,
         before: { leagueFormat, bloodsuckerMemberId: settings.bloodsuckerMemberId },
         after: { leagueFormat, bloodsuckerMemberId: null },

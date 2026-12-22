@@ -373,10 +373,11 @@ Built in #1286. The UI never uses the word "Vampire".
   derived from the draw id, so a client joining or refreshing mid-reveal sees the same frame and one
   arriving later sees the winner. A draw is refused (409) outside a Bloodsucker league
   (`NOT_BLOODSUCKER_LEAGUE`), after the draft starts (`DRAFT_STRUCTURE_LOCKED`), while a Bloodsucker
-  is set (`BLOODSUCKER_ALREADY_SET`), and while any earlier drawn winner is still in the league
+  is set (`BLOODSUCKER_ALREADY_SET`), and while any winner drawn this season is still in the league
   (`BLOODSUCKER_ALREADY_DRAWN`), so clearing the setting cannot re-roll. After a draw the only change
   is choosing a member in settings. A drawn Bloodsucker who leaves (BR-07) may be replaced by a new
-  draw.
+  draw. Each season has its own draw: the audit row names its `seasonId`, and only the active season's
+  rows count. A row from before 2026-12-22 names none and counts while the league has had one season.
 - **League banner (BR-40, #1343).** `GET /api/leagues/[id]/bloodsucker` gives every member the
   Bloodsucker, its won-lost-drawn record from the current fixture's FINAL matchups, and every bite
   this season with both players (`src/server/leagues/bloodsuckerReadModel.ts`). The banner is on

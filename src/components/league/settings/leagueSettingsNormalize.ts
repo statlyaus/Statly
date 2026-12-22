@@ -29,6 +29,8 @@ export type LeagueSettingsDraftType = 'snake' | 'linear';
 export type LeagueSettingsWaiverRule = 'rolling';
 
 export interface LeagueSettingsResponse {
+  // The season these settings were loaded in; the server refuses a save from an earlier one.
+  seasonId: string | null;
   league: {
     id: string;
     name: string;
@@ -147,6 +149,7 @@ export function createFallbackLeagueSettings(league: League): LeagueSettingsResp
     league.draftDate ?? new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
 
   return {
+    seasonId: null,
     league: {
       id: league.id,
       name: league.name,
@@ -225,6 +228,7 @@ export function normalizeLeagueSettingsPayload(
   const locksSource = isRecord(source.locks) ? source.locks : {};
 
   return {
+    seasonId: typeof source.seasonId === 'string' ? source.seasonId : null,
     league: {
       id: league.id,
       name: asString(leagueSource.name, fallback.league.name),

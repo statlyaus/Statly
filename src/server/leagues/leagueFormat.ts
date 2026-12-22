@@ -151,9 +151,14 @@ export interface LeagueFormatState {
   bloodsuckerMemberId: string | null;
 }
 
-/** The audit row for a format or Bloodsucker change: actor, before, after and reason. */
+/**
+ * The audit row for a format or Bloodsucker change: season, actor, before, after and reason. Rows
+ * written before 2026-12-22 name no season; see `readSeasonFormatAudits` in bloodsuckerDraw.ts.
+ */
 export function buildLeagueFormatAudit(input: {
   leagueId: string;
+  /** The season the change belongs to: the league's active season when it is made. */
+  seasonId: string | null;
   actorMemberId: string | null;
   before: LeagueFormatState;
   after: LeagueFormatState;
@@ -170,6 +175,7 @@ export function buildLeagueFormatAudit(input: {
     eventType: 'LEAGUE_FORMAT_CHANGED',
     payloadJson: {
       reason: input.reason,
+      ...(input.seasonId ? { seasonId: input.seasonId } : {}),
       ...(chosen ? { method: 'CHOSEN' } : {}),
       before: { ...input.before },
       after: { ...input.after },
@@ -187,7 +193,7 @@ export async function clearBloodsuckerOnDeparture(
 ): Promise<boolean> {
   const settings = await tx.leagueSettings.findFirst({
     where: { league: { id: input.leagueId }, bloodsuckerMemberId: input.memberId },
-    select: { id: true, leagueFormat: true },
+    select: { id: true, leagueFormat: true, league: { select: { activeSeasonId: true } } },
   });
   if (!settings) return false;
 
@@ -198,6 +204,7 @@ export async function clearBloodsuckerOnDeparture(
   await tx.leagueCompetitionAudit.create({
     data: buildLeagueFormatAudit({
       leagueId: input.leagueId,
+      seasonId: settings.league?.activeSeasonId ?? null,
       actorMemberId: input.actorMemberId,
       before: { leagueFormat: settings.leagueFormat, bloodsuckerMemberId: input.memberId },
       after: { leagueFormat: settings.leagueFormat, bloodsuckerMemberId: null },

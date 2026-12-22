@@ -62,8 +62,8 @@ A league's draft is the draft of its active season. Every server read of it goes
 `src/server/draft/activeSeasonDraft.ts`: `findActiveSeasonDraft` for a direct read,
 `ACTIVE_SEASON_DRAFT` with `activeSeasonDraftOf` for a league's `drafts` relation, and
 `activeSeasonDraftWhere` for picks and order rows filtered by their draft.
-`tests/unit/activeSeasonDraftReaders.test.ts` fails on any server or API source that reads a draft by league alone or takes the latest of a
-league's drafts.
+`tests/unit/activeSeasonDraftReaders.test.ts` fails on any server or API source that reads a draft by
+league alone or takes the latest of a league's drafts.
 
 The current fixture is the active season's: competition rounds of the active season at the league's
 current rules version (`competitionRulesVersion`). `currentFixtureRoundWhere` and
@@ -101,7 +101,10 @@ the command refuses. The transaction:
 
 The old season's draft, picks, rounds, matchups, lineups, scores and standings are never written.
 A round recalculation that was already running when the season changed writes nothing: it takes the
-League row only while the season it read is still active.
+League row only while the season it read is still active. A waiver claim is checked again under the
+same lock. A league settings save sends the `seasonId` its form was loaded with and is refused (409
+`SEASON_CHANGED`) once that season is no longer active, because the form sends every field and would
+put the old draft time, trade deadline and Bloodsucker back.
 
 Firebase identity establishes who the user is. Prisma membership and role data decide what that user
 may see or change in a league. Owner, commissioner, member, roster owner, draft participant, and waiver

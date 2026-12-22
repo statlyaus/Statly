@@ -16,6 +16,7 @@ vi.mock('@/components/league/settings/CompetitionSettingsPanel', () => ({
 const settingsPayload = {
   success: true,
   data: {
+    seasonId: 'season-1',
     league: { id: 'league-1', name: 'Premier', code: 'CODE', maxTeams: 8, locked: false },
     scoring: {
       scoringFormat: 'nine-category',
@@ -89,6 +90,8 @@ describe('choosing Bloodsucker in league settings (BR-03)', () => {
     );
     const putCall = authenticatedFetchMock.mock.calls.find(([, init]) => init?.method === 'PUT');
     const body = JSON.parse(putCall?.[1].body as string);
+    // The season the form was loaded in, so the server can refuse a stale page.
+    expect(body.seasonId).toBe('season-1');
     expect(body.format).toMatchObject({
       leagueFormat: 'BLOODSUCKER',
       bloodsuckerMemberId: 'member-2',

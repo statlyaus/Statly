@@ -77,6 +77,7 @@ function normalizeLeagueCategories(value: unknown): FantasyCategoryKey[] {
 export function toSettingsResponse(
   league: {
     id: string;
+    activeSeasonId: string | null;
     name: string;
     inviteCode: string;
     categoriesJson: unknown;
@@ -121,6 +122,8 @@ export function toSettingsResponse(
   const categories = normalizeLeagueCategories(league.categoriesJson);
 
   return {
+    // Sent back on save, so a form loaded before the league's next season is refused.
+    seasonId: league.activeSeasonId,
     league: {
       id: league.id,
       name: league.name,
@@ -174,6 +177,17 @@ export function toSettingsResponse(
     },
   };
 }
+
+/**
+ * Refused when the league has started a new season since the form was loaded or the save began. The
+ * form sends every field, so it would put last season's draft time, trade deadline and Bloodsucker
+ * back into the new one.
+ */
+const SEASON_CHANGED = {
+  error:
+    'This league has started a new season since these settings loaded. Refresh the page, then make your change again.',
+  code: 'SEASON_CHANGED',
+} as const;
 
 export type LeagueSettingsResponseData = ReturnType<typeof toSettingsResponse>;
 
@@ -289,6 +303,10 @@ export async function updateLeagueSettings(input: {
 
   if (!prismaLeague?.settings) {
     return { ok: false, status: 404, body: { error: 'League not found' } };
+  }
+
+  if (typeof body.seasonId === 'string' && body.seasonId !== prismaLeague.activeSeasonId) {
+    return { ok: false, status: 409, body: SEASON_CHANGED };
   }
 
   const nameInput =
@@ -544,9 +562,17 @@ export async function updateLeagueSettings(input: {
 
   // The locks above were read outside any transaction, so a draft start or publication can land
   // between that read and this write. Re-read them under the League row lock (taken by draft
-  // start too) and the settings row lock (taken by publication's write), then write.
+  // start too) and the settings row lock (taken by publication's write), then write. The values
+  // written include ones read above, so a season that started since then refuses the save.
   const saved = await prisma.$transaction(async (tx) => {
     await lockLeagueRow(tx, id);
+    const current = await tx.league.findUnique({
+      where: { id },
+      select: { activeSeasonId: true },
+    });
+    if (current?.activeSeasonId !== prismaLeague.activeSeasonId) {
+      return { refused: SEASON_CHANGED, draftStarted: false };
+    }
     const [lockedSettings] = await tx.$queryRaw<
       { scoringSettingsLockedAt: Date | null; competitionPublishedAt: Date | null }[]
     >`SELECT "scoringSettingsLockedAt", "competitionPublishedAt" FROM "LeagueSettings"
@@ -608,6 +634,7 @@ export async function updateLeagueSettings(input: {
       await tx.leagueCompetitionAudit.create({
         data: buildLeagueFormatAudit({
           leagueId: id,
+          seasonId: prismaLeague.activeSeasonId,
           actorMemberId,
           before: currentFormat,
           after: { leagueFormat, bloodsuckerMemberId },
