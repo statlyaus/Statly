@@ -66,7 +66,8 @@ fetch_fw_results.R → NDJSON stdout → fetchPipeline.ts → resultIngest.ts �
 - `liveGuard.ts` refreshes the fixture every `FIXTURE_REFRESH_MS` (default 15 minutes), then runs the
   stats pipeline only during a live window: a game is `in_progress`, or a game that started in the
   last 6 hours is `final`, so the last game of a day still has its stats fetched once they are posted.
-  A failed fixture refresh skips the cycle.
+  A failed fixture refresh skips the cycle. A run ends by itself after 6 hours. The evening run, the
+  day's last, stays while a live window is open, 11 hours at most.
 - `backfill.ts` loads each season's fixture, then uses the same shared pipeline for bounded historical
   seasons/rounds, and fails the command if the fixture or any requested round fails.
 - `validateMatchData.ts` checks match and player-stat invariants.
@@ -184,8 +185,10 @@ builds it on every change and checks that Node, the R packages and `fetch_fw_rou
 `deploy.sh` is the explicit deployment command. It builds, verifies R packages and deploys the image
 as a Cloud Run **Job** (`statly-etl`), not a service: the live guard is a long-running loop with no
 HTTP listener, so a service could never pass its readiness check, and a job has no public URL. One
-task runs the loop for a bounded AFL game window (`--task-timeout 21600s`, 6 hours); a Cloud
-Scheduler trigger starts executions on AFL match days. The database credential comes from Secret
+task runs the loop for a bounded AFL game window and exits 0, or 1 if it never managed one fixture
+refresh and window check, so a failed execution means a real failure. `--task-timeout 43200s` (12
+hours) is only the backstop. A Cloud Scheduler trigger starts executions on AFL match days. The
+database credential comes from Secret
 Manager (`--set-secrets`): `statly-fantasy-database-url` for `DATABASE_URL` (override the name with
 `ETL_DATABASE_URL_SECRET`); the job's service account needs `roles/secretmanager.secretAccessor` on
 it. The script refuses to deploy when the secret is missing. Deploying does not run the job. It is

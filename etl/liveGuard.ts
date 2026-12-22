@@ -21,7 +21,13 @@ function getFixtureStore(): FixtureStore {
   if (!connectionString) {
     throw new Error('DATABASE_URL environment variable is required');
   }
-  sharedPool = new Pool({ connectionString, max: 2 });
+  // A stalled connection must fail, not hang the loop past the end of its run.
+  sharedPool = new Pool({
+    connectionString,
+    max: 2,
+    connectionTimeoutMillis: 30_000,
+    query_timeout: 60_000,
+  });
   sharedFixtureStore = pgFixtureStore(sharedPool);
   return sharedFixtureStore;
 }
@@ -36,21 +42,17 @@ async function closePool(): Promise<void> {
 
 /**
  * Whether the stats pipeline should run: a game is in progress, or a game that started recently has
- * just turned final (see statsWindowOpen). Games that started before the window are not read.
+ * just turned final (see statsWindowOpen). Games that started before the window are not read. Throws
+ * when PostgreSQL cannot be read: "unknown" must not look like "no game", which can end the run.
  */
 async function isLiveWindow(now = new Date()): Promise<boolean> {
-  try {
-    const since = new Date(now.getTime() - FINAL_STATS_WINDOW_MS).toISOString();
-    const matches = await getFixtureStore().readLiveWindowMatches(since, now.toISOString());
-    const open = statsWindowOpen(matches, now);
-    console.log(
-      `Live window check: ${open ? 'ACTIVE' : 'INACTIVE'} (${matches.length} recent matches)`
-    );
-    return open;
-  } catch (error) {
-    console.error('Error checking live window:', error);
-    return false;
-  }
+  const since = new Date(now.getTime() - FINAL_STATS_WINDOW_MS).toISOString();
+  const matches = await getFixtureStore().readLiveWindowMatches(since, now.toISOString());
+  const open = statsWindowOpen(matches, now);
+  console.log(
+    `Live window check: ${open ? 'ACTIVE' : 'INACTIVE'} (${matches.length} recent matches)`
+  );
+  return open;
 }
 
 /**
@@ -160,13 +162,38 @@ async function refreshFixtureIfDue(now = Date.now()): Promise<void> {
 }
 
 /**
- * Main guard loop
+ * How long one run lasts. Cloud Scheduler starts runs at 12:00 and 18:00 Melbourne time on match
+ * days. The noon run ends after 6 hours, when the evening run takes over. The evening run is the
+ * day's last, so it stays while a stats window is open: a night game's stats can arrive after
+ * midnight. LAST_RUN_MAX_MS ends it whatever is open. It leaves an hour for the pass in progress (at
+ * most two fixture reads and a season sweep, 40 minutes) before the job's 12-hour task timeout,
+ * which would kill the run, retry it and mark it failed.
+ */
+const RUN_MS = 6 * 60 * 60 * 1000;
+const LAST_RUN_MAX_MS = 11 * 60 * 60 * 1000;
+const LAST_RUN_FROM_HOUR = 17;
+
+function isLastRunOfDay(startedAt: number): boolean {
+  const hour = new Intl.DateTimeFormat('en-AU', {
+    timeZone: 'Australia/Melbourne',
+    hour: 'numeric',
+    hourCycle: 'h23',
+  }).format(startedAt);
+  return Number(hour) >= LAST_RUN_FROM_HOUR;
+}
+
+/**
+ * Main guard loop. Returns when the run is over, and throws if no pass of it could read both the
+ * fixture and the stats window, so that a run which did nothing is not reported as a success.
  */
 async function runGuardLoop(): Promise<void> {
   console.log('🚀 Starting Live Guard (PostgreSQL)...');
   getFixtureStore();
+  const startedAt = Date.now();
+  const maxRunMs = isLastRunOfDay(startedAt) ? LAST_RUN_MAX_MS : RUN_MS;
+  let everChecked = false;
 
-  while (true) {
+  while (Date.now() - startedAt < maxRunMs) {
     try {
       try {
         await refreshFixtureIfDue();
@@ -177,12 +204,17 @@ async function runGuardLoop(): Promise<void> {
       }
 
       const isLive = await isLiveWindow();
+      everChecked = true;
 
       if (!isLive) {
         try {
           await refreshResultsIfDue({ live: false });
         } catch (error) {
           console.error('AFL results sweep failed; nothing was written:', error);
+        }
+        if (Date.now() - startedAt >= RUN_MS) {
+          console.log('🏁 Run finished: no game needs stats.');
+          return;
         }
         // No live matches - longer sleep
         await sleep(60000, 30000); // 60-90s
@@ -209,6 +241,10 @@ async function runGuardLoop(): Promise<void> {
       await sleep(30000, 15000); // Sleep on error
     }
   }
+  if (!everChecked) {
+    throw new Error('The run ended without one successful fixture refresh and window check');
+  }
+  console.log('🏁 Run finished: time limit reached.');
 }
 
 // Handle graceful shutdown
@@ -223,10 +259,13 @@ process.on('SIGTERM', () => {
 });
 
 if (require.main === module) {
-  runGuardLoop().catch((error) => {
-    console.error('Fatal error in guard loop:', error);
-    void closePool().finally(() => process.exit(1));
-  });
+  runGuardLoop().then(
+    () => closePool().finally(() => process.exit(0)),
+    (error) => {
+      console.error('Fatal error in guard loop:', error);
+      void closePool().finally(() => process.exit(1));
+    }
+  );
 }
 
-export { isLiveWindow, refreshFixtureIfDue, refreshResultsIfDue, runFetchCycle };
+export { isLiveWindow, refreshFixtureIfDue, refreshResultsIfDue, runFetchCycle, runGuardLoop };

@@ -442,7 +442,7 @@ resource "google_cloud_run_v2_job" "etl" {
     template {
       service_account = google_service_account.workload["etl"].email
       max_retries     = 1
-      timeout         = "21600s" # 6 hours per AFL game window execution
+      timeout         = "43200s" # The run stops itself after 6 to 11 hours (etl/liveGuard.ts)
 
       volumes {
         name = "cloudsql"

@@ -50,9 +50,6 @@ export default [
 
       // Match the root baseline until existing ETL payload types are tightened separately.
       '@typescript-eslint/no-explicit-any': 'off',
-
-      // liveGuard intentionally remains active until its process receives a termination signal.
-      'no-constant-condition': 'off',
     },
   },
 ];
