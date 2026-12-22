@@ -65,6 +65,16 @@ describe('synchronizeFinalsFixtures', () => {
         orderedRegularSeasonMemberIds: ['team-1', 'team-2', 'team-3', 'team-4'],
       })
     ).resolves.toEqual({ updated: 2 });
+    // Only this season's finals: the version alone can still name last season's fixture.
+    expect(prismaMocks.leagueMatchup.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          leagueId: 'league-1',
+          fixtureVersion: 2,
+          OR: expect.arrayContaining([{ competitionRound: { seasonId: 'season-1' } }]),
+        }),
+      })
+    );
     expect(txMocks.leagueMatchup.updateMany).toHaveBeenNthCalledWith(1, {
       where: {
         id: 'semi-1',
