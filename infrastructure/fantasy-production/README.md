@@ -19,8 +19,8 @@ for the separate public AFL Trades site).
     timeout, hard cap `max_instances = 2`, `PRISMA_CONNECTION_LIMIT = 5`)
   - `statly-fantasy-draft-worker` (`Dockerfile --target worker`, manual instance count `1` in
     season / `0` off-season, `PRISMA_CONNECTION_LIMIT = 5`)
-  - `statly-etl` Cloud Run Job (`etl/Dockerfile`, `1Gi` RAM, 6h bounded window, runs only on AFL
-    match days)
+  - `statly-etl` Cloud Run Job (`etl/Dockerfile`, `1Gi` RAM, stops itself after 6 to 11 hours,
+    12h timeout, runs only on AFL match days)
   - `statly-fantasy-migration-gate` Cloud Run Job: not in OpenTofu. `deploy-fantasy-gcp.yml` creates
     and updates it on every deploy to check the live migrations with the draft worker's service
     account ([what to do when it fails](../../docs/runbooks/postgresql-cutover.md#when-the-migration-gate-fails)).

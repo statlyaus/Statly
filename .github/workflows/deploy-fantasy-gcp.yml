@@ -263,6 +263,7 @@ jobs:
               --project="$GCP_PROJECT_ID" \
               --region="$CLOUD_RUN_BG_REGION" \
               --image="${AR_REPO}/etl:${IMAGE_TAG}" \
+              --task-timeout=43200s \
               --quiet
           fi
 

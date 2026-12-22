@@ -12,7 +12,7 @@ PROJECT_ID=${GOOGLE_CLOUD_PROJECT:-"statly-4cbed"}
 REGION=${DEPLOY_REGION:-"australia-southeast2"}
 JOB_NAME="statly-etl"
 ETL_MEMORY=${ETL_MEMORY:-"1Gi"}
-ETL_TASK_TIMEOUT=${ETL_TASK_TIMEOUT:-"21600s"}
+ETL_TASK_TIMEOUT=${ETL_TASK_TIMEOUT:-"43200s"}
 CLOUDSQL_INSTANCE_CONNECTION_NAME=${CLOUDSQL_INSTANCE_CONNECTION_NAME:-""}
 
 # Check requirements
@@ -51,7 +51,7 @@ Rscript -e 'packages <- c("fitzRoy", "jsonlite", "janitor", "dplyr", "stringr");
 echo "✅ R data fetcher dependencies available"
 
 # Deploy as a Cloud Run Job: the live guard is a long-running loop with no HTTP listener, so it
-# cannot be a Cloud Run service. Each execution runs for a bounded AFL match window (default 6h);
+# cannot be a Cloud Run service. Each execution stops itself; the task timeout (default 12h) is the backstop;
 # Cloud Scheduler triggers it on match days. Nothing is public: the job has no URL.
 echo ""
 echo "☁️  Deploying the Cloud Run Job..."
