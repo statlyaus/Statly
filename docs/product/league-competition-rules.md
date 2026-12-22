@@ -40,7 +40,8 @@ tests, and this document together.
 - Only the league owner can start it, from the commissioner page. Co-commissioners cannot.
 - It needs a `COMPLETE` season with a completed draft, and waits until the last regular round began 14
   days ago (`FINAL_ROUND_STAT_CORRECTION_WINDOW_DAYS`), because AFL stat corrections stop re-scoring a
-  season once the league has left it.
+  season once the league has left it. It also waits while a finished match has been reopened by a
+  re-score and is not final again, because the recorded season counts final matches only.
 - The league keeps its members, settings and history. Rosters clear, and there are no keepers. A
   member who was removed or left stays out.
 - The Bloodsucker, the first AFL round, the excluded AFL rounds, the trade deadline and the draft time
@@ -633,7 +634,7 @@ current ladder. The match itself stays a draw. If the seeds cannot be read, no p
 season whose Grand Final was not played has no premier, and a league with no finals series takes its
 ladder leader.
 
-A team keeps playing its fixtures after its manager leaves or is removed, and its results count to the
+A team keeps playing its fixtures after its manager deletes their account, and its results count to the
 end of the season. If it finishes on top it is the premier, in the same way that a departed finalist
 keeps their seed. The live ladder lists only the managers still in the league; the recorded ladder
 lists every team that played.

@@ -113,3 +113,15 @@ export function currentFixtureMatchupWhere(input: {
     OR: [roundlessMatchupWhere(input), { competitionRound: { seasonId: input.seasonId } }],
   } satisfies Prisma.LeagueMatchupWhereInput;
 }
+
+/**
+ * A matchup that was scored and is no longer FINAL: a re-score while one of its AFL matches was not
+ * final writes it back to LIVE, while its round and season stay finished. The scoring job re-scores it
+ * until it is FINAL again. A matchup that was never scored has no score rows and is not one of these.
+ */
+export const REOPENED_MATCHUP = {
+  status: { not: 'FINAL' },
+  homeMemberId: { not: null },
+  awayMemberId: { not: null },
+  scores: { some: {} },
+} satisfies Prisma.LeagueMatchupWhereInput;

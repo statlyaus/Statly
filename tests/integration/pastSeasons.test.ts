@@ -703,6 +703,40 @@ describe('past seasons', () => {
     expect(seasons.map((season) => season.seasonId)).not.toContain(season2028);
   }, 60_000);
 
+  it.each(['a regular round', 'the Grand Final'])(
+    'waits for %s that a re-score has reopened, instead of recording the season without it',
+    async (which) => {
+      await publishSeason(SEASON_2026, 1, 4);
+      await score(1, ROUND_ONE);
+      await score(2, HIGHER_SEEDS_WIN);
+      await score(3, HIGHER_SEEDS_WIN);
+      // What a re-score writes while one of the round's AFL matches is not final.
+      const matchup = await prisma.leagueMatchup.findFirstOrThrow({
+        where: { leagueId: LEAGUE, round: which === 'the Grand Final' ? 3 : 1 },
+        select: { id: true },
+      });
+      const setStatus = async (status: 'LIVE' | 'FINAL') => {
+        await prisma.leagueMatchup.update({ where: { id: matchup.id }, data: { status } });
+        await prisma.leagueMatchupScore.updateMany({
+          where: { matchupId: matchup.id },
+          data: { status },
+        });
+      };
+      await setStatus('LIVE');
+      expect(await settingsStatus()).toBe('COMPLETE');
+
+      await expect(rollOver()).rejects.toMatchObject({ code: 'SEASON_NOT_COMPLETE', status: 409 });
+      expect(await activeSeasonId()).toBe(SEASON_2026);
+      expect(await storedResult()).toBeNull();
+
+      await setStatus('FINAL');
+      await rollOver();
+      expect(parseSeasonResult(await storedResult())).toMatchObject({
+        champion: { outcome: 'GRAND_FINAL_WINNER', memberId: A },
+      });
+    }
+  );
+
   it('leaves no result behind when the rollover fails', async () => {
     await publishSeason(SEASON_2026, 1, 0);
     await score(1, ROUND_ONE);

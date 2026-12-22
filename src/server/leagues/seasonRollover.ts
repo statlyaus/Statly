@@ -2,7 +2,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 
 import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeSeasonDraft';
 
-import { activeSeasonIdOf, currentFixtureRoundWhere } from './activeSeason';
+import { activeSeasonIdOf, currentFixtureRoundWhere, REOPENED_MATCHUP } from './activeSeason';
 import { FINAL_ROUND_STAT_CORRECTION_WINDOW_DAYS } from './finalRoundStatCorrections';
 import { defaultLeagueSeasonYear } from './seasonYear';
 
@@ -50,17 +50,31 @@ export function nextSeasonYear(currentYear: number | null, now: Date): number {
 /**
  * Whether a loaded league may start its next season. The season must be COMPLETE and drafted, and its
  * last regular round must be past the stat-correction window: after a rollover nothing re-scores the
- * old season, so an AFL correction inside the window would be lost.
+ * old season, so an AFL correction inside the window would be lost. For the same reason no matchup may
+ * be waiting for a re-score (`REOPENED_MATCHUP`): the recorded result counts final matchups only.
  */
 export async function loadSeasonRolloverState(
-  client: { leagueCompetitionRound: Pick<PrismaClient['leagueCompetitionRound'], 'aggregate'> },
+  client: {
+    leagueCompetitionRound: Pick<PrismaClient['leagueCompetitionRound'], 'aggregate' | 'count'>;
+  },
   league: SeasonRolloverLeague,
   now: Date
 ): Promise<SeasonRolloverState> {
   const seasonId = activeSeasonIdOf(league);
   const state = { seasonId, nextYear: nextSeasonYear(league.activeSeason?.year ?? null, now) };
 
-  if (league.settings.competitionStatus !== 'COMPLETE') {
+  const currentRounds = currentFixtureRoundWhere({
+    leagueId: league.id,
+    seasonId,
+    fixtureVersion: league.settings.competitionRulesVersion,
+  });
+
+  if (
+    league.settings.competitionStatus !== 'COMPLETE' ||
+    (await client.leagueCompetitionRound.count({
+      where: { ...currentRounds, matchups: { some: REOPENED_MATCHUP } },
+    })) > 0
+  ) {
     return {
       ...state,
       block: {
@@ -81,14 +95,7 @@ export async function loadSeasonRolloverState(
     };
   }
   const { _max } = await client.leagueCompetitionRound.aggregate({
-    where: {
-      ...currentFixtureRoundWhere({
-        leagueId: league.id,
-        seasonId,
-        fixtureVersion: league.settings.competitionRulesVersion,
-      }),
-      phase: 'REGULAR',
-    },
+    where: { ...currentRounds, phase: 'REGULAR' },
     _max: { startsAt: true },
   });
   // A round with no start time is never picked up by the correction sweep, so it holds nothing open.
