@@ -59,6 +59,7 @@ describe('synchronizeFinalsFixtures', () => {
     await expect(
       synchronizeFinalsFixtures({
         leagueId: 'league-1',
+        seasonId: 'season-1',
         fixtureVersion: 2,
         finalsTeams: 4,
         orderedRegularSeasonMemberIds: ['team-1', 'team-2', 'team-3', 'team-4'],
@@ -121,6 +122,7 @@ describe('synchronizeFinalsFixtures', () => {
 
     const result = await synchronizeFinalsFixtures({
       leagueId: 'league-1',
+      seasonId: 'season-1',
       fixtureVersion: 2,
       finalsTeams: 4,
       orderedRegularSeasonMemberIds: ['team-1', 'team-2', 'team-3', 'team-4'],
