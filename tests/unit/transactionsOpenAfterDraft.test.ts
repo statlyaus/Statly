@@ -2,6 +2,8 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { LeagueBusyError } from '@/server/leagues/leagueRowLock';
+
 const DRAFT_NOT_COMPLETE = {
   open: false as const,
   code: 'DRAFT_NOT_COMPLETE' as const,
@@ -15,6 +17,11 @@ const mocks = vi.hoisted(() => ({
       message: string
     ) {
       super(message);
+    }
+  },
+  TransactionsClosedError: class extends Error {
+    constructor(readonly window: { reason: string; code: string }) {
+      super(window.reason);
     }
   },
   getAuthenticatedUserId: vi.fn(),
@@ -40,6 +47,7 @@ vi.mock('@/server/players/playerIdentityService', () => ({
 }));
 vi.mock('@/server/leagues/transactionWindow', () => ({
   getTransactionWindow: mocks.getTransactionWindow,
+  TransactionsClosedError: mocks.TransactionsClosedError,
   transactionsClosedResponse: (window: typeof DRAFT_NOT_COMPLETE) =>
     NextResponse.json({ error: window.reason, code: window.code }, { status: 409 }),
 }));
@@ -163,6 +171,35 @@ describe('waiver claim refusals once transactions are open', () => {
 
     expect(response.status).toBe(status);
     await expect(response.json()).resolves.toEqual({ error: message });
+  });
+
+  it.each([
+    [
+      'the window closed before the League lock was taken',
+      new mocks.TransactionsClosedError(DRAFT_NOT_COMPLETE),
+      409,
+      { error: DRAFT_NOT_COMPLETE.reason, code: DRAFT_NOT_COMPLETE.code },
+    ],
+    [
+      'another writer holds the league',
+      new LeagueBusyError('league-1'),
+      503,
+      { error: new LeagueBusyError('league-1').message, code: 'LEAGUE_BUSY' },
+    ],
+  ])('says so when %s', async (_, error, status, body) => {
+    mocks.submitClaim.mockRejectedValue(error);
+    const { POST } = await import('@/app/api/leagues/[id]/waivers/submit/route');
+
+    const response = await POST(
+      jsonRequest('http://localhost/api/leagues/league-1/waivers/submit', {
+        teamId: 'team-1',
+        playerId: 'player-1',
+      }),
+      { params: Promise.resolve({ id: 'league-1' }) }
+    );
+
+    expect(response.status).toBe(status);
+    await expect(response.json()).resolves.toEqual(body);
   });
 
   it.each([7.5, '7', -1])('refuses the FAAB bid %s before storing anything', async (bidAmount) => {

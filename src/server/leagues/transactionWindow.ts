@@ -1,5 +1,5 @@
-import 'server-only';
-
+// No `server-only` import: the waiver claim store asks this guard, and the browser-test fixtures load
+// that store outside Next.js.
 import { NextResponse } from 'next/server';
 
 import { prisma } from '@/lib/prisma';
@@ -25,6 +25,14 @@ export type TransactionWindow =
   | { open: false; code: 'DRAFT_NOT_COMPLETE'; reason: string }
   | { open: false; code: 'BLOODSUCKER_WINDOW_OPEN'; reason: string; closesAt: string }
   | { open: false; code: 'BLOODSUCKER_AUTO_FILL_PENDING'; reason: string };
+
+/** Thrown by a command that re-checks the window under the League lock; answer with `window`. */
+export class TransactionsClosedError extends Error {
+  constructor(readonly window: Extract<TransactionWindow, { open: false }>) {
+    super(window.reason);
+    this.name = 'TransactionsClosedError';
+  }
+}
 
 export const BLOODSUCKER_AUTO_FILL_PENDING_MESSAGE =
   "The Bloodsucker's window has closed and its empty roster spots are being filled. Adds, drops, waiver claims and trades open in a few minutes.";

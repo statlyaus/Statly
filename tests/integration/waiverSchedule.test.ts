@@ -84,7 +84,15 @@ beforeEach(async () => {
       settingsId: SETTINGS,
     },
   });
-  await activateLeagueSeason(prisma, LEAGUE);
+  // Claims open once the season's draft is complete.
+  await prisma.draft.create({
+    data: {
+      leagueId: LEAGUE,
+      seasonId: await activateLeagueSeason(prisma, LEAGUE),
+      status: 'COMPLETED',
+      totalPicks: 0,
+    },
+  });
   await prisma.leagueMember.create({
     data: { id: MEMBER, leagueId: LEAGUE, userId: USER, role: 'OWNER', teamName: 'Early Risers' },
   });

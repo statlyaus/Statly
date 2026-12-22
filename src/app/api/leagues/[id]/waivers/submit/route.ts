@@ -5,8 +5,10 @@ import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { logger, withTiming } from '@/lib/logger';
 import { withMetrics } from '@/lib/metrics';
 import { getLeagueMembershipAccess } from '@/server/leagues/membership';
+import { LeagueBusyError } from '@/server/leagues/leagueRowLock';
 import {
   getTransactionWindow,
+  TransactionsClosedError,
   transactionsClosedResponse,
 } from '@/server/leagues/transactionWindow';
 import {
@@ -124,6 +126,11 @@ export const POST = withMetrics(
         { status: 201 }
       );
     } catch (err) {
+      // The store re-checks the window under the League lock.
+      if (err instanceof TransactionsClosedError) return transactionsClosedResponse(err.window);
+      if (err instanceof LeagueBusyError) {
+        return NextResponse.json({ error: err.message, code: err.code }, { status: err.status });
+      }
       const refusal = claimRefusal(err);
       if (refusal) return NextResponse.json({ error: refusal.error }, { status: refusal.status });
       logger.apiError('POST', '/api/leagues/[id]/waivers/submit', err);

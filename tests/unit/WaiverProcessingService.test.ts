@@ -123,8 +123,23 @@ function createClaimStoreMock() {
   };
 }
 
+// What a submit reads first: the League row lock, then a transaction window that is open.
+const openLeague = () => ({
+  $queryRaw: vi.fn().mockResolvedValue([]),
+  draft: {
+    findFirst: vi.fn().mockResolvedValue({
+      id: 'draft-1',
+      status: 'COMPLETED',
+      completedAt: new Date('2026-03-01T00:00:00.000Z'),
+      seasonId: 'season-1',
+      league: { settings: { leagueFormat: 'STANDARD' } },
+    }),
+  },
+});
+
 function createSubmitDbMock() {
   const db = {
+    ...openLeague(),
     league: {
       findUnique: vi.fn().mockResolvedValue({
         activeSeasonId: 'season-1',
@@ -1071,6 +1086,24 @@ describe('PrismaWaiverClaimStore', () => {
   };
   const FAAB_SETTINGS = { system: 'FAAB', faabBudget: 100 };
 
+  it('locks the league first and refuses the claim when transactions have closed since', async () => {
+    const db = createSubmitDbMock();
+    db.draft.findFirst.mockResolvedValue(null);
+    const store = new PrismaWaiverClaimStore(db as never);
+
+    await expect(
+      store.submitClaim({ ...SUBMIT, waiverSettings: { system: 'PRIORITY' } })
+    ).rejects.toMatchObject({
+      name: 'TransactionsClosedError',
+      window: { code: 'DRAFT_NOT_COMPLETE' },
+    });
+    expect(db.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      db.draft.findFirst.mock.invocationCallOrder[0]!
+    );
+    expect(db.waiverPriority.createMany).not.toHaveBeenCalled();
+    expect(db.teamAction.create).not.toHaveBeenCalled();
+  });
+
   it('refuses a claim whose drop player is not on the caller roster', async () => {
     const db = createSubmitDbMock();
     const store = new PrismaWaiverClaimStore(db as never);
@@ -1173,6 +1206,7 @@ describe('PrismaWaiverClaimStore', () => {
   it('seeds missing canonical waiver priorities from reverse final draft pick order', async () => {
     const joinedAt = new Date('2026-06-01T00:00:00.000Z');
     const db = {
+      ...openLeague(),
       league: {
         findUnique: vi.fn().mockResolvedValue({
           activeSeasonId: 'season-1',
@@ -1262,7 +1296,7 @@ describe('PrismaWaiverClaimStore', () => {
     expect(await store.claimPending(tx as never, pending)).toEqual(expect.any(Date));
     expect(await store.claimPending(tx as never, pending)).toBeNull();
     expect(tx.teamAction.updateMany).toHaveBeenCalledWith({
-      where: { id: 'action-1', status: 'PENDING' },
+      where: { id: 'action-1', ...ACTIVE_SEASON, status: 'PENDING' },
       data: { status: 'PROCESSED', processedAt: expect.any(Date) },
     });
 

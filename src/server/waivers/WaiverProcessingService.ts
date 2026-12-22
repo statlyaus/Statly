@@ -4,7 +4,11 @@ import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 import { findBiteFreeze } from '@/server/leagues/bitePending';
-import { lockLeagueRowOrBusy, SCHEDULED_LEAGUE_LOCK } from '@/server/leagues/leagueRowLock';
+import {
+  INTERACTIVE_LEAGUE_LOCK,
+  lockLeagueRowOrBusy,
+  SCHEDULED_LEAGUE_LOCK,
+} from '@/server/leagues/leagueRowLock';
 import { inActiveSeason, requireActiveSeasonId } from '@/server/leagues/activeSeason';
 import { activeSeasonDraftWhere } from '@/server/draft/activeSeasonDraft';
 import { invalidatePendingTradesForPlayers } from '@/server/leagues/pendingTradeInvalidation';
@@ -13,6 +17,7 @@ import {
   findPlayersLockedForMove,
   removePlayersFromOpenLineups,
 } from '@/server/leagues/playerMoveLock';
+import { getTransactionWindow, TransactionsClosedError } from '@/server/leagues/transactionWindow';
 import { resolveCanonicalPlayerId } from '@/server/players/playerIdentityService';
 import {
   evaluateRosterExchangeCapacity,
@@ -977,6 +982,12 @@ export class PrismaWaiverClaimStore implements ClaimStore {
     };
 
     const action = await this.db.$transaction(async (tx) => {
+      // The League row first, as every other League-row writer takes it, then the window again: the
+      // owner may have started the next season since the route checked. The rollover takes the same
+      // lock, so a claim either commits before it and is closed by it, or is refused here.
+      await lockLeagueRowOrBusy(tx, input.leagueId, INTERACTIVE_LEAGUE_LOCK.waitMs);
+      const window = await getTransactionWindow(input.leagueId, tx, { memberId: member.id });
+      if (!window.open) throw new TransactionsClosedError(window);
       const seasonId = await requireActiveSeasonId(tx, input.leagueId);
       await this.assertClaimFitsRoster(tx, input, member.id);
       await this.ensureLeaguePriorityRows(tx, input.leagueId, seasonId, input.waiverSettings);
@@ -1031,7 +1042,7 @@ export class PrismaWaiverClaimStore implements ClaimStore {
         },
         select: { id: true },
       });
-    });
+    }, INTERACTIVE_LEAGUE_LOCK.transaction);
 
     const claim: WaiverClaim = {
       id: action.id,
@@ -1054,11 +1065,12 @@ export class PrismaWaiverClaimStore implements ClaimStore {
   }
 
   // Takes the claim inside the settling transaction. The status is provisional until the commit
-  // (`rejectClaim` overwrites it), and the row lock makes a second run's attempt wait, then skip.
+  // (`rejectClaim` overwrites it), and the row lock makes a second run's attempt wait, then skip. A
+  // claim of a season that has ended since the run loaded it is skipped too.
   async claimPending(tx: WaiverSettlementTransaction, claim: WaiverClaim): Promise<Date | null> {
     const processedAt = new Date();
     const { count } = await tx.teamAction.updateMany({
-      where: { id: claim.id, status: 'PENDING' },
+      where: { id: claim.id, ...inActiveSeason(claim.leagueId), status: 'PENDING' },
       data: { status: 'PROCESSED', processedAt },
     });
     return count === 1 ? processedAt : null;

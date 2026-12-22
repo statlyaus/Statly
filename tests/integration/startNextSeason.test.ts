@@ -49,13 +49,17 @@ import { draftRepository } from '@/server/draft/repository/DraftRepository';
 import { DraftApplicationService } from '@/server/draft/services/DraftApplicationService';
 import { ensureLeagueDraftSetupConverged } from '@/server/draft/services/DraftSetupConvergenceService';
 import { sweepDueBloodsuckerBites } from '@/server/leagues/bloodsuckerAutoBite';
+import { drawBloodsucker, loadBloodsuckerLobbyState } from '@/server/leagues/bloodsuckerDraw';
 import { publishCompetition } from '@/server/leagues/competitionService';
 import type { CompetitionRules } from '@/server/leagues/competitionRules';
 import { ensureDefaultLineups } from '@/server/leagues/defaultLineups';
+import { lockLeagueRow } from '@/server/leagues/leagueRowLock';
+import { getLeagueSettings, updateLeagueSettings } from '@/server/leagues/leagueSettingsService';
 import { recalculateLeagueRoundMatchups } from '@/server/leagues/matchupReadModel';
 import { scoreStartedLeagueRounds } from '@/server/leagues/roundScoringSchedule';
 import { startNextSeason } from '@/server/leagues/startNextSeason';
 import { processDueLeagueTrades } from '@/server/leagues/trades/tradeService';
+import { TransactionsClosedError } from '@/server/leagues/transactionWindow';
 import { RosterProjectionService } from '@/server/rosters/RosterProjectionService';
 import {
   PrismaWaiverClaimStore,
@@ -278,6 +282,69 @@ async function lastSeasonRecord() {
 
 const start = (userId = OWNER, now = NOW, fromSeasonId = LAST_SEASON) =>
   startNextSeason({ leagueId: LEAGUE, userId, fromSeasonId, now });
+
+/** Waits until `count` sessions of this database are blocked on a lock. */
+async function waitForLockWaiters(count: number) {
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    const [row] = await prisma.$queryRaw<{ waiting: bigint }[]>`
+      SELECT count(*) AS waiting FROM pg_stat_activity
+      WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+    if (Number(row!.waiting) >= count) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error(`${count} sessions never waited on a lock`);
+}
+
+/**
+ * Runs two commands that both need the League row, so the second has done its unlocked reads before
+ * the first commits: a third transaction holds the row until both are queued on it, in this order.
+ */
+async function race<A, B>(first: () => Promise<A>, second: () => Promise<B>) {
+  let release!: () => void;
+  const mayCommit = new Promise<void>((resolve) => (release = resolve));
+  let locked!: () => void;
+  const lockHeld = new Promise<void>((resolve) => (locked = resolve));
+  const holder = prisma.$transaction(
+    async (tx) => {
+      await lockLeagueRow(tx, LEAGUE);
+      locked();
+      await mayCommit;
+    },
+    { timeout: 20_000 }
+  );
+  await lockHeld;
+  try {
+    const one = Promise.allSettled([first()]);
+    await waitForLockWaiters(1);
+    const two = Promise.allSettled([second()]);
+    await waitForLockWaiters(2);
+    release();
+    return [(await one)[0], (await two)[0]] as const;
+  } finally {
+    release();
+    await holder;
+  }
+}
+
+const waiverStore = () => new PrismaWaiverClaimStore(prisma);
+
+/** A claim that swaps one of the manager's own players for a free agent, as the submit route sends it. */
+async function submitManagerClaim() {
+  const { playerId } = await prisma.leagueRosterPlayer.findFirstOrThrow({
+    where: { leagueId: LEAGUE, memberId: memberOf(MANAGER!) },
+  });
+  const store = waiverStore();
+  return store.submitClaim({
+    leagueId: LEAGUE,
+    userId: MANAGER!,
+    teamId: memberOf(MANAGER!),
+    playerId: `${P}-free-agent`,
+    dropPlayerId: playerId,
+    priority: 1,
+    bidAmount: 5,
+    waiverSettings: await store.loadWaiverSettings(LEAGUE),
+  });
+}
 
 async function expectRefused(attempt: Promise<unknown>, code: string, status: number) {
   await expect(attempt).rejects.toMatchObject({ code, status });
@@ -602,6 +669,171 @@ describe('starting the next season', () => {
     expect(await openBusiness()).toEqual(closed);
     expect(await prisma.leagueRosterPlayer.count({ where: { leagueId: LEAGUE } })).toBe(0);
   }, 60_000);
+
+  it('refuses a waiver claim that was waiting while the season changed', async () => {
+    const [rollover, claim] = await race(start, submitManagerClaim);
+
+    expect(rollover.status).toBe('fulfilled');
+    expect(claim).toMatchObject({
+      status: 'rejected',
+      reason: { name: 'TransactionsClosedError', window: { code: 'DRAFT_NOT_COMPLETE' } },
+    });
+    expect((claim as PromiseRejectedResult).reason).toBeInstanceOf(TransactionsClosedError);
+    expect(await prisma.teamAction.count({ where: { leagueId: LEAGUE } })).toBe(0);
+    expect(
+      await prisma.waiverPriority.count({
+        where: { leagueId: LEAGUE, seasonId: await activeSeasonId() },
+      })
+    ).toBe(0);
+  }, 60_000);
+
+  it('cancels a waiver claim that commits just before the season changes', async () => {
+    const [claim, rollover] = await race(submitManagerClaim, start);
+
+    expect(rollover.status).toBe('fulfilled');
+    expect(claim.status).toBe('fulfilled');
+    expect(
+      await prisma.teamAction.findMany({
+        where: { leagueId: LEAGUE },
+        select: { seasonId: true, status: true },
+      })
+    ).toEqual([{ seasonId: LAST_SEASON, status: 'CANCELLED' }]);
+  }, 60_000);
+
+  it('does not settle a claim of the ended season that a waiver run had already loaded', async () => {
+    const { id } = await submitManagerClaim();
+    const store = waiverStore();
+    const claim = (await store.loadClaim(LEAGUE, id))!;
+    const waiverSettings = await store.loadWaiverSettings(LEAGUE);
+    await start();
+    // Even a row the rollover did not close is left alone.
+    await prisma.teamAction.update({ where: { id }, data: { status: 'PENDING' } });
+
+    const run = await new WaiverProcessingService(prisma, store).processClaims({
+      leagueId: LEAGUE,
+      waiverSettings,
+      claims: [claim],
+    });
+
+    expect(run).toEqual({ processed: 0, results: [] });
+    expect(await prisma.teamAction.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      status: 'PENDING',
+    });
+    expect(await prisma.leagueRosterPlayer.count({ where: { leagueId: LEAGUE } })).toBe(0);
+  }, 60_000);
+
+  describe('league settings from before the season changed', () => {
+    const save = (body: Record<string, unknown>) =>
+      updateLeagueSettings({ leagueId: LEAGUE, actorMemberId: memberOf(OWNER!), body });
+    const seasonSettings = () =>
+      prisma.leagueSettings.findUniqueOrThrow({
+        where: { id: SETTINGS },
+        select: { startAt: true, tradeDeadline: true, bloodsuckerMemberId: true },
+      });
+    const CLEARED = { startAt: null, tradeDeadline: null, bloodsuckerMemberId: null };
+
+    beforeEach(async () => {
+      await prisma.leagueSettings.update({
+        where: { id: SETTINGS },
+        data: {
+          leagueFormat: 'BLOODSUCKER',
+          bloodsuckerMemberId: memberOf(MANAGER!),
+          faabBudget: null,
+          startAt: new Date('2026-02-01T00:00:00.000Z'),
+        },
+      });
+    });
+
+    it('refuses a save that was waiting while the season changed', async () => {
+      const [rollover, saved] = await race(start, () => save({ league: { name: 'Renamed' } }));
+
+      expect(rollover.status).toBe('fulfilled');
+      expect(saved).toMatchObject({
+        status: 'fulfilled',
+        value: { ok: false, status: 409, body: { code: 'SEASON_CHANGED' } },
+      });
+      expect(await seasonSettings()).toEqual(CLEARED);
+      const league = await prisma.league.findUniqueOrThrow({ where: { id: LEAGUE } });
+      expect(league.name).toBe('Next season');
+    }, 60_000);
+
+    it('refuses the whole form sent back by a page left open since last season', async () => {
+      const page = await getLeagueSettings(LEAGUE);
+      if (!page.ok) throw new Error('settings did not load');
+      expect(page.data).toMatchObject({
+        seasonId: LAST_SEASON,
+        draft: { draftDate: '2026-02-01T00:00:00.000Z' },
+        format: { bloodsuckerMemberId: memberOf(MANAGER!) },
+      });
+      await start();
+
+      await expect(save(page.data)).resolves.toMatchObject({
+        ok: false,
+        status: 409,
+        body: { code: 'SEASON_CHANGED' },
+      });
+      expect(await seasonSettings()).toEqual(CLEARED);
+    }, 60_000);
+  });
+
+  it.each([
+    ['names its season', false],
+    ['is from before draws named their season', true],
+  ])(
+    'draws a new Bloodsucker each season when last season’s draw %s',
+    async (_, unnamed) => {
+      // Last season's draw, made before its draft: same league, same winner still in it.
+      await prisma.leagueSettings.update({
+        where: { id: SETTINGS },
+        data: { leagueFormat: 'BLOODSUCKER', faabBudget: null },
+      });
+      await prisma.draft.updateMany({
+        where: { leagueId: LEAGUE },
+        data: { status: 'SCHEDULED', startedAt: null, lobbyStatus: 'COUNTDOWN' },
+      });
+      await prisma.leagueRosterPlayer.updateMany({
+        where: { leagueId: LEAGUE },
+        data: { pickId: null },
+      });
+      await prisma.pick.deleteMany({ where: { draft: { leagueId: LEAGUE } } });
+      const draw = (pickIndex: () => number) =>
+        drawBloodsucker({ leagueId: LEAGUE, userId: OWNER!, pickIndex });
+      const lobby = () => loadBloodsuckerLobbyState({ leagueId: LEAGUE, userId: OWNER! });
+      const first = await draw(() => 0);
+      if (unnamed) {
+        await prisma.$executeRaw`UPDATE "LeagueCompetitionAudit"
+        SET "payloadJson" = "payloadJson" - 'seasonId' WHERE "id" = ${first.draw!.drawId}`;
+      }
+      // Still this season's draw, so it cannot be repeated.
+      expect(await lobby()).toMatchObject({ method: 'DRAW', canDraw: false, draw: first.draw });
+      await expect(draw(() => 1)).rejects.toMatchObject({ code: 'BLOODSUCKER_ALREADY_DRAWN' });
+      await prisma.draft.updateMany({ where: { leagueId: LEAGUE }, data: { status: 'COMPLETED' } });
+      const audit = () =>
+        prisma.leagueCompetitionAudit.findUniqueOrThrow({ where: { id: first.draw!.drawId } });
+      const lastSeasonAudit = await audit();
+
+      const { seasonId } = await start();
+
+      expect(await lobby()).toMatchObject({
+        bloodsucker: null,
+        method: null,
+        draw: null,
+        canDraw: true,
+        drawBlockedReason: null,
+      });
+      const second = await draw(() => 1);
+      expect(second.draw!.drawId).not.toBe(first.draw!.drawId);
+      expect(second.bloodsucker!.memberId).not.toBe(first.bloodsucker!.memberId);
+      expect(second).toMatchObject({ method: 'DRAW', canDraw: false });
+      const newAudit = await prisma.leagueCompetitionAudit.findUniqueOrThrow({
+        where: { id: second.draw!.drawId },
+      });
+      expect(newAudit.payloadJson).toMatchObject({ seasonId });
+      expect(await audit()).toEqual(lastSeasonAudit);
+      await expect(draw(() => 0)).rejects.toMatchObject({ code: 'BLOODSUCKER_ALREADY_DRAWN' });
+    },
+    60_000
+  );
 
   it('carries over mutes that are still running, and no other chat', async () => {
     const mute = (reason: string, extra: { expiresAt?: Date; revokedAt?: Date }) => ({

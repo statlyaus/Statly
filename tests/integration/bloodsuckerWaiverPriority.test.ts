@@ -177,6 +177,16 @@ describe.sequential('Bloodsucker waiver priority', () => {
         where: { id: SUCKER },
         data: { joinedAt: new Date(Date.now() + 60_000) },
       });
+      // Drafted, but its order was never projected.
+      await prisma.draft.create({
+        data: {
+          id: DRAFT,
+          leagueId: LEAGUE,
+          seasonId: await activateLeagueSeason(prisma, LEAGUE),
+          status: 'COMPLETED',
+          totalPicks: 0,
+        },
+      });
       await claim(LATE_USER, FREE_1);
 
       expect((await priorities())[0]).toBe(`1:${SUCKER}`);
