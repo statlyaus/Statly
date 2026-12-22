@@ -187,6 +187,7 @@ async function main() {
     data: {
       id: DRAFT_ID,
       leagueId: LEAGUE_ID,
+      seasonId: season.id,
       status: 'COMPLETED',
       currentPick: 7,
       totalPicks: 6,

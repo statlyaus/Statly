@@ -8,6 +8,7 @@ import type { Prisma } from '@prisma/client';
 
 import { parseLeagueFormat } from '@/lib/leagueFormatOptions';
 import type { LeagueFormat } from '@/types/leagues';
+import { activeSeasonDraftWhere } from '@/server/draft/activeSeasonDraft';
 
 import { isActivePrismaMembership } from './activeMembership';
 
@@ -132,7 +133,7 @@ export async function findLeagueFormatStartBlocker(
   const bloodsuckerMemberId = league.settings.bloodsuckerMemberId;
   if (league.settings.leagueFormat === 'BLOODSUCKER' && bloodsuckerMemberId) {
     const slots = await tx.draftOrder.count({
-      where: { memberId: bloodsuckerMemberId, draft: { leagueId } },
+      where: { memberId: bloodsuckerMemberId, draft: activeSeasonDraftWhere(leagueId) },
     });
     if (slots > 0) {
       return {

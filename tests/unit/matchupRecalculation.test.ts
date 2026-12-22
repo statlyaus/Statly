@@ -10,7 +10,7 @@ const prismaMocks = vi.hoisted(() => {
     $transaction: vi.fn(),
     $executeRaw: vi.fn(),
     league: { findUnique: vi.fn() },
-    leagueCompetitionRound: { findUnique: vi.fn(), update: vi.fn(), count: vi.fn() },
+    leagueCompetitionRound: { findFirst: vi.fn(), update: vi.fn(), count: vi.fn() },
     leagueMatchup: { findMany: vi.fn(), update: vi.fn() },
     leagueMatchupScore: { upsert: vi.fn(), findMany: vi.fn() },
     leagueStanding: { upsert: vi.fn() },
@@ -34,6 +34,10 @@ import {
   recalculateLeagueRoundMatchups,
   resolveRecalculatedMatchupStatus,
 } from '@/server/leagues/matchupReadModel';
+import {
+  currentFixtureMatchupWhere,
+  currentFixtureRoundWhere,
+} from '@/server/leagues/activeSeason';
 
 function leagueWithFixtureVersion(competitionRulesVersion: number) {
   return {
@@ -66,7 +70,7 @@ describe('recalculateLeagueRoundMatchups AFL round mapping', () => {
 
   it('loads provider data using the mapped AFL round for a versioned fixture', async () => {
     prismaMocks.league.findUnique.mockResolvedValue(leagueWithFixtureVersion(7));
-    prismaMocks.leagueCompetitionRound.findUnique.mockResolvedValue({ aflRound: 12 });
+    prismaMocks.leagueCompetitionRound.findFirst.mockResolvedValue({ aflRound: 12 });
     prismaMocks.leagueMatchup.findMany.mockResolvedValue([
       { id: 'matchup-1', homeMemberId: 'member-1', awayMemberId: 'member-2' },
     ]);
@@ -89,14 +93,13 @@ describe('recalculateLeagueRoundMatchups AFL round mapping', () => {
 
     await recalculateLeagueRoundMatchups({ leagueId: 'league-1', round: 4 });
 
-    expect(prismaMocks.leagueCompetitionRound.findUnique).toHaveBeenCalledWith({
-      where: {
-        leagueId_fixtureVersion_round: { leagueId: 'league-1', fixtureVersion: 7, round: 4 },
-      },
+    const currentFixture = { leagueId: 'league-1', seasonId: 'season-1', fixtureVersion: 7 };
+    expect(prismaMocks.leagueCompetitionRound.findFirst).toHaveBeenCalledWith({
+      where: { ...currentFixtureRoundWhere(currentFixture), round: 4 },
       select: { aflRound: true, season: { select: { year: true } } },
     });
     expect(prismaMocks.leagueMatchup.findMany).toHaveBeenCalledWith({
-      where: { leagueId: 'league-1', round: 4, fixtureVersion: 7 },
+      where: { ...currentFixtureMatchupWhere(currentFixture), round: 4 },
     });
     expect(etlMocks.getRoundMatchesResult).toHaveBeenCalledWith(new Date().getFullYear(), 12);
     expect(etlMocks.getRoundPlayerStatsResult).toHaveBeenCalledWith(new Date().getFullYear(), 12);
@@ -104,7 +107,7 @@ describe('recalculateLeagueRoundMatchups AFL round mapping', () => {
 
   it('loads provider data for the season year of the round, not the calendar year', async () => {
     prismaMocks.league.findUnique.mockResolvedValue(leagueWithFixtureVersion(7));
-    prismaMocks.leagueCompetitionRound.findUnique.mockResolvedValue({
+    prismaMocks.leagueCompetitionRound.findFirst.mockResolvedValue({
       aflRound: 12,
       season: { year: 2025 },
     });
@@ -136,7 +139,7 @@ describe('recalculateLeagueRoundMatchups AFL round mapping', () => {
 
   it('refuses to recalculate a finalized round that still has an unscored matchup', async () => {
     prismaMocks.league.findUnique.mockResolvedValue(leagueWithFixtureVersion(7));
-    prismaMocks.leagueCompetitionRound.findUnique.mockResolvedValue({ aflRound: 12 });
+    prismaMocks.leagueCompetitionRound.findFirst.mockResolvedValue({ aflRound: 12 });
     prismaMocks.leagueMatchup.findMany.mockResolvedValue([
       { id: 'matchup-1', homeMemberId: 'member-1', awayMemberId: 'member-2', status: 'FINAL' },
       { id: 'matchup-2', homeMemberId: 'member-3', awayMemberId: 'member-4', status: 'SCHEDULED' },
@@ -210,13 +213,13 @@ describe('recalculateLeagueRoundMatchups AFL round mapping', () => {
 
     await recalculateLeagueRoundMatchups({ leagueId: 'league-1', round: 4 });
 
-    expect(prismaMocks.leagueCompetitionRound.findUnique).not.toHaveBeenCalled();
+    expect(prismaMocks.leagueCompetitionRound.findFirst).not.toHaveBeenCalled();
     expect(etlMocks.getRoundMatchesResult).toHaveBeenCalledWith(new Date().getFullYear(), 4);
   });
 
   it('does not fetch or score a versioned round whose AFL mapping is unavailable', async () => {
     prismaMocks.league.findUnique.mockResolvedValue(leagueWithFixtureVersion(7));
-    prismaMocks.leagueCompetitionRound.findUnique.mockResolvedValue({ aflRound: null });
+    prismaMocks.leagueCompetitionRound.findFirst.mockResolvedValue({ aflRound: null });
 
     const result = await recalculateLeagueRoundMatchups({ leagueId: 'league-1', round: 4 });
 
@@ -227,7 +230,7 @@ describe('recalculateLeagueRoundMatchups AFL round mapping', () => {
 
   it('does not calculate scores when the round-scoped stats provider fails', async () => {
     prismaMocks.league.findUnique.mockResolvedValue(leagueWithFixtureVersion(7));
-    prismaMocks.leagueCompetitionRound.findUnique.mockResolvedValue({ aflRound: 12 });
+    prismaMocks.leagueCompetitionRound.findFirst.mockResolvedValue({ aflRound: 12 });
     etlMocks.getRoundPlayerStatsResult.mockResolvedValue({
       ok: false,
       error: new Error('provider unavailable'),
@@ -262,7 +265,7 @@ describe('recalculateLeagueRoundMatchups AFL round mapping', () => {
     },
   ])('does not load stats or score when the only matchup has $scenario', async ({ lineups }) => {
     prismaMocks.league.findUnique.mockResolvedValue(leagueWithFixtureVersion(7));
-    prismaMocks.leagueCompetitionRound.findUnique.mockResolvedValue({ aflRound: 12 });
+    prismaMocks.leagueCompetitionRound.findFirst.mockResolvedValue({ aflRound: 12 });
     prismaMocks.leagueMatchup.findMany.mockResolvedValue([
       {
         id: 'matchup-1',
@@ -292,7 +295,7 @@ describe('recalculateLeagueRoundMatchups AFL round mapping', () => {
 
   it('does not score or finalize when provider stats omit a lineup player', async () => {
     prismaMocks.league.findUnique.mockResolvedValue(leagueWithFixtureVersion(7));
-    prismaMocks.leagueCompetitionRound.findUnique.mockResolvedValue({ aflRound: 12 });
+    prismaMocks.leagueCompetitionRound.findFirst.mockResolvedValue({ aflRound: 12 });
     prismaMocks.leagueMatchup.findMany.mockResolvedValue([
       {
         id: 'matchup-1',
@@ -376,7 +379,7 @@ describe('recalculateLeagueRoundMatchups AFL round mapping', () => {
 
   it('carries lineups forward for every matchup participant before scoring', async () => {
     prismaMocks.league.findUnique.mockResolvedValue(leagueWithFixtureVersion(7));
-    prismaMocks.leagueCompetitionRound.findUnique.mockResolvedValue({ aflRound: 12 });
+    prismaMocks.leagueCompetitionRound.findFirst.mockResolvedValue({ aflRound: 12 });
     prismaMocks.leagueMatchup.findMany.mockResolvedValue([
       { id: 'matchup-1', homeMemberId: 'member-1', awayMemberId: 'member-2' },
       { id: 'matchup-2', homeMemberId: 'member-3', awayMemberId: null, byeMemberId: 'member-3' },
@@ -393,7 +396,7 @@ describe('recalculateLeagueRoundMatchups AFL round mapping', () => {
 
   it('scores the matchups that have lineups when another matchup is missing one', async () => {
     prismaMocks.league.findUnique.mockResolvedValue(leagueWithFixtureVersion(7));
-    prismaMocks.leagueCompetitionRound.findUnique.mockResolvedValue({ aflRound: 12 });
+    prismaMocks.leagueCompetitionRound.findFirst.mockResolvedValue({ aflRound: 12 });
     prismaMocks.leagueMatchup.findMany.mockResolvedValue([
       { id: 'matchup-1', homeMemberId: 'member-1', awayMemberId: 'member-2' },
       { id: 'matchup-2', homeMemberId: 'member-3', awayMemberId: 'member-4' },
@@ -445,7 +448,7 @@ describe('recalculateLeagueRoundMatchups AFL round mapping', () => {
   });
   it('writes every score, the final round and the standings in one locked transaction', async () => {
     prismaMocks.league.findUnique.mockResolvedValue(leagueWithFixtureVersion(7));
-    prismaMocks.leagueCompetitionRound.findUnique.mockResolvedValue({ aflRound: 12 });
+    prismaMocks.leagueCompetitionRound.findFirst.mockResolvedValue({ aflRound: 12 });
     prismaMocks.leagueMatchup.findMany.mockResolvedValue([
       { id: 'matchup-1', homeMemberId: 'member-1', awayMemberId: 'member-2' },
       { id: 'matchup-2', homeMemberId: 'member-3', awayMemberId: 'member-4' },

@@ -95,12 +95,13 @@ export async function POST(request: NextRequest) {
         },
       });
       // The final pick seeds waiver priority in the active season, so the draft needs one to complete.
-      await startLeagueSeason(tx, league.id, draftStartTime);
+      const seasonId = await startLeagueSeason(tx, league.id, draftStartTime);
 
       // Create draft
       const draft = await tx.draft.create({
         data: {
           leagueId: league.id,
+          seasonId,
           status: DraftStatus.SCHEDULED,
           lobbyStatus: 'CLOSED',
           lobbyOpenAt: lobbyOpenTime,

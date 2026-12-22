@@ -11,6 +11,8 @@ const rosterSwap = vi.hoisted(() => ({
 }));
 vi.mock('@/server/leagues/pendingTradeInvalidation', () => rosterSwap);
 
+import { activeSeasonDraftWhere } from '@/server/draft/activeSeasonDraft';
+
 import { addFreeAgentToRoster, FreeAgentAddError } from './freeAgentAdd';
 
 const INPUT = {
@@ -76,7 +78,7 @@ function makeDb(
     leagueCompetitionRound: { findMany: vi.fn().mockResolvedValue([]) },
     leagueLineupPlayer: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
     draft: {
-      findUnique: vi
+      findFirst: vi
         .fn()
         .mockResolvedValue('draft' in overrides ? overrides.draft : { status: 'COMPLETED' }),
     },
@@ -173,8 +175,8 @@ describe('addFreeAgentToRoster', () => {
     expect(error.message).toBe(
       'Adds, waiver claims and trades open once the league draft is complete.'
     );
-    expect(tx.draft.findUnique).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { leagueId: 'league-1' } })
+    expect(tx.draft.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: activeSeasonDraftWhere('league-1') })
     );
     expect(tx.leagueRosterPlayer.create).not.toHaveBeenCalled();
   });
@@ -185,7 +187,7 @@ describe('addFreeAgentToRoster', () => {
     const error = await refusal(addFreeAgentToRoster(db as never, INPUT));
 
     expect(error.code).toBe('NOT_ACTIVE_MEMBER');
-    expect(tx.draft.findUnique).not.toHaveBeenCalled();
+    expect(tx.draft.findFirst).not.toHaveBeenCalled();
   });
 
   it('refuses a removed manager with 403', async () => {

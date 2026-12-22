@@ -4,6 +4,7 @@ import { logger } from '@/lib/logger';
 import { inActiveSeason } from '@/server/leagues/activeSeason';
 import { prisma } from '@/lib/prisma';
 import { getLeagueDraftOperationalReadiness } from '@/server/draft/services/DraftReadinessService';
+import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeSeasonDraft';
 import { getLeagueMembershipAccess, isActivePrismaMembership } from '@/server/leagues/membership';
 import {
   normalizeFantasyCategoryKeys,
@@ -65,10 +66,7 @@ async function loadLeagueDetail(
           },
           orderBy: { joinedAt: 'asc' },
         },
-        drafts: {
-          orderBy: { createdAt: 'desc' },
-          take: 1,
-        },
+        drafts: ACTIVE_SEASON_DRAFT,
       },
     });
 
@@ -127,7 +125,7 @@ async function loadLeagueDetail(
           ownerId: prismaLeague.ownerId,
           maxTeams: prismaLeague.settings?.maxTeams || 12,
           currentTeams: activeMembers.length,
-          status: toLeagueStatus(prismaLeague.drafts[0]?.status),
+          status: toLeagueStatus(activeSeasonDraftOf(prismaLeague)?.status),
           type: 'private',
           description: `${prismaLeague.name} Fantasy League`,
           categories,

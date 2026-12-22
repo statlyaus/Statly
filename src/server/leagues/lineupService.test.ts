@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => {
   const prisma = {
     league: { findUnique: vi.fn() },
     leagueRosterPlayer: { findMany: vi.fn() },
-    leagueCompetitionRound: { findUnique: vi.fn(), findMany: vi.fn() },
+    leagueCompetitionRound: { findFirst: vi.fn(), findMany: vi.fn() },
     leagueMatchup: { findFirst: vi.fn() },
     leagueLineup: { findUnique: vi.fn(), upsert: vi.fn() },
     leagueLineupPlayer: {
@@ -162,7 +162,7 @@ describe('authoritative lineup timing', () => {
           competitionRulesJson: { lockPolicy: 'THURSDAY_7PM_AEST' },
         },
       });
-      mocks.prisma.leagueCompetitionRound.findUnique.mockResolvedValue({
+      mocks.prisma.leagueCompetitionRound.findFirst.mockResolvedValue({
         ...scheduledRound,
         startsAt: new Date(roundStartsAt),
       });
@@ -192,7 +192,7 @@ describe('authoritative lineup timing', () => {
         },
       },
     });
-    mocks.prisma.leagueCompetitionRound.findUnique.mockResolvedValue({
+    mocks.prisma.leagueCompetitionRound.findFirst.mockResolvedValue({
       ...scheduledRound,
       startsAt: new Date('2026-07-18T09:00:00.000Z'),
     });
@@ -217,7 +217,7 @@ describe('authoritative lineup timing', () => {
         competitionRulesJson: { lockPolicy: 'THURSDAY_7PM_AEST' },
       },
     });
-    mocks.prisma.leagueCompetitionRound.findUnique.mockResolvedValue({
+    mocks.prisma.leagueCompetitionRound.findFirst.mockResolvedValue({
       ...scheduledRound,
       startsAt: new Date('2026-04-22T09:30:00.000Z'),
     });
@@ -307,7 +307,7 @@ describe('authoritative lineup timing', () => {
       settings: thursdaySettings,
     });
     mocks.prisma.leagueRosterPlayer.findMany.mockResolvedValue([rosterPlayer()]);
-    mocks.prisma.leagueCompetitionRound.findUnique.mockResolvedValue({
+    mocks.prisma.leagueCompetitionRound.findFirst.mockResolvedValue({
       ...scheduledRound,
       startsAt: new Date('2027-07-18T09:00:00.000Z'),
     });
@@ -396,7 +396,7 @@ describe('save boundary invariants', () => {
     async (status) => {
       mocks.prisma.league.findUnique.mockResolvedValue({ activeSeasonId: 'season-1', settings });
       mocks.prisma.leagueRosterPlayer.findMany.mockResolvedValue([rosterPlayer()]);
-      mocks.prisma.leagueCompetitionRound.findUnique.mockResolvedValue({
+      mocks.prisma.leagueCompetitionRound.findFirst.mockResolvedValue({
         ...scheduledRound,
         status,
       });
@@ -423,7 +423,7 @@ describe('save boundary invariants', () => {
       mocks.prisma.leagueRosterPlayer.findMany
         .mockResolvedValueOnce([rosterPlayer()])
         .mockResolvedValueOnce([rosterPlayer()]);
-      mocks.prisma.leagueCompetitionRound.findUnique
+      mocks.prisma.leagueCompetitionRound.findFirst
         .mockResolvedValueOnce(scheduledRound)
         .mockResolvedValueOnce({ ...scheduledRound, status });
       mocks.getRoundMatchesResult.mockResolvedValue({ ok: true, matches: [] });
@@ -456,7 +456,7 @@ describe('save boundary invariants', () => {
       settings: thursdaySettings,
     });
     mocks.prisma.leagueRosterPlayer.findMany.mockResolvedValue([rosterPlayer()]);
-    mocks.prisma.leagueCompetitionRound.findUnique.mockResolvedValue({
+    mocks.prisma.leagueCompetitionRound.findFirst.mockResolvedValue({
       ...scheduledRound,
       startsAt: new Date('2027-07-18T09:00:00.000Z'),
     });
@@ -487,7 +487,7 @@ describe('save boundary invariants', () => {
       settings: thursdaySettings,
     });
     mocks.prisma.leagueRosterPlayer.findMany.mockResolvedValue([rosterPlayer()]);
-    mocks.prisma.leagueCompetitionRound.findUnique.mockResolvedValue({
+    mocks.prisma.leagueCompetitionRound.findFirst.mockResolvedValue({
       ...scheduledRound,
       startsAt: new Date('2027-07-18T09:00:00.000Z'),
     });
@@ -520,7 +520,7 @@ describe('save boundary invariants', () => {
       settings: thursdaySettings,
     });
     mocks.prisma.leagueRosterPlayer.findMany.mockResolvedValue([rosterPlayer()]);
-    mocks.prisma.leagueCompetitionRound.findUnique.mockResolvedValue({
+    mocks.prisma.leagueCompetitionRound.findFirst.mockResolvedValue({
       ...scheduledRound,
       startsAt: new Date('2027-07-18T09:00:00.000Z'),
     });
@@ -550,7 +550,7 @@ describe('save boundary invariants', () => {
   it('fails explicitly before mutation when official timing is unavailable mid-round', async () => {
     mocks.prisma.league.findUnique.mockResolvedValue({ activeSeasonId: 'season-1', settings });
     mocks.prisma.leagueRosterPlayer.findMany.mockResolvedValue([rosterPlayer()]);
-    mocks.prisma.leagueCompetitionRound.findUnique.mockResolvedValue({
+    mocks.prisma.leagueCompetitionRound.findFirst.mockResolvedValue({
       ...scheduledRound,
       startsAt: new Date('2026-01-01T09:00:00.000Z'),
     });
@@ -581,7 +581,7 @@ describe('save boundary invariants', () => {
       settings: thursdaySettings,
     });
     mocks.prisma.leagueRosterPlayer.findMany.mockResolvedValue([rosterPlayer()]);
-    mocks.prisma.leagueCompetitionRound.findUnique.mockResolvedValue({
+    mocks.prisma.leagueCompetitionRound.findFirst.mockResolvedValue({
       ...scheduledRound,
       startsAt: new Date('2027-07-18T09:00:00.000Z'),
     });
@@ -602,7 +602,7 @@ describe('save boundary invariants', () => {
   it('saves before the round starts even when official timing is unavailable', async () => {
     mocks.prisma.league.findUnique.mockResolvedValue({ activeSeasonId: 'season-1', settings });
     mocks.prisma.leagueRosterPlayer.findMany.mockResolvedValue([rosterPlayer()]);
-    mocks.prisma.leagueCompetitionRound.findUnique.mockResolvedValue({
+    mocks.prisma.leagueCompetitionRound.findFirst.mockResolvedValue({
       ...scheduledRound,
       startsAt: new Date('2027-07-18T09:00:00.000Z'),
     });
@@ -648,7 +648,7 @@ describe('players whose AFL game start is unknown', () => {
       rosterPlayer('unmatched-player', 'Unknown Club'),
       rosterPlayer('bye-player', 'Carlton'),
     ]);
-    mocks.prisma.leagueCompetitionRound.findUnique.mockResolvedValue(startedRound);
+    mocks.prisma.leagueCompetitionRound.findFirst.mockResolvedValue(startedRound);
     mocks.getRoundMatchesResult.mockResolvedValue({ ok: true, matches: [futureGwsGame] });
     mocks.prisma.leagueLineup.findUnique.mockResolvedValue({
       id: 'lineup-1',
@@ -721,7 +721,7 @@ describe('players whose AFL game start is unknown', () => {
     arrangeStartedRound([
       { id: 'row-1', playerId: 'unmatched-player', slot: 'MID', slotIndex: 0, lockedAt: null },
     ]);
-    mocks.prisma.leagueCompetitionRound.findUnique.mockResolvedValue({
+    mocks.prisma.leagueCompetitionRound.findFirst.mockResolvedValue({
       ...scheduledRound,
       startsAt: new Date('2099-07-18T09:00:00.000Z'),
     });
@@ -740,7 +740,7 @@ describe('players whose AFL game start is unknown', () => {
     arrangeStartedRound([
       { id: 'row-1', playerId: 'unmatched-player', slot: 'MID', slotIndex: 0, lockedAt: null },
     ]);
-    mocks.prisma.leagueCompetitionRound.findUnique.mockResolvedValue({
+    mocks.prisma.leagueCompetitionRound.findFirst.mockResolvedValue({
       ...scheduledRound,
       startsAt: null,
     });
@@ -767,7 +767,7 @@ describe('a lineup save waits for roster moves on the League row', () => {
   function arrangeOpenRound() {
     mocks.prisma.league.findUnique.mockResolvedValue({ activeSeasonId: 'season-1', settings });
     mocks.prisma.leagueRosterPlayer.findMany.mockResolvedValue([rosterPlayer()]);
-    mocks.prisma.leagueCompetitionRound.findUnique.mockResolvedValue({
+    mocks.prisma.leagueCompetitionRound.findFirst.mockResolvedValue({
       ...scheduledRound,
       startsAt: new Date('2099-07-18T09:00:00.000Z'),
     });
@@ -839,7 +839,7 @@ describe('lineup timing follows the league season, not the calendar year', () =>
   it('reads AFL match times for the season the competition round belongs to', async () => {
     mocks.prisma.league.findUnique.mockResolvedValue({ activeSeasonId: 'season-1', settings });
     mocks.prisma.leagueRosterPlayer.findMany.mockResolvedValue([rosterPlayer()]);
-    mocks.prisma.leagueCompetitionRound.findUnique.mockResolvedValue(seasonRound);
+    mocks.prisma.leagueCompetitionRound.findFirst.mockResolvedValue(seasonRound);
     mocks.getRoundMatchesResult.mockResolvedValue({ ok: true, matches: [] });
     mocks.prisma.leagueLineup.findUnique.mockResolvedValue(null);
     mocks.prisma.leagueLineup.upsert.mockResolvedValue({ id: 'lineup-1' });
@@ -851,7 +851,7 @@ describe('lineup timing follows the league season, not the calendar year', () =>
 
   it('reports the season year with the round context and round summaries', async () => {
     mocks.prisma.league.findUnique.mockResolvedValue({ activeSeasonId: 'season-1', settings });
-    mocks.prisma.leagueCompetitionRound.findUnique.mockResolvedValue(seasonRound);
+    mocks.prisma.leagueCompetitionRound.findFirst.mockResolvedValue(seasonRound);
     mocks.prisma.leagueCompetitionRound.findMany.mockResolvedValue([seasonRound]);
     mocks.prisma.leagueMatchup.findFirst.mockResolvedValue(null);
 

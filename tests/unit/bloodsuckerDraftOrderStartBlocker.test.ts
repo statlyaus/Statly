@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/prisma', () => ({ prisma: {} }));
 
+import { activeSeasonDraftWhere } from '@/server/draft/activeSeasonDraft';
 import { findLeagueFormatStartBlocker } from '@/server/leagues/leagueFormat';
 
 const members = Array.from({ length: 8 }, (_, index) => ({
@@ -30,7 +31,7 @@ describe('draft start refuses a Bloodsucker still in the draft order (draft-26, 
 
     expect(blocker).toMatchObject({ code: 'bloodsucker_in_draft_order' });
     expect(client.draftOrder.count).toHaveBeenCalledWith({
-      where: { memberId: 'm-8', draft: { leagueId: 'league-1' } },
+      where: { memberId: 'm-8', draft: activeSeasonDraftWhere('league-1') },
     });
   });
 

@@ -8,7 +8,20 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 
 import { prisma } from '@/lib/prisma';
-import { loadMemberLineup } from '@/server/leagues/lineupService';
+import {
+  ACTIVE_SEASON_DRAFT,
+  activeSeasonDraftOf,
+  findActiveSeasonDraft,
+} from '@/server/draft/activeSeasonDraft';
+import { readDraftStarted } from '@/server/leagues/draftStarted';
+import {
+  loadMemberLineup,
+  resolveCurrentCompetitionRoundNumber,
+} from '@/server/leagues/lineupService';
+import {
+  loadLeagueMatchupReadModel,
+  recalculateLeagueRoundMatchups,
+} from '@/server/leagues/matchupReadModel';
 import { loadLeagueStandingsHistory } from '@/server/leagues/standingsHistoryLoader';
 
 import { deleteLeagueFixtures } from './helpers/deleteLeagueFixtures';
@@ -19,6 +32,7 @@ const OWNER = 'int-season-scope-owner';
 const MEMBER = 'int-season-scope-member';
 const SEASON_2026 = 'int-season-scope-2026';
 const SEASON_2027 = 'int-season-scope-2027';
+const DRAFT = 'int-season-scope-draft';
 
 const removeFixture = () =>
   deleteLeagueFixtures(prisma, {
@@ -184,6 +198,81 @@ describe('fantasy season scope', () => {
     expect(history?.teams.map((team) => [team.memberId, team.wins, team.losses])).toEqual([
       [MEMBER, 1, 3],
     ]);
+  });
+
+  it('reads the league draft from its active season only', async () => {
+    await prisma.draft.create({
+      data: { id: DRAFT, leagueId: LEAGUE, seasonId: SEASON_2026, status: 'LIVE', totalPicks: 1 },
+    });
+
+    expect(await findActiveSeasonDraft(prisma, LEAGUE, { id: true })).toBeNull();
+    expect(await readDraftStarted(prisma, LEAGUE)).toBe(false);
+    const league = await prisma.league.findUniqueOrThrow({
+      where: { id: LEAGUE },
+      select: { drafts: { ...ACTIVE_SEASON_DRAFT, select: { id: true } } },
+    });
+    expect(activeSeasonDraftOf(league)).toBeNull();
+
+    await prisma.league.update({ where: { id: LEAGUE }, data: { activeSeasonId: SEASON_2026 } });
+    expect(await findActiveSeasonDraft(prisma, LEAGUE, { id: true })).toEqual({ id: DRAFT });
+    expect(await readDraftStarted(prisma, LEAGUE)).toBe(true);
+  });
+
+  it('treats an older season’s rounds and matchups as history, not the current fixture', async () => {
+    await prisma.leagueSettings.update({
+      where: { id: SETTINGS },
+      data: { competitionRulesVersion: 1, competitionStatus: 'ACTIVE' },
+    });
+    const round = await prisma.leagueCompetitionRound.create({
+      data: { leagueId: LEAGUE, seasonId: SEASON_2026, fixtureVersion: 1, round: 1 },
+    });
+    await prisma.leagueMatchup.create({
+      data: {
+        leagueId: LEAGUE,
+        fixtureVersion: 1,
+        round: 1,
+        competitionRoundId: round.id,
+        byeMemberId: MEMBER,
+      },
+    });
+
+    const lastSeason = await loadLeagueMatchupReadModel({
+      leagueId: LEAGUE,
+      userId: OWNER,
+      round: 1,
+      canManage: true,
+    });
+    expect(lastSeason?.availableRounds).toEqual([]);
+    expect(lastSeason?.roundContext).toBeNull();
+    expect(lastSeason?.matchups).toEqual([]);
+    expect(await resolveCurrentCompetitionRoundNumber(LEAGUE)).toBeNull();
+
+    await prisma.leagueCompetitionRound.update({
+      where: { id: round.id },
+      data: { seasonId: SEASON_2027 },
+    });
+    const thisSeason = await loadLeagueMatchupReadModel({
+      leagueId: LEAGUE,
+      userId: OWNER,
+      round: 1,
+      canManage: true,
+    });
+    expect(thisSeason?.availableRounds).toEqual([1]);
+    expect(thisSeason?.matchups).toHaveLength(1);
+    expect(await resolveCurrentCompetitionRoundNumber(LEAGUE)).toBe(1);
+  });
+
+  it('never re-scores last season’s round while a new season is in setup', async () => {
+    await prisma.leagueSettings.update({
+      where: { id: SETTINGS },
+      data: { competitionRulesVersion: 1, competitionStatus: 'SETUP' },
+    });
+    await prisma.leagueCompetitionRound.create({
+      data: { leagueId: LEAGUE, seasonId: SEASON_2026, fixtureVersion: 1, round: 1 },
+    });
+
+    const result = await recalculateLeagueRoundMatchups({ leagueId: LEAGUE, round: 1 });
+    expect(result).toMatchObject({ recalculated: 0, blocked: 'COMPETITION_NOT_PUBLISHED' });
   });
 
   it('refuses a season that does not exist', async () => {

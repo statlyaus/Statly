@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const prismaMocks = vi.hoisted(() => ({
   $transaction: vi.fn(),
   league: { findUnique: vi.fn() },
-  leagueCompetitionRound: { findUnique: vi.fn(), findMany: vi.fn() },
+  leagueCompetitionRound: { findFirst: vi.fn(), findMany: vi.fn() },
   leagueMatchup: { findMany: vi.fn() },
   leagueMatchupScore: { findMany: vi.fn() },
   leagueStanding: { findMany: vi.fn() },
@@ -48,7 +48,7 @@ describe('ladder members', () => {
     prismaMocks.leagueMember.findFirst.mockResolvedValue({ id: 'member-1' });
     prismaMocks.leagueMember.findMany.mockResolvedValue([]);
     prismaMocks.leagueCompetitionRound.findMany.mockResolvedValue([]);
-    prismaMocks.leagueCompetitionRound.findUnique.mockResolvedValue(null);
+    prismaMocks.leagueCompetitionRound.findFirst.mockResolvedValue(null);
     prismaMocks.leagueMatchup.findMany.mockResolvedValue([]);
     prismaMocks.leagueMatchupScore.findMany.mockResolvedValue([]);
     prismaMocks.leagueStanding.findMany.mockResolvedValue([]);

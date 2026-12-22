@@ -44,7 +44,11 @@ lacked it. A draft's final pick needs it: the roster projection seeds waiver pri
 `seasonId`, a foreign key to `LeagueSeason` that cascades on delete:
 
 - social and trade rows, since they were added;
-- `LeagueCompetitionRound` (nullable);
+- `LeagueCompetitionRound` (nullable; rows without one were backfilled to the league's active season
+  on 2026-12-21, and the publisher always writes it);
+- since 2026-12-21: `Draft` (nullable). Every draft writer sets it to the league's active season and
+  existing drafts were backfilled. `Draft.leagueId` is still unique: one draft per league until
+  season rollover makes `seasonId` required and moves the uniqueness to the season;
 - since 2026-11-08: `LeagueLineup` (and its players and autosubs through the lineup),
   `LeagueMatchupScore`, `LeagueStanding`, `WaiverPriority` and `TeamAction` (waiver claims and drops).
   Existing rows were backfilled to the league's active season, and all five columns are required. Keys:
@@ -57,8 +61,26 @@ to league-wide rows. Waiver queries use the `inActiveSeason(leagueId)` where-fil
 (the row's season is the league's active season), so a write needs no extra read. Republishing a competition clears only the active season's lineups, matchup
 scores and standings, and standings are rebuilt from that season's final scores only.
 
-Not yet season-scoped, pending a season-rollover decision: `LeagueMatchup` (only through its
-competition round), `LeagueRosterPlayer` and `Draft`.
+A league's draft is the draft of its active season. Every server read of it goes through
+`src/server/draft/activeSeasonDraft.ts`: `findActiveSeasonDraft` for a direct read,
+`ACTIVE_SEASON_DRAFT` with `activeSeasonDraftOf` for a league's `drafts` relation, and
+`activeSeasonDraftWhere` for picks and order rows filtered by their draft. A draft with no season
+recorded still counts while `Draft.leagueId` is unique. `tests/unit/activeSeasonDraftReaders.test.ts`
+fails on any server or API source that reads a draft by league alone or takes the latest of a
+league's drafts.
+
+The current fixture is the active season's: competition rounds of the active season at the league's
+current rules version (`competitionRulesVersion`). `currentFixtureRoundWhere` and
+`currentFixtureMatchupWhere` in `activeSeason.ts` express it, and the matchup read model, round
+recalculation, lineup round context and save, the Bloodsucker window and fill, fixture edits and the
+fallback deadline read through them. A round of an older season is that season's history, never
+current. A matchup is current when its round is, or when it has no round (legacy rows). Round
+recalculation refuses (`COMPETITION_NOT_PUBLISHED`) while a league with a published fixture version
+is back in setup, and a lineup save in setup falls back to the setup lineup when the active season
+has no round.
+
+Not yet season-scoped, pending season rollover: `LeagueMatchup` (only through its competition round)
+and `LeagueRosterPlayer`.
 
 Firebase identity establishes who the user is. Prisma membership and role data decide what that user
 may see or change in a league. Owner, commissioner, member, roster owner, draft participant, and waiver

@@ -68,3 +68,38 @@ export function inActiveSeason(leagueId: string) {
 
 /** The same filter for rows of several leagues: each row is in its own league's active season. */
 export const IN_ACTIVE_SEASON = { season: { activeForLeague: { isNot: null } } };
+
+/**
+ * The league's current fixture: competition rounds of its active season at the league's current
+ * rules version. Rounds of an older season are that season's history, never current, so a league
+ * that has moved to a new season and not yet published its fixture has no current round. A round
+ * with no season recorded predates LeagueCompetitionRound.seasonId being written everywhere; it
+ * counts until season rollover makes the column required.
+ */
+export function currentFixtureRoundWhere(input: {
+  leagueId: string;
+  seasonId: string;
+  fixtureVersion: number;
+}) {
+  return {
+    leagueId: input.leagueId,
+    fixtureVersion: input.fixtureVersion,
+    OR: [{ seasonId: input.seasonId }, { seasonId: null }],
+  } satisfies Prisma.LeagueCompetitionRoundWhereInput;
+}
+
+/** Matchups of the current fixture: those in a current round, or in no round at all (legacy). */
+export function currentFixtureMatchupWhere(input: {
+  leagueId: string;
+  seasonId: string;
+  fixtureVersion: number;
+}) {
+  return {
+    leagueId: input.leagueId,
+    fixtureVersion: input.fixtureVersion,
+    OR: [
+      { competitionRoundId: null },
+      { competitionRound: { OR: [{ seasonId: input.seasonId }, { seasonId: null }] } },
+    ],
+  } satisfies Prisma.LeagueMatchupWhereInput;
+}

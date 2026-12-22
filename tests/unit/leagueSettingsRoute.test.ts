@@ -34,7 +34,7 @@ vi.mock('@/lib/prisma', () => ({
     },
     leagueSettings: { update: mocks.updateSettings },
     teamAction: { count: mocks.countActions },
-    draft: { findUnique: mocks.findDraft },
+    draft: { findFirst: mocks.findDraft },
     $transaction: mocks.transaction,
   },
 }));
@@ -62,7 +62,7 @@ function runWriteTransaction() {
       league: { update: mocks.updateLeague },
       leagueSettings: { update: mocks.updateSettings },
       leagueCompetitionAudit: { create: vi.fn() },
-      draft: { findUnique: mocks.findDraft },
+      draft: { findFirst: mocks.findDraft },
     });
   });
 }

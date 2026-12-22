@@ -13,7 +13,7 @@ const prismaMocks = vi.hoisted(() => {
     player: { findMany: vi.fn() },
     // No reviewed Footywire identity links: stat rows keep their own player ids.
     playerExternalIdentity: { findMany: vi.fn().mockResolvedValue([]) },
-    leagueCompetitionRound: { findUnique: vi.fn(), update: vi.fn(), count: vi.fn() },
+    leagueCompetitionRound: { findFirst: vi.fn(), update: vi.fn(), count: vi.fn() },
     leagueMatchup: { findMany: vi.fn(), update: vi.fn() },
     leagueMatchupScore: { upsert: vi.fn(), findMany: vi.fn() },
     leagueStanding: { upsert: vi.fn() },
@@ -125,7 +125,7 @@ describe('a lineup player his club did not select', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     prismaMocks.league.findUnique.mockResolvedValue(league);
-    prismaMocks.leagueCompetitionRound.findUnique.mockResolvedValue({
+    prismaMocks.leagueCompetitionRound.findFirst.mockResolvedValue({
       aflRound: 12,
       season: { year: 2026 },
     });

@@ -1,9 +1,10 @@
 import { DraftStatus, type Prisma } from '@prisma/client';
 
 import { logger } from '@/lib/logger';
+import { findActiveSeasonDraft } from '@/server/draft/activeSeasonDraft';
 import { cancelDraftStart, scheduleDraftStart } from '@/server/queue/draftQueue';
 
-type DraftReader = { draft: Pick<Prisma.TransactionClient['draft'], 'findUnique'> };
+type DraftReader = { draft: Pick<Prisma.TransactionClient['draft'], 'findFirst'> };
 
 export type DraftStartScheduleSyncOutcome = 'scheduled' | 'cancelled' | 'none' | 'failed';
 
@@ -23,13 +24,10 @@ export async function syncDraftStartJobs(input: {
 }): Promise<DraftStartScheduleSyncOutcome> {
   const { client, leagueId } = input;
   try {
-    const draft = await client.draft.findUnique({
-      where: { leagueId },
-      select: {
-        id: true,
-        status: true,
-        league: { select: { settings: { select: { startAt: true, pickSeconds: true } } } },
-      },
+    const draft = await findActiveSeasonDraft(client, leagueId, {
+      id: true,
+      status: true,
+      league: { select: { settings: { select: { startAt: true, pickSeconds: true } } } },
     });
     if (!draft || draft.status !== DraftStatus.SCHEDULED) return 'none';
 

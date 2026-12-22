@@ -1,6 +1,7 @@
 import type { DraftStatus } from '@prisma/client';
 
 import { prisma } from '@/lib/prisma';
+import { ACTIVE_SEASON_DRAFT } from '@/server/draft/activeSeasonDraft';
 import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 
 export interface MemberLeagueDraft {
@@ -15,7 +16,7 @@ export interface MemberLeagueDraft {
 
 const MAX_DRAFTS = 50;
 
-/** Drafts of the leagues the user has an active team in, newest first. */
+/** The active season's draft of each league the user has an active team in, newest first. */
 export async function listMemberLeagueDrafts(userId: string): Promise<MemberLeagueDraft[]> {
   const memberships = await prisma.leagueMember.findMany({
     where: { userId },
@@ -25,7 +26,7 @@ export async function listMemberLeagueDrafts(userId: string): Promise<MemberLeag
   if (leagueIds.length === 0) return [];
 
   const drafts = await prisma.draft.findMany({
-    where: { leagueId: { in: leagueIds } },
+    where: { ...ACTIVE_SEASON_DRAFT.where, leagueId: { in: leagueIds } },
     select: {
       id: true,
       status: true,

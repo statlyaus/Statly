@@ -28,7 +28,7 @@ const prismaMocks = vi.hoisted(() => ({
     findMany: vi.fn(),
   },
   draft: {
-    findUnique: vi.fn(),
+    findFirst: vi.fn(),
   },
   // No Bloodsucker freeze on the caller (BR-30, #1355).
   league: { findUnique: vi.fn() },
@@ -79,7 +79,7 @@ describe('league roster free-agent add eligibility', () => {
     authMocks.getAuthenticatedUserId.mockResolvedValue('user-1');
     moveLock.findPlayersLockedForMove.mockResolvedValue({ ok: true, lockedPlayers: [] });
     prismaMocks.$executeRaw.mockResolvedValue(1);
-    prismaMocks.draft.findUnique.mockResolvedValue({ status: 'COMPLETED' });
+    prismaMocks.draft.findFirst.mockResolvedValue({ status: 'COMPLETED' });
     prismaMocks.league.findUnique.mockResolvedValue({ activeSeasonId: 'season-1' });
     prismaMocks.leagueBite.findFirst.mockResolvedValue(null);
     prismaMocks.leagueSettings.findFirst.mockResolvedValue(null);

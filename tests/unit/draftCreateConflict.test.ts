@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const tx = vi.hoisted(() => ({
   league: { findUnique: vi.fn(), update: vi.fn() },
   leagueSettings: { update: vi.fn() },
-  draft: { findUnique: vi.fn(), create: vi.fn() },
+  draft: { findFirst: vi.fn(), create: vi.fn() },
 }));
 
 vi.mock('@/lib/prisma', () => ({
@@ -30,7 +30,7 @@ describe('creating a second draft for a league', () => {
       settings: { id: 'settings-1' },
       members: [],
     });
-    tx.draft.findUnique.mockResolvedValue({ id: 'draft-9' });
+    tx.draft.findFirst.mockResolvedValue({ id: 'draft-9' });
   });
 
   it('answers 409 with the existing draft instead of a generic 500', async () => {

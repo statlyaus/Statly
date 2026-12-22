@@ -34,7 +34,7 @@ vi.mock('@/lib/prisma', () => ({
     leagueCompetitionAudit: { create: mocks.createAudit },
     leagueMember: { findFirst: mocks.findMember },
     teamAction: { count: mocks.countActions },
-    draft: { findUnique: mocks.findDraft },
+    draft: { findFirst: mocks.findDraft },
     $transaction: mocks.transaction,
   },
 }));
@@ -136,7 +136,7 @@ beforeEach(() => {
       league: { update: mocks.updateLeague },
       leagueSettings: { update: mocks.updateSettings },
       leagueCompetitionAudit: { create: mocks.createAudit },
-      draft: { findUnique: mocks.findDraft },
+      draft: { findFirst: mocks.findDraft },
     })
   );
   mocks.createAudit.mockImplementation((args) => args);

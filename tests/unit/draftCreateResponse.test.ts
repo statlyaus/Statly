@@ -13,7 +13,7 @@ const member = (id: string, teamName: string, displayName: string) => ({
 const tx = vi.hoisted(() => ({
   league: { findUnique: vi.fn(), update: vi.fn() },
   leagueSettings: { update: vi.fn() },
-  draft: { findUnique: vi.fn().mockResolvedValue(null), create: vi.fn() },
+  draft: { findFirst: vi.fn().mockResolvedValue(null), create: vi.fn() },
 }));
 
 vi.mock('@/lib/prisma', () => ({

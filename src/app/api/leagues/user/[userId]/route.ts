@@ -4,6 +4,7 @@ import { PRIVATE_NO_STORE_HEADERS } from '@/lib/apiResponse';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
+import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeSeasonDraft';
 import {
   normalizeFantasyCategoryKeys,
   REAL_DATA_NINE_CATEGORY_PRESET,
@@ -55,7 +56,7 @@ export async function GET(
         league: {
           include: {
             settings: true,
-            drafts: { orderBy: { createdAt: 'desc' }, take: 1 },
+            drafts: ACTIVE_SEASON_DRAFT,
             _count: { select: { members: { where: { isActive: true } } } },
           },
         },
@@ -65,7 +66,7 @@ export async function GET(
 
     const leagues = prismaMemberships.map((membership) => {
       const league = membership.league;
-      const draft = league.drafts[0] ?? null;
+      const draft = activeSeasonDraftOf(league);
 
       return {
         id: league.id,

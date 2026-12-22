@@ -52,7 +52,7 @@ const prismaMocks = vi.hoisted(() => ({
     findFirst: vi.fn(),
   },
   draft: {
-    findUnique: vi.fn(),
+    findFirst: vi.fn(),
   },
 }));
 
@@ -230,7 +230,7 @@ describe('league free-agent availability uses Prisma ownership as canonical', ()
   beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();
-    prismaMocks.draft.findUnique.mockResolvedValue({ status: 'COMPLETED' });
+    prismaMocks.draft.findFirst.mockResolvedValue({ status: 'COMPLETED' });
 
     firestoreMocks.emptyQuery.where.mockImplementation(() => firestoreMocks.emptyQuery);
     firestoreMocks.emptyQuery.orderBy.mockImplementation(() => firestoreMocks.emptyQuery);

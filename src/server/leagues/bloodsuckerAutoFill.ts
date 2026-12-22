@@ -6,7 +6,9 @@ import {
   loadDraftPlayerStatsLookup,
 } from '@/server/draft/readModels/draftPlayerReadModel';
 import { getLeagueRosterCapacity } from '@/server/rosters/rosterCapacity';
+import { ACTIVE_SEASON_DRAFT } from '@/server/draft/activeSeasonDraft';
 
+import { currentFixtureRoundWhere } from './activeSeason';
 import { hasBloodsuckerAutoFillRun, loadLeagueDraftWindowState } from './bloodsuckerWindow';
 import { normalizeCategoryDirections } from './categoryDirections';
 import { ensureDefaultLineups, parseLeagueCategories } from './defaultLineups';
@@ -201,12 +203,17 @@ async function afterClose(
     // BR-14: round 1, or the round in progress when the draft finished after the season started.
     const settings = await prisma.leagueSettings.findFirst({
       where: { league: { id: leagueId } },
-      select: { competitionRulesVersion: true },
+      select: { competitionRulesVersion: true, league: { select: { activeSeasonId: true } } },
     });
+    const seasonId = settings?.league?.activeSeasonId;
     const rounds =
-      settings && settings.competitionRulesVersion > 0
+      settings && settings.competitionRulesVersion > 0 && seasonId
         ? await prisma.leagueCompetitionRound.findMany({
-            where: { leagueId, fixtureVersion: settings.competitionRulesVersion },
+            where: currentFixtureRoundWhere({
+              leagueId,
+              seasonId,
+              fixtureVersion: settings.competitionRulesVersion,
+            }),
             select: { round: true, status: true, startsAt: true, endsAt: true },
           })
         : [];
@@ -256,6 +263,7 @@ export async function sweepBloodsuckerWindows(now = new Date()): Promise<Bloodsu
       settings: { leagueFormat: 'BLOODSUCKER', bloodsuckerMemberId: { not: null } },
       drafts: {
         some: {
+          ...ACTIVE_SEASON_DRAFT.where,
           status: 'COMPLETED',
           completedAt: { gte: new Date(now.getTime() - SWEEP_LOOKBACK_MS), lte: now },
         },

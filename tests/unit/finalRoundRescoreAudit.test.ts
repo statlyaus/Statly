@@ -15,7 +15,7 @@ const prismaMocks = vi.hoisted(() => {
     $transaction: vi.fn(),
     $executeRaw: vi.fn(),
     league: { findUnique: vi.fn() },
-    leagueCompetitionRound: { findUnique: vi.fn(), update: vi.fn(), count: vi.fn() },
+    leagueCompetitionRound: { findFirst: vi.fn(), update: vi.fn(), count: vi.fn() },
     leagueCompetitionAudit: { create: vi.fn() },
     leagueMatchup: { findMany: vi.fn(), update: vi.fn() },
     leagueMatchupScore: { upsert: vi.fn(), findMany: vi.fn() },
@@ -114,7 +114,7 @@ function givenRound({
   stored: ReturnType<typeof storedFinalResult>;
 }) {
   prismaMocks.league.findUnique.mockResolvedValue(league);
-  prismaMocks.leagueCompetitionRound.findUnique.mockResolvedValue({ aflRound: 12 });
+  prismaMocks.leagueCompetitionRound.findFirst.mockResolvedValue({ aflRound: 12 });
   // First read: the round's matchups. Second read, inside the transaction: the stored results.
   prismaMocks.leagueMatchup.findMany
     .mockResolvedValueOnce([matchup])

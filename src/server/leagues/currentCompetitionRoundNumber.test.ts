@@ -27,7 +27,10 @@ describe('one current-round definition for lineups and matchups', () => {
         endsAt: new Date('2026-05-15T00:00:00Z'),
       },
     ];
-    prisma.leagueSettings.findFirst.mockResolvedValue({ competitionRulesVersion: 1 });
+    prisma.leagueSettings.findFirst.mockResolvedValue({
+      competitionRulesVersion: 1,
+      league: { activeSeasonId: 'season-1' },
+    });
     prisma.leagueCompetitionRound.findMany.mockResolvedValue(rounds);
 
     await expect(resolveCurrentCompetitionRoundNumber('league-1', now)).resolves.toBe(

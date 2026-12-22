@@ -6,6 +6,7 @@ import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 import { findBiteFreeze } from '@/server/leagues/bitePending';
 import { lockLeagueRowOrBusy, SCHEDULED_LEAGUE_LOCK } from '@/server/leagues/leagueRowLock';
 import { inActiveSeason, requireActiveSeasonId } from '@/server/leagues/activeSeason';
+import { activeSeasonDraftWhere } from '@/server/draft/activeSeasonDraft';
 import { invalidatePendingTradesForPlayers } from '@/server/leagues/pendingTradeInvalidation';
 import {
   describeLockedPlayers,
@@ -1436,7 +1437,7 @@ export class PrismaWaiverClaimStore implements ClaimStore {
   ): Promise<string[]> {
     const rows = await db.pick.groupBy({
       by: ['memberId'],
-      where: { draft: { leagueId } },
+      where: { draft: activeSeasonDraftWhere(leagueId) },
       _max: { overall: true },
     });
 

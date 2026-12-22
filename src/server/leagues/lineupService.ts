@@ -8,7 +8,12 @@ import { prisma } from '@/lib/prisma';
 import { getTeamName } from '@/lib/teamLogos';
 import { resolveCanonicalPlayerIds } from '@/server/players/playerIdentityService';
 
-import { activeSeasonIdOf, requireActiveSeasonId } from './activeSeason';
+import {
+  activeSeasonIdOf,
+  currentFixtureMatchupWhere,
+  currentFixtureRoundWhere,
+  requireActiveSeasonId,
+} from './activeSeason';
 import { normalizeCompetitionRules, type CompetitionRules } from './competitionRules';
 import { INTERACTIVE_LEAGUE_LOCK, LeagueBusyError, lockLeagueRowOrBusy } from './leagueRowLock';
 import { normalizeLineupSlots } from './lineupSettings';
@@ -237,6 +242,18 @@ const AFL_LOCK_TIME_ZONE = 'Australia/Sydney';
  */
 const ROUND_SEASON_YEAR = { season: { select: { year: true } } } as const;
 
+/** The league's current fixture (activeSeason.ts): its active season at its rules version. */
+function currentFixtureOf(
+  league: { id: string; activeSeasonId: string | null },
+  settings: { competitionRulesVersion: number }
+) {
+  return {
+    leagueId: league.id,
+    seasonId: activeSeasonIdOf(league),
+    fixtureVersion: settings.competitionRulesVersion,
+  };
+}
+
 function resolveRoundLockAt(
   rules: CompetitionRules,
   competitionRound: { startsAt: Date | null; fallbackLockAt: Date | null }
@@ -285,24 +302,19 @@ export async function loadMemberLineupRoundContext({
   });
   if (!league?.settings || league.settings.competitionRulesVersion < 1) return null;
 
-  const competitionRound = await prisma.leagueCompetitionRound.findUnique({
-    where: {
-      leagueId_fixtureVersion_round: {
-        leagueId,
-        fixtureVersion: league.settings.competitionRulesVersion,
-        round,
-      },
-    },
+  const fixture = currentFixtureOf(league, league.settings);
+  const competitionRound = await prisma.leagueCompetitionRound.findFirst({
+    where: { ...currentFixtureRoundWhere(fixture), round },
     include: ROUND_SEASON_YEAR,
   });
   if (!competitionRound) return null;
 
   const matchup = await prisma.leagueMatchup.findFirst({
     where: {
-      leagueId,
-      fixtureVersion: league.settings.competitionRulesVersion,
-      round,
-      OR: [{ homeMemberId: memberId }, { awayMemberId: memberId }],
+      AND: [
+        currentFixtureMatchupWhere(fixture),
+        { round, OR: [{ homeMemberId: memberId }, { awayMemberId: memberId }] },
+      ],
     },
     include: {
       homeMember: { select: { id: true, teamName: true } },
@@ -375,7 +387,7 @@ export async function loadLineupRoundSummaries(
 
   const rules = normalizeCompetitionRules(league.settings.competitionRulesJson, 'goals');
   const rounds = await prisma.leagueCompetitionRound.findMany({
-    where: { leagueId, fixtureVersion: league.settings.competitionRulesVersion },
+    where: currentFixtureRoundWhere(currentFixtureOf(league, league.settings)),
     orderBy: { round: 'asc' },
     include: ROUND_SEASON_YEAR,
   });
@@ -416,12 +428,17 @@ export async function resolveCurrentCompetitionRoundNumber(
 ): Promise<number | null> {
   const settings = await prisma.leagueSettings.findFirst({
     where: { league: { id: leagueId } },
-    select: { competitionRulesVersion: true },
+    select: { competitionRulesVersion: true, league: { select: { activeSeasonId: true } } },
   });
   if (!settings || settings.competitionRulesVersion < 1) return null;
 
   const rounds = await prisma.leagueCompetitionRound.findMany({
-    where: { leagueId, fixtureVersion: settings.competitionRulesVersion },
+    where: currentFixtureRoundWhere(
+      currentFixtureOf(
+        { id: leagueId, activeSeasonId: settings.league?.activeSeasonId ?? null },
+        settings
+      )
+    ),
     orderBy: { round: 'asc' },
     select: { round: true, status: true, startsAt: true, endsAt: true },
   });
@@ -897,20 +914,17 @@ export async function saveMemberLineup({
   if (!league?.settings) {
     return { ok: false, code: 'INVALID_LINEUP', errors: ['League not found.'] };
   }
+  // A league in setup saves lineups without a round: before its first publication, and after a
+  // new season starts, when its fixture version still names last season's rounds.
+  const initialCompetitionRound =
+    league.settings.competitionStatus === 'SETUP' && league.settings.competitionRulesVersion === 0
+      ? null
+      : await prisma.leagueCompetitionRound.findFirst({
+          where: { ...currentFixtureRoundWhere(currentFixtureOf(league, league.settings)), round },
+          include: ROUND_SEASON_YEAR,
+        });
   const initialIsSetupFallback =
-    league.settings.competitionStatus === 'SETUP' && league.settings.competitionRulesVersion === 0;
-  const initialCompetitionRound = initialIsSetupFallback
-    ? null
-    : await prisma.leagueCompetitionRound.findUnique({
-        where: {
-          leagueId_fixtureVersion_round: {
-            leagueId,
-            fixtureVersion: league.settings.competitionRulesVersion,
-            round,
-          },
-        },
-        include: ROUND_SEASON_YEAR,
-      });
+    league.settings.competitionStatus === 'SETUP' && !initialCompetitionRound;
   if (!initialCompetitionRound && !initialIsSetupFallback) {
     return {
       ok: false,
@@ -987,20 +1001,18 @@ export async function saveMemberLineup({
       return { ok: false, code: 'INVALID_LINEUP', errors: ['League not found.'] };
     }
 
-    const currentIsSetupFallback =
+    const currentCompetitionRound =
       currentLeague.settings.competitionStatus === 'SETUP' &&
-      currentLeague.settings.competitionRulesVersion === 0;
-    const currentCompetitionRound = currentIsSetupFallback
-      ? null
-      : await tx.leagueCompetitionRound.findUnique({
-          where: {
-            leagueId_fixtureVersion_round: {
-              leagueId,
-              fixtureVersion: currentLeague.settings.competitionRulesVersion,
+      currentLeague.settings.competitionRulesVersion === 0
+        ? null
+        : await tx.leagueCompetitionRound.findFirst({
+            where: {
+              ...currentFixtureRoundWhere(currentFixtureOf(currentLeague, currentLeague.settings)),
               round,
             },
-          },
-        });
+          });
+    const currentIsSetupFallback =
+      currentLeague.settings.competitionStatus === 'SETUP' && !currentCompetitionRound;
     if (!currentCompetitionRound && !currentIsSetupFallback) {
       return {
         ok: false,

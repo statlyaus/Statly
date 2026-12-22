@@ -1,8 +1,10 @@
 import type { Prisma } from '@prisma/client';
 
 import { prisma } from '@/lib/prisma';
+import { findActiveSeasonDraft } from '@/server/draft/activeSeasonDraft';
 
 import { isActivePrismaMembership } from './activeMembership';
+import { currentFixtureRoundWhere } from './activeSeason';
 
 // The Bloodsucker's exclusive free-agency window (Bloodsucker 3/9, #1280; BR-11, E6). The one place
 // the window is computed: the transaction guard (`transactionWindow.ts`) and the close-time auto-fill
@@ -90,21 +92,19 @@ export async function loadLeagueDraftWindowState(
   leagueId: string,
   db: WindowDb = prisma
 ): Promise<LeagueDraftWindowState | null> {
-  const draft = await db.draft.findUnique({
-    where: { leagueId },
-    select: {
-      id: true,
-      status: true,
-      completedAt: true,
-      league: {
-        select: {
-          settings: {
-            select: {
-              leagueFormat: true,
-              competitionRulesVersion: true,
-              timeZone: true,
-              bloodsuckerMember: { select: { id: true, isActive: true, status: true } },
-            },
+  const draft = await findActiveSeasonDraft(db, leagueId, {
+    id: true,
+    status: true,
+    completedAt: true,
+    league: {
+      select: {
+        activeSeasonId: true,
+        settings: {
+          select: {
+            leagueFormat: true,
+            competitionRulesVersion: true,
+            timeZone: true,
+            bloodsuckerMember: { select: { id: true, isActive: true, status: true } },
           },
         },
       },
@@ -127,10 +127,18 @@ export async function loadLeagueDraftWindowState(
 
   // Round 1's first lock is its first AFL game start. An unpublished competition has no round yet,
   // so the window runs its full 24 hours.
+  const seasonId = draft.league.activeSeasonId;
   const roundOne =
-    settings.competitionRulesVersion > 0
+    settings.competitionRulesVersion > 0 && seasonId
       ? await db.leagueCompetitionRound.findFirst({
-          where: { leagueId, fixtureVersion: settings.competitionRulesVersion, round: 1 },
+          where: {
+            ...currentFixtureRoundWhere({
+              leagueId,
+              seasonId,
+              fixtureVersion: settings.competitionRulesVersion,
+            }),
+            round: 1,
+          },
           select: { startsAt: true, fallbackLockAt: true },
         })
       : null;
