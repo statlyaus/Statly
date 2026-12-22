@@ -7,10 +7,8 @@ import {
   type TeamSymbolFraming,
 } from '@/lib/teamSymbol';
 
+import { FALLBACK_TEAM_NAME } from './seasonChampion';
 import { parseSeasonResult, type SeasonResult } from './seasonResult';
-
-/** Shown for a member row that no longer exists. */
-const FALLBACK_TEAM_NAME = 'Former team';
 
 export interface PastSeasonTeam {
   teamName: string;

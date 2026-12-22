@@ -7,7 +7,7 @@ import { buttonStyles } from '@/components/ui/controlStyles';
 import type { StandingsFinalsMatchup } from '@/server/leagues/standingsHistoryLoader';
 
 import { PremierBanner } from './PremierBanner';
-import { CHAMPION_NOTE, matchCentreHref, type StandingsData } from './standingsFormat';
+import { CHAMPION_NOTE, matchCentreHref, premierOf, type StandingsData } from './standingsFormat';
 
 function statusBadgeLabel(status: string): string {
   if (status === 'FINAL') return 'Final';
@@ -27,15 +27,7 @@ export function StandingsFinalsBracket({
     (left, right) => left - right
   );
 
-  const grandFinal =
-    finalsMatchups.find((matchup) => matchup.bracketKey?.toUpperCase() === 'GF') ?? null;
-  const champion = data.champion ?? null;
-  const premierName =
-    grandFinal && champion?.memberId
-      ? champion.memberId === grandFinal.homeMemberId
-        ? grandFinal.homeTeamName
-        : grandFinal.awayTeamName
-      : null;
+  const premier = premierOf(data);
 
   if (data.finalsTeams <= 0) {
     return (
@@ -80,14 +72,10 @@ export function StandingsFinalsBracket({
 
   return (
     <div className="space-y-4">
-      {premierName ? (
-        <PremierBanner
-          role="status"
-          teamName={premierName}
-          note={champion?.outcome === 'HIGHER_SEED' ? CHAMPION_NOTE.HIGHER_SEED : undefined}
-        />
+      {premier ? (
+        <PremierBanner role="status" teamName={premier.teamName} note={premier.note} />
       ) : null}
-      {champion?.outcome === 'GRAND_FINAL_DRAWN' ? (
+      {data.champion?.outcome === 'GRAND_FINAL_DRAWN' ? (
         <p role="status" className="border border-border bg-card px-4 py-3 text-sm text-foreground">
           {CHAMPION_NOTE.GRAND_FINAL_DRAWN}
         </p>

@@ -633,6 +633,11 @@ current ladder. The match itself stays a draw. If the seeds cannot be read, no p
 season whose Grand Final was not played has no premier, and a league with no finals series takes its
 ladder leader.
 
+A team keeps playing its fixtures after its manager leaves or is removed, and its results count to the
+end of the season. If it finishes on top it is the premier, in the same way that a departed finalist
+keeps their seed. The live ladder lists only the managers still in the league; the recorded ladder
+lists every team that played.
+
 ## Commissioner changes
 
 Commissioner authority never bypasses authentication, league membership, or the published-rules

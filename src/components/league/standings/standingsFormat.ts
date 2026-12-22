@@ -67,3 +67,23 @@ export const CHAMPION_NOTE: Record<SeasonChampion['outcome'], string> = {
     'The Grand Final was drawn. No premier is named because the finals seeds could not be read.',
   GRAND_FINAL_NOT_PLAYED: 'The Grand Final was not played, so there is no premier.',
 };
+
+/**
+ * The premier of the current season, once its Grand Final is final, for Standings and Overview. Null
+ * until then, and when a drawn Grand Final has no seeds to decide it.
+ */
+export function premierOf(data: Pick<StandingsData, 'champion' | 'finalsMatchups'> | null) {
+  const grandFinal = data?.finalsMatchups?.find((matchup) => matchup.bracketKey === 'GF');
+  const champion = data?.champion;
+  if (!grandFinal || !champion?.memberId) return null;
+  const teamName =
+    champion.memberId === grandFinal.homeMemberId
+      ? grandFinal.homeTeamName
+      : grandFinal.awayTeamName;
+  if (!teamName) return null;
+  return {
+    teamName,
+    grandFinal,
+    note: champion.outcome === 'HIGHER_SEED' ? CHAMPION_NOTE.HIGHER_SEED : undefined,
+  };
+}

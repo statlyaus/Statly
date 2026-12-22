@@ -88,7 +88,7 @@ type EndedLeague = Parameters<typeof seasonRulesOf>[0] & {
 
 /**
  * Builds the result of the league's active season. Call it before the next season is created and
- * before any setting is reset. Null for a season with no ladder rows, which has no result to keep.
+ * before any setting is reset. Null for a season no team played, which has no result to keep.
  */
 export async function buildSeasonResult(
   tx: Prisma.TransactionClient,
@@ -101,7 +101,7 @@ export async function buildSeasonResult(
     leagueId: league.id,
     seasonId,
     rules,
-    teams: 'WITH_STANDING',
+    teams: 'PLAYED',
   });
   if (ladder.length === 0) return null;
   const finalsSeeds =

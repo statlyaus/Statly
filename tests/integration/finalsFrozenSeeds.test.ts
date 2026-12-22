@@ -210,6 +210,21 @@ describe('finals seeds are fixed when the regular season ends', () => {
     await expect(seasonStatus()).resolves.toBe('COMPLETE');
   });
 
+  it('leaves the bracket alone when the recorded seeds cannot be read', async () => {
+    await prisma.leagueCompetitionAudit.updateMany({
+      where: { leagueId: LEAGUE, eventType: 'FINALS_RESEEDED' },
+      data: { payloadJson: { fixtureVersion: 1, seeds: { damaged: true } } },
+    });
+
+    // The ladder is now A, D, C, B, so going by it would send D through from a drawn C v D.
+    await expect(score(1, CORRECTED_REGULAR_SEASON)).resolves.toMatchObject({ status: 'FINAL' });
+    await expect(score(2, { ...FINALS, [D]: FINALS[C] })).resolves.toMatchObject({
+      status: 'FINAL',
+    });
+
+    await expect(fixture('GF')).resolves.toMatchObject({ homeMemberId: null, awayMemberId: null });
+  });
+
   it('keeps a finalist whose membership ended in their seed', async () => {
     await prisma.leagueMember.update({
       where: { id: C },

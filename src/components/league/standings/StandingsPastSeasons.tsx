@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { TeamMark } from '@/components/scores/MatchupScore';
 import { tableStyles } from '@/components/ui/controlStyles';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { cn } from '@/lib/utils';
 import type { PastSeason, PastSeasons } from '@/server/leagues/pastSeasons';
@@ -77,6 +78,9 @@ export function StandingsPastSeasons({
         Loading past seasons…
       </p>
     );
+  }
+  if (data.seasons.length === 0) {
+    return <EmptyState message="No past seasons yet." className="border border-border bg-card" />;
   }
   return (
     <div className="space-y-8">

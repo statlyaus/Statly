@@ -4,6 +4,7 @@ import type { LeagueScoringMode } from '@/server/leagues/scoringTypes';
 
 import { loadFrozenFinalsSeeds } from './finalsSeeds';
 import {
+  FALLBACK_TEAM_NAME,
   isDrawnGrandFinal,
   resolveGrandFinalChampion,
   type SeasonChampion,
@@ -57,6 +58,18 @@ export async function loadLeagueStandingsHistory(
     teams: 'ACTIVE',
   });
   const teamNameByMemberId = new Map(members.map((member) => [member.id, member.teamName]));
+  // A finalist who has left the league keeps their place, under the name Past seasons shows.
+  const departedFinalistIds = matchups
+    .filter((matchup) => matchup.phase === 'FINALS')
+    .flatMap((matchup) => [matchup.homeMemberId, matchup.awayMemberId])
+    .filter((id): id is string => id !== null && !teamNameByMemberId.has(id));
+  if (departedFinalistIds.length > 0) {
+    const departed = await prisma.leagueMember.findMany({
+      where: { leagueId, id: { in: departedFinalistIds } },
+      select: { id: true, teamName: true },
+    });
+    for (const { id, teamName } of departed) teamNameByMemberId.set(id, teamName);
+  }
   const finalsMatchups: StandingsFinalsMatchup[] = matchups
     .filter((matchup) => matchup.phase === 'FINALS')
     .map((matchup) => ({
@@ -67,10 +80,10 @@ export async function loadLeagueStandingsHistory(
       homeMemberId: matchup.homeMemberId,
       awayMemberId: matchup.awayMemberId,
       homeTeamName: matchup.homeMemberId
-        ? (teamNameByMemberId.get(matchup.homeMemberId) ?? null)
+        ? (teamNameByMemberId.get(matchup.homeMemberId) ?? FALLBACK_TEAM_NAME)
         : null,
       awayTeamName: matchup.awayMemberId
-        ? (teamNameByMemberId.get(matchup.awayMemberId) ?? null)
+        ? (teamNameByMemberId.get(matchup.awayMemberId) ?? FALLBACK_TEAM_NAME)
         : null,
       homeCategoryWins: matchup.homeCategoryWins,
       awayCategoryWins: matchup.awayCategoryWins,

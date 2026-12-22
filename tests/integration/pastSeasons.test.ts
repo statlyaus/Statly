@@ -41,6 +41,7 @@ import { prisma } from '@/lib/prisma';
 import { deleteAccountForUser } from '@/server/account/deleteAccount';
 import { recalculateLeagueRoundMatchups } from '@/server/leagues/matchupReadModel';
 import { loadPastSeasons, PastSeasonsForbiddenError } from '@/server/leagues/pastSeasons';
+import { parseSeasonResult } from '@/server/leagues/seasonResult';
 import { loadLeagueStandingsHistory } from '@/server/leagues/standingsHistoryLoader';
 import { startNextSeason } from '@/server/leagues/startNextSeason';
 
@@ -129,20 +130,23 @@ async function seedLeague(): Promise<void> {
   });
 }
 
-const REGULAR = {
-  round: 1,
-  matchups: [
-    { home: A, away: B },
-    { home: C, away: D },
-  ],
-};
+type RegularMatchup = { home: string; away: string } | { bye: string };
+const REGULAR: RegularMatchup[] = [
+  { home: A, away: B },
+  { home: C, away: D },
+];
 const FINALS = [
   { round: 2, matchups: [{ bracketKey: 'SF_1_V_4' }, { bracketKey: 'SF_2_V_3' }] },
   { round: 3, matchups: [{ bracketKey: 'GF' }] },
 ];
 
-/** A drafted, published season: one regular round, then semi-finals and a Grand Final if it has them. */
-async function publishSeason(seasonId: string, fixtureVersion: number, finalsTeams: 0 | 4) {
+/** A drafted, published season: its regular rounds, then semi-finals and a Grand Final if it has them. */
+async function publishSeason(
+  seasonId: string,
+  fixtureVersion: number,
+  finalsTeams: 0 | 4,
+  regularRounds: RegularMatchup[][] = [REGULAR]
+) {
   await prisma.leagueSettings.update({
     where: { id: SETTINGS },
     data: {
@@ -150,7 +154,7 @@ async function publishSeason(seasonId: string, fixtureVersion: number, finalsTea
       competitionStatus: 'ACTIVE',
       competitionRulesJson: {
         finalsTeams,
-        regularSeasonRounds: 1,
+        regularSeasonRounds: regularRounds.length,
         standingsTieBreakCategory: 'goals',
       },
     },
@@ -159,7 +163,11 @@ async function publishSeason(seasonId: string, fixtureVersion: number, finalsTea
     data: { leagueId: LEAGUE, seasonId, status: 'COMPLETED', totalPicks: 4 },
   });
   const rounds = [
-    { ...REGULAR, phase: 'REGULAR' as const },
+    ...regularRounds.map((matchups, index) => ({
+      round: index + 1,
+      matchups,
+      phase: 'REGULAR' as const,
+    })),
     ...(finalsTeams ? FINALS.map((round) => ({ ...round, phase: 'FINALS' as const })) : []),
   ];
   for (const { round, phase, matchups } of rounds) {
@@ -184,7 +192,9 @@ async function publishSeason(seasonId: string, fixtureVersion: number, finalsTea
           phase,
           ...('bracketKey' in matchup
             ? { bracketKey: matchup.bracketKey }
-            : { homeMemberId: matchup.home, awayMemberId: matchup.away }),
+            : 'bye' in matchup
+              ? { byeMemberId: matchup.bye }
+              : { homeMemberId: matchup.home, awayMemberId: matchup.away }),
         },
       });
     }
@@ -240,13 +250,29 @@ const LEVEL = (left: string, right: string): Record<string, [number, number]> =>
 
 const activeSeasonId = async () =>
   (await prisma.league.findUniqueOrThrow({ where: { id: LEAGUE } })).activeSeasonId!;
-const rollOver = async (now = NOW) =>
-  startNextSeason({
+/**
+ * Starts the next season. Every recorded row of a manager still in the league must equal the ladder row
+ * scoring stored for them, because the two are counted separately.
+ */
+async function rollOver(now = NOW) {
+  const seasonId = await activeSeasonId();
+  const scored = await prisma.leagueStanding.findMany({
+    where: { leagueId: LEAGUE, seasonId, member: { isActive: true } },
+    omit: { id: true, leagueId: true, seasonId: true, updatedAt: true },
+  });
+  const started = await startNextSeason({
     leagueId: LEAGUE,
     userId: OWNER,
-    fromSeasonId: await activeSeasonId(),
+    fromSeasonId: seasonId,
     now,
   });
+  const recorded = parseSeasonResult(await storedResult(seasonId))!;
+  expect(scored.length).toBeGreaterThan(0);
+  for (const row of scored) {
+    expect(recorded.ladder.find(({ memberId }) => memberId === row.memberId)).toMatchObject(row);
+  }
+  return started;
+}
 const storedResult = async (id = SEASON_2026) =>
   (await prisma.leagueSeason.findUniqueOrThrow({ where: { id } })).finalResultJson;
 const pastSeasons = (userId = OWNER) => loadPastSeasons(LEAGUE, userId);
@@ -491,6 +517,155 @@ describe('past seasons', () => {
     expect(past.seasons[0]?.result?.ladder.map((row) => row.memberId)).toEqual(LADDER_2026);
     expect(past.teams[C]?.teamName).toBe('Original C');
     expect(await storedResult()).toMatchObject({ bloodsuckerMemberId: D });
+  }, 60_000);
+
+  describe('a manager who left before the season ended', () => {
+    // C leads after round 1 and loses round 2, which leaves every team on one win and one loss. B has
+    // the most goals over the two rounds, then A and D are level, then C.
+    const SECOND_ROUND = [
+      { home: D, away: C },
+      { home: B, away: A },
+    ];
+    const ROUND_TWO: Record<string, [number, number]> = {
+      [A]: [1, 1],
+      [B]: [9, 9],
+      [C]: [0, 0],
+      [D]: [4, 4],
+    };
+    const standingOfC = { leagueId: LEAGUE, memberId: C };
+
+    it.each([
+      ['stopped at the last round before they left', false],
+      ['was deleted by a rebuild', true],
+    ])(
+      'finishes where their team did when their ladder row %s',
+      async (_label, deleteRow) => {
+        await publishSeason(SEASON_2026, 1, 0, [REGULAR, SECOND_ROUND]);
+        await score(1, ROUND_ONE);
+        await deleteAccountForUser(userOf(C));
+        await score(2, ROUND_TWO);
+        expect(await prisma.leagueStanding.findFirst({ where: standingOfC })).toMatchObject({
+          wins: 1,
+          losses: 0,
+        });
+        if (deleteRow) await prisma.leagueStanding.deleteMany({ where: standingOfC });
+
+        await rollOver();
+
+        const { result } = (await pastSeasons()).seasons[0]!;
+        expect(
+          result?.ladder.map(({ memberId, wins, losses, tieBreakCategoryTotal }) => [
+            memberId,
+            wins,
+            losses,
+            tieBreakCategoryTotal,
+          ])
+        ).toEqual([
+          [B, 1, 1, 10],
+          [A, 1, 1, 6],
+          [D, 1, 1, 6],
+          [C, 1, 1, 3],
+        ]);
+        expect(result?.champion).toEqual({ outcome: 'LADDER_LEADER', memberId: B });
+      },
+      60_000
+    );
+
+    it('is still the premier when their team finishes on top', async () => {
+      await publishSeason(SEASON_2026, 1, 0, [REGULAR, SECOND_ROUND]);
+      await score(1, ROUND_ONE);
+      await deleteAccountForUser(userOf(C));
+      await score(2, { ...ROUND_TWO, [C]: [8, 8] });
+
+      await rollOver();
+
+      const { seasons, teams } = await pastSeasons();
+      expect(seasons[0]?.result?.ladder[0]).toMatchObject({ memberId: C, wins: 2, losses: 0 });
+      expect(seasons[0]?.result?.champion).toEqual({ outcome: 'LADDER_LEADER', memberId: C });
+      expect(teams[C]?.teamName).toBe('Deleted team');
+    }, 60_000);
+
+    it('counts byes, replaced fixtures and category scoring the way round scoring does', async () => {
+      await prisma.leagueSettings.update({
+        where: { id: SETTINGS },
+        data: { scoringMode: 'H2H_EACH_CATEGORY' },
+      });
+      await publishSeason(SEASON_2026, 2, 0, [
+        REGULAR,
+        [{ home: A, away: C }, { bye: B }, { bye: D }],
+      ]);
+      // A final score from a fixture the league replaced: no ladder counts it.
+      const replaced = await prisma.leagueCompetitionRound.create({
+        data: {
+          leagueId: LEAGUE,
+          seasonId: SEASON_2026,
+          fixtureVersion: 1,
+          round: 1,
+          aflRound: 4,
+          phase: 'REGULAR',
+          status: 'FINAL',
+        },
+      });
+      const old = await prisma.leagueMatchup.create({
+        data: {
+          leagueId: LEAGUE,
+          round: 1,
+          fixtureVersion: 1,
+          competitionRoundId: replaced.id,
+          phase: 'REGULAR',
+          status: 'FINAL',
+          homeMemberId: D,
+          awayMemberId: B,
+        },
+      });
+      await prisma.leagueMatchupScore.create({
+        data: {
+          leagueId: LEAGUE,
+          seasonId: SEASON_2026,
+          matchupId: old.id,
+          memberId: D,
+          round: 1,
+          categoriesJson: [],
+          categoryWins: 9,
+          matchupWin: true,
+          status: 'FINAL',
+        },
+      });
+      await score(1, ROUND_ONE);
+      await deleteAccountForUser(userOf(C));
+      // One category each.
+      await score(2, LEVEL(A, C));
+
+      await rollOver();
+
+      const { result } = (await pastSeasons()).seasons[0]!;
+      expect(result?.ladder.map(({ memberId, wins, losses }) => [memberId, wins, losses])).toEqual([
+        [A, 3, 1],
+        [C, 3, 1],
+        [D, 0, 2],
+        [B, 0, 2],
+      ]);
+    }, 60_000);
+  });
+
+  it('names a premier whose account was deleted the same way live and in past seasons', async () => {
+    await publishSeason(SEASON_2026, 1, 4);
+    await score(1, ROUND_ONE);
+    await score(2, { ...HIGHER_SEEDS_WIN, [C]: [4, 4] });
+    await score(3, { ...HIGHER_SEEDS_WIN, [C]: [9, 9] });
+    await deleteAccountForUser(userOf(C));
+
+    const liveHistory = await live();
+    expect(liveHistory.champion).toEqual({ outcome: 'GRAND_FINAL_WINNER', memberId: C });
+    expect(liveHistory.finalsMatchups?.at(-1)).toMatchObject({
+      homeTeamName: 'Original A',
+      awayMemberId: C,
+      awayTeamName: 'Deleted team',
+    });
+
+    await rollOver();
+    const past = await pastSeasons();
+    expect(past.teams[past.seasons[0]!.result!.champion.memberId!]?.teamName).toBe('Deleted team');
   }, 60_000);
 
   it('lists two past seasons newest first, each with its own result', async () => {

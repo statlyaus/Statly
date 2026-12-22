@@ -111,7 +111,10 @@ fails validation, shows "Final standings were not recorded". `GET /api/leagues/[
 `LeagueMember` whether or not the member is still in the league.
 
 The live ladder and the frozen one both come from `loadSeasonLadder`
-(`src/server/leagues/seasonLadder.ts`). The champion of a finals series comes from
+(`src/server/leagues/seasonLadder.ts`). The live one reads `LeagueStanding`, which scoring keeps for
+active members only. The frozen one counts every team's final regular scores with
+`calculateStandingsRows`, as scoring does, because a departed manager's row stops at their last round
+or is deleted by a rebuild. The champion of a finals series comes from
 `resolveGrandFinalChampion` (`seasonChampion.ts`) on both.
 
 The old season's draft, picks, rounds, matchups, lineups, scores and standings are never written.

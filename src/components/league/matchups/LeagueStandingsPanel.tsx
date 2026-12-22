@@ -27,6 +27,11 @@ const VIEWS: Array<{ id: View; label: string }> = [
 ];
 const PAST_SEASONS_VIEW = { id: 'past', label: 'Past seasons' } as const;
 
+/** The tab strip scrolls sideways on phones, where the last tab starts half hidden. */
+function scrollTabIntoView(tab: HTMLElement) {
+  tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
 export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStandingsPanelProps) {
   const [data, setData] = useState<StandingsData | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -123,7 +128,12 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
             tabIndex={view === entry.id ? 0 : -1}
             aria-selected={view === entry.id}
             aria-controls="standings-view"
-            onClick={() => setView(entry.id)}
+            onClick={(event) => {
+              setView(entry.id);
+              // Safari does not focus a clicked button.
+              scrollTabIntoView(event.currentTarget);
+            }}
+            onFocus={(event) => scrollTabIntoView(event.currentTarget)}
             onKeyDown={(event) => {
               let nextIndex = -1;
               if (event.key === 'ArrowRight') nextIndex = (index + 1) % views.length;

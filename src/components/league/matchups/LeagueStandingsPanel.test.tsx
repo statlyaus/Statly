@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const authenticatedFetchMock = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/authenticatedFetch', () => ({ authenticatedFetch: authenticatedFetchMock }));
@@ -69,8 +69,17 @@ function respond() {
   });
 }
 
+// jsdom has no layout, so it leaves scrollIntoView out.
+const scrollIntoViewMock = vi.fn();
+const originalScrollIntoView = Element.prototype.scrollIntoView;
+
 describe('LeagueStandingsPanel', () => {
+  afterAll(() => {
+    Element.prototype.scrollIntoView = originalScrollIntoView;
+  });
   beforeEach(() => {
+    Element.prototype.scrollIntoView = scrollIntoViewMock;
+    scrollIntoViewMock.mockReset();
     authenticatedFetchMock.mockReset();
     authenticatedFetchMock.mockImplementation(respond);
   });
@@ -273,6 +282,21 @@ describe('LeagueStandingsPanel', () => {
       );
       fireEvent.keyDown(past, { key: 'ArrowRight' });
       expect(ladder).toHaveFocus();
+    });
+
+    it('scrolls a tab into view when it is focused or tapped', async () => {
+      authenticatedFetchMock.mockResolvedValue(reply({ ...live, hasPastSeasons: true }));
+      render(<LeagueStandingsPanel leagueId="league-1" />);
+      const past = await screen.findByRole('tab', { name: 'Past seasons' });
+      expect(scrollIntoViewMock).not.toHaveBeenCalled();
+
+      fireEvent.keyDown(screen.getByRole('tab', { name: 'Ladder' }), { key: 'End' });
+      expect(scrollIntoViewMock.mock.contexts).toEqual([past]);
+
+      const finals = screen.getByRole('tab', { name: 'Finals' });
+      fireEvent.click(finals);
+      expect(scrollIntoViewMock.mock.contexts).toEqual([past, finals]);
+      expect(scrollIntoViewMock).toHaveBeenLastCalledWith({ block: 'nearest', inline: 'nearest' });
     });
 
     it('goes back to the ladder in a league with no past seasons', async () => {

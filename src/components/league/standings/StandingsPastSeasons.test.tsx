@@ -148,6 +148,16 @@ describe('StandingsPastSeasons', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
+  it('says so when there are none', async () => {
+    authenticatedFetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true, data: { seasons: [], teams: {}, viewerMemberId: null } }),
+    });
+    render(<StandingsPastSeasons leagueId="league-1" />);
+
+    expect(await screen.findByText('No past seasons yet.')).toBeInTheDocument();
+  });
+
   it('says when it could not load', async () => {
     authenticatedFetchMock.mockResolvedValue({
       ok: false,

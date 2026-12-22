@@ -1,5 +1,8 @@
 import { drawnFinalWinner } from './finalsProgression';
 
+/** Shown for a member row that no longer exists. */
+export const FALLBACK_TEAM_NAME = 'Former team';
+
 /** Who won a season and how it was decided, or why no one is named. */
 export type SeasonChampion =
   | { outcome: 'GRAND_FINAL_WINNER' | 'HIGHER_SEED' | 'LADDER_LEADER'; memberId: string }

@@ -10,6 +10,7 @@ import { parseLeagueCategories } from './defaultLineups';
 import { aggregateFinalizedCategoryTotals } from './matchupReadModel';
 import type { LeagueScoringMode } from './scoringTypes';
 import { buildLeagueStandings } from './standingsReadModel';
+import { calculateStandingsRows } from './standingsService';
 
 /** The league settings that decide the ladder and the finals, normalised. */
 export function seasonRulesOf(league: {
@@ -45,10 +46,12 @@ export interface SeasonLadderInput {
   seasonId: string;
   rules: ReturnType<typeof seasonRulesOf>;
   /**
-   * `ACTIVE`: the teams in the league now, for the live ladder. `WITH_STANDING`: every team with a
-   * ladder row that season, so a manager who has left still finishes where they finished.
+   * `ACTIVE`: the teams in the league now, from their stored ladder rows, for the live ladder.
+   * `PLAYED`: every team that played the season, counted from its final regular scores. A team keeps
+   * playing its fixtures after its manager leaves, but scoring stops updating its ladder row, and a
+   * rebuild deletes it.
    */
-  teams: 'ACTIVE' | 'WITH_STANDING';
+  teams: 'ACTIVE' | 'PLAYED';
 }
 
 /**
@@ -58,13 +61,25 @@ export interface SeasonLadderInput {
 export async function loadSeasonLadder(client: Prisma.TransactionClient, input: SeasonLadderInput) {
   const { leagueId, seasonId, rules, teams } = input;
   const { fixtureVersion, standingsTieBreakCategory } = rules;
-  const [memberRows, standings, finalizedScores, matchups] = await Promise.all([
+  const regularScores = {
+    leagueId,
+    seasonId,
+    status: 'FINAL',
+    matchup: { fixtureVersion, phase: 'REGULAR' },
+  } satisfies Prisma.LeagueMatchupScoreWhereInput;
+  const [memberRows, storedStandings, finalizedScores, matchups] = await Promise.all([
     client.leagueMember.findMany({
       // Removed managers keep their rows but no longer have a team on the live ladder.
       where:
         teams === 'ACTIVE'
           ? { leagueId, isActive: true }
-          : { leagueId, standings: { some: { seasonId } } },
+          : {
+              leagueId,
+              OR: [
+                { standings: { some: { seasonId } } },
+                { matchupScores: { some: regularScores } },
+              ],
+            },
       select: {
         id: true,
         teamName: true,
@@ -77,13 +92,20 @@ export async function loadSeasonLadder(client: Prisma.TransactionClient, input: 
     }),
     client.leagueStanding.findMany({ where: { leagueId, seasonId } }),
     client.leagueMatchupScore.findMany({
-      where: {
-        leagueId,
-        seasonId,
-        status: 'FINAL',
-        matchup: { fixtureVersion, phase: 'REGULAR' },
+      where: regularScores,
+      select: {
+        matchupId: true,
+        memberId: true,
+        categoriesJson: true,
+        categoryWins: true,
+        categoryLosses: true,
+        categoryDraws: true,
+        pointsFor: true,
+        pointsAgainst: true,
+        matchupWin: true,
+        matchupLoss: true,
+        matchupDraw: true,
       },
-      select: { memberId: true, categoriesJson: true },
     }),
     client.leagueMatchup.findMany({
       where: currentFixtureMatchupWhere({ leagueId, seasonId, fixtureVersion }),
@@ -106,6 +128,14 @@ export async function loadSeasonLadder(client: Prisma.TransactionClient, input: 
   ]);
 
   const members = teams === 'ACTIVE' ? memberRows.filter(isActivePrismaMembership) : memberRows;
+  const standings =
+    teams === 'ACTIVE'
+      ? storedStandings
+      : calculateStandingsRows({
+          scoringMode: rules.scoringMode,
+          memberIds: members.map((member) => member.id),
+          finalizedScores,
+        }).map((row) => ({ id: `calculated-${row.memberId}`, ...row }));
   return {
     members,
     ladder: buildLeagueStandings({
