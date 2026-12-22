@@ -21,6 +21,9 @@ for the separate public AFL Trades site).
     season / `0` off-season, `PRISMA_CONNECTION_LIMIT = 5`)
   - `statly-etl` Cloud Run Job (`etl/Dockerfile`, `1Gi` RAM, 6h bounded window, runs only on AFL
     match days)
+  - `statly-fantasy-migration-gate` Cloud Run Job: not in OpenTofu. `deploy-fantasy-gcp.yml` creates
+    and updates it on every deploy to check the live migrations with the draft worker's service
+    account ([what to do when it fails](../../docs/runbooks/postgresql-cutover.md#when-the-migration-gate-fails)).
 - **Cloud Scheduler** (`scheduler.tf`): All 9 `/api/cron/*` schedules (authenticated with short-lived
   Google OIDC ID tokens — no `CRON_SECRET` stored in OpenTofu state) plus the match-day ETL trigger.
   All schedules deploy **paused** (`enable_schedules = false`) until smoke checks pass.
