@@ -1,6 +1,7 @@
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { buildCanonicalPlayerId } from '@/lib/playerIdentity';
 import { prisma } from '@/lib/prisma';
+import { ACTIVE_SEASON_DRAFT } from '@/server/draft/activeSeasonDraft';
 import { loadWaiverOnlyHolds } from '@/server/waivers/waiverOnlyPlayers';
 
 // Prisma owns membership, rosters, picks and waiver claims, so it alone decides availability. A failed
@@ -260,7 +261,11 @@ async function loadPrismaOwnerships(input: {
   const draftPicks = await prisma.pick.findMany({
     where: {
       playerId: { in: input.playerIds },
-      draft: { leagueId: { in: missingLeagueIds }, status: { not: 'COMPLETED' } },
+      draft: {
+        ...ACTIVE_SEASON_DRAFT.where,
+        leagueId: { in: missingLeagueIds },
+        status: { not: 'COMPLETED' },
+      },
     },
     select: {
       memberId: true,

@@ -106,7 +106,11 @@ describe('GET /api/players/[id]/availability', () => {
       expect.objectContaining({
         where: {
           playerId: { in: expect.any(Array) },
-          draft: { leagueId: { in: ['league-1'] }, status: { not: 'COMPLETED' } },
+          draft: expect.objectContaining({
+            leagueId: { in: ['league-1'] },
+            status: { not: 'COMPLETED' },
+            OR: expect.any(Array),
+          }),
         },
       })
     );

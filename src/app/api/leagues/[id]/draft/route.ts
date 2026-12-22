@@ -4,13 +4,14 @@ import { PRIVATE_NO_STORE_HEADERS } from '@/lib/apiResponse';
 import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { getLeagueMembershipAccess } from '@/server/leagues/membership';
+import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeSeasonDraft';
 import { getLeagueDraftOperationalReadiness } from '@/server/draft/services/DraftReadinessService';
 
 interface DraftPageProps {
   params: Promise<{ id: string }>;
 }
 
-// GET /api/leagues/[id]/draft - Read the league's latest Prisma draft.
+// GET /api/leagues/[id]/draft - Read the draft of the league's active season.
 // Prisma is the only league and draft authority: a league with no Prisma row is legacy data and is
 // not found. Firestore league documents are never read here.
 export async function GET(req: NextRequest, { params }: DraftPageProps): Promise<NextResponse> {
@@ -25,7 +26,7 @@ export async function GET(req: NextRequest, { params }: DraftPageProps): Promise
       where: { id: leagueId },
       include: {
         settings: true,
-        drafts: { orderBy: { createdAt: 'desc' }, take: 1 },
+        drafts: ACTIVE_SEASON_DRAFT,
         _count: { select: { members: { where: { isActive: true } } } },
       },
     });
@@ -38,7 +39,7 @@ export async function GET(req: NextRequest, { params }: DraftPageProps): Promise
       return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
     }
 
-    const draft = prismaLeague.drafts[0] ?? null;
+    const draft = activeSeasonDraftOf(prismaLeague);
     const settings = prismaLeague.settings;
     const draftReadiness = await getLeagueDraftOperationalReadiness(prisma, { leagueId });
 

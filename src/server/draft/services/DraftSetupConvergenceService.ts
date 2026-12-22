@@ -5,6 +5,7 @@ import { prisma as defaultPrisma } from '@/lib/prisma';
 import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 import { calculateDraftCapacity } from '@/server/draft/domain/draftCapacity';
 import { writeDraftOrder } from '@/server/draft/draftOrderWriter';
+import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeSeasonDraft';
 import { splitDraftingMembers } from '@/server/leagues/leagueFormat';
 import type { DraftOperationalReadiness } from '@/types/draftReadiness';
 
@@ -51,7 +52,7 @@ async function ensureDraftRoomExists(client: ConvergenceClient, leagueId: string
           where: { isActive: true },
           orderBy: [{ draftSlot: 'asc' }, { joinedAt: 'asc' }],
         },
-        drafts: { include: { orders: true, picks: true }, take: 1 },
+        drafts: { ...ACTIVE_SEASON_DRAFT, include: { orders: true, picks: true } },
       },
     });
 
@@ -68,7 +69,7 @@ async function ensureDraftRoomExists(client: ConvergenceClient, leagueId: string
       .map(({ member }) => member);
     // BR-09, BR-10: the Bloodsucker never drafts, but its roster is filled from the pool afterwards.
     const { drafters, bloodsucker } = splitDraftingMembers(members, league.settings);
-    const existingDraft = league.drafts[0] ?? null;
+    const existingDraft = activeSeasonDraftOf(league);
     const activePlayerCount = await tx.player.count({ where: { active: true } });
     const capacity = calculateDraftCapacity({
       teamCount: drafters.length,
@@ -126,6 +127,7 @@ async function ensureDraftRoomExists(client: ConvergenceClient, leagueId: string
     const draft = await tx.draft.create({
       data: {
         leagueId: league.id,
+        seasonId: league.activeSeasonId,
         status: DraftStatus.SCHEDULED,
         lobbyStatus: 'COUNTDOWN',
         lobbyOpenAt: new Date(),

@@ -13,7 +13,7 @@ const prismaMocks = vi.hoisted(() => {
     $transaction: vi.fn(),
     $executeRaw: vi.fn(),
     league: { findUnique: vi.fn() },
-    leagueCompetitionRound: { findUnique: vi.fn(), update: vi.fn(), count: vi.fn() },
+    leagueCompetitionRound: { findFirst: vi.fn(), update: vi.fn(), count: vi.fn() },
     leagueMatchup: { findMany: vi.fn(), update: vi.fn() },
     leagueMatchupScore: { upsert: vi.fn(), findMany: vi.fn() },
     leagueStanding: { upsert: vi.fn() },
@@ -60,7 +60,7 @@ const lineup = (memberId: string, playerId: string) => ({
 
 function givenRound(categories: string[], stats: Record<string, Record<string, unknown>>) {
   prismaMocks.league.findUnique.mockResolvedValue(league(categories));
-  prismaMocks.leagueCompetitionRound.findUnique.mockResolvedValue({ aflRound: 12 });
+  prismaMocks.leagueCompetitionRound.findFirst.mockResolvedValue({ aflRound: 12 });
   prismaMocks.leagueMatchup.findMany.mockResolvedValue([
     { id: 'matchup-1', homeMemberId: 'member-1', awayMemberId: 'member-2' },
   ]);

@@ -27,7 +27,7 @@ const prismaMocks = vi.hoisted(() => ({
     update: vi.fn(),
   },
   draft: {
-    findUnique: vi.fn().mockResolvedValue(null),
+    findFirst: vi.fn().mockResolvedValue(null),
   },
 }));
 

@@ -7,7 +7,11 @@ import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { normalizeFantasyCategoryKeys } from '@/types/fantasyCategories';
 
-import { activeSeasonIdOf } from './activeSeason';
+import {
+  activeSeasonIdOf,
+  currentFixtureMatchupWhere,
+  currentFixtureRoundWhere,
+} from './activeSeason';
 import { lockLeagueRow } from './leagueRowLock';
 import { generateCompetitionSchedule, generateManualCompetitionSchedule } from './fixtureGenerator';
 import {
@@ -396,8 +400,8 @@ export async function saveCompetitionFixture({
     }
     const seasonId = activeSeasonIdOf({ id: leagueId, activeSeasonId: league.activeSeasonId });
 
-    const competitionRound = await tx.leagueCompetitionRound.findUnique({
-      where: { leagueId_fixtureVersion_round: { leagueId, fixtureVersion, round } },
+    const competitionRound = await tx.leagueCompetitionRound.findFirst({
+      where: { ...currentFixtureRoundWhere({ leagueId, seasonId, fixtureVersion }), round },
     });
     if (!competitionRound || competitionRound.status === 'NO_MATCHUP') {
       return { ok: false as const, error: 'The selected round cannot contain fixtures.' };
@@ -570,7 +574,11 @@ export async function deleteCompetitionFixture({
     const seasonId = activeSeasonIdOf({ id: leagueId, activeSeasonId: league.activeSeasonId });
 
     const fixture = await tx.leagueMatchup.findFirst({
-      where: { id: matchupId, leagueId, fixtureVersion, round },
+      where: {
+        ...currentFixtureMatchupWhere({ leagueId, seasonId, fixtureVersion }),
+        id: matchupId,
+        round,
+      },
       include: { competitionRound: { select: { status: true } } },
     });
     if (!fixture) return { ok: false as const, error: 'The fixture was not found.' };
@@ -636,10 +644,23 @@ export async function setCompetitionRoundFallbackDeadline({
   now?: Date;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const result = await prisma.$transaction(async (tx) => {
-    const competitionRound = await tx.leagueCompetitionRound.findFirst({
-      where: { leagueId, round },
-      orderBy: { fixtureVersion: 'desc' },
+    // Only a round of the current fixture: the active season's, at the current rules version.
+    const league = await tx.league.findUnique({
+      where: { id: leagueId },
+      select: { activeSeasonId: true, settings: { select: { competitionRulesVersion: true } } },
     });
+    const competitionRound = league
+      ? await tx.leagueCompetitionRound.findFirst({
+          where: {
+            ...currentFixtureRoundWhere({
+              leagueId,
+              seasonId: activeSeasonIdOf({ id: leagueId, activeSeasonId: league.activeSeasonId }),
+              fixtureVersion: league.settings.competitionRulesVersion,
+            }),
+            round,
+          },
+        })
+      : null;
     if (!competitionRound) return { ok: false as const, error: 'Competition round was not found.' };
     if (competitionRound.status !== 'PENDING') {
       return {

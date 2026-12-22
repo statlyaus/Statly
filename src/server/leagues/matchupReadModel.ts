@@ -18,7 +18,11 @@ import {
   type FantasyCategoryKey,
 } from '@/types/fantasyCategories';
 
-import { activeSeasonIdOf } from './activeSeason';
+import {
+  activeSeasonIdOf,
+  currentFixtureMatchupWhere,
+  currentFixtureRoundWhere,
+} from './activeSeason';
 import { syncBloodsuckerBites } from './bloodsuckerBiteGrant';
 import { publishBiteGrantActivity } from './bloodsuckerGrantActivity';
 import { normalizeCategoryDirections } from './categoryDirections';
@@ -1015,23 +1019,30 @@ export async function loadLeagueMatchupReadModel({
   });
   if (!viewerMember) return null;
 
-  const viewerMatchupWhere = {
+  // The current fixture is the active season's: a new season's league in SETUP has none, so last
+  // season's rounds and matchups never show as this season's.
+  const currentFixture = {
     leagueId,
+    seasonId: activeSeasonIdOf(settings.league),
     fixtureVersion: settings.league.settings.competitionRulesVersion,
-    OR: [
-      { homeMemberId: viewerMember.id },
-      { awayMemberId: viewerMember.id },
-      { byeMemberId: viewerMember.id },
+  };
+  const viewerMatchupWhere = {
+    AND: [
+      currentFixtureMatchupWhere(currentFixture),
+      {
+        OR: [
+          { homeMemberId: viewerMember.id },
+          { awayMemberId: viewerMember.id },
+          { byeMemberId: viewerMember.id },
+        ],
+      },
     ],
   };
   const competitionRounds =
     settings.competitionStatus === 'SETUP'
       ? []
       : await prisma.leagueCompetitionRound.findMany({
-          where: {
-            leagueId,
-            fixtureVersion: settings.league.settings.competitionRulesVersion,
-          },
+          where: currentFixtureRoundWhere(currentFixture),
           orderBy: { round: 'asc' },
           include: { season: { select: { year: true } } },
         });
@@ -1311,7 +1322,8 @@ export type RecalculateLeagueRoundBlockedReason =
   | 'UNSCORED_MATCHUP_IN_FINAL_ROUND'
   | 'AFL_MATCHES_NOT_FINAL'
   | 'AFL_RESULTS_MISSING'
-  | 'FINAL_ROUND_RESULTS_UNJOINED';
+  | 'FINAL_ROUND_RESULTS_UNJOINED'
+  | 'COMPETITION_NOT_PUBLISHED';
 
 export type RecalculateLeagueRoundMatchupsResult =
   | {
@@ -1355,14 +1367,36 @@ export async function recalculateLeagueRoundMatchups({
 
   const fixtureVersion = settings.league.settings.competitionRulesVersion;
   const seasonId = activeSeasonIdOf(settings.league);
+  // A league back in setup after an earlier publication has started a new season: its fixture
+  // version still names last season's rounds, which are history and are never re-scored.
+  if (settings.competitionStatus === 'SETUP' && fixtureVersion > 0) {
+    return {
+      round,
+      status: 'SCHEDULED' as const,
+      recalculated: 0,
+      scores: [],
+      blocked: 'COMPETITION_NOT_PUBLISHED' as const,
+      roundStatus: {
+        earliestStartAt: null,
+        latestEndAt: null,
+        anyLive: false,
+        allFinal: false,
+        hasUnavailableStatus: true,
+        matches: [],
+      },
+    };
+  }
+  const currentFixture = { leagueId, seasonId, fixtureVersion };
   const [competitionRound, matchups, initialLineups, members] = await Promise.all([
     fixtureVersion > 0
-      ? prisma.leagueCompetitionRound.findUnique({
-          where: { leagueId_fixtureVersion_round: { leagueId, fixtureVersion, round } },
+      ? prisma.leagueCompetitionRound.findFirst({
+          where: { ...currentFixtureRoundWhere(currentFixture), round },
           select: { aflRound: true, season: { select: { year: true } } },
         })
       : Promise.resolve(null),
-    prisma.leagueMatchup.findMany({ where: { leagueId, round, fixtureVersion } }),
+    prisma.leagueMatchup.findMany({
+      where: { ...currentFixtureMatchupWhere(currentFixture), round },
+    }),
     prisma.leagueLineup.findMany({
       where: { leagueId, seasonId, round },
       include: { players: { include: { player: true } } },

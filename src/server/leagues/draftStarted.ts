@@ -1,5 +1,7 @@
 import { DraftStatus, type Prisma } from '@prisma/client';
 
+import { findActiveSeasonDraft } from '@/server/draft/activeSeasonDraft';
+
 /** The draft fields that say whether a league's draft has started. */
 export const DRAFT_STARTED_SELECT = {
   status: true,
@@ -27,14 +29,12 @@ export function hasDraftStarted(draft: DraftStartedFields | null | undefined): b
   );
 }
 
-/** Reads the league's draft and applies hasDraftStarted; false when the league has no draft. */
+/**
+ * Reads the active season's draft and applies hasDraftStarted; false when that season has no draft.
+ */
 export async function readDraftStarted(
   client: Pick<Prisma.TransactionClient, 'draft'>,
   leagueId: string
 ): Promise<boolean> {
-  const draft = await client.draft.findUnique({
-    where: { leagueId },
-    select: DRAFT_STARTED_SELECT,
-  });
-  return hasDraftStarted(draft);
+  return hasDraftStarted(await findActiveSeasonDraft(client, leagueId, DRAFT_STARTED_SELECT));
 }

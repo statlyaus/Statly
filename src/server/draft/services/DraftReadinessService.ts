@@ -7,6 +7,7 @@ import {
   countActiveDraftPlayersByPosition,
   type DraftCapacity,
 } from '@/server/draft/domain/draftCapacity';
+import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeSeasonDraft';
 import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 import { MIN_LEAGUE_TEAMS } from '@/server/leagues/leagueCapacity';
 import { getLeagueFormatDraftBlockers, splitDraftingMembers } from '@/server/leagues/leagueFormat';
@@ -18,11 +19,7 @@ type LeagueWithReadinessData = Prisma.LeagueGetPayload<{
   include: {
     settings: true;
     members: { where: { isActive: true }; orderBy: [{ draftSlot: 'asc' }, { joinedAt: 'asc' }] };
-    drafts: {
-      orderBy: { createdAt: 'desc' };
-      take: 1;
-      include: { orders: true };
-    };
+    drafts: typeof ACTIVE_SEASON_DRAFT & { include: { orders: true } };
   };
 }>;
 
@@ -62,7 +59,7 @@ function buildBlockers(input: {
   drafterCount: number;
 }): DraftReadinessBlocker[] {
   const { league, capacity, drafterCount } = input;
-  const draft = league.drafts[0] ?? null;
+  const draft = activeSeasonDraftOf(league);
   const blockers: DraftReadinessBlocker[] = [];
 
   if (!league.settings) {
@@ -242,11 +239,7 @@ export async function getLeagueDraftOperationalReadiness(
     include: {
       settings: true,
       members: { where: { isActive: true }, orderBy: [{ draftSlot: 'asc' }, { joinedAt: 'asc' }] },
-      drafts: {
-        orderBy: { createdAt: 'desc' },
-        take: 1,
-        include: { orders: true },
-      },
+      drafts: { ...ACTIVE_SEASON_DRAFT, include: { orders: true } },
     },
   });
 
@@ -256,7 +249,7 @@ export async function getLeagueDraftOperationalReadiness(
 
   const availablePlayers = await client.player.count({ where: { active: true } });
   const activePlayersByPosition = await countActiveDraftPlayersByPosition(client);
-  const draft = league.drafts[0] ?? null;
+  const draft = activeSeasonDraftOf(league);
   const positionLimits = normalizeDraftPositionLimits(league.settings?.positionLimitsJson);
   const { drafters, bloodsucker } = splitDraftingMembers(
     league.members.filter(isActivePrismaMembership),

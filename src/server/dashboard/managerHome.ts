@@ -3,6 +3,7 @@ import 'server-only';
 import type { PrismaClient } from '@prisma/client';
 
 import { prisma as defaultPrisma } from '@/lib/prisma';
+import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeSeasonDraft';
 import { activeSeasonIdOf, IN_ACTIVE_SEASON } from '@/server/leagues/activeSeason';
 import { normalizeCategoryDirections } from '@/server/leagues/categoryDirections';
 import { normalizeCompetitionRules } from '@/server/leagues/competitionRules';
@@ -252,8 +253,7 @@ export async function loadManagerHome(
               select: { id: true, label: true, year: true, startsAt: true, endsAt: true },
             },
             drafts: {
-              orderBy: { createdAt: 'desc' },
-              take: 1,
+              ...ACTIVE_SEASON_DRAFT,
               select: { id: true, status: true, currentPick: true, totalPicks: true },
             },
             members: {
@@ -283,7 +283,7 @@ export async function loadManagerHome(
   );
 
   const completedMemberships = memberships.filter((membership) => {
-    const draft = membership.league.drafts[0] ?? null;
+    const draft = activeSeasonDraftOf(membership.league);
     return (
       draft !== null &&
       draft.status !== 'LIVE' &&
@@ -581,7 +581,7 @@ export async function loadManagerHome(
 
   const leagues = memberships.map((membership): ManagerHomeLeague => {
     const league = membership.league;
-    const draft = league.drafts[0] ?? null;
+    const draft = activeSeasonDraftOf(league);
     const activeMembers = league.members.filter(isActivePrismaMembership);
 
     let status: ManagerHomeLeagueStatus;

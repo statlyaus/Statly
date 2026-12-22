@@ -4,7 +4,7 @@ const txMocks = vi.hoisted(() => ({
   $queryRaw: vi.fn().mockResolvedValue([]),
   league: { findUnique: vi.fn() },
   leagueMember: { count: vi.fn(), findMany: vi.fn() },
-  leagueCompetitionRound: { findUnique: vi.fn() },
+  leagueCompetitionRound: { findFirst: vi.fn() },
   leagueMatchup: {
     findFirst: vi.fn(),
     create: vi.fn(),
@@ -39,7 +39,7 @@ describe('competition fixture mutations', () => {
       activeSeasonId: 'season-1',
       settings: { competitionRulesVersion: 2, scoringMode: 'H2H_EACH_CATEGORY' },
     });
-    txMocks.leagueCompetitionRound.findUnique.mockResolvedValue({
+    txMocks.leagueCompetitionRound.findFirst.mockResolvedValue({
       id: 'competition-round-1',
       phase: 'REGULAR',
       status: 'SCHEDULED',
@@ -145,7 +145,7 @@ describe('competition fixture mutations', () => {
   });
 
   it('requires finals changes to target a published bracket fixture', async () => {
-    txMocks.leagueCompetitionRound.findUnique.mockResolvedValue({
+    txMocks.leagueCompetitionRound.findFirst.mockResolvedValue({
       id: 'competition-round-finals',
       phase: 'FINALS',
       status: 'SCHEDULED',

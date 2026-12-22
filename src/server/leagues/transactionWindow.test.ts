@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { activeSeasonDraftWhere } from '@/server/draft/activeSeasonDraft';
+
+import { currentFixtureRoundWhere } from './activeSeason';
 import { computeBloodsuckerWindow } from './bloodsuckerWindow';
 import { getTransactionWindow, transactionsClosedResponse } from './transactionWindow';
 
@@ -14,7 +17,7 @@ function dbWithDraft(
   closeAudit: unknown = null
 ) {
   return {
-    draft: { findUnique: vi.fn().mockResolvedValue(draft) },
+    draft: { findFirst: vi.fn().mockResolvedValue(draft) },
     leagueCompetitionRound: { findFirst: vi.fn().mockResolvedValue(roundOne) },
     leagueCompetitionAudit: { findFirst: vi.fn().mockResolvedValue(closeAudit) },
   };
@@ -28,6 +31,7 @@ function bloodsuckerDraft(
     status: 'COMPLETED',
     completedAt: DRAFTED_AT,
     league: {
+      activeSeasonId: 'season-1',
       settings: {
         leagueFormat: 'BLOODSUCKER',
         competitionRulesVersion: overrides.competitionRulesVersion ?? 0,
@@ -78,8 +82,8 @@ describe('getTransactionWindow', () => {
     const db = dbWithDraft({ status: 'COMPLETED' });
 
     await expect(getTransactionWindow('league-1', db as never)).resolves.toEqual({ open: true });
-    expect(db.draft.findUnique).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { leagueId: 'league-1' } })
+    expect(db.draft.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: activeSeasonDraftWhere('league-1') })
     );
     expect(db.leagueCompetitionRound.findFirst).not.toHaveBeenCalled();
   });
@@ -220,7 +224,14 @@ describe('getTransactionWindow', () => {
         getTransactionWindow('league-1', db as never, { memberId: 'rival', now: after(8) })
       ).resolves.toMatchObject({ open: false, code: 'BLOODSUCKER_AUTO_FILL_PENDING' });
       expect(db.leagueCompetitionRound.findFirst).toHaveBeenCalledWith({
-        where: { leagueId: 'league-1', fixtureVersion: 3, round: 1 },
+        where: {
+          ...currentFixtureRoundWhere({
+            leagueId: 'league-1',
+            seasonId: 'season-1',
+            fixtureVersion: 3,
+          }),
+          round: 1,
+        },
         select: { startsAt: true, fallbackLockAt: true },
       });
     });

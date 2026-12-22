@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { currentFixtureRoundWhere } from '@/server/leagues/activeSeason';
 import { DEFAULT_COMPETITION_RULES } from '@/server/leagues/competitionRules';
 
 const etlMocks = vi.hoisted(() => ({
@@ -12,6 +13,7 @@ const loggerMocks = vi.hoisted(() => ({
 
 const txMocks = vi.hoisted(() => ({
   $queryRaw: vi.fn(),
+  league: { findUnique: vi.fn() },
   leagueMember: { findMany: vi.fn() },
   leagueSettings: {
     updateMany: vi.fn(),
@@ -268,6 +270,34 @@ describe('setCompetitionRoundFallbackDeadline', () => {
     prismaMocks.$transaction.mockImplementation((work) => work(txMocks));
     txMocks.leagueCompetitionAudit.create.mockResolvedValue({});
     txMocks.leagueCompetitionRound.updateMany.mockResolvedValue({ count: 1 });
+    txMocks.league.findUnique.mockResolvedValue({
+      activeSeasonId: 'season-1',
+      settings: { competitionRulesVersion: 1 },
+    });
+  });
+
+  it('looks the round up in the current fixture only', async () => {
+    txMocks.leagueCompetitionRound.findFirst.mockResolvedValue(null);
+
+    const result = await setCompetitionRoundFallbackDeadline({
+      leagueId: 'league-1',
+      round: 1,
+      actorMemberId: 'member-owner',
+      fallbackLockAt: new Date('2026-07-16T12:00:00.000Z'),
+      now,
+    });
+
+    expect(result).toEqual({ ok: false, error: 'Competition round was not found.' });
+    expect(txMocks.leagueCompetitionRound.findFirst).toHaveBeenCalledWith({
+      where: {
+        ...currentFixtureRoundWhere({
+          leagueId: 'league-1',
+          seasonId: 'season-1',
+          fixtureVersion: 1,
+        }),
+        round: 1,
+      },
+    });
   });
 
   it('rejects overrides unless fixture data is pending', async () => {

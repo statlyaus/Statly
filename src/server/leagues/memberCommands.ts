@@ -7,6 +7,7 @@ import { generateDeterministicMemberId } from '@/lib/memberId';
 import { isActivePrismaMembership } from './activeMembership';
 import { isLeagueAtCapacity } from './leagueCapacity';
 import { hasDraftStarted } from './draftStarted';
+import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeSeasonDraft';
 import { writeDraftOrder } from '@/server/draft/draftOrderWriter';
 
 import { clearBloodsuckerOnDeparture } from './leagueFormat';
@@ -74,8 +75,7 @@ async function loadLeagueForCommand(tx: Prisma.TransactionClient, leagueId: stri
         },
       },
       drafts: {
-        orderBy: { createdAt: 'desc' },
-        take: 1,
+        ...ACTIVE_SEASON_DRAFT,
         select: {
           id: true,
           status: true,
@@ -154,7 +154,7 @@ async function endMembership(
   target: LeagueMemberForCommand,
   input: { actorMemberId: string | null; payload: Record<string, string | boolean> }
 ): Promise<{ leftAt: Date; remaining: LeagueMemberForCommand[] }> {
-  const draft = league.drafts[0];
+  const draft = activeSeasonDraftOf(league);
   const beforeDraft = !hasDraftStarted(draft);
   const leftAt = new Date();
   await tx.leagueMember.update({
@@ -224,7 +224,7 @@ export async function removeLeagueMember(
     const target = activeMembers.find((member) => member.userId === input.targetUserId);
     if (!target) return fail('member-not-found', 'That manager is not in this league.');
 
-    const draft = league.drafts[0];
+    const draft = activeSeasonDraftOf(league);
     const block = memberRemovalBlock(draft, league.settings?.competitionPublishedAt);
     if (block) return fail(block.code, block.message);
 
@@ -402,7 +402,7 @@ export async function removeDeletedAccountFromLeague(
   const league = await loadLeagueForCommand(tx, input.leagueId);
   if (!league) return { ok: true, data: null };
 
-  const draft = league.drafts[0];
+  const draft = activeSeasonDraftOf(league);
   if (hasDraftStarted(draft) && draft?.status !== DraftStatus.COMPLETED) {
     return fail(
       'draft-running',
@@ -544,8 +544,7 @@ export async function joinLeague(
           },
         },
         drafts: {
-          orderBy: { createdAt: 'desc' },
-          take: 1,
+          ...ACTIVE_SEASON_DRAFT,
           select: {
             id: true,
             status: true,
@@ -558,7 +557,7 @@ export async function joinLeague(
     });
     if (!league) return fail('league-not-found', 'League not found.');
 
-    const draft = league.drafts[0];
+    const draft = activeSeasonDraftOf(league);
     if (hasDraftStarted(draft)) {
       return fail('draft-started', 'League is no longer accepting new members');
     }

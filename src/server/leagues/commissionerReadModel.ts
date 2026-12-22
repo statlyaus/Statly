@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { LeagueRole } from '@prisma/client';
 
 import { prisma as defaultPrisma } from '@/lib/prisma';
+import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeSeasonDraft';
 
 import { isActivePrismaMembership } from './activeMembership';
 import { memberRemovalBlock } from './memberCommands';
@@ -32,8 +33,7 @@ const commissionerLeagueSelect = {
   inviteCode: true,
   settings: { select: { maxTeams: true, competitionPublishedAt: true } },
   drafts: {
-    orderBy: { createdAt: 'desc' },
-    take: 1,
+    ...ACTIVE_SEASON_DRAFT,
     select: {
       status: true,
       startedAt: true,
@@ -81,7 +81,7 @@ export async function loadCommissionerLeagues(
     name: league.name,
     inviteCode: league.inviteCode,
     maxTeams: league.settings.maxTeams,
-    ...memberRemovalState(league.drafts[0], league.settings.competitionPublishedAt),
+    ...memberRemovalState(activeSeasonDraftOf(league), league.settings.competitionPublishedAt),
     members: league.members.filter(isActivePrismaMembership).map((member) => ({
       userId: member.userId,
       teamName: member.teamName,

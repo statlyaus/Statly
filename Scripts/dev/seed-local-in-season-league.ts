@@ -260,6 +260,7 @@ async function main() {
       data: {
         id: DRAFT_ID,
         leagueId: LEAGUE_ID,
+        seasonId: SEASON_ID,
         status: 'COMPLETED',
         totalPicks: TEAMS.length * 22,
         currentPick: TEAMS.length * 22,

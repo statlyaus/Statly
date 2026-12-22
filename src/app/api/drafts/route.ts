@@ -16,6 +16,7 @@ import { canManageLeague } from '@/server/leagues/membership';
 import { MAX_LEAGUE_TEAMS, MIN_LEAGUE_TEAMS } from '@/server/leagues/leagueCapacity';
 import { calculateDraftCapacity } from '@/server/draft/domain/draftCapacity';
 import { writeDraftOrder } from '@/server/draft/draftOrderWriter';
+import { findActiveSeasonDraft } from '@/server/draft/activeSeasonDraft';
 import { splitDraftingMembers } from '@/server/leagues/leagueFormat';
 import {
   FANTASY_CATEGORIES,
@@ -256,11 +257,8 @@ export async function POST(request: NextRequest) {
         throw new Error('League not found');
       }
 
-      // A league has one draft (Draft.leagueId is unique): refuse a second before changing settings.
-      const existingDraft = await tx.draft.findUnique({
-        where: { leagueId: league.id },
-        select: { id: true },
-      });
+      // A season has one draft: refuse a second before changing settings.
+      const existingDraft = await findActiveSeasonDraft(tx, league.id, { id: true });
       if (existingDraft) throw new DraftAlreadyExistsError(existingDraft.id);
 
       const leagueCategories = normalizeLeagueCategories(body.leagueData?.categories);
@@ -305,6 +303,7 @@ export async function POST(request: NextRequest) {
       const draft = await tx.draft.create({
         data: {
           leagueId: league.id,
+          seasonId: league.activeSeasonId,
           status: DraftStatus.SCHEDULED,
           lobbyStatus: body.scheduledTime ? 'CLOSED' : 'COUNTDOWN',
           lobbyOpenAt: body.scheduledTime ? undefined : new Date(),
