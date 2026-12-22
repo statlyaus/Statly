@@ -9,6 +9,7 @@ import { currentTippingSeason, loadSeasonFixture } from './fixture';
 
 const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const TIPPING_INVITE_CODE_LENGTH = 8;
+/** Comps one owner can run in a single season. Earlier seasons' comps do not count. */
 export const MAX_COMPS_OWNED = 10;
 export const MAX_COMP_MEMBERS = 500;
 export const MISSED_TIP_RULES: readonly TippingMissedTipRule[] = ['AWAY', 'HOME', 'NONE'];
@@ -22,7 +23,10 @@ export type CompCommandCode =
   | 'too-many-comps'
   | 'rules-locked'
   | 'owner-cannot-leave'
-  | 'not-member';
+  | 'not-member'
+  | 'season-not-over'
+  | 'already-renewed'
+  | 'comp-renewed';
 
 export type CompCommandResult<T> =
   { ok: true; data: T } | { ok: false; code: CompCommandCode; message: string };
@@ -63,6 +67,22 @@ function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }
 
+/**
+ * Serialises comp creation per owner, so two creates or renews at the same moment cannot both pass
+ * the per-season cap. Held until the transaction ends.
+ */
+async function lockOwner(tx: Prisma.TransactionClient, userId: string) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`tipping-comp-owner:${userId}`}))`;
+}
+
+async function countOwnedInSeason(tx: Prisma.TransactionClient, userId: string, season: number) {
+  return tx.tippingComp.count({ where: { ownerId: userId, season } });
+}
+
+function tooManyComps(season: number) {
+  return fail('too-many-comps', `You can run up to ${MAX_COMPS_OWNED} comps in ${season}.`);
+}
+
 async function ensureUser(tx: Prisma.TransactionClient, userId: string, displayName: string) {
   await tx.user.upsert({
     where: { id: userId },
@@ -89,9 +109,7 @@ export interface CompRulesInput {
   jokerEnabled?: unknown;
 }
 
-function parseRules(
-  input: CompRulesInput
-):
+function parseRules(input: CompRulesInput):
   | {
       ok: true;
       missedTip?: TippingMissedTipRule;
@@ -142,16 +160,16 @@ export async function createTippingComp(
   if (!rules.ok) return fail('invalid-input', 'Choose a missed-tip rule and a bonus from 0 to 9.');
 
   const now = input.now ?? new Date();
-  const owned = await client.tippingComp.count({ where: { ownerId: input.userId } });
-  if (owned >= MAX_COMPS_OWNED) {
-    return fail('too-many-comps', `You can run up to ${MAX_COMPS_OWNED} comps.`);
-  }
   const season = input.season ?? (await currentTippingSeason(now, client, 'next'));
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const inviteCode = generateTippingInviteCode();
     try {
-      const comp = await client.$transaction(async (tx) => {
+      return await client.$transaction(async (tx) => {
+        await lockOwner(tx, input.userId);
+        if ((await countOwnedInSeason(tx, input.userId, season)) >= MAX_COMPS_OWNED) {
+          return tooManyComps(season);
+        }
         await ensureUser(tx, input.userId, displayName);
         const created = await tx.tippingComp.create({
           data: {
@@ -167,9 +185,11 @@ export async function createTippingComp(
         await tx.tippingCompMember.create({
           data: { compId: created.id, userId: input.userId, displayName },
         });
-        return created;
+        return {
+          ok: true as const,
+          data: { id: created.id, inviteCode: created.inviteCode, season: created.season },
+        };
       });
-      return { ok: true, data: { id: comp.id, inviteCode: comp.inviteCode, season: comp.season } };
     } catch (error) {
       if (!isUniqueViolation(error)) throw error;
     }
@@ -201,6 +221,18 @@ export async function joinTippingComp(
       SELECT "id" FROM "TippingComp" WHERE "id" = ${comp.id} AND "inviteCode" = ${code} FOR UPDATE`;
     if (locked.length === 0) {
       return fail('not-found', 'No comp uses that code. Check it with whoever sent it.');
+    }
+    // A renewed comp's code is retired: it must not let anyone (a removed tipster included) into
+    // the renewal, which has its own code.
+    const renewal = await tx.tippingComp.findUnique({
+      where: { renewedFromCompId: comp.id },
+      select: { season: true },
+    });
+    if (renewal) {
+      return fail(
+        'comp-renewed',
+        `${comp.name} continues in ${renewal.season}. Ask the owner for the new code.`
+      );
     }
     const existing = await tx.tippingCompMember.findUnique({
       where: { compId_userId: { compId: comp.id, userId: input.userId } },
@@ -258,6 +290,12 @@ export async function updateTippingComp(
   return { ok: true, data: { id: comp.id } };
 }
 
+async function lockComp(tx: Prisma.TransactionClient, compId: string): Promise<boolean> {
+  const locked = await tx.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "TippingComp" WHERE "id" = ${compId} FOR UPDATE`;
+  return locked.length > 0;
+}
+
 async function rotateCode(tx: Prisma.TransactionClient, compId: string): Promise<string> {
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const inviteCode = generateTippingInviteCode();
@@ -299,6 +337,9 @@ export async function removeTippingMember(
     if (input.memberUserId === comp.ownerId) {
       return fail('owner-cannot-leave', 'The owner stays in the comp they run.');
     }
+    // Same lock as renew, so the two never interleave. A removal after a renew does not touch the
+    // renewal; the owner removes the tipster there too.
+    await lockComp(tx, comp.id);
     const removed = await tx.tippingCompMember.deleteMany({
       where: { compId: comp.id, userId: input.memberUserId },
     });
@@ -319,10 +360,10 @@ export async function leaveTippingComp(
       where: { compId_userId: { compId: comp.id, userId: input.userId } },
     });
     if (!membership) return fail('not-member', 'You are not in this comp.');
+    // Lock the comp row so a concurrent join cannot land between the count and delete, and so a
+    // leave and a renew never interleave. Leaving after a renew does not touch the renewal.
+    await lockComp(tx, comp.id);
     if (comp.ownerId === input.userId) {
-      // Lock the comp row so a concurrent join cannot land between the count and delete.
-      await tx.$queryRaw<{ id: string }[]>`
-        SELECT "id" FROM "TippingComp" WHERE "id" = ${comp.id} FOR UPDATE`;
       const others = await tx.tippingCompMember.count({
         where: { compId: comp.id, userId: { not: input.userId } },
       });
@@ -338,4 +379,136 @@ export async function leaveTippingComp(
     await tx.tippingCompMember.delete({ where: { id: membership.id } });
     return { ok: true as const, data: { deletedComp: false } };
   });
+}
+
+type RenewResult = CompCommandResult<{
+  id: string;
+  inviteCode: string;
+  season: number;
+  /** False when the comp was already renewed and the caller is in that renewal. */
+  created: boolean;
+}>;
+
+function existingRenewal(renewal: {
+  id: string;
+  inviteCode: string;
+  season: number;
+  members: unknown[];
+}): RenewResult {
+  // Only a member may be pointed at the renewal; it can have passed to another owner since.
+  if (renewal.members.length === 0) {
+    return fail('already-renewed', `This comp already continues in ${renewal.season}.`);
+  }
+  return {
+    ok: true,
+    data: {
+      id: renewal.id,
+      inviteCode: renewal.inviteCode,
+      season: renewal.season,
+      created: false,
+    },
+  };
+}
+
+/**
+ * Starts the comp again for the next season: a new comp with the same name (or `name`), rules and
+ * owner, a new invite code, and everyone currently in it carried over with their join order. The
+ * old comp stays as that season's history. A comp renews once; asking again returns the renewal.
+ */
+export async function renewTippingComp(
+  input: {
+    userId: string;
+    compId: string;
+    name?: unknown;
+    now?: Date;
+    /** Defaults to the season new comps go on; tests pin it. */
+    season?: number;
+  },
+  client: CompClient = prisma
+): Promise<RenewResult> {
+  const name = input.name === undefined || input.name === null ? null : cleanName(input.name, 60);
+  if (input.name !== undefined && input.name !== null && !name) {
+    return fail('invalid-input', 'Give the comp a name of up to 60 characters.');
+  }
+  const target =
+    input.season ?? (await currentTippingSeason(input.now ?? new Date(), client, 'next'));
+  const renewalSelect = {
+    id: true,
+    inviteCode: true,
+    season: true,
+    members: { where: { userId: input.userId }, select: { id: true } },
+  } as const;
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      return await client.$transaction(async (tx): Promise<RenewResult> => {
+        // The comp row lock orders this against joins, removals and leaves, and a second renew.
+        if (!(await lockComp(tx, input.compId))) return fail('not-found', 'Comp not found.');
+        const comp = await tx.tippingComp.findUniqueOrThrow({
+          where: { id: input.compId },
+          include: {
+            renewal: { select: renewalSelect },
+            members: {
+              select: { userId: true, displayName: true, joinedAt: true },
+              orderBy: [{ joinedAt: 'asc' }, { userId: 'asc' }],
+            },
+          },
+        });
+        if (comp.ownerId !== input.userId) {
+          return fail('not-owner', 'Only the comp owner can renew it.');
+        }
+        if (comp.renewal) return existingRenewal(comp.renewal);
+        if (target <= comp.season) {
+          return fail(
+            'season-not-over',
+            `${comp.season} is still the season tipping is on. Renew once ${comp.season + 1} is next.`
+          );
+        }
+        await lockOwner(tx, input.userId);
+        if ((await countOwnedInSeason(tx, input.userId, target)) >= MAX_COMPS_OWNED) {
+          return tooManyComps(target);
+        }
+        const created = await tx.tippingComp.create({
+          data: {
+            name: name ?? comp.name,
+            inviteCode: generateTippingInviteCode(),
+            ownerId: input.userId,
+            season: target,
+            missedTip: comp.missedTip,
+            perfectRoundBonus: comp.perfectRoundBonus,
+            jokerEnabled: comp.jokerEnabled,
+            renewedFromCompId: comp.id,
+          },
+        });
+        // joinedAt carries over so the next owner on account deletion is the same in both seasons.
+        await tx.tippingCompMember.createMany({
+          data: comp.members.map((member) => ({
+            compId: created.id,
+            userId: member.userId,
+            displayName: member.displayName,
+            joinedAt: member.joinedAt,
+          })),
+        });
+        return {
+          ok: true,
+          data: {
+            id: created.id,
+            inviteCode: created.inviteCode,
+            season: created.season,
+            created: true,
+          },
+        };
+      });
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+      // A unique violation aborts the transaction. Either another renew won (answer with it) or the
+      // invite code clashed (try again with a new one).
+      const renewal = await client.tippingComp.findUnique({
+        where: { renewedFromCompId: input.compId },
+        select: renewalSelect,
+      });
+      if (renewal) return existingRenewal(renewal);
+    }
+  }
+  throw new Error('Could not reserve a unique tipping invite code');
 }

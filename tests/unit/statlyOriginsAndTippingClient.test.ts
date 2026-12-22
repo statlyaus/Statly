@@ -20,6 +20,7 @@ import {
   joinTippingComp,
   leaveTippingComp,
   removeTippingCompMember,
+  renewTippingComp,
   rotateTippingCompInvite,
   saveRoundTips,
   updateTippingComp,
@@ -116,6 +117,19 @@ describe('tippingClient', () => {
       json: async () => ({ success: true, data: { ok: true } }),
     });
     expect((await leaveTippingComp('comp-1')).ok).toBe(true);
+
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ success: true, data: { id: 'comp-2', season: 2027, created: true } }),
+    });
+    expect(await renewTippingComp('comp/1', { name: 'Office 2027' })).toEqual({
+      ok: true,
+      data: { id: 'comp-2', season: 2027, created: true },
+    });
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      '/api/tipping/comps/comp%2F1/renew',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ name: 'Office 2027' }) })
+    );
   });
 });
 

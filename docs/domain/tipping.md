@@ -68,7 +68,8 @@ scored is stored, so a corrected result re-scores every comp the next time it is
 - A comp (`TippingComp`) has a name, an eight-character invite code, an owner and a season (the
   season of the next match to start when it is made, or the season after the latest fixture when
   nothing is scheduled). Members (`TippingCompMember`) each choose a
-  tipping name. An owner can run up to 10 comps; a comp holds up to 500 tipsters.
+  tipping name. An owner can run up to 10 comps in one season (earlier seasons' comps do not count);
+  a comp holds up to 500 tipsters.
 - Join by code or by pasting the invite link (`/tipping/comps?code=…`). Joining is rate limited per
   user because codes are short. A tipping page that sends a signed-out visitor to sign in keeps its
   query in `next` (the invite code, the tip sheet's season and round, a comp's round), and the
@@ -77,6 +78,19 @@ scored is stored, so a corrected result re-scores every comp the next time it is
   Removing a tipster also issues a new code, so they cannot rejoin with the old one. The scoring rules
   lock once any match of the comp's season has started, so nobody can re-score results already in.
 - A member can leave. The owner can leave only as the last member, which deletes the comp.
+- Once the comp's season is no longer the one tipping is on, the owner can renew it for the next
+  season (`renewTippingComp`, `POST /api/tipping/comps/:id/renew`). The renewal is a new comp with
+  the same name (or a new one), rules and owner, a new invite code, and everyone in the comp at that
+  moment, each keeping their join time so the next owner on account deletion is the same. The old comp
+  stays as that season's ladder and its code is retired: the comp page no longer shows it, and
+  joining with it is refused (`comp-renewed`) with a message to ask the owner for the new code, so a
+  tipster removed from the renewal cannot get back in with last season's code. A comp renews once
+  (`renewedFromCompId` is unique): the owner asking again gets the renewal back if they are in it,
+  and a conflict (`already-renewed`) if they are not; anyone else gets `not-owner`. Renewing, removing
+  and leaving take the same comp row lock, so they never interleave; removing or leaving the old comp
+  after a renew does not change the renewal. Carried tipsters are not
+  notified; the new comp shows at the top of their comps list with a note that they can leave.
+  Deleting either comp keeps the other.
 - Deleting a Statly account removes its tips and memberships. Each comp it owned passes to the
   tipster who joined next, or is deleted when nobody else is in it.
 - A comp is visible only to its members; to anyone else it reads as not found.

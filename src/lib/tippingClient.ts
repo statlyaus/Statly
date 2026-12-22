@@ -129,6 +129,18 @@ export function removeTippingCompMember(
   );
 }
 
+export function renewTippingComp(
+  compId: string,
+  input: { readonly name?: string } = {}
+): Promise<TippingActionResult<{ id: string; season: number; created: boolean }>> {
+  return requestJson(
+    `/api/tipping/comps/${encodeURIComponent(compId)}/renew`,
+    'POST',
+    input,
+    `Nothing was saved. ${CONNECTION_ERROR}`
+  );
+}
+
 export function leaveTippingComp(compId: string): Promise<TippingActionResult<unknown>> {
   return requestJson(`/api/tipping/comps/${encodeURIComponent(compId)}/leave`, 'POST');
 }
