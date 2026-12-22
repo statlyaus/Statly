@@ -23,11 +23,14 @@ export const dynamic = 'force-dynamic';
 const noStore = { 'Cache-Control': 'no-store' } as const;
 const environment = () => ({
   AFL_TRADE_STORY_PUBLIC_BUNDLE_ID: process.env.AFL_TRADE_STORY_PUBLIC_BUNDLE_ID,
+  ...(process.env.AFL_TRADE_STORY_PUBLIC_BUNDLE_BUCKET
+    ? { AFL_TRADE_STORY_PUBLIC_BUNDLE_BUCKET: process.env.AFL_TRADE_STORY_PUBLIC_BUNDLE_BUCKET }
+    : {}),
 });
 const unauthorized = () =>
   NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401, headers: noStore });
 
-export async function POST(request: NextRequest) {
+export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!isCronRequestAuthorized(request)) return unauthorized();
   try {
     const result = await storeApprovedTradeStoryBundle(
@@ -56,11 +59,12 @@ export async function POST(request: NextRequest) {
 }
 
 /** Whether the approved bundle is in the store. */
-export async function GET(request: NextRequest) {
+export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!isCronRequestAuthorized(request)) return unauthorized();
-  const approvedId = environment().AFL_TRADE_STORY_PUBLIC_BUNDLE_ID?.trim() ?? '';
+  const env = environment();
+  const approvedId = env.AFL_TRADE_STORY_PUBLIC_BUNDLE_ID?.trim() ?? '';
   try {
-    const stored = approvedId ? await hasStoredTradeStoryBundle(approvedId, {}) : false;
+    const stored = approvedId ? await hasStoredTradeStoryBundle(approvedId, env) : false;
     return NextResponse.json(
       { ok: true, approvedBundleId: approvedId || null, stored },
       { headers: noStore }

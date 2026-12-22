@@ -221,6 +221,26 @@ variable "enable_schedules" {
   default     = false
 }
 
+variable "afl_trade_story_public_enabled" {
+  description = "Enable public AFL Trade Story pages on statly.com.au once the approved bundle is uploaded to GCS."
+  type        = bool
+  default     = false
+}
+
+variable "afl_trade_story_public_bundle_id" {
+  description = "Owner-approved immutable trade-story-bundle:<sha256> identifier served on statly.com.au."
+  type        = string
+  default     = ""
+
+  validation {
+    condition = (
+      var.afl_trade_story_public_bundle_id == "" ||
+      can(regex("^trade-story-bundle:[a-f0-9]{64}$", var.afl_trade_story_public_bundle_id))
+    )
+    error_message = "afl_trade_story_public_bundle_id must be empty or match trade-story-bundle:<64-hex-sha256>."
+  }
+}
+
 variable "labels" {
   description = "Optional extra GCP labels applied to all label-supporting resources."
   type        = map(string)

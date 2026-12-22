@@ -75,4 +75,71 @@ describe('proxy fantasy hostname root routing', () => {
       'https://statly.com.au/_trades-only-not-found'
     );
   });
+
+  it('canonicalizes www.statly.com.au to https://statly.com.au with 308', () => {
+    delete process.env.STATLY_TRADES_ONLY;
+    const request = new NextRequest('https://www.statly.com.au/afl/trades?year=2025', {
+      headers: { 'x-forwarded-host': 'www.statly.com.au' },
+    });
+    const response = proxy(request);
+    expect(response.status).toBe(308);
+    expect(response.headers.get('location')).toBe('https://statly.com.au/afl/trades?year=2025');
+  });
+
+  it.each([
+    '/fantasy',
+    '/dashboard',
+    '/leagues/abc',
+    '/leagues/join?code=XYZ',
+    '/players?season=2026',
+    '/login',
+    '/register',
+    '/account',
+    '/tradecentre',
+  ])('redirects statly.com.au%s to fantasy.statly.com.au when sharing Cloud Run', (path) => {
+    delete process.env.STATLY_TRADES_ONLY;
+    const request = new NextRequest(`https://statly.com.au${path}`, {
+      headers: { 'x-forwarded-host': 'statly.com.au' },
+    });
+    const response = proxy(request);
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe(`https://fantasy.statly.com.au${path}`);
+  });
+
+  it('redirects statly.com.au/tipping routes to tipping.statly.com.au when sharing Cloud Run', () => {
+    delete process.env.STATLY_TRADES_ONLY;
+    const request = new NextRequest('https://statly.com.au/tipping/comps?code=ABCD1234', {
+      headers: { 'x-forwarded-host': 'statly.com.au' },
+    });
+    const response = proxy(request);
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe(
+      'https://tipping.statly.com.au/tipping/comps?code=ABCD1234'
+    );
+  });
+
+  it('allows public trade/bundle APIs and /api/ping on statly.com.au while returning 404 for fantasy APIs', () => {
+    delete process.env.STATLY_TRADES_ONLY;
+    for (const allowedPath of [
+      '/api/ping',
+      '/api/draft-trades?year=2024',
+      '/api/admin/afl-trade-story-bundle',
+    ]) {
+      const res = proxy(
+        new NextRequest(`https://statly.com.au${allowedPath}`, {
+          headers: { 'x-forwarded-host': 'statly.com.au' },
+        })
+      );
+      expect(res.status).toBe(200);
+    }
+
+    for (const blockedPath of ['/api/leagues', '/api/cron/trades', '/api/tipping/comps']) {
+      const res = proxy(
+        new NextRequest(`https://statly.com.au${blockedPath}`, {
+          headers: { 'x-forwarded-host': 'statly.com.au' },
+        })
+      );
+      expect(res.status).toBe(404);
+    }
+  });
 });

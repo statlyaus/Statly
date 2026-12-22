@@ -7,10 +7,11 @@ name: Deploy production
 # It then waits for the new deploy to go live and checks the public pages, so nobody has to curl them
 # by hand afterwards (2026-12-04: about 80 hand checks across recent sessions).
 
+# Automated schedule disabled during cutover of statly.com.au from Netlify (15 credits/deploy) to
+# GCP Cloud Run + Firebase Hosting (.github/workflows/deploy-fantasy-gcp.yml). Delete this workflow
+# once statly.com.au DNS points to Firebase Hosting.
+
 on:
-  schedule:
-    # About 5 am in Melbourne on days 1, 4, 7 ... of the month: ten or eleven deploys a month.
-    - cron: '0 18 */3 * *'
   workflow_dispatch:
 
 permissions: {}

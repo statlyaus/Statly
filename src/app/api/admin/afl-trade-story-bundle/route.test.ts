@@ -73,7 +73,7 @@ describe('/api/admin/afl-trade-story-bundle', () => {
     hasMock.mockResolvedValue(true);
     const there = await GET(new NextRequest(URL_BASE, { headers: authorized }));
     expect(await there.json()).toEqual({ ok: true, approvedBundleId: ID, stored: true });
-    expect(hasMock).toHaveBeenCalledWith(ID, {});
+    expect(hasMock).toHaveBeenCalledWith(ID, { AFL_TRADE_STORY_PUBLIC_BUNDLE_ID: ID });
     hasMock.mockResolvedValue(false);
     const missing = await GET(new NextRequest(URL_BASE, { headers: authorized }));
     expect(await missing.json()).toEqual({ ok: true, approvedBundleId: ID, stored: false });

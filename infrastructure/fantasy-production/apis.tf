@@ -7,6 +7,7 @@ locals {
     "run.googleapis.com",
     "secretmanager.googleapis.com",
     "sqladmin.googleapis.com",
+    "storage.googleapis.com",
   ])
 
   memorystore_apis = var.use_gcp_memorystore ? toset([
