@@ -6,11 +6,8 @@ import { logger, withTiming } from '@/lib/logger';
 import { withMetrics } from '@/lib/metrics';
 import { getLeagueMembershipAccess } from '@/server/leagues/membership';
 import { LeagueBusyError } from '@/server/leagues/leagueRowLock';
-import {
-  getTransactionWindow,
-  TransactionsClosedError,
-  transactionsClosedResponse,
-} from '@/server/leagues/transactionWindow';
+import { getTransactionWindow, TransactionsClosedError } from '@/server/leagues/transactionWindow';
+import { transactionsClosedResponse } from '@/server/leagues/transactionsClosedResponse';
 import {
   PrismaWaiverClaimStore,
   WaiverClaimStoreError,

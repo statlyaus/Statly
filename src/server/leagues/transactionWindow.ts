@@ -1,7 +1,5 @@
-// No `server-only` import: the waiver claim store asks this guard, and the browser-test fixtures load
-// that store outside Next.js.
-import { NextResponse } from 'next/server';
-
+// No `server-only` or `next/*` import: the waiver claim store asks this guard, and the browser-test
+// fixtures load that store outside Next.js. The HTTP answer is in transactionsClosedResponse.ts.
 import { prisma } from '@/lib/prisma';
 
 import {
@@ -107,17 +105,4 @@ export async function getTransactionWindow(
     reason: `The Bloodsucker has first pick of free agents until ${formatCloseTime(closesAt, state.timeZone)}. Adds, drops, waiver claims and trades open then.`,
     closesAt: closesAt.toISOString(),
   };
-}
-
-export function transactionsClosedResponse(
-  window: Extract<TransactionWindow, { open: false }>
-): NextResponse {
-  return NextResponse.json(
-    {
-      error: window.reason,
-      code: window.code,
-      ...('closesAt' in window ? { closesAt: window.closesAt } : {}),
-    },
-    { status: 409 }
-  );
 }

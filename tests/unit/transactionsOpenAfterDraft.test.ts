@@ -1,5 +1,4 @@
 import type { NextRequest } from 'next/server';
-import { NextResponse } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LeagueBusyError } from '@/server/leagues/leagueRowLock';
@@ -48,8 +47,6 @@ vi.mock('@/server/players/playerIdentityService', () => ({
 vi.mock('@/server/leagues/transactionWindow', () => ({
   getTransactionWindow: mocks.getTransactionWindow,
   TransactionsClosedError: mocks.TransactionsClosedError,
-  transactionsClosedResponse: (window: typeof DRAFT_NOT_COMPLETE) =>
-    NextResponse.json({ error: window.reason, code: window.code }, { status: 409 }),
 }));
 vi.mock('@/server/waivers/WaiverProcessingService', () => ({
   PrismaWaiverClaimStore: class {
