@@ -9,6 +9,7 @@ import { fetchApi } from '@/lib/api';
 import type {
   CommissionerLeague,
   CommissionerLeagueMember,
+  CommissionerNextSeason,
 } from '@/server/leagues/commissionerReadModel';
 import { alertStyles, buttonStyles, fieldStyles, tableStyles } from '@/components/ui/controlStyles';
 import { ShareButton } from '@/components/ui/ShareButton';
@@ -33,6 +34,7 @@ export default function CommissionerWorkspace({
   const { confirm, dialog } = useConfirmDialog();
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [pendingUserId, setPendingUserId] = useState<string | null>(null);
+  const [isStartingSeason, setIsStartingSeason] = useState(false);
 
   const league = leagues.find((candidate) => candidate.id === selectedLeagueId) ?? leagues[0];
 
@@ -82,6 +84,33 @@ export default function CommissionerWorkspace({
         'transferOwnership',
         `${member.teamName} now owns ${league.name}.`
       );
+    }
+  };
+
+  const startNextSeason = async (nextSeason: CommissionerNextSeason) => {
+    const confirmed = await confirm({
+      title: `Start the ${nextSeason.year} season?`,
+      description:
+        "Every roster is cleared and you set up a new draft. Chat and boards start empty, but anyone who is muted stays muted. Managers, settings and last season's results are kept. This cannot be undone.",
+      confirmLabel: `Start ${nextSeason.year} season`,
+      tone: 'danger',
+    });
+    if (!confirmed) return;
+    setFeedback(null);
+    setIsStartingSeason(true);
+    try {
+      await fetchApi(`leagues/${league.id}/seasons`, {
+        method: 'POST',
+        body: JSON.stringify({ fromSeasonId: nextSeason.fromSeasonId }),
+      });
+      router.push(`/leagues/${league.id}?tab=draft`);
+    } catch (error) {
+      setFeedback({
+        kind: 'alert',
+        message: error instanceof Error ? error.message : 'The next season could not be started.',
+      });
+    } finally {
+      setIsStartingSeason(false);
     }
   };
 
@@ -152,6 +181,37 @@ export default function CommissionerWorkspace({
       >
         {feedback?.kind === 'alert' ? feedback.message : ''}
       </p>
+
+      {league.nextSeason ? (
+        <section
+          aria-labelledby="commissioner-next-season-heading"
+          className="flex flex-col gap-3 border border-border bg-background px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div>
+            <h2
+              id="commissioner-next-season-heading"
+              className="text-base font-semibold text-foreground"
+            >
+              {league.nextSeason.year} season
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {league.nextSeason.availableFrom
+                ? `You can start it from ${dateFormatter.format(new Date(league.nextSeason.availableFrom))}. Until then, AFL stats for the last regular round can still be corrected.`
+                : 'This season is finished. Keep the same managers and settings, and draft new teams.'}
+            </p>
+          </div>
+          {league.nextSeason.availableFrom ? null : (
+            <button
+              type="button"
+              disabled={isStartingSeason}
+              onClick={() => league.nextSeason && void startNextSeason(league.nextSeason)}
+              className={buttonStyles({ variant: 'primary' })}
+            >
+              {isStartingSeason ? 'Starting…' : 'Start next season'}
+            </button>
+          )}
+        </section>
+      ) : null}
 
       <section
         aria-labelledby="commissioner-members-heading"

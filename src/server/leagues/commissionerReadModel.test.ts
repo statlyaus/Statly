@@ -19,9 +19,16 @@ function member(overrides: Record<string, unknown>) {
   };
 }
 
+/** A client whose last regular round of any league began at `lastRoundStartsAt`. */
+function clientFor(leagues: unknown[], lastRoundStartsAt: Date | null = null) {
+  const findMany = vi.fn().mockResolvedValue(leagues);
+  const aggregate = vi.fn().mockResolvedValue({ _max: { startsAt: lastRoundStartsAt } });
+  return { findMany, client: { league: { findMany }, leagueCompetitionRound: { aggregate } } };
+}
+
 describe('loadCommissionerLeagues', () => {
   it('lists only leagues the user owns, with active members and whether removal is still open', async () => {
-    const findMany = vi.fn().mockResolvedValue([
+    const { findMany, client } = clientFor([
       {
         id: 'league-open',
         name: 'Open League',
@@ -58,7 +65,7 @@ describe('loadCommissionerLeagues', () => {
       },
     ]);
 
-    const leagues = await loadCommissionerLeagues('owner', { league: { findMany } });
+    const leagues = await loadCommissionerLeagues('owner', client);
 
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { ownerId: 'owner' } }));
     expect(leagues).toEqual([
@@ -69,6 +76,7 @@ describe('loadCommissionerLeagues', () => {
         maxTeams: 8,
         memberRemovalOpen: true,
         memberRemovalClosedReason: null,
+        nextSeason: null,
         members: [
           {
             userId: 'owner',
@@ -93,6 +101,7 @@ describe('loadCommissionerLeagues', () => {
         maxTeams: 4,
         memberRemovalOpen: false,
         memberRemovalClosedReason: 'Managers can only be removed before the draft starts.',
+        nextSeason: null,
         members: [
           {
             userId: 'owner',
@@ -107,7 +116,7 @@ describe('loadCommissionerLeagues', () => {
   });
 
   it('closes removal once the competition is published, even before the draft starts', async () => {
-    const findMany = vi.fn().mockResolvedValue([
+    const { client } = clientFor([
       {
         id: 'league-published',
         name: 'Published League',
@@ -118,12 +127,59 @@ describe('loadCommissionerLeagues', () => {
       },
     ]);
 
-    const [league] = await loadCommissionerLeagues('owner', { league: { findMany } });
+    const [league] = await loadCommissionerLeagues('owner', client);
 
     expect(league).toMatchObject({
       memberRemovalOpen: false,
       memberRemovalClosedReason:
         'The season is published, so managers can no longer be removed or leave.',
+    });
+  });
+
+  describe('next season', () => {
+    const lastRound = new Date('2026-08-20T09:00:00.000Z');
+    const finished = (overrides: Record<string, unknown> = {}) => ({
+      id: 'league-finished',
+      name: 'Finished League',
+      inviteCode: 'DONE1',
+      activeSeasonId: 'season-2026',
+      activeSeason: { year: 2026 },
+      settings: { maxTeams: 8, competitionStatus: 'COMPLETE', competitionRulesVersion: 1 },
+      drafts: [
+        {
+          status: DraftStatus.COMPLETED,
+          startedAt: joinedAt,
+          lobbyStatus: 'CLOSED',
+          _count: { picks: 9 },
+        },
+      ],
+      members: [member({ userId: 'owner', role: LeagueRole.OWNER })],
+      ...overrides,
+    });
+    const nextSeasonOf = async (league: unknown, now: string) => {
+      const { client } = clientFor([league], lastRound);
+      return (await loadCommissionerLeagues('owner', client, new Date(now)))[0]!.nextSeason;
+    };
+
+    it('is offered once the season is complete and its stats can no longer change', async () => {
+      await expect(nextSeasonOf(finished(), '2026-12-22T00:00:00.000Z')).resolves.toEqual({
+        fromSeasonId: 'season-2026',
+        year: 2027,
+        availableFrom: null,
+      });
+    });
+
+    it('names the date it opens while stats can still be corrected', async () => {
+      await expect(nextSeasonOf(finished(), '2026-08-25T00:00:00.000Z')).resolves.toMatchObject({
+        availableFrom: '2026-09-03T09:00:00.000Z',
+      });
+    });
+
+    it('is not offered before the season is complete, or without a finished draft', async () => {
+      const active = { maxTeams: 8, competitionStatus: 'ACTIVE', competitionRulesVersion: 1 };
+      const now = '2026-12-22T00:00:00.000Z';
+      await expect(nextSeasonOf(finished({ settings: active }), now)).resolves.toBeNull();
+      await expect(nextSeasonOf(finished({ drafts: [] }), now)).resolves.toBeNull();
     });
   });
 });

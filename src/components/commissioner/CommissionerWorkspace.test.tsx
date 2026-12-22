@@ -22,6 +22,7 @@ function league(overrides: Partial<CommissionerLeague> = {}): CommissionerLeague
     maxTeams: 8,
     memberRemovalOpen: true,
     memberRemovalClosedReason: null,
+    nextSeason: null,
     members: [
       { userId: 'owner', teamName: 'Owner FC', managerName: 'Olive', isOwner: true, joinedAt },
       { userId: 'alpha', teamName: 'Alpha FC', managerName: 'Alex', isOwner: false, joinedAt },
@@ -129,5 +130,65 @@ describe('CommissionerWorkspace', () => {
     fireEvent.change(screen.getByLabelText('League'), { target: { value: 'league-2' } });
 
     expect(mocks.push).toHaveBeenCalledWith('/commissioner?league=league-2');
+  });
+
+  describe('next season', () => {
+    const nextSeason = { fromSeasonId: 'season-2026', year: 2027, availableFrom: null };
+    const startButton = () => screen.queryByRole('button', { name: 'Start next season' });
+
+    it('starts it after confirmation and goes to draft setup', async () => {
+      mocks.fetchApi.mockResolvedValue({ success: true, data: { seasonId: 's', year: 2027 } });
+      render(
+        <CommissionerWorkspace leagues={[league({ nextSeason })]} selectedLeagueId="league-1" />
+      );
+
+      fireEvent.click(startButton()!);
+      const dialog = await screen.findByRole('alertdialog');
+      expect(dialog).toHaveTextContent('Every roster is cleared');
+      expect(dialog).toHaveTextContent('Chat and boards start empty');
+      expect(dialog).toHaveTextContent('anyone who is muted stays muted');
+      expect(mocks.fetchApi).not.toHaveBeenCalled();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Start 2027 season' }));
+
+      await waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/leagues/league-1?tab=draft'));
+      expect(mocks.fetchApi).toHaveBeenCalledWith('leagues/league-1/seasons', {
+        method: 'POST',
+        body: JSON.stringify({ fromSeasonId: 'season-2026' }),
+      });
+    });
+
+    it('shows why it was refused and stays on the page', async () => {
+      mocks.fetchApi.mockRejectedValue(new Error('The next season has already started.'));
+      render(
+        <CommissionerWorkspace leagues={[league({ nextSeason })]} selectedLeagueId="league-1" />
+      );
+
+      fireEvent.click(startButton()!);
+      fireEvent.click(await screen.findByRole('button', { name: 'Start 2027 season' }));
+
+      await waitFor(() =>
+        expect(screen.getByRole('alert')).toHaveTextContent('The next season has already started.')
+      );
+      expect(mocks.push).not.toHaveBeenCalled();
+    });
+
+    it('gives the date instead of a button while stats can still be corrected', () => {
+      const waiting = { ...nextSeason, availableFrom: '2026-09-03T09:00:00.000Z' };
+      render(
+        <CommissionerWorkspace
+          leagues={[league({ nextSeason: waiting })]}
+          selectedLeagueId="league-1"
+        />
+      );
+
+      expect(screen.getByText(/You can start it from .*2026/)).toBeInTheDocument();
+      expect(startButton()).not.toBeInTheDocument();
+    });
+
+    it('is hidden while a season is being played', () => {
+      render(<CommissionerWorkspace leagues={[league()]} selectedLeagueId="league-1" />);
+
+      expect(startButton()).not.toBeInTheDocument();
+    });
   });
 });
