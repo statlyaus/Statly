@@ -244,6 +244,15 @@ categories. Standard and Bloodsucker leagues write no rows. The matchup read mod
 No Losers matchup's player rows from these stored rows (counted values, raw values where halved or
 zeroed, and the club result), never from a recomputation (#1296).
 
+A [forfeited matchup](../product/league-competition-rules.md#forfeits) is marked on its stored category
+rows, with no schema change: every row of both teams' `categoriesJson` carries `forfeit` (`home`, `away`
+or `both`), read from that row's own side, so the away team's row has home and away swapped. The
+forfeiting team's values are `null`. When both forfeit, each score row has `matchupLoss: true` and every
+category as a loss, and the matchup has no winner and no category wins or draws. A `both` row still says
+`winner: 'draw'`, so read `forfeit` first. `isDoubleForfeit` in `src/lib/leagues/forfeit.ts` tells one
+from a draw by the matchup's totals alone. `LeagueSeason.finalResultJson` keeps the same optional
+`forfeit` on each final.
+
 `pointsFor` (and each player's `total` on the matchup card) adds up the count categories only. A
 ratio category is a rate, so DE% is left out. Neither value orders the standings or is shown on a
 screen; they are kept on score and standing rows and in the matchup API.

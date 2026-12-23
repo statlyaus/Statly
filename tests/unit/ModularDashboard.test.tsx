@@ -160,6 +160,24 @@ describe('matchupResultLine', () => {
       })
     ).toBe('Not started');
   });
+
+  it('says who forfeited, and never calls a double forfeit drawn', () => {
+    const final = { ...base, status: 'final', opponentCategoryWins: 0 } as const;
+    expect(matchupResultLine({ ...final, yourCategoryWins: 9, forfeit: 'away' })).toBe(
+      'You won by forfeit'
+    );
+    expect(
+      matchupResultLine({
+        ...final,
+        yourCategoryWins: 0,
+        opponentCategoryWins: 9,
+        forfeit: 'home',
+      })
+    ).toBe('You lost by forfeit: your team had no players');
+    expect(matchupResultLine({ ...final, yourCategoryWins: 0, forfeit: 'both' })).toBe(
+      'Both teams lost by forfeit'
+    );
+  });
 });
 
 describe('sortLeagues', () => {

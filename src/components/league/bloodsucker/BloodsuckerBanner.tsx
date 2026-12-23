@@ -70,7 +70,7 @@ export function BloodsuckerBanner({
           {compact ? null : (
             <p className={`mt-1 ${MUTED}`}>
               {bloodsucker
-                ? `Record ${record.wins}-${record.losses}-${record.draws} (won, lost, drawn). Every team it beats gives up a player.`
+                ? `Record ${record.wins}-${record.losses}-${record.draws} (won, lost, drawn). Every team it beats gives up a player, except one that forfeits.`
                 : 'The commissioner chooses or draws the Bloodsucker before the draft.'}
             </p>
           )}

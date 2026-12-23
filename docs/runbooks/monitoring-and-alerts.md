@@ -66,8 +66,12 @@ route's JSON (`stalledRounds`) carry the detail for each reason:
 | `afl-results-missing`   | `waitingOnResults`     | A No Losers league waits on a stored AFL result. See [Missing AFL match result](#missing-afl-match-result).                                                             |
 | `unresolved-matchups`   | `unresolvedMatchupIds` | Two-team matchups stayed unscored. See [unscored finalized matchups](unscored-finalized-matchups.md).                                                                   |
 
-A league where no team has a rostered player (it published its competition but never drafted) is not
-scored and its rounds are never reported as stalled. The run lists it in `skippedLeagues` with reason
+`unresolved-matchups` means a team that has players has no lineup, or a team has no players and the draft
+is not complete. A drafted team with no players does not cause it: it
+[forfeits](../product/league-competition-rules.md#forfeits) and the round finishes.
+
+A league where no team has a rostered player and the active season's draft is not complete (it published
+its competition but never drafted) is not scored and its rounds are never reported as stalled. The run lists it in `skippedLeagues` with reason
 `no-rostered-players` and logs the warning `Scheduled round scoring skipped a league with no rostered
 players` every hour, without failing. It needs no action from us: the commissioner has to run the draft.
 

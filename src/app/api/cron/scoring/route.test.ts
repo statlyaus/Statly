@@ -28,6 +28,8 @@ vi.mock('@/lib/prisma', () => ({
           .filter((leagueId) => !undraftedLeagueIds.has(leagueId))
           .map((leagueId) => ({ leagueId })),
     },
+    // None of the leagues without a player has finished its draft.
+    draft: { findMany: async () => [] },
   },
 }));
 

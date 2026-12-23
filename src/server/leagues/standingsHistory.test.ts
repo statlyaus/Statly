@@ -224,3 +224,27 @@ describe('buildStandingsHistory in H2H_EACH_CATEGORY', () => {
     expect(byId.get('c')!.movement).toBe(0);
   });
 });
+
+describe('buildStandingsHistory with a double forfeit', () => {
+  it('counts it as a loss of every category for both teams, not a draw', () => {
+    const history = buildStandingsHistory({
+      ladder: [
+        team('a', { losses: 1, categoryLosses: 9 }),
+        team('b', { losses: 1, categoryLosses: 9 }),
+      ],
+      matchups: [{ ...game(1, 'a', 'b', 0, 0), drawnCategories: 0 }],
+      finalsTeams: 0,
+      scoringMode: 'H2H_MOST_CATEGORIES',
+      categoryCount: 9,
+    });
+
+    for (const entry of history.teams) {
+      expect(entry.form).toEqual(['L']);
+      expect(entry.results[0]).toMatchObject({
+        result: 'L',
+        categoriesFor: 0,
+        categoriesAgainst: 9,
+      });
+    }
+  });
+});

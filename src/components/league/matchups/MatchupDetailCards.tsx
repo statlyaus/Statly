@@ -141,6 +141,7 @@ export function CategoryTotalsGrid({ matchup }: { matchup: MatchupModel }) {
             categoryRows={categoryRows}
             score={matchup.homeCategoryWins ?? 0}
             started={hasStarted}
+            bothForfeited={matchup.forfeit === 'both'}
           />
           <CategoryTotalsRow
             team={matchup.awayMember}
@@ -148,6 +149,7 @@ export function CategoryTotalsGrid({ matchup }: { matchup: MatchupModel }) {
             categoryRows={categoryRows}
             score={matchup.awayCategoryWins ?? 0}
             started={hasStarted}
+            bothForfeited={matchup.forfeit === 'both'}
           />
         </tbody>
       </table>
@@ -161,12 +163,15 @@ export function CategoryTotalsRow({
   categoryRows,
   score,
   started,
+  bothForfeited = false,
 }: {
   team?: MatchupTeamSummary | null;
   side: 'home' | 'away';
   categoryRows: MatchupCategoryRow[];
   score: number;
   started: boolean;
+  /** Neither team had players, so each lost every category; no row has a winner. */
+  bothForfeited?: boolean;
 }) {
   return (
     <tr className={cn(tableStyles.row, 'bg-card')}>
@@ -181,7 +186,7 @@ export function CategoryTotalsRow({
       </th>
       {categoryRows.map((row) => {
         const isWinner = row.winner === side;
-        const isDraw = row.winner === 'draw';
+        const isDraw = row.winner === 'draw' && !bothForfeited;
         const result: CategoryResult = isWinner ? 'won' : isDraw ? 'drawn' : 'lost';
         return (
           <td

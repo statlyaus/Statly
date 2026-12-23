@@ -17,6 +17,8 @@ const prismaMocks = vi.hoisted(() => {
     leagueSettings: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
     leagueLineup: { findMany: vi.fn() },
     leagueMember: { findMany: vi.fn() },
+    leagueRosterPlayer: { findMany: vi.fn() },
+    draft: { findFirst: vi.fn() },
   };
   // Interactive transactions run against the same mocks.
   mocks.$transaction.mockImplementation((work: (tx: typeof mocks) => unknown) => work(mocks));
@@ -56,6 +58,13 @@ function leagueWithFixtureVersion(competitionRulesVersion: number) {
   };
 }
 
+const FINAL_MATCH = {
+  match_uid: 'afl-match-1',
+  status: 'final',
+  home_team: 'GWS',
+  away_team: 'Geelong',
+};
+
 describe('recalculateLeagueRoundMatchups AFL round mapping', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -64,6 +73,12 @@ describe('recalculateLeagueRoundMatchups AFL round mapping', () => {
     prismaMocks.leagueMatchup.findMany.mockResolvedValue([]);
     prismaMocks.leagueLineup.findMany.mockResolvedValue([]);
     prismaMocks.leagueMember.findMany.mockResolvedValue([]);
+    // A drafted league whose teams all have players, unless a test empties one.
+    prismaMocks.draft.findFirst.mockResolvedValue({ status: 'COMPLETED' });
+    prismaMocks.leagueRosterPlayer.findMany.mockImplementation(
+      async ({ where }: { where: { memberId: { in: string[] } } }) =>
+        where.memberId.in.map((memberId) => ({ memberId }))
+    );
     etlMocks.getRoundPlayerStatsResult.mockResolvedValue({ ok: true, stats: [] });
     etlMocks.getRoundMatchesResult.mockResolvedValue({ ok: true, matches: [] });
   });
@@ -263,33 +278,51 @@ describe('recalculateLeagueRoundMatchups AFL round mapping', () => {
         { id: 'lineup-2', memberId: 'member-2', players: [] },
       ],
     },
-  ])('does not load stats or score when the only matchup has $scenario', async ({ lineups }) => {
+  ])(
+    'leaves the only matchup unresolved when it has $scenario and the team has players',
+    async ({ lineups }) => {
+      prismaMocks.league.findUnique.mockResolvedValue(leagueWithFixtureVersion(7));
+      prismaMocks.leagueCompetitionRound.findFirst.mockResolvedValue({ aflRound: 12 });
+      prismaMocks.leagueMatchup.findMany.mockResolvedValue([
+        {
+          id: 'matchup-1',
+          homeMemberId: 'member-1',
+          awayMemberId: 'member-2',
+        },
+      ]);
+      prismaMocks.leagueLineup.findMany.mockResolvedValue(lineups);
+      etlMocks.getRoundMatchesResult.mockResolvedValue({ ok: true, matches: [FINAL_MATCH] });
+
+      const result = await recalculateLeagueRoundMatchups({
+        leagueId: 'league-1',
+        round: 4,
+        finalize: true,
+      });
+
+      // The round's real status is reported, so the scoring job can name the matchup as the cause.
+      expect(result).toMatchObject({
+        round: 4,
+        status: 'SCHEDULED',
+        recalculated: 0,
+        scores: [],
+        unresolvedMatchupIds: ['matchup-1'],
+        roundStatus: { allFinal: true, hasUnavailableStatus: false },
+      });
+      expect(prismaMocks.$transaction).not.toHaveBeenCalled();
+    }
+  );
+
+  it('never finalizes a round that has no matchup with two teams yet, such as an unseeded final', async () => {
     prismaMocks.league.findUnique.mockResolvedValue(leagueWithFixtureVersion(7));
     prismaMocks.leagueCompetitionRound.findFirst.mockResolvedValue({ aflRound: 12 });
     prismaMocks.leagueMatchup.findMany.mockResolvedValue([
-      {
-        id: 'matchup-1',
-        homeMemberId: 'member-1',
-        awayMemberId: 'member-2',
-      },
+      { id: 'final-1', phase: 'FINALS', homeMemberId: null, awayMemberId: null },
     ]);
-    prismaMocks.leagueLineup.findMany.mockResolvedValue(lineups);
+    etlMocks.getRoundMatchesResult.mockResolvedValue({ ok: true, matches: [FINAL_MATCH] });
 
-    const result = await recalculateLeagueRoundMatchups({
-      leagueId: 'league-1',
-      round: 4,
-      finalize: true,
-    });
+    const result = await recalculateLeagueRoundMatchups({ leagueId: 'league-1', round: 4 });
 
-    expect(result).toMatchObject({
-      round: 4,
-      status: 'SCHEDULED',
-      recalculated: 0,
-      scores: [],
-      roundStatus: { hasUnavailableStatus: true },
-    });
-    expect(etlMocks.getRoundMatchesResult).not.toHaveBeenCalled();
-    expect(etlMocks.getRoundPlayerStatsResult).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ status: 'SCHEDULED', recalculated: 0 });
     expect(prismaMocks.$transaction).not.toHaveBeenCalled();
   });
 
@@ -506,5 +539,116 @@ describe('recalculateLeagueRoundMatchups AFL round mapping', () => {
     ];
     expect(writes).toHaveLength(2 + 4 + 1 + 4);
     expect(Math.min(...writes)).toBeGreaterThan(lockCall);
+  });
+
+  describe('a team with no players', () => {
+    const lineup = (memberId: string, playerId: string) => ({
+      id: `lineup-${memberId}`,
+      memberId,
+      players: [
+        { id: `a-${playerId}`, playerId, slot: 'MID', slotIndex: 0, player: { club: 'GWS' } },
+      ],
+    });
+    const forfeitUpdate = expect.objectContaining({
+      where: { id: 'matchup-1' },
+      data: expect.objectContaining({
+        status: 'FINAL',
+        winnerMemberId: 'member-1',
+        homeCategoryWins: 1,
+        awayCategoryWins: 0,
+      }),
+    });
+
+    beforeEach(() => {
+      prismaMocks.league.findUnique.mockResolvedValue(leagueWithFixtureVersion(7));
+      prismaMocks.leagueCompetitionRound.findFirst.mockResolvedValue({ aflRound: 12 });
+      prismaMocks.leagueMatchup.findMany.mockResolvedValue([
+        { id: 'matchup-1', homeMemberId: 'member-1', awayMemberId: 'member-2' },
+      ]);
+      prismaMocks.leagueLineup.findMany.mockResolvedValue([lineup('member-1', 'player-1')]);
+      prismaMocks.leagueRosterPlayer.findMany.mockResolvedValue([]);
+      etlMocks.getRoundPlayerStatsResult.mockResolvedValue({
+        ok: true,
+        stats: [
+          {
+            player_uid: 'player-1',
+            round_number: 12,
+            status: 'final',
+            stats: { minutes: 80, goals: 2 },
+          },
+        ],
+      });
+      etlMocks.getRoundMatchesResult.mockResolvedValue({ ok: true, matches: [FINAL_MATCH] });
+    });
+
+    it('forfeits once the round is over, and the round is final', async () => {
+      const result = await recalculateLeagueRoundMatchups({ leagueId: 'league-1', round: 4 });
+
+      expect(result).toMatchObject({ status: 'FINAL', recalculated: 1, unresolvedMatchupIds: [] });
+      expect(prismaMocks.leagueMatchup.update).toHaveBeenCalledWith(forfeitUpdate);
+      expect(
+        prismaMocks.leagueMatchupScore.upsert.mock.calls.map(([call]) => call.create)
+      ).toMatchObject([
+        { memberId: 'member-1', matchupWin: true, matchupLoss: false, pointsFor: 2 },
+        { memberId: 'member-2', matchupWin: false, matchupLoss: true, categoryLosses: 1 },
+      ]);
+    });
+
+    it.each([
+      ['the draft is not finished', () => prismaMocks.draft.findFirst, { status: 'IN_PROGRESS' }],
+      ['the league has no draft', () => prismaMocks.draft.findFirst, null],
+      [
+        'an AFL match is not final',
+        () => etlMocks.getRoundMatchesResult,
+        { ok: true, matches: [{ ...FINAL_MATCH, status: 'live' }] },
+      ],
+      [
+        'the stats did not load',
+        () => etlMocks.getRoundPlayerStatsResult,
+        { ok: false, error: new Error('provider unavailable') },
+      ],
+      [
+        'the matches did not load',
+        () => etlMocks.getRoundMatchesResult,
+        { ok: false, error: new Error('provider unavailable') },
+      ],
+    ])('does not forfeit while %s', async (_label, mock, value) => {
+      mock().mockResolvedValue(value as never);
+
+      const result = await recalculateLeagueRoundMatchups({ leagueId: 'league-1', round: 4 });
+
+      expect(result).toMatchObject({ recalculated: 0 });
+      expect(result?.status).not.toBe('FINAL');
+      expect(prismaMocks.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('does not forfeit when the default lineups could not be made', async () => {
+      carryForwardMock.mockRejectedValueOnce(new Error('database unavailable'));
+
+      await expect(
+        recalculateLeagueRoundMatchups({ leagueId: 'league-1', round: 4 })
+      ).rejects.toThrow('database unavailable');
+      expect(prismaMocks.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('makes default lineups only for teams whose matchup is not final', async () => {
+      prismaMocks.leagueMatchup.findMany.mockResolvedValue([
+        { id: 'matchup-1', homeMemberId: 'member-1', awayMemberId: 'member-2', status: 'FINAL' },
+      ]);
+      prismaMocks.leagueLineup.findMany.mockResolvedValue([
+        lineup('member-1', 'player-1'),
+        lineup('member-2', 'player-1'),
+      ]);
+      // Only the lineup step matters here, so the run stops at the missing stats.
+      etlMocks.getRoundPlayerStatsResult.mockResolvedValue({ ok: false, error: new Error('down') });
+
+      await recalculateLeagueRoundMatchups({ leagueId: 'league-1', round: 4 });
+
+      expect(carryForwardMock).toHaveBeenCalledWith({
+        leagueId: 'league-1',
+        round: 4,
+        memberIds: [],
+      });
+    });
   });
 });

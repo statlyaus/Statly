@@ -122,6 +122,26 @@ describe('StandingsPastSeasons', () => {
     ]);
   });
 
+  it('says when a final was won or lost by forfeit', async () => {
+    await renderSeasons(
+      season(
+        2026,
+        result({
+          finals: [
+            { ...final('SF_1_V_4', [9, 0], 'alpha'), forfeit: 'away' },
+            { ...final('SF_2_V_3', [0, 0], null), forfeit: 'both' },
+          ],
+        })
+      )
+    );
+
+    const finals = within(screen.getByRole('list', { name: 'Finals' }));
+    expect(finals.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Semi FinalAlpha FC 9–0 Deleted team, won by forfeit',
+      'Semi FinalAlpha FC 0–0 Deleted team, both teams lost by forfeit',
+    ]);
+  });
+
   it.each([
     ['GRAND_FINAL_DRAWN', 'FINAL', /^The Grand Final was drawn\. No premier is named/],
     ['GRAND_FINAL_NOT_PLAYED', 'SCHEDULED', /^The Grand Final was not played, so there is no/],

@@ -2,7 +2,7 @@ import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { getRoundMatches } from '@/server/etl/etlRoundData';
 
-import { REOPENED_MATCHUP } from './activeSeason';
+import { IN_ACTIVE_SEASON, REOPENED_MATCHUP } from './activeSeason';
 import { normalizeCompetitionRules } from './competitionRules';
 import { findFinalRoundsWithCorrectedStats } from './finalRoundStatCorrections';
 import { isRoundLineupLocked } from './lineupService';
@@ -31,7 +31,8 @@ export const STALLED_ROUND_GRACE_HOURS = 12;
  *   totals (no reviewed Footywire link, or the ETL never loaded them).
  * - `afl-matches-not-final`: an AFL match of the round never reached a final status.
  * - `unresolved-matchups`: every AFL match is final but a matchup with two teams was not scored (a team
- *   with no lineup), so standings and finals seeding wait on it.
+ *   that has players but no lineup, or no players before its draft is complete), so standings and
+ *   finals seeding wait on it.
  */
 export type StalledRoundReason =
   'unavailable-stats' | 'afl-matches-not-final' | 'unresolved-matchups' | 'afl-results-missing';
@@ -61,8 +62,9 @@ export interface StalledLeagueRound {
 
 /**
  * A league with started rounds that the run did not score. `no-rostered-players`: no team in the league
- * has a player (it published its competition but never drafted), so none of its matchups can be scored.
- * Reported on every run until a team has players; it does not fail the run.
+ * has a player and its draft is not complete (it published its competition but never drafted), so none
+ * of its matchups can be scored. Reported on every run until it has drafted; it does not fail the run.
+ * A drafted league whose teams have all dropped every player is scored: its matchups are forfeits.
  */
 export interface SkippedScoringLeague {
   leagueId: string;
@@ -194,7 +196,8 @@ export async function refreshRoundStartTimes(now = new Date()): Promise<number> 
  * A round that stays open is not a league failure (later rounds still score), but once it is still not
  * FINAL past `STALLED_ROUND_GRACE_HOURS` it is returned in `stalledRounds` with its `reason` and logged
  * as an error, so the cron run reports a failure instead of a success. A league where no team has a
- * player is not scored at all: it is returned in `skippedLeagues` and logged as a warning.
+ * player and the draft is not complete is not scored at all: it is returned in `skippedLeagues` and
+ * logged as a warning.
  */
 export async function scoreStartedLeagueRounds(
   now = new Date(),
@@ -274,9 +277,21 @@ export async function scoreStartedLeagueRounds(
       })
     ).map((row) => row.leagueId)
   );
+  // Once drafted, a league with no players is one whose teams dropped them all: they forfeit.
+  const emptyLeagueIds = [...roundsByLeagueId.keys()].filter((id) => !rosteredLeagueIds.has(id));
+  const draftedLeagueIds = new Set(
+    emptyLeagueIds.length > 0
+      ? (
+          await prisma.draft.findMany({
+            where: { ...IN_ACTIVE_SEASON, leagueId: { in: emptyLeagueIds }, status: 'COMPLETED' },
+            select: { leagueId: true },
+          })
+        ).map((draft) => draft.leagueId)
+      : []
+  );
   const skippedLeagues: SkippedScoringLeague[] = [];
   for (const [leagueId, rounds] of roundsByLeagueId) {
-    if (rosteredLeagueIds.has(leagueId)) continue;
+    if (rosteredLeagueIds.has(leagueId) || draftedLeagueIds.has(leagueId)) continue;
     roundsByLeagueId.delete(leagueId);
     skippedLeagues.push({ leagueId, reason: 'no-rostered-players' });
     logger.warn('Scheduled round scoring skipped a league with no rostered players', {

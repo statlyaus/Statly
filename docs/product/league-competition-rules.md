@@ -84,6 +84,28 @@ play adds 0, which helps that team in a lower-wins category. This is the accepte
 - `H2H_MOST_CATEGORIES` awards the weekly matchup to the team winning more categories; equal category
   wins produce a matchup draw.
 
+### Forfeits
+
+A team with no players forfeits, so one empty squad cannot hold up the round and the ladder for
+everyone else (owner decision, 2026-12-23). It happens when a manager drops the whole squad, or an
+account is deleted before the draft.
+
+- A team forfeits only when the active season's draft is `COMPLETED`, every AFL match in the round is
+  final with its stats loaded, and the team has no lineup players and no roster rows after default
+  lineups were made. Until then the matchup stays unscored, because the team may still add players.
+- A team that has roster rows but no lineup does not forfeit. That is a data error, so its matchup, and
+  the round, stay open. The same goes for a matchup where one team is empty and the other has players
+  but no lineup.
+- The opponent keeps its real totals and wins every category, `LOW_WINS` categories included. The
+  forfeiting team's values are stored as `null` and shown as "–", never as a zero.
+- When both teams are empty, both lose the matchup and every category. There is no winner and no draw.
+- A `FINAL` forfeit stands. Players the team adds later do not change it, and it gets no lineup for that
+  round. A stat correction still changes the opponent's totals, but not who won.
+- A Bloodsucker that wins by forfeit gets no bite.
+
+`loadRoundForfeits` in `src/server/leagues/roundForfeits.ts` decides who forfeits, and `scoreForfeit` in
+`src/server/leagues/matchupScoringEngine.ts` scores it.
+
 The default preset and valid category registry live in `src/types/fantasyCategories.ts`. See
 [fantasy model](../domain/fantasy-model.md).
 
@@ -215,7 +237,7 @@ one `LeagueBite` row, unique per `(roundId, matchupId)`.
   (`syncBloodsuckerBites`, `src/server/leagues/bloodsuckerBiteGrant.ts`), only when the matchup is
   FINAL, in a `REGULAR` round, has the Bloodsucker in it, and `winnerMemberId` is the Bloodsucker.
   This is the same in both scoring modes. A draw, a fantasy bye, a `NO_MATCHUP` round or any
-  `FINALS` matchup grants nothing. Re-running FINAL grants nothing new. The row records the winner
+  `FINALS` matchup, or a win by [forfeit](#forfeits), grants nothing. Re-running FINAL grants nothing new. The row records the winner
   and its score version (`grantedScoreVersion`, 1 on the first grant).
 - **Deadline (BR-27, E4, E9).** The earlier of 48 hours after the grant or 2 hours before the next
   regular round's first lock, but never sooner than 24 hours after the grant. No next regular round
@@ -577,7 +599,7 @@ The selected standings tie-break category must be one of the league's enabled ca
 direction applies to ordering. Remaining ties use stable competition data rather than browser order.
 
 A round becomes `FINAL` only when every AFL match in it is final and every matchup with two teams was
-scored. A commissioner's finalize request on a round with an AFL match not yet final is refused
+scored. A [forfeit](#forfeits) counts as scored. A commissioner's finalize request on a round with an AFL match not yet final is refused
 (`AFL_MATCHES_NOT_FINAL`, HTTP 409). An AFL match that is cancelled, or abandoned without a result,
 never gets a Footywire match page, so the fixture never marks it final. Once an operator records it
 with `npm run record-abandoned` (docs/runbooks/monitoring-and-alerts.md), it counts as final in every

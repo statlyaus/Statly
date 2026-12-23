@@ -38,6 +38,8 @@ export interface BiteGrantMatchup {
   homeMemberId: string | null;
   awayMemberId: string | null;
   winnerMemberId: string | null;
+  /** True when a side forfeited: beating a team with no players earns no bite. */
+  forfeit?: boolean;
 }
 
 export type BiteGrantChange =
@@ -54,7 +56,7 @@ const EXECUTED: readonly LeagueBiteStatus[] = ['EXECUTED', 'AUTO_EXECUTED'];
 /**
  * What one scored matchup does to its bite right.
  * - A FINAL REGULAR matchup the Bloodsucker won grants a right once (BR-17, BR-19). A draw, a bye, a
- *   loss or a finals matchup grants nothing (BR-18).
+ *   loss, a win by forfeit or a finals matchup grants nothing (BR-18).
  * - A re-score that turns a loss or draw into a win grants, or reactivates a right an earlier
  *   re-score cancelled, so win-loss-win gives one bite (E4). A commissioner's cancel is never undone.
  * - A re-score that takes the win away cancels an unexecuted right; an executed bite stands and the
@@ -74,7 +76,7 @@ export function planBiteGrantChange(input: {
   const flipped =
     input.previousWinnerMemberId !== undefined &&
     input.previousWinnerMemberId !== matchup.winnerMemberId;
-  return matchup.winnerMemberId === bs
+  return matchup.winnerMemberId === bs && !matchup.forfeit
     ? planForWin(victimMemberId, flipped, existing)
     : planForNoWin(victimMemberId, flipped, existing);
 }

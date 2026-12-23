@@ -3,6 +3,7 @@
  * streaks and the finals line, built from a league's matchups. Pure, so the API and tests share it.
  */
 
+import { isDoubleForfeit } from '@/lib/leagues/forfeit';
 import { simulateFinalsOdds, type FinalsOdds } from './finalsOdds';
 import type { LeagueScoringMode } from './scoringTypes';
 import type { TeamSymbolFraming } from '@/lib/teamSymbol';
@@ -91,6 +92,7 @@ export interface StandingsHistory {
 function resultFor(matchup: StandingsMatchupInput, memberId: string): ResultLetter | null {
   if (matchup.status !== 'FINAL') return null;
   if (matchup.winnerMemberId) return matchup.winnerMemberId === memberId ? 'W' : 'L';
+  if (isDoubleForfeit(matchup)) return 'L';
   const isHome = matchup.homeMemberId === memberId;
   const mine = isHome ? matchup.homeCategoryWins : matchup.awayCategoryWins;
   const theirs = isHome ? matchup.awayCategoryWins : matchup.homeCategoryWins;
@@ -169,7 +171,12 @@ export function buildStandingsHistory({
           opponentId: side === 'home' ? matchup.awayMemberId : matchup.homeMemberId,
           result: resultFor(matchup, memberId),
           categoriesFor: side === 'home' ? matchup.homeCategoryWins : matchup.awayCategoryWins,
-          categoriesAgainst: side === 'home' ? matchup.awayCategoryWins : matchup.homeCategoryWins,
+          // When both teams forfeit, each loses every category, as on the ladder.
+          categoriesAgainst: isDoubleForfeit(matchup)
+            ? categoryCount
+            : side === 'home'
+              ? matchup.awayCategoryWins
+              : matchup.homeCategoryWins,
           categoriesDrawn: matchup.drawnCategories,
         });
       }

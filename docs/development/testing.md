@@ -388,7 +388,7 @@ match status unavailable, usually a lineup player with no totals, such as one wi
 Footywire link, see `docs/runbooks/player-identity.md`; listed in `missingPlayerIds`),
 `afl-matches-not-final` (an AFL match never reached a final status; listed in `aflMatchIdsNotFinal`)
 and `unresolved-matchups` (every match is final but a matchup with two teams was not scored, such as a
-team with no lineup; listed in `unresolvedMatchupIds`). Standings and finals seeding wait on all three. A league where no team has a rostered player (published but never drafted) is not scored: it is
+team that has players but no lineup; listed in `unresolvedMatchupIds`). Standings and finals seeding wait on all three. A league where no team has a rostered player and the draft is not complete is not scored: it is
 listed in `skippedLeagues` with reason `no-rostered-players`, logged as a warning, and does not fail
 the run. There is no per-league lease: rerunning rewrites the same scores, and
 two overlapping runs are not serialized.

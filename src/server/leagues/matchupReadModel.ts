@@ -4,6 +4,12 @@ import { ensureDefaultLineups } from '@/server/leagues/defaultLineups';
 import { resolveCurrentCompetitionRound } from '@/server/leagues/currentCompetitionRound';
 import { getRoundMatchesResult, getRoundPlayerStatsResult } from '@/server/etl/etlRoundData';
 import { readWithRoundEtlDataCache } from './roundEtlDataCache';
+import {
+  mirrorForfeit,
+  readForfeit,
+  readStoredForfeit,
+  type ForfeitSide,
+} from '@/lib/leagues/forfeit';
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { resolveFootywirePlayerIds } from '@/server/players/footywireIdentity';
@@ -47,6 +53,7 @@ import {
 } from './liveStatsAdapter';
 import {
   aggregateLineupCategoryTotals,
+  scoreForfeit,
   scoreHeadToHeadCategories,
   sumCategoryTotals,
   type CategoryTotals,
@@ -70,6 +77,7 @@ import {
   type NoLosersStripGame,
   type StoredNoLosersPlayerScore,
 } from './noLosersScreens';
+import { loadRoundForfeits } from './roundForfeits';
 import { calculateStandingsRows } from './standingsService';
 import { inferUnselectedDidNotPlay, loadTeamSheetStatlyPlayerIds } from './unselectedPlayers';
 import {
@@ -157,6 +165,8 @@ export interface LeagueMatchupCard {
   endsAt: string | null;
   finalizedAt: string | null;
   winnerMemberId: string | null;
+  /** Final matchups only: the side that had no players and forfeited, or both. */
+  forfeit?: ForfeitSide;
   homeMember: LeagueMatchupTeamSummary | null;
   awayMember: LeagueMatchupTeamSummary | null;
   byeMember: {
@@ -234,6 +244,7 @@ export function parseStoredCategoryRows(categoriesJson: unknown): Array<{
   awayRatio?: RatioParts;
   direction: 'HIGH_WINS' | 'LOW_WINS';
   winner: MatchupTeamSide;
+  forfeit?: ForfeitSide;
 }> {
   if (!Array.isArray(categoriesJson)) return [];
 
@@ -246,6 +257,7 @@ export function parseStoredCategoryRows(categoriesJson: unknown): Array<{
     const direction = source.direction;
     const homeRatio = readStoredRatioParts(source.homeRatio);
     const awayRatio = readStoredRatioParts(source.awayRatio);
+    const forfeit = readForfeit(source.forfeit);
 
     return [
       {
@@ -256,6 +268,7 @@ export function parseStoredCategoryRows(categoriesJson: unknown): Array<{
         ...(awayRatio ? { awayRatio } : {}),
         direction: direction === 'LOW_WINS' ? 'LOW_WINS' : 'HIGH_WINS',
         winner: winner === 'home' || winner === 'away' || winner === 'draw' ? winner : 'draw',
+        ...(forfeit ? { forfeit } : {}),
       },
     ];
   });
@@ -301,7 +314,7 @@ export function aggregateFinalizedCategoryTotals(
   );
 }
 
-/** A matchup's category rows from the away member's side: values, ratio parts and winner swapped. */
+/** A matchup's category rows from the away member's side: values, ratios, winner, forfeit swapped. */
 export function mirrorCategoryRows<Row extends CategoryScoreResult>(rows: readonly Row[]): Row[] {
   return rows.map((row) => {
     const { homeRatio, awayRatio, ...rest } = row;
@@ -311,6 +324,7 @@ export function mirrorCategoryRows<Row extends CategoryScoreResult>(rows: readon
       awayValue: row.homeValue,
       ...(homeRatio && awayRatio ? { homeRatio: awayRatio, awayRatio: homeRatio } : {}),
       winner: row.winner === 'home' ? 'away' : row.winner === 'away' ? 'home' : 'draw',
+      ...(row.forfeit ? { forfeit: mirrorForfeit(row.forfeit) } : {}),
     } as Row;
   });
 }
@@ -469,11 +483,14 @@ type MatchupCardLineup = {
   }>;
 };
 
+/** Null for a team with no lineup players once the round is under way: no values, not zeros. */
 function aggregateCardLineupTotals(
   lineup: MatchupCardLineup | undefined,
   categories: FantasyCategoryKey[],
-  totalsByPlayerId: Map<string, CategoryTotals>
-): CategoryTotals {
+  totalsByPlayerId: Map<string, CategoryTotals>,
+  roundStarted: boolean
+): CategoryTotals | null {
+  if (roundStarted && !lineup?.players.length) return null;
   return aggregateLineupCategoryTotals({
     categories,
     players:
@@ -558,18 +575,23 @@ export function buildMatchupCard({
           homeTotals: aggregateCardLineupTotals(
             lineupsByMemberId.get(matchup.homeMemberId),
             categories,
-            totalsByPlayerId
+            totalsByPlayerId,
+            liveRound.started
           ),
           awayTotals: aggregateCardLineupTotals(
             lineupsByMemberId.get(matchup.awayMemberId),
             categories,
-            totalsByPlayerId
+            totalsByPlayerId,
+            liveRound.started
           ),
           scoringMode,
         })
       : null;
   const homeScore = matchup.scores.find((score) => score.memberId === matchup.homeMemberId);
   const awayScore = matchup.scores.find((score) => score.memberId === matchup.awayMemberId);
+  // A forfeit stands only once the matchup is final; until then the team may still add players.
+  const forfeit =
+    matchup.status === 'FINAL' ? readStoredForfeit(homeScore?.categoriesJson) : undefined;
   const sidePlayers = (memberId: string | null) =>
     buildSidePlayers({
       memberId,
@@ -593,6 +615,7 @@ export function buildMatchupCard({
     endsAt: toIsoString(matchup.endsAt),
     finalizedAt: toIsoString(matchup.finalizedAt),
     winnerMemberId: matchup.winnerMemberId,
+    ...(forfeit ? { forfeit } : {}),
     homeMember: buildTeamSummary({
       member: matchup.homeMember,
       score: homeScore,
@@ -772,7 +795,8 @@ export function toMatchupStatusFromRoundStatus(
 
 /**
  * A round is final only when every matchup with two teams has been scored. A matchup left unscored
- * (an empty lineup) keeps the round open, so it cannot drop out of the standings for good.
+ * (a team that has players but no lineup) keeps the round open, so it cannot drop out of the standings
+ * for good. A team with no players at all forfeits instead (`loadRoundForfeits`).
  */
 export function resolveRecalculatedMatchupStatus({
   finalize,
@@ -1464,38 +1488,14 @@ export async function recalculateLeagueRoundMatchups({
       },
     };
   }
-  // Managers only confirm changes: anyone without a saved lineup for this round gets their
-  // default (last round's team, gaps filled by position, or a team picked by position).
-  const participantMemberIds = matchups.flatMap((matchup) =>
-    matchup.homeMemberId && matchup.awayMemberId ? [matchup.homeMemberId, matchup.awayMemberId] : []
+  const twoTeamMatchups = matchups.flatMap((matchup) =>
+    matchup.homeMemberId && matchup.awayMemberId
+      ? [{ ...matchup, homeMemberId: matchup.homeMemberId, awayMemberId: matchup.awayMemberId }]
+      : []
   );
-  const carriedCount = await ensureDefaultLineups({
-    leagueId,
-    round,
-    memberIds: participantMemberIds,
-  });
-  const lineups =
-    carriedCount > 0
-      ? await prisma.leagueLineup.findMany({
-          where: { leagueId, seasonId, round },
-          include: { players: { include: { player: true } } },
-        })
-      : initialLineups;
-  const lineupsByMemberId = new Map(lineups.map((lineup) => [lineup.memberId, lineup]));
-  // Each matchup is scored on its own: one team that has never set a lineup no longer
-  // holds up every other matchup in the round.
-  const scorableMatchups = matchups.filter(
-    (matchup) =>
-      matchup.homeMemberId &&
-      matchup.awayMemberId &&
-      (lineupsByMemberId.get(matchup.homeMemberId)?.players.length ?? 0) > 0 &&
-      (lineupsByMemberId.get(matchup.awayMemberId)?.players.length ?? 0) > 0
-  );
-  const scorableMemberIds = new Set(
-    scorableMatchups.flatMap((matchup) => [matchup.homeMemberId, matchup.awayMemberId])
-  );
-  const scorableLineups = lineups.filter((lineup) => scorableMemberIds.has(lineup.memberId));
-  if (scorableMatchups.length === 0) {
+  // Nothing to score yet, such as a finals round before its teams are known. It must never be made
+  // FINAL for having no unscored matchup.
+  if (twoTeamMatchups.length === 0) {
     return {
       round,
       status: 'SCHEDULED' as const,
@@ -1511,6 +1511,46 @@ export async function recalculateLeagueRoundMatchups({
       },
     };
   }
+  // Managers only confirm changes: anyone without a saved lineup for this round gets their
+  // default (last round's team, gaps filled by position, or a team picked by position). A FINAL
+  // matchup is left alone: a team that forfeited it and has since added players gets no lineup for it.
+  const carriedCount = await ensureDefaultLineups({
+    leagueId,
+    round,
+    memberIds: twoTeamMatchups.flatMap((matchup) =>
+      matchup.status === 'FINAL' ? [] : [matchup.homeMemberId, matchup.awayMemberId]
+    ),
+  });
+  const lineups =
+    carriedCount > 0
+      ? await prisma.leagueLineup.findMany({
+          where: { leagueId, seasonId, round },
+          include: { players: { include: { player: true } } },
+        })
+      : initialLineups;
+  const lineupsByMemberId = new Map(lineups.map((lineup) => [lineup.memberId, lineup]));
+  const hasLineupPlayers = (memberId: string) =>
+    (lineupsByMemberId.get(memberId)?.players.length ?? 0) > 0;
+  const forfeits = await loadRoundForfeits({
+    leagueId,
+    matchups: twoTeamMatchups,
+    hasLineupPlayers,
+  });
+  /** The matchup's teams that are scored on their players: both, or a forfeit's opponent. */
+  const playingMemberIds = (matchup: (typeof twoTeamMatchups)[number]) => {
+    const forfeit = forfeits.get(matchup.id);
+    return [
+      ...(forfeit === 'home' || forfeit === 'both' ? [] : [matchup.homeMemberId]),
+      ...(forfeit === 'away' || forfeit === 'both' ? [] : [matchup.awayMemberId]),
+    ];
+  };
+  // Each matchup is scored on its own: one team that has no lineup no longer holds up every other
+  // matchup in the round.
+  const scorableMatchups = twoTeamMatchups.filter((matchup) =>
+    playingMemberIds(matchup).every(hasLineupPlayers)
+  );
+  const scorableMemberIds = new Set(scorableMatchups.flatMap(playingMemberIds));
+  const scorableLineups = lineups.filter((lineup) => scorableMemberIds.has(lineup.memberId));
   const season = competitionRound?.season?.year ?? new Date().getFullYear();
   const {
     available,
@@ -1553,11 +1593,11 @@ export async function recalculateLeagueRoundMatchups({
       roundStatus,
     };
   }
-  const unresolvedMatchupIds = matchups
-    .filter(
-      (matchup) =>
-        matchup.homeMemberId && matchup.awayMemberId && !scorableMatchups.includes(matchup)
-    )
+  // Nobody forfeits before the round's AFL matches are over: the team may still add players.
+  const canScore = (matchup: (typeof twoTeamMatchups)[number]) =>
+    scorableMatchups.includes(matchup) && (roundStatus.allFinal || !forfeits.has(matchup.id));
+  const unresolvedMatchupIds = twoTeamMatchups
+    .filter((matchup) => matchup.status !== 'FINAL' && !canScore(matchup))
     .map((matchup) => matchup.id);
   const recalculatedStatus = resolveRecalculatedMatchupStatus({
     finalize: Boolean(finalize),
@@ -1594,10 +1634,9 @@ export async function recalculateLeagueRoundMatchups({
     })) ?? [];
   const noLosersScores = new Map<string, NoLosersLineupScore>(
     noLosers
-      ? [...scorableMemberIds].flatMap((memberId) =>
-          memberId
-            ? [[memberId, scoreNoLosersLineup(lineupScoringPlayers(memberId), noLosers)] as const]
-            : []
+      ? [...scorableMemberIds].map(
+          (memberId) =>
+            [memberId, scoreNoLosersLineup(lineupScoringPlayers(memberId), noLosers)] as const
         )
       : []
   );
@@ -1639,37 +1678,65 @@ export async function recalculateLeagueRoundMatchups({
   const scoringPlayers = (memberId: string) =>
     noLosersScores.get(memberId)?.players ?? lineupScoringPlayers(memberId);
   const finalizedAt = status === 'FINAL' ? new Date() : null;
-  const calculatedScores = scorableMatchups.flatMap((matchup) => {
-    if (!matchup.homeMemberId || !matchup.awayMemberId) return [];
-
-    const homeTotals = aggregateLineupCategoryTotals({
-      categories: settings.categories,
-      players: scoringPlayers(matchup.homeMemberId),
-    });
-    const awayTotals = aggregateLineupCategoryTotals({
-      categories: settings.categories,
-      players: scoringPlayers(matchup.awayMemberId),
-    });
-    const result = scoreHeadToHeadCategories({
-      categories: settings.categories,
-      categoryDirections: settings.categoryDirections,
-      homeTotals,
-      awayTotals,
-      scoringMode: settings.scoringMode,
-    });
-    const homePointsFor = sumCategoryTotals(homeTotals, settings.categories);
-    const awayPointsFor = sumCategoryTotals(awayTotals, settings.categories);
-    return [
-      {
+  // A FINAL forfeit stands. It is scored again only with a FINAL round, on the stored forfeit, so a
+  // stat correction still reaches the opponent's totals; a re-score that sends the round back to LIVE
+  // leaves it as it is.
+  const matchupsToScore = scorableMatchups.filter(
+    (matchup) =>
+      canScore(matchup) &&
+      !(forfeits.has(matchup.id) && matchup.status === 'FINAL' && status !== 'FINAL')
+  );
+  const calculatedScores = matchupsToScore.map((matchup) => {
+    const { homeMemberId, awayMemberId } = matchup;
+    const totalsOf = (memberId: string) =>
+      aggregateLineupCategoryTotals({
+        categories: settings.categories,
+        players: scoringPlayers(memberId),
+      });
+    const { categories, categoryDirections, scoringMode } = settings;
+    const forfeit = forfeits.get(matchup.id);
+    if (forfeit) {
+      const [opponentId] = playingMemberIds(matchup);
+      const totals = opponentId ? totalsOf(opponentId) : {};
+      const pointsFor = sumCategoryTotals(totals, categories);
+      return {
         matchupId: matchup.id,
-        homeMemberId: matchup.homeMemberId,
-        awayMemberId: matchup.awayMemberId,
-        result,
-        homePointsFor,
-        awayPointsFor,
-      },
-    ];
+        homeMemberId,
+        awayMemberId,
+        result: scoreForfeit({ categories, categoryDirections, totals, forfeit }),
+        homePointsFor: opponentId === homeMemberId ? pointsFor : 0,
+        awayPointsFor: opponentId === awayMemberId ? pointsFor : 0,
+      };
+    }
+    const homeTotals = totalsOf(homeMemberId);
+    const awayTotals = totalsOf(awayMemberId);
+    return {
+      matchupId: matchup.id,
+      homeMemberId,
+      awayMemberId,
+      result: scoreHeadToHeadCategories({
+        categories,
+        categoryDirections,
+        homeTotals,
+        awayTotals,
+        scoringMode,
+      }),
+      homePointsFor: sumCategoryTotals(homeTotals, categories),
+      awayPointsFor: sumCategoryTotals(awayTotals, categories),
+    };
   });
+  // Nothing was scored, so nothing is written; the caller still learns the round's real status.
+  if (calculatedScores.length === 0) {
+    return {
+      round,
+      status,
+      recalculated: 0,
+      scores: [],
+      unresolvedMatchupIds,
+      ...(noLosers ? { waitingOnResults } : {}),
+      roundStatus,
+    };
+  }
 
   // Scores, the round status and the standings are written in one transaction, so a crash or timeout
   // cannot leave some matchups final while the round and the ladder are stale. The no-op write on the
@@ -1691,11 +1758,12 @@ export async function recalculateLeagueRoundMatchups({
       const resultAfter = new Map<string, MatchupResultSnapshot>();
 
       const preparedMatchups = calculatedScores.map((scored) => {
-        const winnerMemberId = scored.result.matchupDraw
-          ? null
-          : scored.result.homeMatchupWin
-            ? scored.homeMemberId
-            : scored.awayMemberId;
+        // Null for a draw, and when both teams forfeited.
+        const winnerMemberId = scored.result.homeMatchupWin
+          ? scored.homeMemberId
+          : scored.result.awayMatchupWin
+            ? scored.awayMemberId
+            : null;
         const mirroredCategories = mirrorCategoryRows(scored.result.categories);
         resultAfter.set(scored.matchupId, {
           status,
@@ -1749,12 +1817,12 @@ export async function recalculateLeagueRoundMatchups({
                 round,
                 categoriesJson: scored.result.categories,
                 categoryWins: scored.result.homeCategoryWins,
-                categoryLosses: scored.result.awayCategoryWins,
+                categoryLosses: scored.result.homeCategoryLosses,
                 categoryDraws: scored.result.drawnCategories,
                 pointsFor: scored.homePointsFor,
                 pointsAgainst: scored.awayPointsFor,
                 matchupWin: scored.result.homeMatchupWin,
-                matchupLoss: scored.result.awayMatchupWin,
+                matchupLoss: scored.result.homeMatchupLoss,
                 matchupDraw: scored.result.matchupDraw,
                 status,
                 finalizedAt,
@@ -1762,12 +1830,12 @@ export async function recalculateLeagueRoundMatchups({
               update: {
                 categoriesJson: scored.result.categories,
                 categoryWins: scored.result.homeCategoryWins,
-                categoryLosses: scored.result.awayCategoryWins,
+                categoryLosses: scored.result.homeCategoryLosses,
                 categoryDraws: scored.result.drawnCategories,
                 pointsFor: scored.homePointsFor,
                 pointsAgainst: scored.awayPointsFor,
                 matchupWin: scored.result.homeMatchupWin,
-                matchupLoss: scored.result.awayMatchupWin,
+                matchupLoss: scored.result.homeMatchupLoss,
                 matchupDraw: scored.result.matchupDraw,
                 status,
                 finalizedAt,
@@ -1785,12 +1853,12 @@ export async function recalculateLeagueRoundMatchups({
                 round,
                 categoriesJson: mirroredCategories,
                 categoryWins: scored.result.awayCategoryWins,
-                categoryLosses: scored.result.homeCategoryWins,
+                categoryLosses: scored.result.awayCategoryLosses,
                 categoryDraws: scored.result.drawnCategories,
                 pointsFor: scored.awayPointsFor,
                 pointsAgainst: scored.homePointsFor,
                 matchupWin: scored.result.awayMatchupWin,
-                matchupLoss: scored.result.homeMatchupWin,
+                matchupLoss: scored.result.awayMatchupLoss,
                 matchupDraw: scored.result.matchupDraw,
                 status,
                 finalizedAt,
@@ -1798,12 +1866,12 @@ export async function recalculateLeagueRoundMatchups({
               update: {
                 categoriesJson: mirroredCategories,
                 categoryWins: scored.result.awayCategoryWins,
-                categoryLosses: scored.result.homeCategoryWins,
+                categoryLosses: scored.result.awayCategoryLosses,
                 categoryDraws: scored.result.drawnCategories,
                 pointsFor: scored.awayPointsFor,
                 pointsAgainst: scored.homePointsFor,
                 matchupWin: scored.result.awayMatchupWin,
-                matchupLoss: scored.result.homeMatchupWin,
+                matchupLoss: scored.result.awayMatchupLoss,
                 matchupDraw: scored.result.matchupDraw,
                 status,
                 finalizedAt,
@@ -1869,6 +1937,7 @@ export async function recalculateLeagueRoundMatchups({
                     awayMemberId: matchup.awayMemberId,
                     status,
                     winnerMemberId: resultAfter.get(matchup.id)?.winnerMemberId ?? null,
+                    forfeit: scored.result.forfeit !== undefined,
                   },
                 ]
               : [];
@@ -2000,7 +2069,7 @@ export async function recalculateLeagueRoundMatchups({
     status,
     recalculated: calculatedScores.length,
     scores: calculatedScores.map(({ matchupId, result }) => ({ matchupId, result })),
-    // Matchups with two teams left unscored (a team with no lineup); they keep the round from FINAL.
+    // Matchups with two teams left unscored; they keep the round from FINAL.
     unresolvedMatchupIds,
     ...(noLosers ? { waitingOnResults } : {}),
     roundStatus,

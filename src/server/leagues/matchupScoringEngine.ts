@@ -1,3 +1,4 @@
+import type { ForfeitSide } from '@/lib/leagues/forfeit';
 import {
   categoryAggregation,
   type FantasyCategoryKey,
@@ -7,6 +8,7 @@ import {
 import { compareCategoryValues } from './categoryDirections';
 import type {
   CategoryDirection,
+  CategoryScoreResult,
   LeagueLineupSlot,
   LeagueScoringMode,
   MatchupScoreResult,
@@ -38,9 +40,18 @@ export interface AggregateLineupCategoryTotalsInput {
 export interface ScoreHeadToHeadCategoriesInput {
   categories: readonly FantasyCategoryKey[];
   categoryDirections: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
-  homeTotals: CategoryTotals;
-  awayTotals: CategoryTotals;
+  /** Null when the side has no players: it then has no value in any category, not a zero. */
+  homeTotals: CategoryTotals | null;
+  awayTotals: CategoryTotals | null;
   scoringMode: LeagueScoringMode;
+}
+
+export interface ScoreForfeitInput {
+  categories: readonly FantasyCategoryKey[];
+  categoryDirections: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
+  /** The opponent's real totals; ignored when both sides forfeit. */
+  totals: CategoryTotals;
+  forfeit: ForfeitSide;
 }
 
 function readTotal(totals: CategoryTotals, key: ScoringStatKey): number {
@@ -81,19 +92,47 @@ export function aggregateLineupCategoryTotals(
   return totals;
 }
 
-/** A ratio category's value is unavailable (null) when its denominator was 0. */
-function readCategoryValue(totals: CategoryTotals, category: FantasyCategoryKey): number | null {
+/**
+ * A side with no players has no value. A ratio category's value is unavailable (null) when its
+ * denominator was 0.
+ */
+function readCategoryValue(
+  totals: CategoryTotals | null,
+  category: FantasyCategoryKey
+): number | null {
+  if (!totals) return null;
   if (categoryAggregation(category).kind === 'sum') return readTotal(totals, category);
   const value = totals[category];
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-function readRatioParts(totals: CategoryTotals, category: FantasyCategoryKey): RatioParts | null {
+function readRatioParts(
+  totals: CategoryTotals | null,
+  category: FantasyCategoryKey
+): RatioParts | null {
   const aggregation = categoryAggregation(category);
   if (aggregation.kind !== 'ratio') return null;
   return {
-    numerator: readTotal(totals, aggregation.numerator),
-    denominator: readTotal(totals, aggregation.denominator),
+    numerator: readTotal(totals ?? {}, aggregation.numerator),
+    denominator: readTotal(totals ?? {}, aggregation.denominator),
+  };
+}
+
+/** One category's row without its winner: both sides' values and, for a ratio, their inputs. */
+function readCategoryRow(
+  category: FantasyCategoryKey,
+  homeTotals: CategoryTotals | null,
+  awayTotals: CategoryTotals | null,
+  categoryDirections: Partial<Record<FantasyCategoryKey, CategoryDirection>>
+): Omit<CategoryScoreResult, 'winner'> {
+  const homeRatio = readRatioParts(homeTotals, category);
+  const awayRatio = readRatioParts(awayTotals, category);
+  return {
+    category,
+    homeValue: readCategoryValue(homeTotals, category),
+    awayValue: readCategoryValue(awayTotals, category),
+    ...(homeRatio && awayRatio ? { homeRatio, awayRatio } : {}),
+    direction: categoryDirections[category] ?? 'HIGH_WINS',
   };
 }
 
@@ -120,10 +159,14 @@ export function scoreHeadToHeadCategories(
   let drawnCategories = 0;
 
   const categories = input.categories.map((category) => {
-    const homeValue = readCategoryValue(input.homeTotals, category);
-    const awayValue = readCategoryValue(input.awayTotals, category);
-    const direction = input.categoryDirections[category] ?? 'HIGH_WINS';
-    // A side with no value (such as DE% for a team with no counted disposals) loses to a side
+    const row = readCategoryRow(
+      category,
+      input.homeTotals,
+      input.awayTotals,
+      input.categoryDirections
+    );
+    const { homeValue, awayValue, direction } = row;
+    // A side with no value (a team with no players, or DE% with no counted disposals) loses to a side
     // with a value, regardless of direction; two sides with no value draw.
     const winner =
       homeValue === null && awayValue === null
@@ -138,16 +181,7 @@ export function scoreHeadToHeadCategories(
     if (winner === 'away') awayCategoryWins += 1;
     if (winner === 'draw') drawnCategories += 1;
 
-    const homeRatio = readRatioParts(input.homeTotals, category);
-    const awayRatio = readRatioParts(input.awayTotals, category);
-    return {
-      category,
-      homeValue,
-      awayValue,
-      ...(homeRatio && awayRatio ? { homeRatio, awayRatio } : {}),
-      direction,
-      winner,
-    };
+    return { ...row, winner } satisfies CategoryScoreResult;
   });
 
   const homeMatchupWin = homeCategoryWins > awayCategoryWins;
@@ -158,9 +192,48 @@ export function scoreHeadToHeadCategories(
     homeCategoryWins,
     awayCategoryWins,
     drawnCategories,
+    homeCategoryLosses: awayCategoryWins,
+    awayCategoryLosses: homeCategoryWins,
     homeMatchupWin,
     awayMatchupWin,
+    homeMatchupLoss: awayMatchupWin,
+    awayMatchupLoss: homeMatchupWin,
     matchupDraw,
     categories,
+  };
+}
+
+/**
+ * A matchup one or both sides forfeit because they have no players. The opponent keeps its real totals
+ * and wins every category, whatever the direction; the forfeiting side has no values. When both
+ * forfeit, each loses every category and the matchup: nobody wins and nothing is drawn.
+ */
+export function scoreForfeit(input: ScoreForfeitInput): MatchupScoreResult {
+  const { categories, forfeit } = input;
+  const homeForfeits = forfeit !== 'away';
+  const awayForfeits = forfeit !== 'home';
+  const categoryCount = categories.length;
+  return {
+    forfeit,
+    homeCategoryWins: homeForfeits ? 0 : categoryCount,
+    awayCategoryWins: awayForfeits ? 0 : categoryCount,
+    drawnCategories: 0,
+    homeCategoryLosses: homeForfeits ? categoryCount : 0,
+    awayCategoryLosses: awayForfeits ? categoryCount : 0,
+    homeMatchupWin: !homeForfeits,
+    awayMatchupWin: !awayForfeits,
+    homeMatchupLoss: homeForfeits,
+    awayMatchupLoss: awayForfeits,
+    matchupDraw: false,
+    categories: categories.map((category) => ({
+      ...readCategoryRow(
+        category,
+        homeForfeits ? null : input.totals,
+        awayForfeits ? null : input.totals,
+        input.categoryDirections
+      ),
+      winner: forfeit === 'both' ? 'draw' : homeForfeits ? 'away' : 'home',
+      forfeit,
+    })),
   };
 }

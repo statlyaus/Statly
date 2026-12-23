@@ -78,6 +78,55 @@ describe('buildMatchupCard live totals', () => {
     expect([card.homeCategoryWins, card.awayCategoryWins, card.drawnCategories]).toEqual([1, 1, 0]);
   });
 
+  it('gives a team with no players no values, so a zero never wins a lower-wins category', () => {
+    const card = buildMatchupCard({
+      matchup: persistedMatchup(),
+      categories,
+      categoryDirections: { ...categoryDirections, tackles: 'LOW_WINS' },
+      scoringMode: 'H2H_EACH_CATEGORY',
+      lineupsByMemberId: new Map([['home', lineup(['h1', 'h2'])]]),
+      totalsByPlayerId,
+      liveRound: { available: true, started: true },
+    });
+
+    expect(card.categoryRows.map((row) => [row.homeValue, row.awayValue, row.winner])).toEqual([
+      [3, null, 'home'],
+      [4, null, 'home'],
+    ]);
+    expect(card.forfeit).toBeUndefined();
+  });
+
+  it('says which side forfeited once the matchup is final', () => {
+    const row = (category: string) => ({
+      category,
+      homeValue: 3,
+      awayValue: null,
+      direction: 'HIGH_WINS',
+      winner: 'home',
+      forfeit: 'away',
+    });
+    const matchup = (status: string) =>
+      persistedMatchup({
+        status,
+        homeCategoryWins: 2,
+        scores: [{ memberId: 'home', categoriesJson: [row('goals'), row('tackles')] }],
+      });
+    const card = (status: string) =>
+      buildMatchupCard({
+        matchup: matchup(status),
+        categories,
+        categoryDirections,
+        scoringMode: 'H2H_EACH_CATEGORY',
+        lineupsByMemberId,
+        totalsByPlayerId,
+        liveRound: { available: false, started: true },
+      });
+
+    expect(card('FINAL').forfeit).toBe('away');
+    // Not decided until the round is final.
+    expect(card('LIVE').forfeit).toBeUndefined();
+  });
+
   it('keeps a matchup scheduled before any AFL game in the round has started', () => {
     const card = buildMatchupCard({
       matchup: persistedMatchup(),
