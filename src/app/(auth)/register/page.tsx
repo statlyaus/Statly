@@ -6,7 +6,8 @@ import { AuthEntryShell } from '@/components/auth/AuthEntryShell';
 import AuthForm from '@/components/auth/AuthForm';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import { buttonStyles, focusOutline, noTilt } from '@/components/ui/controlStyles';
-import { toSafeRedirect, withSafeNext } from '@/lib/safeRedirect';
+import { readAuthEntry } from '@/lib/authEntry';
+import { withSafeNext } from '@/lib/safeRedirect';
 import { cn } from '@/lib/utils';
 
 export const revalidate = 0;
@@ -21,16 +22,18 @@ export default async function RegisterPage({
 }: {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const params = (await searchParams) ?? {};
-  const pickFirst = (v?: string | string[]) => (Array.isArray(v) ? v[0] : v);
-  const nextUrl =
-    toSafeRedirect(pickFirst(params.callbackUrl)) ?? toSafeRedirect(pickFirst(params.next));
+  const { nextUrl, isTipping } = await readAuthEntry(searchParams);
 
   return (
     <AuthEntryShell
+      product={isTipping ? 'tipping' : 'fantasy'}
       badgeLabel="New account"
       heading="Create your Statly account"
-      description="Start a new category head-to-head AFL fantasy league or join with an invite code."
+      description={
+        isTipping
+          ? 'Tip every AFL match, and start a comp or join one with its code.'
+          : 'Start a new category head-to-head AFL fantasy league or join with an invite code.'
+      }
       legalPrefix="By creating an account, you agree to our"
       mobileMark={
         <p className="pr-[0.9em] text-[clamp(3.6rem,11vw,5.5rem)] leading-none">

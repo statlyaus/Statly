@@ -96,6 +96,18 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
       );
     }
 
+    // The session cookies stay, so the caller can ask again and finish the deletion.
+    if (result.signInRemains) {
+      return NextResponse.json(
+        {
+          error:
+            'Your Statly data is deleted, but your sign-in is not. Choose Delete account again to finish.',
+          code: 'sign-in-remains',
+        },
+        { status: 502, headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
+
     const response = NextResponse.json(
       { ok: true },
       { status: 200, headers: { 'Cache-Control': 'no-store' } }

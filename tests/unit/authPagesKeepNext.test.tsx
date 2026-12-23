@@ -1,8 +1,13 @@
 import { render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/components/auth/AuthForm', () => ({ default: () => <div>auth form</div> }));
+const { requestHeaders } = vi.hoisted(() => ({ requestHeaders: new Headers() }));
+vi.mock('next/headers', () => ({ headers: async () => requestHeaders }));
+
+vi.mock('@/components/auth/AuthForm', () => ({
+  default: ({ nextUrl }: { nextUrl?: string }) => <div data-testid="form">{nextUrl}</div>,
+}));
 vi.mock('next/image', () => ({
   default: ({ alt }: { alt: string }) => <span role="img" aria-label={alt} />,
 }));
@@ -23,6 +28,33 @@ async function renderPage(
 }
 
 const inviteNext = '/leagues/join?code=ABC123';
+
+beforeEach(() => requestHeaders.set('host', 'fantasy.statly.com.au'));
+
+describe('sign-in with no destination', () => {
+  it('goes to the tipping hub from the Tipping site, in tipping words', async () => {
+    requestHeaders.set('host', 'tipping.statly.com.au');
+    await renderPage(LoginPage, {});
+
+    expect(screen.getByTestId('form')).toHaveTextContent('/tipping/hub');
+    expect(screen.getByRole('complementary', { name: 'About Statly Tipping' })).toBeInTheDocument();
+    expect(screen.queryByText(/fantasy|draft/i)).not.toBeInTheDocument();
+  });
+
+  it('keeps an asked-for destination on the Tipping site', async () => {
+    requestHeaders.set('host', 'tipping.statly.com.au');
+    await renderPage(LoginPage, { next: '/tipping/comps?code=ABC123' });
+
+    expect(screen.getByTestId('form')).toHaveTextContent('/tipping/comps?code=ABC123');
+  });
+
+  it('leaves the default to the form on the Fantasy site', async () => {
+    await renderPage(LoginPage, {});
+
+    expect(screen.getByTestId('form')).toBeEmptyDOMElement();
+    expect(screen.getByRole('complementary', { name: 'About Statly Fantasy' })).toBeInTheDocument();
+  });
+});
 
 describe('sign-in and sign-up cross-links', () => {
   it('carries the invite destination from sign-in to sign-up', async () => {

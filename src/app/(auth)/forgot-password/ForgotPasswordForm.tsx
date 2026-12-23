@@ -8,10 +8,21 @@ import { cn } from '@/lib/utils';
 import { Mail, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { Spinner } from '@/components/ui/Spinner';
 
-function toResetErrorMessage(err: unknown): string {
-  const code = typeof err === 'object' && err && 'code' in err ? String(err.code) : '';
+const SENT_MESSAGE = 'If an account exists for this email, a password reset link has been sent.';
+
+function errorCode(err: unknown): string {
+  return typeof err === 'object' && err && 'code' in err ? String(err.code) : '';
+}
+
+function toResetErrorMessage(code: string): string {
   if (code === 'auth/invalid-email') return 'Enter a valid email address.';
-  return 'Reset link not sent. Check your connection and try again.';
+  if (code === 'auth/too-many-requests') {
+    return 'Too many reset links asked for. Wait a few minutes and try again.';
+  }
+  if (code === 'auth/network-request-failed') {
+    return 'Reset link not sent. Check your connection and try again.';
+  }
+  return 'Reset link not sent. Try again in a few minutes.';
 }
 
 export default function ForgotPasswordForm() {
@@ -37,9 +48,12 @@ export default function ForgotPasswordForm() {
     setSubmitting(true);
     try {
       await sendPasswordResetEmail(auth, email);
-      setSuccess('If an account exists for this email, a password reset link has been sent.');
+      setSuccess(SENT_MESSAGE);
     } catch (err: unknown) {
-      setError(toResetErrorMessage(err));
+      const code = errorCode(err);
+      // Answered like a sent link, so the form never says whether an email has an account.
+      if (code === 'auth/user-not-found') setSuccess(SENT_MESSAGE);
+      else setError(toResetErrorMessage(code));
     } finally {
       setSubmitting(false);
     }

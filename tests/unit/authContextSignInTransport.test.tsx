@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   onAuthStateChanged: vi.fn(),
   signInWithEmailAndPassword: vi.fn(),
   createUserWithEmailAndPassword: vi.fn(),
+  sendEmailVerification: vi.fn(),
   signInWithPopup: vi.fn(),
   signOut: vi.fn(),
 }));
@@ -21,6 +22,7 @@ vi.mock('firebase/auth', () => ({
   signInWithPopup: mocks.signInWithPopup,
   signOut: mocks.signOut,
   createUserWithEmailAndPassword: mocks.createUserWithEmailAndPassword,
+  sendEmailVerification: mocks.sendEmailVerification,
   signInWithEmailAndPassword: mocks.signInWithEmailAndPassword,
 }));
 
@@ -81,6 +83,7 @@ describe('AuthProvider sign-in when the token transport cannot start', () => {
     latestAuth = undefined;
     mocks.ensureAuthServiceWorkerReady.mockRejectedValue(transportFailure);
     mocks.signOut.mockResolvedValue(undefined);
+    mocks.sendEmailVerification.mockResolvedValue(undefined);
     mocks.signInWithEmailAndPassword.mockResolvedValue({ user: { uid: 'u1' } });
     mocks.createUserWithEmailAndPassword.mockResolvedValue({ user: { uid: 'u1' } });
     mocks.signInWithPopup.mockResolvedValue({ user: { uid: 'u1' } });
@@ -104,5 +107,32 @@ describe('AuthProvider sign-in when the token transport cannot start', () => {
     await expect(latestAuth!.login('user@example.com', FAKE_PASSWORD)).rejects.toBe(
       transportFailure
     );
+  });
+});
+
+describe('AuthProvider sign-up', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    latestAuth = undefined;
+    mocks.ensureAuthServiceWorkerReady.mockResolvedValue(undefined);
+    mocks.createUserWithEmailAndPassword.mockResolvedValue({ user: { uid: 'u1' } });
+  });
+
+  it('sends the new account its verification email', async () => {
+    mocks.sendEmailVerification.mockResolvedValue(undefined);
+    await renderSignedOut();
+
+    await latestAuth!.signup('user@example.com', FAKE_PASSWORD);
+    expect(mocks.sendEmailVerification).toHaveBeenCalledWith({ uid: 'u1' });
+  });
+
+  it('still creates the account when the email cannot be sent', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    mocks.sendEmailVerification.mockRejectedValue(new Error('quota'));
+    await renderSignedOut();
+
+    await expect(latestAuth!.signup('user@example.com', FAKE_PASSWORD)).resolves.toBeUndefined();
+    await waitFor(() => expect(warn).toHaveBeenCalled());
+    warn.mockRestore();
   });
 });
