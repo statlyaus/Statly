@@ -1,5 +1,7 @@
 import 'server-only';
 
+import type { Prisma } from '@prisma/client';
+
 import { ensureDefaultLineups } from '@/server/leagues/defaultLineups';
 import { resolveCurrentCompetitionRound } from '@/server/leagues/currentCompetitionRound';
 import { getRoundMatchesResult, getRoundPlayerStatsResult } from '@/server/etl/etlRoundData';
@@ -28,6 +30,7 @@ import {
   activeSeasonIdOf,
   currentFixtureMatchupWhere,
   currentFixtureRoundWhere,
+  REOPENED_MATCHUP,
 } from './activeSeason';
 import { syncBloodsuckerBites } from './bloodsuckerBiteGrant';
 import { publishBiteGrantActivity } from './bloodsuckerGrantActivity';
@@ -102,7 +105,7 @@ import {
 type MatchupTeamSide = 'home' | 'away' | 'draw';
 
 /** A league member as the matchup reads load them. */
-type MatchupMemberRow = Omit<CurrentLeagueMember, 'draftSlot'>;
+type MatchupMemberRow = Omit<CurrentLeagueMember, 'draftSlot'> & { isActive?: boolean };
 
 export interface LeagueMatchupTeamSummary {
   id: string;
@@ -165,7 +168,7 @@ export interface LeagueMatchupCard {
   endsAt: string | null;
   finalizedAt: string | null;
   winnerMemberId: string | null;
-  /** Final matchups only: the side that had no players and forfeited, or both. */
+  /** Final matchups only: the side that forfeited, or both. */
   forfeit?: ForfeitSide;
   homeMember: LeagueMatchupTeamSummary | null;
   awayMember: LeagueMatchupTeamSummary | null;
@@ -513,7 +516,7 @@ export function buildMatchupCard({
   categories,
   categoryDirections,
   scoringMode,
-  lineupsByMemberId,
+  lineupsByMemberId: savedLineupsByMemberId,
   totalsByPlayerId: rawTotalsByPlayerId,
   liveRound,
   noLosers,
@@ -551,6 +554,12 @@ export function buildMatchupCard({
   /** True in a No Losers league: the card carries club counts for the strip (BR-41). */
   noLosersFormat?: boolean;
 }): LeagueMatchupCard {
+  const homeScore = matchup.scores.find((score) => score.memberId === matchup.homeMemberId);
+  const awayScore = matchup.scores.find((score) => score.memberId === matchup.awayMemberId);
+  // A forfeit stands only once the matchup is final; until then the team may still add players.
+  const forfeit =
+    matchup.status === 'FINAL' ? readStoredForfeit(homeScore?.categoriesJson) : undefined;
+  const lineupsByMemberId = withoutForfeitingTeams(matchup, forfeit, savedLineupsByMemberId);
   // A FINAL card shows the breakdown it was scored with, not a recomputation (#1296, NFR-5).
   const { totalsByPlayerId, noLosersViews, waitingOnResults } =
     matchup.status === 'FINAL' && noLosersStored?.length
@@ -587,11 +596,6 @@ export function buildMatchupCard({
           scoringMode,
         })
       : null;
-  const homeScore = matchup.scores.find((score) => score.memberId === matchup.homeMemberId);
-  const awayScore = matchup.scores.find((score) => score.memberId === matchup.awayMemberId);
-  // A forfeit stands only once the matchup is final; until then the team may still add players.
-  const forfeit =
-    matchup.status === 'FINAL' ? readStoredForfeit(homeScore?.categoriesJson) : undefined;
   const sidePlayers = (memberId: string | null) =>
     buildSidePlayers({
       memberId,
@@ -652,6 +656,35 @@ export function buildMatchupCard({
         }
       : {}),
   };
+}
+
+/**
+ * The lineups a card shows. A team that forfeited has none on it, and neither has a finalist that has
+ * left the league, because it will forfeit: a saved lineup would show a score that does not count.
+ */
+function withoutForfeitingTeams(
+  matchup: {
+    phase: string;
+    status: string;
+    homeMember: MatchupMemberRow | null;
+    awayMember: MatchupMemberRow | null;
+  },
+  forfeit: ForfeitSide | undefined,
+  lineupsByMemberId: Map<string, MatchupCardLineup>
+): Map<string, MatchupCardLineup> {
+  const { homeMember, awayMember } = matchup;
+  const willForfeit = (member: MatchupMemberRow | null) =>
+    matchup.phase === 'FINALS' && matchup.status !== 'FINAL' && member?.isActive === false;
+  const hidden = [
+    ...(forfeit === 'home' || forfeit === 'both' || willForfeit(homeMember)
+      ? [homeMember?.id]
+      : []),
+    ...(forfeit === 'away' || forfeit === 'both' || willForfeit(awayMember)
+      ? [awayMember?.id]
+      : []),
+  ];
+  if (hidden.length === 0) return lineupsByMemberId;
+  return new Map([...lineupsByMemberId].filter(([memberId]) => !hidden.includes(memberId)));
 }
 
 function lineupPlayersOf(
@@ -1339,6 +1372,103 @@ async function loadNoLosersScreenData({
   };
 }
 
+type CurrentFixture = { leagueId: string; seasonId: string; fixtureVersion: number };
+type LeagueCompetition = NonNullable<Awaited<ReturnType<typeof loadLeagueCompetitionSettings>>>;
+
+/**
+ * Gives the finals fixtures the teams that are known, once every regular round is final. Safe to run
+ * again: it uses the seeds fixed the first time and never changes a fixture that has its teams.
+ * Returns how many fixtures it filled.
+ */
+async function fillFinalsFixtures(
+  settings: LeagueCompetition,
+  currentFixture: CurrentFixture
+): Promise<number> {
+  const finalsTeams = settings.competitionRules.finalsTeams;
+  const isSupportedFinalsTeamCount = (value: number): value is FinalsTeamCount =>
+    value === 4 || value === 6 || value === 8;
+  if (currentFixture.fixtureVersion === 0 || !isSupportedFinalsTeamCount(finalsTeams)) return 0;
+
+  const incompleteRegularRounds = await prisma.leagueCompetitionRound.count({
+    where: {
+      ...currentFixtureRoundWhere(currentFixture),
+      phase: 'REGULAR',
+      status: { notIn: ['FINAL', 'NO_MATCHUP'] },
+    },
+  });
+  if (incompleteRegularRounds > 0) return 0;
+
+  const { updated } = await synchronizeFinalsFixtures({
+    ...currentFixture,
+    finalsTeams,
+    // Only the first seeding uses this live order; later passes reuse the seeds it froze.
+    rankSeeds: () => rankFinalsSeeds(settings, currentFixture, finalsTeams),
+  });
+  return updated;
+}
+
+/**
+ * The finals seeds from the regular-season ladder, best first. When fewer teams are left in the league
+ * than the finals need, the teams that played this fixture and have left take the last seeds, by the
+ * same ladder order: they forfeit their finals, so their opponents go through. Null while a regular
+ * matchup is waiting to be scored again, because the ladder leaves it out until then.
+ */
+async function rankFinalsSeeds(
+  settings: LeagueCompetition,
+  currentFixture: CurrentFixture,
+  finalsTeams: FinalsTeamCount
+): Promise<string[] | null> {
+  const { leagueId, seasonId, fixtureVersion } = currentFixture;
+  const reopenedMatchups = await prisma.leagueMatchup.count({
+    where: {
+      AND: [currentFixtureMatchupWhere(currentFixture), { phase: 'REGULAR' }, REOPENED_MATCHUP],
+    },
+  });
+  if (reopenedMatchups > 0) return null;
+
+  const regularScores = {
+    leagueId,
+    seasonId,
+    status: 'FINAL',
+    matchup: { fixtureVersion, phase: 'REGULAR' },
+  } satisfies Prisma.LeagueMatchupScoreWhereInput;
+  const [finalizedScores, teams] = await Promise.all([
+    prisma.leagueMatchupScore.findMany({ where: regularScores }),
+    prisma.leagueMember.findMany({
+      where: { leagueId, OR: [{ isActive: true }, { matchupScores: { some: regularScores } }] },
+      select: {
+        id: true,
+        teamName: true,
+        teamLogoUrl: true,
+        ...TEAM_SYMBOL_FRAMING_SELECT,
+        draftSlot: true,
+        isActive: true,
+      },
+    }),
+  ]);
+  const { standingsTieBreakCategory } = settings.competitionRules;
+  const tieBreakCategoryTotalByMemberId = aggregateFinalizedCategoryTotals(
+    finalizedScores,
+    standingsTieBreakCategory
+  );
+  const inLadderOrder = (members: typeof teams) =>
+    buildLeagueStandings({
+      members,
+      standings: calculateStandingsRows({
+        scoringMode: settings.scoringMode,
+        memberIds: members.map((member) => member.id),
+        finalizedScores,
+      }).map((standing) => ({ id: `calculated-${standing.memberId}`, ...standing })),
+      tieBreakCategoryTotalByMemberId,
+      tieBreakDirection: settings.categoryDirections[standingsTieBreakCategory],
+    }).map((standing) => standing.memberId);
+
+  return [
+    ...inLadderOrder(teams.filter((team) => team.isActive)),
+    ...inLadderOrder(teams.filter((team) => !team.isActive)),
+  ].slice(0, finalsTeams);
+}
+
 /** Bounds the scoring write (a league's matchups and members), not the stats fetch before it. */
 const ROUND_SCORING_TRANSACTION_TIMEOUT_MS = 30_000;
 
@@ -1410,16 +1540,18 @@ export async function recalculateLeagueRoundMatchups({
   };
   if (settings.competitionStatus === 'SETUP' && fixtureVersion > 0) return seasonNotPublished;
   const currentFixture = { leagueId, seasonId, fixtureVersion };
-  const [competitionRound, matchups, initialLineups, members] = await Promise.all([
+  const loadRoundMatchups = () =>
+    prisma.leagueMatchup.findMany({
+      where: { ...currentFixtureMatchupWhere(currentFixture), round },
+    });
+  const [competitionRound, storedMatchups, initialLineups, members] = await Promise.all([
     fixtureVersion > 0
       ? prisma.leagueCompetitionRound.findFirst({
           where: { ...currentFixtureRoundWhere(currentFixture), round },
           select: { aflRound: true, season: { select: { year: true } } },
         })
       : Promise.resolve(null),
-    prisma.leagueMatchup.findMany({
-      where: { ...currentFixtureMatchupWhere(currentFixture), round },
-    }),
+    loadRoundMatchups(),
     prisma.leagueLineup.findMany({
       where: { leagueId, seasonId, round },
       include: { players: { include: { player: true } } },
@@ -1457,6 +1589,15 @@ export async function recalculateLeagueRoundMatchups({
       },
     };
   }
+  // Finals get their teams when the round before them is scored. If that step was missed, it is done
+  // here, so the league is not stuck for good.
+  const teamsMissing = storedMatchups.some(
+    (matchup) => matchup.phase === 'FINALS' && !matchup.homeMemberId && !matchup.awayMemberId
+  );
+  const matchups =
+    teamsMissing && (await fillFinalsFixtures(settings, currentFixture)) > 0
+      ? await loadRoundMatchups()
+      : storedMatchups;
   // A finalized round with an unscored matchup is left as it is. Recalculating it would demote the
   // FINAL scores of its other matchups, and filling the missing lineup would score that matchup silently.
   const hasPlayers = (memberId: string) =>
@@ -1531,10 +1672,12 @@ export async function recalculateLeagueRoundMatchups({
   const lineupsByMemberId = new Map(lineups.map((lineup) => [lineup.memberId, lineup]));
   const hasLineupPlayers = (memberId: string) =>
     (lineupsByMemberId.get(memberId)?.players.length ?? 0) > 0;
+  const memberIdsInLeague = new Set(members.map((member) => member.id));
   const forfeits = await loadRoundForfeits({
     leagueId,
     matchups: twoTeamMatchups,
     hasLineupPlayers,
+    isInLeague: (memberId) => memberIdsInLeague.has(memberId),
   });
   /** The matchup's teams that are scored on their players: both, or a forfeit's opponent. */
   const playingMemberIds = (matchup: (typeof twoTeamMatchups)[number]) => {
@@ -1957,7 +2100,7 @@ export async function recalculateLeagueRoundMatchups({
         });
       }
 
-      if (status !== 'FINAL') return null;
+      if (status !== 'FINAL') return 'NOT_FINAL' as const;
 
       if (fixtureVersion > 0) {
         await tx.leagueCompetitionRound.update({
@@ -2008,7 +2151,7 @@ export async function recalculateLeagueRoundMatchups({
         );
       }
 
-      return { finalizedScores, standings };
+      return 'FINAL' as const;
     },
     { timeout: ROUND_SCORING_TRANSACTION_TIMEOUT_MS }
   );
@@ -2020,49 +2163,7 @@ export async function recalculateLeagueRoundMatchups({
 
   // Finals fixtures follow from the regular-season ladder when it first completes; a later
   // recalculation advances the bracket from those frozen seeds.
-  if (finalized) {
-    const { finalizedScores, standings } = finalized;
-    const finalsTeams = settings.competitionRules.finalsTeams;
-    const isSupportedFinalsTeamCount = (value: number): value is FinalsTeamCount =>
-      value === 4 || value === 6 || value === 8;
-    if (fixtureVersion > 0 && isSupportedFinalsTeamCount(finalsTeams)) {
-      const incompleteRegularRounds = await prisma.leagueCompetitionRound.count({
-        where: {
-          ...currentFixtureRoundWhere(currentFixture),
-          phase: 'REGULAR',
-          status: { notIn: ['FINAL', 'NO_MATCHUP'] },
-        },
-      });
-
-      if (incompleteRegularRounds === 0) {
-        const tieBreakCategoryTotalByMemberId = aggregateFinalizedCategoryTotals(
-          finalizedScores,
-          settings.competitionRules.standingsTieBreakCategory
-        );
-        const orderedRegularSeasonMemberIds = buildLeagueStandings({
-          members,
-          standings: standings.map((standing) => ({
-            id: `calculated-${standing.memberId}`,
-            ...standing,
-          })),
-          tieBreakCategoryTotalByMemberId,
-          tieBreakDirection:
-            settings.categoryDirections[settings.competitionRules.standingsTieBreakCategory],
-        })
-          .slice(0, finalsTeams)
-          .map((standing) => standing.memberId);
-
-        // Only the first seeding uses this live order; later passes reuse the seeds it froze.
-        await synchronizeFinalsFixtures({
-          leagueId,
-          seasonId,
-          fixtureVersion,
-          finalsTeams,
-          orderedRegularSeasonMemberIds,
-        });
-      }
-    }
-  }
+  if (finalized === 'FINAL') await fillFinalsFixtures(settings, currentFixture);
 
   return {
     round,

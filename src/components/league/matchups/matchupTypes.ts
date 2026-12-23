@@ -28,7 +28,7 @@ export interface MatchupModel {
   provisional?: boolean;
   startsAt?: string | null;
   finalizedAt?: string | null;
-  /** Final matchups only: the side that had no players and forfeited, or both. */
+  /** Final matchups only: the side that forfeited, or both. */
   forfeit?: ForfeitSide;
   homeMember?: MatchupTeamSummary | null;
   awayMember?: MatchupTeamSummary | null;
@@ -145,11 +145,11 @@ export function matchupResultLine(matchup: MatchupModel): string {
   const awayName = matchup.awayMember?.teamName ?? 'Away';
   const drawn = matchup.drawnCategories ? `, ${matchup.drawnCategories} drawn` : '';
   if (matchup.status === 'SCHEDULED' || !matchup.status) return 'Not started';
-  if (matchup.forfeit === 'both') return 'Both teams lost by forfeit: neither had any players';
+  if (matchup.forfeit === 'both') return 'Both teams lost by forfeit: neither could play';
   if (matchup.forfeit) {
     const [winner, loser] =
       matchup.forfeit === 'away' ? [homeName, awayName] : [awayName, homeName];
-    return `Won by forfeit: ${loser} had no players, so ${winner} won every category`;
+    return `Won by forfeit: ${loser} could not play, so ${winner} won every category`;
   }
   if (home === away) {
     return matchup.status === 'FINAL'

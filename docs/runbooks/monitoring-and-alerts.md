@@ -83,6 +83,24 @@ example `UNSCORED_MATCHUP_IN_FINAL_ROUND`), the run logs `Scheduled round scorin
 league` and answers 500 every hour until it is fixed or the window ends; the league's other rounds
 still score.
 
+## Finals seeding failed
+
+`Finals seeding failed: wrong number of seeds` is an error logged by round scoring when a league's
+finals cannot be given their teams. It repeats every hour while a finals round has started and has no
+teams. Once that round passes the 12-hour grace period it is also reported as stalled, with reason
+`unavailable-stats` and an empty `missingPlayerIds`. The log carries `leagueId`, `seasonId`,
+`fixtureVersion`, `finalsTeams`, `seedMemberIds` and `seedsWereFrozen`.
+
+- With `seedsWereFrozen: false`, fewer teams have scores in this fixture than the finals need, even
+  counting teams that have left the league. Look for member rows or regular-season scores that were
+  removed.
+- With `seedsWereFrozen: true`, the `seeds` in the league's first `FINALS_RESEEDED` audit row cannot be
+  read. The bracket is never ranked again from the ladder.
+
+Nothing repairs either case by itself. Agree a repair with the owner before writing to the database.
+The next hourly run then fills the bracket and scores the finals. A league that is only missing a
+finalist does not cause this: see [the rules](../product/league-competition-rules.md#standings-and-finals).
+
 ## Bloodsucker sweep
 
 `cron-bloodsucker` closes due exclusive windows and runs due bites (see

@@ -7,7 +7,11 @@ const drawn = {
   homeMemberId: 'home',
   awayMemberId: 'away',
   winnerMemberId: null,
+  homeCategoryWins: 4,
+  awayCategoryWins: 4,
+  drawnCategories: 1,
 };
+const forfeitedByBoth = { ...drawn, homeCategoryWins: 0, awayCategoryWins: 0, drawnCategories: 0 };
 
 describe('resolveGrandFinalChampion', () => {
   it.each([
@@ -25,6 +29,17 @@ describe('resolveGrandFinalChampion', () => {
     expect(resolveGrandFinalChampion(drawn, seeds)).toEqual({
       outcome: 'GRAND_FINAL_DRAWN',
       memberId: null,
+    });
+  });
+
+  it.each<[string, string[], string]>([
+    ['the higher seed when neither has left', [], 'home'],
+    ['the higher seed when both have left', ['home', 'away'], 'home'],
+    ['the team still in the league when the higher seed has left', ['home'], 'away'],
+  ])('gives a Grand Final both teams forfeited to %s', (_label, departed, memberId) => {
+    expect(resolveGrandFinalChampion(forfeitedByBoth, ['home', 'away'], departed)).toEqual({
+      outcome: 'GRAND_FINAL_FORFEITED',
+      memberId,
     });
   });
 

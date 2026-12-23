@@ -111,7 +111,8 @@ export default function HelpPage() {
         </ul>
         <p>
           A team that still has no players when the round ends forfeits. Its opponent wins every
-          category. If neither team has any players, both lose.
+          category. If neither team has any players, both lose. In finals, a team whose coach has
+          left the league also forfeits.
         </p>
       </Section>
 

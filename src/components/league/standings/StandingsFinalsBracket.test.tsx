@@ -42,6 +42,15 @@ describe('StandingsFinalsBracket', () => {
     expect(banner).toHaveTextContent('Grand Final drawn, won as the higher seed');
   });
 
+  it('names the premier of a Grand Final both teams forfeited without calling it a draw', () => {
+    renderGrandFinal({ outcome: 'GRAND_FINAL_FORFEITED', memberId: 'fourth' });
+
+    const banner = screen.getByRole('status');
+    expect(banner).toHaveTextContent('Fourth FC');
+    expect(banner).toHaveTextContent('Grand Final forfeited by both teams');
+    expect(banner).not.toHaveTextContent('drawn');
+  });
+
   it('says the Grand Final was drawn and names no one when there are no seeds to go by', () => {
     renderGrandFinal({ outcome: 'GRAND_FINAL_DRAWN', memberId: null });
 

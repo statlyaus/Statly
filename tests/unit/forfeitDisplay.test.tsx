@@ -27,9 +27,9 @@ const matchup = (forfeit: 'home' | 'away' | 'both') =>
 
 describe('a forfeited matchup on the screens', () => {
   it.each([
-    ['away', 'Won by forfeit: Bravo had no players, so Alpha won every category'],
-    ['home', 'Won by forfeit: Alpha had no players, so Bravo won every category'],
-    ['both', 'Both teams lost by forfeit: neither had any players'],
+    ['away', 'Won by forfeit: Bravo could not play, so Alpha won every category'],
+    ['home', 'Won by forfeit: Alpha could not play, so Bravo won every category'],
+    ['both', 'Both teams lost by forfeit: neither could play'],
   ] as const)('the matchup page explains a forfeit by %s', (forfeit, line) => {
     expect(matchupResultLine(matchup(forfeit))).toBe(line);
   });

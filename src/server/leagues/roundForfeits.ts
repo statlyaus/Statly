@@ -4,6 +4,8 @@ import { findActiveSeasonDraft } from '@/server/draft/activeSeasonDraft';
 
 interface TwoTeamMatchup {
   id: string;
+  /** `REGULAR` or `FINALS`. */
+  phase: string;
   status: string;
   homeMemberId: string;
   awayMemberId: string;
@@ -16,18 +18,22 @@ interface TwoTeamMatchup {
  * - Any other matchup is forfeited by a side with no lineup players and no roster rows, once the
  *   active season's draft is COMPLETED. The caller applies it only when the round's AFL matches are
  *   all final.
+ * - A final is also forfeited by a side that has left the league, whatever players it still holds. In
+ *   the regular season such a team keeps playing its fixtures.
  *
- * A side with roster rows but no lineup is a data error, so it forfeits nothing and its matchup is
- * left out, whatever the other side is. Call this after the default lineups have been made.
+ * A side in the league with roster rows but no lineup is a data error, so it forfeits nothing and its
+ * matchup is left out, whatever the other side is. Call this after the default lineups have been made.
  */
 export async function loadRoundForfeits({
   leagueId,
   matchups,
   hasLineupPlayers,
+  isInLeague,
 }: {
   leagueId: string;
   matchups: readonly TwoTeamMatchup[];
   hasLineupPlayers: (memberId: string) => boolean;
+  isInLeague: (memberId: string) => boolean;
 }): Promise<Map<string, ForfeitSide>> {
   const finalMatchups = matchups.filter((matchup) => matchup.status === 'FINAL');
   const openMatchups = matchups.filter((matchup) => matchup.status !== 'FINAL');
@@ -42,12 +48,14 @@ export async function loadRoundForfeits({
   ]);
 
   const forfeits = new Map(stored);
-  for (const { id, homeMemberId, awayMemberId } of openMatchups) {
-    const homeEmpty = emptyMemberIds.has(homeMemberId);
-    const awayEmpty = emptyMemberIds.has(awayMemberId);
-    if (homeEmpty && awayEmpty) forfeits.set(id, 'both');
-    else if (homeEmpty && hasLineupPlayers(awayMemberId)) forfeits.set(id, 'home');
-    else if (awayEmpty && hasLineupPlayers(homeMemberId)) forfeits.set(id, 'away');
+  for (const { id, phase, homeMemberId, awayMemberId } of openMatchups) {
+    const cannotPlay = (memberId: string) =>
+      emptyMemberIds.has(memberId) || (phase === 'FINALS' && !isInLeague(memberId));
+    const homeOut = cannotPlay(homeMemberId);
+    const awayOut = cannotPlay(awayMemberId);
+    if (homeOut && awayOut) forfeits.set(id, 'both');
+    else if (homeOut && hasLineupPlayers(awayMemberId)) forfeits.set(id, 'home');
+    else if (awayOut && hasLineupPlayers(homeMemberId)) forfeits.set(id, 'away');
   }
   return forfeits;
 }

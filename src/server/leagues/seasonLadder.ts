@@ -123,6 +123,7 @@ export async function loadSeasonLadder(client: Prisma.TransactionClient, input: 
         awayCategoryWins: true,
         drawnCategories: true,
         winnerMemberId: true,
+        finalizedAt: true,
       },
     }),
   ]);
