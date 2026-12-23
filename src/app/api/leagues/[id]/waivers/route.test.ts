@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   playerFindMany: vi.fn(),
   teamActionFindMany: vi.fn(),
   loadNoLosersClubFacts: vi.fn(),
+  getTransactionWindow: vi.fn(),
 }));
 
 vi.mock('@/lib/serverAuth', () => ({ getAuthenticatedUserId: mocks.getAuthenticatedUserId }));
@@ -53,6 +54,10 @@ vi.mock('@/server/leagues/noLosersClubFacts', () => ({
   loadNoLosersClubFacts: mocks.loadNoLosersClubFacts,
 }));
 
+vi.mock('@/server/leagues/transactionWindow', () => ({
+  getTransactionWindow: mocks.getTransactionWindow,
+}));
+
 import { GET } from './route';
 
 const HOLD_ENDS = new Date(Date.now() + 12 * 60 * 60 * 1000);
@@ -62,6 +67,7 @@ describe('GET /api/leagues/[id]/waivers available players', () => {
     vi.clearAllMocks();
     mocks.getAuthenticatedUserId.mockResolvedValue('user-1');
     mocks.getLeagueMembershipAccess.mockResolvedValue({ isMember: true });
+    mocks.getTransactionWindow.mockResolvedValue({ open: true });
     mocks.leagueFindUnique.mockResolvedValue({ categoriesJson: null, settings: null });
     mocks.leagueMemberFindFirst.mockResolvedValue({ id: 'member-1', teamName: 'Team One' });
     mocks.leagueRosterPlayerFindMany.mockImplementation(
@@ -96,6 +102,23 @@ describe('GET /api/leagues/[id]/waivers available players', () => {
     expect(mocks.leagueRosterPlayerFindMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { leagueId: 'league-1' } })
     );
+  });
+
+  it('says why adds and claims are closed for this member, and says nothing while they are open', async () => {
+    const get = () =>
+      GET(new NextRequest('http://localhost/api/leagues/league-1/waivers'), {
+        params: Promise.resolve({ id: 'league-1' }),
+      }).then((response) => response.json());
+
+    expect(await get()).not.toHaveProperty('closedReason');
+
+    const reason =
+      'This season is over. Adds, drops, waiver claims and trades open again next season.';
+    mocks.getTransactionWindow.mockResolvedValue({ open: false, code: 'SEASON_COMPLETE', reason });
+    expect(await get()).toMatchObject({ closedReason: reason });
+    expect(mocks.getTransactionWindow).toHaveBeenLastCalledWith('league-1', expect.anything(), {
+      memberId: 'member-1',
+    });
   });
 
   it('adds club facts to each free agent in a No Losers league, and only there (BR-42)', async () => {
