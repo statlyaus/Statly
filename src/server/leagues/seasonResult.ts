@@ -1,6 +1,8 @@
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 
+import { readStoredForfeit } from '@/lib/leagues/forfeit';
+
 import { loadFrozenFinalsSeeds } from './finalsSeeds';
 import { resolveGrandFinalChampion } from './seasonChampion';
 import { loadSeasonLadder, seasonRulesOf } from './seasonLadder';
@@ -64,6 +66,8 @@ const seasonResultSchema = z.object({
       awayCategoryWins: count,
       drawnCategories: count,
       winnerMemberId: memberId.nullable(),
+      /** The side that had no players and forfeited, or both. Absent on a played final. */
+      forfeit: z.enum(['home', 'away', 'both']).optional(),
     })
   ),
   /** The seeds the bracket was played from, best first. */
@@ -107,6 +111,18 @@ export async function buildSeasonResult(
   const finalsSeeds =
     rules.finalsTeams > 0 ? await loadFrozenFinalsSeeds(tx, league.id, rules.fixtureVersion) : null;
 
+  const finals = matchups.filter((matchup) => matchup.phase === 'FINALS');
+  const finalsScores = await tx.leagueMatchupScore.findMany({
+    where: { matchupId: { in: finals.map((matchup) => matchup.id) }, status: 'FINAL' },
+    select: { matchupId: true, memberId: true, categoriesJson: true },
+  });
+  const forfeitOf = (matchup: (typeof finals)[number]) =>
+    readStoredForfeit(
+      finalsScores.find(
+        (score) => score.matchupId === matchup.id && score.memberId === matchup.homeMemberId
+      )?.categoriesJson
+    );
+
   // Checked here too, so a result that could not be read back stops the rollover instead of being kept.
   return seasonResultSchema.parse({
     version: 1,
@@ -123,19 +139,18 @@ export async function buildSeasonResult(
       pointsAgainst: row.pointsAgainst,
       tieBreakCategoryTotal: row.tieBreakCategoryTotal,
     })),
-    finals: matchups
-      .filter((matchup) => matchup.phase === 'FINALS')
-      .map((matchup) => ({
-        round: matchup.round,
-        bracketKey: matchup.bracketKey,
-        status: matchup.status,
-        homeMemberId: matchup.homeMemberId,
-        awayMemberId: matchup.awayMemberId,
-        homeCategoryWins: matchup.homeCategoryWins,
-        awayCategoryWins: matchup.awayCategoryWins,
-        drawnCategories: matchup.drawnCategories,
-        winnerMemberId: matchup.winnerMemberId,
-      })),
+    finals: finals.map((matchup) => ({
+      round: matchup.round,
+      bracketKey: matchup.bracketKey,
+      status: matchup.status,
+      homeMemberId: matchup.homeMemberId,
+      awayMemberId: matchup.awayMemberId,
+      homeCategoryWins: matchup.homeCategoryWins,
+      awayCategoryWins: matchup.awayCategoryWins,
+      drawnCategories: matchup.drawnCategories,
+      winnerMemberId: matchup.winnerMemberId,
+      forfeit: forfeitOf(matchup),
+    })),
     finalsSeeds,
     grandFinalMemberIds:
       grandFinal?.homeMemberId && grandFinal.awayMemberId

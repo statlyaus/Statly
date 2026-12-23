@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { LeagueBite, LeagueLineupSlot } from '@prisma/client';
 
+import { isDoubleForfeit } from '@/lib/leagues/forfeit';
 import { prisma } from '@/lib/prisma';
 import { loadDraftPlayerStatsLookup } from '@/server/draft/readModels/draftPlayerReadModel';
 
@@ -165,7 +166,15 @@ export async function loadBloodsuckerSummary(input: {
         status: 'FINAL',
         AND: { OR: [{ homeMemberId: bloodsuckerId }, { awayMemberId: bloodsuckerId }] },
       },
-      select: { winnerMemberId: true, homeMemberId: true, awayMemberId: true },
+      select: {
+        status: true,
+        winnerMemberId: true,
+        homeMemberId: true,
+        awayMemberId: true,
+        homeCategoryWins: true,
+        awayCategoryWins: true,
+        drawnCategories: true,
+      },
     }),
     prisma.leagueBite.findMany({
       where: { leagueId: input.leagueId, seasonId },
@@ -177,7 +186,7 @@ export async function loadBloodsuckerSummary(input: {
   for (const matchup of matchups) {
     if (!matchup.homeMemberId || !matchup.awayMemberId) continue;
     if (matchup.winnerMemberId === bloodsuckerId) record.wins += 1;
-    else if (matchup.winnerMemberId) record.losses += 1;
+    else if (matchup.winnerMemberId || isDoubleForfeit(matchup)) record.losses += 1;
     else record.draws += 1;
   }
 

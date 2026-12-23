@@ -405,6 +405,27 @@ describe('past seasons', () => {
     expect(JSON.stringify(stored)).not.toContain('Original');
   }, 60_000);
 
+  it('records a final won by forfeit', async () => {
+    await publishSeason(SEASON_2026, 1, 4);
+    await score(1, ROUND_ONE);
+    await score(2, HIGHER_SEEDS_WIN);
+    // C dropped every player before the Grand Final. No team in this fixture has roster rows.
+    await prisma.leagueLineup.deleteMany({
+      where: { leagueId: LEAGUE, seasonId: SEASON_2026, memberId: C, round: 3 },
+    });
+    await score(3, HIGHER_SEEDS_WIN);
+
+    await rollOver();
+
+    const result = (await pastSeasons()).seasons[0]!.result!;
+    expect(result.champion).toEqual({ outcome: 'GRAND_FINAL_WINNER', memberId: A });
+    expect(result.finals.map((final) => [final.bracketKey, final.forfeit])).toEqual([
+      ['SF_1_V_4', undefined],
+      ['SF_2_V_3', undefined],
+      ['GF', 'away'],
+    ]);
+  }, 60_000);
+
   describe('a drawn Grand Final', () => {
     const grandFinal = () =>
       prisma.leagueMatchup.findFirstOrThrow({

@@ -251,7 +251,13 @@ function FinalsResults({
         className="divide-y divide-border border border-border bg-card"
       >
         {finals.map((final, index) => {
-          const drawn = final.status === 'FINAL' && final.winnerMemberId === null;
+          const note = final.forfeit
+            ? final.forfeit === 'both'
+              ? ', both teams lost by forfeit'
+              : ', won by forfeit'
+            : final.winnerMemberId === null
+              ? ', drawn'
+              : null;
           return (
             <li key={`${final.round}-${final.bracketKey ?? index}`} className="px-4 py-3 text-sm">
               <p className="text-muted-foreground">
@@ -265,7 +271,7 @@ function FinalsResults({
                       {final.homeCategoryWins}–{final.awayCategoryWins}
                     </span>{' '}
                     <span className="font-semibold">{nameOf(final.awayMemberId)}</span>
-                    {drawn ? ', drawn' : null}
+                    {note}
                   </>
                 ) : (
                   'Not played'

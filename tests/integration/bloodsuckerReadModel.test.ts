@@ -185,6 +185,7 @@ async function seed(options: { roundTwoStartsAt?: Date } = {}) {
         awayMemberId: BS,
         status: 'FINAL',
         winnerMemberId: null,
+        drawnCategories: 9,
       },
       {
         leagueId: LEAGUE,
@@ -286,6 +287,18 @@ describe('loadBloodsuckerSummary (BR-40)', () => {
         returnedPlayer: { id: B2, name: 'Player 5' },
       }),
     ]);
+  });
+
+  it('counts a double forfeit as a loss, not a draw', async () => {
+    // Neither team had players: no winner, and no category won or drawn.
+    await prisma.leagueMatchup.updateMany({
+      where: { leagueId: LEAGUE, round: 3 },
+      data: { drawnCategories: 0 },
+    });
+
+    const summary = await loadBloodsuckerSummary({ leagueId: LEAGUE, userId: USERS.victim });
+
+    expect(summary.record).toEqual({ wins: 1, losses: 2, draws: 0 });
   });
 
   it('tells a commissioner outside the bite what it may do to each bite (BR-35)', async () => {

@@ -1,5 +1,6 @@
 import type { ClubStripCount, ClubStripGame } from '@/components/league/noLosers/ClubResultStrip';
 import type { NoLosersPlayerResult } from '@/components/league/noLosers/noLosersDisplay';
+import type { ForfeitSide } from '@/lib/leagues/forfeit';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import type { TeamSymbolFraming } from '@/lib/teamSymbol';
 
@@ -27,6 +28,8 @@ export interface MatchupModel {
   provisional?: boolean;
   startsAt?: string | null;
   finalizedAt?: string | null;
+  /** Final matchups only: the side that had no players and forfeited, or both. */
+  forfeit?: ForfeitSide;
   homeMember?: MatchupTeamSummary | null;
   awayMember?: MatchupTeamSummary | null;
   byeMember?: { id?: string; teamName?: string; teamLogoUrl?: string | null } | null;
@@ -142,6 +145,12 @@ export function matchupResultLine(matchup: MatchupModel): string {
   const awayName = matchup.awayMember?.teamName ?? 'Away';
   const drawn = matchup.drawnCategories ? `, ${matchup.drawnCategories} drawn` : '';
   if (matchup.status === 'SCHEDULED' || !matchup.status) return 'Not started';
+  if (matchup.forfeit === 'both') return 'Both teams lost by forfeit: neither had any players';
+  if (matchup.forfeit) {
+    const [winner, loser] =
+      matchup.forfeit === 'away' ? [homeName, awayName] : [awayName, homeName];
+    return `Won by forfeit: ${loser} had no players, so ${winner} won every category`;
+  }
   if (home === away) {
     return matchup.status === 'FINAL'
       ? `Drawn ${home}–${away}${drawn}`

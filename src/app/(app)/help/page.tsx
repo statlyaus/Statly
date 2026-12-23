@@ -109,6 +109,10 @@ export default function HelpPage() {
             categories wins the round. A 6–3 round is one win. Equal category wins is a draw.
           </li>
         </ul>
+        <p>
+          A team that still has no players when the round ends forfeits. Its opponent wins every
+          category. If neither team has any players, both lose.
+        </p>
       </Section>
 
       <Section id="formats" title="League formats">
@@ -160,7 +164,8 @@ export default function HelpPage() {
           In Bloodsucker leagues, the winner of a head-to-head matchup earns a bite: a time-limited
           window to claim a player from the defeated opponent&apos;s roster in exchange for a player
           from their own squad. While a bite window is open, affected rosters stay frozen from
-          waiver drops and trades until the bite is completed or auto-resolved at deadline.
+          waiver drops and trades until the bite is completed or auto-resolved at deadline. A win by
+          forfeit earns no bite.
         </p>
       </Section>
 

@@ -1,4 +1,5 @@
 import type { BoxScoreCategory } from '@/components/scores/MatchupScore';
+import { readForfeit, viewerForfeitLine, type ForfeitSide } from '@/lib/leagues/forfeit';
 import type { LeagueTradeDigest } from '@/server/leagues/trades/tradeContracts';
 import type { League, LeagueMember } from '@/types/leagues';
 import type { TeamSymbolFraming } from '@/lib/teamSymbol';
@@ -64,6 +65,8 @@ export interface RoundMatchup {
   byeMember: MatchupSide | null;
   homeCategoryWins: number;
   awayCategoryWins: number;
+  /** Final matchups only: the side that had no players and forfeited, or both. */
+  forfeit?: ForfeitSide;
   categoryRows: CategoryRow[];
 }
 
@@ -94,6 +97,7 @@ export function resultLine(matchup: RoundMatchup, viewerIsAway: boolean): string
   const theirs = viewerIsAway ? matchup.homeCategoryWins : matchup.awayCategoryWins;
   const margin = Math.abs(yours - theirs);
   const categories = `${margin} ${margin === 1 ? 'category' : 'categories'}`;
+  if (matchup.forfeit) return viewerForfeitLine(matchup.forfeit, viewerIsAway ? 'away' : 'home');
   if (matchup.status === 'FINAL') {
     if (yours === theirs) return `Drawn ${yours}–${theirs}`;
     return yours > theirs ? `You won ${yours}–${theirs}` : `You lost ${yours}–${theirs}`;
@@ -112,7 +116,7 @@ export function toBoxScore(matchup: RoundMatchup, viewerIsAway: boolean): BoxSco
     const result: BoxScoreCategory['result'] =
       !started || row.winner === null
         ? 'pending'
-        : row.winner === 'draw'
+        : row.winner === 'draw' && matchup.forfeit !== 'both'
           ? 'drawn'
           : row.winner === yourSide
             ? 'won'
@@ -192,6 +196,7 @@ export function parseMatchup(value: unknown): RoundMatchup | null {
   if (!isObject(value)) return null;
   const status = value.status === 'LIVE' || value.status === 'FINAL' ? value.status : 'SCHEDULED';
   const rows = Array.isArray(value.categoryRows) ? value.categoryRows : [];
+  const forfeit = readForfeit(value.forfeit);
   return {
     status,
     startsAt: stringOrNull(value.startsAt),
@@ -200,6 +205,7 @@ export function parseMatchup(value: unknown): RoundMatchup | null {
     byeMember: parseSide(value.byeMember),
     homeCategoryWins: numberOr(value.homeCategoryWins, 0),
     awayCategoryWins: numberOr(value.awayCategoryWins, 0),
+    ...(forfeit ? { forfeit } : {}),
     categoryRows: rows.filter(isObject).map((row) => ({
       category: String(row.category ?? ''),
       label: stringOrNull(row.label) ?? String(row.category ?? ''),

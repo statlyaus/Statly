@@ -1,4 +1,5 @@
 import { formatLeagueTime } from '@/lib/leagueTime';
+import { viewerForfeitLine } from '@/lib/leagues/forfeit';
 import type {
   ManagerHomeLeague,
   ManagerHomeLeagueStatus,
@@ -58,6 +59,7 @@ export function matchupResultLine(matchup: ManagerHomeMatchup): string {
   const diff = matchup.yourCategoryWins - matchup.opponentCategoryWins;
   const margin = plural(Math.abs(diff), 'category', 'categories');
   if (matchup.status === 'scheduled') return 'Not started';
+  if (matchup.forfeit) return viewerForfeitLine(matchup.forfeit, 'home');
   if (matchup.status === 'final') {
     return diff > 0 ? `You won by ${margin}` : diff < 0 ? `You lost by ${margin}` : 'Drawn';
   }

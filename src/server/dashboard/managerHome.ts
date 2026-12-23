@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { PrismaClient } from '@prisma/client';
 
+import { readStoredForfeit, type ForfeitSide } from '@/lib/leagues/forfeit';
 import { prisma as defaultPrisma } from '@/lib/prisma';
 import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeSeasonDraft';
 import { activeSeasonIdOf, IN_ACTIVE_SEASON } from '@/server/leagues/activeSeason';
@@ -72,6 +73,8 @@ export interface ManagerHomeMatchup {
   yourCategoryWins: number;
   opponentCategoryWins: number;
   opponent: ManagerHomeTeam | null;
+  /** Final matchups only. The viewer is always `home` here, whichever side they played on. */
+  forfeit?: ForfeitSide;
   categories: Array<{
     key: FantasyCategoryKey;
     label: string;
@@ -685,6 +688,11 @@ export async function loadManagerHome(
             found.scores[0];
           const rows = parseStoredCategoryRows(viewerScore?.categoriesJson);
           const played = round.status !== 'scheduled';
+          // Each team's own row is stored from its own side, so the viewer's reads as home.
+          const forfeit =
+            round.status === 'final' && viewerScore?.memberId === membership.id
+              ? readStoredForfeit(viewerScore.categoriesJson)
+              : undefined;
 
           matchup = {
             roundLabel: round.roundLabel,
@@ -705,13 +713,16 @@ export async function loadManagerHome(
                   ...logoFramingFields(opponent),
                 }
               : null,
+            ...(forfeit ? { forfeit } : {}),
             categories: parseCategories(league.categoriesJson).map((key) => {
               const row = rows.find((candidate) => candidate.category === key);
               let result: CategoryResult = 'pending';
               if (played && row) {
                 result =
                   row.winner === 'draw'
-                    ? 'drawn'
+                    ? forfeit === 'both'
+                      ? 'lost'
+                      : 'drawn'
                     : (row.winner === 'home') === isHome
                       ? 'won'
                       : 'lost';

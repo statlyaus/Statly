@@ -65,6 +65,7 @@ describe('planBiteGrantChange (BR-17 to BR-19, BR-33, E4, E5)', () => {
     ['a matchup that is not FINAL', { status: 'LIVE' }],
     ['a matchup without the Bloodsucker', { homeMemberId: 'other' }],
     ['a bye', { awayMemberId: null }],
+    ['a win by forfeit', { forfeit: true }],
   ])('grants nothing for %s', (_label, change) => {
     expect(
       planBiteGrantChange({

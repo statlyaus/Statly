@@ -53,6 +53,11 @@ transaction.
 
 One NDJSON line per unscored side. The summary printed at the end counts the classifications.
 
+A team with no players no longer leaves a matchup unscored: it
+[forfeits](../product/league-competition-rules.md#forfeits) when the round is scored. That does not repair
+a round that is already `FINAL` with an unscored matchup; recalculating one is still refused (below). A
+team with roster rows and no lineup is a data error and does not forfeit.
+
 | Classification           | Meaning                                                                          | Next step                                                 |
 | ------------------------ | -------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | `NO_LINEUP`              | The member never saved a lineup for the round.                                   | Decide with the owner. Nothing was scored for that side.  |

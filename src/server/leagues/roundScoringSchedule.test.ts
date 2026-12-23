@@ -5,6 +5,8 @@ const loggerErrorMock = vi.fn();
 const loggerWarnMock = vi.fn();
 // Every league has a rostered player unless a test lists it here.
 const undraftedLeagueIds = new Set<string>();
+// Leagues whose active-season draft is COMPLETED.
+const draftedLeagueIds = new Set<string>();
 
 vi.mock('@/lib/logger', () => ({
   logger: {
@@ -22,6 +24,14 @@ vi.mock('@/lib/prisma', () => ({
         where.leagueId.in
           .filter((leagueId) => !undraftedLeagueIds.has(leagueId))
           .map((leagueId) => ({ leagueId })),
+    },
+    draft: {
+      findMany: async ({ where }: { where: { leagueId: { in: string[] }; status: string } }) =>
+        where.status === 'COMPLETED'
+          ? where.leagueId.in
+              .filter((leagueId) => draftedLeagueIds.has(leagueId))
+              .map((leagueId) => ({ leagueId }))
+          : [],
     },
   },
 }));
@@ -109,6 +119,21 @@ describe('scoreStartedLeagueRounds stalled rounds', () => {
     loggerErrorMock.mockReset();
     loggerWarnMock.mockReset();
     undraftedLeagueIds.clear();
+    draftedLeagueIds.clear();
+  });
+
+  it('scores a drafted league in which every team has dropped its whole squad', async () => {
+    undraftedLeagueIds.add('league-a');
+    draftedLeagueIds.add('league-a');
+    findManyMock.mockResolvedValue([startedRound('league-a', 3)]);
+    const recalculate = vi.fn(async () => scored(3, 'FINAL', []));
+
+    const run = await scoreStartedLeagueRounds(lastMatchStart, recalculate as never);
+
+    expect(run.skippedLeagues).toEqual([]);
+    expect(run.leagues).toEqual([
+      { leagueId: 'league-a', rounds: [{ round: 3, status: 'FINAL', recalculated: 2 }] },
+    ]);
   });
 
   it('skips a league with no rostered players instead of reporting its rounds as stalled', async () => {
