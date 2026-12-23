@@ -183,6 +183,16 @@ describe('LeagueOverviewPanel first-run checklist', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('stops asking for managers and a draft date once the draft is done, even if a team leaves', () => {
+    renderPanel({
+      league: { ...league, draftReadiness: { status: 'completed' } } as typeof league,
+      activeMembers: members(3),
+    });
+    expect(
+      screen.queryByRole('region', { name: /get your league ready/i })
+    ).not.toBeInTheDocument();
+  });
+
   it('hides the checklist once the league is full and the draft has no blockers', () => {
     renderPanel({ activeMembers: members(12), draftBlockers: [] });
     expect(

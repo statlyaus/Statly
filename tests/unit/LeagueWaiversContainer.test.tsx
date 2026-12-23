@@ -409,6 +409,22 @@ describe('LeagueWaiversContainer', () => {
     expect(await screen.findByText('stored Darcy Cameron')).toBeInTheDocument();
   });
 
+  it('says why adds and claims are closed, and tells the table to offer neither', async () => {
+    const closedReason = 'Adds, waiver claims and trades open once the league draft is complete.';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ claims: [], activity: [], availablePlayers: [], closedReason }),
+      })
+    );
+
+    render(<LeagueWaiversContainer leagueId="league-1" membersIndex={{}} />);
+
+    expect(await screen.findByText(closedReason)).toBeInTheDocument();
+    expect(waiverSystemSpy).toHaveBeenLastCalledWith(expect.objectContaining({ closed: true }));
+  });
+
   it('returns the server error for a rejected claim without refreshing or a page-level banner', async () => {
     const user = userEvent.setup();
     const fetchMock = vi

@@ -141,9 +141,12 @@ export function CategoryBoxScore({
   categories,
   yourLabel = 'You',
   opponentLabel = 'Opp',
+  bothForfeited = false,
 }: {
   caption: string;
   categories: readonly BoxScoreCategory[];
+  /** Neither team could play, so each lost every category: your loss is not the opponent's win. */
+  bothForfeited?: boolean;
   yourLabel?: React.ReactNode;
   opponentLabel?: React.ReactNode;
 }) {
@@ -182,7 +185,7 @@ export function CategoryBoxScore({
                 const value = side === 'you' ? category.yourValue : category.opponentValue;
                 const sideWon =
                   (side === 'you' && category.result === 'won') ||
-                  (side === 'opponent' && category.result === 'lost');
+                  (side === 'opponent' && category.result === 'lost' && !bothForfeited);
                 const isDrawn = category.result === 'drawn';
                 return (
                   <td

@@ -242,6 +242,14 @@ function TeamBoxScores({ matchup }: { matchup: MatchupModel }) {
   const homePlayers = matchup.homeMember?.players ?? [];
   const awayPlayers = matchup.awayMember?.players ?? [];
 
+  if (!homePlayers.length && !awayPlayers.length && matchup.status === 'FINAL') {
+    return (
+      <p className="rounded-md border border-border bg-card px-4 py-5 text-sm text-muted-foreground">
+        No players were recorded for this matchup.
+      </p>
+    );
+  }
+
   if (!homePlayers.length && !awayPlayers.length) {
     return (
       <div className="rounded-md border border-border bg-card px-4 py-5 text-sm text-muted-foreground">

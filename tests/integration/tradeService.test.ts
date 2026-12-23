@@ -64,6 +64,13 @@ describe.sequential('league trade service transactions', () => {
       status: 409,
       message: 'Adds, waiver claims and trades open once the league draft is complete.',
     });
+    const readTradeCentre = () =>
+      readModel.loadAuthorizedLeagueTradeCentre({ leagueId: ids.league, userId: ids.firstUser });
+    await expect(readTradeCentre()).resolves.toMatchObject({
+      closedReason: 'Adds, waiver claims and trades open once the league draft is complete.',
+    });
+    await setDraftStatus('COMPLETED');
+    await expect(readTradeCentre()).resolves.not.toHaveProperty('closedReason');
     await expect(prisma.leagueTradeThread.count({ where: { leagueId: ids.league } })).resolves.toBe(
       0
     );

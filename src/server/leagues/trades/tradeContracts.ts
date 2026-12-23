@@ -115,6 +115,8 @@ export interface LeagueTradeCentreSnapshot {
    * change that lands mid-read makes this value stale (one extra refresh) rather than hiding it.
    */
   revision: string;
+  /** Present while the league's trades are closed: why, and when they open again. */
+  closedReason?: string;
 }
 
 /** Polled by the Trade Centre when no live realtime room is delivering `trade:update` events. */
