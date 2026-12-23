@@ -150,6 +150,15 @@ export const reportContentSchema = z.object({
   details: z.string().trim().max(2_000).optional(),
 });
 
+export const resolveReportCaseSchema = z
+  .object({
+    contentType: z.enum(['message', 'post', 'reply']),
+    contentId: z.string().trim().min(1).max(128),
+    action: z.enum(['remove', 'dismiss']),
+    note: z.string().trim().max(2_000).optional(),
+  })
+  .strict();
+
 export const socialPreferencesSchema = z.object({
   chatInApp: z.boolean(),
   boardPosts: z.boolean(),

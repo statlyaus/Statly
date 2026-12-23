@@ -90,6 +90,11 @@ open join: `League.visibility` is stored at creation but nothing lists or joins 
 offers no public league. The retired `/leaderboard?league=` redirect only ever lands on a league the
 viewer is in.
 
+The reports page (`/leagues/[id]/social/reports`) needs the League manager tier and answers 404 to
+everyone else, members included. Its API refuses them with 403 like the rest of league social. A
+manager who wrote the reported content is left out of that one case: it is missing from their list
+and count, and resolving it answers 404.
+
 One further implementation of the same decision exists and must stay consistent:
 
 - `src/server/leagues/trades/tradeService.ts` computes `isCommissioner` inline as

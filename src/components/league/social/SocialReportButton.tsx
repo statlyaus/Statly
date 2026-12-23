@@ -8,6 +8,8 @@ import { buttonStyles, fieldStyles, focusOutline } from '@/components/ui/control
 import { cn } from '@/lib/utils';
 import type { SocialReportReason } from '@/types/social';
 
+import { REPORT_REASON_LABELS } from './socialReportReasons';
+
 export default function SocialReportButton({
   label,
   onReport,
@@ -94,12 +96,11 @@ export default function SocialReportButton({
                 onChange={(event) => setReason(event.target.value as SocialReportReason)}
                 className={cn(fieldStyles(), 'mt-1.5')}
               >
-                <option value="harassment">Harassment</option>
-                <option value="hate">Hateful content</option>
-                <option value="spam">Spam</option>
-                <option value="threats">Threats</option>
-                <option value="unsafe-link">Unsafe link</option>
-                <option value="other">Other</option>
+                {Object.entries(REPORT_REASON_LABELS).map(([value, text]) => (
+                  <option key={value} value={value}>
+                    {text}
+                  </option>
+                ))}
               </select>
             </label>
             {error ? (

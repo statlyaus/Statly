@@ -97,7 +97,8 @@ the command refuses. The transaction:
   reset, so a new fixture never reuses a version an older season's rounds hold;
 - deletes rosters and pre-draft queues, and creates no draft: the commissioner sets one up next;
 - closes what was still open in the old season: pending claims and drop holds become `CANCELLED`,
-  trades `EXPIRED` and bites `CANCELLED`, both with reason `SEASON_ENDED`;
+  trades `EXPIRED`, bites `CANCELLED` and open chat reports `CLOSED`, all three with reason
+  `SEASON_ENDED`;
 - copies mutes that are still running to the new season. Chat, boards and Activity start empty.
 
 The ended season's result is `LeagueSeason.finalResultJson`, built and validated by
@@ -169,6 +170,12 @@ message notifies each active member it mentions whose "Mentions" switch is on, n
 Edits and restores never notify, and removing the message deletes its rows. DMs and groups have no
 mentions. Each row points at exactly one source: a post, a reply or a message (CHECK-enforced). The
 two in-app badge switches are not wired yet.
+
+For the owner and co-commissioners the league header's bell also shows one item for the reports
+waiting for them ("2 reports to review"), which opens the reports page. It is counted from the open
+`SocialReport` rows and has no `LeagueNotification` row, so marking everything read leaves it; it
+goes when the reports are handled. Reports about something the manager wrote are not counted. The
+top-bar bell does not show it.
 
 ## League creation defaults
 

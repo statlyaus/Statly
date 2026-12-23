@@ -15,6 +15,7 @@ const KIND_LABEL: Record<LeagueNotificationKind, string> = {
   BOARD_POST: 'New discussion',
   REPLY: 'Reply',
   MENTION: 'Mention',
+  REPORT: 'For commissioners',
 };
 
 function formatWhen(iso: string): string {
@@ -26,7 +27,7 @@ function formatWhen(iso: string): string {
   });
 }
 
-/** The league header's bell: the member's notices, each opening the post it is about. */
+/** The league header's bell: the member's notices, each opening what it is about. */
 export function LeagueNotificationBell({
   leagueId,
   currentUserId,
@@ -70,13 +71,16 @@ export function LeagueNotificationBell({
     setList((current) =>
       current
         ? {
+            ...current,
             unread:
               'all' in body
-                ? 0
+                ? current.toReview
                 : current.unread -
                   current.items.filter((item) => !item.read && body.ids.includes(item.id)).length,
             items: current.items.map((item) =>
-              'all' in body || body.ids.includes(item.id) ? { ...item, read: true } : item
+              item.kind !== 'REPORT' && ('all' in body || body.ids.includes(item.id))
+                ? { ...item, read: true }
+                : item
             ),
           }
         : current
@@ -130,7 +134,7 @@ export function LeagueNotificationBell({
         >
           <div className="flex items-center justify-between gap-2 pb-2">
             <h2 className="text-base font-semibold">Notifications</h2>
-            {unread > 0 ? (
+            {unread > (list?.toReview ?? 0) ? (
               <button
                 type="button"
                 className={buttonStyles({ variant: 'ghost', size: 'sm' })}
@@ -163,7 +167,8 @@ export function LeagueNotificationBell({
                   <Link
                     href={item.href}
                     onClick={() => {
-                      if (!item.read) void markRead({ ids: [item.id] });
+                      // Reports clear when they are handled, not when they are opened.
+                      if (!item.read && item.kind !== 'REPORT') void markRead({ ids: [item.id] });
                       setOpen(false);
                     }}
                     className={`flex gap-2 rounded-cut px-2 py-2 hover:bg-secondary ${focusInset}`}

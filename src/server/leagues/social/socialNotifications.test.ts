@@ -327,6 +327,7 @@ describe('league notifications', () => {
     });
     expect(result).toEqual({
       unread: 1,
+      toReview: 0,
       items: [
         {
           id: 'n-1',
