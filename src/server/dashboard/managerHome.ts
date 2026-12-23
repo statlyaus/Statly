@@ -688,7 +688,11 @@ export async function loadManagerHome(
             found.scores[0];
           const rows = parseStoredCategoryRows(viewerScore?.categoriesJson);
           const played = round.status !== 'scheduled';
-          // Each team's own row is stored from its own side, so the viewer's reads as home.
+          // Each team's own score is stored from its own side, so the viewer's own reads as home even
+          // when they played away.
+          const viewerReadsAsHome = viewerScore?.memberId
+            ? viewerScore.memberId === membership.id
+            : isHome;
           const forfeit =
             round.status === 'final' && viewerScore?.memberId === membership.id
               ? readStoredForfeit(viewerScore.categoriesJson)
@@ -723,7 +727,7 @@ export async function loadManagerHome(
                     ? forfeit === 'both'
                       ? 'lost'
                       : 'drawn'
-                    : (row.winner === 'home') === isHome
+                    : (row.winner === 'home') === viewerReadsAsHome
                       ? 'won'
                       : 'lost';
               }
@@ -733,8 +737,10 @@ export async function loadManagerHome(
                 label: category.label,
                 shortLabel: category.shortLabel ?? category.label,
                 result,
-                yourValue: played && row ? (isHome ? row.homeValue : row.awayValue) : null,
-                opponentValue: played && row ? (isHome ? row.awayValue : row.homeValue) : null,
+                yourValue:
+                  played && row ? (viewerReadsAsHome ? row.homeValue : row.awayValue) : null,
+                opponentValue:
+                  played && row ? (viewerReadsAsHome ? row.awayValue : row.homeValue) : null,
               };
             }),
           };

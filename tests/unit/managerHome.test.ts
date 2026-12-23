@@ -345,8 +345,9 @@ describe('loadManagerHome', () => {
           {
             memberId: 'member-1',
             categoriesJson: [
-              { category: 'goals', homeValue: 9, awayValue: 12, winner: 'away' },
-              { category: 'tackles', homeValue: 60, awayValue: 50, winner: 'home' },
+              // An away team's own score is stored from its own side, so it reads as home here.
+              { category: 'goals', homeValue: 12, awayValue: 9, winner: 'home' },
+              { category: 'tackles', homeValue: 50, awayValue: 60, winner: 'away' },
             ],
           },
         ],
