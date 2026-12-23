@@ -156,8 +156,9 @@ export async function publishCompetition({
     },
   });
   if (!league?.settings) return { ok: false, errors: ['League settings were not found.'] };
-  // Publication happens once, from setup. Publishing again would delete a live season's scores,
-  // standings and lineups; later changes go through commissioner overrides.
+  // Publication happens only from setup. Publishing over a live season would delete its scores,
+  // standings and lineups; later changes go through commissioner overrides. A departure before the
+  // draft withdraws the fixture and puts the league back in setup (fixtureWithdrawal.ts).
   if (league.settings.competitionStatus !== 'SETUP') {
     return {
       ok: false,
@@ -252,7 +253,7 @@ export async function publishCompetition({
         throw new CompetitionPublicationConflictError();
       }
 
-      // Clear any derived competition data left before publication (for example setup lineups).
+      // Clear any derived competition data left before publication (setup lineups, a withdrawn fixture).
       // Delete results provide bounded audit evidence without retaining arbitrary row snapshots.
       const resetSummary = {
         matchupScores: (await tx.leagueMatchupScore.deleteMany({ where: { leagueId, seasonId } }))

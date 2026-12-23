@@ -914,8 +914,8 @@ export async function saveMemberLineup({
   if (!league?.settings) {
     return { ok: false, code: 'INVALID_LINEUP', errors: ['League not found.'] };
   }
-  // A league in setup saves lineups without a round: before its first publication, and after a
-  // new season starts, when its fixture version still names last season's rounds.
+  // A league in setup saves lineups without a round: before its first publication, after its fixture
+  // is withdrawn, and after a new season starts, when its version still names last season's rounds.
   const initialCompetitionRound =
     league.settings.competitionStatus === 'SETUP' && league.settings.competitionRulesVersion === 0
       ? null

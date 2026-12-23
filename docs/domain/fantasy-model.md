@@ -143,15 +143,21 @@ shows the same reason (`memberRemovalBlock`). Joining closes at the same two poi
 with `draft-started` (400), or with `competition-published` (409) once the competition is published, because
 publication built fixtures only for the teams it had and a later team would never play. Publication
 holds the League row lock that joins and removals take, and refuses (asking the commissioner to
-publish again) if the active teams changed after it read them. Ownership transfer makes the previous
-owner a manager.
+publish again) if the active teams changed after it read them. Deleting an account is the one departure
+allowed between publication and the draft. It withdraws the fixture in the same transaction
+(`withdrawPublishedFixture`, `src/server/leagues/fixtureWithdrawal.ts`): the league returns to `SETUP`,
+its publication date and scoring lock are cleared, and `competitionRulesVersion` goes up, so no round
+is current and joining opens again. The withdrawn rounds stay stored until the next publication deletes
+them. Ownership transfer makes the previous owner a manager.
 Firestore member documents are written afterwards as a compatibility projection. The member list,
 member update and team settings routes treat a league with no Prisma row as not found; they never
 decide existence, membership or a write from Firestore.
 
 Once a join, leave or removal has committed, the route posts it to the league's Activity feed
 (`MEMBER_JOINED`, `MEMBER_LEFT`, `MEMBER_REMOVED`; `src/server/leagues/memberActivity.ts`), so
-members see who came and went. A failed post is logged and leaves the membership change in place.
+members see who came and went. An account deletion posts only when it withdrew a fixture, and says "A
+coach left the league" because the team name is erased. A failed post is logged and leaves the
+membership change in place.
 
 New board posts reach members through the bell in the league header. The post's transaction writes
 one `LeagueNotification` row per other active member whose switch is on in social notifications:
