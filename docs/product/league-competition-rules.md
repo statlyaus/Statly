@@ -107,6 +107,9 @@ current value is accepted, so the commissioner can still save the rest of the fo
 - Every member removal (or a manager leaving) and every ownership transfer is written to the league
   audit (`LeagueCompetitionAudit`, `MEMBER_REMOVED` / `OWNERSHIP_TRANSFERRED`) in the same transaction
   as the change, with the acting member (owner decision 2026-11-15).
+- A removed manager can rejoin before publication with the invite code. They come back as a plain
+  manager: co-commissioner powers end with the old membership. Active teams in a league never share a
+  name, whether it is set on joining, by the owner or by the manager.
 - Deleting a Statly account is refused, with nothing changed, while any of the account's leagues has
   a draft that has started and not finished (409, code `draft-running`, naming the league). Otherwise
   each league is handled under its League row lock: the membership ends; before the draft, the team

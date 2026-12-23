@@ -141,4 +141,30 @@ describe('PATCH /api/leagues/[id]/members/me', () => {
 
     expect(response.status).toBe(403);
   });
+
+  it('refuses a name another active team has, but lets a team that shares one save the rest', async () => {
+    authMocks.getAuthenticatedUserId.mockResolvedValue(managerUserId);
+    await prisma.leagueMember.create({
+      data: {
+        id: `${ownerUserId}-member`,
+        leagueId: FIXTURE.leagueId,
+        userId: ownerUserId,
+        role: LeagueRole.OWNER,
+        teamName: 'Owner Team',
+        draftSlot: 2,
+        joinedAt: new Date('2026-05-31T00:00:00.000Z'),
+      },
+    });
+
+    const taken = await patchMe({ teamName: ' owner team ' });
+    expect(taken.status).toBe(400);
+    await expect(taken.json()).resolves.toMatchObject({ error: 'Team name already taken' });
+
+    await prisma.leagueMember.update({
+      where: { id: managerMemberId },
+      data: { teamName: 'Owner Team' },
+    });
+    const unchanged = await patchMe({ teamName: 'Owner Team', teamLogoZoom: 1.5 });
+    expect(unchanged.status).toBe(200);
+  });
 });

@@ -9,6 +9,7 @@ import {
   normalizeTeamSymbolUrl,
   normalizeTeamSymbolZoom,
 } from '@/lib/teamSymbol';
+import { updateLeagueMember } from '@/server/leagues/memberCommands';
 import { getLeagueMembershipAccess } from '@/server/leagues/membership';
 import type { LeagueMemberNotificationSettings } from '@/types/leagues';
 import {
@@ -175,8 +176,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
     }
 
+    let teamName: string | undefined;
     const prismaData: {
-      teamName?: string;
       teamLogoUrl?: string | null;
       teamLogoPositionX?: number;
       teamLogoPositionY?: number;
@@ -187,7 +188,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
     try {
       if (hasBodyField(body, 'teamName')) {
-        prismaData.teamName = parseTeamName(body.teamName);
+        teamName = parseTeamName(body.teamName);
       }
 
       if (shouldUpdateTeamLogo) {
@@ -220,8 +221,25 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       return NextResponse.json({ error: 'Invalid team settings' }, { status: 400 });
     }
 
-    if (Object.keys(prismaData).length === 0) {
+    if (teamName === undefined && Object.keys(prismaData).length === 0) {
       return NextResponse.json({ error: 'No team settings provided' }, { status: 400 });
+    }
+
+    // The rename goes through the member command, which holds the League lock while it checks that no
+    // other team has the name.
+    if (teamName !== undefined) {
+      const renamed = await updateLeagueMember({
+        leagueId: id,
+        actorUserId: userId,
+        targetUserId: userId,
+        teamName,
+      });
+      if (!renamed.ok) {
+        return NextResponse.json(
+          { error: renamed.message, code: renamed.code },
+          { status: renamed.code === 'team-name-taken' ? 400 : 403 }
+        );
+      }
     }
 
     const updatedMember = await prisma.leagueMember.update({
