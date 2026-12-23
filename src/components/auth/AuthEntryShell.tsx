@@ -5,23 +5,54 @@ import LegalLinks from '@/components/LegalLinks';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import { badgeStyles, focusOutline } from '@/components/ui/controlStyles';
 
-const ENTRY_PILLARS = [
-  {
-    label: 'Won on categories',
-    detail: 'Nine stat categories, one opponent each round.',
+/** The brand panel's words for each product a visitor can be signing in to. */
+const PANELS = {
+  fantasy: {
+    name: 'Statly Fantasy',
+    headline: 'afl fantasy, won by categories.',
+    intro:
+      'Draft your squad, set your weekly lineup, and compete across nine real AFL stat categories with your league.',
+    pillars: [
+      {
+        label: 'Won on categories',
+        detail: 'Nine stat categories, one opponent each round.',
+      },
+      {
+        label: 'Live drafts',
+        detail: 'Each pick is saved the moment it’s made.',
+      },
+      {
+        label: 'Commissioner desk',
+        detail: 'Waivers, trades, rosters and invite codes.',
+      },
+    ],
+    footnote: 'Category head-to-head AFL fantasy leagues.',
   },
-  {
-    label: 'Live drafts',
-    detail: 'Each pick is saved the moment it’s made.',
+  tipping: {
+    name: 'Statly Tipping',
+    headline: 'footy tipping with your mates.',
+    intro: 'Pick the winner of every AFL match and climb the ladder in each comp you are in.',
+    pillars: [
+      {
+        label: 'Open until the bounce',
+        detail: 'Each match locks at its own start time.',
+      },
+      {
+        label: 'One set of tips',
+        detail: 'Your tips count in every comp you join.',
+      },
+      {
+        label: 'Official results',
+        detail: 'If the AFL corrects a result, every comp re-scores.',
+      },
+    ],
+    footnote: 'AFL tipping comps with your own ladder.',
   },
-  {
-    label: 'Commissioner desk',
-    detail: 'Waivers, trades, rosters and invite codes.',
-  },
-] as const;
+} as const;
 
 interface AuthEntryShellProps {
   readonly badgeLabel: string;
+  readonly product?: keyof typeof PANELS;
   readonly heading: string;
   readonly description: string;
   readonly mobileMark: ReactNode;
@@ -32,6 +63,7 @@ interface AuthEntryShellProps {
 
 export function AuthEntryShell({
   badgeLabel,
+  product = 'fantasy',
   heading,
   description,
   mobileMark,
@@ -39,11 +71,12 @@ export function AuthEntryShell({
   footerActions,
   children,
 }: AuthEntryShellProps) {
+  const panel = PANELS[product];
   return (
     <div className="grid min-h-dvh bg-muted text-foreground lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
       {/* Desktop brand panel: cobalt ground with MCG line drawing */}
       <aside
-        aria-label="About Statly Fantasy"
+        aria-label={`About ${panel.name}`}
         data-illustration
         className="ground-cobalt relative hidden flex-col justify-between overflow-hidden px-10 py-10 lg:flex xl:px-14 xl:py-12"
       >
@@ -68,15 +101,14 @@ export function AuthEntryShell({
 
         <div className="relative my-auto py-12">
           <p className="max-w-[14ch] font-display text-[clamp(2.5rem,4vw,3.75rem)] font-black leading-[0.92] tracking-[-0.045em]">
-            afl fantasy, won by categories.
+            {panel.headline}
           </p>
           <p className="mt-5 max-w-[44ch] font-sans text-base leading-relaxed text-muted-foreground">
-            Draft your squad, set your weekly lineup, and compete across nine real AFL stat
-            categories with your league.
+            {panel.intro}
           </p>
 
           <ul className="mt-8 space-y-4 border-t border-border pt-6">
-            {ENTRY_PILLARS.map((pillar) => (
+            {panel.pillars.map((pillar) => (
               <li key={pillar.label} className="grid gap-0.5">
                 <span className="font-display text-sm font-extrabold">{pillar.label}</span>
                 <span className="font-sans text-sm text-muted-foreground">{pillar.detail}</span>
@@ -85,9 +117,7 @@ export function AuthEntryShell({
           </ul>
         </div>
 
-        <p className="relative m-0 font-sans text-xs text-muted-foreground">
-          Category head-to-head AFL fantasy leagues.
-        </p>
+        <p className="relative m-0 font-sans text-xs text-muted-foreground">{panel.footnote}</p>
       </aside>
 
       {/* Form column: stone page sheet with crisp square white card */}
