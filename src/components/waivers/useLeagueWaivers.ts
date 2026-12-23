@@ -106,6 +106,8 @@ interface WaiverBootstrapResponse {
   nextPlayersCursor?: string | null;
   activityNextCursor?: string | null;
   activityHasMore?: boolean;
+  /** Present while adds and claims are closed: why, and when they open again. */
+  closedReason?: string;
   error?: string;
 }
 
@@ -232,6 +234,7 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
   const [snapshotLoaded, setSnapshotLoaded] = useState(false);
   const [retryingWaiverSnapshot, setRetryingWaiverSnapshot] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [closedReason, setClosedReason] = useState<string | null>(null);
 
   // Activity paging state
   const [activityNextCursor, setActivityNextCursor] = useState<string | null>(null);
@@ -278,6 +281,7 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
       if (Array.isArray(data.claims)) {
         setClaims(data.claims.map((claim) => mapClaim(leagueId, claim)));
       }
+      setClosedReason(data.closedReason ?? null);
       setRoster(mapRoster(data.roster));
       setActivity((prev) => {
         const incoming = Array.isArray(data.activity) ? data.activity.map(mapActivity) : [];
@@ -708,6 +712,7 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
     waiverLoadError,
     retryingWaiverSnapshot,
     submitError,
+    closedReason,
     setPlayersSearch,
     handleRetryWaiverSnapshot,
     handleSubmitClaim,

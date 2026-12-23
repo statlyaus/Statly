@@ -123,6 +123,7 @@ export function Scorecard({
         <CategoryBoxScore
           caption={`${matchup.roundLabel} category box score, ${league.teamName} against ${opponentName}`}
           categories={matchup.categories}
+          bothForfeited={matchup.forfeit === 'both'}
         />
       </div>
 

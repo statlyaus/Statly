@@ -107,6 +107,8 @@ export function LeagueOverviewPanel({
     snapshot?.standings.some((row) => row.wins + row.losses + row.draws > 0) ?? false;
   const membersById = new Map(activeMembers.map((member) => [member.id, member]));
   const openTeamSlots = Math.max(league.maxTeams - activeMembers.length, 0);
+  // A team can leave after the draft. Its place cannot be refilled, so there is nothing to set up.
+  const draftCompleted = league.draftReadiness?.status === 'completed';
   const premier = premierOf(standings);
 
   return (
@@ -148,6 +150,7 @@ export function LeagueOverviewPanel({
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-5">
           {isCommissioner &&
+          !draftCompleted &&
           (openTeamSlots > 0 || draftNeedsCommissioner(league, draftBlockers)) ? (
             <SetupChecklist
               league={league}
@@ -158,7 +161,7 @@ export function LeagueOverviewPanel({
             />
           ) : null}
 
-          {!isCommissioner && !hasResults && league.draftReadiness?.status !== 'completed' ? (
+          {!isCommissioner && !hasResults && !draftCompleted ? (
             <OverviewCard id="overview-draft-status-heading" title="Before the draft">
               <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0 space-y-0.5">

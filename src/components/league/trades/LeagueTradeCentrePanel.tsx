@@ -76,7 +76,7 @@ export function LeagueTradeCentrePanel({
             </h2>
             <TradeRuleSummary rules={snapshot.rules} />
           </div>
-          {workspaceMode === 'offers' && (
+          {workspaceMode === 'offers' && !snapshot.closedReason && (
             <button
               type="button"
               onClick={openComposer}
@@ -86,6 +86,12 @@ export function LeagueTradeCentrePanel({
             </button>
           )}
         </header>
+
+        {snapshot.closedReason ? (
+          <p role="status" className={alertStyles({ tone: 'deadline', className: 'p-4 text-sm' })}>
+            {snapshot.closedReason}
+          </p>
+        ) : null}
 
         {workspaceMode === 'compose' ? (
           <TradeComposerSection

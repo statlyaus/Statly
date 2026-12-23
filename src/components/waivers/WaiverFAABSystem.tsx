@@ -28,6 +28,7 @@ export default function WaiverFAABSystem({
   userClaims = [],
   activityItems = [],
   actions,
+  closed = false,
   timeZone,
 }: WaiverFAABSystemProps): React.JSX.Element {
   const {
@@ -119,6 +120,7 @@ export default function WaiverFAABSystem({
           pendingClaimsCount={activePendingClaimsCount}
           waiverPriority={waiverPriority}
           poolSize={availablePlayers.length}
+          closed={closed}
         />
 
         {confirmation && (
@@ -172,6 +174,7 @@ export default function WaiverFAABSystem({
             onAddFreeAgent={
               onAddFreeAgent ? (player) => void handleAddFreeAgent(player) : undefined
             }
+            closed={closed}
           />
         )}
 

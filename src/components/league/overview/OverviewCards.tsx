@@ -254,6 +254,7 @@ export function ThisRoundCard({
               <CategoryBoxScore
                 caption={`${roundLabel} box score, ${you.teamName} against ${opponent.teamName}`}
                 categories={toBoxScore(matchup, viewerIsAway)}
+                bothForfeited={matchup.forfeit === 'both'}
               />
             </div>
           ) : null}

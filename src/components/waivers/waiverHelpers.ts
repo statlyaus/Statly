@@ -113,6 +113,8 @@ export interface WaiverFAABSystemProps {
   userClaims?: WaiverClaim[];
   activityItems?: ActivityFeedItem[];
   actions?: WaiverClaimActions;
+  /** Adds and claims are closed for the league: list the players, offer no move. */
+  closed?: boolean;
   timeZone?: string;
 }
 

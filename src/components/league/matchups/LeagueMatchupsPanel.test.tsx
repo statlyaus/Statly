@@ -106,6 +106,20 @@ describe('LeagueMatchupsPanel category totals', () => {
     expect(table.getAllByText(/lower wins/i)).toHaveLength(1);
   });
 
+  it('asks for a lineup before a matchup with no players, and not once it is final', async () => {
+    authenticatedFetchMock.mockImplementation(respond('SCHEDULED'));
+    const { unmount } = render(<LeagueMatchupsPanel leagueId="l" currentUserId="u" />);
+    expect(await screen.findByText('Set your lineup')).toBeInTheDocument();
+    unmount();
+
+    authenticatedFetchMock.mockImplementation(respond('FINAL'));
+    render(<LeagueMatchupsPanel leagueId="l" currentUserId="u" />);
+    expect(
+      await screen.findByText('No players were recorded for this matchup.')
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Set your lineup')).not.toBeInTheDocument();
+  });
+
   it('shows no result before the matchup starts', async () => {
     authenticatedFetchMock.mockImplementation(respond('SCHEDULED'));
     render(<LeagueMatchupsPanel leagueId="league-1" currentUserId="user-1" />);

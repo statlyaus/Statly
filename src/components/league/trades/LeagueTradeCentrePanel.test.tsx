@@ -811,6 +811,18 @@ describe('LeagueTradeCentrePanel', () => {
   });
 });
 
+describe('LeagueTradeCentrePanel while trades are closed', () => {
+  it('says why trades are closed and does not offer a new one', () => {
+    const closedReason =
+      'This season is over. Adds, drops, waiver claims and trades open again next season.';
+    renderOffersPanel({ ...snapshot, closedReason });
+
+    expect(screen.getByText(closedReason)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Propose trade' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Offers' })).toBeInTheDocument();
+  });
+});
+
 function renderPanel(snapshotOverride: LeagueTradeCentreSnapshot = snapshot) {
   return render(createPanel(snapshotOverride));
 }

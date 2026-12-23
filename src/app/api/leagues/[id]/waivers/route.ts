@@ -4,6 +4,7 @@ import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { getLeagueMembershipAccess } from '@/server/leagues/membership';
+import { getTransactionWindow } from '@/server/leagues/transactionWindow';
 import { normalizeCategoryDirections } from '@/server/leagues/categoryDirections';
 import type { CategoryDirection } from '@/server/leagues/scoringTypes';
 import {
@@ -340,6 +341,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
           waiverStore.loadMemberWaiverPriority(leagueId, member.id),
         ])
       : [undefined, undefined];
+    // The guard the claim and add routes ask, so the tab never offers a move they will refuse.
+    const transactionWindow = await getTransactionWindow(leagueId, prisma, {
+      memberId: member?.id,
+    });
     const rawClaims = memberClaims.map((claim) => ({
       id: claim.id,
       userId: claim.userId,
@@ -414,6 +419,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         nextPlayersCursor: availablePlayersResult.nextCursor,
         activityNextCursor: lastActivity ? encodeWaiverActivityCursor(lastActivity) : null,
         activityHasMore: activity.length === activityLimit,
+        ...(transactionWindow.open ? {} : { closedReason: transactionWindow.reason }),
       },
       { status: 200, headers: NO_STORE }
     );

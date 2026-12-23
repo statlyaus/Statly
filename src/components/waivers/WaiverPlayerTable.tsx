@@ -46,6 +46,7 @@ export function WaiverPlayerTable({
   onDropChange,
   onSubmitClaim,
   onAddFreeAgent,
+  closed = false,
 }: {
   players: PlayerOption[];
   visibleCategories: FantasyCategoryKey[];
@@ -63,6 +64,8 @@ export function WaiverPlayerTable({
   onDropChange: (value: string) => void;
   onSubmitClaim?: (player: PlayerOption) => void;
   onAddFreeAgent?: (player: PlayerOption) => void;
+  /** Adds and claims are closed for the league: list the players, offer no move. */
+  closed?: boolean;
 }): React.JSX.Element {
   const statColumnCount = Math.max(visibleCategories.length, 1);
   const tableMinWidth =
@@ -260,7 +263,9 @@ export function WaiverPlayerTable({
                     </td>
                   )}
                   <td className={cn(tableStyles.td, 'border-l border-border/60 px-3')}>
-                    {isSelected ? (
+                    {closed ? (
+                      <span className="text-xs text-muted-foreground">Closed</span>
+                    ) : isSelected ? (
                       <WaiverClaimForm
                         player={player}
                         isFaab={isFaab}

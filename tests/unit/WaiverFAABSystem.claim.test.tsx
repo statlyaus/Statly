@@ -72,6 +72,26 @@ describe('WaiverFAABSystem claim submission', () => {
     ).toBeEnabled();
   });
 
+  it('lists the players but offers no claim while the league is closed', () => {
+    render(
+      <WaiverFAABSystem
+        playerPool={{
+          availablePlayers: [player],
+          selectedCategories: ['goals', 'tackles', 'inside50s'],
+          initialPlayerId: player.id,
+        }}
+        actions={{ onSubmitClaim: vi.fn(), onAddFreeAgent: vi.fn() }}
+        closed
+      />
+    );
+
+    const table = screen.getByRole('table', { name: 'Available waiver players' });
+    expect(within(table).getByText('Darcy Cameron')).toBeInTheDocument();
+    expect(within(table).getByText('Closed')).toBeInTheDocument();
+    expect(within(table).queryByRole('button', { name: /claim|add/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/claim available free agents/i)).not.toBeInTheDocument();
+  });
+
   it('shows a pending state, then the claim the server stored, before resetting the form', async () => {
     const user = userEvent.setup();
     const response = deferred<WaiverClaimSubmitResult>();

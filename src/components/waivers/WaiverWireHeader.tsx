@@ -7,6 +7,8 @@ interface WaiverWireHeaderProps {
   pendingClaimsCount: number;
   waiverPriority?: number;
   poolSize: number;
+  /** Adds and claims are closed: say nothing about claiming. */
+  closed?: boolean;
 }
 
 /** Waiver wire heading with FAAB balance or rolling priority, pending count, and pool size. */
@@ -19,6 +21,7 @@ export function WaiverWireHeader({
   pendingClaimsCount,
   waiverPriority,
   poolSize,
+  closed = false,
 }: WaiverWireHeaderProps) {
   const showFaabStats = isFaab || balanceStatus !== 'loaded';
 
@@ -26,11 +29,13 @@ export function WaiverWireHeader({
     <div className="flex flex-col gap-4 border-b border-border px-4 py-4 sm:px-5 lg:flex-row lg:items-start lg:justify-between">
       <div>
         <h2 className="text-lg font-semibold text-foreground">Waiver wire</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {userTeamName
-            ? `${userTeamName} can claim available free agents.`
-            : 'Claim available free agents.'}
-        </p>
+        {closed ? null : (
+          <p className="mt-1 text-sm text-muted-foreground">
+            {userTeamName
+              ? `${userTeamName} can claim available free agents.`
+              : 'Claim available free agents.'}
+          </p>
+        )}
       </div>
       <div className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
         {showFaabStats ? (

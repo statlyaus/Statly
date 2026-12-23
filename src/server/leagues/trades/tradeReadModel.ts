@@ -10,6 +10,7 @@ import {
 import { prisma } from '@/lib/prisma';
 import { type BiteFreezeCode, listBiteFrozenMembers } from '@/server/leagues/bitePending';
 import { normalizeCategoryDirections } from '@/server/leagues/categoryDirections';
+import { getTransactionWindow } from '@/server/leagues/transactionWindow';
 import { listLatestSeasonStatPlayers } from '@/server/players/playerPoolReadModel';
 import { buildLeaguePlayerStatDatasetForTargets } from '@/server/players/readModels/leaguePlayerStatReadModel';
 import {
@@ -103,7 +104,7 @@ export async function loadAuthorizedLeagueTradeCentre({
   // Before the snapshot reads: see LeagueTradeCentreSnapshot.revision.
   const revision = await loadTradeRevision(access);
 
-  const [members, records, counts, frozenMemberIds] = await Promise.all([
+  const [members, records, counts, frozenMemberIds, transactionWindow] = await Promise.all([
     prisma.leagueMember.findMany({
       where: { leagueId, isActive: true, status: 'ACTIVE' },
       select: {
@@ -140,6 +141,7 @@ export async function loadAuthorizedLeagueTradeCentre({
     }),
     loadViewCounts(access),
     listBiteFrozenMembers(prisma, leagueId),
+    getTransactionWindow(leagueId, prisma, { memberId: access.memberId }),
   ]);
   // BR-30, E12: teams the Bloodsucker has a bite waiting on, or that have just played it and wait
   // for the result. A trade with one of them is held.
@@ -203,6 +205,7 @@ export async function loadAuthorizedLeagueTradeCentre({
         ? encodeCursor({ updatedAt: last.updatedAt.toISOString(), id: last.id })
         : null,
     revision,
+    ...(transactionWindow.open ? {} : { closedReason: transactionWindow.reason }),
   };
 }
 

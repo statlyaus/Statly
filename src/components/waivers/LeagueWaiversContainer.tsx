@@ -57,6 +57,14 @@ export default function LeagueWaiversContainer(
           {waivers.submitError}
         </div>
       )}
+      {waivers.closedReason && (
+        <p
+          className={alertStyles({ tone: 'deadline', className: 'mb-4 p-4 text-sm' })}
+          role="status"
+        >
+          {waivers.closedReason}
+        </p>
+      )}
       <WaiverFAABSystem
         budget={{
           currentBalance: waivers.remainingFAAB,
@@ -92,6 +100,7 @@ export default function LeagueWaiversContainer(
             void waivers.handleCancelClaim(claimId);
           },
         }}
+        closed={Boolean(waivers.closedReason)}
         timeZone={props.timeZone}
       />
 
