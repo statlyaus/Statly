@@ -225,14 +225,16 @@ describe('finals seeds are fixed when the regular season ends', () => {
     await expect(fixture('GF')).resolves.toMatchObject({ homeMemberId: null, awayMemberId: null });
   });
 
-  it('keeps a finalist whose membership ended in their seed', async () => {
+  it('keeps a finalist whose membership ended in their seed, and gives the opponent a walkover', async () => {
     await prisma.leagueMember.update({
       where: { id: C },
       data: { isActive: false, status: 'REMOVED', leftAt: new Date() },
     });
 
+    // C would have won on goals.
     await expect(score(2, FINALS)).resolves.toMatchObject({ status: 'FINAL' });
-    await expect(fixture('GF')).resolves.toMatchObject({ homeMemberId: A, awayMemberId: C });
+    await expect(fixture('SF_2_V_3')).resolves.toMatchObject({ homeMemberId: C, awayMemberId: D });
+    await expect(fixture('GF')).resolves.toMatchObject({ homeMemberId: A, awayMemberId: D });
     await expect(score(1, REGULAR_SEASON)).resolves.toMatchObject({ status: 'FINAL' });
     await expect(score(3, FINALS)).resolves.toMatchObject({ status: 'FINAL' });
 

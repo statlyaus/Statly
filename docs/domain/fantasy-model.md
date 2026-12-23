@@ -116,7 +116,8 @@ The live ladder and the frozen one both come from `loadSeasonLadder`
 active members only. The frozen one counts every team's final regular scores with
 `calculateStandingsRows`, as scoring does, because a departed manager's row stops at their last round
 or is deleted by a rebuild. The champion of a finals series comes from
-`resolveGrandFinalChampion` (`seasonChampion.ts`) on both.
+`resolveGrandFinalChampion` (`seasonChampion.ts`) on both. Its outcome is `GRAND_FINAL_FORFEITED` when
+both finalists forfeited.
 
 The old season's draft, picks, rounds, matchups, lineups, scores and standings are never written.
 A round recalculation that was already running when the season changed writes nothing: it takes the
@@ -301,6 +302,15 @@ setting, is for display.
 Autosubs are resolved from saved lineup state and participation evidence. They must be deterministic,
 persisted, and auditable; a player contributes at most once. Commissioner changes to published
 competition state require an audit record and recalculation of affected future state.
+
+Finals fixtures are published empty. `fillFinalsFixtures` in `src/server/leagues/matchupReadModel.ts`
+fills them after a round becomes FINAL, and again at the start of scoring a finals round that still has
+no teams. It ranks the seeds only while none are frozen in the `FINALS_RESEEDED` audit row: active
+members first, then teams that have left but have scores in this fixture. `loadRoundForfeits` reads a
+departed finalist from `LeagueMember.isActive`, not from its roster, because deleting an account after
+the draft leaves the team's roster and lineups in place. `departedFinalists.ts` compares
+`LeagueMember.leftAt` with the final's `finalizedAt`, so a result does not change when someone leaves
+later.
 
 The full product contract is in [league competition rules](../product/league-competition-rules.md).
 

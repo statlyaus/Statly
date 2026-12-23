@@ -97,7 +97,8 @@ play adds 0, which helps that team in a lower-wins category. This is the accepte
 
 A team with no players forfeits, so one empty squad cannot hold up the round and the ladder for
 everyone else (owner decision, 2026-12-23). It happens when a manager drops the whole squad, or an
-account is deleted before the draft.
+account is deleted before the draft. In finals, a team whose coach has left the league also forfeits,
+because a missing finalist gives the opponent a walkover (owner decision, 2026-12-23).
 
 - A team forfeits only when the active season's draft is `COMPLETED`, every AFL match in the round is
   final with its stats loaded, and the team has no lineup players and no roster rows after default
@@ -105,6 +106,9 @@ account is deleted before the draft.
 - A team that has roster rows but no lineup does not forfeit. That is a data error, so its matchup, and
   the round, stay open. The same goes for a matchup where one team is empty and the other has players
   but no lineup.
+- In a finals round, a team that has left the league forfeits even if it still holds players, whenever
+  it left. The same timing applies: nothing is decided until every AFL match in the round is final. In
+  the regular season a team that has left keeps playing its fixtures with the players it has.
 - The opponent keeps its real totals and wins every category, `LOW_WINS` categories included. The
   forfeiting team's values are stored as `null` and shown as "–", never as a zero.
 - When both teams are empty, both lose the matchup and every category. There is no winner and no draw.
@@ -658,7 +662,18 @@ The seeds are fixed the first time every regular round is `FINAL`. The order is 
 scoring pass for that fixture version advances the bracket from it. A re-scored regular round, such
 as a commissioner recalculation or a No Losers result correction, still updates the ladder, but it
 does not change the seeds or the finals already played. A finalist whose membership ends keeps
-their seed and their place in the bracket.
+their seed and their place in the bracket, and [forfeits](#forfeits) every final not yet scored. A final
+that was already `FINAL` stands.
+
+When fewer teams are left in the league than the finals need, the teams that played the fixture and
+have left take the last seeds, in ladder order among themselves, below every team still in the league.
+They forfeit, so their opponents go through and the bracket is always full. The finals are not seeded
+while a regular round is not `FINAL`, or while a matchup in a `FINAL` regular round is waiting to be
+scored again. If the seeding was missed, the hourly scoring job does it when it reaches the first
+finals round, then scores that round in the same run. If there are still too few teams, it logs an
+error and leaves the bracket empty
+([runbook](../runbooks/monitoring-and-alerts.md#finals-seeding-failed)).
+
 Finals progression is persisted and recalculated only through the competition service. A drawn final is
 resolved by the higher qualifying seed unless the published rules explicitly change before play.
 
@@ -668,9 +683,16 @@ current ladder. The match itself stays a draw. If the seeds cannot be read, no p
 season whose Grand Final was not played has no premier, and a league with no finals series takes its
 ladder leader.
 
-A team keeps playing its fixtures after its manager deletes their account, and its results count to the
-end of the season. If it finishes on top it is the premier, in the same way that a departed finalist
-keeps their seed. The live ladder lists only the managers still in the league; the recorded ladder
+A final that both teams forfeited has no winner, so it is decided the same way: the higher seed goes
+through, or is the premier. There is one exception. If the higher seed had left the league when the
+final was scored and the lower seed had not, the lower seed goes through. When both had left, the higher
+seed still goes through, so the bracket can finish. Standings says that both teams forfeited the Grand
+Final. A finalist who leaves after a final was scored does not change who went through or who the
+premier is.
+
+A team keeps playing its regular-season fixtures after its manager deletes their account, and its
+results count to the end of the regular season. In a league with no finals series, it is the premier if
+it finishes on top. The live ladder lists only the managers still in the league; the recorded ladder
 lists every team that played.
 
 ## Commissioner changes

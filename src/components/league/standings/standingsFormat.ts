@@ -62,6 +62,7 @@ export function describeResult(result: TeamRoundResult, opponentName: string | n
 export const CHAMPION_NOTE: Record<SeasonChampion['outcome'], string> = {
   GRAND_FINAL_WINNER: 'Won the Grand Final',
   HIGHER_SEED: 'Grand Final drawn, won as the higher seed',
+  GRAND_FINAL_FORFEITED: 'Grand Final forfeited by both teams',
   LADDER_LEADER: 'Finished first on the ladder, with no finals series',
   GRAND_FINAL_DRAWN:
     'The Grand Final was drawn. No premier is named because the finals seeds could not be read.',
@@ -84,6 +85,9 @@ export function premierOf(data: Pick<StandingsData, 'champion' | 'finalsMatchups
   return {
     teamName,
     grandFinal,
-    note: champion.outcome === 'HIGHER_SEED' ? CHAMPION_NOTE.HIGHER_SEED : undefined,
+    note:
+      champion.outcome === 'HIGHER_SEED' || champion.outcome === 'GRAND_FINAL_FORFEITED'
+        ? CHAMPION_NOTE[champion.outcome]
+        : undefined,
   };
 }

@@ -65,7 +65,7 @@ export interface RoundMatchup {
   byeMember: MatchupSide | null;
   homeCategoryWins: number;
   awayCategoryWins: number;
-  /** Final matchups only: the side that had no players and forfeited, or both. */
+  /** Final matchups only: the side that forfeited, or both. */
   forfeit?: ForfeitSide;
   categoryRows: CategoryRow[];
 }

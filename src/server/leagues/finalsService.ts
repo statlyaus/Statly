@@ -1,8 +1,10 @@
 import 'server-only';
 
+import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 
 import { currentFixtureMatchupWhere } from './activeSeason';
+import { loadDepartedFinalists } from './departedFinalists';
 import {
   advanceFinalsBracket,
   type FinalsBracketKey,
@@ -10,18 +12,24 @@ import {
 } from './finalsProgression';
 import { loadFrozenFinalsSeeds } from './finalsSeeds';
 
+/**
+ * Gives each finals fixture its two teams once they are known: the opening finals from the seeds, the
+ * later ones from the results so far. A fixture that has its teams is never changed, so it is safe to
+ * run again at any time.
+ */
 export async function synchronizeFinalsFixtures({
   leagueId,
   seasonId,
   fixtureVersion,
   finalsTeams,
-  orderedRegularSeasonMemberIds,
+  rankSeeds,
 }: {
   leagueId: string;
   seasonId: string;
   fixtureVersion: number;
   finalsTeams: FinalsTeamCount;
-  orderedRegularSeasonMemberIds: readonly string[];
+  /** The seeds, best first, asked for only when none are frozen. Null while they cannot be fixed. */
+  rankSeeds: () => Promise<readonly string[] | null>;
 }) {
   const finalsFixtures = await prisma.leagueMatchup.findMany({
     where: {
@@ -36,9 +44,23 @@ export async function synchronizeFinalsFixtures({
   // Seeds are fixed by the first seeding of this fixture version, recorded in its audit row. A later
   // re-score of a regular round, or a finalist leaving, changes the live ladder but not the bracket.
   const frozenSeeds = await loadFrozenFinalsSeeds(prisma, leagueId, fixtureVersion);
-  const seeds = frozenSeeds ?? orderedRegularSeasonMemberIds;
-  if (seeds.length !== finalsTeams) return { updated: 0 };
+  const seeds = frozenSeeds ?? (await rankSeeds());
+  if (!seeds) return { updated: 0 };
+  if (seeds.length !== finalsTeams) {
+    // The finals cannot start or go on, and nothing else will fix it. An empty frozen list is one that
+    // cannot be read (finalsSeeds.ts). See docs/runbooks/monitoring-and-alerts.md.
+    logger.error('Finals seeding failed: wrong number of seeds', {
+      leagueId,
+      seasonId,
+      fixtureVersion,
+      finalsTeams,
+      seedMemberIds: seeds,
+      seedsWereFrozen: frozenSeeds !== null,
+    });
+    return { updated: 0 };
+  }
 
+  const departedFinalists = await loadDepartedFinalists(prisma, leagueId, finalsFixtures);
   const finalizedOutcomes = finalsFixtures.flatMap((fixture) => {
     if (
       fixture.status !== 'FINAL' ||
@@ -55,6 +77,7 @@ export async function synchronizeFinalsFixtures({
         awayMemberId: fixture.awayMemberId,
         homeCategoryWins: fixture.homeCategoryWins,
         awayCategoryWins: fixture.awayCategoryWins,
+        departedMemberIds: departedFinalists.get(fixture.id),
       },
     ];
   });

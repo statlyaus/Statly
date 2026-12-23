@@ -1,5 +1,6 @@
 /**
- * A fantasy team with no players forfeits its matchup (docs/product/league-competition-rules.md).
+ * A fantasy team with no players forfeits its matchup, and so does a finalist that has left the league
+ * (docs/product/league-competition-rules.md).
  * Shared by scoring and the screens, so it holds no server code.
  */
 

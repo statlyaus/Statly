@@ -26,6 +26,8 @@ export type FinalsParticipantAssignment = {
 export interface FinalizedFinalsMatchup extends FinalsParticipantAssignment {
   homeCategoryWins: number;
   awayCategoryWins: number;
+  /** A final both teams forfeited: those that had left the league (departedFinalists.ts). */
+  departedMemberIds?: readonly string[];
 }
 
 export interface SeedFinalsBracketInput {
@@ -176,16 +178,21 @@ function resolveParticipant(
 }
 
 /**
- * A drawn final goes to the finalist with the higher qualifying seed (league-competition-rules.md).
- * Null when either finalist has no seed, so no one is named on a guess.
+ * A final with no winner, drawn or forfeited by both teams, goes to the finalist with the higher
+ * qualifying seed (league-competition-rules.md). In a double forfeit a team still in the league goes
+ * ahead of one that has left, whatever their seeds. Null when either finalist has no seed, so no one
+ * is named on a guess.
  */
 export function drawnFinalWinner(
-  final: { homeMemberId: string; awayMemberId: string },
+  final: { homeMemberId: string; awayMemberId: string; departedMemberIds?: readonly string[] },
   seedByMemberId: ReadonlyMap<string, number>
 ): string | null {
   const homeSeed = seedByMemberId.get(final.homeMemberId);
   const awaySeed = seedByMemberId.get(final.awayMemberId);
   if (!homeSeed || !awaySeed) return null;
+  const homeLeft = Boolean(final.departedMemberIds?.includes(final.homeMemberId));
+  const awayLeft = Boolean(final.departedMemberIds?.includes(final.awayMemberId));
+  if (homeLeft !== awayLeft) return homeLeft ? final.awayMemberId : final.homeMemberId;
   return homeSeed < awaySeed ? final.homeMemberId : final.awayMemberId;
 }
 

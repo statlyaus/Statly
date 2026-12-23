@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { activeSeasonIdOf } from '@/server/leagues/activeSeason';
 import type { LeagueScoringMode } from '@/server/leagues/scoringTypes';
 
+import { loadDepartedFinalists } from './departedFinalists';
 import { loadFrozenFinalsSeeds } from './finalsSeeds';
 import {
   FALLBACK_TEAM_NAME,
@@ -97,7 +98,8 @@ export async function loadLeagueStandingsHistory(
           grandFinal,
           isDrawnGrandFinal(grandFinal)
             ? await loadFrozenFinalsSeeds(prisma, leagueId, rules.fixtureVersion)
-            : null
+            : null,
+          (await loadDepartedFinalists(prisma, leagueId, [grandFinal])).get(grandFinal.id)
         )
       : null;
 

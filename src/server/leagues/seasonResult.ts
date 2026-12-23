@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { readStoredForfeit } from '@/lib/leagues/forfeit';
 
+import { loadDepartedFinalists } from './departedFinalists';
 import { loadFrozenFinalsSeeds } from './finalsSeeds';
 import { resolveGrandFinalChampion } from './seasonChampion';
 import { loadSeasonLadder, seasonRulesOf } from './seasonLadder';
@@ -17,7 +18,12 @@ const count = z.number().int().nonnegative();
 
 const championSchema = z.discriminatedUnion('outcome', [
   z.object({
-    outcome: z.enum(['GRAND_FINAL_WINNER', 'HIGHER_SEED', 'LADDER_LEADER']),
+    outcome: z.enum([
+      'GRAND_FINAL_WINNER',
+      'HIGHER_SEED',
+      'GRAND_FINAL_FORFEITED',
+      'LADDER_LEADER',
+    ]),
     memberId,
   }),
   z.object({
@@ -66,7 +72,7 @@ const seasonResultSchema = z.object({
       awayCategoryWins: count,
       drawnCategories: count,
       winnerMemberId: memberId.nullable(),
-      /** The side that had no players and forfeited, or both. Absent on a played final. */
+      /** The side that forfeited, or both. Absent on a played final. */
       forfeit: z.enum(['home', 'away', 'both']).optional(),
     })
   ),
@@ -123,6 +129,10 @@ export async function buildSeasonResult(
       )?.categoriesJson
     );
 
+  const departedFinalists = grandFinal
+    ? (await loadDepartedFinalists(tx, league.id, [grandFinal])).get(grandFinal.id)
+    : undefined;
+
   // Checked here too, so a result that could not be read back stops the rollover instead of being kept.
   return seasonResultSchema.parse({
     version: 1,
@@ -160,7 +170,7 @@ export async function buildSeasonResult(
     // A league with a finals series never falls back to its ladder leader.
     champion:
       rules.finalsTeams > 0
-        ? resolveGrandFinalChampion(grandFinal, finalsSeeds)
+        ? resolveGrandFinalChampion(grandFinal, finalsSeeds, departedFinalists)
         : { outcome: 'LADDER_LEADER', memberId: ladder[0]!.memberId },
   } satisfies SeasonResult);
 }
