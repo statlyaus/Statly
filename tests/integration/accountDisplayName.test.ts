@@ -19,6 +19,7 @@ const NEW_USER = `${P}-new`;
 const EXISTING_USER = `${P}-existing`;
 
 async function removeFixture() {
+  await prisma.tippingComp.deleteMany({ where: { ownerId: { in: [NEW_USER, EXISTING_USER] } } });
   await prisma.user.deleteMany({ where: { id: { in: [NEW_USER, EXISTING_USER] } } });
 }
 
@@ -80,5 +81,45 @@ describe('PATCH /api/account display name', () => {
       passwordHash: 'integration-only',
       timeZone: 'Australia/Perth',
     });
+  });
+
+  it('changes the name on every tipping comp ladder the person is on, and nobody else', async () => {
+    for (const id of [NEW_USER, EXISTING_USER]) {
+      await prisma.user.create({
+        data: {
+          id,
+          email: `${id}@statly.local`,
+          passwordHash: 'integration-only',
+          displayName: 'Old Name',
+          timeZone: 'Australia/Melbourne',
+        },
+      });
+    }
+    for (const season of [1901, 1902]) {
+      await prisma.tippingComp.create({
+        data: {
+          name: `Office ${season}`,
+          inviteCode: `${P}-${season}`,
+          ownerId: NEW_USER,
+          season,
+          members: {
+            create: [
+              { userId: NEW_USER, displayName: 'Boss' },
+              { userId: EXISTING_USER, displayName: 'Nickname' },
+            ],
+          },
+        },
+      });
+    }
+    authMocks.getAuthenticatedUserId.mockResolvedValue(EXISTING_USER);
+
+    expect((await patch('New Name')).status).toBe(200);
+
+    const names = async (userId: string) =>
+      (await prisma.tippingCompMember.findMany({ where: { userId } })).map(
+        (member) => member.displayName
+      );
+    await expect(names(EXISTING_USER)).resolves.toEqual(['New Name', 'New Name']);
+    await expect(names(NEW_USER)).resolves.toEqual(['Boss', 'Boss']);
   });
 });

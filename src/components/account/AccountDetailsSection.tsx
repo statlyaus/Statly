@@ -47,6 +47,7 @@ export function AccountDetailsSection({
   securityMessage,
 }: AccountDetailsSectionProps): ReactElement {
   const displayNameInputId = useId();
+  const displayNameHintId = useId();
 
   return (
     <section
@@ -81,6 +82,7 @@ export function AccountDetailsSection({
                 onChange={(event) => onDisplayNameDraftChange(event.target.value)}
                 placeholder="Your display name"
                 maxLength={60}
+                aria-describedby={displayNameHintId}
                 className={cn(fieldStyles(), 'w-48 sm:w-56')}
               />
               <button
@@ -91,6 +93,9 @@ export function AccountDetailsSection({
                 {profileBusy ? 'Saving…' : 'Save name'}
               </button>
             </form>
+            <p id={displayNameHintId} className="text-xs text-muted-foreground">
+              Also changes your name in every tipping comp you are in.
+            </p>
             {profileMessage ? (
               <p
                 role={profileMessage.tone === 'error' ? 'alert' : 'status'}
