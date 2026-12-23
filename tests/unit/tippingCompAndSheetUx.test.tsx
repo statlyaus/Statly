@@ -1,14 +1,19 @@
 import '@testing-library/jest-dom/vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+const { push } = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push, refresh: vi.fn() }),
 }));
 
 import { CompView } from '@/components/tipping/CompView';
 import { TipSheet } from '@/components/tipping/TipSheet';
-import type { TippingCompView, TippingRoundView } from '@/server/tipping/readModels';
+import type {
+  TippingCompSummary,
+  TippingCompView,
+  TippingRoundView,
+} from '@/server/tipping/readModels';
 
 const SAMPLE_COMP_VIEW: TippingCompView = {
   comp: {
@@ -196,5 +201,66 @@ describe('TipSheet progress and sticky save bar', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
     expect(screen.getByText('0 of 2 tipped')).toBeInTheDocument();
+  });
+});
+
+describe('TipSheet unsaved tips', () => {
+  it('asks before a link inside the app drops unsaved tips, and stays put when told to', async () => {
+    push.mockClear();
+    render(<TipSheet initialView={SAMPLE_ROUND_VIEW} comps={[]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Tip all home' }));
+
+    const link = screen.getByRole('link', { name: 'See your comps' });
+    expect(fireEvent.click(link)).toBe(false);
+    expect(
+      await screen.findByRole('alertdialog', { name: 'Leave without saving?' })
+    ).toHaveAccessibleDescription('2 tips are not saved yet and will be lost.');
+    fireEvent.click(screen.getByRole('button', { name: 'Keep tipping' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.getByText('All 2 tipped')).toBeInTheDocument();
+  });
+
+  it('goes on to the chosen round once the player agrees to lose the tips', async () => {
+    push.mockClear();
+    render(<TipSheet initialView={SAMPLE_ROUND_VIEW} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Tip all home' }));
+
+    fireEvent.change(screen.getByLabelText('Jump to round'), { target: { value: '2' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/tipping/play?season=2026&round=2'));
+  });
+
+  it('changes round without asking when every tip is saved', async () => {
+    push.mockClear();
+    render(<TipSheet initialView={SAMPLE_ROUND_VIEW} />);
+
+    fireEvent.change(screen.getByLabelText('Jump to round'), { target: { value: '2' } });
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/tipping/play?season=2026&round=2'));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('TipSheet Joker card', () => {
+  const comp = (jokerEnabled: boolean, season = 2026): TippingCompSummary => ({
+    id: `comp-${season}-${jokerEnabled}`,
+    name: 'Office Footy',
+    season,
+    memberCount: 4,
+    isOwner: false,
+    myRank: null,
+    myPoints: 0,
+    jokerEnabled,
+  });
+
+  it('offers the Joker only when a comp this season counts it', () => {
+    const { rerender } = render(
+      <TipSheet initialView={SAMPLE_ROUND_VIEW} comps={[comp(false), comp(true, 2025)]} />
+    );
+    expect(screen.queryByRole('button', { name: 'Play Joker on Round 1' })).not.toBeInTheDocument();
+    expect(screen.getByText(/None of your 2026 comps do\./)).toBeInTheDocument();
+
+    rerender(<TipSheet initialView={SAMPLE_ROUND_VIEW} comps={[comp(false), comp(true)]} />);
+    expect(screen.getByRole('button', { name: 'Play Joker on Round 1' })).toBeEnabled();
   });
 });
