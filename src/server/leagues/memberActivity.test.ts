@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { announceMemberChange } from './memberActivity';
+import { announceFixtureWithdrawn, announceMemberChange } from './memberActivity';
 
 const mocks = vi.hoisted(() => ({ publish: vi.fn() }));
 vi.mock('@/server/leagues/social/socialSystemEvents', () => ({
@@ -47,6 +47,32 @@ describe('announceMemberChange', () => {
         at,
       })
     ).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+});
+
+describe('announceFixtureWithdrawn', () => {
+  const input = { leagueId: 'league-1', memberId: 'member-1', at };
+
+  it('says a coach left, without the deleted team name, and what happens next', async () => {
+    await announceFixtureWithdrawn(input);
+
+    expect(mocks.publish).toHaveBeenCalledWith({
+      leagueId: 'league-1',
+      eventType: 'MEMBER_LEFT',
+      relatedEntityId: `member-1:${at.getTime()}`,
+      content:
+        'A coach left the league. The fixture has been withdrawn and the league is open to new teams. The commissioner will publish a new one before the draft.',
+      context: { change: 'left', memberId: 'member-1' },
+    });
+  });
+
+  it('does not throw when the post fails', async () => {
+    mocks.publish.mockRejectedValue(new Error('database down'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await expect(announceFixtureWithdrawn(input)).resolves.toBeUndefined();
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
   });

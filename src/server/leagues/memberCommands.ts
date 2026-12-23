@@ -11,6 +11,7 @@ import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeS
 import { placeNewDrafters } from '@/server/draft/domain/draftOrderPlacement';
 import { writeDraftOrder } from '@/server/draft/draftOrderWriter';
 
+import { withdrawPublishedFixture } from './fixtureWithdrawal';
 import { clearBloodsuckerOnDeparture, splitDraftingMembers } from './leagueFormat';
 
 /**
@@ -95,9 +96,9 @@ export { hasDraftStarted };
 
 /**
  * Why a member can no longer be removed or leave, or null while the league is still forming.
- * Publication builds fixtures for every team, so a removal after it would leave matchups that can
- * never be scored, even when the draft has not started. Shared by the command and the commissioner
- * page so both give the same reason.
+ * Publication builds fixtures for every team, so nobody is removed or leaves by choice after it, even
+ * when the draft has not started; only a deleted account goes, and that withdraws the fixture (see
+ * endMembership). Shared by the command and the commissioner page so both give the same reason.
  */
 export function memberRemovalBlock(
   draft: DraftForRemoval,
@@ -146,15 +147,16 @@ type LeagueMemberForCommand = LeagueForCommand['members'][number];
 
 /**
  * Ends an active membership and audits it. While the draft has not started, a departing Bloodsucker
- * is cleared and the draft order is rewritten without the member; once it has started, the order,
- * slots and format are history and stay. The caller holds the League row lock.
+ * is cleared, the draft order is rewritten without the member and a published fixture, which names
+ * their team, is withdrawn so the league can take a new one; once it has started, the order, slots,
+ * format and fixture stay. The caller holds the League row lock.
  */
 async function endMembership(
   tx: Prisma.TransactionClient,
   league: LeagueForCommand,
   target: LeagueMemberForCommand,
   input: { actorMemberId: string | null; payload: Record<string, string | boolean> }
-): Promise<{ leftAt: Date; remaining: LeagueMemberForCommand[] }> {
+): Promise<{ leftAt: Date; remaining: LeagueMemberForCommand[]; fixtureWithdrawn: boolean }> {
   const draft = activeSeasonDraftOf(league);
   const beforeDraft = !hasDraftStarted(draft);
   const leftAt = new Date();
@@ -162,12 +164,18 @@ async function endMembership(
     where: { id: target.id },
     data: { isActive: false, status: 'REMOVED', leftAt, ...(beforeDraft && { draftSlot: null }) },
   });
+  const fixtureWithdrawn = beforeDraft && (await withdrawPublishedFixture(tx, league.id));
   await tx.leagueCompetitionAudit.create({
     data: {
       leagueId: league.id,
       actorMemberId: input.actorMemberId,
       eventType: 'MEMBER_REMOVED',
-      payloadJson: { memberId: target.id, userId: target.userId, ...input.payload },
+      payloadJson: {
+        memberId: target.id,
+        userId: target.userId,
+        ...input.payload,
+        ...(fixtureWithdrawn && { fixtureWithdrawn }),
+      },
     },
   });
 
@@ -191,7 +199,7 @@ async function endMembership(
           : league.settings,
     });
   }
-  return { leftAt, remaining };
+  return { leftAt, remaining, fixtureWithdrawn };
 }
 
 /**
@@ -388,21 +396,28 @@ export async function transferLeagueOwnership(
   });
 }
 
+export interface DeletedAccountDeparture {
+  /** The membership whose end withdrew the league's published fixture; null when none was. */
+  fixtureWithdrawn: { memberId: string; at: Date } | null;
+}
+
 /**
  * Takes an account that is being deleted out of one league, inside the deletion's transaction. A
  * draft that has started and not finished refuses before anything is written: the team holds turns
  * nobody would take, and the order cannot change mid-draft. Otherwise the membership ends (see
  * endMembership) and a league the account owned passes to an active co-commissioner, else the
  * active manager who joined first (ties by user id), so someone can still run it. A league with
- * nobody else active keeps its owner.
+ * nobody else active keeps its owner. A withdrawn fixture is returned, so the caller can tell the
+ * league once the deletion has committed.
  */
 export async function removeDeletedAccountFromLeague(
   tx: Prisma.TransactionClient,
   input: { leagueId: string; userId: string }
-): Promise<MemberCommandResult<null, 'draft-running'>> {
-  if (!(await lockLeagueRow(tx, input.leagueId))) return { ok: true, data: null };
+): Promise<MemberCommandResult<DeletedAccountDeparture, 'draft-running'>> {
+  const nothingEnded = { ok: true, data: { fixtureWithdrawn: null } } as const;
+  if (!(await lockLeagueRow(tx, input.leagueId))) return nothingEnded;
   const league = await loadLeagueForCommand(tx, input.leagueId);
-  if (!league) return { ok: true, data: null };
+  if (!league) return nothingEnded;
 
   const draft = activeSeasonDraftOf(league);
   if (hasDraftStarted(draft) && draft?.status !== DraftStatus.COMPLETED) {
@@ -414,23 +429,29 @@ export async function removeDeletedAccountFromLeague(
 
   const activeMembers = league.members.filter(isActivePrismaMembership);
   const target = activeMembers.find((member) => member.userId === input.userId);
-  const remaining = target
-    ? (
-        await endMembership(tx, league, target, {
-          actorMemberId: target.id,
-          payload: { left: true, reason: 'ACCOUNT_DELETED' },
-        })
-      ).remaining
-    : activeMembers;
+  const ended = target
+    ? await endMembership(tx, league, target, {
+        actorMemberId: target.id,
+        payload: { left: true, reason: 'ACCOUNT_DELETED' },
+      })
+    : null;
+  const remaining = ended?.remaining ?? activeMembers;
+  const departed = {
+    ok: true,
+    data: {
+      fixtureWithdrawn:
+        target && ended?.fixtureWithdrawn ? { memberId: target.id, at: ended.leftAt } : null,
+    },
+  } as const;
 
-  if (league.ownerId !== input.userId) return { ok: true, data: null };
+  if (league.ownerId !== input.userId) return departed;
   const [heir] = [...remaining].sort(
     (a, b) =>
       Number(b.isCoCommissioner) - Number(a.isCoCommissioner) ||
       a.joinedAt.getTime() - b.joinedAt.getTime() ||
       (a.userId < b.userId ? -1 : 1)
   );
-  if (!heir) return { ok: true, data: null };
+  if (!heir) return departed;
 
   await tx.league.update({ where: { id: league.id }, data: { ownerId: heir.userId } });
   await tx.leagueMember.updateMany({
@@ -451,7 +472,7 @@ export async function removeDeletedAccountFromLeague(
       },
     },
   });
-  return { ok: true, data: null };
+  return departed;
 }
 
 /** Leagues created before settings were required fall back to the default league size. */
@@ -504,9 +525,9 @@ function nextDefaultTeamName(
 
 /**
  * Adds a manager to a league that is still forming: before its draft starts and before its
- * competition is published. The league row is locked before membership is read, so concurrent joins
- * queue behind each other and cannot both take the last slot, and a join that waits for publication
- * sees it.
+ * competition is published (again, if a departure withdrew its fixture). The league row is locked
+ * before membership is read, so concurrent joins queue behind each other and cannot both take the last
+ * slot, and a join that waits for publication sees it.
  */
 export async function joinLeague(
   input: JoinLeagueInput,
@@ -564,7 +585,8 @@ export async function joinLeague(
     if (hasDraftStarted(draft)) {
       return fail('draft-started', 'League is no longer accepting new members');
     }
-    // Publication built fixtures for the teams it had; a team joining later would never play.
+    // Publication built fixtures for the teams it had; a team joining later would never play. A
+    // departure before the draft withdraws the fixture, which opens joining again.
     if (
       league.settings &&
       (league.settings.competitionPublishedAt || league.settings.competitionStatus !== 'SETUP')

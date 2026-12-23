@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   firebaseAdminIsDisabled: vi.fn(() => false),
   isServerDevelopmentAuthEnabled: vi.fn(() => false),
   removeDeletedAccountFromLeague: vi.fn(),
+  publishLeagueSystemMessage: vi.fn(),
   tx: {
     session: { deleteMany: vi.fn() },
     user: {
@@ -40,6 +41,10 @@ vi.mock('@/lib/devAuth', () => ({
 
 vi.mock('@/server/leagues/memberCommands', () => ({
   removeDeletedAccountFromLeague: mocks.removeDeletedAccountFromLeague,
+}));
+
+vi.mock('@/server/leagues/social/socialSystemEvents', () => ({
+  publishLeagueSystemMessage: mocks.publishLeagueSystemMessage,
 }));
 
 vi.mock('@/lib/prisma', () => ({
@@ -157,6 +162,35 @@ describe('DELETE /api/account', () => {
     expect(mocks.tx.user.update).not.toHaveBeenCalled();
     expect(mocks.deleteUser).not.toHaveBeenCalled();
     expect(response.headers.get('set-cookie')).toBeNull();
+  });
+
+  it('deletes the account even when the post about the withdrawn fixture fails', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    mocks.getAuthenticatedUserId.mockResolvedValue('user-member-1');
+    mocks.tx.user.findUnique.mockResolvedValue({
+      id: 'user-member-1',
+      _count: { leagues: 2, ownedLeagues: 0 },
+    });
+    mocks.tx.league.findMany.mockResolvedValueOnce([{ id: 'league-1' }, { id: 'league-2' }]);
+    mocks.removeDeletedAccountFromLeague
+      .mockResolvedValueOnce({
+        ok: true,
+        data: { fixtureWithdrawn: { memberId: 'member-1', at: new Date('2026-12-23T00:00:00Z') } },
+      })
+      .mockResolvedValueOnce({ ok: true, data: { fixtureWithdrawn: null } });
+    mocks.publishLeagueSystemMessage.mockRejectedValue(new Error('database down'));
+
+    const response = await DELETE(
+      new NextRequest('http://localhost/api/account', { method: 'DELETE' })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.publishLeagueSystemMessage).toHaveBeenCalledOnce();
+    expect(mocks.publishLeagueSystemMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ leagueId: 'league-1' })
+    );
+    expect(mocks.deleteUser).toHaveBeenCalledWith('user-member-1');
+    warn.mockRestore();
   });
 
   it('succeeds idempotently when Firebase Auth reports auth/user-not-found', async () => {

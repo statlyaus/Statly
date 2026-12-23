@@ -11,7 +11,11 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { prisma } from '@/lib/prisma';
 import { publishCompetition } from '@/server/leagues/competitionService';
-import { findPrismaLeagueIdByInviteCode, joinLeague } from '@/server/leagues/memberCommands';
+import {
+  findPrismaLeagueIdByInviteCode,
+  joinLeague,
+  removeDeletedAccountFromLeague,
+} from '@/server/leagues/memberCommands';
 import { activateLeagueSeason } from './helpers/leagueSeason';
 
 // Publication looks up AFL round timings; `duringPublish` runs once inside that lookup, after
@@ -492,6 +496,19 @@ describe('joining while the competition is published', () => {
 
     expect(joined.ok || published.ok).toBe(true);
     if (!joined.ok) expect(joined).toMatchObject({ code: 'competition-published' });
+    await expectEveryActiveTeamScheduled();
+  });
+
+  it('opens joining again once a departure before the draft withdraws the fixture', async () => {
+    expect(await publish()).toMatchObject({ ok: true });
+    expect(await joinLate()).toMatchObject({ ok: false, code: 'competition-published' });
+
+    await prisma.$transaction((tx) =>
+      removeDeletedAccountFromLeague(tx, { leagueId: RACE.leagueId, userId: raceUserIds[1] })
+    );
+
+    expect(await joinLate()).toMatchObject({ ok: true, data: { memberCount: 4 } });
+    expect(await publish()).toMatchObject({ ok: true });
     await expectEveryActiveTeamScheduled();
   });
 });

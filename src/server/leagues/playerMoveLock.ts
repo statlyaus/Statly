@@ -261,7 +261,7 @@ async function findOpenLineupRounds(
       fallbackLockAt: true,
     },
   });
-  // A new season before its fixture is published: only setup lineups exist, and all can change.
+  // No fixture is published (a new season, or one that was withdrawn): every lineup can change.
   if (rounds.length === 0) return { seasonId, fromRound: 1, lockedRounds: [] };
   const fromRound = findFirstOpenRound(rounds, now);
   if (fromRound === null) return null;

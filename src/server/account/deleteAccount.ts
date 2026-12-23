@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { adminAuth, firebaseAdminIsDisabled } from '@/lib/firebaseAdmin';
 import { DEVELOPMENT_AUTH_USER_ID, isServerDevelopmentAuthEnabled } from '@/lib/devAuth';
+import { announceFixtureWithdrawn } from '@/server/leagues/memberActivity';
 import { removeDeletedAccountFromLeague } from '@/server/leagues/memberCommands';
 
 export type DeleteAccountResult =
@@ -15,6 +16,11 @@ export type DeleteAccountResult =
   | { prismaOutcome: 'draft-running'; message: string; firebaseDeleted: false };
 
 type Tx = Prisma.TransactionClient;
+
+interface PrismaDeletion {
+  outcome: 'deleted' | 'anonymised' | 'not-found';
+  withdrawnFixtures: Parameters<typeof announceFixtureWithdrawn>[0][];
+}
 
 /** Rolls the deletion transaction back when a league refuses it. */
 class DraftRunningError extends Error {}
@@ -44,9 +50,10 @@ async function removeTippingData(tx: Tx, userId: string) {
 /**
  * The Prisma half of the deletion, in one transaction. Each league the account is active in or owns
  * goes through removeDeletedAccountFromLeague first; a league whose draft is under way throws
- * DraftRunningError, which rolls back everything, sessions and tipping included.
+ * DraftRunningError, which rolls back everything, sessions and tipping included. Returns the leagues
+ * whose published fixture was withdrawn, for the caller to announce once this has committed.
  */
-async function deleteFromPrisma(userId: string) {
+async function deleteFromPrisma(userId: string): Promise<PrismaDeletion> {
   return prisma.$transaction(async (tx) => {
     await tx.session.deleteMany({ where: { userId } });
 
@@ -64,7 +71,7 @@ async function deleteFromPrisma(userId: string) {
     });
 
     if (!existingUser) {
-      return 'not-found' as const;
+      return { outcome: 'not-found', withdrawnFixtures: [] };
     }
 
     // Sorted, so two deletions lock shared leagues in the same order.
@@ -73,9 +80,12 @@ async function deleteFromPrisma(userId: string) {
       orderBy: { id: 'asc' },
       select: { id: true },
     });
+    const withdrawnFixtures: PrismaDeletion['withdrawnFixtures'] = [];
     for (const league of leagues) {
       const removed = await removeDeletedAccountFromLeague(tx, { leagueId: league.id, userId });
       if (!removed.ok) throw new DraftRunningError(removed.message);
+      const { fixtureWithdrawn } = removed.data;
+      if (fixtureWithdrawn) withdrawnFixtures.push({ leagueId: league.id, ...fixtureWithdrawn });
     }
 
     await removeTippingData(tx, userId);
@@ -85,7 +95,7 @@ async function deleteFromPrisma(userId: string) {
 
     if (!hasLeagueReferences) {
       await tx.user.delete({ where: { id: userId } });
-      return 'deleted' as const;
+      return { outcome: 'deleted', withdrawnFixtures };
     }
 
     // Active memberships were ended above; this anonymises every team the account ever had.
@@ -104,7 +114,7 @@ async function deleteFromPrisma(userId: string) {
       },
     });
 
-    return 'anonymised' as const;
+    return { outcome: 'anonymised', withdrawnFixtures };
   });
 }
 
@@ -114,18 +124,22 @@ async function deleteFromPrisma(userId: string) {
  * Users without league history are hard-deleted. Users with league ownership or memberships have
  * their profile and memberships anonymised and deactivated inside one transaction so historical
  * drafts, matchups, and trades keep referential integrity. While any of their leagues has a draft
- * under way the deletion is refused and nothing changes, Firebase included.
+ * under way the deletion is refused and nothing changes, Firebase included. A league whose published
+ * fixture was withdrawn is told in its Activity; a failed post never fails the deletion.
  */
 export async function deleteAccountForUser(userId: string): Promise<DeleteAccountResult> {
-  let prismaOutcome: 'deleted' | 'anonymised' | 'not-found';
+  let deletion: PrismaDeletion;
   try {
-    prismaOutcome = await deleteFromPrisma(userId);
+    deletion = await deleteFromPrisma(userId);
   } catch (error) {
     if (error instanceof DraftRunningError) {
       return { prismaOutcome: 'draft-running', message: error.message, firebaseDeleted: false };
     }
     throw error;
   }
+  const { outcome: prismaOutcome, withdrawnFixtures } = deletion;
+  // Before the sign-in is removed: a retry after Firebase fails finds no membership left to report.
+  await Promise.all(withdrawnFixtures.map(announceFixtureWithdrawn));
 
   const isLocalDevAccount = isServerDevelopmentAuthEnabled() && userId === DEVELOPMENT_AUTH_USER_ID;
 

@@ -1367,8 +1367,8 @@ export async function recalculateLeagueRoundMatchups({
 
   const fixtureVersion = settings.league.settings.competitionRulesVersion;
   const seasonId = activeSeasonIdOf(settings.league);
-  // A league back in setup after an earlier publication has started a new season: its fixture
-  // version still names last season's rounds, which are history and are never re-scored.
+  // A league back in setup after an earlier publication has started a new season, whose fixture
+  // version still names last season's rounds, or had its fixture withdrawn. Neither is ever scored.
   const seasonNotPublished = {
     round,
     status: 'SCHEDULED' as const,

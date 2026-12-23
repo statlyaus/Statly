@@ -20,12 +20,15 @@ const tx = {
   league: { findUnique: vi.fn(), update: vi.fn() },
   leagueMember: { update: vi.fn(), updateMany: vi.fn() },
   leagueCompetitionAudit: { create: vi.fn() },
+  leagueSettings: { updateMany: vi.fn() },
 };
 const client = { $transaction: (fn: (t: typeof tx) => unknown) => fn(tx) } as never;
 
 describe('membership changes are audited (league-21)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // No published fixture to withdraw.
+    tx.leagueSettings.updateMany.mockResolvedValue({ count: 0 });
     tx.league.findUnique.mockResolvedValue({
       id: 'league-1',
       ownerId: 'owner',

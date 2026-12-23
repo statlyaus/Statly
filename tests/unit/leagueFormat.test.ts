@@ -107,6 +107,8 @@ function departureTx(bloodsuckerMemberId: string | null) {
           : null
       ),
       update: vi.fn(async () => ({})),
+      // No published fixture to withdraw.
+      updateMany: vi.fn(async () => ({ count: 0 })),
     },
     leagueCompetitionAudit: { create: vi.fn(async () => ({})) },
   };

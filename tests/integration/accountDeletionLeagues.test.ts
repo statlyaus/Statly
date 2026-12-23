@@ -2,7 +2,8 @@
  * Deleting a Statly account while it is in fantasy leagues. A running draft (started, not finished)
  * refuses the deletion before anything changes. Before the draft, the team leaves the draft order
  * and a departing Bloodsucker is cleared. A league the account owned passes to an active
- * co-commissioner, else the manager who joined first, so someone can still run it.
+ * co-commissioner, else the manager who joined first, so someone can still run it. A fixture already
+ * published before the draft is withdrawn, so the league can take a new team and publish again.
  */
 import {
   DraftDirection,
@@ -14,6 +15,18 @@ import {
 } from '@prisma/client';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+// Publication looks up AFL round timings; `duringPublish` runs once inside that lookup, after
+// publication has read the teams and before it writes the fixtures.
+const publishHook = vi.hoisted(() => ({ duringPublish: null as null | (() => Promise<unknown>) }));
+vi.mock('server-only', () => ({}));
+vi.mock('@/server/etl/etlRoundData', () => ({
+  getRoundMatches: async () => {
+    const run = publishHook.duringPublish;
+    publishHook.duringPublish = null;
+    await run?.();
+    return [];
+  },
+}));
 vi.mock('@/lib/firebaseAdmin', () => ({
   adminAuth: { deleteUser: vi.fn() },
   firebaseAdminIsDisabled: () => true,
@@ -21,6 +34,14 @@ vi.mock('@/lib/firebaseAdmin', () => ({
 
 import { prisma } from '@/lib/prisma';
 import { deleteAccountForUser } from '@/server/account/deleteAccount';
+import { publishCompetition } from '@/server/leagues/competitionService';
+import { loadLineupRoundSummaries } from '@/server/leagues/lineupService';
+import {
+  loadLeagueMatchupReadModel,
+  recalculateLeagueRoundMatchups,
+} from '@/server/leagues/matchupReadModel';
+import { joinLeague } from '@/server/leagues/memberCommands';
+import { getAuthorizedLeagueSeasonState } from '@/server/leagues/seasonState';
 import { activateLeagueSeason } from './helpers/leagueSeason';
 
 const P = 'int-acctdel';
@@ -30,6 +51,11 @@ const DRAFT = `${P}-draft`;
 const SETTINGS = `${P}-settings`;
 const users = [1, 2, 3].map((n) => `${P}-user-${n}`);
 const members = [1, 2, 3].map((n) => `${P}-member-${n}`);
+// Two more teams, so a published league still has the four a competition needs after one leaves,
+// and a coach who is not in the league yet.
+const extraUsers = [4, 5].map((n) => `${P}-user-${n}`);
+const extraMembers = [4, 5].map((n) => `${P}-member-${n}`);
+const NEW_COACH = `${P}-user-new`;
 // Sorts before LEAGUE, so deletion reaches it first.
 const EARLIER = `${P}-a-league`;
 
@@ -45,7 +71,7 @@ async function removeFixture() {
       where: { id: { in: [SETTINGS, `${EARLIER}-settings`] } },
     });
     await tx.session.deleteMany({ where: { userId: { in: users } } });
-    await tx.user.deleteMany({ where: { id: { in: users } } });
+    await tx.user.deleteMany({ where: { id: { in: [...users, ...extraUsers, NEW_COACH] } } });
   });
 }
 
@@ -143,7 +169,10 @@ const league = () =>
     },
   });
 
-beforeEach(removeFixture);
+beforeEach(async () => {
+  publishHook.duringPublish = null;
+  await removeFixture();
+});
 afterAll(removeFixture);
 
 describe('deleting an account that is in a fantasy league', () => {
@@ -298,5 +327,218 @@ describe('deleting an account that is in a fantasy league', () => {
     });
 
     expect((await league()).ownerId).toBe(users[0]);
+  });
+});
+
+/** Five teams and rules that publish: five rounds keep the byes even for four or five teams. */
+async function seedFiveTeams(status: DraftStatus = DraftStatus.SCHEDULED) {
+  await seed(status);
+  await prisma.user.createMany({
+    data: extraUsers.map((id) => ({
+      id,
+      email: `${id}@statly.local`,
+      passwordHash: 'x',
+      displayName: id,
+    })),
+  });
+  await prisma.leagueMember.createMany({
+    data: extraMembers.map((id, i) => ({
+      id,
+      leagueId: LEAGUE,
+      userId: extraUsers[i],
+      role: LeagueRole.MANAGER,
+      teamName: `Team ${i + 4}`,
+      draftSlot: i + 4,
+    })),
+  });
+  await prisma.draftOrder.createMany({
+    data: extraMembers.map((memberId, i) => ({ draftId: DRAFT, memberId, slot: i + 4 })),
+  });
+  await prisma.leagueSettings.update({
+    where: { id: SETTINGS },
+    data: { rosterSize: 30, maxTeams: 5 },
+  });
+}
+
+const publish = () =>
+  publishCompetition({
+    leagueId: LEAGUE,
+    actorMemberId: members[0],
+    rules: {
+      seasonStartAflRound: 1,
+      regularSeasonRounds: 5,
+      finalsTeams: 0,
+      fixtureGenerationMode: 'AUTOMATIC',
+      lockPolicy: 'INDIVIDUAL_GAME_START',
+      interchangeSlots: 0,
+      standingsTieBreakCategory: 'goals',
+      excludedAflRounds: [],
+    },
+  });
+const competition = () =>
+  prisma.leagueSettings.findUniqueOrThrow({
+    where: { id: SETTINGS },
+    select: {
+      competitionStatus: true,
+      competitionPublishedAt: true,
+      scoringSettingsLockedAt: true,
+      competitionRulesVersion: true,
+    },
+  });
+const WITHDRAWN = {
+  competitionStatus: 'SETUP',
+  competitionPublishedAt: null,
+  scoringSettingsLockedAt: null,
+};
+const joinNewCoach = () =>
+  joinLeague({ leagueId: LEAGUE, userId: NEW_COACH, teamName: 'New team' });
+/** Every team named by a fixture stored for the league, whatever its version. */
+async function scheduledTeams() {
+  const rows = await prisma.leagueMatchup.findMany({ where: { leagueId: LEAGUE } });
+  const ids = rows.flatMap((row) => [row.homeMemberId, row.awayMemberId, row.byeMemberId]);
+  return [...new Set(ids.filter((id): id is string => id !== null))].sort();
+}
+const activity = () =>
+  prisma.socialMessage.findMany({
+    where: { leagueId: LEAGUE, type: 'SYSTEM' },
+    select: { content: true, relatedEntityType: true },
+  });
+const removalAudit = async () =>
+  (
+    await prisma.leagueCompetitionAudit.findFirstOrThrow({
+      where: { leagueId: LEAGUE, eventType: 'MEMBER_REMOVED' },
+    })
+  ).payloadJson;
+
+/** Waits until a database session is queued behind `pid` for a lock, and returns its id. */
+async function sessionBlockedBy(pid: number): Promise<number> {
+  for (let attempt = 0; attempt < 150; attempt += 1) {
+    const [waiting] = await prisma.$queryRaw<{ pid: number }[]>`
+      SELECT pid FROM pg_stat_activity
+      WHERE datname = current_database() AND ${pid}::int = ANY(pg_blocking_pids(pid))`;
+    if (waiting) return waiting.pid;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error(`No session queued behind ${pid}`);
+}
+
+describe('deleting an account after the fixture is published', () => {
+  it('withdraws the fixture before the draft, records it and tells the league', async () => {
+    await seedFiveTeams();
+    expect(await publish()).toMatchObject({ ok: true, fixtureVersion: 1 });
+
+    await deleteAccountForUser(users[1]);
+
+    expect(await competition()).toEqual({ ...WITHDRAWN, competitionRulesVersion: 2 });
+    expect(await removalAudit()).toMatchObject({
+      memberId: members[1],
+      reason: 'ACCOUNT_DELETED',
+      fixtureWithdrawn: true,
+    });
+    expect(await activity()).toEqual([
+      {
+        relatedEntityType: 'MEMBER_LEFT',
+        content:
+          'A coach left the league. The fixture has been withdrawn and the league is open to new teams. The commissioner will publish a new one before the draft.',
+      },
+    ]);
+  });
+
+  it('shows no fixture anywhere until the commissioner publishes again', async () => {
+    await seedFiveTeams();
+    await publish();
+
+    await deleteAccountForUser(users[1]);
+
+    // The withdrawn rounds are still stored; no reader may return them.
+    expect(await prisma.leagueCompetitionRound.count({ where: { leagueId: LEAGUE } })).toBe(5);
+    await expect(
+      getAuthorizedLeagueSeasonState({ leagueId: LEAGUE, userId: users[0] })
+    ).resolves.toMatchObject({ ok: true, data: { competitionStatus: 'SETUP', schedule: [] } });
+    await expect(loadLineupRoundSummaries(LEAGUE)).resolves.toEqual([]);
+    await expect(
+      loadLeagueMatchupReadModel({ leagueId: LEAGUE, userId: users[0], round: 1, canManage: true })
+    ).resolves.toMatchObject({ competitionStatus: 'SETUP', availableRounds: [], matchups: [] });
+    await expect(
+      recalculateLeagueRoundMatchups({ leagueId: LEAGUE, round: 1 })
+    ).resolves.toMatchObject({ blocked: 'COMPETITION_NOT_PUBLISHED' });
+  });
+
+  it('lets a new coach join, and a new fixture names only the teams now in the league', async () => {
+    await seedFiveTeams();
+    await publish();
+    await expect(joinNewCoach()).resolves.toMatchObject({
+      ok: false,
+      code: 'competition-published',
+    });
+
+    await deleteAccountForUser(users[1]);
+    const joined = await joinNewCoach();
+
+    expect(joined).toMatchObject({ ok: true, data: { memberCount: 5, draftSlot: 5 } });
+    expect(await publish()).toMatchObject({ ok: true, fixtureVersion: 3 });
+    const newMember = joined.ok ? joined.data.member.id : '';
+    expect(await scheduledTeams()).toEqual(
+      [members[0], members[2], ...extraMembers, newMember].sort()
+    );
+    expect(await order()).toEqual(
+      [members[0], members[2], ...extraMembers, newMember].map((id, i) => `${i + 1}:${id}`)
+    );
+  });
+
+  it('leaves a league that is still in setup alone, and posts nothing', async () => {
+    await seedFiveTeams();
+
+    await deleteAccountForUser(users[1]);
+
+    expect(await competition()).toEqual({ ...WITHDRAWN, competitionRulesVersion: 0 });
+    expect(await removalAudit()).not.toHaveProperty('fixtureWithdrawn');
+    expect(await activity()).toEqual([]);
+  });
+
+  it('keeps the fixture of a league that has drafted', async () => {
+    await seedFiveTeams(DraftStatus.COMPLETED);
+    await publish();
+    const before = await competition();
+
+    await deleteAccountForUser(users[1]);
+
+    expect(before).toMatchObject({ competitionStatus: 'PENDING', competitionRulesVersion: 1 });
+    expect(await competition()).toEqual(before);
+    expect(await scheduledTeams()).toContain(members[1]);
+    expect(await removalAudit()).not.toHaveProperty('fixtureWithdrawn');
+    expect(await activity()).toEqual([]);
+    await expect(joinNewCoach()).resolves.toMatchObject({ ok: false, code: 'draft-started' });
+  });
+
+  it('refuses a publication that read the teams before the deletion', async () => {
+    await seedFiveTeams();
+    publishHook.duringPublish = () => deleteAccountForUser(users[1]);
+
+    expect(await publish()).toMatchObject({ ok: false });
+
+    expect(await competition()).toMatchObject(WITHDRAWN);
+    expect(await scheduledTeams()).toEqual([]);
+  });
+
+  it('withdraws a publication that commits while the deletion waits for the league', async () => {
+    await seedFiveTeams();
+    let deletion: ReturnType<typeof deleteAccountForUser> | undefined;
+    let publication: ReturnType<typeof publish> | undefined;
+
+    // Holding the League row queues publication first and the deletion behind it.
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "League" WHERE id = ${LEAGUE} FOR UPDATE`;
+      const [{ pid }] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+      publication = publish();
+      const publisher = await sessionBlockedBy(pid);
+      deletion = deleteAccountForUser(users[1]);
+      await sessionBlockedBy(publisher);
+    });
+
+    await expect(publication).resolves.toMatchObject({ ok: true, fixtureVersion: 1 });
+    await expect(deletion).resolves.toMatchObject({ prismaOutcome: 'anonymised' });
+    expect(await competition()).toEqual({ ...WITHDRAWN, competitionRulesVersion: 2 });
+    await expect(joinNewCoach()).resolves.toMatchObject({ ok: true });
   });
 });
