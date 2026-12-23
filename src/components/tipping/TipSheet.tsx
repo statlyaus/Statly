@@ -14,7 +14,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
 import { clearTippingJokerRound, saveRoundTips, setTippingJokerRound } from '@/lib/tippingClient';
 import { cn } from '@/lib/utils';
-import type { GauntletView } from '@/server/tipping/gauntlet';
+import type { GauntletCard } from '@/server/tipping/gauntletView';
 import type {
   TippingCompSummary,
   TippingRoundMatch,
@@ -60,7 +60,7 @@ export function TipSheet({
 }: {
   readonly initialView: TippingRoundView;
   readonly comps?: readonly TippingCompSummary[];
-  readonly gauntlet?: GauntletView | null;
+  readonly gauntlet?: GauntletCard | null;
 }): React.JSX.Element {
   const [view, setView] = useState(initialView);
   const [draft, setDraft] = useState<Draft>(() => draftFrom(initialView));

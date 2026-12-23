@@ -91,7 +91,7 @@ scored is stored, so a corrected result re-scores every comp the next time it is
   after a renew does not change the renewal. Carried tipsters are not
   notified; the new comp shows at the top of their comps list with a note that they can leave.
   Deleting either comp keeps the other.
-- Deleting a Statly account removes its tips and memberships. Each comp it owned passes to the
+- Deleting a Statly account removes its tips, Gauntlet picks and memberships. Each comp it owned passes to the
   tipster who joined next, or is deleted when nobody else is in it.
 - A comp is visible only to its members; to anyone else it reads as not found.
 
@@ -112,16 +112,85 @@ replaced it, so a home and away swap keeps the tip, its margin and its place in 
 (`tipLookup`). If the tipster has a tip on both rows, the one on the current row counts. A tip on a
 match moved to another round no longer counts; the tipster tips the moved match again.
 
+## The Gauntlet
+
+Everyone on Statly Tipping plays in one Gauntlet a season (`/tipping/gauntlet`,
+`TippingGauntletPick`). Pick one club to win each round. Win or draw and you stay in; lose or miss a
+pick and you are out. The last player in wins. The rules are in `src/server/tipping/gauntletRules.ts`
+and are worked out on read, like tipping scores: nothing about who is in, out or has won is stored.
+
+### Rounds and entries
+
+- Home and away rounds from Round 1 count. The Opening Round and finals do not. The fixture does not
+  mark finals and numbers them on from the last round, so trailing rounds with no more matches than a
+  third of the season's clubs (six for 18 clubs) are taken as finals (`countedRounds`).
+- A Round 1 pick is the entry, saved before the first Round 1 match starts. After that nobody can
+  join, and a player already in can change their Round 1 pick until its match starts.
+- An account needs a name of its own before it can pick, because other players see it. One with no
+  name, or the "Tipster" that saving a tip gives a new account, is refused (`name-required`) and shows
+  as "Player" anywhere it is already listed.
+
+### How a round goes
+
+| Case                                               | What happens                                              |
+| -------------------------------------------------- | --------------------------------------------------------- |
+| The club wins                                      | Still in; the winning margin is added to theirs           |
+| The club draws                                     | Still in; nothing added                                   |
+| The club loses                                     | Out                                                       |
+| No pick when the last match they can use starts    | Out                                                       |
+| The match is abandoned                             | Still in; nothing added; the club comes back              |
+| Home and away swap, or the club has a new opponent | The pick stays with the club                              |
+| The match moves to another round                   | Pick again; if it is too late to, still in, nothing added |
+| None of the clubs they have left play that round   | Still in; nothing added                                   |
+
+- A club can be picked once until every club in the season has been used, and then they all come back.
+  A pick made ahead uses its club for saving other picks. Once a round is under way, going out for no
+  pick depends only on the clubs used in earlier rounds.
+- `saveGauntletPick` locks the account's `User` row, reads the season again and checks the time after
+  that, so two saves at once cannot use one club twice. A pick is found by its match, or else by its
+  club in that round, in the save and on the page alike.
+
+### Winning
+
+- Once a round is over for everyone still in, one player left has won.
+- If everyone left goes out in the same round, the highest margin among them wins. Players level on
+  margin share it.
+- If several are still in after the last home and away round, the highest margin among them wins.
+- Nothing after the deciding round counts.
+
+### What other players see
+
+Another player's pick shows once its match has started. Until then their row says only that it is
+hidden, which is also what it says when they have not picked. Rows are in order of margin, then name,
+and carry no user id. A page holds up to 200 rows, with the viewer's own always among them.
+
+### Which round the page is on
+
+The page stays on a round while one of its matches is still to start before the next round does, or
+started in the last six hours and has no result. A player who can still pick in an earlier round is
+kept on that one (`roundInPlay`).
+
+### Known limits
+
+- The fixture does not say when a match moved to another round, so a player whose match moved early
+  and who never picked again stays in.
+- The row a moved match leaves behind can still be picked until its old start time, because tipping
+  only finds out then that the AFL no longer lists it ("Fixture rows the AFL no longer lists"). A
+  pick on it has no match to lose, so that player stays in.
+- If a result is corrected after the next round has started, a player it brings back may have no pick
+  for that round, and goes out for missing it.
+- A match put back for weeks holds up the winner until it is played, if a player still in has picked
+  from it or can.
+- A player who has gone out can still win on margin if everyone else goes out in the same round.
+
 ## Side-games and match intel
 
-- **Match intel (`src/server/tipping/matchIntel.ts`):** Every match card on the tip sheet and Gauntlet
+- **Match intel (`src/server/tipping/matchIntel.ts`):** Every match card on the tip sheet
   derives objective AFL ladder rank, W–L–D record (falling back to the prior season's ladder before
   Round 1 results land), last-5 form pips, last-5 head-to-head results, and home venue record purely
-  from stored `AflMatch` and `AflMatchResult` rows. Pre-bounce privacy is preserved: other tipsters'
+  from stored `AflMatch` and `AflMatchResult` rows. The Gauntlet uses only the ladder place and record,
+  and only this season's. Pre-bounce privacy is preserved: other tipsters'
   picks and tip splits still appear only once a match has locked.
-- **The Gauntlet (`TippingGauntletPick`, `/tipping/gauntlet`):** Pick one AFL club per round to win,
-  with no club reused in the same season. A win or draw survives; a loss or a missed round eliminates
-  you. An abandoned match neither eliminates you nor burns the club.
 - **Joker round (`TippingJokerRound`, `TippingComp.jokerEnabled`):** Each tipster may activate one
   2× Joker round per season before that round's first match bounces. Comps can opt in to Joker
   scoring before the season starts. The tip sheet offers it only to someone in a comp that has it on,
@@ -142,5 +211,6 @@ Reminders before the first lock of a round and a confidence mode are candidates 
 ## Local walkthrough
 
 `npm run dev:seed:tipping` (loopback database only) writes a made-up 2090 season around the current
-time and a five-tipster comp run by the development tester (code `DEVTIP27`). Open
-`/tipping/play?season=2090` and `/tipping/comps`.
+time and a five-tipster comp run by the development tester (code `DEVTIP27`). The same five are in
+the season's Gauntlet: one is out, and the tester is in with no Round 3 pick. Open
+`/tipping/play?season=2090`, `/tipping/gauntlet?season=2090` and `/tipping/comps`.

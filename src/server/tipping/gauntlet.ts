@@ -1,88 +1,55 @@
 /**
- * The Gauntlet (AFL tipping survival side-game): pick one club each round to win, with no club
- * reused during the season. Win or draw survives; a loss or a missed round eliminates you.
- *
- * Survival status is derived on read from the fixture, official results, and stored Gauntlet picks,
- * just like standard tipping scores.
+ * The Gauntlet: what its page and the tip sheet's card show, and saving a pick. The rules are in
+ * gauntletRules.ts; this file loads the season, turns the pool into a view that never carries
+ * another player's pick before its match starts, and guards the write.
  */
-import { Prisma, type PrismaClient } from '@prisma/client';
+import type { PrismaClient } from '@prisma/client';
 
-import { buildExternalUserEmail } from '@/lib/externalUserEmail';
 import { prisma } from '@/lib/prisma';
 
+import { loadSeasonFixture, loadSeasonResults, tipSheetSeason } from './fixture';
 import {
-  tipSheetSeason,
-  loadSeasonFixture,
-  loadSeasonResults,
-  type TippingFixtureRow,
-} from './fixture';
-import { loadRoundMatchIntel, type MatchIntel } from './matchIntel';
-import { currentRound } from './readModels';
-import { resultFor, resultIndex, type TippingResult } from './scoring';
+  clubConflict,
+  clubsLeft,
+  gauntletSeason,
+  pickedMatch,
+  playGauntlet,
+  roundInPlay,
+  type GauntletPlayer,
+  type GauntletPool,
+  type GauntletRound,
+  type GauntletSeason,
+  type PlayedRound,
+  type StoredGauntletPick,
+} from './gauntletRules';
+import type {
+  GauntletCard,
+  GauntletHistoryEntry,
+  GauntletLadderSpot,
+  GauntletMatchOption,
+  GauntletPhase,
+  GauntletPlayerRow,
+  GauntletResult,
+  GauntletView,
+  GauntletWinner,
+} from './gauntletView';
+import { loadRoundMatchIntel, type MatchIntel, type TeamLadderStanding } from './matchIntel';
 
-export type GauntletPickOutcome = 'open' | 'pending' | 'survived' | 'eliminated' | 'void';
-
-export interface StoredGauntletPick {
-  readonly round: number;
-  readonly matchUid: string;
-  readonly pickedClub: string;
-}
-
-export interface GauntletRoundHistory {
-  readonly round: number;
-  readonly matchUid: string | null;
-  readonly pickedClub: string | null;
-  readonly opponent: string | null;
-  readonly outcome: GauntletPickOutcome | 'missed';
-  readonly scoreLine: string | null;
-}
-
-export interface GauntletEvaluation {
-  readonly alive: boolean;
-  readonly eliminatedRound: number | null;
-  readonly eliminatedReason: string | null;
-  readonly roundsSurvived: number;
-  /** Clubs already used in another round (maps club name -> round number). */
-  readonly usedClubs: Readonly<Record<string, number>>;
-  readonly history: readonly GauntletRoundHistory[];
-}
-
-export interface GauntletMatchOption {
-  readonly matchUid: string;
-  readonly homeTeam: string;
-  readonly awayTeam: string;
-  readonly venue: string;
-  readonly startTimeUtc: string;
-  readonly locked: boolean;
-  readonly homeUsedInRound: number | null;
-  readonly awayUsedInRound: number | null;
-  readonly intel: MatchIntel | null;
-}
-
-export interface GauntletView {
-  readonly season: number;
-  readonly round: number;
-  readonly rounds: readonly number[];
-  readonly alive: boolean;
-  readonly eliminatedRound: number | null;
-  readonly eliminatedReason: string | null;
-  readonly roundsSurvived: number;
-  readonly survivorsCount: number;
-  readonly entrantsCount: number;
-  readonly currentPick: {
-    readonly matchUid: string;
-    readonly pickedClub: string;
-    readonly locked: boolean;
-    readonly outcome: GauntletPickOutcome;
-  } | null;
-  readonly usedClubs: Readonly<Record<string, number>>;
-  readonly history: readonly GauntletRoundHistory[];
-  readonly matches: readonly GauntletMatchOption[];
-}
+export type {
+  GauntletCard,
+  GauntletHistoryEntry,
+  GauntletMatchOption,
+  GauntletPlayerRow,
+  GauntletResult,
+  GauntletView,
+} from './gauntletView';
 
 export type GauntletCommandCode =
   | 'invalid-input'
-  | 'not-found'
+  | 'name-required'
+  | 'entries-closed'
+  | 'enter-first'
+  | 'finished'
   | 'eliminated'
   | 'club-already-used'
   | 'match-locked'
@@ -91,284 +58,406 @@ export type GauntletCommandCode =
 export type GauntletCommandResult<T> =
   { ok: true; data: T } | { ok: false; code: GauntletCommandCode; message: string };
 
-export function evaluateGauntlet(input: {
-  readonly fixture: readonly TippingFixtureRow[];
-  readonly results: readonly TippingResult[] | ReadonlyMap<string, TippingResult>;
-  readonly picks: readonly StoredGauntletPick[];
-  readonly now: Date;
-}): GauntletEvaluation {
-  const index =
-    input.results instanceof Map ? input.results : resultIndex(input.results as TippingResult[]);
-  const byRound = new Map<number, TippingFixtureRow[]>();
-  for (const match of input.fixture) {
-    const list = byRound.get(match.round) ?? [];
-    list.push(match);
-    byRound.set(match.round, list);
-  }
-  const pickByRound = new Map(input.picks.map((p) => [p.round, p]));
-  const usedClubs: Record<string, number> = {};
-  const history: GauntletRoundHistory[] = [];
+type PoolClient = Pick<PrismaClient, 'aflMatch' | 'aflMatchResult' | 'tippingGauntletPick'>;
+type ReadClient = PoolClient & Pick<PrismaClient, 'user'>;
 
-  let alive = true;
-  let eliminatedRound: number | null = null;
-  let eliminatedReason: string | null = null;
-  let roundsSurvived = 0;
+const MAX_ROWS = 200;
 
-  const sortedRounds = [...byRound.keys()].sort((a, b) => a - b);
-  for (const round of sortedRounds) {
-    const matches = byRound.get(round) ?? [];
-    const pick = pickByRound.get(round);
-    const allLocked =
-      matches.length > 0 && matches.every((m) => m.startTimeUtc.getTime() <= input.now.getTime());
+/** The name saving a tip gives an account that has none (`saveTips`). */
+const PLACEHOLDER_NAME = 'Tipster';
 
-    if (!pick) {
-      if (allLocked && alive) {
-        alive = false;
-        eliminatedRound = round;
-        eliminatedReason = `Missed Gauntlet pick in ${round === 0 ? 'Opening round' : `Round ${round}`}.`;
-        history.push({
-          round,
-          matchUid: null,
-          pickedClub: null,
-          opponent: null,
-          outcome: 'missed',
-          scoreLine: null,
-        });
-      }
-      continue;
-    }
-
-    const match = matches.find(
-      (m) =>
-        m.matchUid === pick.matchUid ||
-        m.homeTeam === pick.pickedClub ||
-        m.awayTeam === pick.pickedClub
-    );
-    const opponent = match
-      ? match.homeTeam === pick.pickedClub
-        ? match.awayTeam
-        : match.homeTeam
-      : null;
-    const locked = match ? match.startTimeUtc.getTime() <= input.now.getTime() : true;
-    const res = match ? resultFor(index, match.matchUid) : null;
-
-    if (!locked) {
-      usedClubs[pick.pickedClub] = round;
-      history.push({
-        round,
-        matchUid: pick.matchUid,
-        pickedClub: pick.pickedClub,
-        opponent,
-        outcome: 'open',
-        scoreLine: null,
-      });
-      continue;
-    }
-
-    if (!res) {
-      usedClubs[pick.pickedClub] = round;
-      history.push({
-        round,
-        matchUid: pick.matchUid,
-        pickedClub: pick.pickedClub,
-        opponent,
-        outcome: 'pending',
-        scoreLine: null,
-      });
-      continue;
-    }
-
-    if (res.status === 'ABANDONED') {
-      // Abandoned matches neither eliminate nor burn the club.
-      history.push({
-        round,
-        matchUid: pick.matchUid,
-        pickedClub: pick.pickedClub,
-        opponent,
-        outcome: 'void',
-        scoreLine: 'Abandoned',
-      });
-      continue;
-    }
-
-    usedClubs[pick.pickedClub] = round;
-    const myPoints =
-      res.homeClub === pick.pickedClub
-        ? res.homePoints
-        : res.awayClub === pick.pickedClub
-          ? res.awayPoints
-          : null;
-    const oppPoints =
-      res.homeClub === pick.pickedClub
-        ? res.awayPoints
-        : res.awayClub === pick.pickedClub
-          ? res.homePoints
-          : null;
-
-    if (myPoints === null || oppPoints === null) {
-      history.push({
-        round,
-        matchUid: pick.matchUid,
-        pickedClub: pick.pickedClub,
-        opponent,
-        outcome: 'pending',
-        scoreLine: null,
-      });
-      continue;
-    }
-
-    const scoreLine = `${myPoints}–${oppPoints}`;
-    if (myPoints >= oppPoints) {
-      if (alive) roundsSurvived += 1;
-      history.push({
-        round,
-        matchUid: pick.matchUid,
-        pickedClub: pick.pickedClub,
-        opponent,
-        outcome: 'survived',
-        scoreLine,
-      });
-    } else {
-      if (alive) {
-        alive = false;
-        eliminatedRound = round;
-        eliminatedReason = `${pick.pickedClub} lost to ${opponent ?? 'their opponent'} (${scoreLine}).`;
-      }
-      history.push({
-        round,
-        matchUid: pick.matchUid,
-        pickedClub: pick.pickedClub,
-        opponent,
-        outcome: 'eliminated',
-        scoreLine,
-      });
-    }
-  }
-
-  return {
-    alive,
-    eliminatedRound,
-    eliminatedReason,
-    roundsSurvived,
-    usedClubs,
-    history,
-  };
+function ownName(displayName: string | undefined): string | null {
+  const name = displayName?.trim();
+  return name && name !== PLACEHOLDER_NAME ? name : null;
 }
 
-type GauntletReadClient = Pick<PrismaClient, 'aflMatch' | 'aflMatchResult' | 'tippingGauntletPick'>;
+interface GauntletState {
+  readonly season: GauntletSeason;
+  readonly pool: GauntletPool;
+  readonly picksByUser: ReadonlyMap<string, readonly StoredGauntletPick[]>;
+}
 
-export async function loadGauntletView(
-  input: { userId: string; season?: number; round?: number; now?: Date },
-  client: GauntletReadClient = prisma
-): Promise<GauntletView | null> {
-  const now = input.now ?? new Date();
-  const season = input.season ?? (await tipSheetSeason(now, client));
-  const fixture = await loadSeasonFixture(season, client);
-  const rounds = [...new Set(fixture.map((m) => m.round))].sort((a, b) => a - b);
-  const round = input.round ?? currentRound(fixture, now);
-  if (round === null || !rounds.includes(round)) {
-    return rounds.length === 0 && input.round === undefined
-      ? {
-          season,
-          round: 0,
-          rounds,
-          alive: true,
-          eliminatedRound: null,
-          eliminatedReason: null,
-          roundsSurvived: 0,
-          survivorsCount: 0,
-          entrantsCount: 0,
-          currentPick: null,
-          usedClubs: {},
-          history: [],
-          matches: [],
-        }
-      : null;
-  }
-
-  const [results, seasonPicks] = await Promise.all([
-    loadSeasonResults(season, client),
+async function loadState(year: number, now: Date, client: PoolClient): Promise<GauntletState> {
+  const [fixture, results, rows] = await Promise.all([
+    loadSeasonFixture(year, client),
+    loadSeasonResults(year, client),
     client.tippingGauntletPick.findMany({
-      where: { season },
+      where: { season: year },
       select: { userId: true, round: true, matchUid: true, pickedClub: true },
     }),
   ]);
-  const resIndex = resultIndex(results);
-
   const picksByUser = new Map<string, StoredGauntletPick[]>();
-  for (const row of seasonPicks) {
-    const list = picksByUser.get(row.userId) ?? [];
-    list.push({ round: row.round, matchUid: row.matchUid, pickedClub: row.pickedClub });
-    picksByUser.set(row.userId, list);
+  for (const { userId, ...pick } of rows) {
+    picksByUser.set(userId, [...(picksByUser.get(userId) ?? []), pick]);
   }
+  const season = gauntletSeason(fixture, results, now);
+  const entries = [...picksByUser].map(([userId, picks]) => ({ userId, picks }));
+  return { season, pool: playGauntlet(season, entries), picksByUser };
+}
 
-  const myPicks = picksByUser.get(input.userId) ?? [];
-  const mine = evaluateGauntlet({ fixture, results: resIndex, picks: myPicks, now });
+function opponentOf(entry: PlayedRound): string | null {
+  if (!entry.match) return null;
+  return entry.match.homeTeam === entry.club ? entry.match.awayTeam : entry.match.homeTeam;
+}
 
-  let survivorsCount = 0;
-  for (const [, userPicks] of picksByUser) {
-    const status = evaluateGauntlet({ fixture, results: resIndex, picks: userPicks, now });
-    if (status.alive) survivorsCount += 1;
-  }
+function toHistory(entry: PlayedRound): GauntletHistoryEntry {
+  const { round, outcome, club, margin } = entry;
+  return { round, outcome, club, opponent: opponentOf(entry), margin };
+}
 
-  const roundMatches = fixture.filter((m) => m.round === round);
-  const intelMap = await loadRoundMatchIntel({ season, matches: roundMatches }, client).catch(
-    () => new Map<string, MatchIntel>()
-  );
+/** The viewer's side of the pool: what the page and the card both start from. */
+interface Viewer {
+  readonly phase: GauntletPhase;
+  readonly round: GauntletRound | null;
+  readonly me: GauntletPlayer | undefined;
+  /** The viewer's `round`, while they are still being judged in it. */
+  readonly current: PlayedRound | undefined;
+}
 
-  const myRoundPick = myPicks.find((p) => p.round === round);
-  const myRoundHistory = mine.history.find((h) => h.round === round);
-  const pickedMatch = myRoundPick
-    ? roundMatches.find((m) => m.matchUid === myRoundPick.matchUid)
-    : undefined;
-  const currentPick = myRoundPick
-    ? {
-        matchUid: myRoundPick.matchUid,
-        pickedClub: myRoundPick.pickedClub,
-        locked: pickedMatch ? pickedMatch.startTimeUtc.getTime() <= now.getTime() : true,
-        outcome:
-          myRoundHistory && myRoundHistory.outcome !== 'missed' ? myRoundHistory.outcome : 'open',
-      }
-    : null;
+function viewerOf({ season, pool }: GauntletState, userId: string): Viewer {
+  const me = pool.players.find((player) => player.userId === userId);
+  const first = season.rounds[0];
+  const phase: GauntletPhase = !first
+    ? 'no-fixture'
+    : pool.decided
+      ? 'finished'
+      : me
+        ? me.outRound === null
+          ? 'in'
+          : 'out'
+        : first.started
+          ? 'closed'
+          : 'entry';
+  const round = pool.decided
+    ? season.rounds.find((counted) => counted.round === pool.decided?.round)!
+    : roundInPlay(season, phase === 'in' ? me?.history : undefined);
+  return { phase, round, me, current: me?.history.find((entry) => entry.round === round?.round) };
+}
 
-  const matches: GauntletMatchOption[] = roundMatches.map((match) => {
-    const homeUsed = mine.usedClubs[match.homeTeam];
-    const awayUsed = mine.usedClubs[match.awayTeam];
-    return {
-      matchUid: match.matchUid,
-      homeTeam: match.homeTeam,
-      awayTeam: match.awayTeam,
-      venue: match.venue,
-      startTimeUtc: match.startTimeUtc.toISOString(),
-      locked: match.startTimeUtc.getTime() <= now.getTime(),
-      homeUsedInRound: homeUsed !== undefined && homeUsed !== round ? homeUsed : null,
-      awayUsedInRound: awayUsed !== undefined && awayUsed !== round ? awayUsed : null,
-      intel: intelMap.get(match.matchUid) ?? null,
-    };
-  });
-
+function buildCard(
+  year: number,
+  { season, pool }: GauntletState,
+  { phase, round, me, current }: Viewer,
+  winners: readonly GauntletWinner[]
+): GauntletCard {
+  const pickBy =
+    phase === 'entry' ? season.rounds[0].firstStart : phase === 'in' ? current?.pickBy : null;
+  const knockout = me?.history.find((entry) => entry.round === me.outRound);
   return {
-    season,
-    round,
-    rounds,
-    alive: mine.alive,
-    eliminatedRound: mine.eliminatedRound,
-    eliminatedReason: mine.eliminatedReason,
-    roundsSurvived: mine.roundsSurvived,
-    survivorsCount,
-    entrantsCount: picksByUser.size,
-    currentPick,
-    usedClubs: mine.usedClubs,
-    history: mine.history,
-    matches,
+    season: year,
+    phase,
+    round: round?.round ?? null,
+    entrants: pool.players.length,
+    stillIn: pool.players.filter((player) => player.outRound === null).length,
+    roundsSurvived: me?.roundsSurvived ?? 0,
+    pick: current?.club
+      ? {
+          club: current.club,
+          startTimeUtc: current.match?.startTimeUtc.toISOString() ?? null,
+          outcome: current.outcome,
+          margin: current.margin,
+        }
+      : null,
+    pickBy: pickBy?.toISOString() ?? null,
+    out: phase === 'out' && knockout ? toHistory(knockout) : null,
+    winners,
   };
 }
 
-type GauntletWriteClient = Pick<
-  PrismaClient,
-  '$transaction' | 'aflMatch' | 'aflMatchResult' | 'tippingGauntletPick'
->;
+type NameOf = (userId: string) => string;
 
+function namesFrom(users: readonly { id: string; displayName: string }[]): NameOf {
+  const names = new Map(users.map((user) => [user.id, user.displayName]));
+  return (userId) => ownName(names.get(userId)) ?? 'Player';
+}
+
+function winnersOf(pool: GauntletPool, userId: string, nameOf: NameOf): GauntletWinner[] {
+  return (pool.decided?.winnerIds ?? [])
+    .map((id) => ({ name: nameOf(id), isYou: id === userId }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'en-AU'));
+}
+
+/** The tip sheet's card: the viewer's own state and the counts, with no other player's row. */
+export async function loadGauntletCard(
+  input: { userId: string; season?: number; now?: Date },
+  client: ReadClient = prisma
+): Promise<GauntletCard> {
+  const now = input.now ?? new Date();
+  const year = input.season ?? (await tipSheetSeason(now, client));
+  const state = await loadState(year, now, client);
+  const winnerIds = state.pool.decided?.winnerIds ?? [];
+  const users = winnerIds.length
+    ? await client.user.findMany({
+        where: { id: { in: [...winnerIds] } },
+        select: { id: true, displayName: true },
+      })
+    : [];
+  const winners = winnersOf(state.pool, input.userId, namesFrom(users));
+  return buildCard(year, state, viewerOf(state, input.userId), winners);
+}
+
+/** A player's pick as others may see it: nothing about it until its match has started. */
+function shownPick(entry: PlayedRound | undefined): GauntletPlayerRow['pick'] {
+  if (!entry) return null;
+  const { outcome, club, match, margin } = entry;
+  if (outcome === 'missed') return 'missed';
+  // Settled with no pick to play: their match left the round, or none of their clubs played in it.
+  if (entry.settled && (outcome === 'moved' || outcome === 'idle')) return 'no-match';
+  const opponent = opponentOf(entry);
+  if (!match?.started || !club || !opponent) return 'hidden';
+  switch (outcome) {
+    case 'pending':
+    case 'won':
+    case 'drew':
+    case 'lost':
+    case 'void':
+      return { club, opponent, outcome, margin };
+    default:
+      return 'hidden';
+  }
+}
+
+/**
+ * Rows in order of `placing` (lowest first), then name. Players with the same placing share a rank.
+ * The user id only settles two players with one name, so the order never depends on when a row was
+ * last written.
+ */
+function toRows(
+  players: readonly GauntletPlayer[],
+  placing: (player: GauntletPlayer) => readonly number[],
+  context: {
+    userId: string;
+    nameOf: NameOf;
+    pickOf: (player: GauntletPlayer) => GauntletPlayerRow['pick'];
+  }
+): GauntletPlayerRow[] {
+  const compare = (a: readonly number[], b: readonly number[]) =>
+    a.map((value, index) => value - b[index]).find((difference) => difference !== 0) ?? 0;
+  const sorted = players
+    .map((player) => ({ player, place: placing(player), name: context.nameOf(player.userId) }))
+    .sort(
+      (a, b) =>
+        compare(a.place, b.place) ||
+        a.name.localeCompare(b.name, 'en-AU') ||
+        a.player.userId.localeCompare(b.player.userId)
+    );
+  let rank = 1;
+  return sorted.map(({ player, place, name }, index) => {
+    if (index > 0 && compare(sorted[index - 1].place, place) !== 0) rank = index + 1;
+    return {
+      rank,
+      name,
+      isYou: player.userId === context.userId,
+      margin: player.margin,
+      outRound: player.outRound,
+      pick: context.pickOf(player),
+    };
+  });
+}
+
+/** The first rows, with the viewer's own in the last place when it falls outside them. */
+function capRows(rows: readonly GauntletPlayerRow[]): readonly GauntletPlayerRow[] {
+  const own = rows.findIndex((row) => row.isYou);
+  return own < MAX_ROWS ? rows.slice(0, MAX_ROWS) : [...rows.slice(0, MAX_ROWS - 1), rows[own]];
+}
+
+function buildResult(
+  pool: GauntletPool,
+  winners: readonly GauntletWinner[],
+  userId: string,
+  nameOf: NameOf
+): GauntletResult | null {
+  if (!pool.decided) return null;
+  const { how, round, winnerIds, contenderIds } = pool.decided;
+  const byName = (a: GauntletPlayer, b: GauntletPlayer) =>
+    nameOf(a.userId).localeCompare(nameOf(b.userId), 'en-AU');
+  const won = pool.players.filter((player) => winnerIds.includes(player.userId)).sort(byName);
+  const shown = won.find((player) => player.userId === userId) ?? won[0];
+  const next = pool.players
+    .filter(({ userId: id }) => contenderIds.includes(id) && !winnerIds.includes(id))
+    .sort((a, b) => b.margin - a.margin || byName(a, b))[0];
+  const wentOut = pool.players.filter((player) => player.outRound === round);
+  const last = how === 'last-in' && wentOut.length === 1 ? wentOut[0] : null;
+  const knockout = last?.history.at(-1);
+  return {
+    how,
+    round,
+    winners,
+    margin: shown.margin,
+    roundsSurvived: shown.roundsSurvived,
+    winnerHistory: shown.history.map((entry) => {
+      const own = toHistory(entry);
+      // A pick whose match left the round was never shown to anyone else.
+      return shown.userId === userId || entry.match?.started
+        ? own
+        : { ...own, club: null, opponent: null };
+    }),
+    contenders: contenderIds.length,
+    runnerUp:
+      winnerIds.length === 1 && next
+        ? {
+            name: nameOf(next.userId),
+            isYou: next.userId === userId,
+            behind: shown.margin - next.margin,
+          }
+        : null,
+    lastOut:
+      last && knockout
+        ? {
+            name: nameOf(last.userId),
+            isYou: last.userId === userId,
+            club: knockout.club,
+            opponent: opponentOf(knockout),
+            margin: knockout.margin,
+          }
+        : null,
+  };
+}
+
+function toOptions(
+  { season, picksByUser }: GauntletState,
+  round: GauntletRound,
+  userId: string,
+  intel: ReadonlyMap<string, MatchIntel>
+): GauntletMatchOption[] {
+  const picks = picksByUser.get(userId) ?? [];
+  // Match intel falls back to last season's ladder; the Gauntlet shows this season's or none.
+  const spot = (standing: TeamLadderStanding | null | undefined): GauntletLadderSpot | null => {
+    if (!standing || standing.ladderSeason !== round.matches[0].season) return null;
+    const { rank, wins, losses, draws } = standing;
+    return { rank, wins, losses, draws };
+  };
+  return round.matches.map((match) => ({
+    matchUid: match.matchUid,
+    homeTeam: match.homeTeam,
+    awayTeam: match.awayTeam,
+    venue: match.venue,
+    startTimeUtc: match.startTimeUtc.toISOString(),
+    started: match.started,
+    homeUsedInRound: clubConflict(season, picks, round.round, match.homeTeam),
+    awayUsedInRound: clubConflict(season, picks, round.round, match.awayTeam),
+    homeLadder: spot(intel.get(match.matchUid)?.homeLadder),
+    awayLadder: spot(intel.get(match.matchUid)?.awayLadder),
+    score: match.score,
+    abandoned: match.abandoned,
+  }));
+}
+
+/**
+ * The Gauntlet page. `round` opens a later counted round to pick ahead; any other value shows the
+ * round in play.
+ */
+export async function loadGauntletView(
+  input: { userId: string; season?: number; round?: number; now?: Date },
+  client: ReadClient = prisma
+): Promise<GauntletView> {
+  const { userId } = input;
+  const now = input.now ?? new Date();
+  const year = input.season ?? (await tipSheetSeason(now, client));
+  const [state, users] = await Promise.all([
+    loadState(year, now, client),
+    client.user.findMany({
+      where: { OR: [{ id: userId }, { tippingGauntletPicks: { some: { season: year } } }] },
+      select: { id: true, displayName: true },
+    }),
+  ]);
+  const { season, pool } = state;
+  const viewer = viewerOf(state, userId);
+  const { phase, round, me } = viewer;
+  const nameOf = namesFrom(users);
+  const winners = winnersOf(pool, userId, nameOf);
+
+  // Nothing is left to pick once the Gauntlet has a winner.
+  const roundsAfter = (from: GauntletRound | null) =>
+    from && phase !== 'finished'
+      ? season.rounds.filter((counted) => counted.round > from.round)
+      : [];
+  const picker = roundsAfter(round).find((counted) => counted.round === input.round) ?? round;
+  const ahead =
+    phase === 'in' && picker !== round
+      ? me?.history.find((entry) => entry.round === picker?.round)
+      : undefined;
+  const started = season.rounds.filter((r) => r.started).map((r) => r.round);
+  const shownRound = started.filter((number) => round && number <= round.round).at(-1) ?? null;
+
+  const byMargin = (player: GauntletPlayer) => [-player.margin];
+  const byFinish = (player: GauntletPlayer) => [
+    pool.decided?.winnerIds.includes(player.userId) ? 0 : 1,
+    // Still in at the end of the season comes ahead of going out in any round.
+    -(player.outRound ?? Number.MAX_SAFE_INTEGER),
+    -player.margin,
+  ];
+  const pickOf = (player: GauntletPlayer) => {
+    if (phase !== 'finished') {
+      return shownPick(player.history.find((entry) => entry.round === shownRound));
+    }
+    const last = shownPick(player.history.at(-1));
+    return last === 'hidden' ? null : last;
+  };
+  const context = { userId, nameOf, pickOf };
+  const rows =
+    phase === 'finished'
+      ? toRows(pool.players, byFinish, context)
+      : toRows(
+          pool.players.filter((player) => player.outRound === null),
+          byMargin,
+          context
+        );
+  const outRows =
+    phase === 'finished' || !round
+      ? []
+      : toRows(
+          pool.players.filter((player) => player.outRound === round.round),
+          byMargin,
+          context
+        );
+  const intel = picker
+    ? await loadRoundMatchIntel({ season: year, matches: picker.matches }, client)
+    : new Map<string, MatchIntel>();
+
+  return {
+    ...buildCard(year, state, viewer, winners),
+    pickerRound: picker?.round ?? null,
+    nextRound: roundsAfter(round)[0]?.round ?? null,
+    pickerNextRound: roundsAfter(picker)[0]?.round ?? null,
+    entriesClose: season.rounds[0]?.firstStart.toISOString() ?? null,
+    firstRound: season.rounds[0]?.round ?? null,
+    lastRound: season.rounds.at(-1)?.round ?? null,
+    roundUnderWay: phase !== 'finished' && round !== null && round.started,
+    aheadPick: ahead?.club
+      ? { club: ahead.club, startTimeUtc: ahead.match?.startTimeUtc.toISOString() ?? null }
+      : null,
+    needsName: ownName(users.find((user) => user.id === userId)?.displayName) === null,
+    margin: me?.margin ?? 0,
+    rank: phase === 'in' ? (rows.find((row) => row.isYou)?.rank ?? null) : null,
+    clubsLeft: clubsLeft(
+      season,
+      (me?.history ?? []).filter((entry) => round && entry.round <= round.round)
+    ),
+    clubsTotal: season.clubs.size,
+    history: (me?.history ?? [])
+      .filter((entry) => entry.round === round?.round || started.includes(entry.round))
+      .map(toHistory),
+    leftAfter: pool.leftAfter,
+    shownRound,
+    players: capRows(rows),
+    playersTotal: rows.length,
+    outThisRound: capRows(outRows),
+    outThisRoundTotal: outRows.length,
+    matches: picker ? toOptions(state, picker, userId, intel) : [],
+    result: buildResult(pool, winners, userId, nameOf),
+  };
+}
+
+function refuse(code: GauntletCommandCode, message: string) {
+  return { ok: false, code, message } as const;
+}
+
+/**
+ * Saves a player's pick for one round. The account's row is locked first and everything is read
+ * after that, so two saves at once cannot both use one club, and a save that waited is judged by
+ * the time it got through. Nothing is written on a refusal.
+ */
 export async function saveGauntletPick(
   input: {
     userId: string;
@@ -378,119 +467,71 @@ export async function saveGauntletPick(
     pickedClub: string;
     now?: Date;
   },
-  client: GauntletWriteClient = prisma
+  client: Pick<PrismaClient, '$transaction'> = prisma
 ): Promise<GauntletCommandResult<{ matchUid: string; pickedClub: string; round: number }>> {
-  const now = input.now ?? new Date();
-  if (typeof input.matchUid !== 'string' || typeof input.pickedClub !== 'string') {
-    return { ok: false, code: 'invalid-input', message: 'Choose a match and a club.' };
-  }
+  const { userId, matchUid, pickedClub } = input;
+  return client.$transaction(async (tx) => {
+    const [account] = await tx.$queryRaw<{ displayName: string }[]>`
+      SELECT "displayName" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+    const state = await loadState(input.season, input.now ?? new Date(), tx);
+    const { season, pool } = state;
 
-  const [fixture, results, myPicks] = await Promise.all([
-    loadSeasonFixture(input.season, client),
-    loadSeasonResults(input.season, client),
-    client.tippingGauntletPick.findMany({
-      where: { userId: input.userId, season: input.season },
-      select: { round: true, matchUid: true, pickedClub: true },
-    }),
-  ]);
-
-  const evaluation = evaluateGauntlet({ fixture, results, picks: myPicks, now });
-  if (!evaluation.alive) {
-    return {
-      ok: false,
-      code: 'eliminated',
-      message: evaluation.eliminatedReason ?? 'You have been eliminated from The Gauntlet.',
-    };
-  }
-
-  const roundMatches = fixture.filter((m) => m.round === input.round);
-  const targetMatch = roundMatches.find((m) => m.matchUid === input.matchUid);
-  if (
-    !targetMatch ||
-    (input.pickedClub !== targetMatch.homeTeam && input.pickedClub !== targetMatch.awayTeam)
-  ) {
-    return {
-      ok: false,
-      code: 'invalid-input',
-      message: 'That club is not playing in the chosen match.',
-    };
-  }
-  if (targetMatch.startTimeUtc.getTime() <= now.getTime() || targetMatch.status !== 'scheduled') {
-    return {
-      ok: false,
-      code: 'match-locked',
-      message: 'That match has already locked. Pick a club from an open match.',
-    };
-  }
-
-  const existingRoundPick = myPicks.find((p) => p.round === input.round);
-  if (existingRoundPick) {
-    const prevMatch = roundMatches.find((m) => m.matchUid === existingRoundPick.matchUid);
-    if (!prevMatch || prevMatch.startTimeUtc.getTime() <= now.getTime()) {
-      return {
-        ok: false,
-        code: 'pick-locked',
-        message: 'Your Gauntlet pick for this round has already bounced and cannot be changed.',
-      };
+    const round = season.rounds.find((counted) => counted.round === input.round);
+    if (!round) {
+      return refuse('invalid-input', 'That round does not count in the Gauntlet.');
     }
-  }
+    if (pool.decided) return refuse('finished', 'This season’s Gauntlet is over.');
+    const me = pool.players.find((player) => player.userId === userId);
+    if (me && me.outRound !== null) {
+      return refuse('eliminated', `You went out in Round ${me.outRound}, so you can’t pick again.`);
+    }
+    const first = season.rounds[0];
+    if (!me && first.started) {
+      return refuse('entries-closed', `Entries closed when Round ${first.round} started.`);
+    }
+    if (!me && round !== first) {
+      return refuse(
+        'enter-first',
+        `Pick a club for Round ${first.round} first. That pick is your entry.`
+      );
+    }
 
-  const usedInRound = evaluation.usedClubs[input.pickedClub];
-  if (usedInRound !== undefined && usedInRound !== input.round) {
-    return {
-      ok: false,
-      code: 'club-already-used',
-      message: `You already used ${input.pickedClub} in ${usedInRound === 0 ? 'Opening round' : `Round ${usedInRound}`}.`,
-    };
-  }
+    const target = round.matches.find((match) => match.matchUid === matchUid);
+    if (!target || (pickedClub !== target.homeTeam && pickedClub !== target.awayTeam)) {
+      return refuse('invalid-input', 'That club is not playing in the chosen match.');
+    }
+    if (!target.open) {
+      return refuse('match-locked', 'It is too late to pick from that match. Choose another club.');
+    }
+    const picks = state.picksByUser.get(userId) ?? [];
+    const stored = picks.find((pick) => pick.round === round.round);
+    const storedMatch = stored && pickedMatch(round, stored);
+    if (storedMatch && !storedMatch.open) {
+      return refuse('pick-locked', `Your Round ${round.round} pick can’t be changed now.`);
+    }
+    const usedIn = clubConflict(season, picks, round.round, pickedClub);
+    if (usedIn !== null) {
+      return refuse(
+        'club-already-used',
+        usedIn > round.round
+          ? `You have picked ${pickedClub} for Round ${usedIn}. Change that pick first.`
+          : `You already used ${pickedClub} in Round ${usedIn}.`
+      );
+    }
+    if (!ownName(account?.displayName)) {
+      return refuse(
+        'name-required',
+        'Add your name first. Other players see it next to your picks.'
+      );
+    }
 
-  try {
-    await client.$transaction(async (tx) => {
-      await tx.user.upsert({
-        where: { id: input.userId },
-        update: {},
-        create: {
-          id: input.userId,
-          email: buildExternalUserEmail(input.userId),
-          passwordHash: 'firebase-auth',
-          displayName: 'Tipster',
-          timeZone: 'Australia/Melbourne',
-        },
-      });
-      await tx.tippingGauntletPick.upsert({
-        where: {
-          userId_season_round: {
-            userId: input.userId,
-            season: input.season,
-            round: input.round,
-          },
-        },
-        update: {
-          matchUid: targetMatch.matchUid,
-          pickedClub: input.pickedClub,
-        },
-        create: {
-          userId: input.userId,
-          season: input.season,
-          round: input.round,
-          matchUid: targetMatch.matchUid,
-          pickedClub: input.pickedClub,
-        },
-      });
+    const pick = { matchUid, pickedClub };
+    const key = { userId, season: input.season, round: round.round };
+    await tx.tippingGauntletPick.upsert({
+      where: { userId_season_round: key },
+      update: pick,
+      create: { ...key, ...pick },
     });
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-      return {
-        ok: false,
-        code: 'club-already-used',
-        message: `You already used ${input.pickedClub} this season.`,
-      };
-    }
-    throw error;
-  }
-
-  return {
-    ok: true,
-    data: { matchUid: targetMatch.matchUid, pickedClub: input.pickedClub, round: input.round },
-  };
+    return { ok: true, data: { ...pick, round: round.round } } as const;
+  });
 }

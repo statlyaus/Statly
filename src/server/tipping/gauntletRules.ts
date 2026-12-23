@@ -1,0 +1,348 @@
+/**
+ * The Gauntlet's rules: one pool a season, one club a round, win or draw to stay in. Pure, and
+ * derived on read like every other tipping score, so a corrected result plays the season again and
+ * a deleted account drops out of it. The rules are written in docs/domain/tipping.md.
+ */
+import type { TippingFixtureRow } from './fixture';
+import type { GauntletOutcome, GauntletResult } from './gauntletView';
+import { resultFor, resultIndex, type TippingResult } from './scoring';
+
+/** How long a started match with no result keeps its round in play. */
+const RESULT_WAIT_MS = 6 * 3_600_000;
+
+export interface StoredGauntletPick {
+  readonly round: number;
+  readonly matchUid: string;
+  readonly pickedClub: string;
+}
+
+export interface GauntletMatch extends TippingFixtureRow {
+  readonly started: boolean;
+  /** Its clubs can still be picked. A match called off before its start is neither started nor open. */
+  readonly open: boolean;
+  readonly abandoned: boolean;
+  readonly score: { readonly home: number; readonly away: number } | null;
+}
+
+export interface GauntletRound {
+  readonly round: number;
+  /** Earliest first. */
+  readonly matches: readonly GauntletMatch[];
+  readonly firstStart: Date;
+  readonly started: boolean;
+}
+
+export interface GauntletSeason {
+  readonly now: Date;
+  /** Counted rounds only, in order. */
+  readonly rounds: readonly GauntletRound[];
+  readonly clubs: ReadonlySet<string>;
+}
+
+/** One player's counted round. */
+export interface PlayedRound {
+  readonly round: number;
+  readonly outcome: GauntletOutcome;
+  readonly club: string | null;
+  /** The match the pick is on now; null with no pick, or when the club has none left. */
+  readonly match: GauntletMatch | null;
+  /** Points won or lost by; 0 for a draw, null with no result. */
+  readonly margin: number | null;
+  /** When the last match they can pick from starts; null when they have picked or cannot. */
+  readonly pickBy: Date | null;
+  /** Nothing that happens in the round can change how it went, short of a corrected result. */
+  readonly settled: boolean;
+}
+
+export interface GauntletPlayer {
+  readonly userId: string;
+  /** Every counted round up to the one they went out in, or the one that decided the Gauntlet. */
+  readonly history: readonly PlayedRound[];
+  readonly outRound: number | null;
+  readonly margin: number;
+  readonly roundsSurvived: number;
+}
+
+export interface GauntletPool {
+  readonly players: readonly GauntletPlayer[];
+  readonly leftAfter: readonly { readonly round: number; readonly left: number }[];
+  readonly decided: {
+    readonly round: number;
+    readonly how: GauntletResult['how'];
+    readonly winnerIds: readonly string[];
+    /** Who the win was between: everyone still in, or everyone who went out in that round. */
+    readonly contenderIds: readonly string[];
+  } | null;
+}
+
+const clubsIn = (fixture: readonly TippingFixtureRow[]) =>
+  new Set(fixture.flatMap((match) => [match.homeTeam, match.awayTeam]));
+
+/**
+ * The home and away rounds from Round 1. The fixture does not mark finals, which are numbered on
+ * from the last round, so trailing rounds that too few clubs play in are taken as finals. The first
+ * finals week can hold six matches; a bye round has at least seven.
+ */
+export function countedRounds(fixture: readonly TippingFixtureRow[]): number[] {
+  const most = clubsIn(fixture).size / 3;
+  const matches = new Map<number, number>();
+  for (const { round } of fixture) {
+    if (round >= 1) matches.set(round, (matches.get(round) ?? 0) + 1);
+  }
+  const rounds = [...matches.keys()].sort((a, b) => a - b);
+  while (rounds.length > 0 && matches.get(rounds.at(-1)!)! <= most) rounds.pop();
+  return rounds;
+}
+
+/** The season as the rules see it at `now`. `fixture` is in start order (`loadSeasonFixture`). */
+export function gauntletSeason(
+  fixture: readonly TippingFixtureRow[],
+  results: readonly TippingResult[],
+  now: Date
+): GauntletSeason {
+  const index = resultIndex(results);
+  const toMatch = (row: TippingFixtureRow): GauntletMatch => {
+    const result = resultFor(index, row.matchUid);
+    const started = row.startTimeUtc.getTime() <= now.getTime() || row.status !== 'scheduled';
+    // Read by club name, so a result stored with the clubs swapped still lines up.
+    const points = (club: string) =>
+      result?.homeClub === club
+        ? result.homePoints
+        : result?.awayClub === club
+          ? result.awayPoints
+          : null;
+    const home = points(row.homeTeam);
+    const away = points(row.awayTeam);
+    return {
+      ...row,
+      started,
+      open: !started && !result,
+      abandoned: result?.status === 'ABANDONED',
+      score: result?.status === 'FINAL' && home !== null && away !== null ? { home, away } : null,
+    };
+  };
+  return {
+    now,
+    clubs: clubsIn(fixture),
+    rounds: countedRounds(fixture).map((round) => {
+      const matches = fixture.filter((row) => row.round === round).map(toMatch);
+      return {
+        round,
+        matches,
+        firstStart: matches[0].startTimeUtc,
+        started: matches.some((match) => match.started),
+      };
+    }),
+  };
+}
+
+/** The match a stored pick is on: its own row, else its club's match in the round. */
+export function pickedMatch(round: GauntletRound, pick: StoredGauntletPick): GauntletMatch | null {
+  return (
+    round.matches.find((match) => match.matchUid === pick.matchUid) ??
+    round.matches.find(
+      (match) => match.homeTeam === pick.pickedClub || match.awayTeam === pick.pickedClub
+    ) ??
+    null
+  );
+}
+
+/** Once every club has been used, they all come back. */
+function markUsed(used: Set<string>, club: string, season: GauntletSeason): void {
+  used.add(club);
+  if (used.size === season.clubs.size) used.clear();
+}
+
+const keepsClub = (entry: PlayedRound) => entry.outcome !== 'void' && entry.outcome !== 'moved';
+const isOut = (entry: PlayedRound) => entry.outcome === 'lost' || entry.outcome === 'missed';
+
+function playRound(
+  round: GauntletRound,
+  pick: StoredGauntletPick | undefined,
+  used: ReadonlySet<string>
+): PlayedRound {
+  const match = pick ? pickedMatch(round, pick) : null;
+  if (pick && match) {
+    const lead = match.score
+      ? (match.score.home - match.score.away) * (match.homeTeam === pick.pickedClub ? 1 : -1)
+      : null;
+    const outcome = match.abandoned
+      ? 'void'
+      : lead !== null
+        ? lead > 0
+          ? 'won'
+          : lead < 0
+            ? 'lost'
+            : 'drew'
+        : match.started
+          ? 'pending'
+          : 'open';
+    return {
+      round: round.round,
+      outcome,
+      club: pick.pickedClub,
+      match,
+      margin: lead === null ? null : Math.abs(lead),
+      pickBy: null,
+      settled: round.started && outcome !== 'pending' && outcome !== 'open',
+    };
+  }
+  const usable = round.matches.filter(
+    ({ abandoned, homeTeam, awayTeam }) =>
+      !abandoned && (!used.has(homeTeam) || !used.has(awayTeam))
+  );
+  const pickBy = usable.filter((option) => option.open).at(-1)?.startTimeUtc ?? null;
+  return {
+    round: round.round,
+    // A pick whose match left the round never knocks anyone out: the fixture does not say when it
+    // moved, so there is no telling whether they had time to pick again.
+    outcome: pick ? 'moved' : pickBy ? 'none' : usable.length > 0 ? 'missed' : 'idle',
+    club: pick?.pickedClub ?? null,
+    match: null,
+    margin: null,
+    pickBy,
+    settled: round.started && !pickBy,
+  };
+}
+
+function playRounds(season: GauntletSeason, picks: readonly StoredGauntletPick[]): PlayedRound[] {
+  const pickFor = new Map(picks.map((pick) => [pick.round, pick]));
+  const used = new Set<string>();
+  const history: PlayedRound[] = [];
+  for (const round of season.rounds) {
+    const entry = playRound(round, pickFor.get(round.round), used);
+    history.push(entry);
+    if (isOut(entry)) break;
+    if (entry.club && keepsClub(entry)) markUsed(used, entry.club, season);
+  }
+  return history;
+}
+
+function toPlayer(userId: string, history: readonly PlayedRound[]): GauntletPlayer {
+  return {
+    userId,
+    history,
+    outRound: history.find(isOut)?.round ?? null,
+    margin: history.reduce(
+      (sum, entry) => sum + (entry.outcome === 'won' ? (entry.margin ?? 0) : 0),
+      0
+    ),
+    roundsSurvived: history.filter((entry) => entry.settled && !isOut(entry)).length,
+  };
+}
+
+/**
+ * Plays the whole pool. A player is in it when they have a pick for the first counted round, which
+ * can only be saved before that round's first match starts.
+ */
+export function playGauntlet(
+  season: GauntletSeason,
+  entries: readonly { readonly userId: string; readonly picks: readonly StoredGauntletPick[] }[]
+): GauntletPool {
+  const first = season.rounds[0]?.round;
+  const players = entries
+    .filter((entry) => entry.picks.some((pick) => pick.round === first))
+    .map((entry) => toPlayer(entry.userId, playRounds(season, entry.picks)));
+
+  const leftAfter: { round: number; left: number }[] = [];
+  let contenders = players;
+  for (const [index, { round }] of season.rounds.entries()) {
+    // A player still in has played every round so far, so their history has this one.
+    if (contenders.length === 0 || !contenders.every((player) => player.history[index].settled)) {
+      break;
+    }
+    const left = contenders.filter((player) => !isOut(player.history[index]));
+    leftAfter.push({ round, left: left.length });
+    const how =
+      left.length === 1
+        ? 'last-in'
+        : left.length === 0
+          ? 'margin'
+          : index === season.rounds.length - 1
+            ? 'season-end'
+            : null;
+    if (how) {
+      // Nothing after the deciding round counts, for anyone.
+      const final = players.map((player) =>
+        toPlayer(player.userId, player.history.slice(0, index + 1))
+      );
+      const contenderIds = (left.length > 0 ? left : contenders).map((player) => player.userId);
+      const between = final.filter((player) => contenderIds.includes(player.userId));
+      const best = Math.max(...between.map((player) => player.margin));
+      const winnerIds = between
+        .filter((player) => player.margin === best)
+        .map((player) => player.userId);
+      return { players: final, leftAfter, decided: { round, how, winnerIds, contenderIds } };
+    }
+    contenders = left;
+  }
+  return { players, leftAfter, decided: null };
+}
+
+/**
+ * The other round that already uses `club` in the same run through the clubs as `round`, or null.
+ * Picks made ahead count here, and only here: reading a player's rounds never holds a club used
+ * twice against them.
+ */
+export function clubConflict(
+  season: GauntletSeason,
+  picks: readonly StoredGauntletPick[],
+  round: number,
+  club: string
+): number | null {
+  const kept = season.rounds.flatMap((counted) => {
+    if (counted.round === round) return [{ round, club }];
+    const pick = picks.find((stored) => stored.round === counted.round);
+    const match = pick && pickedMatch(counted, pick);
+    return match && !match.abandoned ? [{ round: counted.round, club: pick.pickedClub }] : [];
+  });
+  const used = new Set<string>();
+  let run = 0;
+  const runs = kept.map((pick) => {
+    const own = { ...pick, run };
+    markUsed(used, pick.club, season);
+    if (used.size === 0) run += 1;
+    return own;
+  });
+  const ownRun = runs.find((pick) => pick.round === round)?.run;
+  return (
+    runs.find((pick) => pick.club === club && pick.run === ownRun && pick.round !== round)?.round ??
+    null
+  );
+}
+
+/** How many clubs a player has left after these rounds. */
+export function clubsLeft(season: GauntletSeason, history: readonly PlayedRound[]): number {
+  const used = new Set<string>();
+  for (const entry of history) {
+    if (entry.club && keepsClub(entry)) markUsed(used, entry.club, season);
+  }
+  return season.clubs.size - used.size;
+}
+
+/**
+ * The round the Gauntlet is on. A round stays in play while a match in it is to start before the
+ * next round does, or started recently and has no result; a result that never arrives cannot hold
+ * the page. For a player still in (pass their history), it is the earliest started round they can
+ * still pick in, if there is one.
+ */
+export function roundInPlay(
+  season: GauntletSeason,
+  history: readonly PlayedRound[] = []
+): GauntletRound | null {
+  const { rounds, now } = season;
+  const owed = rounds.find((round, index) => round.started && history[index]?.pickBy);
+  if (owed) return owed;
+  const latest = rounds.map((round) => round.started).lastIndexOf(true);
+  if (latest === -1) return rounds[0] ?? null;
+  const next = rounds[latest + 1];
+  if (!next) return rounds[latest];
+  const holds = rounds[latest].matches.some((match) =>
+    match.started
+      ? !match.abandoned &&
+        !match.score &&
+        now.getTime() - match.startTimeUtc.getTime() < RESULT_WAIT_MS
+      : match.open && match.startTimeUtc.getTime() < next.firstStart.getTime()
+  );
+  return holds ? rounds[latest] : next;
+}

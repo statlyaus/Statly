@@ -40,6 +40,46 @@ export function formatMatchTime(iso: string): string {
   }).format(new Date(iso));
 }
 
+/** The parts of a deadline in Melbourne time. AEST or AEDT comes from the date. */
+function deadlineParts(iso: string) {
+  const parts = new Intl.DateTimeFormat('en-AU', {
+    timeZone: TIPPING_TIME_ZONE,
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    timeZoneName: 'short',
+  }).formatToParts(new Date(iso));
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? '';
+  return {
+    weekday: get('weekday'),
+    date: `${get('day')} ${get('month')}`,
+    time: `${get('hour')}:${get('minute')}\u00a0${get('dayPeriod').toLowerCase()}`,
+    zone: get('timeZoneName'),
+  };
+}
+
+/** "5:10 pm AEST on Sunday 19 April", for a sentence. */
+export function formatDeadline(iso: string): string {
+  const { weekday, date, time, zone } = deadlineParts(iso);
+  return `${time} ${zone} on ${weekday} ${date}`;
+}
+
+/** "Sun 5:10 pm" over "AEST, 19 April", for a figure in a page head. */
+export function formatDeadlineFigure(iso: string): { value: string; note: string } {
+  const { weekday, date, time, zone } = deadlineParts(iso);
+  return { value: `${weekday.slice(0, 3)} ${time}`, note: `${zone}, ${date}` };
+}
+
+/** "Thursday 12 March". */
+export function formatLongDay(iso: string): string {
+  const { weekday, date } = deadlineParts(iso);
+  return `${weekday} ${date}`;
+}
+
 export function formatCountdown(iso: string, nowMs: number): string {
   const diffMs = new Date(iso).getTime() - nowMs;
   if (diffMs <= 0) return 'Locked';

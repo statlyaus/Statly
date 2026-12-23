@@ -27,7 +27,8 @@ class DraftRunningError extends Error {}
 
 /**
  * Takes a deleted account out of tipping: each comp it owns passes to the tipster who joined
- * next (or is deleted when nobody else is in it), then its memberships and tips go.
+ * next (or is deleted when nobody else is in it), then its memberships, tips and Gauntlet picks go. An anonymised account keeps its User row, so
+ * picks left behind would keep a deleted player in the Gauntlet.
  */
 async function removeTippingData(tx: Tx, userId: string) {
   const owned = await tx.tippingComp.findMany({ where: { ownerId: userId }, select: { id: true } });
@@ -45,6 +46,7 @@ async function removeTippingData(tx: Tx, userId: string) {
   }
   await tx.tippingCompMember.deleteMany({ where: { userId } });
   await tx.tip.deleteMany({ where: { userId } });
+  await tx.tippingGauntletPick.deleteMany({ where: { userId } });
 }
 
 /**

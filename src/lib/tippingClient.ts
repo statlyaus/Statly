@@ -1,13 +1,13 @@
 import type { TippingMissedTipRule } from '@prisma/client';
 
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
-import type { GauntletView } from '@/server/tipping/gauntlet';
 import type { TippingRoundView } from '@/server/tipping/readModels';
 
 const CONNECTION_ERROR = 'Check your connection and try again.';
 
 export type TippingActionResult<T = undefined> =
-  { readonly ok: true; readonly data: T } | { readonly ok: false; readonly error: string };
+  | { readonly ok: true; readonly data: T }
+  | { readonly ok: false; readonly error: string; readonly code?: string };
 
 export type TipRefusalReason = 'locked' | 'club-not-playing' | 'not-in-round';
 
@@ -67,11 +67,12 @@ async function requestJson<T>(
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const json = (await response.json().catch(() => null)) as
-      { success: true; data: T } | { success: false; error?: string } | null;
+      { success: true; data: T } | { success: false; error?: string; code?: string } | null;
     if (!response.ok || !json || !json.success) {
       return {
         ok: false,
         error: json && !json.success && json.error ? json.error : fallbackError,
+        code: json && !json.success ? json.code : undefined,
       };
     }
     return { ok: true, data: json.data };
@@ -163,13 +164,26 @@ export function clearTippingJokerRound(input: {
   );
 }
 
-export function saveGauntletPick(
-  input: SaveGauntletPickInput
-): Promise<TippingActionResult<{ gauntlet: GauntletView | null }>> {
-  return requestJson(
-    '/api/tipping/gauntlet',
-    'PUT',
-    input,
-    `Gauntlet pick not saved. ${CONNECTION_ERROR}`
-  );
+export function saveGauntletPick(input: SaveGauntletPickInput): Promise<
+  TippingActionResult<{
+    saved: { matchUid: string; pickedClub: string; round: number };
+  }>
+> {
+  return requestJson('/api/tipping/gauntlet', 'PUT', input);
+}
+
+/** Saves the account's name, the one other players see, through the account endpoint. */
+export async function saveAccountName(displayName: string): Promise<TippingActionResult> {
+  try {
+    const response = await authenticatedFetch('/api/account', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName }),
+    });
+    if (response.ok) return { ok: true, data: undefined };
+    const json = (await response.json().catch(() => null)) as { error?: string } | null;
+    return { ok: false, error: json?.error ?? CONNECTION_ERROR };
+  } catch {
+    return { ok: false, error: CONNECTION_ERROR };
+  }
 }

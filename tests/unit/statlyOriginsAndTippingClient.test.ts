@@ -22,6 +22,8 @@ import {
   removeTippingCompMember,
   renewTippingComp,
   rotateTippingCompInvite,
+  saveAccountName,
+  saveGauntletPick,
   saveRoundTips,
   updateTippingComp,
 } from '@/lib/tippingClient';
@@ -130,6 +132,50 @@ describe('tippingClient', () => {
       '/api/tipping/comps/comp%2F1/renew',
       expect.objectContaining({ method: 'POST', body: JSON.stringify({ name: 'Office 2027' }) })
     );
+  });
+});
+
+describe('Gauntlet requests', () => {
+  beforeEach(() => {
+    fetchMock.mockReset();
+  });
+
+  it('sends the pick and passes the refusal code on', async () => {
+    const pick = { season: 2026, round: 6, matchUid: 'm-1', pickedClub: 'Carlton' };
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ success: true, data: { saved: pick } }),
+    });
+    expect(await saveGauntletPick(pick)).toEqual({ ok: true, data: { saved: pick } });
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      '/api/tipping/gauntlet',
+      expect.objectContaining({ method: 'PUT', body: JSON.stringify(pick) })
+    );
+
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      json: async () => ({ success: false, error: 'Add your name first.', code: 'name-required' }),
+    });
+    expect(await saveGauntletPick(pick)).toEqual({
+      ok: false,
+      error: 'Add your name first.',
+      code: 'name-required',
+    });
+  });
+
+  it('saves the name through the account endpoint, whose errors have their own shape', async () => {
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true }) });
+    expect((await saveAccountName('Sam B')).ok).toBe(true);
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      '/api/account',
+      expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ displayName: 'Sam B' }) })
+    );
+
+    fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'Too short.' }) });
+    expect(await saveAccountName('S')).toEqual({ ok: false, error: 'Too short.' });
+
+    fetchMock.mockRejectedValueOnce(new Error('offline'));
+    expect((await saveAccountName('Sam B')).ok).toBe(false);
   });
 });
 

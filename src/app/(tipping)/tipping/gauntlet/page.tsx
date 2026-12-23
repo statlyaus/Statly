@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { notFound, redirect } from 'next/navigation';
+import { redirect } from 'next/navigation';
 import type { ReactElement } from 'react';
 
 import { GauntletBoard } from '@/components/tipping/GauntletBoard';
@@ -27,6 +27,5 @@ export default async function TippingGauntletPage({
     season: wholeNumber(params.season),
     round: wholeNumber(params.round),
   });
-  if (!view) notFound();
-  return <GauntletBoard key={`${view.season}-${view.round}`} initialView={view} />;
+  return <GauntletBoard view={view} />;
 }
