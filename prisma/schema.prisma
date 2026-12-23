@@ -2271,8 +2271,8 @@ model Tip {
   @@index([userId, season])
 }
 
-/// One tipster's Gauntlet (survival) pick for a round: pick one club per round with no repeats
-/// across the season. Eliminated if the club loses or a round finishes without a pick.
+/// One player's Gauntlet pick for a round. The rules, including when a club can be picked again, are
+/// in src/server/tipping/gauntletRules.ts; saveGauntletPick checks them with the User row locked.
 model TippingGauntletPick {
   id         String   @id @default(cuid())
   userId     String
@@ -2286,7 +2286,6 @@ model TippingGauntletPick {
   match      AflMatch @relation(fields: [matchUid], references: [matchUid], onDelete: Restrict)
 
   @@unique([userId, season, round])
-  @@unique([userId, season, pickedClub])
   @@index([season, round])
   @@index([userId, season])
 }

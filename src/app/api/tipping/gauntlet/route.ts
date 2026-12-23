@@ -21,14 +21,13 @@ function wholeNumber(value: string | null): number | undefined {
   return value !== null && /^\d{1,4}$/.test(value) ? Number(value) : undefined;
 }
 
-/** GET /api/tipping/gauntlet - caller's Gauntlet survival state and current round clubs. */
+/** GET /api/tipping/gauntlet - the Gauntlet as the caller sees it. */
 export async function GET(request: NextRequest) {
   const userId = await getAuthenticatedUserId(request);
   if (!userId) return tippingUnauthorized();
   const season = wholeNumber(request.nextUrl.searchParams.get('season'));
   const round = wholeNumber(request.nextUrl.searchParams.get('round'));
   const view = await loadGauntletView({ userId, season, round });
-  if (!view) return tippingJson({ success: false, error: 'Round not found.' }, 404);
   return tippingJson({ success: true, data: view });
 }
 
@@ -65,6 +64,5 @@ export async function PUT(request: NextRequest) {
 
   const result = await saveGauntletPick({ userId, season, round, matchUid, pickedClub });
   if (!result.ok) return tippingFailure(result);
-  const view = await loadGauntletView({ userId, season, round }).catch(() => null);
-  return tippingJson({ success: true, data: { saved: result.data, gauntlet: view } });
+  return tippingJson({ success: true, data: { saved: result.data } });
 }

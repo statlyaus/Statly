@@ -1,13 +1,13 @@
 #!/usr/bin/env tsx
 /**
  * A tipping season for walking through /tipping by hand on the local stack: round 1 played with
- * results, round 2 part played (one match still waiting on its result), round 3 still to come, and a
- * comp of five tipsters run by the local development tester.
+ * results, round 2 part played (one match still waiting on its result), round 3 still to come, a
+ * comp of five tipsters run by the local development tester, and the same five in the Gauntlet.
  *
  *   npm run dev:seed:tipping
  *
  * The fixture is a made-up season (2090) built around the current time, so it never mixes with a
- * real one. Open /tipping/play?season=2090 and /tipping/comps. Runs only against a loopback
+ * real one. Open /tipping/play?season=2090, /tipping/gauntlet?season=2090 and /tipping/comps. Runs only against a loopback
  * PostgreSQL; see docs/development/testing.md.
  */
 import { randomUUID } from 'node:crypto';
@@ -21,6 +21,19 @@ const RIVALS = [
   { id: 'tipping-dev-rival-4', name: 'Office dog' },
 ] as const;
 const COMP_ID = 'tipping-dev-comp';
+
+/**
+ * Each player's Gauntlet clubs for rounds 1 and 2; nobody has picked round 3. The results below put
+ * Macca out in round 2 (Richmond lose) and keep the rest in: the tester has won both, Jess's round 2
+ * match is under way, Nonna's is still to start and the office dog has yet to pick.
+ */
+const GAUNTLET_PICKS: Readonly<Record<string, readonly string[]>> = {
+  [TESTER]: ['Gold Coast', 'Hawthorn'],
+  'tipping-dev-rival-1': ['West Coast', 'Sydney'],
+  'tipping-dev-rival-2': ['North Melbourne', 'Richmond'],
+  'tipping-dev-rival-3': ['Essendon', 'Melbourne'],
+  'tipping-dev-rival-4': ['Collingwood'],
+};
 
 const CLUBS = [
   ['Carlton', 'CAR', 'Richmond', 'RIC', 'M.C.G.'],
@@ -53,6 +66,7 @@ async function main() {
 
   await prisma.tippingComp.deleteMany({ where: { id: COMP_ID } });
   await prisma.tip.deleteMany({ where: { season: SEASON } });
+  await prisma.tippingGauntletPick.deleteMany({ where: { season: SEASON } });
   await prisma.$executeRaw`DELETE FROM "AflMatchResult" WHERE "season" = ${SEASON}`;
   await prisma.aflMatch.deleteMany({ where: { season: SEASON } });
 
@@ -143,6 +157,19 @@ async function main() {
   );
   await prisma.tip.createMany({ data: tips });
 
+  const gauntletPicks = Object.entries(GAUNTLET_PICKS).flatMap(([userId, clubs]) =>
+    clubs.map((pickedClub, index) => {
+      const match = matches.find(
+        (m) =>
+          m.roundNumber === index + 1 && (m.homeTeam === pickedClub || m.awayTeam === pickedClub)
+      );
+      if (!match) throw new Error(`${pickedClub} have no match in round ${index + 1}`);
+      const { matchUid, season, roundNumber: round } = match;
+      return { userId, season, round, matchUid, pickedClub };
+    })
+  );
+  await prisma.tippingGauntletPick.createMany({ data: gauntletPicks });
+
   await prisma.tippingComp.create({
     data: {
       id: COMP_ID,
@@ -162,7 +189,7 @@ async function main() {
   });
 
   console.log(
-    `[tipping-scenario] season ${SEASON}: ${matches.length} matches, ${finals.length} results, ${tips.length} tips, comp code DEVTIP27`
+    `[tipping-scenario] season ${SEASON}: ${matches.length} matches, ${finals.length} results, ${tips.length} tips, ${gauntletPicks.length} Gauntlet picks, comp code DEVTIP27`
   );
   await prisma.$disconnect();
 }

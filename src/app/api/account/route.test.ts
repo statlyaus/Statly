@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
     tippingComp: { findMany: vi.fn(async () => []), update: vi.fn(), delete: vi.fn() },
     tippingCompMember: { findFirst: vi.fn(), deleteMany: vi.fn(), updateMany: vi.fn() },
     tip: { deleteMany: vi.fn() },
+    tippingGauntletPick: { deleteMany: vi.fn() },
   },
 }));
 
@@ -125,6 +126,9 @@ describe('DELETE /api/account', () => {
         teamName: 'Deleted team',
         teamLogoUrl: null,
       }),
+    });
+    expect(mocks.tx.tippingGauntletPick.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'user-member-1' },
     });
     expect(mocks.tx.user.update).toHaveBeenCalledWith({
       where: { id: 'user-member-1' },

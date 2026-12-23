@@ -213,6 +213,19 @@ season's year, starts a next season or loads past seasons. If the merge comes fi
 stops the deploy and the running version stays up; see
 [When the migration gate fails](#when-the-migration-gate-fails).
 
+### Using a Gauntlet club again
+
+`20261224000000_gauntlet_club_reuse` drops the unique index on a player's season and club in
+`TippingGauntletPick`, and deletes the Gauntlet picks of accounts that were already deleted and
+anonymised. Apply it the same way, from the pull request's branch before merging. The release before
+it works without the index, because it checks for a used club before it writes. This release fails
+with the index there when a player picks a club for the second time. To see what will be deleted:
+
+```sql
+SELECT count(*) FROM "TippingGauntletPick" p JOIN "User" u ON u."id" = p."userId"
+  WHERE u."email" LIKE 'deleted+%@deleted.statly.invalid';
+```
+
 ## 7. Watch the first week
 
 Monitor connection use and pool waits, query latency and lock waits, transaction failures, 5xx rates,
