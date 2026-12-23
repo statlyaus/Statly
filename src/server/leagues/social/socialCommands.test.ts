@@ -27,6 +27,9 @@ const mocks = vi.hoisted(() => {
     socialModerationRecord: {
       create: vi.fn(),
     },
+    socialReport: {
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+    },
     socialReadState: {
       findUnique: vi.fn(),
       upsert: vi.fn(),

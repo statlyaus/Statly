@@ -22,6 +22,7 @@ describe('LeagueNotificationBell', () => {
       if (init?.method === 'PATCH') return json({ unread: 0 });
       return json({
         unread: 1,
+        toReview: 0,
         items: [
           {
             id: 'n-1',
@@ -66,5 +67,53 @@ describe('LeagueNotificationBell', () => {
     );
     expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Mark all read' })).not.toBeInTheDocument();
+  });
+
+  it('keeps reports to review counted after everything is read, or the item is opened', async () => {
+    const notice = {
+      id: 'n-1',
+      kind: 'MENTION',
+      title: 'Nice pick @Hawks',
+      actorTeamName: 'Magpies',
+      href: '/leagues/league-1/social?view=chat',
+      createdAt: '2026-12-13T01:00:00.000Z',
+      read: false,
+    };
+    mocks.authenticatedFetch.mockImplementation(async (_url: string, init?: RequestInit) =>
+      init?.method === 'PATCH'
+        ? json({ unread: 2 })
+        : json({
+            unread: 3,
+            toReview: 2,
+            items: [
+              {
+                id: 'reports-to-review',
+                kind: 'REPORT',
+                title: '2 reports to review',
+                actorTeamName: null,
+                href: '/leagues/league-1/social/reports',
+                createdAt: '2026-12-14T01:00:00.000Z',
+                read: false,
+              },
+              notice,
+            ],
+          })
+    );
+    const user = userEvent.setup();
+    render(<LeagueNotificationBell leagueId="league-1" currentUserId="user-1" />);
+    await user.click(await screen.findByRole('button', { name: 'Notifications, 3 unread' }));
+
+    await user.click(await screen.findByRole('button', { name: 'Mark all read' }));
+    expect(screen.getByRole('button', { name: 'Notifications, 2 unread' })).toBeInTheDocument();
+    // Nothing is left that reading could clear.
+    expect(screen.queryByRole('button', { name: 'Mark all read' })).not.toBeInTheDocument();
+
+    const link = screen.getByRole('link', { name: /2 reports to review/ });
+    expect(link).toHaveAttribute('href', '/leagues/league-1/social/reports');
+    link.addEventListener('click', (event) => event.preventDefault());
+    mocks.authenticatedFetch.mockClear();
+    await user.click(link);
+    expect(mocks.authenticatedFetch).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Notifications, 2 unread' })).toBeInTheDocument();
   });
 });

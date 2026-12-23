@@ -16,12 +16,13 @@ import {
 } from './seasonRollover';
 import { buildSeasonResult } from './seasonResult';
 import { leagueSeasonData } from './seasonYear';
+import { closeSeasonReports } from './social/socialReportState';
 import { publishLeagueSystemMessage } from './social/socialSystemEvents';
 
 /** Social message event type for a rollover, in the new season's Activity channel. */
 export const SEASON_STARTED_EVENT_TYPE = 'SEASON_STARTED';
 
-/** `LeagueBite.cancelledBy`, trade event reason: the season ended with it still open. */
+/** `LeagueBite.cancelledBy`, trade event reason, report note: the season ended with it still open. */
 const SEASON_ENDED = 'SEASON_ENDED';
 
 export type StartNextSeasonErrorCode =
@@ -81,7 +82,7 @@ const leagueSelect = {
  * Last season's draft, rounds, matchups, lineups, scores and standings are not touched. They stay on
  * the old season, which every "current" read leaves out once `activeSeasonId` moves. Its final result
  * is frozen on the season row, because the settings that rank it can change from here. Rows that were
- * still open (waiver claims, trades, bites) are closed here, because nothing will settle them later.
+ * still open (waiver claims, trades, chat reports, bites) are closed here, because nothing will settle them later.
  *
  * Everything commits in one transaction under the League row lock, so two calls make one season: the
  * second reads the new `activeSeasonId` and is refused.
@@ -167,7 +168,7 @@ async function isActiveMember(
   return member !== null && isActivePrismaMembership(member);
 }
 
-/** Closes the ended season's pending claims and waiver holds, open trades and open bites. */
+/** Closes the ended season's pending claims and waiver holds, open trades, reports and bites. */
 async function closeOpenBusiness(
   tx: Prisma.TransactionClient,
   input: { leagueId: string; seasonId: string; now: Date }
@@ -178,6 +179,7 @@ async function closeOpenBusiness(
     data: { status: 'CANCELLED', processedAt: now },
   });
   await expirePendingTradesForSeason(tx, input);
+  await closeSeasonReports(tx, { ...input, note: SEASON_ENDED });
 
   const openBites = await tx.leagueBite.findMany({
     where: { leagueId, seasonId, status: { in: ['OPEN', 'WAITING_LOCK'] } },

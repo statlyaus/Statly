@@ -110,6 +110,19 @@ coach in the conversation who may not remove a message is refused with the reaso
 Reporting the same content again while the member's first report is open returns that report. An
 author whose league membership is inactive shows as "Former member".
 
+The league's managers (owner and co-commissioners) review open reports at
+`/leagues/<id>/social/reports`, served by `GET /social/reports` and `POST /social/reports/resolve`
+(`socialReports`). All open reports on one message, post or reply make one case. It shows the text
+each report retained, never the conversation id or any other message; a report with no retained copy
+falls back to that one live item. A manager never sees a case about something they wrote, and
+resolving one answers `NOT_FOUND`; if no other manager exists the case stays open and the server logs
+the report ids. Resolving closes the open reports first and then removes the content, or leaves it
+up, in one transaction: a second manager gets `CONFLICT`, and so does a removal of something already
+taken down, which leaves the report open to dismiss. A manager removing content directly closes its
+open reports too; an author deleting their own does not. No event announces a report. The league
+header's bell counts the cases for managers each time it loads (on opening the page or the bell, and
+when the tab becomes visible again).
+
 Direct messages have their own routes under `/social/conversations`, served by
 `socialConversationCommands` and `socialConversationQueries`. `GET` lists league chat and the
 member's DMs. `POST /direct` sends a message to a coach by league member id; the first one creates

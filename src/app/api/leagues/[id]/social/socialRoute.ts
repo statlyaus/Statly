@@ -17,6 +17,13 @@ export const SOCIAL_MESSAGE_LIMIT = {
   windowSeconds: 60,
 } as const;
 
+// One `moderation` bucket for a commissioner's decisions, made in chat or on the reports page.
+export const SOCIAL_MODERATION_LIMIT = {
+  action: 'moderation',
+  maxRequests: 30,
+  windowSeconds: 60,
+} as const;
+
 export interface LeagueSocialRouteContext {
   leagueId: string;
   userId: string;

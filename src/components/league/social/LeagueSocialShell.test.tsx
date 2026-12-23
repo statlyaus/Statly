@@ -98,6 +98,22 @@ describe('LeagueSocialShell', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('links commissioners, and nobody else, to the reports', () => {
+    const { rerender } = render(<LeagueSocialShell leagueId="league-1" currentUserId="user-1" />);
+    expect(screen.queryByRole('link', { name: 'Reports' })).not.toBeInTheDocument();
+
+    controller.summary.canManage = true;
+    try {
+      rerender(<LeagueSocialShell leagueId="league-1" currentUserId="user-1" title="Again" />);
+      expect(screen.getByRole('link', { name: 'Reports' })).toHaveAttribute(
+        'href',
+        '/leagues/league-1/social/reports'
+      );
+    } finally {
+      controller.summary.canManage = false;
+    }
+  });
+
   it('marks only latest visible content read and waits while the shell is minimized', async () => {
     controller.markRead.mockClear();
     const { rerender } = render(
