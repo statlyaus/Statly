@@ -10,7 +10,8 @@ Every draft belongs to a league and to the league season it was created in (`Dra
 league's active season), one draft per season. After the owner
 [starts the next season](fantasy-model.md#starting-the-next-season) the league has no draft until a
 commissioner sets one up, and no start time, so nothing starts it early. Draft slots stay as they were
-last season until the order is changed. The league's draft is its active season's: readers go through
+last season until that draft is created, which shuffles them when the pick order is random (see
+[Setting the order](#setting-the-order)). The league's draft is its active season's: readers go through
 `src/server/draft/activeSeasonDraft.ts` (see [fantasy-model.md](fantasy-model.md#league-and-season-scope)),
 and waiver priority seeds from the picks of that draft only. A commissioner creates and schedules it
 from the league's Draft tab (`/leagues/<id>?tab=draft`); `POST /api/drafts` refuses a request
@@ -72,8 +73,8 @@ Snake order reverses the league member order on alternating rounds. Persisted ov
 slot, and member identifiers must agree; do not derive an alternative order only in the browser.
 
 The order holds the drafting members only, in slots 1..n with no gaps, because a turn is found by
-its slot. Every path that builds or rebuilds it (join, leave, draft creation, setup convergence)
-writes it through `writeDraftOrder` (`src/server/draft/draftOrderWriter.ts`). In a Bloodsucker
+its slot. Every path that builds or rebuilds it (join, leave, draft creation, setup convergence, a
+commissioner's change) writes it through `writeDraftOrder` (`src/server/draft/draftOrderWriter.ts`). In a Bloodsucker
 league (BR-09) the Bloodsucker is never in the order: it takes membership `draftSlot` n+1, after the
 drafters, which orders fixtures, tie-breaks and the dashboard but never picks. Picks, rounds and
 readiness count the drafters only, so a 12-team Bloodsucker league snakes over 11 slots. Capacity
@@ -87,6 +88,33 @@ A player is available only when the canonical league-scoped ownership and draft 
 Roster projection after a pick must make that player unavailable to the next manager and to league
 waiver/free-agent surfaces. Player identity aliases may be accepted for compatibility, but persisted
 ownership uses the canonical ID.
+
+### Setting the order
+
+`LeagueSettings.pickOrder` is `RANDOM` by default. A random order is drawn on the server with
+`crypto.randomInt` (`src/server/draft/domain/draftOrderPlacement.ts`) whichever path creates the
+draft: the first settings save or a Bloodsucker draw through setup convergence, or `POST /api/drafts`
+without a submitted order. The Draft tab's setup form does submit one, the order it shows or, when
+nobody pressed Randomise, one shuffled in the browser. A `MANUAL` league keeps its slot order. While the draft is `SCHEDULED`:
+
+- A manager who joins takes an evenly random place in a random order, which keeps the whole order
+  random without moving anyone else about, and goes last in a manual one. A manager who leaves closes
+  the gap.
+- Setup convergence places a missing drafter by the same rule and never reshuffles the rest.
+- The league's managers see the order on the Draft tab's draft card and can move teams or press
+  Randomise. Each change is `PUT /api/leagues/[id]/draft/order` with the draft id and either every
+  drafter's member id (stored as `MANUAL`) or `randomise: true`, which the server draws (stored as
+  `RANDOM`). It answers 409 when the draft is not the active season's, when it has started, or when
+  the ids are not exactly the current drafters because a team joined or left. Each change writes a
+  `LEAGUE_FORMAT_CHANGED` audit row with reason `DRAFT_ORDER_CHANGED` and the order before and after.
+- Changing the pick order from manual to random in league settings redraws the order, with the same
+  audit row. No other settings save touches it, and the form sends the pick order only when it was
+  changed there, so a form opened before the order was set cannot redraw it.
+
+Every one of these takes the League row lock that `startDraft` takes and checks the status after it,
+so a draft that has started never has its order changed. `POST /api/drafts` takes it too and answers
+409 when the submitted order does not name the league's current members. An open draft room is not
+told about a new order before the start, as with joins and settings; it shows it on its next load.
 
 ## Queue and watchlist
 

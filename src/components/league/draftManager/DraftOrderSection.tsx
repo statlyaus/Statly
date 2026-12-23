@@ -7,8 +7,27 @@ import { MoveButtons, SortableList } from '@/components/ui/SortableList';
 import type { DraftPickOrderMode } from '@/lib/draftSettings';
 import type { DraftManagerState } from './useDraftManager';
 
-/** Draft order list the commissioner can randomise, drag into order or move with the arrows. */
-export function DraftOrderSection({ manager }: { manager: DraftManagerState }) {
+interface DraftOrderSectionProps {
+  manager: Pick<
+    DraftManagerState,
+    'draftOrderRandomized' | 'randomizeDraftOrder' | 'reorderDraftOrder'
+  > & {
+    draftOrderMembers: ReadonlyArray<{ id: string; teamName: string; role?: string }>;
+  } & Partial<Pick<DraftManagerState, 'draftSettings' | 'setDraftSettings'>>;
+  description?: string;
+  /** While a save is in flight changes are ignored, but the controls keep focus. */
+  busy?: boolean;
+}
+
+/**
+ * Draft order list the commissioner can randomise, drag into order or move with the arrows. The
+ * order mode is a choice only while the draft is being set up, when `draftSettings` is given.
+ */
+export function DraftOrderSection({
+  manager,
+  description = 'Randomise the order or fine-tune the queue before creating the room.',
+  busy = false,
+}: DraftOrderSectionProps) {
   const titleId = useId();
   const {
     draftOrderRandomized,
@@ -26,40 +45,50 @@ export function DraftOrderSection({ manager }: { manager: DraftManagerState }) {
           <h4 id={titleId} className="text-base font-semibold text-foreground">
             Draft order
           </h4>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Randomise the order or fine-tune the queue before creating the room.
-          </p>
+          <p className="mt-1 text-sm text-muted-foreground">{description}</p>
         </div>
-        <button type="button" onClick={randomizeDraftOrder} className={buttonStyles()}>
+        <button
+          type="button"
+          onClick={randomizeDraftOrder}
+          aria-disabled={busy || undefined}
+          className={buttonStyles()}
+        >
           <RefreshCw aria-hidden="true" className="size-5" />
           Randomise
         </button>
       </div>
-      <label htmlFor="pickOrder" className="mb-1 block text-sm font-medium text-foreground">
-        Order mode
-      </label>
-      <select
-        id="pickOrder"
-        value={draftSettings.pickOrder}
-        onChange={(e) =>
-          setDraftSettings((prev) => ({
-            ...prev,
-            pickOrder: e.target.value as DraftPickOrderMode,
-          }))
-        }
-        className="h-11 w-full rounded-cut border border-input bg-background px-3 text-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring"
-      >
-        <option value="random">Randomised order</option>
-        <option value="manual">Manual order</option>
-      </select>
+      {draftSettings && setDraftSettings && (
+        <>
+          <label htmlFor="pickOrder" className="mb-1 block text-sm font-medium text-foreground">
+            Order mode
+          </label>
+          <select
+            id="pickOrder"
+            value={draftSettings.pickOrder}
+            onChange={(e) =>
+              setDraftSettings((prev) => ({
+                ...prev,
+                pickOrder: e.target.value as DraftPickOrderMode,
+              }))
+            }
+            className="h-11 w-full rounded-cut border border-input bg-background px-3 text-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring"
+          >
+            <option value="random">Randomised order</option>
+            <option value="manual">Manual order</option>
+          </select>
+        </>
+      )}
       {draftOrderRandomized && (
-        <p className="mt-2 text-xs font-medium text-primary">Draft order randomised.</p>
+        <p role="status" className="mt-2 text-xs font-medium text-primary">
+          Draft order randomised.
+        </p>
       )}
       <SortableList
         items={draftOrderMembers}
         getId={(member) => member.id}
         getName={(member) => member.teamName}
         onMove={reorderDraftOrder}
+        busy={busy}
         label="Draft order"
         className="mt-3 max-h-64 overflow-y-auto border border-border [scrollbar-gutter:stable]"
         rowClassName="flex items-center justify-between gap-3 border-b border-border bg-card pl-3 pr-4 py-3 last:border-b-0"
@@ -71,7 +100,7 @@ export function DraftOrderSection({ manager }: { manager: DraftManagerState }) {
               </span>
               <div className="min-w-0">
                 <p className="break-words text-sm font-medium text-foreground">{member.teamName}</p>
-                <p className="text-xs text-muted-foreground">{member.role}</p>
+                {member.role && <p className="text-xs text-muted-foreground">{member.role}</p>}
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -80,6 +109,7 @@ export function DraftOrderSection({ manager }: { manager: DraftManagerState }) {
                 index={index}
                 count={draftOrderMembers.length}
                 listName="draft order"
+                busy={busy}
                 onMove={reorderDraftOrder}
               />
               {handle}

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const tx = vi.hoisted(() => ({
+  $queryRaw: vi.fn().mockResolvedValue([]),
   league: { findUnique: vi.fn(), update: vi.fn() },
   leagueSettings: { update: vi.fn() },
   draft: { findFirst: vi.fn(), create: vi.fn() },

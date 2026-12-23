@@ -1,4 +1,4 @@
-import { DraftStatus, LeagueRole, type Prisma, type PrismaClient } from '@prisma/client';
+import { DraftStatus, LeagueRole, PickOrder, type Prisma, type PrismaClient } from '@prisma/client';
 
 import { prisma as defaultPrisma } from '@/lib/prisma';
 import { buildExternalUserEmail } from '@/lib/externalUserEmail';
@@ -8,9 +8,10 @@ import { isActivePrismaMembership } from './activeMembership';
 import { isLeagueAtCapacity } from './leagueCapacity';
 import { hasDraftStarted } from './draftStarted';
 import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeSeasonDraft';
+import { placeNewDrafters } from '@/server/draft/domain/draftOrderPlacement';
 import { writeDraftOrder } from '@/server/draft/draftOrderWriter';
 
-import { clearBloodsuckerOnDeparture } from './leagueFormat';
+import { clearBloodsuckerOnDeparture, splitDraftingMembers } from './leagueFormat';
 
 /**
  * Prisma owns league membership. These commands authorize against the persisted league owner and
@@ -527,6 +528,7 @@ export async function joinLeague(
             maxTeams: true,
             timeZone: true,
             startAt: true,
+            pickOrder: true,
             leagueFormat: true,
             bloodsuckerMemberId: true,
             competitionStatus: true,
@@ -632,10 +634,18 @@ export async function joinLeague(
           },
         });
 
-    // BR-09: the new member drafts last; a Bloodsucker stays out of the order, after the drafters.
-    const order = await writeDraftOrder(tx, {
+    // The new member takes a random place in a random draft order and drafts last in a manual one.
+    // With no draft yet they go last: creating a random draft shuffles everyone. BR-09: a Bloodsucker
+    // stays out of the order, after the drafters.
+    const { drafters, bloodsucker } = splitDraftingMembers(activeMembers, league.settings);
+    const order = placeNewDrafters(
+      drafters,
+      [member],
+      draft && league.settings ? league.settings.pickOrder : PickOrder.MANUAL
+    );
+    await writeDraftOrder(tx, {
       draftId: draft?.id ?? null,
-      members: [...activeMembers, member],
+      members: bloodsucker ? [...order, bloodsucker] : order,
       settings: league.settings,
     });
 
@@ -652,7 +662,7 @@ export async function joinLeague(
           isActive: true,
         },
         memberCount: draftSlot,
-        draftSlot: order.drafterCount,
+        draftSlot: order.indexOf(member) + 1,
         league: {
           id: league.id,
           name: league.name,

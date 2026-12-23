@@ -11,6 +11,7 @@ const member = (id: string, teamName: string, displayName: string) => ({
 });
 
 const tx = vi.hoisted(() => ({
+  $queryRaw: vi.fn().mockResolvedValue([]),
   league: { findUnique: vi.fn(), update: vi.fn() },
   leagueSettings: { update: vi.fn() },
   draft: { findFirst: vi.fn().mockResolvedValue(null), create: vi.fn() },

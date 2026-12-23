@@ -2,9 +2,11 @@ import type { DraftScheduleValue } from '@/lib/draftSchedule';
 import {
   getBenchSizeFromPositionLimits,
   getRosterSizeFromPositionLimits,
+  normalizeDraftPickOrderMode,
   type DraftPickOrderMode,
   type DraftPositionLimits,
 } from '@/lib/draftSettings';
+import type { DraftOrderTeam } from '@/server/draft/draftOrderCommands';
 import type { League, LeagueMember } from '@/types/leagues';
 
 export interface DraftParticipant {
@@ -38,6 +40,9 @@ export interface ExistingDraft {
   status: 'SCHEDULED' | 'LOBBY' | 'COUNTDOWN' | 'LIVE' | 'PAUSED' | 'COMPLETED';
   startAt: string;
   createdAt: string;
+  pickOrder: DraftPickOrderMode;
+  /** The drafting teams in order; empty until the league's draft has been read back. */
+  order: DraftOrderTeam[];
 }
 
 export interface DraftResponseShape {
@@ -46,6 +51,8 @@ export interface DraftResponseShape {
   startAt?: string | null;
   scheduledTime?: string | null;
   createdAt?: string | null;
+  pickOrder?: string | null;
+  order?: DraftOrderTeam[] | null;
   leagueId?: string | null;
   league?: { id?: string | null } | null;
 }
@@ -100,6 +107,8 @@ export function toExistingDraft(draft: DraftResponseShape): ExistingDraft {
     status: normalizeExistingDraftStatus(draft.status),
     startAt,
     createdAt: draft.createdAt ?? startAt,
+    pickOrder: normalizeDraftPickOrderMode(draft.pickOrder),
+    order: draft.order ?? [],
   };
 }
 
