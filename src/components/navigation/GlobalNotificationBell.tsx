@@ -16,6 +16,7 @@ const KIND_LABEL: Record<LeagueNotificationKind, string> = {
   BOARD_POST: 'New discussion',
   REPLY: 'Reply',
   MENTION: 'Mention',
+  REPORT: 'For commissioners',
 };
 
 function formatWhen(iso: string): string {

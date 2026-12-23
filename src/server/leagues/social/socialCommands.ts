@@ -10,6 +10,7 @@ import type {
   SocialPost,
   SocialRealtimeEnvelope,
   SocialReply,
+  SocialReportContentType,
 } from '@/types/social';
 
 import {
@@ -41,6 +42,7 @@ import {
   notifyPostAuthorOfReply,
   postNotificationKind,
 } from './socialNotifications';
+import { closeOpenReports } from './socialReportState';
 import {
   createMessageSchema,
   createPostSchema,
@@ -55,7 +57,16 @@ import {
 } from './socialValidation';
 
 type Transaction = Prisma.TransactionClient;
-type SocialContentType = 'message' | 'post' | 'reply';
+
+interface RemovalOptions {
+  reason?: string;
+  /**
+   * The caller is a commissioner who has just closed the reports on this content, in this
+   * transaction. That is what lets them remove a DM or group message they cannot read, and content
+   * that is already gone is a conflict instead of a repeat.
+   */
+  fromReport?: boolean;
+}
 
 export async function createSocialMessage(
   leagueId: string,
@@ -177,66 +188,90 @@ export async function deleteSocialMessage(
   moderationReason?: string
 ): Promise<SocialMessage> {
   const access = await requireLeagueSocialAccess(leagueId, userId);
+  return prisma.$transaction((tx) =>
+    removeSocialMessage(tx, access, messageId, { reason: moderationReason })
+  );
+}
 
-  return prisma.$transaction(async (tx) => {
-    const existing = await tx.socialMessage.findFirst({
-      where: { id: messageId, leagueId, seasonId: access.seasonId },
-      include: socialMessageInclude,
-    });
-    if (!existing) throw new SocialError('NOT_FOUND', 'Message not found');
-    if (existing.authorUserId === userId) {
-      await requireMessageConversationAccess(tx, existing.conversationId, userId, 'write');
-    } else if ((await messageConversationKind(tx, existing.conversationId)) !== 'LEAGUE') {
-      // Anyone but the author reaches a DM or group message only as a commissioner acting on an
-      // open report about it.
-      if (!access.canManage || !(await hasOpenMessageReport(tx, access, messageId))) {
-        // NOT_FOUND to anyone outside the conversation; a coach in it can read the message, so they
-        // are told why they cannot remove it.
-        await requireMessageConversationAccess(tx, existing.conversationId, userId, 'read');
-        throw new SocialError(
-          'FORBIDDEN',
-          access.canManage
-            ? 'You can remove this message only after someone reports it'
-            : 'You cannot remove this message'
-        );
-      }
-    } else if (!access.canManage) {
-      throw new SocialError('FORBIDDEN', 'You cannot remove this message');
-    }
-    if (existing.deletedAt) return toSocialMessage(existing, userId);
-
-    const removedAt = new Date();
-    const record = await tx.socialMessage.update({
-      where: { id: messageId },
-      data: {
-        deletedAt: removedAt,
-        moderationStatus: 'REMOVED',
-      },
-      include: socialMessageInclude,
-    });
-    await tx.leagueNotification.deleteMany({ where: { messageId } });
-    await retainModerationRecord(tx, access, {
-      contentType: 'message',
-      contentId: messageId,
-      action: existing.authorUserId === userId ? 'SELF_DELETE' : 'REMOVE',
-      reason: moderationReason,
-      targetUserId: existing.authorUserId,
-      targetMemberId: existing.authorMemberId,
-      retainedContent: { content: existing.content, giphyId: existing.giphyId },
-    });
-    const message = toSocialMessage(record, userId);
-    await enqueueSocialEvent(
-      tx,
-      access,
-      'CHAT',
-      'social:moderation',
-      'message',
-      record.id,
-      message,
-      existing.conversationId
-    );
-    return message;
+/** Removes a message inside the caller's transaction; see `RemovalOptions`. */
+export async function removeSocialMessage(
+  tx: Transaction,
+  access: LeagueSocialAccess,
+  messageId: string,
+  options: RemovalOptions
+): Promise<SocialMessage> {
+  const { leagueId, userId } = access;
+  const existing = await tx.socialMessage.findFirst({
+    where: { id: messageId, leagueId, seasonId: access.seasonId },
+    include: socialMessageInclude,
   });
+  if (!existing) throw new SocialError('NOT_FOUND', 'Message not found');
+  const isAuthor = existing.authorUserId === userId;
+  let isPrivate = false;
+  if (isAuthor) {
+    await requireMessageConversationAccess(tx, existing.conversationId, userId, 'write');
+  } else if (
+    !options.fromReport &&
+    (await messageConversationKind(tx, existing.conversationId)) !== 'LEAGUE'
+  ) {
+    isPrivate = true;
+    // Anyone but the author reaches a DM or group message only as a commissioner acting on an
+    // open report about it.
+    if (!access.canManage || !(await hasOpenMessageReport(tx, access, messageId))) {
+      // NOT_FOUND to anyone outside the conversation; a coach in it can read the message, so they
+      // are told why they cannot remove it.
+      await requireMessageConversationAccess(tx, existing.conversationId, userId, 'read');
+      throw new SocialError(
+        'FORBIDDEN',
+        access.canManage
+          ? 'You can remove this message only after someone reports it'
+          : 'You cannot remove this message'
+      );
+    }
+  } else if (!access.canManage) {
+    throw new SocialError('FORBIDDEN', 'You cannot remove this message');
+  }
+  if (existing.deletedAt) {
+    if (options.fromReport) throw alreadyRemoved();
+    return toSocialMessage(existing, userId);
+  }
+  const closed = await closeReportsOnRemoval(tx, access, 'message', messageId, isAuthor, options);
+  if (isPrivate && closed === 0) {
+    // Another commissioner closed the report since the check above, and with it the right to act.
+    throw new SocialError('CONFLICT', 'Another commissioner has already handled this report');
+  }
+
+  const removedAt = new Date();
+  const record = await tx.socialMessage.update({
+    where: { id: messageId },
+    data: {
+      deletedAt: removedAt,
+      moderationStatus: 'REMOVED',
+    },
+    include: socialMessageInclude,
+  });
+  await tx.leagueNotification.deleteMany({ where: { messageId } });
+  await retainModerationRecord(tx, access, {
+    contentType: 'message',
+    contentId: messageId,
+    action: isAuthor ? 'SELF_DELETE' : 'REMOVE',
+    reason: options.reason,
+    targetUserId: existing.authorUserId,
+    targetMemberId: existing.authorMemberId,
+    retainedContent: { content: existing.content, giphyId: existing.giphyId },
+  });
+  const message = toSocialMessage(record, userId);
+  await enqueueSocialEvent(
+    tx,
+    access,
+    'CHAT',
+    'social:moderation',
+    'message',
+    record.id,
+    message,
+    existing.conversationId
+  );
+  return message;
 }
 
 export async function createSocialPost(
@@ -385,44 +420,59 @@ export async function deleteSocialPost(
   moderationReason?: string
 ): Promise<SocialPost> {
   const access = await requireLeagueSocialAccess(leagueId, userId);
+  return prisma.$transaction((tx) =>
+    removeSocialPost(tx, access, postId, { reason: moderationReason })
+  );
+}
 
-  return prisma.$transaction(async (tx) => {
-    const existing = await tx.socialPost.findFirst({
-      where: { id: postId, leagueId, seasonId: access.seasonId },
-      include: socialPostInclude,
-    });
-    if (!existing) throw new SocialError('NOT_FOUND', 'Discussion not found');
-    if (existing.authorUserId !== userId && !access.canManage) {
-      throw new SocialError('FORBIDDEN', 'You cannot remove this discussion');
-    }
-    if (existing.deletedAt) return toSocialPost(existing, userId);
-
-    const record = await tx.socialPost.update({
-      where: { id: postId },
-      data: {
-        deletedAt: new Date(),
-        moderationStatus: 'REMOVED',
-        isPinned: false,
-        pinnedAt: null,
-      },
-      include: socialPostInclude,
-    });
-    await tx.leagueNotification.deleteMany({
-      where: { OR: [{ postId }, { reply: { postId } }] },
-    });
-    await retainModerationRecord(tx, access, {
-      contentType: 'post',
-      contentId: postId,
-      action: existing.authorUserId === userId ? 'SELF_DELETE' : 'REMOVE',
-      reason: moderationReason,
-      targetUserId: existing.authorUserId,
-      targetMemberId: existing.authorMemberId,
-      retainedContent: { title: existing.title, body: existing.body },
-    });
-    const post = toSocialPost(record, userId);
-    await enqueueSocialEvent(tx, access, 'BOARD', 'social:moderation', 'post', record.id, post);
-    return post;
+/** Removes a discussion inside the caller's transaction; see `RemovalOptions`. */
+export async function removeSocialPost(
+  tx: Transaction,
+  access: LeagueSocialAccess,
+  postId: string,
+  options: RemovalOptions
+): Promise<SocialPost> {
+  const { leagueId, userId } = access;
+  const existing = await tx.socialPost.findFirst({
+    where: { id: postId, leagueId, seasonId: access.seasonId },
+    include: socialPostInclude,
   });
+  if (!existing) throw new SocialError('NOT_FOUND', 'Discussion not found');
+  const isAuthor = existing.authorUserId === userId;
+  if (!isAuthor && !access.canManage) {
+    throw new SocialError('FORBIDDEN', 'You cannot remove this discussion');
+  }
+  if (existing.deletedAt) {
+    if (options.fromReport) throw alreadyRemoved();
+    return toSocialPost(existing, userId);
+  }
+  await closeReportsOnRemoval(tx, access, 'post', postId, isAuthor, options);
+
+  const record = await tx.socialPost.update({
+    where: { id: postId },
+    data: {
+      deletedAt: new Date(),
+      moderationStatus: 'REMOVED',
+      isPinned: false,
+      pinnedAt: null,
+    },
+    include: socialPostInclude,
+  });
+  await tx.leagueNotification.deleteMany({
+    where: { OR: [{ postId }, { reply: { postId } }] },
+  });
+  await retainModerationRecord(tx, access, {
+    contentType: 'post',
+    contentId: postId,
+    action: isAuthor ? 'SELF_DELETE' : 'REMOVE',
+    reason: options.reason,
+    targetUserId: existing.authorUserId,
+    targetMemberId: existing.authorMemberId,
+    retainedContent: { title: existing.title, body: existing.body },
+  });
+  const post = toSocialPost(record, userId);
+  await enqueueSocialEvent(tx, access, 'BOARD', 'social:moderation', 'post', record.id, post);
+  return post;
 }
 
 export async function createSocialReply(
@@ -525,37 +575,52 @@ export async function deleteSocialReply(
   moderationReason?: string
 ): Promise<SocialReply> {
   const access = await requireLeagueSocialAccess(leagueId, userId);
+  return prisma.$transaction((tx) =>
+    removeSocialReply(tx, access, replyId, { reason: moderationReason })
+  );
+}
 
-  return prisma.$transaction(async (tx) => {
-    const existing = await tx.socialReply.findFirst({
-      where: { id: replyId, leagueId, seasonId: access.seasonId },
-      include: socialReplyInclude,
-    });
-    if (!existing) throw new SocialError('NOT_FOUND', 'Reply not found');
-    if (existing.authorUserId !== userId && !access.canManage) {
-      throw new SocialError('FORBIDDEN', 'You cannot remove this reply');
-    }
-    if (existing.deletedAt) return toSocialReply(existing, userId);
-
-    const record = await tx.socialReply.update({
-      where: { id: replyId },
-      data: { deletedAt: new Date(), moderationStatus: 'REMOVED' },
-      include: socialReplyInclude,
-    });
-    await tx.leagueNotification.deleteMany({ where: { replyId } });
-    await retainModerationRecord(tx, access, {
-      contentType: 'reply',
-      contentId: replyId,
-      action: existing.authorUserId === userId ? 'SELF_DELETE' : 'REMOVE',
-      reason: moderationReason,
-      targetUserId: existing.authorUserId,
-      targetMemberId: existing.authorMemberId,
-      retainedContent: { body: existing.body },
-    });
-    const reply = toSocialReply(record, userId);
-    await enqueueSocialEvent(tx, access, 'BOARD', 'social:moderation', 'reply', record.id, reply);
-    return reply;
+/** Removes a reply inside the caller's transaction; see `RemovalOptions`. */
+export async function removeSocialReply(
+  tx: Transaction,
+  access: LeagueSocialAccess,
+  replyId: string,
+  options: RemovalOptions
+): Promise<SocialReply> {
+  const { leagueId, userId } = access;
+  const existing = await tx.socialReply.findFirst({
+    where: { id: replyId, leagueId, seasonId: access.seasonId },
+    include: socialReplyInclude,
   });
+  if (!existing) throw new SocialError('NOT_FOUND', 'Reply not found');
+  const isAuthor = existing.authorUserId === userId;
+  if (!isAuthor && !access.canManage) {
+    throw new SocialError('FORBIDDEN', 'You cannot remove this reply');
+  }
+  if (existing.deletedAt) {
+    if (options.fromReport) throw alreadyRemoved();
+    return toSocialReply(existing, userId);
+  }
+  await closeReportsOnRemoval(tx, access, 'reply', replyId, isAuthor, options);
+
+  const record = await tx.socialReply.update({
+    where: { id: replyId },
+    data: { deletedAt: new Date(), moderationStatus: 'REMOVED' },
+    include: socialReplyInclude,
+  });
+  await tx.leagueNotification.deleteMany({ where: { replyId } });
+  await retainModerationRecord(tx, access, {
+    contentType: 'reply',
+    contentId: replyId,
+    action: isAuthor ? 'SELF_DELETE' : 'REMOVE',
+    reason: options.reason,
+    targetUserId: existing.authorUserId,
+    targetMemberId: existing.authorMemberId,
+    retainedContent: { body: existing.body },
+  });
+  const reply = toSocialReply(record, userId);
+  await enqueueSocialEvent(tx, access, 'BOARD', 'social:moderation', 'reply', record.id, reply);
+  return reply;
 }
 
 export async function markSocialChannelRead(
@@ -1025,11 +1090,36 @@ export async function enqueueSocialEvent(
   });
 }
 
+/**
+ * A commissioner removing something answers every open report on it. An author deleting their own
+ * leaves the reports open, so deleting is not a way out of a review.
+ */
+async function closeReportsOnRemoval(
+  tx: Transaction,
+  access: LeagueSocialAccess,
+  contentType: SocialReportContentType,
+  contentId: string,
+  isAuthor: boolean,
+  options: RemovalOptions
+): Promise<number> {
+  if (isAuthor || options.fromReport) return 0;
+  return closeOpenReports(
+    tx,
+    access,
+    { contentType, contentId },
+    { status: 'REMOVED', note: options.reason }
+  );
+}
+
+function alreadyRemoved(): SocialError {
+  return new SocialError('CONFLICT', 'This has already been taken down. You can close the report.');
+}
+
 async function retainModerationRecord(
   tx: Transaction,
   access: LeagueSocialAccess,
   input: {
-    contentType: SocialContentType;
+    contentType: SocialReportContentType;
     contentId: string;
     action: string;
     reason?: string;
@@ -1058,7 +1148,7 @@ async function retainModerationRecord(
 async function findSocialContentAuthor(
   client: Pick<Transaction, 'socialMessage' | 'socialPost' | 'socialReply' | 'socialConversation'>,
   access: LeagueSocialAccess,
-  contentType: SocialContentType,
+  contentType: SocialReportContentType,
   contentId: string
 ): Promise<{
   authorUserId: string | null;

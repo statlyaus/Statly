@@ -6,6 +6,7 @@ import { prisma } from '@/lib/prisma';
 import { mentionsToText } from '@/lib/socialMentions';
 import {
   DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES,
+  type LeagueNotificationItem,
   type LeagueNotificationKind,
   type LeagueNotificationList,
   type SocialNotificationPreferences,
@@ -16,13 +17,14 @@ import { isActivePrismaMembership } from '../activeMembership';
 import { requireLeagueSocialAccess, type LeagueSocialAccess } from './socialAccess';
 import { loadMentionNames } from './socialDto';
 import { SocialError } from './socialErrors';
+import { countReviewableCases } from './socialReportState';
 import { markNotificationsReadSchema } from './socialValidation';
 
 const NOTIFICATION_LIST_SIZE = 30;
 /** How much of a mentioning message the notice shows. */
 const MENTION_EXCERPT_LENGTH = 80;
 
-type PostNotificationKind = Exclude<LeagueNotificationKind, 'REPLY' | 'MENTION'>;
+type PostNotificationKind = Exclude<LeagueNotificationKind, 'REPLY' | 'MENTION' | 'REPORT'>;
 
 /** The chat settings switch that turns each kind of post notice on. */
 const KIND_SWITCH: Record<PostNotificationKind, keyof SocialNotificationPreferences> = {
@@ -175,6 +177,10 @@ function boardPostHref(leagueId: string, postId: string): string {
   return `/leagues/${encodeURIComponent(leagueId)}/social?view=board&post=${encodeURIComponent(postId)}`;
 }
 
+export function reportsHref(leagueId: string): string {
+  return `/leagues/${encodeURIComponent(leagueId)}/social/reports`;
+}
+
 function unreadWhere(access: LeagueSocialAccess) {
   return {
     leagueId: access.leagueId,
@@ -189,7 +195,7 @@ export async function listLeagueNotifications(
   userId: string
 ): Promise<LeagueNotificationList> {
   const access = await requireLeagueSocialAccess(leagueId, userId);
-  const [rows, unread] = await Promise.all([
+  const [rows, unread, review] = await Promise.all([
     prisma.leagueNotification.findMany({
       where: { leagueId, seasonId: access.seasonId, recipientMemberId: access.memberId },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -210,6 +216,7 @@ export async function listLeagueNotifications(
       },
     }),
     prisma.leagueNotification.count({ where: unreadWhere(access) }),
+    countReviewableCases(prisma, access),
   ]);
   const mentionNames = await loadMentionNames(
     prisma,
@@ -217,41 +224,58 @@ export async function listLeagueNotifications(
     rows.flatMap((row) => (row.message ? [row.message.content] : []))
   );
 
-  return {
-    unread,
-    items: rows.flatMap((row) => {
-      if (row.message) {
-        return [
-          {
-            id: row.id,
-            kind: row.kind,
-            title: messageExcerpt(row.message.content, mentionNames),
-            actorTeamName: row.message.authorMember?.teamName ?? null,
-            href: leagueChatHref(leagueId),
-            createdAt: row.createdAt.toISOString(),
-            read: row.readAt !== null,
-          },
-        ];
-      }
-      const post = row.post ?? row.reply?.post;
-      if (!post) return [];
-      const actor = row.post ? row.post.authorMember : row.reply?.authorMember;
+  // Counted from the open reports each time, so it is gone the moment the last one is handled.
+  const reviewItems: LeagueNotificationItem[] = review.latestReportAt
+    ? [
+        {
+          id: 'reports-to-review',
+          kind: 'REPORT',
+          title: review.count === 1 ? 'One report to review' : `${review.count} reports to review`,
+          actorTeamName: null,
+          href: reportsHref(leagueId),
+          createdAt: review.latestReportAt.toISOString(),
+          read: false,
+        },
+      ]
+    : [];
+
+  const notices = rows.flatMap((row): LeagueNotificationItem[] => {
+    if (row.message) {
       return [
         {
           id: row.id,
           kind: row.kind,
-          title: post.title,
-          actorTeamName: actor?.teamName ?? null,
-          href: boardPostHref(leagueId, post.id),
+          title: messageExcerpt(row.message.content, mentionNames),
+          actorTeamName: row.message.authorMember?.teamName ?? null,
+          href: leagueChatHref(leagueId),
           createdAt: row.createdAt.toISOString(),
           read: row.readAt !== null,
         },
       ];
-    }),
+    }
+    const post = row.post ?? row.reply?.post;
+    if (!post) return [];
+    const actor = row.post ? row.post.authorMember : row.reply?.authorMember;
+    return [
+      {
+        id: row.id,
+        kind: row.kind,
+        title: post.title,
+        actorTeamName: actor?.teamName ?? null,
+        href: boardPostHref(leagueId, post.id),
+        createdAt: row.createdAt.toISOString(),
+        read: row.readAt !== null,
+      },
+    ];
+  });
+  return {
+    unread: unread + review.count,
+    toReview: review.count,
+    items: [...reviewItems, ...notices],
   };
 }
 
-/** Marks the given notices, or all of them, read for the signed-in member. */
+/** Marks the given notices, or all of them, read. Reports to review stay counted until handled. */
 export async function markLeagueNotificationsRead(
   leagueId: string,
   userId: string,
@@ -267,7 +291,11 @@ export async function markLeagueNotificationsRead(
     where: { ...unreadWhere(access), ...(ids ? { id: { in: ids } } : {}) },
     data: { readAt: new Date() },
   });
-  return { unread: await prisma.leagueNotification.count({ where: unreadWhere(access) }) };
+  const [unread, review] = await Promise.all([
+    prisma.leagueNotification.count({ where: unreadWhere(access) }),
+    countReviewableCases(prisma, access),
+  ]);
+  return { unread: unread + review.count };
 }
 
 /** Marks any unread notifications for a post (including its replies) as read when opened. */

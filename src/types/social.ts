@@ -6,6 +6,8 @@ export type SocialModerationStatus = 'active' | 'removed';
 export type SocialReportReason =
   'harassment' | 'hate' | 'spam' | 'threats' | 'unsafe-link' | 'other';
 
+export type SocialReportContentType = 'message' | 'post' | 'reply';
+
 export type SocialAuthor = {
   userId: string;
   memberId?: string;
@@ -211,13 +213,15 @@ export type SocialNotificationPreferences = {
   systemActivityInApp: boolean;
 };
 
-/** What a league notice is about; each kind has its own switch in chat settings. */
+/** What a league notice is about; each stored kind has its own switch in chat settings. */
 export type LeagueNotificationKind =
   | 'ANNOUNCEMENT'
   | 'TRADE_TALK'
   | 'BOARD_POST'
   | 'REPLY'
-  | 'MENTION';
+  | 'MENTION'
+  /** Reports waiting for a commissioner. Counted when the bell loads, never a stored notice. */
+  | 'REPORT';
 
 export interface LeagueNotificationItem {
   id: string;
@@ -236,8 +240,52 @@ export interface LeagueNotificationItem {
 }
 
 export interface LeagueNotificationList {
+  /** Unread notices plus `toReview`. */
   unread: number;
+  /** Reported items waiting for this commissioner; they clear when handled, not when read. */
+  toReview: number;
   items: LeagueNotificationItem[];
+}
+
+/** Where reported content was posted. */
+export type SocialReportPlace = 'league-chat' | 'direct-message' | 'group' | 'post' | 'reply';
+
+/** What has happened to reported content since the last report on it. */
+export type SocialReportState = 'unchanged' | 'edited' | 'deleted-by-author' | 'removed';
+
+/** Reported text as a coach saw it when they reported it. */
+export interface SocialReportedCopy {
+  title?: string;
+  text: string;
+  gif?: SocialGif;
+}
+
+/**
+ * Every open report on one message, post or reply. It never names the conversation a message came
+ * from, or carries anything else from it.
+ */
+export interface SocialReportCase {
+  contentType: SocialReportContentType;
+  contentId: string;
+  place: SocialReportPlace;
+  /** The author's team, or "Former member". */
+  authorName: string;
+  state: SocialReportState;
+  /** Oldest first, one per different text; empty when no copy was kept and the content is gone. */
+  copies: SocialReportedCopy[];
+  reports: Array<{
+    id: string;
+    reason: SocialReportReason;
+    details: string | null;
+    /** The reporter's team or "Former member"; null when reporters are not shown. */
+    reporterName: string | null;
+    reportedAt: string;
+  }>;
+}
+
+export interface SocialReportCaseList {
+  /** Longest waiting first. */
+  cases: SocialReportCase[];
 }
 
 export const DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES: SocialNotificationPreferences = {

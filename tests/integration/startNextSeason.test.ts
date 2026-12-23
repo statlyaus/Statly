@@ -674,6 +674,42 @@ describe('starting the next season', () => {
     expect(await prisma.leagueRosterPlayer.count({ where: { leagueId: LEAGUE } })).toBe(0);
   }, 60_000);
 
+  it('closes last season’s open reports, and leaves handled ones as they were', async () => {
+    const report = (contentId: string, extra: object) => ({
+      leagueId: LEAGUE,
+      seasonId: LAST_SEASON,
+      reporterUserId: MANAGER!,
+      reporterMemberId: memberOf(MANAGER!),
+      contentType: 'message',
+      contentId,
+      reason: 'spam',
+      ...extra,
+    });
+    await prisma.socialReport.createMany({
+      data: [
+        report('open', {}),
+        report('dismissed', { status: 'DISMISSED', resolutionNotes: 'Banter' }),
+      ],
+    });
+    await start();
+
+    expect(
+      await prisma.socialReport.findMany({
+        where: { leagueId: LEAGUE },
+        orderBy: { contentId: 'desc' },
+        select: { contentId: true, status: true, resolutionNotes: true, resolvedAt: true },
+      })
+    ).toEqual([
+      { contentId: 'open', status: 'CLOSED', resolutionNotes: 'SEASON_ENDED', resolvedAt: NOW },
+      {
+        contentId: 'dismissed',
+        status: 'DISMISSED',
+        resolutionNotes: 'Banter',
+        resolvedAt: null,
+      },
+    ]);
+  }, 60_000);
+
   it('refuses a waiver claim that was waiting while the season changed', async () => {
     const [rollover, claim] = await race(start, submitManagerClaim);
 

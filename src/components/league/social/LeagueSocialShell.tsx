@@ -1,9 +1,10 @@
 'use client';
 
 import { Settings } from 'lucide-react';
+import Link from 'next/link';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
-import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
+import { buttonStyles, focusOutline, textLinkStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import type {
   SocialChannel,
@@ -149,7 +150,17 @@ export default function LeagueSocialShell({
               </h1>
               <p className="mt-1 text-sm text-muted-foreground">{VIEW_DESCRIPTIONS[activeView]}</p>
             </div>
-            {settingsButton}
+            <div className="flex shrink-0 items-center gap-2">
+              {controller.summary?.canManage ? (
+                <Link
+                  href={`/leagues/${encodeURIComponent(leagueId)}/social/reports`}
+                  className={`${textLinkStyles} inline-flex min-h-11 items-center text-sm`}
+                >
+                  Reports
+                </Link>
+              ) : null}
+              {settingsButton}
+            </div>
           </div>
         ) : null}
         {preferencesOpen && controller.summary ? (
