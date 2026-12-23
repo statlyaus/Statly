@@ -263,6 +263,19 @@ describe('league join command', () => {
     ).toBe(1);
   });
 
+  it('brings a removed co-commissioner back as a plain manager', async () => {
+    await prisma.leagueMember.update({
+      where: { id: memberIds[2] },
+      data: { isCoCommissioner: true },
+    });
+
+    await expect(join(bravoUserId, 'Team 3')).resolves.toMatchObject({ ok: true });
+
+    await expect(
+      prisma.leagueMember.findUniqueOrThrow({ where: { id: memberIds[2] } })
+    ).resolves.toMatchObject({ isActive: true, isCoCommissioner: false });
+  });
+
   it('refuses a manager who is already active in the league', async () => {
     expect(await join(alphaUserId, 'Alpha Again')).toMatchObject({
       ok: false,

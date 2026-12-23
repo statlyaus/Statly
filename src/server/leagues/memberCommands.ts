@@ -305,7 +305,8 @@ export async function updateLeagueMember(
 
     const data: { teamName?: string; isCoCommissioner?: boolean } = {};
     const teamName = input.teamName?.trim();
-    if (teamName) {
+    // An unchanged name is not a rename, so a team that already shares its name can save other changes.
+    if (teamName && teamName !== target.teamName.trim()) {
       const taken = activeMembers.some(
         (member) =>
           member.id !== target.id && member.teamName.trim().toLowerCase() === teamName.toLowerCase()
@@ -616,8 +617,9 @@ export async function joinLeague(
       isActive: true,
       status: 'ACTIVE' as const,
       leftAt: null,
+      isCoCommissioner: false,
     };
-    // A manager who was removed rejoins on their retained history row.
+    // A manager who was removed rejoins on their retained history row, as a plain manager.
     const previous = league.members.find((member) => member.userId === input.userId);
     const member = previous
       ? await tx.leagueMember.update({ where: { id: previous.id }, data: membership })
