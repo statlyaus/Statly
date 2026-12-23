@@ -111,6 +111,15 @@ describe('CompView settings parity', () => {
 });
 
 describe('CompView renewal', () => {
+  it('shows a dash in place of a ladder position until there is one', () => {
+    const { rerender } = render(<CompView view={SAMPLE_COMP_VIEW} />);
+    expect(screen.getByRole('row', { name: /^1 Sam/ })).toBeInTheDocument();
+
+    const unranked = SAMPLE_COMP_VIEW.ladder.map((row) => ({ ...row, rank: null }));
+    rerender(<CompView view={{ ...SAMPLE_COMP_VIEW, ladder: unranked }} />);
+    expect(screen.getByRole('row', { name: /^– Sam/ })).toBeInTheDocument();
+  });
+
   it('offers the owner a renewal for next season with the name to carry over', () => {
     render(
       <CompView

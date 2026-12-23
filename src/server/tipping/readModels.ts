@@ -399,7 +399,8 @@ export async function loadMyTippingComps(
 export interface TippingLadderRow {
   readonly userId: string;
   readonly name: string;
-  readonly rank: number;
+  /** Null until the season has a result: before that everyone would share first place. */
+  readonly rank: number | null;
   readonly points: number;
   readonly correct: number;
   readonly marginError: number;
@@ -502,7 +503,7 @@ export async function loadTippingCompView(
       bestStreak: row.score.bestStreak,
       isMe: row.userId === input.userId,
     }))
-  );
+  ).map((row) => ({ ...row, rank: context.results.size > 0 ? row.rank : null }));
 
   const rounds = [...new Set(context.fixture.map((match) => match.round))].sort((a, b) => a - b);
   const round =
