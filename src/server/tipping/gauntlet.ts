@@ -201,6 +201,8 @@ function shownPick(entry: PlayedRound | undefined): GauntletPlayerRow['pick'] {
   if (!entry) return null;
   const { outcome, club, match, margin } = entry;
   if (outcome === 'missed') return 'missed';
+  // Settled with no pick to play: their match left the round, or none of their clubs played in it.
+  if (entry.settled && (outcome === 'moved' || outcome === 'idle')) return 'no-match';
   const opponent = opponentOf(entry);
   if (!match?.started || !club || !opponent) return 'hidden';
   switch (outcome) {

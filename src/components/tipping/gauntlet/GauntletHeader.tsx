@@ -114,9 +114,12 @@ function headerParts(view: PlayableGauntlet): {
     return {
       badge: 'Entries closed',
       status: `Entries closed when ${roundLabel(view.firstRound)} started on ${formatLongDay(view.entriesClose)}. ${nextGauntletText(view)}`,
-      facts: nextStart
-        ? [stillIn, { name: 'Next round', ...formatDeadlineFigure(nextStart) }]
-        : [stillIn],
+      facts:
+        view.entrants === 0
+          ? []
+          : nextStart
+            ? [stillIn, { name: 'Next round', ...formatDeadlineFigure(nextStart) }]
+            : [stillIn],
     };
   }
   if (view.phase === 'out') {
@@ -181,7 +184,7 @@ export function GauntletHeader({ view }: { readonly view: PlayableGauntlet }): R
           </Link>
         ) : null}
       </div>
-      <Facts facts={facts} />
+      {facts.length > 0 ? <Facts facts={facts} /> : null}
     </header>
   );
 }

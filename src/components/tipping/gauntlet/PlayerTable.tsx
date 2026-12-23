@@ -61,6 +61,9 @@ export const marginColumn: PlayerColumn = {
 export function PickClub({ row }: { readonly row: GauntletPlayerRow }): ReactElement {
   if (row.pick === 'hidden') return <span className="text-muted-foreground">Hidden</span>;
   if (row.pick === 'missed') return <span className="whitespace-nowrap">No pick</span>;
+  if (row.pick === 'no-match') {
+    return <span className="whitespace-nowrap text-muted-foreground">No match</span>;
+  }
   if (row.pick === null) return <span className="text-muted-foreground">None</span>;
   return <ClubSquare club={row.pick.club} />;
 }
@@ -89,6 +92,7 @@ export function PickResult({ row }: { readonly row: GauntletPlayerRow }): ReactE
   const { pick } = row;
   if (pick === 'hidden') return <span className="text-muted-foreground">Yet to play</span>;
   if (pick === 'missed') return <span>Out</span>;
+  if (pick === 'no-match') return <span className="text-muted-foreground">Stays in</span>;
   if (pick === null) return <span className="text-muted-foreground">None</span>;
   if (pick.outcome === 'pending') return <span className="text-muted-foreground">In play</span>;
   if (pick.outcome === 'void') return <span className="text-muted-foreground">Abandoned</span>;
@@ -188,7 +192,7 @@ export function PlayerTable({
       ) : null}
       {expanded && cut ? (
         <p className={cn(smallText, 'mt-2')}>
-          Showing the first {count(rows.length)} of {count(total)}.
+          Showing {count(rows.length)} of {count(total)} players.
         </p>
       ) : null}
     </>

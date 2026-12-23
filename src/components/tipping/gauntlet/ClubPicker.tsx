@@ -173,7 +173,8 @@ export function ClubPicker({ view }: { readonly view: PlayableGauntlet }): React
                         round={round}
                         usedInRound={usedInRound}
                         ladder={ladder}
-                        picked={picked?.club === club}
+                        // By start too: a postponed match can give a club two in one round.
+                        picked={picked?.club === club && picked.startTimeUtc === match.startTimeUtc}
                         saving={pick.saving === club}
                         busy={pick.busy}
                         viewOnly={viewOnly}

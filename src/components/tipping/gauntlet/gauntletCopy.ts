@@ -106,7 +106,6 @@ export function winnerNames(winners: readonly GauntletWinner[]): string {
 function lastInText(view: PlayableGauntlet, result: GauntletResult): string {
   const youWon = result.winners.some((winner) => winner.isYou);
   const subject = `${winnerNames(result.winners)} ${youWon ? 'were' : 'was'}`;
-  if (view.entrants === 1) return `${subject} the only player in this Gauntlet.`;
   const won = `${subject} the last player in after ${roundLabel(result.round)}.`;
   const last = result.lastOut;
   if (!last) return won;
@@ -140,6 +139,9 @@ export function viewerOutRound(view: GauntletView): number | null {
 
 /** How the Gauntlet was won, and when the viewer went out if they did not win it. */
 export function howWonText(view: PlayableGauntlet, result: GauntletResult): string {
+  if (view.entrants === 1) {
+    return `${winnerNames(result.winners)} ${result.winners[0]?.isYou ? 'were' : 'was'} the only player in this Gauntlet.`;
+  }
   const how = result.how === 'last-in' ? lastInText(view, result) : onMarginText(result);
   const out = viewerOutRound(view);
   const youWon = result.winners.some((winner) => winner.isYou);

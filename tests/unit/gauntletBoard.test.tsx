@@ -233,6 +233,12 @@ describe('GauntletBoard picking', () => {
     );
   });
 
+  it('marks only the match picked when a club plays twice in the round', () => {
+    const replay = match('Brisbane', 'Gold Coast', { startTimeUtc: SUNDAY_LAST });
+    render(<GauntletBoard view={view({ pick: openPick, matches: [...MATCHES, replay] })} />);
+    expect(screen.getAllByRole('button', { pressed: true })).toHaveLength(1);
+  });
+
   it('asks again when the match moved, without saying you would be out', () => {
     render(
       <GauntletBoard view={view({ pick: { ...openPick, startTimeUtc: null, outcome: 'moved' } })} />
@@ -368,6 +374,7 @@ describe('GauntletBoard following a round', () => {
         pick: { club: 'Gold Coast', opponent: 'Essendon', outcome: 'won', margin: 9 },
       }),
       player('Priya N', { pick: 'hidden' }),
+      player('Femi A', { pick: 'no-match' }),
       player('Vince L', {
         pick: { club: 'Geelong', opponent: 'Sydney', outcome: 'drew', margin: 0 },
       }),
@@ -376,7 +383,7 @@ describe('GauntletBoard following a round', () => {
         pick: { club: 'Brisbane', opponent: 'Melbourne', outcome: 'pending', margin: null },
       }),
     ],
-    playersTotal: 4,
+    playersTotal: 5,
     outThisRound: [
       player('Darcy Q', {
         outRound: 6,
@@ -397,6 +404,7 @@ describe('GauntletBoard following a round', () => {
     expect(screen.getByRole('row', { name: /Vince L GEE D draw/ })).toBeVisible();
     expect(screen.getByRole('row', { name: /Darcy Q STK L by 1/ })).toBeVisible();
     expect(screen.getByRole('row', { name: 'Priya N Hidden Yet to play 100' })).toBeVisible();
+    expect(screen.getByRole('row', { name: 'Femi A No match Stays in 100' })).toBeVisible();
     expect(screen.getByRole('row', { name: 'Lou C No pick Out 100' })).toBeVisible();
     for (const header of screen.getAllByRole('columnheader')) {
       expect(header).toHaveAttribute('scope', 'col');
@@ -449,6 +457,16 @@ describe('GauntletBoard following a round', () => {
     );
   });
 
+  it('says so when nobody entered', () => {
+    render(
+      <GauntletBoard
+        view={view({ phase: 'closed', entrants: 0, stillIn: 0, players: [], playersTotal: 0 })}
+      />
+    );
+    expect(screen.getByRole('heading', { name: 'Nobody entered this Gauntlet' })).toBeVisible();
+    expect(text()).not.toContain('of 0');
+  });
+
   it('shows the rest of the players on request, and says when some are missing', () => {
     const players = Array.from({ length: 15 }, (_, index) =>
       player(`Player ${index + 1}`, { rank: index + 1 })
@@ -460,7 +478,7 @@ describe('GauntletBoard following a round', () => {
     expect(screen.getByText('Player 15')).toBeVisible();
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     rerender(<GauntletBoard view={view({ players, playersTotal: 1240 })} />);
-    expect(screen.getByText('Showing the first 15 of 1,240.')).toBeVisible();
+    expect(screen.getByText('Showing 15 of 1,240 players.')).toBeVisible();
     fireEvent.click(toggle);
     expect(toggle).toHaveTextContent('Show first 15');
   });
@@ -540,6 +558,17 @@ describe('GauntletBoard finished', () => {
     expect(text()).toContain('You went out without a pick.');
   });
 
+  it('does not talk about other players when there was only one, even if they lost', () => {
+    const winners = [{ name: 'Robert A', isYou: true }];
+    render(
+      <GauntletBoard
+        view={finished({ how: 'margin', winners, contenders: 1, lastOut: null }, { entrants: 1 })}
+      />
+    );
+    expect(text()).toContain('You were the only player in this Gauntlet.');
+    expect(text()).not.toContain('all went out');
+  });
+
   it('counts the winners when too many share it to name', () => {
     const winners = ['A', 'B', 'C', 'D', 'E'].map((name) => ({ name, isYou: false }));
     render(
@@ -569,6 +598,11 @@ describe('GauntletCard on the tip sheet', () => {
     [
       { phase: 'closed', pickBy: null },
       'Entries for 2026 have closed. 20 of 48 players are still in.',
+      'Open the Gauntlet',
+    ],
+    [
+      { phase: 'closed', pickBy: null, entrants: 1, stillIn: 1 },
+      'Entries for 2026 have closed. Only one player entered.',
       'Open the Gauntlet',
     ],
     [

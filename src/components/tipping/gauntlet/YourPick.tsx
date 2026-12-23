@@ -21,7 +21,9 @@ export function YourPick({ view }: { readonly view: PlayableGauntlet }): ReactEl
   if (!pick) return null;
   const club = getTeamName(pick.club);
   const match = view.matches.find(
-    (option) => option.homeTeam === pick.club || option.awayTeam === pick.club
+    (option) =>
+      option.startTimeUtc === pick.startTimeUtc &&
+      (option.homeTeam === pick.club || option.awayTeam === pick.club)
   );
   const opponent =
     match === undefined

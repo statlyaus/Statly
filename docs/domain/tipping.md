@@ -174,6 +174,9 @@ kept on that one (`roundInPlay`).
 
 - The fixture does not say when a match moved to another round, so a player whose match moved early
   and who never picked again stays in.
+- The row a moved match leaves behind can still be picked until its old start time, because tipping
+  only finds out then that the AFL no longer lists it ("Fixture rows the AFL no longer lists"). A
+  pick on it has no match to lose, so that player stays in.
 - If a result is corrected after the next round has started, a player it brings back may have no pick
   for that round, and goes out for missing it.
 - A match put back for weeks holds up the winner until it is played, if a player still in has picked

@@ -185,6 +185,15 @@ describe('what other players can see', () => {
     ]);
   });
 
+  it('says a pick has no match only once it is too late to pick again', async () => {
+    const withoutCarlton = FIXTURE.filter((match) => match.matchUid !== uid(2, 'Carlton'));
+    const game = setup(PLAYERS, ROUND_ONE, withoutCarlton);
+    const annAt = async (now: number) =>
+      (await game.view('uid-bob', now)).players.find((row) => row.name === 'Ann')?.pick;
+    expect(await annAt(startOf(2, 2) - 1)).toBe('hidden');
+    expect(await annAt(startOf(2, 2))).toBe('no-match');
+  });
+
   it('never includes a user id', async () => {
     const live = setup(PLAYERS, ROUND_ONE);
     const over = setup(PLAYERS, [...ROUND_ONE, ...results(2, 5, -5, 5)]);

@@ -49,6 +49,15 @@ function Finished({ view }: { readonly view: PlayableGauntlet }): ReactElement |
 
 /** Out, or never in: the pool to follow. */
 function Watching({ view }: { readonly view: PlayableGauntlet }): ReactElement {
+  if (view.entrants === 0) {
+    return (
+      <EmptyState
+        title="Nobody entered this Gauntlet"
+        headingLevel={2}
+        message={nextGauntletText(view, 'The next one')}
+      />
+    );
+  }
   return (
     <>
       <PlayersLeft

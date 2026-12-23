@@ -51,11 +51,11 @@ export interface GauntletPlayerRow {
   readonly outRound: number | null;
   /**
    * Their pick for `GauntletView.shownRound`: `hidden` covers both a pick on a match still to start
-   * and no pick at all; `missed` is only for a player who is out for not picking. Once `finished`,
-   * it is their last pick instead (from the round they went out in, or the deciding round if they
+   * and no pick at all; `missed` is only for a player who is out for not picking, and `no-match`
+   * for one who stays in because no match is left for their pick or their clubs. Once `finished`, it is their last pick instead (from the round they went out in, or the deciding round if they
    * never did), and null when they had none that was played.
    */
-  readonly pick: GauntletShownPick | 'hidden' | 'missed' | null;
+  readonly pick: GauntletShownPick | 'hidden' | 'missed' | 'no-match' | null;
 }
 
 export interface GauntletMatchOption {

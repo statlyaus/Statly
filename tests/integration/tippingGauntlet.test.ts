@@ -299,6 +299,12 @@ describe('the Gauntlet', () => {
   it('gives a rival nothing about a pick before its match starts, and no user ids', async () => {
     await pick(ANN, 1, 'Sydney');
     await pick(BOB, 1, 'Carlton');
+    // The second and third matches are still to start, so Ann can move between them.
+    const early = startOf(1) + HOUR;
+    const unseen = JSON.stringify(await view(BOB, early));
+    await pick(ANN, 1, 'Richmond', early);
+    expect(JSON.stringify(await view(BOB, early))).toBe(unseen);
+    await pick(ANN, 1, 'Sydney', early);
     const now = startOf(1, 1) + HOUR;
     const before = JSON.stringify(await view(BOB, now));
     await pick(ANN, 1, 'Collingwood', now);

@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import type { GauntletCard as GauntletCardData } from '@/server/tipping/gauntletView';
 
 import { formatDeadline, roundLabel } from '../tippingFormat';
-import { count, countOf, gauntletHref, outText, winnerNames } from './gauntletCopy';
+import { count, gauntletHref, outText, winnerNames } from './gauntletCopy';
 
 function inText(card: GauntletCardData, round: string): string {
   const { pick, pickBy } = card;
@@ -39,9 +39,12 @@ function inText(card: GauntletCardData, round: string): string {
 }
 
 function cardParts(card: GauntletCardData, round: string): { badge: string; text: string } {
-  const left = `${count(card.stillIn)} of ${countOf(card.entrants, 'player', 'players')} ${
-    card.stillIn === 1 ? 'is' : 'are'
-  } still in.`;
+  const left =
+    card.entrants === 0
+      ? 'Nobody entered.'
+      : card.entrants === 1
+        ? 'Only one player entered.'
+        : `${count(card.stillIn)} of ${count(card.entrants)} players ${card.stillIn === 1 ? 'is' : 'are'} still in.`;
   switch (card.phase) {
     case 'entry':
       return {
