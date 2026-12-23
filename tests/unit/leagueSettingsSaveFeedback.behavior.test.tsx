@@ -154,4 +154,21 @@ describe('league settings save result', () => {
 
     expect(screen.getByRole('status')).not.toHaveTextContent('League settings saved.');
   });
+
+  it('sends the pick order only when it was changed here, so an old form cannot redraw it', async () => {
+    mockSave({ ok: true, body: settingsPayload });
+    const lastSavedDraft = () => {
+      const saves = authenticatedFetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT');
+      return JSON.parse(saves.at(-1)?.[1].body).draft;
+    };
+
+    const save = await renderAndSave();
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(lastSavedDraft()).toMatchObject({ draftType: 'snake' });
+    expect(lastSavedDraft()).not.toHaveProperty('pickOrder');
+
+    fireEvent.change(screen.getByLabelText('Pick order'), { target: { value: 'manual' } });
+    fireEvent.click(save);
+    expect(lastSavedDraft()).toMatchObject({ pickOrder: 'manual' });
+  });
 });

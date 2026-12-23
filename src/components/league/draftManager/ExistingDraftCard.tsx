@@ -4,11 +4,13 @@ import { motion } from 'framer-motion';
 import { CheckCircle2, Play } from 'lucide-react';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
+import { DraftOrderSection } from './DraftOrderSection';
 import { getStatusBadge } from './draftManagerParts';
 import type { ExistingDraft } from '../draftManagerHelpers';
 import type { DraftManagerState } from './useDraftManager';
+import { useExistingDraftOrder } from './useExistingDraftOrder';
 
-/** The league's draft once created, with its status and a way into the room. */
+/** The league's draft once created: its status, a way into the room and, until it starts, its order. */
 export function ExistingDraftCard({
   manager,
   existingDraft,
@@ -16,7 +18,10 @@ export function ExistingDraftCard({
   manager: DraftManagerState;
   existingDraft: ExistingDraft;
 }) {
-  const { draftSettings, joinDraftRoom } = manager;
+  const { draftSettings, isCommissioner, joinDraftRoom } = manager;
+  const { isSavingOrder, ...order } = useExistingDraftOrder(manager, existingDraft);
+  const canSetOrder =
+    isCommissioner && existingDraft.status === 'SCHEDULED' && existingDraft.order.length > 0;
 
   return (
     <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="p-6">
@@ -43,6 +48,19 @@ export function ExistingDraftCard({
           <span>Join Draft Room</span>
         </button>
       </div>
+      {canSetOrder && (
+        <div className="mt-6">
+          <DraftOrderSection
+            manager={order}
+            busy={isSavingOrder}
+            description={
+              existingDraft.pickOrder === 'random'
+                ? 'The order is random. A team that joins before the draft takes a random place.'
+                : 'This order was set by hand. A team that joins before the draft goes last.'
+            }
+          />
+        </div>
+      )}
     </motion.div>
   );
 }
