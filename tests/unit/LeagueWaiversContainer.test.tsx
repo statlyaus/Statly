@@ -33,6 +33,10 @@ vi.mock('@/components/waivers/WaiverFAABSystem', () => ({
         playerId: string;
         bidAmount: number;
       }) => Promise<{ ok: boolean; error?: string; claim?: { playerName: string } }>;
+      onAddFreeAgent?: (player: {
+        playerId: string;
+        playerName: string;
+      }) => Promise<{ ok: boolean; error?: string }>;
     };
   }) {
     waiverSystemSpy(props);
@@ -54,6 +58,18 @@ vi.mock('@/components/waivers/WaiverFAABSystem', () => ({
           }}
         >
           Submit claim
+        </button>
+        <button
+          type="button"
+          onClick={async () => {
+            const outcome = await props.actions?.onAddFreeAgent?.({
+              playerId: 'player-1',
+              playerName: 'Darcy Cameron',
+            });
+            setResult(outcome?.ok ? 'added' : `error ${outcome?.error}`);
+          }}
+        >
+          Add free agent
         </button>
         <output>{result}</output>
       </section>
@@ -471,6 +487,39 @@ describe('LeagueWaiversContainer', () => {
 
     expect(await screen.findByText('error Insufficient FAAB remaining')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  // The add route answers { error: { message, code } }. Passing that object on as text crashed the
+  // whole Waivers tab when React tried to render it.
+  it('returns the reason as text when the server refuses a free agent', async () => {
+    const user = userEvent.setup();
+    const reason =
+      'This season is over. Adds, drops, waiver claims and trades open again next season.';
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ claims: [], activity: [], remainingFAAB: 7, availablePlayers: [] }),
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        json: async () => ({ success: false, error: { message: reason, code: 'SEASON_OVER' } }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<LeagueWaiversContainer leagueId="league-1" membersIndex={{}} />);
+    await waitFor(() => {
+      expect(waiverSystemSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ budget: expect.objectContaining({ currentBalance: 7 }) })
+      );
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Add free agent' }));
+
+    expect(await screen.findByText(`error ${reason}`)).toBeInTheDocument();
+    // The claim form shows the reason beside the player, so the page does not repeat it.
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { readRefusal } from '@/components/league/bloodsucker/bloodsuckerDisplay';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type {
   WaiverNoLosersClub,
@@ -631,10 +632,14 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
           },
           effectiveUserId
         );
-        const body = (await res.json().catch(() => ({}))) as { error?: string };
         if (!res.ok) {
-          const message = body.error || `Could not add ${playerName} (${res.status}).`;
-          setSubmitError(message);
+          // This route answers { error: { message, code } }: read the text, never pass the object on.
+          // The claim form shows it beside the player.
+          const { message } = readRefusal(
+            await res.json().catch(() => null),
+            res.status,
+            `Could not add ${playerName} (${res.status}).`
+          );
           return { ok: false, error: message };
         }
         setSubmitError(null);
@@ -651,9 +656,7 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
           },
         };
       } catch {
-        const message = `Could not add ${playerName}. Try again.`;
-        setSubmitError(message);
-        return { ok: false, error: message };
+        return { ok: false, error: `Could not add ${playerName}. Try again.` };
       }
     },
     [effectiveUserId, leagueId, loadWaiverSnapshot]

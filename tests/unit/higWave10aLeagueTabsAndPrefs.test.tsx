@@ -258,5 +258,33 @@ describe('Wave 10A HIG: LeagueTabNav consolidation and notification preferences'
       );
       expect(await screen.findByText('Team settings saved.')).toBeInTheDocument();
     });
+
+    it('shows why the server refused the chat notification settings', async () => {
+      const user = userEvent.setup();
+      authenticatedFetchMock.mockResolvedValueOnce({
+        ok: false,
+        status: 403,
+        json: async () => ({
+          success: false,
+          error: { code: 'FORBIDDEN', message: 'League membership is required' },
+        }),
+      });
+      const member: LeagueMember = {
+        id: 'member-1',
+        leagueId: 'league-1',
+        userId: 'user-1',
+        role: 'member',
+        teamName: 'Dockers Crew',
+        joinedAt: '2026-06-01T00:00:00.000Z',
+        isActive: true,
+      };
+      render(
+        <TeamSettingsPanel league={testLeague} currentUserId="user-1" currentMember={member} />
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Save preferences' }));
+
+      expect(await screen.findByText('League membership is required')).toBeInTheDocument();
+    });
   });
 });

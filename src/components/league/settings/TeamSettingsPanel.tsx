@@ -9,6 +9,7 @@ import {
   DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES,
   type SocialNotificationPreferences,
 } from '@/types/social';
+import { readRefusal } from '../bloodsucker/bloodsuckerDisplay';
 import SocialPreferencesPanel from '../social/SocialPreferencesPanel';
 import { TeamDetailsSection } from './TeamDetailsSection';
 import { TeamIdentitySection } from './TeamIdentitySection';
@@ -57,8 +58,13 @@ export function TeamSettingsPanel({
         currentUserId
       );
       if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(body?.error || 'Could not save social notification preferences.');
+        // Chat routes answer { error: { message, code } }, which as text reads "[object Object]".
+        const { message } = readRefusal(
+          await response.json().catch(() => null),
+          response.status,
+          'Could not save social notification preferences.'
+        );
+        throw new Error(message);
       }
       setSocialPreferences(preferences);
       window.dispatchEvent(
