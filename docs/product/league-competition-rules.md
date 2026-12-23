@@ -12,12 +12,21 @@ tests, and this document together.
   server refuses a changed count outside that range (400). A count saved before the limit existed
   stays until the commissioner changes it.
 - Publication records the rules/version used to calculate the competition.
-- Publication happens once, from setup. Published rules are read-only: the server refuses another
-  save or publish (409), so a live season's scores, standings, and lineups are never reset. Later
-  changes go through commissioner overrides.
+- Publication happens from setup, and once per season unless the fixture is withdrawn (below).
+  Published rules are read-only: the server refuses another save or publish (409), so a live season's
+  scores, standings, and lineups are never reset. Later changes go through commissioner overrides.
 - Publication closes the league to new teams. Fixtures cover only the teams in the league at that
   moment, so a join after it is refused (409, `competition-published`). A team that joins or leaves
   while publication is running makes it fail, and the commissioner publishes again.
+- A coach who deletes their account after publication and before the draft starts leaves the league
+  short of a team, so the fixture is withdrawn and joining opens again (owner decision 2026-12-23).
+  The league goes back to setup: rules, scoring settings and the season year can be changed, managers
+  can leave or be removed, and the commissioner publishes a new fixture for the teams then in the
+  league. Nothing makes them publish before the draft starts, and once it starts joining is closed.
+  Activity tells the league, without naming the team. The `MEMBER_REMOVED` audit row carries
+  `fixtureWithdrawn: true`. Leaving and removal are still refused after publication. A fixture whose
+  first round has been scored, or whose league has drafted, is never withdrawn. Owned by
+  `withdrawPublishedFixture` in `src/server/leagues/fixtureWithdrawal.ts`.
 - Commissioner overrides are authorized at the server boundary and retained in the competition audit
   history.
 - Missing official AFL fixture data is represented as pending state; the UI must not invent a reliable
@@ -32,8 +41,8 @@ tests, and this document together.
   then `ACTIVE` when its first round is scored (live or final), then `COMPLETE` when every round,
   finals included, is `FINAL` or has no matchup (owner decision 2026-11-15). Finals rounds exist from
   publication, so `COMPLETE` means the grand final, or the last regular round in a league with no
-  finals. Both changes are written in the round-scoring transaction. Starting the next season sets it
-  back to `SETUP`.
+  finals. Both changes are written in the round-scoring transaction. Starting the next season, or
+  withdrawing the fixture before the draft, sets it back to `SETUP`.
 
 ## Starting the next season
 
@@ -121,8 +130,8 @@ current value is accepted, so the commissioner can still save the rest of the fo
 
 - **Scoring** (categories, category directions, scoring mode, lineup slots) locks when the
   competition is published. Publication writes `LeagueSettings.scoringSettingsLockedAt`; a league
-  published before that write is locked from `competitionPublishedAt`. Code
-  `SCORING_SETTINGS_LOCKED`.
+  published before that write is locked from `competitionPublishedAt`. Withdrawing the fixture before
+  the draft unlocks it until the next publication. Code `SCORING_SETTINGS_LOCKED`.
 - **Draft structure** (position limits and bench, so roster and bench size, draft type, pick order,
   the league format and the Bloodsucker member) locks once the league's draft has started: it has
   left `SCHEDULED`, has a start time, has opened a live room, or has any pick. Picks count on their
@@ -139,8 +148,8 @@ current value is accepted, so the commissioner can still save the rest of the fo
 - Deleting a Statly account is refused, with nothing changed, while any of the account's leagues has
   a draft that has started and not finished (409, code `draft-running`, naming the league). Otherwise
   each league is handled under its League row lock: the membership ends; before the draft, the team
-  leaves the draft order and a departing Bloodsucker is cleared, as when a manager leaves; after the
-  draft, the order and slots stay. A league the account owned passes to an active co-commissioner,
+  leaves the draft order, a departing Bloodsucker is cleared, as when a manager leaves, and a
+  published fixture is withdrawn; after the draft, the order, slots and fixture stay. A league the account owned passes to an active co-commissioner,
   else the active manager who joined first (ties by user id), and keeps its owner only when nobody
   else is active. Both changes are audited with reason `ACCOUNT_DELETED`. Owned by
   `removeDeletedAccountFromLeague` in `src/server/leagues/memberCommands.ts`.
