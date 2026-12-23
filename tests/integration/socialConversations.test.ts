@@ -287,6 +287,32 @@ describe('league chat conversations', () => {
     ).resolves.toMatchObject({ moderationStatus: 'REMOVED' });
   });
 
+  it('tells a coach in the DM why they cannot remove the other coach’s message', async () => {
+    const { dm, message } = await seedAnnBenDm();
+    const annMessage = await prisma.socialMessage.create({
+      data: {
+        leagueId: LEAGUE,
+        seasonId,
+        conversationId: dm.id,
+        authorUserId: ANN,
+        authorMemberId: `${ANN}-member`,
+        content: 'Private answer',
+      },
+    });
+
+    await expect(deleteSocialMessage(LEAGUE, ANN, message.id, 'Looks bad')).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      message: 'You can remove this message only after someone reports it',
+    });
+    await expect(deleteSocialMessage(LEAGUE, BEN, annMessage.id)).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      message: 'You cannot remove this message',
+    });
+    await expect(
+      prisma.socialMessage.count({ where: { conversationId: dm.id, deletedAt: null } })
+    ).resolves.toBe(2);
+  });
+
   it('refuses a report from outside a DM and keeps one open report per reporter', async () => {
     const { message } = await seedAnnBenDm();
     const input = { contentType: 'message', contentId: message.id, reason: 'spam' };

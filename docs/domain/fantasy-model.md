@@ -157,8 +157,9 @@ one `LeagueNotification` row per other active member whose switch is on in socia
 announcements, trade discussions, or all message-board posts, which covers every category
 (`src/server/leagues/social/socialNotifications.ts`). Removing a post deletes its rows. The bell
 reads and marks them through `/api/leagues/[id]/social/notifications`, scoped to the member's
-league and season. A reply notifies the post's author when "Replies to my posts" is on, never
-for their own reply. Removing a reply deletes its row, and removing a post deletes the rows for it
+league and season. The top-bar bell (`/api/notifications`) lists the same rows across the user's
+leagues, each limited to that league's active season. A reply notifies the post's author when
+"Replies to my posts" is on, never for their own reply. Removing a reply deletes its row, and removing a post deletes the rows for it
 and its replies; restoring either does not notify again.
 
 League chat has mentions. Typing `@` and a letter in the league chat composer lists the league's

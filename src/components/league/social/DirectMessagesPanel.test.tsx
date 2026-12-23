@@ -28,7 +28,6 @@ const baseProps = {
     { memberId: 'member-3', teamName: 'Melbourne Demons FC' },
   ],
   onReportMessage: vi.fn().mockResolvedValue(undefined),
-  onRemoveMessage: vi.fn().mockResolvedValue(undefined),
 };
 
 describe('DirectMessagesPanel', () => {

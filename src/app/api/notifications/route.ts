@@ -1,8 +1,11 @@
+import type { Prisma } from '@prisma/client';
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
 import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
+import { loadMentionNames } from '@/server/leagues/social/socialDto';
+import { messageExcerpt } from '@/server/leagues/social/socialNotifications';
 import type { LeagueNotificationKind } from '@/types/social';
 
 export const runtime = 'nodejs';
@@ -11,6 +14,14 @@ export const dynamic = 'force-dynamic';
 const NO_STORE = { 'Cache-Control': 'private, no-store' };
 const MAX_NOTIFICATIONS = 25;
 const MAX_MARK_READ_IDS = 100;
+
+/** The user's notices in each league's active season, as each league's own bell shows them. */
+function currentNoticesOf(userId: string) {
+  return {
+    recipient: { userId, isActive: true },
+    season: { activeForLeague: { isNot: null } },
+  } satisfies Prisma.LeagueNotificationWhereInput;
+}
 
 export interface GlobalNotificationItem {
   id: string;
@@ -45,17 +56,19 @@ function buildNotificationHref(row: {
   return `/leagues/${encodedLeague}`;
 }
 
-function buildNotificationTitle(row: {
-  kind: LeagueNotificationKind;
-  post: { title: string } | null;
-  reply: { post: { title: string } | null } | null;
-  message: { content: string } | null;
-}): string {
+function buildNotificationTitle(
+  row: {
+    kind: LeagueNotificationKind;
+    post: { title: string } | null;
+    reply: { post: { title: string } | null } | null;
+    message: { content: string } | null;
+  },
+  mentionNames: ReadonlyMap<string, string>
+): string {
   if (row.post?.title) return row.post.title;
   if (row.reply?.post?.title) return row.reply.post.title;
   if (row.message?.content) {
-    const trimmed = row.message.content.trim();
-    return trimmed.length > 80 ? `${trimmed.slice(0, 77)}…` : trimmed;
+    return messageExcerpt(row.message.content, mentionNames);
   }
   return row.kind === 'MENTION' ? 'You were mentioned in chat' : 'New league update';
 }
@@ -66,7 +79,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: NO_STORE });
   }
 
-  const recipientWhere = { recipient: { userId, isActive: true } };
+  const recipientWhere = currentNoticesOf(userId);
   const [unread, rows] = await Promise.all([
     prisma.leagueNotification.count({
       where: { ...recipientWhere, readAt: null },
@@ -91,17 +104,25 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     }),
   ]);
 
+  // Names resolve within one league at a time, as they do in that league's chat.
+  const leagueIds = [...new Set(rows.flatMap((row) => (row.message ? [row.leagueId] : [])))];
+  const mentionNames = new Map(
+    await Promise.all(
+      leagueIds.map(async (leagueId) => {
+        const contents = rows.flatMap((row) =>
+          row.message && row.leagueId === leagueId ? [row.message.content] : []
+        );
+        return [leagueId, await loadMentionNames(prisma, leagueId, contents)] as const;
+      })
+    )
+  );
+
   const items: GlobalNotificationItem[] = rows.map((row) => ({
     id: row.id,
     leagueId: row.leagueId,
     leagueName: row.league.name,
     kind: row.kind as LeagueNotificationKind,
-    title: buildNotificationTitle({
-      kind: row.kind as LeagueNotificationKind,
-      post: row.post,
-      reply: row.reply,
-      message: row.message,
-    }),
+    title: buildNotificationTitle(row, mentionNames.get(row.leagueId) ?? new Map()),
     href: buildNotificationHref(row),
     createdAt: row.createdAt.toISOString(),
     read: row.readAt !== null,
@@ -124,7 +145,7 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
     ids?: unknown;
   } | null;
 
-  const recipientWhere = { recipient: { userId, isActive: true }, readAt: null };
+  const recipientWhere = { ...currentNoticesOf(userId), readAt: null };
   const now = new Date();
 
   if (body?.all === true) {
