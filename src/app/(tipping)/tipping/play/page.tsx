@@ -5,7 +5,7 @@ import type { ReactElement } from 'react';
 import { TipSheet } from '@/components/tipping/TipSheet';
 import { loginRedirectPath } from '@/lib/safeRedirect';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
-import { loadGauntletView } from '@/server/tipping/gauntlet';
+import { loadGauntletCard } from '@/server/tipping/gauntlet';
 import { loadMyTippingComps, loadTippingRound } from '@/server/tipping/readModels';
 
 export const metadata: Metadata = { title: 'My tips' };
@@ -28,7 +28,7 @@ export default async function TippingPlayPage({
   const [view, comps, gauntlet] = await Promise.all([
     loadTippingRound({ userId, season, round }),
     loadMyTippingComps({ userId }),
-    loadGauntletView({ userId, season, round }).catch(() => null),
+    loadGauntletCard({ userId, season }).catch(() => null),
   ]);
   if (!view) notFound();
   // Keyed by round so moving between rounds starts a fresh sheet.

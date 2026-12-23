@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import type { ReactElement } from 'react';
-import { ArrowRight, Flame, Shield, Sparkles } from 'lucide-react';
+import { Flame, Sparkles } from 'lucide-react';
 
 import {
   alertStyles,
@@ -12,11 +12,11 @@ import {
   noTilt,
   textLinkStyles,
 } from '@/components/ui/controlStyles';
-import { getTeamAbbreviation } from '@/lib/teamLogos';
 import { cn } from '@/lib/utils';
-import type { GauntletView } from '@/server/tipping/gauntlet';
+import type { GauntletCard as GauntletCardData } from '@/server/tipping/gauntletView';
 import type { TippingCompSummary, TippingSeasonPulse } from '@/server/tipping/readModels';
 
+import { GauntletCard } from '../gauntlet/GauntletCard';
 import { formatCountdown, roundLabel } from '../tippingFormat';
 
 interface TipSheetSidebarProps {
@@ -30,7 +30,7 @@ interface TipSheetSidebarProps {
   readonly marginSummary: string | null;
   readonly seasonPulse?: TippingSeasonPulse;
   readonly comps?: readonly TippingCompSummary[];
-  readonly gauntlet?: GauntletView | null;
+  readonly gauntlet?: GauntletCardData | null;
   readonly jokerRound: number | null;
   readonly jokerLocked: boolean;
   readonly firstMatchLocked: boolean;
@@ -221,49 +221,7 @@ export function TipSheetSidebar({
         ) : null}
       </section>
 
-      {/* The Gauntlet survival card */}
-      {gauntlet ? (
-        <section
-          aria-labelledby="gauntlet-rail-heading"
-          className="ground-white border border-border bg-card p-5"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <h2
-              id="gauntlet-rail-heading"
-              className="inline-flex items-center gap-1.5 font-display text-base font-extrabold text-foreground"
-            >
-              <Shield className="size-4" aria-hidden="true" />
-              <span>The Gauntlet</span>
-            </h2>
-            <span
-              className={badgeStyles({
-                tone: gauntlet.alive ? 'accent' : 'muted',
-                size: 'xs',
-              })}
-            >
-              {gauntlet.alive ? 'Alive' : 'Eliminated'}
-            </span>
-          </div>
-
-          <p className="mt-2 font-sans text-xs leading-relaxed text-muted-foreground">
-            {gauntlet.alive
-              ? gauntlet.currentPick
-                ? `${roundLabel(gauntlet.round)} pick: ${getTeamAbbreviation(gauntlet.currentPick.pickedClub)} (${gauntlet.currentPick.pickedClub}). ${gauntlet.roundsSurvived} survived.`
-                : `Pick one club to win ${roundLabel(gauntlet.round)} — no club can be used twice.`
-              : (gauntlet.eliminatedReason ?? 'Eliminated from this season’s Gauntlet.')}
-          </p>
-
-          <div className="mt-3">
-            <Link
-              href={`/tipping/gauntlet?season=${season}&round=${round}`}
-              className={cn(buttonStyles({ variant: 'outline', size: 'sm' }), noTilt, 'w-full')}
-            >
-              <span>{gauntlet.currentPick ? 'Open Gauntlet' : 'Pick Gauntlet club'}</span>
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
-          </div>
-        </section>
-      ) : null}
+      {gauntlet ? <GauntletCard card={gauntlet} /> : null}
 
       {/* Your Private Comps */}
       {comps !== undefined ? (
