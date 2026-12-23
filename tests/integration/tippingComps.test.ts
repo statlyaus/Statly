@@ -367,6 +367,22 @@ describe('tipping comps', () => {
     expect(await prisma.tippingComp.count({ where: { id: created.data.id } })).toBe(0);
   });
 
+  it('gives no ladder rank until the season has a result', async () => {
+    await createTippingComp({
+      userId: OWNER,
+      name: 'Office tipping',
+      displayName: 'Robbo',
+      season: SEASON,
+      jokerEnabled: true,
+    });
+    await expect(loadMyTippingComps({ userId: OWNER })).resolves.toMatchObject([
+      { myRank: null, jokerEnabled: true },
+    ]);
+
+    await playFirstMatch(100, 80);
+    await expect(loadMyTippingComps({ userId: OWNER })).resolves.toMatchObject([{ myRank: 1 }]);
+  });
+
   it('puts a comp made in the off-season on the next season', async () => {
     const offSeason = {
       aflMatch: {

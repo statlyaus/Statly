@@ -124,7 +124,16 @@ match moved to another round no longer counts; the tipster tips the moved match 
   you. An abandoned match neither eliminates you nor burns the club.
 - **Joker round (`TippingJokerRound`, `TippingComp.jokerEnabled`):** Each tipster may activate one
   2× Joker round per season before that round's first match bounces. Comps can opt in to Joker
-  scoring before the season starts.
+  scoring before the season starts. The tip sheet offers it only to someone in a comp that has it on,
+  and its season tip points never include it.
+
+## Which season the tip sheet opens on
+
+The tip sheet, the hub and the Gauntlet open on the season of the next match. A season stays open for
+ten days after its last bounce (`tipSheetSeason`), so the Grand Final result stays up and a gap
+between finals weeks does not jump to next season's empty fixture. New comps and renewals still use
+`currentTippingSeason`. A comp shows no ladder rank on the hub or tip sheet until its season has a
+result.
 
 ## Not built yet
 

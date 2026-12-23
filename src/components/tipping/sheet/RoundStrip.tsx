@@ -23,6 +23,8 @@ interface RoundStripProps {
   readonly rounds: readonly number[];
   readonly summaries?: readonly TippingRoundSummary[];
   readonly basePath?: string;
+  /** Where the round picker goes, when the page has to ask something first. */
+  readonly onJump?: (href: string) => void;
 }
 
 export function RoundStrip({
@@ -31,6 +33,7 @@ export function RoundStrip({
   rounds,
   summaries,
   basePath = '/tipping/play',
+  onJump,
 }: RoundStripProps): ReactElement {
   const router = useRouter();
   const roundIndex = rounds.indexOf(round);
@@ -57,7 +60,11 @@ export function RoundStrip({
             <select
               aria-label="Jump to round"
               value={round}
-              onChange={(event) => router.push(hrefFor(Number(event.target.value)))}
+              onChange={(event) => {
+                const href = hrefFor(Number(event.target.value));
+                if (onJump) onJump(href);
+                else router.push(href);
+              }}
               className={cn(fieldStyles({ size: 'sm' }), 'w-auto min-w-36 text-base sm:text-sm')}
             >
               {rounds.map((r) => (

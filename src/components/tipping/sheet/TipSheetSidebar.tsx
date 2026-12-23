@@ -61,7 +61,10 @@ export function TipSheetSidebar({
   const progressPct = totalMatches > 0 ? Math.round((tippedCount / totalMatches) * 100) : 0;
   const jokerActiveHere = jokerRound === round;
   const jokerUsedElsewhere = jokerRound !== null && jokerRound !== round;
-  const canToggleJoker = !firstMatchLocked && (!jokerLocked || jokerActiveHere);
+  const jokerCounts =
+    comps === undefined || comps.some((comp) => comp.season === season && comp.jokerEnabled);
+  const canToggleJoker =
+    !firstMatchLocked && (!jokerLocked || jokerActiveHere) && (jokerCounts || jokerActiveHere);
 
   return (
     <aside aria-label="Round summary and comps" className="space-y-5 lg:sticky lg:top-20">
@@ -127,7 +130,7 @@ export function TipSheetSidebar({
           {seasonPulse && seasonPulse.totalPoints > 0 ? (
             <>
               <div className="flex items-center justify-between gap-2 py-2">
-                <dt className="text-muted-foreground">{season} points</dt>
+                <dt className="text-muted-foreground">{season} tip points</dt>
                 <dd className="font-display font-bold tabular-nums text-foreground">
                   {seasonPulse.totalPoints}
                 </dd>
@@ -174,13 +177,15 @@ export function TipSheetSidebar({
         </div>
 
         <p className="mt-2 font-sans text-xs leading-relaxed text-muted-foreground">
-          {jokerActiveHere
-            ? `Your season Joker is set on ${roundLabel(round)} and doubles your points in comps with Joker rounds turned on.`
-            : jokerUsedElsewhere && jokerLocked
-              ? `Your ${season} Joker was locked in on ${roundLabel(jokerRound!)}.`
-              : jokerUsedElsewhere
-                ? `Currently queued on ${roundLabel(jokerRound!)}. You can move it here before either round bounces.`
-                : 'Play your once-per-season Joker before the first bounce to double your points for this round.'}
+          {!jokerCounts
+            ? `A Joker doubles one round, but only in comps that turn Joker rounds on. None of your ${season} comps do${jokerActiveHere ? `, so yours on ${roundLabel(round)} changes nothing` : ''}.`
+            : jokerActiveHere
+              ? `Your season Joker is set on ${roundLabel(round)} and doubles your points in comps with Joker rounds turned on.`
+              : jokerUsedElsewhere && jokerLocked
+                ? `Your ${season} Joker was locked in on ${roundLabel(jokerRound!)}.`
+                : jokerUsedElsewhere
+                  ? `Currently queued on ${roundLabel(jokerRound!)}. You can move it here before either round bounces.`
+                  : 'Play your once-per-season Joker before the first bounce to double this round in your comps with Joker rounds on.'}
         </p>
 
         {jokerError ? (
