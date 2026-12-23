@@ -122,6 +122,75 @@ describe('draft history read model helpers', () => {
     expect(list.drafts[0]).not.toHaveProperty('positionCounts');
   });
 
+  it('shows a past draft with the rounds and categories of its own season', async () => {
+    const record = {
+      id: 'draft-1',
+      leagueId: 'league-1',
+      status: 'COMPLETED',
+      totalPicks: 4,
+      createdAt: new Date('2026-02-01T00:00:00.000Z'),
+      startedAt: null,
+      completedAt: null,
+      season: {
+        finalResultJson: {
+          version: 1,
+          rules: {
+            categories: ['goals'],
+            categoryDirections: { goals: 'HIGH_WINS' },
+            standingsTieBreakCategory: 'goals',
+            finalsTeams: 0,
+            regularSeasonRounds: 1,
+            scoringMode: 'H2H_EACH_CATEGORY',
+            leagueFormat: 'STANDARD',
+            fixtureVersion: 1,
+          },
+          ladder: [
+            {
+              memberId: 'member-1',
+              wins: 1,
+              losses: 0,
+              draws: 0,
+              categoryWins: 0,
+              categoryLosses: 0,
+              categoryDraws: 0,
+              pointsFor: 0,
+              pointsAgainst: 0,
+              tieBreakCategoryTotal: null,
+            },
+          ],
+          finals: [],
+          finalsSeeds: null,
+          grandFinalMemberIds: null,
+          bloodsuckerMemberId: null,
+          champion: { outcome: 'LADDER_LEADER', memberId: 'member-1' },
+        },
+      },
+      league: {
+        name: 'AFL Legends',
+        categoriesJson: ['tackles'],
+        settings: { rosterSize: 20, benchSize: 4 },
+        members: ['member-1', 'member-2'].map((id, index) => ({
+          id,
+          userId: `user-${id}`,
+          teamName: id,
+          role: 'MANAGER',
+          draftSlot: index + 1,
+          user: { id: `user-${id}`, displayName: id, email: null },
+        })),
+      },
+      orders: [
+        { memberId: 'member-1', slot: 1 },
+        { memberId: 'member-2', slot: 2 },
+      ],
+      picks: [],
+    };
+    const db = { draft: { findFirst: vi.fn().mockResolvedValue(record) } };
+
+    await expect(
+      getDraftHistoryDetail(db as never, 'user-member-1', 'draft-1')
+    ).resolves.toMatchObject({ totalRounds: 2, selectedCategories: ['goals'] });
+  });
+
   it('carries each team symbol, so the Rosters view shows it before initials', async () => {
     const member = {
       id: 'member-1',

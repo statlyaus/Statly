@@ -323,6 +323,9 @@ export function usePracticeDraftState(players: PracticeDraftPlayer[]) {
 
     if (secondsLeft <= 0) {
       handleUserAutoPick();
+      // With the pick, not after it: the user can be on the clock again straight away (either side
+      // of a snake turn), and a clock still at zero would take that pick too.
+      setSecondsLeft(draftState.config.pickSeconds);
       return;
     }
 

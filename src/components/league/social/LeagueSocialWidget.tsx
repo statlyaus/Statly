@@ -96,14 +96,14 @@ export default function LeagueSocialWidget({
     [open]
   );
 
-  const { totalUnread, displayLeagueName, connectionNotice, refreshUnread } = useSocialWidgetUnread(
-    { leagueId, leagueName, currentUserId }
-  );
+  const { hasAccess, totalUnread, displayLeagueName, connectionNotice, refreshUnread } =
+    useSocialWidgetUnread({ leagueId, leagueName, currentUserId });
 
   const { isMobileModal, panelRef, launcherRef, minimizeButtonRef, handleMinimize } =
     useSocialWidgetModal({ isOpen, minimize, refreshUnread });
 
-  if (!leagueId || isDedicatedSocialPage) return null;
+  // The league comes from a cookie away from its pages, so it can be one the coach has left.
+  if (!leagueId || !hasAccess || isDedicatedSocialPage) return null;
 
   return (
     <>

@@ -81,6 +81,8 @@ export interface LeagueDraftWindowState {
   /** The season the draft belongs to: the league's active season when this was read. */
   seasonId: string;
   draftStatus: string;
+  /** Every round of the season is final, so its rosters are history. */
+  seasonComplete: boolean;
   /** The league's configured display time zone (IANA name). */
   timeZone: string;
   /** Set only in a Bloodsucker league with an active Bloodsucker and a completed draft. */
@@ -105,6 +107,7 @@ export async function loadLeagueDraftWindowState(
           select: {
             leagueFormat: true,
             competitionRulesVersion: true,
+            competitionStatus: true,
             timeZone: true,
             bloodsuckerMember: { select: { id: true, isActive: true, status: true } },
           },
@@ -115,6 +118,7 @@ export async function loadLeagueDraftWindowState(
   if (!draft) return null;
 
   const settings = draft.league?.settings;
+  const seasonComplete = settings?.competitionStatus === 'COMPLETE';
   const timeZone = settings?.timeZone || DEFAULT_LEAGUE_TIME_ZONE;
   const bloodsuckerMember = settings?.bloodsuckerMember;
   if (
@@ -128,6 +132,7 @@ export async function loadLeagueDraftWindowState(
       draftId: draft.id,
       seasonId: draft.seasonId,
       draftStatus: draft.status,
+      seasonComplete,
       timeZone,
       bloodsucker: null,
     };
@@ -153,6 +158,7 @@ export async function loadLeagueDraftWindowState(
     draftId: draft.id,
     seasonId: draft.seasonId,
     draftStatus: draft.status,
+    seasonComplete,
     timeZone,
     bloodsucker: {
       memberId: bloodsuckerMember.id,

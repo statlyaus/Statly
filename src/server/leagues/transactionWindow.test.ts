@@ -108,6 +108,19 @@ describe('getTransactionWindow', () => {
     ).resolves.toMatchObject({ open: false, code: 'DRAFT_NOT_COMPLETE' });
   });
 
+  it('closes transactions once every round of the season is final', async () => {
+    const db = dbWithDraft({
+      status: 'COMPLETED',
+      league: { settings: { competitionStatus: 'COMPLETE' } },
+    });
+
+    await expect(getTransactionWindow('league-1', db as never)).resolves.toEqual({
+      open: false,
+      code: 'SEASON_COMPLETE',
+      reason: 'This season is over. Adds, drops, waiver claims and trades open again next season.',
+    });
+  });
+
   describe('in a Bloodsucker league', () => {
     it('refuses every other member during the window, with the close time', async () => {
       const window = await getTransactionWindow(
