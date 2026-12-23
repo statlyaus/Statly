@@ -322,7 +322,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
                   className={cn(tableStyles.row, row.isMe && 'bg-warning text-warning-foreground')}
                 >
                   <td className={cn(tableStyles.td, tableStyles.number, 'font-sans')}>
-                    {row.rank}
+                    {row.rank ?? '–'}
                   </td>
                   <td className={cn(tableStyles.td, 'font-display font-bold')}>
                     {row.name}

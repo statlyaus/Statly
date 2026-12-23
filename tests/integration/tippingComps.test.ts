@@ -368,19 +368,26 @@ describe('tipping comps', () => {
   });
 
   it('gives no ladder rank until the season has a result', async () => {
-    await createTippingComp({
+    const created = await createTippingComp({
       userId: OWNER,
       name: 'Office tipping',
       displayName: 'Robbo',
       season: SEASON,
       jokerEnabled: true,
     });
+    if (!created.ok) throw new Error('unreachable');
+    const ladderRanks = async () =>
+      (await loadTippingCompView({ userId: OWNER, compId: created.data.id }))?.ladder.map(
+        (row) => row.rank
+      );
     await expect(loadMyTippingComps({ userId: OWNER })).resolves.toMatchObject([
       { myRank: null, jokerEnabled: true },
     ]);
+    await expect(ladderRanks()).resolves.toEqual([null]);
 
     await playFirstMatch(100, 80);
     await expect(loadMyTippingComps({ userId: OWNER })).resolves.toMatchObject([{ myRank: 1 }]);
+    await expect(ladderRanks()).resolves.toEqual([1]);
   });
 
   it('puts a comp made in the off-season on the next season', async () => {
