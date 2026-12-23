@@ -12,7 +12,8 @@ import {
  * Free-agent adds, drops, waiver claims and trade proposals, accepts or counters open only after the
  * league's draft is COMPLETED. In a Bloodsucker league they then stay closed to everyone but the
  * Bloodsucker until its exclusive window ends (BR-11, BR-12) and the auto-fill of its empty roster
- * spots has run (E13, #1355). Every transaction route asks this one guard before it writes anything.
+ * spots has run (E13, #1355). They close for everyone once the season is complete. Every transaction
+ * route asks this one guard before it writes anything.
  */
 export type TransactionWindow =
   | {
@@ -21,6 +22,7 @@ export type TransactionWindow =
       bloodsuckerExclusive?: true;
     }
   | { open: false; code: 'DRAFT_NOT_COMPLETE'; reason: string }
+  | { open: false; code: 'SEASON_COMPLETE'; reason: string }
   | { open: false; code: 'BLOODSUCKER_WINDOW_OPEN'; reason: string; closesAt: string }
   | { open: false; code: 'BLOODSUCKER_AUTO_FILL_PENDING'; reason: string };
 
@@ -39,6 +41,12 @@ const DRAFT_NOT_COMPLETE: TransactionWindow = {
   open: false,
   code: 'DRAFT_NOT_COMPLETE',
   reason: 'Adds, waiver claims and trades open once the league draft is complete.',
+};
+
+const SEASON_COMPLETE: TransactionWindow = {
+  open: false,
+  code: 'SEASON_COMPLETE',
+  reason: 'This season is over. Adds, drops, waiver claims and trades open again next season.',
 };
 
 const DEFAULT_TIME_ZONE = 'Australia/Melbourne';
@@ -75,6 +83,7 @@ export async function getTransactionWindow(
 ): Promise<TransactionWindow> {
   const state = await loadLeagueDraftWindowState(leagueId, db);
   if (state?.draftStatus !== 'COMPLETED') return DRAFT_NOT_COMPLETE;
+  if (state.seasonComplete) return SEASON_COMPLETE;
 
   const now = actor.now ?? new Date();
   if (!state.bloodsucker) return { open: true };

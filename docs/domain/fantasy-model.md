@@ -289,7 +289,9 @@ league's draft is `COMPLETED`. Every transaction route asks one server guard,
 `src/server/leagues/transactionWindow.ts`, before it writes; until then the request is refused with
 HTTP 409, code `DRAFT_NOT_COMPLETE`, and the reason "Adds, waiver claims and trades open once the
 league draft is complete." A league with no draft is treated the same way. Withdrawing, declining,
-cancelling, and commissioner review are not transactions and stay available.
+cancelling, and commissioner review are not transactions and stay available. Once the season is
+complete (`LeagueSettings.competitionStatus` `COMPLETE`) the guard refuses adds, drops, waiver claims
+and trade offers again, code `SEASON_COMPLETE`, until the league starts its next season.
 
 In a Bloodsucker league the same guard then keeps adds, drops, waiver claims, and trade proposals,
 counters, and acceptances closed to every member but the Bloodsucker until its exclusive window ends:
