@@ -43,6 +43,10 @@ const controller = {
   createPost: vi.fn(),
   loadReplies: vi.fn(),
   createReply: vi.fn(),
+  editMessage: vi.fn(),
+  deleteMessage: vi.fn(),
+  moderateContent: vi.fn(),
+  reportContent: vi.fn(),
   markRead: vi.fn().mockResolvedValue(undefined),
   postSort: 'latestActivity' as const,
   setPostSort: vi.fn(),
@@ -51,6 +55,9 @@ const controller = {
 vi.mock('./useLeagueSocial', () => ({
   useLeagueSocial: () => controller,
 }));
+
+const { authenticatedFetch } = vi.hoisted(() => ({ authenticatedFetch: vi.fn() }));
+vi.mock('@/lib/authenticatedFetch', () => ({ authenticatedFetch }));
 
 describe('LeagueSocialShell', () => {
   it('shows only the view it is given, with no tab bar', () => {
@@ -149,6 +156,73 @@ describe('LeagueSocialShell', () => {
     expect(controller.markRead).not.toHaveBeenCalledWith('board');
 
     controller.posts = [];
+    controller.threads = {};
+  });
+
+  it('deletes a direct message in its own thread, never through league chat', async () => {
+    const user = userEvent.setup();
+    const message: SocialMessage = {
+      id: 'dm-message-1',
+      leagueId: 'league-1',
+      seasonId: 'season-1',
+      type: 'member',
+      content: 'Private offer',
+      author: { userId: 'user-1', displayName: 'Me', teamName: 'My Team' },
+      createdAt: '2026-07-19T10:00:00.000Z',
+      moderationStatus: 'active',
+      isOwn: true,
+    };
+    const conversations = [
+      {
+        kind: 'dm',
+        id: 'dm-1',
+        otherCoach: { userId: 'user-2', displayName: 'Alex', teamName: 'Cats' },
+        isFormerMember: false,
+        lastMessage: null,
+        unread: 0,
+        latestSequence: 1,
+        latestActivityAt: null,
+      },
+    ];
+    authenticatedFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+      const data =
+        init?.method === 'DELETE'
+          ? { ...message, content: 'Message removed', moderationStatus: 'removed' }
+          : url.endsWith('/conversations')
+            ? { latestSequence: 1, conversations }
+            : { items: [message], nextCursor: null };
+      return new Response(JSON.stringify({ success: true, data }), { status: 200 });
+    });
+
+    render(<LeagueSocialShell leagueId="league-1" currentUserId="user-1" />);
+    await user.click(screen.getByRole('button', { name: 'Direct messages' }));
+    await user.click(await screen.findByRole('button', { name: /^Cats/ }));
+    await screen.findByText('Private offer');
+    await user.click(screen.getByRole('button', { name: 'Message options for your message' }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+
+    expect(await screen.findByText('Message removed')).toBeInTheDocument();
+    expect(controller.deleteMessage).not.toHaveBeenCalled();
+  });
+
+  it('says why a linked discussion cannot be shown, above the board', async () => {
+    controller.threads = {
+      'post-old': { items: [], nextCursor: null, loading: false, error: 'Discussion not found' },
+    };
+
+    render(
+      <LeagueSocialShell
+        leagueId="league-1"
+        currentUserId="user-1"
+        view="board"
+        initialPostId="post-old"
+      />
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Discussion not found');
+    expect(screen.getByText(/^No discussions yet/)).toBeInTheDocument();
+
     controller.threads = {};
   });
 

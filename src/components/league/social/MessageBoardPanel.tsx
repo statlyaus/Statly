@@ -25,6 +25,8 @@ export interface MessageBoardStatus {
   creating: boolean;
   hasMore: boolean;
   error?: string | null;
+  /** Why the post a link or notice points at could not be shown. */
+  linkedPostError?: string | null;
   submitError?: string | null;
 }
 
@@ -58,7 +60,7 @@ export default function MessageBoardPanel({
   visible = true,
   compact = false,
 }: MessageBoardPanelProps): React.JSX.Element {
-  const { loading, loadingMore, creating, hasMore, error, submitError } = status;
+  const { loading, loadingMore, creating, hasMore, error, linkedPostError, submitError } = status;
   const { canPublish, canManage, mutedUntil } = permissions;
   const { onRetry, onLoadMore, onSelectPost, onCreatePost, onSortChange, onLatestVisibleChange } =
     actions;
@@ -195,6 +197,18 @@ export default function MessageBoardPanel({
             {mutedUntil ? formatLeagueTime(mutedUntil, undefined) : 'the mute ends'}
           </time>
           .
+        </p>
+      ) : null}
+
+      {linkedPostError ? (
+        <p
+          role="alert"
+          className={alertStyles({
+            tone: 'error',
+            className: 'px-4 py-3 text-sm font-medium text-destructive-text',
+          })}
+        >
+          {linkedPostError}
         </p>
       ) : null}
 

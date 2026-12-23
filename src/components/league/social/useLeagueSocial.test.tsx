@@ -274,6 +274,39 @@ describe('useLeagueSocial', () => {
     );
   });
 
+  it('retries a failed post with the same idempotency key until the draft changes or is posted', async () => {
+    let failing = true;
+    mocks.authenticatedFetch.mockImplementation((url: string, init?: RequestInit) => {
+      if (url.endsWith('/posts') && init?.method === 'POST') {
+        return failing
+          ? Promise.reject(new Error('Connection interrupted'))
+          : Promise.resolve(response({ id: 'post-1' }));
+      }
+      return Promise.resolve(initialResponse(url));
+    });
+    const { result } = renderHook(() => useLeagueSocial('league-1', 'user-1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    const draft = { categoryId: 'category-1', title: 'Trade deadline', body: 'It is Friday.' };
+    const edited = { ...draft, body: 'It is Saturday.' };
+
+    await act(async () => {
+      await expect(result.current.createPost(draft)).rejects.toThrow('Connection interrupted');
+      await expect(result.current.createPost({ ...draft })).rejects.toThrow();
+      await expect(result.current.createPost(edited)).rejects.toThrow();
+      failing = false;
+      await result.current.createPost(edited);
+      await result.current.createPost(edited);
+    });
+
+    const keys = mocks.authenticatedFetch.mock.calls
+      .filter(([url, init]) => String(url).endsWith('/posts') && init?.method === 'POST')
+      .map(([, init]) => JSON.parse(String(init?.body)).idempotencyKey);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+    expect(keys[3]).toBe(keys[2]);
+    expect(keys[4]).not.toBe(keys[3]);
+  });
+
   it('does not let a stale cross-device read event clear newer unread content', async () => {
     const { result } = renderHook(() => useLeagueSocial('league-1', 'user-1'));
     await waitFor(() => expect(result.current.loading).toBe(false));

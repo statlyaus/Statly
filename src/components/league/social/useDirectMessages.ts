@@ -22,6 +22,14 @@ export interface DraftDirectRecipient {
 
 const DM_POLL_INTERVAL_MS = 10_000;
 
+/** The open thread's messages and where "Load earlier" continues from: they always change together. */
+interface LoadedMessages {
+  items: SocialMessage[];
+  cursor: string | null;
+}
+
+const NO_MESSAGES: LoadedMessages = { items: [], cursor: null };
+
 async function readApiData<T>(response: Response): Promise<T> {
   const body = (await response.json().catch(() => null)) as {
     success?: boolean;
@@ -57,6 +65,21 @@ function mergeMessages(existing: SocialMessage[], incoming: SocialMessage[]): So
   return sortMessages(Array.from(byId.values()));
 }
 
+/**
+ * Refreshes a thread with its newest page, keeping the earlier history already loaded. A page that
+ * shares no message with the list would leave a hidden gap, so it replaces the list instead.
+ */
+function refreshMessages(
+  current: LoadedMessages,
+  page: SocialCursorPage<SocialMessage>
+): LoadedMessages {
+  const pageIds = new Set(page.items.map((message) => message.id));
+  if (!current.items.some((message) => pageIds.has(message.id))) {
+    return { items: sortMessages(page.items), cursor: page.nextCursor };
+  }
+  return { items: mergeMessages(current.items, page.items), cursor: current.cursor };
+}
+
 export function useDirectMessages({
   leagueId,
   currentUserId,
@@ -73,8 +96,7 @@ export function useDirectMessages({
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [draftRecipient, setDraftRecipient] = useState<DraftDirectRecipient | null>(null);
 
-  const [messages, setMessages] = useState<SocialMessage[]>([]);
-  const [messagesCursor, setMessagesCursor] = useState<string | null>(null);
+  const [{ items: messages, cursor: messagesCursor }, setLoaded] = useState(NO_MESSAGES);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   const [messagesError, setMessagesError] = useState<string | null>(null);
@@ -87,8 +109,11 @@ export function useDirectMessages({
   const latestSequenceRef = useRef<number>(0);
   const activeConversationIdRef = useRef<string | null>(null);
   activeConversationIdRef.current = activeConversationId;
+  const draftRecipientRef = useRef<DraftDirectRecipient | null>(null);
+  draftRecipientRef.current = draftRecipient;
 
-  const baseUrl = `/api/leagues/${encodeURIComponent(leagueId)}/social/conversations`;
+  const socialUrl = `/api/leagues/${encodeURIComponent(leagueId)}/social`;
+  const baseUrl = `${socialUrl}/conversations`;
 
   const loadMessages = useCallback(
     async (conversationId: string, options?: { silent?: boolean }) => {
@@ -104,8 +129,7 @@ export function useDirectMessages({
         );
         const page = await readApiData<SocialCursorPage<SocialMessage>>(response);
         if (activeConversationIdRef.current !== conversationId) return;
-        setMessages(sortMessages(page.items));
-        setMessagesCursor(page.nextCursor);
+        setLoaded((current) => refreshMessages(current, page));
         setMessagesError(null);
       } catch (error) {
         if (activeConversationIdRef.current !== conversationId) return;
@@ -140,11 +164,7 @@ export function useDirectMessages({
         setConversations(dms);
         setListError(null);
 
-        if (
-          options?.silent &&
-          activeConversationIdRef.current &&
-          data.latestSequence > previousSequence
-        ) {
+        if (activeConversationIdRef.current && data.latestSequence > previousSequence) {
           void loadMessages(activeConversationIdRef.current, { silent: true });
         }
       } catch (error) {
@@ -204,17 +224,34 @@ export function useDirectMessages({
     return () => window.clearInterval(intervalId);
   }, [active, loadConversations]);
 
+  // Reading a thread is seeing its newest message from the other coach: on opening it, when a poll
+  // brings one in, or when the panel is shown again.
+  const newestReceivedId = messages.filter((message) => !message.isOwn).at(-1)?.id;
+  useEffect(() => {
+    if (!active || !activeConversationId || !newestReceivedId) return;
+    void markRead(activeConversationId);
+  }, [active, activeConversationId, markRead, newestReceivedId]);
+
+  /** Clears the thread on screen. A request still running for it no longer holds up the next one. */
+  const resetThread = useCallback(() => {
+    setLoaded(NO_MESSAGES);
+    setMessagesError(null);
+    setLoadingMessages(false);
+    setLoadingEarlier(false);
+    setSending(false);
+    setSubmitError(null);
+  }, []);
+
   const openConversation = useCallback(
     async (conversationId: string) => {
       setDraftRecipient(null);
       setActiveConversationId(conversationId);
-      setMessages([]);
-      setMessagesCursor(null);
-      setSubmitError(null);
+      // The next render sets this too; the page being loaded must not arrive before it does.
+      activeConversationIdRef.current = conversationId;
+      resetThread();
       await loadMessages(conversationId);
-      await markRead(conversationId);
     },
-    [loadMessages, markRead]
+    [loadMessages, resetThread]
   );
 
   const startConversationWithCoach = useCallback(
@@ -239,9 +276,7 @@ export function useDirectMessages({
         } else {
           setActiveConversationId(null);
           setDraftRecipient(recipient);
-          setMessages([]);
-          setMessagesCursor(null);
-          setMessagesError(null);
+          resetThread();
         }
       } catch (error) {
         setListError(error instanceof Error ? error.message : 'Could not open direct message.');
@@ -249,7 +284,7 @@ export function useDirectMessages({
         setOpeningCoach(false);
       }
     },
-    [baseUrl, currentUserId, loadConversations, openConversation]
+    [baseUrl, currentUserId, loadConversations, openConversation, resetThread]
   );
 
   const loadEarlierMessages = useCallback(async () => {
@@ -262,19 +297,29 @@ export function useDirectMessages({
         currentUserId
       );
       const page = await readApiData<SocialCursorPage<SocialMessage>>(response);
-      setMessages((current) => mergeMessages(page.items, current));
-      setMessagesCursor(page.nextCursor);
+      // The page belongs only where it was asked for: another thread, or this one reloaded, has a
+      // different cursor.
+      setLoaded((current) =>
+        current.cursor === messagesCursor
+          ? { items: mergeMessages(page.items, current.items), cursor: page.nextCursor }
+          : current
+      );
     } catch (error) {
+      if (activeConversationIdRef.current !== activeConversationId) return;
       setMessagesError(
         error instanceof Error ? error.message : 'Could not load earlier direct messages.'
       );
     } finally {
-      setLoadingEarlier(false);
+      if (activeConversationIdRef.current === activeConversationId) setLoadingEarlier(false);
     }
   }, [activeConversationId, baseUrl, currentUserId, loadingEarlier, messagesCursor]);
 
   const sendMessage = useCallback(
     async (content: string, idempotencyKey: string) => {
+      // The coach may open another thread, or go back to the inbox, before the reply arrives.
+      const stillInThread = () =>
+        activeConversationIdRef.current === activeConversationId &&
+        draftRecipientRef.current === draftRecipient;
       setSending(true);
       setSubmitError(null);
       try {
@@ -289,7 +334,12 @@ export function useDirectMessages({
             currentUserId
           );
           const result = await readApiData<SocialConversationMessageResult>(response);
-          setMessages((current) => mergeMessages(current, [result.message]));
+          if (stillInThread()) {
+            setLoaded((current) => ({
+              ...current,
+              items: mergeMessages(current.items, [result.message]),
+            }));
+          }
           void loadConversations({ silent: true });
           return;
         }
@@ -309,20 +359,68 @@ export function useDirectMessages({
             currentUserId
           );
           const result = await readApiData<SocialConversationMessageResult>(response);
-          setActiveConversationId(result.conversationId);
-          setDraftRecipient(null);
-          setMessages([result.message]);
+          if (stillInThread()) {
+            setActiveConversationId(result.conversationId);
+            setDraftRecipient(null);
+            setLoaded({ items: [result.message], cursor: null });
+          }
           void loadConversations({ silent: true });
         }
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Could not send direct message.';
-        setSubmitError(message);
+        if (stillInThread()) setSubmitError(message);
         throw error;
       } finally {
-        setSending(false);
+        if (stillInThread()) setSending(false);
       }
     },
     [activeConversationId, baseUrl, currentUserId, draftRecipient, loadConversations]
+  );
+
+  /** Sends a change to one message and shows the result where that message is on screen. */
+  const changeMessage = useCallback(
+    async (path: string, init: RequestInit) => {
+      const response = await authenticatedFetch(`${socialUrl}${path}`, init, currentUserId);
+      const updated = await readApiData<SocialMessage>(response);
+      setLoaded((current) => ({
+        ...current,
+        items: current.items.map((message) => (message.id === updated.id ? updated : message)),
+      }));
+      void loadConversations({ silent: true });
+    },
+    [currentUserId, loadConversations, socialUrl]
+  );
+
+  const editMessage = useCallback(
+    (messageId: string, content: string) =>
+      changeMessage(`/messages/${encodeURIComponent(messageId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content }),
+      }),
+    [changeMessage]
+  );
+
+  const deleteMessage = useCallback(
+    (messageId: string) =>
+      changeMessage(`/messages/${encodeURIComponent(messageId)}`, { method: 'DELETE' }),
+    [changeMessage]
+  );
+
+  /** A commissioner's removal, with its reason. */
+  const removeMessage = useCallback(
+    (messageId: string, reason: string) =>
+      changeMessage('/moderation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'remove',
+          contentType: 'message',
+          contentId: messageId,
+          reason,
+        }),
+      }),
+    [changeMessage]
   );
 
   const hideConversation = useCallback(
@@ -342,8 +440,7 @@ export function useDirectMessages({
         if (activeConversationIdRef.current === conversationId) {
           setActiveConversationId(null);
           setDraftRecipient(null);
-          setMessages([]);
-          setMessagesCursor(null);
+          resetThread();
         }
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('statly:social-read', { detail: { leagueId } }));
@@ -354,17 +451,14 @@ export function useDirectMessages({
         setHidingConversationId(null);
       }
     },
-    [baseUrl, currentUserId, leagueId]
+    [baseUrl, currentUserId, leagueId, resetThread]
   );
 
   const closeThread = useCallback(() => {
     setActiveConversationId(null);
     setDraftRecipient(null);
-    setMessages([]);
-    setMessagesCursor(null);
-    setMessagesError(null);
-    setSubmitError(null);
-  }, []);
+    resetThread();
+  }, [resetThread]);
 
   const totalUnread = conversations.reduce((sum, item) => sum + item.unread, 0);
   const activeConversation = conversations.find((item) => item.id === activeConversationId) ?? null;
@@ -392,7 +486,9 @@ export function useDirectMessages({
     startConversationWithCoach,
     loadEarlierMessages,
     sendMessage,
-    markRead,
+    editMessage,
+    deleteMessage,
+    removeMessage,
     hideConversation,
     closeThread,
   };

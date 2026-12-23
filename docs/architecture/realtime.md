@@ -105,7 +105,8 @@ members: anyone else gets `NOT_FOUND` from edit, delete, report and restore, so 
 learn it exists or take its retained copy through a report. Editing, or the author deleting, a DM
 message is refused (`FORBIDDEN`, "This coach has left the league") once the other coach's league
 membership is inactive; the DM stays readable. A commissioner who did not write a DM or group
-message can remove it only while an open report on it exists, and moderation never restores one.
+message can remove it only while an open report on it exists, and moderation never restores one. A
+coach in the conversation who may not remove a message is refused with the reason (`FORBIDDEN`).
 Reporting the same content again while the member's first report is open returns that report. An
 author whose league membership is inactive shows as "Former member".
 
@@ -139,8 +140,10 @@ sockets only. Each row of the conversation list carries `latestSequence` and `la
 newest outbox event of that conversation other than read receipts, and the list carries the highest
 `latestSequence` of all. The 10-second poll compares that one number with the last it saw and
 reloads only when it moved. A read receipt never moves it, so a poll never learns that the other
-coach has read a message. DM sends count against the same `message` limit as league chat (20 a
-minute). A DM message's idempotency key is stored behind the season and the DM's key, and the
+coach has read a message. The browser marks the open thread read when a message from the other coach
+arrives in it, only while the direct messages panel is showing. A reload keeps earlier history the
+coach has loaded, and an edit, delete or removal of a DM message changes that thread only. DM sends
+count against the same `message` limit as league chat (20 a minute). A DM message's idempotency key is stored behind the season and the DM's key, and the
 conversation is part of the request hash, so one client key used in two DMs sends two messages and
 a retry by member id or by conversation id returns the first result.
 
