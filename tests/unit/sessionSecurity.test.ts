@@ -64,6 +64,19 @@ describe('session request security', () => {
     ).toBe(true);
   });
 
+  it('allows the Tipping hostname, which the Fantasy service also answers', () => {
+    process.env.NEXT_PUBLIC_APP_ORIGIN = 'https://fantasy.statly.com.au';
+    const from = (origin: string) =>
+      isSameOriginRequest(
+        new Request('http://0.0.0.0:8080/api/account', { method: 'PATCH', headers: { origin } })
+      );
+
+    expect(from('https://tipping.statly.com.au')).toBe(true);
+    expect(from('https://fantasy.statly.com.au')).toBe(true);
+    expect(from('https://tipping.statly.com.au.evil.example')).toBe(false);
+    expect(from('http://tipping.statly.com.au')).toBe(false);
+  });
+
   it('allows same-origin API preflights without reflecting untrusted origins', () => {
     const allowedResponse = proxy(
       new NextRequest('https://statly.test/api/leagues', {
