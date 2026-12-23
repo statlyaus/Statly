@@ -24,6 +24,7 @@ import type {
 import { MatchTipCard } from './sheet/MatchTipCard';
 import { RoundStrip } from './sheet/RoundStrip';
 import { TipSheetSidebar } from './sheet/TipSheetSidebar';
+import { useUnsavedTipsGuard } from './sheet/useUnsavedTipsGuard';
 import {
   formatBounce,
   formatMatchDayHeading,
@@ -92,15 +93,7 @@ export function TipSheet({
     [draft, openMatches]
   );
 
-  // Warn before leaving the page with unsaved tips so nobody loses picks before bounce.
-  useEffect(() => {
-    if (changed.length === 0) return;
-    const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [changed.length]);
+  const { go, dialog } = useUnsavedTipsGuard(changed.length);
 
   const marginWithoutClub = openMatches.some((match) => {
     if (!match.isMarginMatch) return false;
@@ -240,6 +233,7 @@ export function TipSheet({
 
   return (
     <div className="space-y-6">
+      {dialog}
       {/* Header + Round Strip */}
       <header className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -303,6 +297,7 @@ export function TipSheet({
           round={view.round}
           rounds={view.rounds}
           summaries={roundSummariesWithJoker}
+          onJump={(href) => void go(href)}
         />
       </header>
 

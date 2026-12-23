@@ -22,7 +22,8 @@ function buildSettings(startAt: Date) {
     maxTeams: 12,
     pickSeconds: 120,
     draftType: DraftType.SNAKE,
-    pickOrder: PickOrder.RANDOM,
+    // The slot order; tests/integration/draftOrderRandomisation.test.ts covers the random one.
+    pickOrder: PickOrder.MANUAL,
     waiverRule: WaiverRule.ROLLING,
     positionLimitsJson: { DEF: 5, MID: 4, RUC: 1, FWD: 3, BENCH: 4 },
     startAt,
@@ -90,6 +91,7 @@ describe('ensureLeagueDraftSetupConverged', () => {
     // Four teams: the fewest a draft can start with.
     const members = buildMembers(4);
     const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
       league: {
         findUnique: vi.fn().mockResolvedValue({
           ...buildLeagueWithDraft(startAt, 4),
@@ -191,6 +193,7 @@ describe('ensureLeagueDraftSetupConverged', () => {
       drafts: [{ ...staleDraft, totalPicks: 4 }],
     };
     const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
       league: {
         findUnique: vi.fn().mockResolvedValue({
           ...convergedLeague,
@@ -239,8 +242,7 @@ describe('ensureLeagueDraftSetupConverged', () => {
       now: new Date('2026-05-02T00:05:00.000Z'),
     });
 
-    // Fenced on SCHEDULED in the write itself: convergence holds no League lock, so the draft may
-    // have started since it was read.
+    // Fenced on SCHEDULED in the write itself, as well as read under the League row lock.
     expect(tx.draft.updateMany).toHaveBeenCalledWith({
       where: { id: 'draft-1', status: DraftStatus.SCHEDULED },
       data: { totalPicks: 4 },
@@ -386,6 +388,7 @@ function buildConvergenceMocks(league: Record<string, unknown>) {
     { position: 'FWD', _count: { _all: 50 } },
   ];
   const tx = {
+    $queryRaw: vi.fn().mockResolvedValue([]),
     league: { findUnique: vi.fn().mockResolvedValue(league) },
     draft: {
       create: vi

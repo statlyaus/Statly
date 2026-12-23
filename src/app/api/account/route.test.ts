@@ -170,6 +170,25 @@ describe('DELETE /api/account', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true });
   });
+
+  it('says the sign-in is left when Firebase refuses, and keeps the session for a retry', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    mocks.getAuthenticatedUserId.mockResolvedValue('user-clean-1');
+    mocks.tx.user.findUnique.mockResolvedValue({
+      id: 'user-clean-1',
+      _count: { leagues: 0, ownedLeagues: 0 },
+    });
+    mocks.deleteUser.mockRejectedValueOnce({ code: 'auth/internal-error' });
+
+    const response = await DELETE(
+      new NextRequest('http://localhost/api/account', { method: 'DELETE' })
+    );
+
+    expect(response.status).toBe(502);
+    expect(await response.json()).toMatchObject({ code: 'sign-in-remains' });
+    expect(response.headers.get('set-cookie')).toBeNull();
+    error.mockRestore();
+  });
 });
 
 describe('PATCH /api/account', () => {

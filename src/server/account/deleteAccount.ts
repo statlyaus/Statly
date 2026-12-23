@@ -5,7 +5,12 @@ import { DEVELOPMENT_AUTH_USER_ID, isServerDevelopmentAuthEnabled } from '@/lib/
 import { removeDeletedAccountFromLeague } from '@/server/leagues/memberCommands';
 
 export type DeleteAccountResult =
-  | { prismaOutcome: 'deleted' | 'anonymised' | 'not-found'; firebaseDeleted: boolean }
+  | {
+      prismaOutcome: 'deleted' | 'anonymised' | 'not-found';
+      firebaseDeleted: boolean;
+      /** The Statly data is gone but Firebase refused to remove the sign-in. A retry finishes it. */
+      signInRemains?: true;
+    }
   /** Refused, with nothing changed: a league's draft is under way. `message` names the league. */
   | { prismaOutcome: 'draft-running'; message: string; firebaseDeleted: false };
 
@@ -132,7 +137,8 @@ export async function deleteAccountForUser(userId: string): Promise<DeleteAccoun
     } catch (error) {
       const code = (error as { code?: unknown } | null)?.code;
       if (code !== 'auth/user-not-found') {
-        throw error;
+        console.error('Account data removed, but the sign-in was not', error);
+        return { prismaOutcome, firebaseDeleted: false, signInRemains: true };
       }
     }
   }

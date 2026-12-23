@@ -130,14 +130,16 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
   async function removeMember(userId: string, memberName: string) {
     const ok = await confirm({
       title: `Remove ${memberName}?`,
-      description: `${memberName} leaves the ladder and the comp code changes so they cannot rejoin with it. Their tips are kept for their other comps.`,
+      description: `${memberName} leaves the ladder${continuesIn ? '' : ' and the comp code changes so they cannot rejoin with it'}. Their tips are kept for their other comps.`,
       confirmLabel: 'Remove tipster',
       tone: 'danger',
     });
     if (!ok) return;
     await run(
       () => removeTippingCompMember(comp.id, userId),
-      `${memberName} removed. Share the new code with anyone still to join.`,
+      continuesIn
+        ? `${memberName} removed.`
+        : `${memberName} removed. Share the new code with anyone still to join.`,
       'Tipster not removed.'
     );
   }

@@ -55,6 +55,9 @@ export function useLeagueSettings({
   const [loadAttempt, setLoadAttempt] = useState(0);
   const settingsLoaded = loadState.status === 'loaded' && loadState.league === league;
   const settingsLoadFailed = loadState.status === 'failed' && loadState.league === league;
+  // The pick order the server last gave. Changing it to random redraws the draft order, so a save
+  // sends it only when it was changed in this form; the Draft tab may have set it since.
+  const [loadedPickOrder, setLoadedPickOrder] = useState(settings.draft.pickOrder);
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState<LeagueSettingsMessage | null>(null);
   // The settings a "saved" message describes; once they change again the message no longer applies.
@@ -96,7 +99,9 @@ export function useLeagueSettings({
         }
 
         if (controller.signal.aborted || generation !== loadGenerationRef.current) return;
-        setSettings(normalizeLeagueSettingsPayload(payload.data, league));
+        const loaded = normalizeLeagueSettingsPayload(payload.data, league);
+        setSettings(loaded);
+        setLoadedPickOrder(loaded.draft.pickOrder);
         setLoadState({ status: 'loaded', league });
       } catch (error) {
         if (
@@ -162,13 +167,17 @@ export function useLeagueSettings({
     try {
       setIsSaving(true);
       setMessage(null);
+      const { pickOrder, ...draft } = settings.draft;
       const response = await authenticatedFetch(
         `/api/leagues/${league.id}/settings`,
         {
           method: 'PUT',
           signal: controller.signal,
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(settings),
+          body: JSON.stringify({
+            ...settings,
+            draft: pickOrder === loadedPickOrder ? draft : settings.draft,
+          }),
         },
         currentUserId
       );
@@ -185,6 +194,7 @@ export function useLeagueSettings({
       if (controller.signal.aborted || generation !== saveGenerationRef.current) return;
       const saved = normalizeLeagueSettingsPayload(payload.data, league);
       setSettings(saved);
+      setLoadedPickOrder(saved.draft.pickOrder);
       setSavedSettings(saved);
       setMessage({ type: 'success', text: 'League settings saved.' });
     } catch (error) {

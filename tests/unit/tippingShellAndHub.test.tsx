@@ -158,6 +158,7 @@ describe('TippingHub', () => {
             memberCount: 14,
             isOwner: true,
             myRank: 2,
+            jokerEnabled: false,
             myPoints: 21,
           },
         ]}

@@ -20,7 +20,9 @@ describe('ForgotPasswordForm', () => {
     const { container } = render(<ForgotPasswordForm />);
 
     expect(container.innerHTML).not.toMatch(DAISY_CLASSES);
-    expect(screen.getByRole('button', { name: 'Send reset link' })).toHaveClass('bg-product-accent');
+    expect(screen.getByRole('button', { name: 'Send reset link' })).toHaveClass(
+      'bg-product-accent'
+    );
     expect(screen.getByLabelText('Email address')).toHaveAttribute('autocomplete', 'email');
   });
 
@@ -35,14 +37,28 @@ describe('ForgotPasswordForm', () => {
     );
   });
 
-  it('announces a failed reset request as an alert', async () => {
-    vi.mocked(sendPasswordResetEmail).mockRejectedValueOnce(new Error('network'));
+  it.each([
+    ['auth/network-request-failed', 'Reset link not sent. Check your connection and try again.'],
+    ['auth/too-many-requests', 'Too many reset links asked for. Wait a few minutes and try again.'],
+    ['auth/internal-error', 'Reset link not sent. Try again in a few minutes.'],
+  ])('says what went wrong for %s', async (code, message) => {
+    vi.mocked(sendPasswordResetEmail).mockRejectedValueOnce(Object.assign(new Error(), { code }));
     render(<ForgotPasswordForm />);
 
     submit('manager@example.com');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Reset link not sent. Check your connection and try again.'
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+  });
+
+  it('does not say when an email has no account', async () => {
+    vi.mocked(sendPasswordResetEmail).mockRejectedValueOnce(
+      Object.assign(new Error(), { code: 'auth/user-not-found' })
     );
+    render(<ForgotPasswordForm />);
+
+    submit('nobody@example.com');
+
+    expect(await screen.findByRole('status')).toHaveTextContent(/If an account exists/);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

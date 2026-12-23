@@ -15,6 +15,7 @@ import { loadWaiverOnlyHolds } from '@/server/waivers/waiverOnlyPlayers';
 export type FreeAgentAddErrorCode =
   | 'NOT_ACTIVE_MEMBER'
   | 'DRAFT_NOT_COMPLETE'
+  | 'SEASON_COMPLETE'
   | 'BLOODSUCKER_WINDOW_OPEN'
   | 'BLOODSUCKER_AUTO_FILL_PENDING'
   | 'BITE_PENDING'

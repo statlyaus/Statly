@@ -691,21 +691,24 @@ describe('starting the next season', () => {
     ).toBe(0);
   }, 60_000);
 
-  it('cancels a waiver claim that commits just before the season changes', async () => {
+  it('refuses a waiver claim made after the season ended and just before the next one', async () => {
     const [claim, rollover] = await race(submitManagerClaim, start);
 
     expect(rollover.status).toBe('fulfilled');
-    expect(claim.status).toBe('fulfilled');
-    expect(
-      await prisma.teamAction.findMany({
-        where: { leagueId: LEAGUE },
-        select: { seasonId: true, status: true },
-      })
-    ).toEqual([{ seasonId: LAST_SEASON, status: 'CANCELLED' }]);
+    expect(claim).toMatchObject({
+      status: 'rejected',
+      reason: { name: 'TransactionsClosedError', window: { code: 'SEASON_COMPLETE' } },
+    });
+    expect(await prisma.teamAction.count({ where: { leagueId: LEAGUE } })).toBe(0);
   }, 60_000);
 
   it('does not settle a claim of the ended season that a waiver run had already loaded', async () => {
+    // The claim was made while the season was still being played.
+    const setStatus = (competitionStatus: 'ACTIVE' | 'COMPLETE') =>
+      prisma.leagueSettings.update({ where: { id: SETTINGS }, data: { competitionStatus } });
+    await setStatus('ACTIVE');
     const { id } = await submitManagerClaim();
+    await setStatus('COMPLETE');
     const store = waiverStore();
     const claim = (await store.loadClaim(LEAGUE, id))!;
     const waiverSettings = await store.loadWaiverSettings(LEAGUE);

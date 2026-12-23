@@ -1,13 +1,21 @@
-import { DraftDirection, DraftStatus, type Prisma, type PrismaClient } from '@prisma/client';
+import {
+  DraftDirection,
+  DraftStatus,
+  PickOrder,
+  type Prisma,
+  type PrismaClient,
+} from '@prisma/client';
 
 import { normalizeDraftPositionLimits } from '@/lib/draftSettings';
 import { prisma as defaultPrisma } from '@/lib/prisma';
 import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 import { calculateDraftCapacity } from '@/server/draft/domain/draftCapacity';
+import { placeNewDrafters, shuffleDrafters } from '@/server/draft/domain/draftOrderPlacement';
 import { writeDraftOrder } from '@/server/draft/draftOrderWriter';
 import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeSeasonDraft';
 import { activeSeasonIdOf } from '@/server/leagues/activeSeason';
 import { splitDraftingMembers } from '@/server/leagues/leagueFormat';
+import { INTERACTIVE_LEAGUE_LOCK, lockLeagueRowOrBusy } from '@/server/leagues/leagueRowLock';
 import type { DraftOperationalReadiness } from '@/types/draftReadiness';
 
 import { getLeagueDraftOperationalReadiness } from './DraftReadinessService';
@@ -45,6 +53,9 @@ export interface DraftSetupConvergenceInput {
 
 async function ensureDraftRoomExists(client: ConvergenceClient, leagueId: string) {
   return client.$transaction(async (tx: Prisma.TransactionClient) => {
+    // The lock a draft start, a join and a leave take: the status and members read below stay true
+    // until this commits, so a draft that has started never has its order rewritten.
+    await lockLeagueRowOrBusy(tx, leagueId, INTERACTIVE_LEAGUE_LOCK.waitMs);
     const league = await tx.league.findUnique({
       where: { id: leagueId },
       include: {
@@ -70,6 +81,12 @@ async function ensureDraftRoomExists(client: ConvergenceClient, leagueId: string
       .map(({ member }) => member);
     // BR-09, BR-10: the Bloodsucker never drafts, but its roster is filled from the pool afterwards.
     const { drafters, bloodsucker } = splitDraftingMembers(members, league.settings);
+    const writeOrder = (draftId: string, order: typeof drafters) =>
+      writeDraftOrder(tx, {
+        draftId,
+        members: bloodsucker ? [...order, bloodsucker] : order,
+        settings: league.settings,
+      });
     const existingDraft = activeSeasonDraftOf(league);
     const activePlayerCount = await tx.player.count({ where: { active: true } });
     const capacity = calculateDraftCapacity({
@@ -91,8 +108,7 @@ async function ensureDraftRoomExists(client: ConvergenceClient, leagueId: string
       if (orderIsCurrent) {
         // Only a draft that has not started takes a new total; startDraft fixes it at the start. A
         // started draft keeps its own, or a shrunken pool could drop it below the current pick and
-        // the draft would never complete. The status is fenced in the write, not just checked here,
-        // because convergence holds no League lock and the draft may have started since it was read.
+        // the draft would never complete. The status is fenced in the write as well as checked here.
         if (
           existingDraft.status === DraftStatus.SCHEDULED &&
           existingDraft.totalPicks !== totalPicks
@@ -111,7 +127,19 @@ async function ensureDraftRoomExists(client: ConvergenceClient, leagueId: string
         return existingDraft.id;
       }
 
-      await writeDraftOrder(tx, { draftId: existingDraft.id, members, settings: league.settings });
+      // Teams already in the order keep their places; only the missing ones are placed.
+      const drafterById = new Map(drafters.map((member) => [member.id, member]));
+      const placed = [...existingDraft.orders]
+        .sort((left, right) => left.slot - right.slot)
+        .flatMap((order) => drafterById.get(order.memberId) ?? []);
+      await writeOrder(
+        existingDraft.id,
+        placeNewDrafters(
+          placed,
+          drafters.filter((member) => !orderMemberIds.has(member.id)),
+          league.settings.pickOrder
+        )
+      );
 
       await tx.draft.update({
         where: { id: existingDraft.id },
@@ -139,10 +167,13 @@ async function ensureDraftRoomExists(client: ConvergenceClient, leagueId: string
       },
     });
 
-    await writeDraftOrder(tx, { draftId: draft.id, members, settings: league.settings });
+    await writeOrder(
+      draft.id,
+      league.settings.pickOrder === PickOrder.RANDOM ? shuffleDrafters(drafters) : drafters
+    );
 
     return draft.id;
-  });
+  }, INTERACTIVE_LEAGUE_LOCK.transaction);
 }
 
 export async function ensureLeagueDraftSetupConverged(

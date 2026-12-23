@@ -11,7 +11,7 @@ import { buildExternalUserEmail } from '@/lib/externalUserEmail';
 import { prisma } from '@/lib/prisma';
 
 import {
-  currentTippingSeason,
+  tipSheetSeason,
   loadSeasonFixture,
   loadSeasonResults,
   type TippingFixtureRow,
@@ -262,7 +262,7 @@ export async function loadGauntletView(
   client: GauntletReadClient = prisma
 ): Promise<GauntletView | null> {
   const now = input.now ?? new Date();
-  const season = input.season ?? (await currentTippingSeason(now, client, 'next'));
+  const season = input.season ?? (await tipSheetSeason(now, client));
   const fixture = await loadSeasonFixture(season, client);
   const rounds = [...new Set(fixture.map((m) => m.round))].sort((a, b) => a - b);
   const round = input.round ?? currentRound(fixture, now);

@@ -7,6 +7,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
+vi.mock('@/lib/serverAuth', () => ({ getAuthenticatedUserId: vi.fn() }));
 vi.mock('@/server/leagues/membership', () => ({
   getLeagueMembershipAccess: vi.fn(async (_leagueId: string, userId: string) => ({
     isMember: true,
@@ -15,7 +16,11 @@ vi.mock('@/server/leagues/membership', () => ({
   })),
 }));
 
+import { NextRequest } from 'next/server';
+
+import { GET, PATCH, type GlobalNotificationList } from '@/app/api/notifications/route';
 import { prisma } from '@/lib/prisma';
+import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import {
   createSocialMessage,
   createSocialPost,
@@ -116,6 +121,13 @@ const noticesFor = (userId: string) =>
     where: { leagueId: LEAGUE, recipientMemberId: member(userId) },
     orderBy: { createdAt: 'asc' },
   });
+
+/** The top-bar bell: every league's notices, for the signed-in user. */
+async function topBarBell(userId: string): Promise<GlobalNotificationList> {
+  vi.mocked(getAuthenticatedUserId).mockResolvedValue(userId);
+  const response = await GET(new NextRequest('http://localhost/api/notifications'));
+  return ((await response.json()) as { data: GlobalNotificationList }).data;
+}
 
 describe('league notifications', () => {
   beforeEach(seedLeague);
@@ -223,6 +235,40 @@ describe('league notifications', () => {
 
     await deleteSocialMessage(LEAGUE, ANN, message.id);
     expect(await noticesFor(CAL)).toEqual([]);
+  });
+
+  it('shows mentions by team name in the top-bar bell', async () => {
+    await createSocialMessage(LEAGUE, ANN, {
+      content: `<@${member(BEN)}> beat <@gone>`,
+      idempotencyKey: key(),
+    });
+
+    expect((await topBarBell(BEN)).items).toEqual([
+      expect.objectContaining({ kind: 'MENTION', title: `@${BEN} team beat @former member` }),
+    ]);
+  });
+
+  it("leaves an earlier season's notices out of the top-bar bell and its mark-read", async () => {
+    await annPost('Last season');
+    await activateLeagueSeason(prisma, LEAGUE, 2027);
+    expect(await topBarBell(BEN)).toEqual({ unread: 0, items: [] });
+
+    await annPost('This season');
+    expect(await topBarBell(BEN)).toMatchObject({ unread: 1, items: [{ title: 'This season' }] });
+
+    const [lastSeason, thisSeason] = await noticesFor(BEN);
+    const markRead = (body: unknown) =>
+      PATCH(
+        new NextRequest('http://localhost/api/notifications', {
+          method: 'PATCH',
+          body: JSON.stringify(body),
+        })
+      );
+    await markRead({ ids: [lastSeason.id] });
+    await markRead({ all: true });
+    const readAt = new Map((await noticesFor(BEN)).map((notice) => [notice.id, notice.readAt]));
+    expect(readAt.get(lastSeason.id)).toBeNull();
+    expect(readAt.get(thisSeason.id)).not.toBeNull();
   });
 
   it('refuses a notice with no source or with two', async () => {

@@ -33,7 +33,7 @@ function prismaLeague(members: Array<{ userId: string; role: string }>) {
     id: 'league-1',
     name: 'Prisma Only League',
     ownerId: 'owner-user',
-    settings: { draftType: 'SNAKE', pickSeconds: 90, startAt, maxTeams: 10 },
+    settings: { draftType: 'SNAKE', pickOrder: 'RANDOM', pickSeconds: 90, startAt, maxTeams: 10 },
     drafts: [
       {
         id: 'draft-1',
@@ -41,6 +41,7 @@ function prismaLeague(members: Array<{ userId: string; role: string }>) {
         currentPick: 0,
         totalPicks: 180,
         createdAt: draftCreatedAt,
+        orders: [{ member: { id: 'member-0', teamName: 'Alpha' } }],
       },
     ],
     _count: { members: 4 },
@@ -103,6 +104,8 @@ describe('GET /api/leagues/[id]/draft', () => {
           currentPick: 0,
           totalPicks: 180,
           createdAt: draftCreatedAt.toISOString(),
+          pickOrder: 'random',
+          order: [{ id: 'member-0', teamName: 'Alpha' }],
         },
         canManage: true,
         memberCount: 4,

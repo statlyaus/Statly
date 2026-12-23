@@ -13,6 +13,7 @@ import {
   loadSeasonFixture,
   loadSeasonResults,
   type TippingFixtureRow,
+  tipSheetSeason,
 } from './fixture';
 import { loadRoundMatchIntel, type MatchIntel } from './matchIntel';
 import {
@@ -137,7 +138,7 @@ export async function loadTippingRound(
   client: ReadClient = prisma
 ): Promise<TippingRoundView | null> {
   const now = input.now ?? new Date();
-  const season = input.season ?? (await currentTippingSeason(now, client, 'next'));
+  const season = input.season ?? (await tipSheetSeason(now, client));
   const fixture = await loadSeasonFixture(season, client);
   const rounds = [...new Set(fixture.map((match) => match.round))].sort((a, b) => a - b);
   const round = input.round ?? currentRound(fixture, now);
@@ -183,9 +184,8 @@ export async function loadTippingRound(
     fixture,
     results: resIndex,
     tips: seasonTips,
-    rules: { missedTip: 'NONE', perfectRoundBonus: 0, jokerEnabled: true },
+    rules: { missedTip: 'NONE', perfectRoundBonus: 0 },
     now,
-    jokerRound,
   });
   const scored = seasonScore.rounds.find((r) => r.round === round);
   const lockedUids = scored?.picks.filter((pick) => pick.locked).map((pick) => pick.matchUid) ?? [];
@@ -324,8 +324,10 @@ export interface TippingCompSummary {
   readonly season: number;
   readonly memberCount: number;
   readonly isOwner: boolean;
+  /** Null until the season has a result: before one, everybody ties for first. */
   readonly myRank: number | null;
   readonly myPoints: number;
+  readonly jokerEnabled: boolean;
 }
 
 export async function loadMyTippingComps(
@@ -385,8 +387,9 @@ export async function loadMyTippingComps(
       season: comp.season,
       memberCount: comp.members.length,
       isOwner: comp.ownerId === input.userId,
-      myRank: mine?.rank ?? null,
+      myRank: context.results.size > 0 ? (mine?.rank ?? null) : null,
       myPoints: mine?.points ?? 0,
+      jokerEnabled: comp.jokerEnabled,
     });
   }
   // Latest season first, so a renewed comp sits above last year's; join order within a season.

@@ -42,6 +42,10 @@ signed-in app shell (`AppLayout`) clears that record when it renders, so only a 
 to `/login` before the destination page renders counts; a healthy user who opens `/login` twice in
 quick succession is redirected both times (`src/lib/loginLoopGuard.ts`).
 
+Each Statly host keeps its own sign-in, so signing in or out on one does not change the other. A
+sign-in page with no destination opens the tipping hub on the Tipping host and the dashboard elsewhere
+(`src/lib/authEntry.ts`).
+
 A sign-in that lapses while a page is open is recovered in the browser by one handler,
 `fetchWithSignInRecovery` (`src/lib/authenticatedFetch.ts`), which both `authenticatedFetch` and
 `fetchApi` use. On a 401 it forces a fresh Firebase ID token (requests refused together share one

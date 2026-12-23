@@ -47,6 +47,7 @@ export default function PlayerSearch({
   const [query, setQuery] = useState('');
   const [players, setPlayers] = useState<PlayerSearchResult[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -93,6 +94,7 @@ export default function PlayerSearch({
     abortControllerRef.current = controller;
 
     const searchPlayers = async () => {
+      setFailed(false);
       try {
         const data = (await fetchApi(`players/search?q=${encodeURIComponent(debouncedQuery)}`, {
           signal: controller.signal,
@@ -111,6 +113,7 @@ export default function PlayerSearch({
         }
         setPlayers([]);
         setSelectedIndex(-1);
+        setFailed(true);
       } finally {
         if (!controller.signal.aborted && requestIdRef.current === requestId) {
           setIsLoading(false);
@@ -332,6 +335,10 @@ export default function PlayerSearch({
                       Showing top 20 results. Refine your search for more specific results.
                     </div>
                   )}
+                </div>
+              ) : failed && trimmedQuery === debouncedQuery ? (
+                <div className="px-4 py-3 text-sm text-muted-foreground" role="alert">
+                  Search is not working right now. Try again in a moment.
                 </div>
               ) : trimmedQuery.length >= MIN_QUERY_LENGTH ? (
                 <div className="px-4 py-3 text-sm text-muted-foreground" role="status">

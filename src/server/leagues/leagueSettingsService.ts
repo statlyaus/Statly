@@ -12,6 +12,7 @@ import {
   isBloodsuckerSelectable,
 } from '@/lib/leagueFormatOptions';
 import { prisma } from '@/lib/prisma';
+import { redrawScheduledDraftOrder } from '@/server/draft/draftOrderCommands';
 import { ensureLeagueDraftSetupConverged } from '@/server/draft/services/DraftSetupConvergenceService';
 import { syncDraftStartJobs } from '@/server/draft/services/DraftStartScheduleSync';
 import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
@@ -456,6 +457,9 @@ export async function updateLeagueSettings(input: {
     draftInput.pickOrder ?? body.pickOrder ?? prismaLeague.settings.pickOrder
   );
 
+  const pickOrderChanged =
+    pickOrder !== normalizeDraftPickOrderMode(prismaLeague.settings.pickOrder);
+
   // The format and the Bloodsucker belong to the draft structure (BR-05). Only a BLOODSUCKER
   // league has a Bloodsucker; STANDARD and NO_LOSERS clear it.
   const currentFormat = {
@@ -506,7 +510,7 @@ export async function updateLeagueSettings(input: {
       normalizeDraftPositionLimits(prismaLeague.settings.positionLimitsJson)
     ) ||
     draftType !== prismaLeague.settings.draftType ||
-    pickOrder !== normalizeDraftPickOrderMode(prismaLeague.settings.pickOrder) ||
+    pickOrderChanged ||
     formatChanged;
 
   // No Losers changes how every round scores, so moving into or out of it is also a scoring change.
@@ -609,7 +613,8 @@ export async function updateLeagueSettings(input: {
         ...(draftDate !== undefined ? { startAt: draftDate } : {}),
         pickSeconds: timePerPick ?? prismaLeague.settings.pickSeconds,
         draftType,
-        pickOrder: pickOrder === 'manual' ? 'MANUAL' : 'RANDOM',
+        // Setting the order on the Draft tab writes this too, so an unchanged value is left alone.
+        ...(pickOrderChanged ? { pickOrder: pickOrder === 'manual' ? 'MANUAL' : 'RANDOM' } : {}),
         waiverRule: 'ROLLING',
         ...(faabBudget !== undefined ? { faabBudget: faabBudget as number | null } : {}),
         timeZone,
@@ -641,6 +646,9 @@ export async function updateLeagueSettings(input: {
           reason: 'SETTINGS_UPDATED',
         }),
       });
+    }
+    if (pickOrderChanged && pickOrder === 'random') {
+      await redrawScheduledDraftOrder(tx, { leagueId: id, actorMemberId });
     }
     return { refused: null, draftStarted: lockedDraftStarted };
   });

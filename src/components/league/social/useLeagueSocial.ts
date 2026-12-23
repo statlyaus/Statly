@@ -288,6 +288,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
   const [postSort, setPostSort] = useState<SocialPostSort>('latestActivity');
   const inFlightReadSequences = useRef<Partial<Record<SocialChannel, number>>>({});
   const resyncPromiseRef = useRef<Promise<void> | null>(null);
+  const postAttemptRef = useRef<{ draft: string; idempotencyKey: string } | null>(null);
   const [realtimeLive, setRealtimeLive] = useState(false);
   const latestSequenceRef = useRef<LeagueSocialSummary['latestSequence'] | null>(null);
   const leagueConversationIdRef = useRef<string | null>(null);
@@ -725,6 +726,12 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
 
   const createPost = useCallback(
     async (input: Omit<CreateSocialPostInput, 'idempotencyKey'>): Promise<SocialPost> => {
+      // A retry of the same draft keeps its key, so a post whose response was lost is not made twice.
+      const draft = JSON.stringify(input);
+      if (postAttemptRef.current?.draft !== draft) {
+        postAttemptRef.current = { draft, idempotencyKey: createIdempotencyKey('post') };
+      }
+      const { idempotencyKey } = postAttemptRef.current;
       setState((current) => ({ ...current, creatingPost: true, submitError: null }));
       try {
         const post = await apiRequest<SocialPost>('/posts', {
@@ -732,9 +739,10 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             ...input,
-            idempotencyKey: createIdempotencyKey('post'),
+            idempotencyKey,
           } satisfies CreateSocialPostInput),
         });
+        postAttemptRef.current = null;
         setState((current) => ({
           ...current,
           posts: sortPosts(upsertById(current.posts, post)),

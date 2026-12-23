@@ -99,3 +99,28 @@ export async function currentTippingSeason(
     )
   );
 }
+
+/** Longer than any gap between finals weeks, and long enough to look back at the Grand Final. */
+const SEASON_HOLD_MS = 10 * 24 * 3_600_000;
+
+/**
+ * The season the tip sheet and the Gauntlet open on. It is `currentTippingSeason` with
+ * `offSeason: 'next'`, except that a season stays open for ten days after its last bounce. Without
+ * that, the sheet left for next season's empty fixture as soon as the Grand Final started, or
+ * between two finals weeks before the next one was listed.
+ */
+export async function tipSheetSeason(
+  now: Date = new Date(),
+  client: Pick<PrismaClient, 'aflMatch'> = prisma
+): Promise<number> {
+  const season = await currentTippingSeason(now, client, 'next');
+  const held = await client.aflMatch.findFirst({
+    where: {
+      season: { lt: season },
+      startTimeUtc: { gt: new Date(now.getTime() - SEASON_HOLD_MS), lte: now },
+    },
+    orderBy: { startTimeUtc: 'desc' },
+    select: { season: true },
+  });
+  return held?.season ?? season;
+}

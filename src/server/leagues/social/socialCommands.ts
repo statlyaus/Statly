@@ -190,7 +190,15 @@ export async function deleteSocialMessage(
       // Anyone but the author reaches a DM or group message only as a commissioner acting on an
       // open report about it.
       if (!access.canManage || !(await hasOpenMessageReport(tx, access, messageId))) {
-        throw new SocialError('NOT_FOUND', 'Message not found');
+        // NOT_FOUND to anyone outside the conversation; a coach in it can read the message, so they
+        // are told why they cannot remove it.
+        await requireMessageConversationAccess(tx, existing.conversationId, userId, 'read');
+        throw new SocialError(
+          'FORBIDDEN',
+          access.canManage
+            ? 'You can remove this message only after someone reports it'
+            : 'You cannot remove this message'
+        );
       }
     } else if (!access.canManage) {
       throw new SocialError('FORBIDDEN', 'You cannot remove this message');

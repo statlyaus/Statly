@@ -155,7 +155,7 @@ export async function notifyMentionedMembers(
 }
 
 /** The start of a message as plain text, mentions shown as `@Team Name`. */
-function messageExcerpt(content: string, names: ReadonlyMap<string, string>): string {
+export function messageExcerpt(content: string, names: ReadonlyMap<string, string>): string {
   const text = mentionsToText(
     content,
     [...names].map(([memberId, teamName]) => ({ memberId, teamName }))

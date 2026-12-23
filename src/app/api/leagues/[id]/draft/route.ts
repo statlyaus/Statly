@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { PRIVATE_NO_STORE_HEADERS } from '@/lib/apiResponse';
+import { normalizeDraftPickOrderMode } from '@/lib/draftSettings';
 import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { getLeagueMembershipAccess } from '@/server/leagues/membership';
@@ -26,7 +27,15 @@ export async function GET(req: NextRequest, { params }: DraftPageProps): Promise
       where: { id: leagueId },
       include: {
         settings: true,
-        drafts: ACTIVE_SEASON_DRAFT,
+        drafts: {
+          ...ACTIVE_SEASON_DRAFT,
+          include: {
+            orders: {
+              orderBy: { slot: 'asc' },
+              select: { member: { select: { id: true, teamName: true } } },
+            },
+          },
+        },
         _count: { select: { members: { where: { isActive: true } } } },
       },
     });
@@ -58,6 +67,8 @@ export async function GET(req: NextRequest, { params }: DraftPageProps): Promise
                 currentPick: draft.currentPick,
                 totalPicks: draft.totalPicks,
                 createdAt: draft.createdAt.toISOString(),
+                pickOrder: normalizeDraftPickOrderMode(settings.pickOrder),
+                order: draft.orders.map((row) => row.member),
               }
             : null,
           canManage: access.canManage,

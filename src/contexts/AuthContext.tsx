@@ -10,6 +10,7 @@ import {
   signInWithPopup,
   signOut,
   createUserWithEmailAndPassword,
+  sendEmailVerification,
   signInWithEmailAndPassword,
   getMultiFactorResolver,
   TotpMultiFactorGenerator,
@@ -216,7 +217,11 @@ export function AuthProvider({
   const signup = useCallback(async (email: string, pass: string) => {
     if (!auth) throw new Error('Firebase Auth not available');
     await authEmulatorReady;
-    await createUserWithEmailAndPassword(auth, email, pass);
+    const { user: created } = await createUserWithEmailAndPassword(auth, email, pass);
+    // Not awaited: the account works without it, and account settings can send it again.
+    void sendEmailVerification(created).catch((error: unknown) => {
+      console.warn('Verification email not sent', error);
+    });
     await prepareSignedInNavigation();
   }, []);
 

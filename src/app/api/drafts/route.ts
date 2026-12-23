@@ -15,10 +15,12 @@ import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { canManageLeague } from '@/server/leagues/membership';
 import { MAX_LEAGUE_TEAMS, MIN_LEAGUE_TEAMS } from '@/server/leagues/leagueCapacity';
 import { calculateDraftCapacity } from '@/server/draft/domain/draftCapacity';
+import { shuffleDrafters } from '@/server/draft/domain/draftOrderPlacement';
 import { writeDraftOrder } from '@/server/draft/draftOrderWriter';
 import { findActiveSeasonDraft } from '@/server/draft/activeSeasonDraft';
 import { activeSeasonIdOf } from '@/server/leagues/activeSeason';
 import { splitDraftingMembers } from '@/server/leagues/leagueFormat';
+import { lockLeagueRow } from '@/server/leagues/leagueRowLock';
 import {
   FANTASY_CATEGORIES,
   REAL_DATA_NINE_CATEGORY_PRESET,
@@ -113,12 +115,7 @@ function orderMembersForDraft(
       return ordered;
     }
 
-    for (let i = ordered.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [ordered[i], ordered[j]] = [ordered[j], ordered[i]];
-    }
-
-    return ordered;
+    return shuffleDrafters(ordered);
   }
 
   const rankByMemberId = new Map(
@@ -198,6 +195,29 @@ class DraftAlreadyExistsError extends Error {
   }
 }
 
+class LeagueMembersChangedError extends Error {
+  constructor() {
+    super(
+      'A manager joined or left the league while you were setting up the draft. Refresh the page, check the draft order, then create the draft again.'
+    );
+    this.name = 'LeagueMembersChangedError';
+  }
+}
+
+/** Whether the submitted order names each league member once; true when no order was submitted. */
+function participantsMatchMembers(
+  participants: CreateDraftRequest['participants'],
+  members: LeagueMemberWithUser[]
+): boolean {
+  if (!participants) return true;
+  const memberIds = new Set(participants.map((participant) => participant.memberId));
+  const userIds = new Set(participants.map((participant) => participant.userId));
+  return (
+    participants.length === members.length &&
+    members.every((member) => memberIds.has(member.id) || userIds.has(member.userId))
+  );
+}
+
 /** Two creates racing past the check: the second hits Draft.seasonId's unique index (P2002). */
 function isUniqueConstraintError(error: unknown): boolean {
   return (
@@ -246,6 +266,8 @@ export async function POST(request: NextRequest) {
 
     const leagueId = body.leagueId;
     const result = await prisma.$transaction(async (tx) => {
+      // A join or leave waits here, so the order below is written for the teams the league has.
+      await lockLeagueRow(tx, leagueId);
       const league = await tx.league.findUnique({
         where: { id: leagueId },
         include: {
@@ -261,6 +283,10 @@ export async function POST(request: NextRequest) {
       // A season has one draft: refuse a second before changing settings.
       const existingDraft = await findActiveSeasonDraft(tx, league.id, { id: true });
       if (existingDraft) throw new DraftAlreadyExistsError(existingDraft.id);
+
+      if (!participantsMatchMembers(body.participants, league.members)) {
+        throw new LeagueMembersChangedError();
+      }
 
       const leagueCategories = normalizeLeagueCategories(body.leagueData?.categories);
       if (!hasStoredLeagueCategories(league.categoriesJson)) {
@@ -294,11 +320,6 @@ export async function POST(request: NextRequest) {
         where: { id: league.settings.id },
         data: settingsData,
       });
-
-      // Verify participants match league members if provided
-      if (body.participants && body.participants.length !== league.members.length) {
-        throw new Error('Participant count does not match league member count');
-      }
 
       // Create draft with existing league
       const draft = await tx.draft.create({
@@ -410,6 +431,8 @@ export async function POST(request: NextRequest) {
         ...(error instanceof DraftAlreadyExistsError ? { draftId: error.draftId } : {}),
       });
     }
+    // No code: the setup page would print it after the message.
+    if (error instanceof LeagueMembersChangedError) return errorResponse(error.message, 409);
     const message = error instanceof Error ? error.message : String(error);
     logger.error('Failed to create draft', {
       error: {

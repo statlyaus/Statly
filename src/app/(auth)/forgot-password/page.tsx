@@ -4,7 +4,8 @@ import type { Metadata } from 'next';
 import { AuthEntryShell } from '@/components/auth/AuthEntryShell';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import { buttonStyles, focusOutline, noTilt } from '@/components/ui/controlStyles';
-import { toSafeRedirect, withSafeNext } from '@/lib/safeRedirect';
+import { readAuthEntry } from '@/lib/authEntry';
+import { withSafeNext } from '@/lib/safeRedirect';
 import { cn } from '@/lib/utils';
 
 import ForgotPasswordForm from './ForgotPasswordForm';
@@ -21,13 +22,11 @@ export default async function ForgotPasswordPage({
 }: {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const params = (await searchParams) ?? {};
-  const pickFirst = (v?: string | string[]) => (Array.isArray(v) ? v[0] : v);
-  const nextUrl =
-    toSafeRedirect(pickFirst(params.callbackUrl)) ?? toSafeRedirect(pickFirst(params.next));
+  const { nextUrl, isTipping } = await readAuthEntry(searchParams);
 
   return (
     <AuthEntryShell
+      product={isTipping ? 'tipping' : 'fantasy'}
       badgeLabel="Password reset"
       heading="Reset password"
       description="Enter your email address and we will send you a password reset link."

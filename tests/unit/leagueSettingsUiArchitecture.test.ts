@@ -58,7 +58,7 @@ describe('league settings UI architecture', () => {
     expect(settingsSource).toContain('authenticatedFetch(');
     expect(settingsSource).toContain('`/api/leagues/${league.id}/settings`');
     expect(settingsSource).toContain("method: 'PUT'");
-    expect(settingsSource).toContain('body: JSON.stringify(settings)');
+    expect(settingsSource).toContain('body: JSON.stringify({');
   });
 
   it('lets a commissioner set or clear the FAAB budget without losing other waiver fields', () => {

@@ -70,9 +70,6 @@ export interface DirectMessagesPanelProps {
     reason: SocialReportReason,
     details?: string
   ) => Promise<void>;
-  onRemoveMessage: (messageId: string, reason: string) => Promise<void>;
-  onEditMessage?: (messageId: string, content: string) => Promise<void>;
-  onDeleteMessage?: (messageId: string) => Promise<void>;
   compact?: boolean;
   active?: boolean;
 }
@@ -85,9 +82,6 @@ export default function DirectMessagesPanel({
   mutedUntil,
   mentionableMembers,
   onReportMessage,
-  onRemoveMessage,
-  onEditMessage,
-  onDeleteMessage,
   compact = false,
   active = true,
 }: DirectMessagesPanelProps): React.JSX.Element {
@@ -259,9 +253,9 @@ export default function DirectMessagesPanel({
                     canManage={canManage}
                     canEdit={canSendInThread}
                     onReport={onReportMessage}
-                    onRemove={onRemoveMessage}
-                    onEdit={onEditMessage}
-                    onDelete={onDeleteMessage}
+                    onRemove={dm.removeMessage}
+                    onEdit={dm.editMessage}
+                    onDelete={dm.deleteMessage}
                   />
                 );
               })}

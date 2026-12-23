@@ -38,6 +38,8 @@ export function useSocialWidgetUnread({
   const [resolvedLeagueName, setResolvedLeagueName] = useState<string | undefined>(leagueName);
   const [connectionNotice, setConnectionNotice] = useState<ConnectionNotice>('hidden');
   const [badgeLive, setBadgeLive] = useState(false);
+  /** The league the server last refused this user: they left it, were removed, or it is gone. */
+  const [refusedLeagueId, setRefusedLeagueId] = useState<string | null>(null);
   const unreadRequestRef = useRef<AbortController | null>(null);
 
   const unread = unreadState.leagueId === leagueId ? unreadState.counts : EMPTY_UNREAD;
@@ -67,7 +69,12 @@ export function useSocialWidgetUnread({
         data?: LeagueSocialSummary;
       } | null;
       if (controller.signal.aborted || unreadRequestRef.current !== controller) return;
+      if (response.status === 403 || response.status === 404) {
+        setRefusedLeagueId(requestedLeagueId);
+        return;
+      }
       if (!response.ok || payload?.success !== true || !payload.data) return;
+      setRefusedLeagueId(null);
       setUnreadState({
         leagueId: requestedLeagueId,
         counts: {
@@ -217,6 +224,7 @@ export function useSocialWidgetUnread({
   }, [socket]);
 
   return {
+    hasAccess: !leagueId || refusedLeagueId !== leagueId,
     totalUnread,
     displayLeagueName,
     connectionNotice,

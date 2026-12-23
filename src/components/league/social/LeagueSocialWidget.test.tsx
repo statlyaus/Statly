@@ -153,6 +153,23 @@ describe('LeagueSocialWidget', () => {
     expect(screen.getByTestId('social-shell-control')).toHaveAttribute('data-visible', 'true');
   });
 
+  it('goes away once the server says the coach is no longer in the league', async () => {
+    mocks.authenticatedFetch.mockImplementation(async () => ({
+      ok: false,
+      status: 403,
+      json: async () => ({ success: false }),
+    }));
+    render(
+      <LeagueSocialWidgetProvider>
+        <LeagueSocialWidget currentUserId="user-1" />
+      </LeagueSocialWidgetProvider>
+    );
+
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /open league chat/i })).not.toBeInTheDocument()
+    );
+  });
+
   it('ignores an aborted summary response after the effective league changes', async () => {
     navigation.pathname = '/leagues/league-a';
     let resolveLeagueA:

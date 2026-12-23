@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 
 import { teamLogoFramingFields, type TeamSymbolFraming } from '@/lib/teamSymbol';
+import { parseSeasonResult } from '@/server/leagues/seasonResult';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 
 type DraftHistoryDb = Pick<PrismaClient, 'draft'>;
@@ -241,9 +242,11 @@ function mapDraftHistoryRecord(record: DraftRecord): DraftHistoryDetail {
     positionCounts.set(pick.player.position, (positionCounts.get(pick.player.position) ?? 0) + 1);
   }
 
+  // From the draft itself: the league's roster settings may belong to a later season.
   const totalRounds =
-    record.league.settings.rosterSize + record.league.settings.benchSize ||
-    (participants.length > 0 ? Math.ceil(record.totalPicks / participants.length) : 0);
+    participants.length > 0
+      ? Math.ceil(record.totalPicks / participants.length)
+      : record.league.settings.rosterSize + record.league.settings.benchSize;
   const autoPickCount = picks.filter((pick) => pick.auto).length;
 
   return {
@@ -261,7 +264,11 @@ function mapDraftHistoryRecord(record: DraftRecord): DraftHistoryDetail {
     autoPickCount,
     manualPickCount: picks.length - autoPickCount,
     completionPct: calculateDraftCompletionPct(picks.length, record.totalPicks),
-    selectedCategories: parseSelectedCategories(record.league.categoriesJson),
+    // A finished season keeps its own categories; the league's are the current season's.
+    selectedCategories: parseSelectedCategories(
+      parseSeasonResult(record.season?.finalResultJson)?.rules.categories ??
+        record.league.categoriesJson
+    ),
     firstPick: picks[0] ?? null,
     lastPick: picks[picks.length - 1] ?? null,
     participants,
@@ -320,6 +327,7 @@ export async function getDraftHistoryDetail(
 
 function historyDraftInclude() {
   return {
+    season: { select: { finalResultJson: true } },
     league: {
       include: {
         settings: true,

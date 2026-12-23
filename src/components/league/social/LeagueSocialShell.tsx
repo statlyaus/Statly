@@ -262,11 +262,6 @@ export default function LeagueSocialShell({
             onReportMessage={(messageId, reason, details) =>
               controller.reportContent('message', messageId, reason, details)
             }
-            onRemoveMessage={(messageId, reason) =>
-              controller.moderateContent('message', messageId, reason)
-            }
-            onEditMessage={controller.editMessage}
-            onDeleteMessage={controller.deleteMessage}
             compact={compact}
             active={visible && activeView === 'chat' && chatMode === 'dm'}
           />
@@ -384,6 +379,8 @@ export default function LeagueSocialShell({
               creating: controller.creatingPost,
               hasMore: Boolean(controller.postsCursor),
               error: controller.error,
+              // A linked post that could not be loaded leaves the board on screen.
+              linkedPostError: selectedThread?.error,
               submitError: controller.submitError,
             }}
             permissions={{

@@ -157,8 +157,9 @@ one `LeagueNotification` row per other active member whose switch is on in socia
 announcements, trade discussions, or all message-board posts, which covers every category
 (`src/server/leagues/social/socialNotifications.ts`). Removing a post deletes its rows. The bell
 reads and marks them through `/api/leagues/[id]/social/notifications`, scoped to the member's
-league and season. A reply notifies the post's author when "Replies to my posts" is on, never
-for their own reply. Removing a reply deletes its row, and removing a post deletes the rows for it
+league and season. The top-bar bell (`/api/notifications`) lists the same rows across the user's
+leagues, each limited to that league's active season. A reply notifies the post's author when
+"Replies to my posts" is on, never for their own reply. Removing a reply deletes its row, and removing a post deletes the rows for it
 and its replies; restoring either does not notify again.
 
 League chat has mentions. Typing `@` and a letter in the league chat composer lists the league's
@@ -297,7 +298,9 @@ league's draft is `COMPLETED`. Every transaction route asks one server guard,
 `src/server/leagues/transactionWindow.ts`, before it writes; until then the request is refused with
 HTTP 409, code `DRAFT_NOT_COMPLETE`, and the reason "Adds, waiver claims and trades open once the
 league draft is complete." A league with no draft is treated the same way. Withdrawing, declining,
-cancelling, and commissioner review are not transactions and stay available.
+cancelling, and commissioner review are not transactions and stay available. Once the season is
+complete (`LeagueSettings.competitionStatus` `COMPLETE`) the guard refuses adds, drops, waiver claims
+and trade offers again, code `SEASON_COMPLETE`, until the league starts its next season.
 
 In a Bloodsucker league the same guard then keeps adds, drops, waiver claims, and trade proposals,
 counters, and acceptances closed to every member but the Bloodsucker until its exclusive window ends:
