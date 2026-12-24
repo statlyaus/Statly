@@ -78,22 +78,27 @@ describe('public AFL draft trade routing', () => {
 
     expect(heading).toBeVisible();
     expect(heading).not.toHaveClass('sr-only');
-    // The masthead button and the product card.
-    const tradesLinks = screen.getAllByRole('link', { name: 'Open AFL Trades' });
-    expect(tradesLinks).toHaveLength(2);
-    for (const link of tradesLinks) expect(link).toHaveAttribute('href', '/afl');
-    expect(screen.getByRole('link', { name: 'See every trade' })).toHaveAttribute(
-      'href',
-      '/afl/trades'
-    );
-    expect(screen.getAllByRole('link', { name: 'Open Fantasy' })[0]).toHaveAttribute(
-      'href',
-      'https://fantasy.statly.com.au'
-    );
-    expect(screen.getAllByRole('link', { name: 'Open Tipping' })[0]).toHaveAttribute(
-      'href',
-      'https://tipping.statly.com.au'
-    );
+    // The masthead opens each product; its block below starts something in it.
+    const destinations = {
+      'Open AFL Trades': '/afl',
+      'See every trade': '/afl/trades',
+      'Pick your club': '/afl#club-logos',
+      'Compare general managers': '/afl/trades/general-managers',
+      'How trades are valued': '/afl/trades/method',
+      'Open Fantasy': 'https://fantasy.statly.com.au',
+      'Create a league': 'https://fantasy.statly.com.au/leagues/new',
+      'Join a league': 'https://fantasy.statly.com.au/leagues/join',
+      'Renew a league': 'https://fantasy.statly.com.au/leagues',
+      'Practise a draft against bots': 'https://fantasy.statly.com.au/drafts/practice',
+      'Open Tipping': 'https://tipping.statly.com.au',
+      'Start a comp': 'https://tipping.statly.com.au/tipping/comps#create-heading',
+      'Join a comp': 'https://tipping.statly.com.au/tipping/comps#join-heading',
+      'Renew a comp': 'https://tipping.statly.com.au/tipping/comps',
+      'Enter your tips': 'https://tipping.statly.com.au/tipping/play',
+    };
+    for (const [name, href] of Object.entries(destinations)) {
+      expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
+    }
     // Hidden until a reviewed factual release is published: the /draft pages are empty.
     expect(screen.queryByRole('heading', { name: 'The draft and trade record' })).toBeNull();
     const hrefs = [...container.querySelectorAll('a')].map((link) => link.getAttribute('href'));

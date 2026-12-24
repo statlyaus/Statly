@@ -95,8 +95,8 @@ without knowing which. Aliases such as `--brand-bar` and the field colours do no
 - Cobalt never touches cobalt, and sun never sits next to tint.
 - One sun area per screen, because with two neither reads as "yours". Tipping may show two: its bar
   and its button.
-- `.ground-red` is only for Fantasy's bars, masthead, footer and sign-in panel, and the head of its card
-  on Statly home. The brand audit accepts Fantasy's red only there and on `.bg-product-accent`.
+- `.ground-red` is only for Fantasy's bars, masthead, footer and sign-in panel, and its block on Statly
+  home. The brand audit accepts Fantasy's red only there and on `.bg-product-accent`.
 
 The public trade pages and the front page set `data-surface="paper"`: a warm page (`#fbfaf7`) with
 quiet panels (`#f1efe8`). It changes `--background` and `--muted` only. Every net figure there is ink.
@@ -121,8 +121,10 @@ quiet panels (`#f1efe8`). It changes `--background` and `--muted` only. Every ne
 - Buttons on a product's bar keep `hover:bg-brand-bar-hover`.
 - Statly home belongs to no product, so it shows all three colours. The masthead has one main button
   each, the same size, through `accent-trades`, `accent-fantasy` and `accent-tipping` (AFL Trades is
-  white with cobalt words there, because cobalt never touches cobalt). Each product's card has a head in
-  its ground, with ink marks and an outline button below. These are the page's only sun areas.
+  white with cobalt words there, because cobalt never touches cobalt). Each product
+  then has a block that is all its own ground: icon, name, one line, a main button and two outline
+  buttons that each start something, and one underlined link. The three blocks are the exception to one
+  primary per view. The Tipping block and button are the page's only sun areas.
 - The product list in the phone menu shows each icon on a 36px square of its product's colour.
 - Sign-in, sign-up and password pages take the colour of the product being signed in to, with the MCG
   drawing below the words, never behind them.
