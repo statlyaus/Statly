@@ -95,10 +95,11 @@ export default function MessageBoardPanel({
     Boolean(selectedCategoryId);
 
   useEffect(() => {
-    if (!selectedCategoryId && defaultCategoryId) {
+    // Categories belong to a season, so a new season replaces the one that was selected.
+    if (defaultCategoryId && !categories.some((category) => category.id === selectedCategoryId)) {
       setSelectedCategoryId(defaultCategoryId);
     }
-  }, [defaultCategoryId, selectedCategoryId]);
+  }, [categories, defaultCategoryId, selectedCategoryId]);
 
   useEffect(() => {
     const target = focusAfterToggleRef.current;

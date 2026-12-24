@@ -138,3 +138,37 @@ describe('MessageBoardPanel new post focus', () => {
     expect(newPost).toHaveFocus();
   });
 });
+
+describe('MessageBoardPanel categories', () => {
+  it('posts in the new season’s category once the league has changed season', () => {
+    const onCreatePost = vi.fn().mockResolvedValue(undefined);
+    const props: React.ComponentProps<typeof MessageBoardPanel> = {
+      posts: [],
+      categories: [category],
+      sort: 'latestActivity',
+      status: { loading: false, loadingMore: false, creating: false, hasMore: false },
+      permissions: { canPublish: true, canManage: false },
+      actions: {
+        onRetry: vi.fn(),
+        onLoadMore: vi.fn(),
+        onSelectPost: vi.fn(),
+        onCreatePost,
+        onSortChange: vi.fn(),
+      },
+    };
+    const { rerender } = render(<MessageBoardPanel {...props} />);
+    fireEvent.click(screen.getAllByRole('button', { name: /new post/i })[0]);
+    fireEvent.change(screen.getByLabelText('Post title'), { target: { value: 'Draft night' } });
+    const body = screen.getByLabelText('Post body');
+    fireEvent.change(body, { target: { value: 'Who is hosting?' } });
+
+    rerender(<MessageBoardPanel {...props} categories={[{ ...category, id: 'category-2' }]} />);
+    fireEvent.submit(body.closest('form')!);
+
+    expect(onCreatePost).toHaveBeenCalledWith({
+      categoryId: 'category-2',
+      title: 'Draft night',
+      body: 'Who is hosting?',
+    });
+  });
+});
