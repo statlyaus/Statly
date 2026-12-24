@@ -175,6 +175,11 @@ from the fixture's. A missing result keeps alerting every hour until it is store
 (owner decision 2026-11-15); Sentry groups the repeats for one game into one issue. The check writes nothing. It is not a Crons monitor
 (billing), so a scheduler outage is silent; the waivers and scoring monitors cover the scheduler.
 
+This is the tipping alert too. Tipping and the Gauntlet join results on the same key, so a match that
+keeps the site-wide [Gauntlet](../domain/tipping.md#waiting-on-a-result) from being decided is one this
+check names, whether or not any fantasy league uses it. The `match_uid` in the message
+(`2026-R5-GEE-HAW`) gives the season and round.
+
 What to do:
 
 1. Look at the ETL logs (Cloud Run job `statly-etl`) for `AFL results ingest failed`. The usual causes are
@@ -196,16 +201,21 @@ correction` and the run answers 500. `FINAL_ROUND_RESULTS_UNJOINED` there means 
    run answers 500 and logs it under `overdueResultCorrections` with the league, round and
    `correctedAt` (owner decision 2026-11-15). Find why the round cannot be recalculated (usually a
    lineup player whose stat row lost its identity link) and fix the data; the next run re-scores it.
-3. A game abandoned without a result, or cancelled and never played, has no Footywire match page, so
+3. If the ingest is healthy, look the game up in the AFL's own fixture. If it was postponed, leave it:
+   the fixture takes the new start time. Record it as below only when the AFL has said that it was
+   abandoned or cancelled and will not be replayed.
+   A game abandoned without a result, or cancelled and never played, has no Footywire match page, so
    the ingest never records it and the fixture never marks it final. Its round then stalls in every
-   league (`unavailable-stats`: its players have no stats). Record it from `etl/` with `DATABASE_URL`
+   league (`unavailable-stats`: its players have no stats), and the Gauntlet has no winner while a player
+   who could still win has picked from it. Record it from `etl/` with `DATABASE_URL`
    naming the fantasy database, clubs as the fixture names them, home first (no hand SQL):
    `npm run record-abandoned -- --season 2026 --round 5 --home Geelong --away Hawthorn`.
    Add `--match-id {id}` if Footywire has a match id for it; otherwise the row's id is
    `abandoned-{matchUid}`. It writes one `ABANDONED` row (no scores, no margin), supersedes a stored
    result of the same match id, and re-running it changes nothing. From then on scoring reads the
    game as final and its players as did-not-play, so autosubs run and the next scoring run (hourly)
-   finalizes the round. The fixture row itself is left alone: the fixture ingest may keep calling
+   finalizes the round. Tipping reads the row on the next page load: the match is void, and Gauntlet
+   players who picked from it stay in with their club back. The fixture row itself is left alone: the fixture ingest may keep calling
    the game in progress, and that does not reopen the round. Only this command marks a game
    abandoned.
 4. For `Unjoined AFL result`, compare the result's `matchUid` with the fixture game's `matchUid` in

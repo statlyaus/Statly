@@ -7,7 +7,7 @@ import type { TippingFixtureRow } from './fixture';
 import type { GauntletOutcome, GauntletResult } from './gauntletView';
 import { resultFor, resultIndex, type TippingResult } from './scoring';
 
-/** How long a started match with no result keeps its round in play. */
+/** How long a started match with no result keeps its round in play; after that its result is late. */
 const RESULT_WAIT_MS = 6 * 3_600_000;
 
 export interface StoredGauntletPick {
@@ -72,6 +72,14 @@ export interface GauntletPool {
     readonly winnerIds: readonly string[];
     /** Who the win was between: everyone still in, or everyone who went out in that round. */
     readonly contenderIds: readonly string[];
+  } | null;
+  /**
+   * The earliest round not over yet, and its matches with a late result that a player who could still
+   * win has picked from. Nobody can win until each has a result or is recorded as abandoned.
+   */
+  readonly waitingOn: {
+    readonly round: number;
+    readonly matches: readonly GauntletMatch[];
   } | null;
 }
 
@@ -231,6 +239,10 @@ function toPlayer(userId: string, history: readonly PlayedRound[]): GauntletPlay
   };
 }
 
+const awaitingResult = (match: GauntletMatch) => match.started && !match.abandoned && !match.score;
+const withinResultWait = (match: GauntletMatch, now: Date) =>
+  now.getTime() - match.startTimeUtc.getTime() < RESULT_WAIT_MS;
+
 /**
  * Plays the whole pool. A player is in it when they have a pick for the first counted round, which
  * can only be saved before that round's first match starts.
@@ -246,9 +258,17 @@ export function playGauntlet(
 
   const leftAfter: { round: number; left: number }[] = [];
   let contenders = players;
-  for (const [index, { round }] of season.rounds.entries()) {
+  let waitingOn: GauntletPool['waitingOn'] = null;
+  for (const [index, { round, matches }] of season.rounds.entries()) {
     // A player still in has played every round so far, so their history has this one.
     if (contenders.length === 0 || !contenders.every((player) => player.history[index].settled)) {
+      const late = matches.filter(
+        (match) =>
+          awaitingResult(match) &&
+          !withinResultWait(match, season.now) &&
+          contenders.some((player) => player.history[index].match === match)
+      );
+      if (late.length > 0) waitingOn = { round, matches: late };
       break;
     }
     const left = contenders.filter((player) => !isOut(player.history[index]));
@@ -272,11 +292,16 @@ export function playGauntlet(
       const winnerIds = between
         .filter((player) => player.margin === best)
         .map((player) => player.userId);
-      return { players: final, leftAfter, decided: { round, how, winnerIds, contenderIds } };
+      return {
+        players: final,
+        leftAfter,
+        decided: { round, how, winnerIds, contenderIds },
+        waitingOn: null,
+      };
     }
     contenders = left;
   }
-  return { players, leftAfter, decided: null };
+  return { players, leftAfter, decided: null, waitingOn };
 }
 
 /**
@@ -339,9 +364,7 @@ export function roundInPlay(
   if (!next) return rounds[latest];
   const holds = rounds[latest].matches.some((match) =>
     match.started
-      ? !match.abandoned &&
-        !match.score &&
-        now.getTime() - match.startTimeUtc.getTime() < RESULT_WAIT_MS
+      ? awaitingResult(match) && withinResultWait(match, now)
       : match.open && match.startTimeUtc.getTime() < next.firstStart.getTime()
   );
   return holds ? rounds[latest] : next;

@@ -170,6 +170,17 @@ The page stays on a round while one of its matches is still to start before the 
 started in the last six hours and has no result. A player who can still pick in an earlier round is
 kept on that one (`roundInPlay`).
 
+### Waiting on a result
+
+A match that never gets a result (cancelled, or abandoned and not recorded yet) keeps its round open,
+and the Gauntlet cannot be won until that round is over. Statly never guesses a result or voids the
+match itself. Six hours after such a match starts, if a player who could still win has picked from it,
+the page names it to everyone (`waitingOn` in `gauntletRules.ts`), and moves to the next round so
+players can keep picking. Three hours later the missing-result check alerts us, and
+`npm run record-abandoned` records the match as abandoned
+([runbook](../runbooks/monitoring-and-alerts.md#missing-afl-match-result)). The players who picked from
+it then stay in and get their club back, as in the table above.
+
 ### Known limits
 
 - The fixture does not say when a match moved to another round, so a player whose match moved early

@@ -7,7 +7,7 @@ import type {
 } from '@/server/tipping/gauntletView';
 import { getTeamName } from '@/lib/teamLogos';
 
-import { roundLabel } from '../tippingFormat';
+import { formatLongDay, roundLabel } from '../tippingFormat';
 
 /** A view with a fixture behind it, so its rounds and entry deadline are known. */
 export type PlayableGauntlet = GauntletView & {
@@ -89,6 +89,33 @@ export function nextGauntletText(view: PlayableGauntlet, subject = 'The next Gau
 
 function nameList(names: readonly string[]): string {
   return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
+
+/** Which matches the whole Gauntlet waits on, and what has to happen; null when none is late. */
+export function waitingText(view: PlayableGauntlet): string | null {
+  if (!view.waitingOn) return null;
+  const { round, matches } = view.waitingOn;
+  const names = matches.map(
+    (match) =>
+      `${getTeamName(match.homeTeam)} v ${getTeamName(match.awayTeam)} (${formatLongDay(match.startTimeUtc)})`
+  );
+  const until =
+    matches.length === 1
+      ? 'that match has a result or is recorded as abandoned'
+      : 'those matches have results or are recorded as abandoned';
+  return `${nameList(names)} in ${roundLabel(round)} still ${
+    matches.length === 1 ? 'has no result' : 'have no results'
+  }. Nobody can win the Gauntlet until ${until}.`;
+}
+
+/** The viewer's own match is one of those: it started hours ago, so it is not "on now". */
+export function ownResultIsLate(view: PlayableGauntlet): boolean {
+  const { pick, round, waitingOn } = view;
+  return (
+    pick?.outcome === 'pending' &&
+    waitingOn?.round === round &&
+    waitingOn.matches.some((match) => match.homeTeam === pick.club || match.awayTeam === pick.club)
+  );
 }
 
 /** Winners as the subject of a sentence, the viewer first as "You"; a long list becomes a count. */

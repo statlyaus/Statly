@@ -181,6 +181,15 @@ export interface GauntletView extends GauntletCard {
   /** Players who went out in `round` so far. Capped at 200. Empty once `finished`. */
   readonly outThisRound: readonly GauntletPlayerRow[];
   readonly outThisRoundTotal: number;
+  /** The matches with a late result that the whole Gauntlet waits on; null when none is. */
+  readonly waitingOn: {
+    readonly round: number;
+    readonly matches: readonly {
+      readonly homeTeam: string;
+      readonly awayTeam: string;
+      readonly startTimeUtc: string;
+    }[];
+  } | null;
   /** Matches of `pickerRound`, earliest first. */
   readonly matches: readonly GauntletMatchOption[];
   readonly result: GauntletResult | null;
