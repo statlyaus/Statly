@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 
@@ -11,7 +12,6 @@ import {
   STATLY_FANTASY_ORIGIN,
   STATLY_TIPPING_ORIGIN,
 } from '@/components/navigation/statlyProducts';
-import StatlyIcon, { type StatlyIconName } from '@/components/ui/StatlyIcon';
 import { buttonStyles, noTilt, textLinkStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import { publicTradeStoryReads } from '@/server/aflTradeIntelligence/publication/publicTradeStoryReads';
@@ -40,7 +40,8 @@ interface ProductHub {
   readonly name: string;
   readonly href: string;
   readonly openLabel: string;
-  readonly icon: StatlyIconName;
+  /** The card's marker drawing, in colours that suit its ground (style guide, "Drawings and pictures"). */
+  readonly drawing: string;
   /** The product's colour (style guide, "Product colours"): the card's head and the hero button. */
   readonly ground: 'ground-cobalt' | 'ground-red' | 'ground-sun';
   readonly accent: 'accent-trades' | 'accent-fantasy' | 'accent-tipping';
@@ -55,7 +56,7 @@ const PRODUCT_HUBS: readonly ProductHub[] = [
     name: 'AFL Trades',
     href: '/afl',
     openLabel: 'Open AFL Trades',
-    icon: 'trade',
+    drawing: '/brand/card-trades.svg',
     ground: 'ground-cobalt',
     accent: 'accent-trades',
     tagline: 'Who won every trade since 2019',
@@ -70,7 +71,7 @@ const PRODUCT_HUBS: readonly ProductHub[] = [
     name: 'Statly Fantasy',
     href: STATLY_FANTASY_ORIGIN,
     openLabel: 'Open Fantasy',
-    icon: 'bolt',
+    drawing: '/brand/card-fantasy.svg',
     ground: 'ground-red',
     accent: 'accent-fantasy',
     tagline: 'Win your league on nine stats',
@@ -88,7 +89,7 @@ const PRODUCT_HUBS: readonly ProductHub[] = [
     name: 'Statly Tipping',
     href: STATLY_TIPPING_ORIGIN,
     openLabel: 'Open Tipping',
-    icon: 'footy',
+    drawing: '/brand/card-tipping.svg',
     ground: 'ground-sun',
     accent: 'accent-tipping',
     tagline: 'Tip the footy with your mates',
@@ -152,12 +153,17 @@ export default async function HomePage(): Promise<ReactElement> {
               key={hub.name}
               className="ground-white flex flex-col border border-border bg-card"
             >
-              <div className={cn(hub.ground, 'flex items-center gap-4 p-4 sm:p-6')}>
-                <StatlyIcon name={hub.icon} className="size-10 shrink-0" />
-                <div>
-                  <h3 className="heading-card">{hub.name}</h3>
-                  <p className="mt-1 font-sans text-sm">{hub.tagline}</p>
-                </div>
+              <div className={cn(hub.ground, 'p-4 sm:p-6')}>
+                <Image
+                  src={hub.drawing}
+                  alt=""
+                  width={360}
+                  height={180}
+                  unoptimized
+                  className="mx-auto w-full max-w-90"
+                />
+                <h3 className="heading-card mt-6">{hub.name}</h3>
+                <p className="mt-1 font-sans text-sm">{hub.tagline}</p>
               </div>
 
               <div className="flex flex-col p-4 sm:p-6">
