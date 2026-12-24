@@ -67,6 +67,7 @@ export function useDraftManager({
   const [isLoadingDraft, setIsLoadingDraft] = useState(true);
   const [existingDraft, setExistingDraft] = useState<ExistingDraft | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [savedSettingsMissing, setSavedSettingsMissing] = useState(false);
 
   const [draftSettings, setDraftSettings] = useState<DraftSettings>(() => {
     const initialTimeZone = resolveInitialTimeZone(league.timeZone);
@@ -154,14 +155,17 @@ export function useDraftManager({
     let cancelled = false;
     void fetchApi(`leagues/${league.id}/settings`)
       .then((response) => {
-        if (cancelled || !response?.success || !response.data) return;
-        const saved = response.data as {
-          draftDate?: string | null;
-          timeZone?: string | null;
-          draftType?: string | null;
-          pickOrder?: string | null;
-          timePerPick?: number | null;
-          positionLimits?: Partial<Record<PositionLimitKey, number>> | null;
+        if (cancelled) return;
+        if (!response?.success || !response.data) throw new Error('League settings unavailable');
+        const { draft: saved = {}, roster } = response.data as {
+          draft?: {
+            draftDate?: string | null;
+            timeZone?: string | null;
+            draftType?: string | null;
+            pickOrder?: string | null;
+            timePerPick?: number | null;
+          };
+          roster?: { positionLimits?: Partial<Record<PositionLimitKey, number>> | null };
         };
         setDraftSettings((prev) => {
           const nextTimeZone =
@@ -184,14 +188,14 @@ export function useDraftManager({
               typeof saved.timePerPick === 'number' && saved.timePerPick > 0
                 ? saved.timePerPick
                 : prev.timePerPick,
-            positionLimits: saved.positionLimits
-              ? normalizeDraftPositionLimits(saved.positionLimits)
+            positionLimits: roster?.positionLimits
+              ? normalizeDraftPositionLimits(roster.positionLimits)
               : prev.positionLimits,
           };
         });
       })
       .catch(() => {
-        // Keep league/default seed if settings endpoint is unavailable.
+        if (!cancelled) setSavedSettingsMissing(true);
       });
 
     return () => {
@@ -346,7 +350,12 @@ export function useDraftManager({
     isLoadingDraft,
     existingDraft,
     setExistingDraft,
-    error,
+    // Creating the draft saves whatever this page shows, so say when that isn't the league's own settings.
+    error:
+      error ??
+      (savedSettingsMissing && canCreateDraft
+        ? "Your saved draft settings didn't load, so this page shows the defaults. Refresh before you create the draft."
+        : null),
     setError,
     draftOrderRandomized,
     draftSettings,
