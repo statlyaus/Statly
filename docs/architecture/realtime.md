@@ -72,7 +72,7 @@ null, an envelope that names one triggers a resync instead of being applied.
 
 While no live room is delivering (no Socket.IO process, a disconnected socket, or a join the server
 never answers), the hook requests `/summary` every 10 seconds while the tab is visible and reloads
-the snapshot only when a channel's latest sequence advanced. An unanswered join is "realtime
+the snapshot only when a channel's latest sequence advanced or the season changed. An unanswered join is "realtime
 unavailable", not an authorization failure; only a refused join shows one. Until the Socket.IO
 process runs in production, this poll is the only delivery path on the Netlify deployment.
 
@@ -81,6 +81,11 @@ shares none with the list on screen, more arrived than one page holds: the page 
 (keeping anything newer that realtime already delivered) and "Load earlier" pages back from it,
 rather than merging and hiding a gap in the middle of the conversation. The outbox sequence is
 shared by every league, so the browser cannot detect a gap from sequence numbers alone.
+
+When the latest page does overlap the list, the resync also reads back through earlier pages until
+every chat message on screen has been read again, so an edit or removal made while the connection was
+down shows on any of them. The server's version of an item wins unless that item changed on screen
+after the resync began (a realtime event, or the coach's own action), which is newer.
 
 The unread badge (`LeagueSocialWidget`) joins the room itself, so it is live before chat is first
 opened, and requests `/summary` every 30 seconds while no live room is delivering. The chat
@@ -192,9 +197,19 @@ showing; the join is refused unless that is the active season, never trusted. A 
 socket out of any earlier season room of the league, and `social:leave` leaves every season room of
 the league. The cross-instance Redis channel is `social-events:<leagueId>:<seasonId>`.
 
-When the owner starts the next season, a socket
-joined before it stays in the earlier season's room until it reconnects or rejoins; the REST summary
-already carries `seasonId`, so the browser sees the new season on its next resync.
+When the owner starts the next season, `startNextSeason` queues a `social:season-started` event on the
+ended season once the rollover has committed. It goes through the social outbox like any other event, so
+it reaches that season's room on every Socket.IO instance and is retried if Redis is down. Each
+browser in the room joins again, the server moves it to the new season's room, and `live` makes chat,
+the badge and the Trade Centre's subscription carry on there; chat reloads and starts empty. Failing to
+queue the event is logged and never fails the rollover.
+
+A browser that misses the signal moves when a response names a season other than the one its join was
+answered with (`followLeagueSocialSeason`): the social summary, read by chat and the unread badge on
+each resync and when the tab becomes visible again, or the message or post the coach has just sent.
+The server still picks the season on that join, so an out-of-date response cannot move the socket
+back. One socket's joins and leaves run in the order they arrive, so an older join that finishes late
+cannot either. The browser drops an event from any season but the one it has joined.
 
 There are no league-only rooms. Waivers, matchups and rosters have no Socket.IO room; trades share
 the season social room. Each season has its own `Draft`, so a room named by draft id is season-safe.

@@ -834,4 +834,250 @@ describe('useLeagueSocial', () => {
     expect(joinsAfter).toBe(joinsBefore);
     expect(leavesAfter).toBe(leavesBefore);
   });
+
+  it('shows a removal made on an earlier loaded page while the connection was down', async () => {
+    const at = (id: string, minute: string): SocialMessage => ({
+      ...memberMessage,
+      id,
+      createdAt: `2026-07-19T11:${minute}:00.000Z`,
+    });
+    let oldest = at('oldest', '00');
+    mocks.authenticatedFetch.mockImplementation((url: string) => {
+      if (!url.includes('/messages?')) return Promise.resolve(initialResponse(url));
+      return Promise.resolve(
+        response(
+          url.includes('cursor=older')
+            ? { items: [oldest, at('older', '01')], nextCursor: null }
+            : { items: [at('newer', '02'), at('newest', '03')], nextCursor: 'older' }
+        )
+      );
+    });
+    const { result } = renderHook(() => useLeagueSocial('league-1', 'user-1'));
+    await waitFor(() => expect(mocks.authenticatedFetch).toHaveBeenCalledTimes(8));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    // Nothing earlier is on screen yet, so nothing earlier was read.
+    expect(result.current.messages.map((message) => message.id)).toEqual(['newer', 'newest']);
+    await act(() => result.current.loadEarlierMessages());
+    expect(result.current.messages).toHaveLength(4);
+
+    act(() => mocks.handlers.get('disconnect')?.());
+    oldest = { ...oldest, content: 'Message removed', moderationStatus: 'removed' };
+    await act(async () => mocks.handlers.get('connect')?.());
+
+    await waitFor(() =>
+      expect(result.current.messages[0]).toMatchObject({
+        id: 'oldest',
+        content: 'Message removed',
+        moderationStatus: 'removed',
+      })
+    );
+    expect(result.current.messages.map((message) => message.id)).toEqual([
+      'oldest',
+      'older',
+      'newer',
+      'newest',
+    ]);
+    expect(result.current.messagesCursor).toBeNull();
+  });
+
+  it('shows a missed removal even when a new message arrives during the reload', async () => {
+    const { result } = renderHook(() => useLeagueSocial('league-1', 'user-1'));
+    await waitFor(() => expect(mocks.authenticatedFetch).toHaveBeenCalledTimes(8));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    const pending: Array<() => void> = [];
+    mocks.authenticatedFetch.mockImplementation(
+      (url: string) =>
+        new Promise<Response>((resolve) => {
+          pending.push(() =>
+            resolve(
+              url.includes('/messages?')
+                ? response({
+                    items: [
+                      { ...memberMessage, content: 'Message removed', moderationStatus: 'removed' },
+                    ],
+                    nextCursor: null,
+                  })
+                : initialResponse(url)
+            )
+          );
+        })
+    );
+    act(() => {
+      mocks.handlers.get('disconnect')?.();
+      mocks.handlers.get('connect')?.();
+    });
+    await waitFor(() => expect(pending).toHaveLength(4));
+    act(() => {
+      mocks.handlers.get('social:message')?.(
+        envelope('social:message', 'chat', 12, {
+          ...memberMessage,
+          id: 'message-2',
+          createdAt: '2026-07-19T10:06:00.000Z',
+        })
+      );
+    });
+    act(() => pending.forEach((resolve) => resolve()));
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.messages).toEqual([
+      expect.objectContaining({ id: 'message-1', moderationStatus: 'removed' }),
+      expect.objectContaining({ id: 'message-2', moderationStatus: 'active' }),
+    ]);
+  });
+
+  describe('when the league starts its next season', () => {
+    let activeSeason = 'season-1';
+    const nextSeasonMessage: SocialMessage = {
+      ...memberMessage,
+      id: 'next-season-message',
+      seasonId: 'season-2',
+      createdAt: '2026-12-22T10:00:00.000Z',
+    };
+    /** What the server answers once the league has moved: chat is empty, its sequences start again. */
+    const seasonResponse = (url: string): Response => {
+      if (activeSeason === 'season-1') return initialResponse(url);
+      return url.endsWith('/summary')
+        ? response({
+            ...summary,
+            seasonId: 'season-2',
+            leagueConversationId: null,
+            unread: { chat: 0, conversations: 0, board: 0, activity: 0 },
+            latestSequence: { chat: 0, board: 0, activity: 0 },
+          })
+        : response({ items: [], nextCursor: null });
+    };
+    const joinCount = () =>
+      mocks.socket.emit.mock.calls.filter(([event]) => event === 'social:join').length;
+    const signal = () =>
+      mocks.handlers.get('social:season-started')?.(
+        envelope('social:season-started', 'activity', 20, { seasonId: 'season-2' })
+      );
+    const renderLive = async () => {
+      const view = renderHook(() => useLeagueSocial('league-1', 'user-1'));
+      await waitFor(() => expect(mocks.authenticatedFetch).toHaveBeenCalledTimes(8));
+      await waitFor(() => expect(view.result.current.loading).toBe(false));
+      expect(view.result.current.messages).toHaveLength(1);
+      return view;
+    };
+
+    beforeEach(() => {
+      activeSeason = 'season-1';
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+      mocks.socket.emit.mockImplementation(
+        (event: string, _payload: unknown, acknowledge?: (result: unknown) => void) => {
+          if (event === 'social:join') acknowledge?.({ ok: true, seasonId: activeSeason });
+        }
+      );
+      mocks.authenticatedFetch.mockImplementation((url: string) =>
+        Promise.resolve(seasonResponse(url))
+      );
+    });
+
+    it('rejoins on the signal, starts empty and receives the new season’s messages', async () => {
+      const { result } = await renderLive();
+
+      activeSeason = 'season-2';
+      act(() => void signal());
+
+      expect(joinCount()).toBe(2);
+      await waitFor(() => expect(result.current.summary?.seasonId).toBe('season-2'));
+      expect(result.current.messages).toEqual([]);
+      expect(result.current.activity).toEqual([]);
+
+      act(() => {
+        mocks.handlers.get('social:message')?.({
+          ...envelope('social:message', 'chat', 21, nextSeasonMessage),
+          seasonId: 'season-2',
+        });
+        // An old season's event the server had already sent on its way.
+        mocks.handlers.get('social:message')?.(
+          envelope('social:message', 'chat', 19, { ...memberMessage, id: 'late-old-message' })
+        );
+      });
+      expect(result.current.messages.map((message) => message.id)).toEqual(['next-season-message']);
+    });
+
+    it('moves without the signal when a resync shows another season', async () => {
+      const { result } = await renderLive();
+
+      activeSeason = 'season-2';
+      act(() => void document.dispatchEvent(new Event('visibilitychange')));
+
+      await waitFor(() => expect(result.current.summary?.seasonId).toBe('season-2'));
+      await waitFor(() => expect(joinCount()).toBe(2));
+      expect(result.current.messages).toEqual([]);
+    });
+
+    it('moves without the signal when a sent message lands in another season', async () => {
+      const { result } = await renderLive();
+
+      activeSeason = 'season-2';
+      mocks.authenticatedFetch.mockImplementation((url: string) =>
+        Promise.resolve(
+          url.endsWith('/messages') ? response(nextSeasonMessage) : seasonResponse(url)
+        )
+      );
+      await act(() => result.current.sendMessage({ content: 'Hello', idempotencyKey: 'chat:1' }));
+
+      expect(joinCount()).toBe(2);
+      await waitFor(() => expect(result.current.summary?.seasonId).toBe('season-2'));
+      expect(result.current.messages.map((message) => message.id)).toEqual(['next-season-message']);
+    });
+
+    it('moves while polling, although the new season’s sequences are lower', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        const { result, unmount } = await renderLive();
+        act(() => mocks.handlers.get('disconnect')?.());
+
+        activeSeason = 'season-2';
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(10_000);
+        });
+
+        await waitFor(() => expect(result.current.summary?.seasonId).toBe('season-2'));
+        expect(result.current.messages).toEqual([]);
+        unmount();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('keeps a new season message that arrives while the first reload is running', async () => {
+      const { result } = await renderLive();
+      const pending: Array<() => void> = [];
+      let sent = false;
+      mocks.authenticatedFetch.mockImplementation((url: string) => {
+        // Each answer is what the server held when the request was made.
+        const answer =
+          sent && url.endsWith('/summary')
+            ? response({ ...summary, seasonId: 'season-2', leagueConversationId: 'chat-2' })
+            : sent && url.includes('/messages?')
+              ? response({ items: [nextSeasonMessage], nextCursor: null })
+              : seasonResponse(url);
+        return new Promise<Response>((resolve) => pending.push(() => resolve(answer)));
+      });
+
+      activeSeason = 'season-2';
+      act(() => void signal());
+      await waitFor(() => expect(pending).toHaveLength(4));
+      sent = true;
+      act(() => {
+        mocks.handlers.get('social:message')?.({
+          ...envelope('social:message', 'chat', 21, nextSeasonMessage, 'chat-2'),
+          seasonId: 'season-2',
+        });
+      });
+      act(() => pending.splice(0).forEach((resolve) => resolve()));
+      await waitFor(() => expect(pending).toHaveLength(4));
+      act(() => pending.splice(0).forEach((resolve) => resolve()));
+
+      await waitFor(() =>
+        expect(result.current.messages.map((message) => message.id)).toEqual([
+          'next-season-message',
+        ])
+      );
+    });
+  });
 });
