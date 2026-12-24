@@ -52,8 +52,10 @@ authority when a document and implementation disagree; fix the document in the s
   standings, finals, and commissioner actions.
 - [Design principles](product/design-principles.md) — AFL-first product quality, responsive data
   density, accessibility, and evidence expectations.
-- [Style guide](product/style-guide.md) — owner design decisions, tokens, colour roles, type,
-  components, voice and copy rules, and the enforcement phases.
+- [Style guide](product/style-guide.md) — the rules for colour, type, shape, components and copy, and
+  the tests that check them.
+- [Style decisions](product/style-decisions.md) — what the owner decided about the look and wording,
+  and when.
 
 ## Runbooks
 

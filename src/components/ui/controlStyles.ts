@@ -74,7 +74,7 @@ export const buttonStyles = cva(
 );
 
 /**
- * Match results (style guide "Owner decisions"): win solid (cobalt on light grounds, white on cobalt
+ * Match results (style guide, "Colour roles"): win solid (cobalt on light grounds, white on cobalt
  * and ink), loss a white chip with a 2px ink edge, draw stone. Every result mark also shows W, L or D.
  * The only place the result utilities are spelled, so error and success never ride on them.
  */

@@ -4,7 +4,7 @@ import { axeViolations } from './helpers/axe';
 import { auditPage, EMPTY } from './helpers/brandAudit';
 
 /**
- * The living style guide (`/dev/styleguide`, docs/product/style-guide.md phase 6) renders every
+ * The living style guide (`/dev/styleguide`, docs/product/style-guide.md) renders every
  * token, ground and control recipe, so the brand audit and axe on it check them all at once. The red
  * swatches and danger buttons are skipped by `data-specimen="red"`: red is right there (destructive,
  * live), but the audit only knows the live and alert exceptions.
