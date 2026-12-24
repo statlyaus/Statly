@@ -39,6 +39,9 @@ export type SocialPostSort = 'latestActivity' | 'createdAt';
 // channel's latest sequence advanced.
 const SOCIAL_CATCH_UP_INTERVAL_MS = 10_000;
 
+/** How many pages of league chat one resync reads back through before it drops anything older. */
+const MAX_CHAT_RESYNC_PAGES = 4;
+
 // An unanswered join means the socket is not delivering; only a refusal is an authorization failure.
 
 interface LeagueSocialState {
@@ -145,8 +148,26 @@ function reconcileById<T extends { id: string }>(current: T[], snapshot: T[], be
   return [...reconciled.values()];
 }
 
+/** What a chat resync read; `coversScreen` when that includes every message that was on screen. */
+type ChatResync = SocialCursorPage<SocialMessage> & { coversScreen: boolean };
+
 /**
- * Reconciles a resync page of messages with what is on screen. When the page has older messages
+ * Drops messages older than what a chat resync read. They may have been edited or removed since, or
+ * sit behind a gap; "Load earlier" pages back to them from the resync's cursor.
+ */
+function dropOlderThanRead(
+  current: SocialMessage[],
+  { items, nextCursor }: SocialCursorPage<SocialMessage>
+): SocialMessage[] {
+  if (nextCursor === null || items.length === 0) return current;
+  const readIds = new Set(items.map((message) => message.id));
+  return current.filter(
+    (message) => message.createdAt > items[0].createdAt || readIds.has(message.id)
+  );
+}
+
+/**
+ * Reconciles a resync page of activity with what is on screen. When the page has older messages
  * behind it and shares none with the list, more arrived while disconnected than one page holds.
  * Merging would hide that gap in the middle of the conversation, so the page replaces the list
  * (keeping anything newer that realtime already delivered) and "Load earlier" pages back from it.
@@ -336,31 +357,34 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
   );
 
   /**
-   * The newest page of league chat, then back through earlier pages until every message on screen has
-   * been read again: an edit or removal can be on any of them. A newest page that shares nothing with
-   * the screen replaces it instead (see `reconcileMessagePage`).
+   * The newest page of league chat, then back through earlier pages, up to a limit, until every
+   * message on screen has been read again: an edit or removal can be on any of them. `coversScreen`
+   * says it got there, so the list and its "Load earlier" cursor can stay as they are. Otherwise the
+   * screen must drop whatever is older than what was read.
    */
   const loadMessagesOnScreen = useCallback(
-    async (onScreen: SocialMessage[]): Promise<SocialCursorPage<SocialMessage>> => {
+    async ({ messages: onScreen, messagesCursor }: LeagueSocialState): Promise<ChatResync> => {
       const loadPage = (cursor?: string) =>
         apiRequest<SocialCursorPage<SocialMessage>>(
           `/messages?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`
         );
       let { items, nextCursor } = await loadPage();
       const onScreenIds = new Set(onScreen.map((message) => message.id));
-      if (!items.some((message) => onScreenIds.has(message.id))) return { items, nextCursor };
-
-      const oldest = onScreen[0];
-      while (
-        nextCursor &&
-        items[0].createdAt >= oldest.createdAt &&
-        !items.some((message) => message.id === oldest.id)
+      const overlaps = items.some((message) => onScreenIds.has(message.id));
+      const oldestIndex = () => items.findIndex((message) => message.id === onScreen[0]?.id);
+      for (
+        let pages = 1;
+        overlaps && nextCursor && oldestIndex() < 0 && pages < MAX_CHAT_RESYNC_PAGES;
+        pages += 1
       ) {
         const earlier: SocialCursorPage<SocialMessage> = await loadPage(nextCursor);
         items = [...earlier.items, ...items];
         nextCursor = earlier.nextCursor;
       }
-      return { items, nextCursor };
+      // Without a cursor the screen does not know what is behind it, so take the page's.
+      const coversScreen = messagesCursor !== null && oldestIndex() >= 0;
+      if (coversScreen) items = items.slice(oldestIndex());
+      return { items, nextCursor, coversScreen };
     },
     [apiRequest]
   );
@@ -371,7 +395,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
     try {
       const [summary, messagePage, activityPage, postPage] = await Promise.all([
         apiRequest<LeagueSocialSummary>('/summary'),
-        loadMessagesOnScreen(before.messages),
+        loadMessagesOnScreen(before),
         apiRequest<SocialCursorPage<SocialMessage>>('/activity?limit=50'),
         apiRequest<SocialCursorPage<SocialPost>>(`/posts?limit=30&sort=${postSort}`),
       ]);
@@ -379,7 +403,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
       // The requests can fall either side of a season change, so each item is checked, not each list.
       const inSeason = <T extends { seasonId: string }>(items: T[]): T[] =>
         items.filter((item) => item.seasonId === summary.seasonId);
-      setState((current) => {
+      const merge = (current: LeagueSocialState): LeagueSocialState => {
         const seasonChanged =
           current.summary !== null && current.summary.seasonId !== summary.seasonId;
 
@@ -388,10 +412,11 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
           summary: reconcileSummary(current.summary, summary),
           threads: seasonChanged ? {} : current.threads,
           messages: sortMessages(
-            reconcileMessagePage(
-              inSeason(current.messages),
+            reconcileById(
+              messagePage.coversScreen
+                ? inSeason(current.messages)
+                : dropOlderThanRead(inSeason(current.messages), messagePage),
               inSeason(memberMessagesOnly(messagePage.items)),
-              messagePage.nextCursor !== null,
               before.messages
             )
           ),
@@ -406,13 +431,18 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
           posts: sortPosts(
             reconcileById(inSeason(current.posts), inSeason(postPage.items), before.posts)
           ),
-          messagesCursor: messagePage.nextCursor,
+          messagesCursor: messagePage.coversScreen
+            ? current.messagesCursor
+            : messagePage.nextCursor,
           activityCursor: activityPage.nextCursor,
           postsCursor: postPage.nextCursor,
           loading: false,
           error: null,
         };
-      });
+      };
+      // Another load can start before React renders this one, and must see these items as on screen.
+      stateRef.current = merge(stateRef.current);
+      setState(merge);
     } catch (error) {
       setState((current) => ({
         ...current,
@@ -598,8 +628,8 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
     const handleModeration = (value?: SocialMessage | SocialRealtimeEnvelope) => {
       // An edited or removed chat message arrives whole: apply it in place. Anything else (posts,
       // replies, restores, mutes) reloads the snapshot.
-      if (value && !isLeagueChatEvent(value)) return;
       const payload = value ? payloadOf<SocialMessage>(value) : null;
+      if (value && (!payload || !isLeagueChatEvent(value))) return;
       if (payload?.id && payload.createdAt && payload.type === 'member') {
         const isOwn = Boolean(currentUserId && payload.author?.userId === currentUserId);
         setState((current) =>
@@ -669,17 +699,23 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
       const page = await apiRequest<SocialCursorPage<SocialMessage>>(
         `/messages?limit=50&cursor=${encodeURIComponent(state.messagesCursor)}`
       );
-      setState((current) => ({
-        ...current,
-        messages: sortMessages([
-          ...page.items,
-          ...current.messages.filter(
-            (message) => !page.items.some((candidate) => candidate.id === message.id)
-          ),
-        ]),
-        messagesCursor: page.nextCursor,
-        loadingEarlierMessages: false,
-      }));
+      setState((current) => {
+        // A resync moved the cursor while this page loaded: adding it would leave a hidden gap.
+        if (current.messagesCursor !== state.messagesCursor) {
+          return { ...current, loadingEarlierMessages: false };
+        }
+        return {
+          ...current,
+          messages: sortMessages([
+            ...page.items,
+            ...current.messages.filter(
+              (message) => !page.items.some((candidate) => candidate.id === message.id)
+            ),
+          ]),
+          messagesCursor: page.nextCursor,
+          loadingEarlierMessages: false,
+        };
+      });
     } catch (error) {
       setState((current) => ({
         ...current,

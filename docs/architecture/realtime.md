@@ -82,9 +82,10 @@ shares none with the list on screen, more arrived than one page holds: the page 
 rather than merging and hiding a gap in the middle of the conversation. The outbox sequence is
 shared by every league, so the browser cannot detect a gap from sequence numbers alone.
 
-When the latest page does overlap the list, the resync also reads back through earlier pages until
-every chat message on screen has been read again, so an edit or removal made while the connection was
-down shows on any of them. The server's version of an item wins unless that item changed on screen
+When the latest page does overlap the list, the resync also reads back through earlier pages, four
+pages in all at most, until every chat message on screen has been read again, so an edit or removal
+made while the connection was down shows on any of them. Messages older than those four pages leave the
+screen, and "Load earlier" continues from there. The server's version of an item wins unless that item changed on screen
 after the resync began (a realtime event, or the coach's own action), which is newer.
 
 The unread badge (`LeagueSocialWidget`) joins the room itself, so it is live before chat is first
@@ -208,8 +209,9 @@ A browser that misses the signal moves when a response names a season other than
 answered with (`followLeagueSocialSeason`): the social summary, read by chat and the unread badge on
 each resync and when the tab becomes visible again, or the message or post the coach has just sent.
 The server still picks the season on that join, so an out-of-date response cannot move the socket
-back. One socket's joins and leaves run in the order they arrive, so an older join that finishes late
-cannot either. The browser drops an event from any season but the one it has joined.
+back. One socket's joins and leaves for a league run in the order they arrive, so an older join that
+finishes late cannot either. Each gets 10 seconds, after which the next one runs; a join that timed
+out, or whose socket has disconnected, enters no room and is not answered. The browser drops an event from any season but the one it has joined.
 
 There are no league-only rooms. Waivers, matchups and rosters have no Socket.IO room; trades share
 the season social room. Each season has its own `Draft`, so a room named by draft id is season-safe.
