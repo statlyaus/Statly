@@ -1588,7 +1588,8 @@ enum NotificationDeliveryStatus {
 }
 
 /// Durable idempotent notification outbox powering transactional email delivery (Resend) and
-/// cross-league fan-out. Unique per `(userId, eventKey, channel)`.
+/// cross-league fan-out. Unique per `(userId, eventKey, channel)`. `recipientEmail` is no longer
+/// written or read: the sender looks the address up in Firebase when it sends.
 model NotificationDelivery {
   id                String                     @id @default(cuid())
   userId            String

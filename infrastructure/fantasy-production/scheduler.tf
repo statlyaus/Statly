@@ -1,4 +1,4 @@
-# Cloud Scheduler triggers for all 9 fantasy cron routes + AFL game-window ETL executions.
+# Cloud Scheduler triggers for all 10 fantasy cron routes + AFL game-window ETL executions.
 # All jobs default to paused = true (enable_schedules = false) until post-deploy smoke checks pass.
 # Authentication uses short-lived Google OIDC ID tokens minted for statly-fantasy-scheduler — zero
 # static CRON_SECRET values ever enter OpenTofu state.
@@ -46,6 +46,12 @@ locals {
       schedule    = "0 * * * *"
       time_zone   = "UTC"
       description = "Hourly check posting 24h and 2h draft reminders."
+    }
+    notifications_email = {
+      path        = "/api/cron/notifications/email"
+      schedule    = "*/5 * * * *"
+      time_zone   = "UTC"
+      description = "Every 5 minutes: send queued league emails through Resend."
     }
     daily = {
       path        = "/api/cron/daily"

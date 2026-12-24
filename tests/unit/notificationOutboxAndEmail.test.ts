@@ -6,11 +6,21 @@ const prismaMock = vi.hoisted(() => ({
     createMany: vi.fn(),
     findMany: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn(async () => ({ count: 0 })),
   },
 }));
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }));
+vi.mock('@/lib/firebaseAdmin', () => ({
+  firebaseAdminIsDisabled: () => false,
+  adminAuth: {
+    getUsers: async (ids: Array<{ uid: string }>) => ({
+      users: ids.map(({ uid }) => ({ uid, email: `${uid}@example.com`, emailVerified: true })),
+      notFound: [],
+    }),
+  },
+}));
 
 import { markPostNotificationsRead } from '@/server/leagues/social/socialNotifications';
 import {
@@ -79,7 +89,6 @@ describe('Email rendering and Resend outbox dispatcher', () => {
       leagueId: 'league-1',
       eventKey: 'trade:t1:proposed',
       eventType: 'TRADE_PROPOSED',
-      recipientEmail: 'coach@example.com',
       subject: 'New trade offer',
       heading: 'New trade offer',
       bodyLines: ['Check your league trade centre.'],
@@ -94,7 +103,6 @@ describe('Email rendering and Resend outbox dispatcher', () => {
             eventKey: 'trade:t1:proposed',
             channel: 'EMAIL',
             status: 'PENDING',
-            recipientEmail: 'coach@example.com',
           }),
         ],
       })
@@ -107,7 +115,6 @@ describe('Email rendering and Resend outbox dispatcher', () => {
         id: 'del-1',
         userId: 'user-1',
         leagueId: 'league-1',
-        recipientEmail: 'coach@example.com',
         subject: 'Draft starts in 2 hours',
         textBody: 'Your draft starts soon.',
         htmlBody: '<p>Your draft starts soon.</p>',
@@ -117,7 +124,6 @@ describe('Email rendering and Resend outbox dispatcher', () => {
         id: 'del-2',
         userId: 'user-2',
         leagueId: 'league-1',
-        recipientEmail: 'other@example.com',
         subject: 'Trade accepted',
         textBody: 'Your trade was accepted.',
         htmlBody: null,
@@ -180,7 +186,6 @@ describe('Email rendering and Resend outbox dispatcher', () => {
         id: 'del-1',
         userId: 'user-1',
         leagueId: null,
-        recipientEmail: 'coach@example.com',
         subject: 'Hello',
         textBody: 'Hi',
         htmlBody: null,

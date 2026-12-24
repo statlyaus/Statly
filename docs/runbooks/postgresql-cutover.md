@@ -70,7 +70,7 @@ provider change later is a configuration change, not a code change.
       Billing linked and budget applied 2026-12-14 (#1874), in AUD; the credit claim is unrecorded.
 - [x] Review and apply `infrastructure/fantasy-production/` (`tofu plan` then `tofu apply` with
       `enable_schedules = false`). Applied 2026-12-14 (#1874); schedules are now enabled, so
-      pass `-var enable_schedules=true` on every apply or it pauses all 10 live schedules.
+      pass `-var enable_schedules=true` on every apply or it pauses every live schedule.
 - [ ] Confirm Cloud SQL PostgreSQL 16 has automated backups, 7-day PITR, `ENCRYPTED_ONLY` TLS, and
       dedicated `statly_app` / `statly_migrate` users (no application process uses `postgres`).
 - [ ] Connection budget verified against `database_max_connections = 50`: web (max 2 × 5 = 10),

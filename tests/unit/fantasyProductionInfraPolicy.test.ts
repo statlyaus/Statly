@@ -71,7 +71,7 @@ describe('fantasy production GCP infrastructure policy', () => {
     expect(redis).toContain('maxmemory-policy = "noeviction"');
   });
 
-  it('deploys all 9 cron schedules and ETL trigger paused by default using OIDC without static secrets', () => {
+  it('deploys all 10 cron schedules and ETL trigger paused by default using OIDC without static secrets', () => {
     const scheduler = readInfra('scheduler.tf');
     const variables = readInfra('variables.tf');
 
@@ -93,6 +93,7 @@ describe('fantasy production GCP infrastructure policy', () => {
       '/api/cron/afl-results',
       '/api/cron/injuries',
       '/api/cron/reminders',
+      '/api/cron/notifications/email',
       '/api/cron/daily',
       '/api/cron/prune-lobby',
     ]) {

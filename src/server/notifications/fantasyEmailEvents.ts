@@ -49,7 +49,8 @@ export interface EnqueueLeagueEventEmailInput {
 
 /**
  * Preference-aware, best-effort helper that enqueues a durable email row in `NotificationDelivery`
- * for a league member if they have not opted out of league emails. Never throws to callers.
+ * for a league member if they have not opted out of league emails. The address is looked up when the
+ * row is sent, not here. Never throws to callers.
  */
 export async function enqueueLeagueEventEmail(
   input: EnqueueLeagueEventEmailInput
@@ -61,12 +62,9 @@ export async function enqueueLeagueEventEmail(
         userId: input.userId,
         isActive: true,
       },
-      select: {
-        notificationSettingsJson: true,
-        user: { select: { email: true } },
-      },
+      select: { notificationSettingsJson: true },
     });
-    if (!member?.user?.email) return false;
+    if (!member) return false;
     if (!isEmailEnabledForSettings(member.notificationSettingsJson, input.preferenceKey)) {
       return false;
     }
@@ -86,7 +84,6 @@ export async function enqueueLeagueEventEmail(
       leagueId: input.leagueId,
       eventKey: input.eventKey,
       eventType: input.eventType,
-      recipientEmail: member.user.email,
       subject: input.subject,
       heading: input.heading,
       bodyLines: input.bodyLines,
