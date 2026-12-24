@@ -137,7 +137,20 @@ describe('LeagueChatPanel', () => {
     // A hand-typed @name is plain text and outlines nothing.
     expect(typed).toHaveAccessibleName('Message from Alex Smith');
     expect(typed.querySelector('[data-mention]')).toBeNull();
-    expect(ownMessage).toHaveClass('ground-cobalt');
+    expect(ownMessage).toHaveClass('bg-secondary');
+  });
+
+  it('opens the report dialog above the chat pop-up, which fills a phone screen at z-60', async () => {
+    const user = userEvent.setup();
+    renderPanel([memberMessage]);
+
+    await user.click(screen.getByRole('button', { name: /^Message options for/ }));
+    await user.click(screen.getByRole('button', { name: 'Report' }));
+
+    const layer = screen
+      .getByRole('dialog', { name: 'Report message' })
+      .closest<HTMLElement>('[style*="z-index"]');
+    expect(Number(layer?.style.zIndex)).toBeGreaterThan(60);
   });
 
   it('renders a durable GIPHY fallback when the Web SDK key is not configured', async () => {

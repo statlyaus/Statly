@@ -87,7 +87,7 @@ describe('SocialComposer', () => {
 
     const send = screen.getByRole('button', { name: 'Send message' });
     expect(send).toBeDisabled();
-    expect(send).toHaveClass('disabled:bg-muted', 'disabled:text-muted-foreground');
+    expect(send).toHaveClass('disabled:text-muted-foreground');
 
     await user.type(screen.getByRole('textbox', { name: 'League message' }), 'State check');
     expect(send).toBeEnabled();

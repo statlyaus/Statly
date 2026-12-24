@@ -115,7 +115,14 @@ export default function SocialComposer({
     ? 'cursor-wait border-product-ring bg-product-accent text-product-accent-foreground'
     : hasFailure
       ? 'border-destructive bg-card text-destructive-text hover:bg-muted active:bg-muted'
-      : 'border-product-ring bg-product-accent text-product-accent-foreground hover:border-product-ring hover:bg-product-accent/90 active:border-product-ring active:bg-product-accent/90 disabled:border-dashed disabled:border-muted-foreground disabled:bg-muted disabled:text-muted-foreground';
+      : 'border-product-ring bg-product-accent text-product-accent-foreground hover:border-product-ring hover:bg-product-accent/90 active:border-product-ring active:bg-product-accent/90 disabled:text-muted-foreground';
+
+  // Inside the message box an empty send button is a plain icon: a dashed edge there is a box in a box.
+  const idleSendTone = isSubmitting
+    ? ''
+    : compact
+      ? 'disabled:border-transparent disabled:bg-transparent'
+      : 'disabled:border-dashed disabled:border-muted-foreground disabled:bg-muted';
 
   return (
     <form className="relative space-y-2" onSubmit={handleSubmit}>
@@ -126,7 +133,7 @@ export default function SocialComposer({
       <div
         className={
           compact
-            ? `flex min-h-14 items-end gap-0.5 rounded-cut border-2 bg-field p-1.5 transition-colors focus-within:outline-[3px] focus-within:outline-dashed focus-within:outline-ring focus-within:outline-offset-2 ${
+            ? `flex min-h-12 items-end gap-0.5 rounded-cut border-2 bg-field p-0.5 transition-colors focus-within:outline-[3px] focus-within:outline-dashed focus-within:outline-ring focus-within:outline-offset-2 ${
                 visibleError
                   ? 'border-destructive focus-within:border-destructive'
                   : 'border-input focus-within:border-foreground'
@@ -169,7 +176,7 @@ export default function SocialComposer({
           aria-label={compact ? sendLabel : undefined}
           className={`inline-flex shrink-0 items-center justify-center border-2 font-semibold transition-colors ${focusOutline} disabled:cursor-not-allowed ${
             compact ? 'size-11 rounded-cut' : 'min-h-11 rounded-cut px-4 text-sm'
-          } ${submitButtonTone}`}
+          } ${submitButtonTone} ${idleSendTone}`}
         >
           {compact ? (
             isSubmitting ? (
