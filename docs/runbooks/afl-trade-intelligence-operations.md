@@ -68,72 +68,71 @@ isolated outcomes queries and the exact object-prefix read operations described 
 
 ## Public trade pages: go live
 
-The pages at `/afl/trades` read one owner-approved trade story bundle from the site's private Netlify
-Blobs store. They need no database, Redis or grading VM. Each step is the owner's, or done on the
-owner's word. See "Public trade pages" in
+`statly.com.au` moved from Netlify to Google on 2026-12-24. It is served by the same Cloud Run service as
+fantasy (`statly-fantasy-web`, project `statly-4cbed`), behind Firebase Hosting (site `statly-fantasy`).
+The pages at `/afl/trades` read one owner-approved trade story bundle from the private bucket
+`statly-4cbed-trade-bundles`. They need no outcomes database or grading VM. Each step is the owner's, or
+done on the owner's word. See "Public trade pages" in
 [afl-trade-intelligence.md](../architecture/afl-trade-intelligence.md).
 
-0. **Trades-only mode, while fantasy is not live.** Set `STATLY_TRADES_ONLY=true` in Netlify's
-   production environment. The proxy then serves only the home page, `/afl`, `/draft`, the legal pages,
-   public files, and the `/api/admin/afl-trade-story-bundle` and `/api/draft-trades` APIs
-   (`src/lib/tradesOnlyMode.ts`). Every other page is the site's not-found page and every other API is a
-   404, so no visitor is sent to a sign-in that has no database behind it. The scheduled
-   `netlify/functions/cron-*` functions also return at once without calling their routes. Remove the
-   variable when fantasy goes live.
-1. **Approve the bundle.** In Netlify's environment variables for production set
-   `AFL_TRADE_STORY_PUBLIC_BUNDLE_ID` to the bundle's exact id (`trade-story-bundle:<sha256>`, the
-   `bundleId` at the top of the exported file). Leave `AFL_TRADE_STORY_PUBLIC_ENABLED` unset. Deploy.
+`src/proxy.ts` keeps the products apart by host name: on `statly.com.au` fantasy and sign-in pages
+redirect to `fantasy.statly.com.au`, tipping pages to `tipping.statly.com.au`, and every API except
+`/api/ping`, `/api/draft-trades` and `/api/admin/afl-trade-story-bundle` is a 404.
+`www.statly.com.au` redirects to `statly.com.au`.
+
+1. **Approve the bundle.** Set `AFL_TRADE_STORY_PUBLIC_BUNDLE_ID` on `statly-fantasy-web` to the bundle's
+   exact id (`trade-story-bundle:<sha256>`, the `bundleId` at the top of the exported file). The value is
+   declared in `infrastructure/fantasy-production/`, so change it there and apply it.
 2. **Upload the bundle.** From the machine that holds the exported file, with `CRON_SECRET` in the
    shell and never on the command line or in a file:
 
    ```sh
    gzip -c bundle.json > bundle.json.gz
    curl --fail-with-body -X POST --data-binary @bundle.json.gz -H "Content-Type: application/gzip" \
-     -H "Authorization: Bearer $CRON_SECRET" https://<site>/api/admin/afl-trade-story-bundle
+     -H "Authorization: Bearer $CRON_SECRET" https://statly.com.au/api/admin/afl-trade-story-bundle
    ```
 
    Send the file, not a pipe: on 2026-11-26 the piped form (`gzip -c bundle.json | curl ... @-`) was
    refused as `not_a_valid_bundle` while the same bytes from a file were stored.
 
    `{"ok":true,"stored":true,...}` means it is stored. `not_the_approved_bundle` means step 1 names a
-   different id; `not_a_valid_bundle` means the file is damaged; `storage_unavailable` means the site is
-   not running on Netlify or Blobs is down. A `GET` to the same address with the same header reports
+   different id; `not_a_valid_bundle` means the file is damaged; `storage_unavailable` means the bucket
+   is not configured or cannot be reached. A `GET` to the same address with the same header reports
    `stored`.
 
-3. **Switch on.** Set `AFL_TRADE_STORY_PUBLIC_ENABLED=true` and deploy. Open `/afl/trades`, one trade
+3. **Switch on.** Set `AFL_TRADE_STORY_PUBLIC_ENABLED=true` the same way. Open `/afl/trades`, one trade
    and one club page, and `/afl/trades/method`.
-4. **Switch off** at any time by removing `AFL_TRADE_STORY_PUBLIC_ENABLED` and deploying: every page
-   then says the trades are not available.
+4. **Switch off** at any time by setting `AFL_TRADE_STORY_PUBLIC_ENABLED` to `false`: every page then says
+   the trades are not available.
 
 **A new bundle** (after a grading run): upload is refused until step 1 names the new id, so the order
-is approve, deploy, upload. Between the deploy and the upload the pages say "not available"; to avoid
-that gap, upload from a deploy preview that has the new id first. Older bundles stay in the store
+is approve, then upload. Between the two the pages say "not available", so have the file ready. Older bundles stay in the store
 under their own ids and are never read again.
 
-**Deploying.** Every production deploy costs 15 of the Netlify plan's monthly credits (300 on the free
-plan, which also pays for page renders), so merges to `main` do not deploy: `netlify.toml`'s `ignore`
-command cancels them. "Deploy" in the steps above means running the **Deploy production** workflow
-(Actions > Deploy production > Run workflow). It also runs on days 1, 4, 7 and so on of each month at
-about 5 am Melbourne time. It calls the Netlify build hook kept in the `NETLIFY_PRODUCTION_BUILD_HOOK`
-repository secret (Netlify: Project configuration > Build & deploy > Build hooks, branch `main`).
-Netlify's own **Trigger deploy** button may be cancelled by the `ignore` command; use the workflow. The workflow then waits up to 25 minutes for the new deploy to go live (the `dpl=` deployment id on the
-home page changes) and checks that the five public pages answer 200 with a `<main>`. A red run means the
-deploy never went live or a page broke; there is no need to check the pages by hand. Last, it visits
-every page in `/sitemap.xml` once (about 350, four at a time), so no visitor waits for a trade or club
-page's first build; pages that do not answer 200 are listed as a warning and do not fail the run.
+**Deploying.** A merge to `main` that changes the website deploys it through
+`.github/workflows/deploy-fantasy-gcp.yml`. The workflow then purges the CDN, checks the public pages and
+visits every page in `/sitemap.xml` once, so no visitor waits for a trade or club page's first build. A
+page that fails those checks is a warning and does not fail the run.
 
-**Caching.** The home, `/afl`, `/draft`, legal pages and `/sitemap.xml` are cached at Netlify's CDN for an hour and
-served stale for up to a day while a fresh copy renders (`config/publicPageCaching.mjs`). Every deploy
+**DNS and rollback.** DNS for `statly.com.au` is kept at Wix: the bare domain is an `A` record to
+`199.36.158.100` and `www` is a `CNAME` to `statly-fantasy.web.app`. Keep the `hosting-site` and
+`_acme-challenge` text records, which Google uses for ownership and certificates. The old Netlify site
+(`statly-staging`) still holds the last version deployed there, on 2026-12-21 (`39df78b3b`). To go back
+to it, point the `A` record at `75.2.60.5` and `www` at `statly-staging.netlify.app`; the records are
+cached for an hour, so allow that long. The "Deploy production" workflow is the old Netlify deploy and
+no longer changes the live site.
+
+**Caching.** The home, `/afl`, `/draft`, legal pages and `/sitemap.xml` are cached at Firebase Hosting's
+CDN for an hour and served stale for up to a day while a fresh copy renders (`config/publicPageCaching.mjs`). Every deploy
 empties the cache. A page cached while the bundle was missing can say "not available" for up to an
 hour after the upload; deploy again to clear it at once. Each trade page and each club page is built on its
 first visit after a deploy and kept until the next deploy (`generateStaticParams` returning `[]`), so a
 click from a club page or the list reuses it. Those two pages never keep a load failure: while the
 trades are switched on but the bundle cannot be loaded they answer with the error page, which Next.js does
-not keep, so a later visit tries again (Netlify's CDN may hold that answer for up to an hour). Switched off, they say "not available" until the next deploy. The pages that render on every request
-(`force-dynamic`) also tell the browser `public, max-age=0, must-revalidate` in place of Next.js's
-`no-store`, so back and forward can restore them from the browser's back/forward cache. Pre-rendered
-pages such as `/afl/trades/method` keep the header Next.js gives them, because Netlify's runtime
-builds their CDN rule from it. A unit test fails if a public `page.tsx` gains or drops
+not keep, so a later visit tries again (the CDN may hold that answer for up to an hour). Switched off, they say "not available" until the next deploy. The pages that render on every request
+(`force-dynamic`) send `public, max-age=0, s-maxage=3600, stale-while-revalidate=86400` in place of
+Next.js's `no-store`, so back and forward can restore them from the browser's back/forward cache.
+Pre-rendered pages such as `/afl/trades/method` keep the header Next.js gives them. A unit test fails if a public `page.tsx` gains or drops
 `force-dynamic` without the list in `config/publicPageCaching.mjs` changing too. `public/robots.txt` keeps crawlers off API
 routes and off filtered copies of the lists (`?year=`, `?club=`), and points them at
 `/sitemap.xml` (`src/app/sitemap.ts`): home, the Cameron story and, while the bundle is

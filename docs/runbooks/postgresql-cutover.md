@@ -56,8 +56,9 @@ of this checklist.
   Secret Manager `statly-fantasy-redis-url`, with an OpenTofu toggle (`use_gcp_memorystore = true`)
   for VPC-private Memorystore when scaling up.
 - Transactional email: Resend (`statly.com.au`, SPF/DKIM/DMARC verified) via `RESEND_API_KEY`.
-- Public AFL Trades site: stays isolated on Netlify Free (`STATLY_TRADES_ONLY=true`) so fantasy
-  traffic and crons never compete with Netlify credits.
+- Public AFL Trades site: `statly.com.au` moved from Netlify to the same Cloud Run website on
+  2026-12-24. See "Public trade pages" in
+  [afl-trade-intelligence-operations.md](afl-trade-intelligence-operations.md).
 
 The code reads plain connection strings (`DATABASE_URL`, `DIRECT_DATABASE_URL`, `REDIS_URL`), so a
 provider change later is a configuration change, not a code change.
@@ -107,7 +108,7 @@ native Cloud SQL Auth Proxy volume mount (`/cloudsql`) using `roles/cloudsql.cli
 Deploy in this order, each against the production database:
 
 1. Website and API routes on Cloud Run (`statly-fantasy-web`), served at `fantasy.statly.com.au`
-   through Firebase Hosting. Netlify keeps only the public AFL Trades site.
+   through Firebase Hosting. The public AFL Trades site joined it on 2026-12-24.
 2. Draft room (Socket.IO) on Cloud Run, with production Redis.
 3. BullMQ draft worker on Cloud Run (`statly-fantasy-worker`), one instance.
 4. The stats import on Cloud Run, failing closed on Footywire through fitzRoy as it does today.
