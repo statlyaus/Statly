@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const navigation = vi.hoisted(() => ({ pathname: '/tipping/hub' }));
 vi.mock('next/navigation', () => ({
@@ -31,6 +31,18 @@ import { getStatlyProductHref } from '@/components/navigation/statlyProducts';
 import { TippingAppShell } from '@/components/tipping/TippingAppShell';
 import { TippingHomePage } from '@/components/tipping/TippingHomePage';
 import { TippingHub } from '@/components/tipping/TippingHub';
+
+// jsdom has none; the landing pages watch their masthead wordmark with it.
+beforeEach(() => {
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    }
+  );
+});
+afterEach(() => vi.unstubAllGlobals());
 
 function productBarLinks() {
   return within(screen.getByRole('navigation', { name: 'Statly' }))

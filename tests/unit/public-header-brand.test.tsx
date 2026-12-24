@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const navigation = vi.hoisted(() => ({ pathname: '/' }));
 vi.mock('next/navigation', () => ({ usePathname: () => navigation.pathname }));
 
+import { ProductHeaderBrand } from '@/components/navigation/ProductHeaderBrand';
 import { PublicHeaderBrand } from '@/components/navigation/PublicHeaderBrand';
 
 let report: ((isIntersecting: boolean) => void) | null = null;
@@ -77,4 +78,27 @@ describe('PublicHeaderBrand', () => {
     expect(state()).toBe('hidden');
     expect(disconnect).toHaveBeenCalledOnce();
   });
+});
+
+describe('ProductHeaderBrand', () => {
+  it.each(['Statly Fantasy home', 'Statly Tipping home'])(
+    'keeps the %s logo away until the wordmark scrolls off',
+    (label) => {
+      render(
+        <>
+          <ProductHeaderBrand href="/" label={label} />
+          <p data-masthead-wordmark="">statly</p>
+        </>
+      );
+      const logo = () =>
+        screen.getByRole('link', { name: label, hidden: true }).closest('[data-brand]');
+      expect(logo()).toHaveAttribute('data-brand', 'hidden');
+
+      report?.(false);
+      expect(logo()).toHaveAttribute('data-brand', 'revealed');
+
+      report?.(true);
+      expect(logo()).toHaveAttribute('data-brand', 'hidden');
+    }
+  );
 });

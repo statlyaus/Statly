@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -8,7 +7,9 @@ import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import { focusOutline } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
-/** Pages that open with `BrandMasthead`, whose giant wordmark already says where you are. */
+import { useMastheadBrand } from './useMastheadBrand';
+
+/** Public pages that open with `BrandMasthead`, whose giant wordmark already says where you are. */
 const MASTHEAD_PATHS: ReadonlySet<string> = new Set(['/', '/afl']);
 
 /**
@@ -19,33 +20,11 @@ const MASTHEAD_PATHS: ReadonlySet<string> = new Set(['/', '/afl']);
  */
 export function PublicHeaderBrand() {
   const pathname = usePathname() ?? '';
-  const hasMasthead = MASTHEAD_PATHS.has(pathname);
-  // Which masthead page the logo shows on, and why: scrolled past, or no wordmark there (an error page).
-  const [shownOn, setShownOn] = useState<{
-    readonly pathname: string;
-    readonly brand: 'revealed' | 'fixed';
-  } | null>(null);
-
-  useEffect(() => {
-    if (!hasMasthead) return undefined;
-    const wordmark = document.querySelector('[data-masthead-wordmark]');
-    if (!wordmark) {
-      setShownOn({ pathname, brand: 'fixed' });
-      return undefined;
-    }
-    const barHeight = document.querySelector('[data-sticky-header="public"]')?.clientHeight ?? 0;
-    const observer = new IntersectionObserver(
-      ([entry]) => setShownOn(entry?.isIntersecting ? null : { pathname, brand: 'revealed' }),
-      { rootMargin: `-${barHeight}px 0px 0px 0px` }
-    );
-    observer.observe(wordmark);
-    return () => observer.disconnect();
-  }, [hasMasthead, pathname]);
-
-  const brand = !hasMasthead ? 'fixed' : shownOn?.pathname === pathname ? shownOn.brand : 'hidden';
+  const { ref, brand } = useMastheadBrand(MASTHEAD_PATHS.has(pathname) ? pathname : null);
 
   return (
     <div
+      ref={ref}
       data-brand={brand}
       className={cn(
         'flex shrink-0 items-center transition-[max-width,opacity,visibility] duration-200 ease-out max-sm:h-11 max-sm:basis-full',

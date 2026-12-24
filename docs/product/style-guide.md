@@ -310,9 +310,9 @@ stays ink. A queued alert floats with the floating cut and hard shadow.
 
 Every header is the same flat bar in its product's colour, with the wordmark and text tabs. The current
 place is a 3px underline plus heavier type, and keeps its width so the row never shifts. Tabs scroll
-sideways on phones with a fade at the edge. On Statly home and the AFL Trades overview, the bar's logo
-stays away until the masthead's large wordmark has scrolled behind the bar (`PublicHeaderBrand`), so it
-never shows twice, and its arrival never moves the page. A header never cuts a link off: when they do not all fit,
+sideways on phones with a fade at the edge. On Statly home, the AFL Trades overview and the Fantasy and
+Tipping front pages, the bar's logo stays away until the masthead's large wordmark has scrolled behind
+the bar (`useMastheadBrand`), so it never shows twice, and its arrival never moves the page. A header never cuts a link off: when they do not all fit,
 all of them move into the menu, which for signed-in Fantasy is below 1280px. The league
 switcher and account menu are hand-cut buttons.
 
