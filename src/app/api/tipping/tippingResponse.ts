@@ -47,9 +47,18 @@ export function tippingUnauthorized(): NextResponse {
   return tippingJson({ success: false, error: 'Sign in to tip.' }, 401);
 }
 
-export function tippingFailure(result: { code: FailureCode; message: string }): NextResponse {
+export function tippingFailure(result: {
+  code: FailureCode;
+  message: string;
+  compId?: string;
+}): NextResponse {
   return tippingJson(
-    { success: false, error: result.message, code: result.code },
+    {
+      success: false,
+      error: result.message,
+      code: result.code,
+      ...(result.compId && { compId: result.compId }),
+    },
     STATUS[result.code]
   );
 }

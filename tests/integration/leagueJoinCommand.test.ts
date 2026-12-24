@@ -287,6 +287,29 @@ describe('league join command', () => {
     });
   });
 
+  it('tells a manager they are already in even after the draft has started', async () => {
+    await prisma.draft.update({
+      where: { id: FIXTURE.draftId },
+      data: { status: DraftStatus.LIVE, startedAt: new Date() },
+    });
+
+    expect(await join(alphaUserId, 'Alpha Again')).toMatchObject({
+      ok: false,
+      code: 'already-member',
+    });
+  });
+
+  it('refuses a code the league no longer uses', async () => {
+    expect(
+      await joinLeague({
+        leagueId: FIXTURE.leagueId,
+        userId: charlieUserId,
+        inviteCode: 'OLDCODE1',
+      })
+    ).toMatchObject({ ok: false, code: 'league-not-found' });
+    expect(await activeMembers()).toHaveLength(2);
+  });
+
   it('refuses a team name another active team already uses, ignoring case', async () => {
     expect(await join(charlieUserId, ' team 2 ')).toMatchObject({
       ok: false,

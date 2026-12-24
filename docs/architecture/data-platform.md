@@ -179,7 +179,8 @@ per limiter:
 | `/api/metrics`         | Count in this process only              | 10 per minute per credential fingerprint; it counted in process memory before Redis.          |
 | Web Vitals ingestion   | Count in this process only              | 60 per minute per trusted client IP; dropped analytics are harmless, so it stays available.   |
 
-Either fallback logs one warning per minute while it lasts.
+Either fallback logs one warning per minute while it lasts. League and comp joins fail closed too, and
+their 503 says the problem is at our end instead of blaming the person for too many tries.
 
 ## ETL and player identity
 

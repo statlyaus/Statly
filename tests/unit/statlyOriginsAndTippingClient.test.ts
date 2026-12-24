@@ -98,6 +98,16 @@ describe('tippingClient', () => {
       error: 'Code expired.',
     });
 
+    const alreadyIn = { error: 'You are already in it.', code: 'already-member', compId: 'comp-1' };
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      json: async () => ({ success: false, ...alreadyIn }),
+    });
+    expect(await joinTippingComp({ code: 'ABCD1234', displayName: 'Rob' })).toEqual({
+      ok: false,
+      ...alreadyIn,
+    });
+
     fetchMock.mockRejectedValueOnce(new Error('offline'));
     expect(await rotateTippingCompInvite('comp-1')).toEqual({
       ok: false,

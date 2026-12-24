@@ -29,7 +29,14 @@ export type CompCommandCode =
   | 'comp-renewed';
 
 export type CompCommandResult<T> =
-  { ok: true; data: T } | { ok: false; code: CompCommandCode; message: string };
+  | { ok: true; data: T }
+  | {
+      ok: false;
+      code: CompCommandCode;
+      message: string;
+      /** Only with `already-member`: the comp the caller is in, so the page can link to it. */
+      compId?: string;
+    };
 
 type CompClient = Pick<
   PrismaClient,
@@ -237,7 +244,9 @@ export async function joinTippingComp(
     const existing = await tx.tippingCompMember.findUnique({
       where: { compId_userId: { compId: comp.id, userId: input.userId } },
     });
-    if (existing) return fail('already-member', `You are already in ${comp.name}.`);
+    if (existing) {
+      return { ...fail('already-member', `You are already in ${comp.name}.`), compId: comp.id };
+    }
     const members = await tx.tippingCompMember.count({ where: { compId: comp.id } });
     if (members >= MAX_COMP_MEMBERS) {
       return fail(

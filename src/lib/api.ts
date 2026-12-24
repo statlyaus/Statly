@@ -51,9 +51,16 @@ export async function fetchJson<T>(input: RequestInfo | URL, init?: FetchJsonIni
 
 import { readStoredDevelopmentAuthUserId } from '@/lib/devAuth';
 
-/** The draft room picks its recovery by status and message (409 conflict, 400 refused). */
-function withHttpStatus(error: Error, status: number): Error & { status: number } {
-  return Object.assign(error, { status });
+/**
+ * The draft room picks its recovery by status and message (409 conflict, 400 refused). `body` is the
+ * parsed error response, for a caller that needs more than its message.
+ */
+function withHttpStatus(
+  error: Error,
+  status: number,
+  body?: unknown
+): Error & { status: number; body?: unknown } {
+  return Object.assign(error, { status, ...(body === undefined ? {} : { body }) });
 }
 
 /**
@@ -136,7 +143,8 @@ export async function fetchApi(endpoint: string, options: RequestInit = {}) {
 
     throw withHttpStatus(
       new Error(getApiErrorMessage(errorData, response.status, response.statusText)),
-      response.status
+      response.status,
+      errorData
     );
   }
 

@@ -135,7 +135,11 @@ describe('tipping comps', () => {
       code: created.data.inviteCode,
       displayName: 'Jess',
     });
-    expect(again).toMatchObject({ ok: false, code: 'already-member' });
+    expect(again).toMatchObject({
+      ok: false,
+      code: 'already-member',
+      compId: created.data.id,
+    });
 
     const mine = await loadMyTippingComps({ userId: MEMBER });
     expect(mine.map((comp) => [comp.name, comp.memberCount, comp.isOwner])).toEqual([

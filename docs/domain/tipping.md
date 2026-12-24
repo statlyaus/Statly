@@ -70,7 +70,8 @@ scored is stored, so a corrected result re-scores every comp the next time it is
   nothing is scheduled). Members (`TippingCompMember`) each choose a
   tipping name. An owner can run up to 10 comps in one season (earlier seasons' comps do not count);
   a comp holds up to 500 tipsters.
-- Join by code or by pasting the invite link (`/tipping/comps?code=…`). Joining is rate limited per
+- Join by code or by pasting the invite link (`/tipping/comps?code=…`). Someone already in the comp gets
+  a link to it; only that answer carries the comp id. Joining is rate limited per
   user because codes are short. A tipping page that sends a signed-out visitor to sign in keeps its
   query in `next` (the invite code, the tip sheet's season and round, a comp's round), and the
   fantasy host's `/tipping…` redirect to `tipping.statly.com.au` keeps it too.
