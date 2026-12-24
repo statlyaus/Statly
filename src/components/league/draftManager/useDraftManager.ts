@@ -314,7 +314,7 @@ export function useDraftManager({
   const draftSchedule = toDraftScheduleValue(draftSettings);
   const rosterSize = getRosterSizeFromPositionLimits(draftSettings.positionLimits);
   const benchSize = getBenchSizeFromPositionLimits(draftSettings.positionLimits);
-  // Every spot is drafted, the bench included; the server counts the same way.
+  // Every spot is drafted, the bench included.
   const draftRounds = rosterSize + benchSize;
   const totalDraftPicks = members.length * draftRounds;
   const readinessItems = [
