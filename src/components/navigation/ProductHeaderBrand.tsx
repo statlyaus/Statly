@@ -14,12 +14,12 @@ import { useMastheadBrand } from './useMastheadBrand';
  */
 export function ProductHeaderBrand({
   href,
-  label,
+  product,
 }: {
   readonly href: string;
-  readonly label: string;
+  readonly product: 'Fantasy' | 'Tipping';
 }) {
-  const { ref, brand } = useMastheadBrand(label);
+  const { ref, brand } = useMastheadBrand(product);
 
   return (
     <div
@@ -32,7 +32,7 @@ export function ProductHeaderBrand({
     >
       <Link
         href={href}
-        aria-label={label}
+        aria-label={`Statly ${product} home`}
         className={`inline-flex min-h-11 shrink-0 items-center ${focusOutline}`}
       >
         <StatlyWordmark className="mr-4 py-3" />

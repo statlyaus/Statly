@@ -81,17 +81,19 @@ describe('PublicHeaderBrand', () => {
 });
 
 describe('ProductHeaderBrand', () => {
-  it.each(['Statly Fantasy home', 'Statly Tipping home'])(
+  it.each(['Fantasy', 'Tipping'] as const)(
     'keeps the %s logo away until the wordmark scrolls off',
-    (label) => {
+    (product) => {
       render(
         <>
-          <ProductHeaderBrand href="/" label={label} />
+          <ProductHeaderBrand href="/" product={product} />
           <p data-masthead-wordmark="">statly</p>
         </>
       );
       const logo = () =>
-        screen.getByRole('link', { name: label, hidden: true }).closest('[data-brand]');
+        screen
+          .getByRole('link', { name: `Statly ${product} home`, hidden: true })
+          .closest('[data-brand]');
       expect(logo()).toHaveAttribute('data-brand', 'hidden');
 
       report?.(false);

@@ -86,7 +86,7 @@ export function TippingHomePage({
           aria-label="Primary"
           className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2 sm:h-16 sm:px-6 sm:py-0 lg:px-10"
         >
-          <ProductHeaderBrand href={homeHref} label="Statly Tipping home" />
+          <ProductHeaderBrand href={homeHref} product="Tipping" />
 
           <div className="flex items-center gap-2 sm:gap-3">
             <Link
