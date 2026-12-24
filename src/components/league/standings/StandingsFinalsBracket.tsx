@@ -4,6 +4,7 @@ import Link from 'next/link';
 
 import { formatFinalsBracketLabel } from '@/components/league/matchups/matchupTypes';
 import { buttonStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import type { StandingsFinalsMatchup } from '@/server/leagues/standingsHistoryLoader';
 
 import { PremierBanner } from './PremierBanner';
@@ -53,10 +54,16 @@ export function StandingsFinalsBracket({
             {qualifiers.map((team) => (
               <li
                 key={team.memberId}
-                className="flex items-center justify-between border border-border bg-muted px-3 py-2 text-sm"
+                className={cn(
+                  'flex items-center justify-between border border-border px-3 py-2 text-sm',
+                  team.memberId === data.viewerMemberId ? 'ground-sun' : 'bg-muted'
+                )}
               >
                 <span className="font-semibold text-foreground">
                   #{team.rank} {team.teamName}
+                  {team.memberId === data.viewerMemberId ? (
+                    <span className="sr-only"> (your team)</span>
+                  ) : null}
                 </span>
                 <span className="tabular-nums text-muted-foreground">
                   {team.wins}–{team.losses}

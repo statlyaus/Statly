@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Fragment } from 'react';
 
 import { TeamMark } from '@/components/scores/MatchupScore';
-import { tableStyles } from '@/components/ui/controlStyles';
+import { focusOutline, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 import { FinalsChance, FinalsDivider, FormChips, Movement } from './StandingsBits';
@@ -69,7 +69,7 @@ export function StandingsLadderCompact({
               <Fragment key={team.memberId}>
                 <tr
                   aria-label={`${team.rank}. ${team.teamName}${isYou ? ' (your team)' : ''}`}
-                  className={cn(tableStyles.row, 'h-12', isYou && 'bg-accent')}
+                  className={cn(tableStyles.row, 'h-12', isYou && 'ground-sun')}
                 >
                   <td className={cn(tableStyles.td, 'p-0 pl-3 sm:pl-4')}>
                     <span className="flex items-center gap-1.5">
@@ -92,7 +92,10 @@ export function StandingsLadderCompact({
                       />
                       <Link
                         href={`/leagues/${encodeURIComponent(leagueId)}/teams/${encodeURIComponent(team.memberId)}`}
-                        className="min-w-0 truncate font-semibold text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
+                        className={cn(
+                          'min-w-0 truncate font-semibold text-foreground hover:underline',
+                          focusOutline
+                        )}
                       >
                         {team.teamName}
                       </Link>

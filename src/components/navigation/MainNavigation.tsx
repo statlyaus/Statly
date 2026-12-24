@@ -44,21 +44,7 @@ export default function MainNavigation({
   const isAuthenticated = Boolean(user || (loading && initialUserId));
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
   const { alerts, removeAlert, error: showError } = useAlert();
-
-  useEffect(() => {
-    const onScroll = () => {
-      const isScrolled = window.scrollY > 6;
-      setScrolled((prev) => (prev !== isScrolled ? isScrolled : prev));
-    };
-
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-    };
-  }, []);
 
   useEffect(() => {
     setIsMobileOpen(false);
@@ -84,6 +70,11 @@ export default function MainNavigation({
     }
   };
 
+  // The signed-in bar also holds search and the league switcher, which fit beside every link from
+  // xl (1280px); below that they move into the menu. A visitor's shorter bar fits from lg.
+  const barFrom = isAuthenticated
+    ? { show: 'xl:flex', hide: 'xl:hidden' }
+    : { show: 'lg:flex', hide: 'lg:hidden' };
   const brandHref = isAuthenticated ? '/dashboard' : '/';
   const showLeagueSwitcher = Boolean(user) && shouldShowLeagueSwitcher(pathname);
   const signedInNavigationItems = showBasketball
@@ -100,9 +91,7 @@ export default function MainNavigation({
 
       <header
         data-sticky-header="app"
-        className={`ground-red sticky top-0 z-50 border-b border-transparent print:hidden ${
-          scrolled ? 'shadow-md' : ''
-        }`}
+        className="ground-red sticky top-0 z-50 border-b border-transparent print:hidden"
         role="banner"
       >
         <div className="mx-auto grid h-16 w-full max-w-[var(--app-shell-max-width)] grid-cols-[minmax(0,max-content)_minmax(0,1fr)_minmax(0,max-content)] items-center gap-3 px-4 sm:px-6 lg:px-8">
@@ -116,9 +105,9 @@ export default function MainNavigation({
 
           <nav
             aria-label="Main"
-            className="hidden min-w-0 items-center justify-center gap-1 lg:flex"
+            className={cn('hidden min-w-0 items-center justify-center gap-1', barFrom.show)}
           >
-            <div className="inline-flex min-w-0 max-w-full items-center gap-1 overflow-x-auto [scrollbar-width:none]">
+            <div className="inline-flex items-center gap-1">
               {desktopNavigationItems.map((item) => {
                 const isActive = isNavActive(pathname, item.href);
                 return (
@@ -132,7 +121,6 @@ export default function MainNavigation({
                         : 'border-transparent font-semibold text-muted-foreground hover:text-foreground'
                     }`}
                   >
-                    <span className="hidden sm:block">{item.icon}</span>
                     <TabText text={item.name} />
                   </Link>
                 );
@@ -141,76 +129,76 @@ export default function MainNavigation({
             {user ? <NavDropdown item={toolsNavigationItem} pathname={pathname} /> : null}
           </nav>
 
-          <div className="hidden min-w-0 items-center justify-self-end gap-2 lg:flex">
+          <div className="col-start-3 flex min-w-0 items-center justify-self-end gap-2">
             {user ? (
-              <div className="block">
+              <div className={cn('hidden', barFrom.show)}>
                 <PlayerSearch
                   placeholder="Search players"
                   size="md"
                   variant="default"
-                  className="w-40 xl:w-48 2xl:w-56"
+                  className="w-40 2xl:w-56"
                 />
               </div>
             ) : null}
 
             {showLeagueSwitcher ? (
-              <div className="block">
-                <LeagueSwitcher />
+              <div className={cn('hidden', barFrom.show)}>
+                <LeagueSwitcher triggerClassName="hover:bg-brand-bar-hover" />
               </div>
             ) : null}
 
+            {/* The menu has no notifications, so the bell stays in the bar at every width. */}
             {user ? <GlobalNotificationBell currentUserId={user.uid} /> : null}
 
-            {user ? (
-              <AccountMenu
-                user={user}
-                links={[
-                  { href: '/dashboard', label: 'Dashboard' },
-                  { href: '/account', label: 'Account settings' },
-                  { href: '/help', label: 'Help' },
-                ]}
-                onSignOut={() => {
-                  void handleLogout();
-                }}
-                isLoggingOut={isLoggingOut}
-                disabled={isLoggingOut || loading}
-              />
-            ) : (
-              <Link href="/login" className={buttonStyles({ variant: 'primary' })}>
-                Sign in
-              </Link>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setIsMobileOpen((open) => !open)}
-            className={cn(
-              buttonStyles(),
-              'ml-auto size-11 px-0 hover:bg-brand-bar-hover lg:hidden'
-            )}
-            aria-expanded={isMobileOpen}
-            aria-controls="mobile-main-navigation"
-            aria-label={isMobileOpen ? 'Close navigation' : 'Open navigation'}
-          >
-            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              {isMobileOpen ? (
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M6 18L18 6M6 6l12 12"
+            <div className={cn('hidden', barFrom.show)}>
+              {user ? (
+                <AccountMenu
+                  user={user}
+                  links={[
+                    { href: '/dashboard', label: 'Dashboard' },
+                    { href: '/account', label: 'Account settings' },
+                    { href: '/help', label: 'Help' },
+                  ]}
+                  onSignOut={() => {
+                    void handleLogout();
+                  }}
+                  isLoggingOut={isLoggingOut}
+                  disabled={isLoggingOut || loading}
                 />
-              ) : (
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M4 6h16M4 12h16M4 18h16"
-                />
+              ) : isAuthenticated ? null : (
+                <Link href="/login" className={buttonStyles({ variant: 'primary' })}>
+                  Sign in
+                </Link>
               )}
-            </svg>
-          </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setIsMobileOpen((open) => !open)}
+              className={cn(buttonStyles(), 'size-11 px-0 hover:bg-brand-bar-hover', barFrom.hide)}
+              aria-expanded={isMobileOpen}
+              aria-controls="mobile-main-navigation"
+              aria-label={isMobileOpen ? 'Close navigation' : 'Open navigation'}
+            >
+              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                {isMobileOpen ? (
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                ) : (
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M4 6h16M4 12h16M4 18h16"
+                  />
+                )}
+              </svg>
+            </button>
+          </div>
         </div>
 
         <AnimatePresence>
@@ -221,20 +209,26 @@ export default function MainNavigation({
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
-              className="ground-white border-t border-border bg-card lg:hidden"
+              className={cn(
+                // Taller than a short window once open, so the menu itself scrolls.
+                'ground-white max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-border bg-card',
+                barFrom.hide
+              )}
             >
               <div className="space-y-4 px-4 py-4">
-                {user ? (
+                {isAuthenticated ? (
                   <>
-                    <div className="rounded-lg border border-border bg-muted p-4">
-                      <p className="text-xs font-semibold text-muted-foreground">Quick actions</p>
-                      <div className="mt-3 space-y-3">
-                        <PlayerSearch placeholder="Search players" size="md" variant="default" />
-                        {showLeagueSwitcher ? <LeagueSwitcher /> : null}
+                    {user ? (
+                      <div className="rounded-lg border border-border bg-muted p-4">
+                        <p className="text-xs font-semibold text-muted-foreground">Quick actions</p>
+                        <div className="mt-3 space-y-3">
+                          <PlayerSearch placeholder="Search players" size="md" variant="default" />
+                          {showLeagueSwitcher ? <LeagueSwitcher /> : null}
+                        </div>
                       </div>
-                    </div>
+                    ) : null}
 
-                    <div className="rounded-lg border border-border bg-card p-2 lg:hidden">
+                    <div className="rounded-lg border border-border bg-card p-2">
                       <p className="px-3 pt-2 text-xs font-semibold text-muted-foreground">
                         Navigate
                       </p>
@@ -266,7 +260,7 @@ export default function MainNavigation({
                       </div>
                     </div>
 
-                    <div className="rounded-lg border border-border bg-card p-2 lg:hidden">
+                    <div className="rounded-lg border border-border bg-card p-2">
                       <p className="px-3 pt-2 text-xs font-semibold text-muted-foreground">Tools</p>
                       <div className="mt-2 space-y-1">
                         {toolsNavigationItem.submenu?.map((item) => {
@@ -298,19 +292,21 @@ export default function MainNavigation({
 
                     <StatlyProductList current="fantasy" onSelect={() => setIsMobileOpen(false)} />
 
-                    <MobileAccountCard
-                      user={user}
-                      links={[
-                        { href: '/dashboard', label: 'Dashboard' },
-                        { href: '/account', label: 'Account settings' },
-                      ]}
-                      onNavigate={() => setIsMobileOpen(false)}
-                      onSignOut={() => {
-                        void handleLogout();
-                      }}
-                      isLoggingOut={isLoggingOut}
-                      disabled={isLoggingOut || loading}
-                    />
+                    {user ? (
+                      <MobileAccountCard
+                        user={user}
+                        links={[
+                          { href: '/dashboard', label: 'Dashboard' },
+                          { href: '/account', label: 'Account settings' },
+                        ]}
+                        onNavigate={() => setIsMobileOpen(false)}
+                        onSignOut={() => {
+                          void handleLogout();
+                        }}
+                        isLoggingOut={isLoggingOut}
+                        disabled={isLoggingOut || loading}
+                      />
+                    ) : null}
                   </>
                 ) : (
                   <div className="rounded-lg border border-border bg-card p-2">
@@ -356,7 +352,7 @@ export default function MainNavigation({
                     </div>
                   </div>
                 )}
-                {!user ? (
+                {!isAuthenticated ? (
                   <StatlyProductList current="fantasy" onSelect={() => setIsMobileOpen(false)} />
                 ) : null}
               </div>

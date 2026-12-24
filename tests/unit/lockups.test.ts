@@ -170,7 +170,7 @@ describe('lockups: same size in a row', () => {
       'max-sm:min-h-11'
     );
     expect(read('src/components/navigation/LeagueSwitcher.tsx')).toMatch(
-      /<PopoverTrigger className="[^"]*min-h-11/
+      /<PopoverTrigger\s+className=\{cn\(\s*buttonStyles\([^)]*\),\s*'min-h-11/
     );
   });
 

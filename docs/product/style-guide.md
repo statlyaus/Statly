@@ -133,6 +133,8 @@ Each Statly product has its own colour (owner, 2026-12-21). The shell of each pr
   into red words on white (`--product-danger`) so it never matches the red main button.
 - Tipping's main button is sun on paper, so a Tipping screen can show two sun areas, the bar and the
   button. The owner approved this exception to one sun moment per screen.
+- The sign-in, sign-up and password pages take the colour of the product being signed in to, with the
+  MCG drawing below the words, never behind them.
 - The Fantasy and Tipping mastheads use recoloured copies of the MCG drawing,
   `masthead-mcg-red.svg` and `masthead-mcg-sun.svg`. `tests/unit/mastheadVariants.test.ts` keeps
   them in step with the original.
@@ -348,9 +350,12 @@ One primitive per job, in `src/components/ui/`.
   an error, stone for an outage; success is white with a hairline and says so in words. Text stays
   ink. `alertStyles` in `controlStyles.ts` sets the ground; `ui/Alert.tsx` uses it, and a queued
   alert floats with the floating cut and hard shadow (done 2026-11-21 outside the area palettes).
-- **Navigation:** the app bar and the public header are both cobalt with the Sherrin wordmark and
-  white tabs (owner, 2026-11-21: the public site wears the same bar as the app). The current place is a 3px underline plus heavier type. Tabs scroll sideways
-  on phones with a fade at the edge.
+- **Navigation:** every header is the same bar in its product's colour: cobalt on the public site,
+  red in Fantasy, sun in Tipping. It carries the Sherrin wordmark and text tabs, and stays flat when
+  the page scrolls. The current place is a 3px underline plus heavier type. Tabs scroll sideways on
+  phones with a fade at the edge. A header never cuts a link off: when everything does not fit, it
+  all moves into the menu, which for signed-in Fantasy is below 1280px. The product switcher, league
+  switcher and account menu are hand-cut buttons.
 - **Cards:** one card, one thing, square and flat. Edges say whose: a 4px top edge for a side, the 6px
   sun left edge for yours. Following Apple's Boxes guidance (2026-12-13), a card never holds another
   card or tile: groups inside it are set apart by spacing, alignment and hairline rules. A card stays
@@ -378,6 +383,8 @@ One primitive per job, in `src/components/ui/`.
   button that fills its row in a stack takes `noTilt` from `controlStyles.ts` and does not tilt on
   hover, because its lifted corner would land on the next button. A team shows its own symbol wherever it has one, and a person shows their sign-in picture;
   initials are only for a team or person without one. `tests/unit/lockups.test.ts` checks these.
+  Team initials are always white on ink, through `TeamMark`; in a matchup the first side turns
+  cobalt, as [two sides](#owner-decisions) do.
 - **Tables (phase 5: `tableStyles` in `controlStyles.ts`; the public draft hub tables since
   2026-11-24, the fantasy tables since 2026-11-29, and the trades site's compact tables on
   `compactTable`/`compactTh`/`compactTd` since 2026-11-29):** 44px rows, 32px compact on desktop; numbers
@@ -385,7 +392,8 @@ One primitive per job, in `src/components/ui/`.
   the standings race and the matchup score column); fixed decimals per column; a
   sticky header past one screen and a sticky identity column on sideways scroll; a visible overflow
   cue; hairline rules, never stripes; abbreviated headers in `<abbr title="…">`; default sort by the
-  most important value; leaders tinted, not bold; your row on sun.
+  most important value; leaders tinted, not bold; your row on
+  sun, through `ground-sun` on the row so its words, marks and focus ring follow.
   Following Apple's Lists and tables guidance (2026-12-13): a sortable header is a button, the
   sorted column alone carries `aria-sort` and an arrow, and a second press reverses it; names in a
   row wrap instead of being cut, and an ID that must be cut keeps both ends; text people read in
@@ -582,8 +590,9 @@ Automated design checks today:
   chains and the method page at 1280, 1024, 768 and 390px and fails on a pill, a rounded tile or list, a
   blurred shadow, red outside live and errors, text under 11px or under 4.5:1, a Geist sentence, a
   side stripe, or club colour bigger than the 13px square. It skips `[data-collage]`. The rules live
-  in `tests/e2e/helpers/brandAudit.ts`; a radius above 2px on a tile, card or table counts.
+  in `tests/e2e/helpers/brandAudit.ts`; a radius above 2px on a tile, card or table counts. The audit
+  reads the header, footer and side panels as well as the main content.
 - `tests/e2e/app-brand.test.ts` runs the same audit, signed in, on the dashboard, a league overview,
   My Team, standings, matchups, waivers, the players list, a player page and the three social views,
-  the trades tab and the draft room at 1280 and 390px, on the open chat panel and trade composer, and on the sign-in page,
-  skipping nothing.
+  the trades tab and the draft room at 1280 and 390px, on the open chat panel and trade composer, and on both sign-in pages,
+  skipping nothing. It also checks that the 1280px header shows every link in full.

@@ -83,20 +83,9 @@ export function TippingAppShell({ children }: { readonly children: ReactNode }):
   const isAuthenticated = Boolean(user || (loading && initialUserId));
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
   const { alerts, removeAlert, error: showError } = useAlert();
 
   useEffect(clearLoginAutoRedirect, []);
-
-  useEffect(() => {
-    const onScroll = () => {
-      const isScrolled = window.scrollY > 6;
-      setScrolled((prev) => (prev !== isScrolled ? isScrolled : prev));
-    };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
 
   useEffect(() => {
     setIsMobileOpen(false);
@@ -142,9 +131,7 @@ export function TippingAppShell({ children }: { readonly children: ReactNode }):
 
         <header
           data-sticky-header="tipping"
-          className={`ground-sun sticky top-0 z-50 border-b border-transparent print:hidden ${
-            scrolled ? 'shadow-md' : ''
-          }`}
+          className="ground-sun sticky top-0 z-50 border-b border-transparent print:hidden"
           role="banner"
         >
           <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-10">

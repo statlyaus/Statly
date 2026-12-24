@@ -4,11 +4,14 @@ import Link from 'next/link';
 import LegalLinks from '@/components/LegalLinks';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import { badgeStyles, focusOutline } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 
-/** The brand panel's words for each product a visitor can be signing in to. */
+/** The brand panel's words, colour and drawing for each product a visitor can be signing in to. */
 const PANELS = {
   fantasy: {
     name: 'Statly Fantasy',
+    groundClass: 'ground-red',
+    illustrationSrc: '/brand/masthead-mcg-red.svg',
     headline: 'afl fantasy, won by categories.',
     intro:
       'Draft your squad, set your weekly lineup, and compete across nine real AFL stat categories with your league.',
@@ -30,6 +33,8 @@ const PANELS = {
   },
   tipping: {
     name: 'Statly Tipping',
+    groundClass: 'ground-sun',
+    illustrationSrc: '/brand/masthead-mcg-sun.svg',
     headline: 'footy tipping with your mates.',
     intro: 'Pick the winner of every AFL match and climb the ladder in each comp you are in.',
     pillars: [
@@ -73,22 +78,20 @@ export function AuthEntryShell({
 }: AuthEntryShellProps) {
   const panel = PANELS[product];
   return (
-    <div className="grid min-h-dvh bg-muted text-foreground lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-      {/* Desktop brand panel: cobalt ground with MCG line drawing */}
+    <div
+      data-product={product}
+      className="grid min-h-dvh bg-muted text-foreground lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]"
+    >
+      {/* Desktop brand panel: the product's ground, the words, then the MCG line drawing below them */}
       <aside
         aria-label={`About ${panel.name}`}
         data-illustration
-        className="ground-cobalt relative hidden flex-col justify-between overflow-hidden px-10 py-10 lg:flex xl:px-14 xl:py-12"
+        className={cn(
+          panel.groundClass,
+          'hidden flex-col overflow-hidden px-10 py-10 lg:flex xl:px-14 xl:py-12'
+        )}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element -- decorative SVG cropped by CSS */}
-        <img
-          src="/brand/masthead-mcg.svg"
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-bottom"
-        />
-
-        <div className="relative flex items-center justify-between gap-4">
+        <div className="flex items-center justify-between gap-4">
           <Link
             href="/"
             aria-label="Statly home"
@@ -99,7 +102,7 @@ export function AuthEntryShell({
           <span className={badgeStyles({ tone: 'neutral', size: 'sm' })}>{badgeLabel}</span>
         </div>
 
-        <div className="relative my-auto py-12">
+        <div className="pb-8 pt-10">
           <p className="max-w-[14ch] font-display text-[clamp(2.5rem,4vw,3.75rem)] font-black leading-[0.92] tracking-[-0.045em]">
             {panel.headline}
           </p>
@@ -117,7 +120,19 @@ export function AuthEntryShell({
           </ul>
         </div>
 
-        <p className="relative m-0 font-sans text-xs text-muted-foreground">{panel.footnote}</p>
+        <p className="m-0 font-sans text-xs text-muted-foreground">{panel.footnote}</p>
+
+        <div
+          aria-hidden="true"
+          className="relative -mx-10 -mb-10 min-h-48 flex-1 xl:-mx-14 xl:-mb-12"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- decorative SVG cropped by CSS */}
+          <img
+            src={panel.illustrationSrc}
+            alt=""
+            className="pointer-events-none absolute inset-0 size-full object-cover object-right-bottom"
+          />
+        </div>
       </aside>
 
       {/* Form column: stone page sheet with crisp square white card */}

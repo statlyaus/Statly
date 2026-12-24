@@ -10,7 +10,6 @@ import { CategoryBoxScore, MatchupScoreLine } from '@/components/scores/MatchupS
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { ShareButton } from '@/components/ui/ShareButton';
 import type { League, LeagueMember } from '@/types/leagues';
-import { getTeamInitials, getTeamLogoImageStyle } from '../leagueTabPanelUtils';
 import {
   formatLeagueDateTime,
   resultLine,
@@ -282,36 +281,5 @@ export function ThisRoundCard({
         </button>
       </div>
     </section>
-  );
-}
-
-export function LeagueTeamMark({
-  teamName,
-  logoUrl,
-  member,
-}: {
-  teamName: string;
-  logoUrl: string | null;
-  member?: LeagueMember;
-}) {
-  return (
-    <span
-      className={`flex size-8 shrink-0 items-center justify-center overflow-hidden rounded font-display text-xs font-bold leading-none ${
-        logoUrl ? 'bg-muted' : 'bg-brand-bar text-brand-bar-foreground'
-      }`}
-    >
-      {logoUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={logoUrl}
-          alt={`${teamName} symbol`}
-          referrerPolicy="no-referrer"
-          style={member ? getTeamLogoImageStyle(member) : undefined}
-          className="h-full w-full object-cover"
-        />
-      ) : (
-        <span aria-hidden="true">{getTeamInitials(teamName)}</span>
-      )}
-    </span>
   );
 }

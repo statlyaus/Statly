@@ -11,10 +11,17 @@ import {
   CommandList,
 } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { buttonStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 
 import { useLeagueSwitcher } from './useLeagueSwitcher';
 
-export default function LeagueSwitcher() {
+export default function LeagueSwitcher({
+  triggerClassName,
+}: {
+  /** The header bar passes its own hover fill; the white menu keeps the button's. */
+  readonly triggerClassName?: string;
+} = {}) {
   const {
     leagues,
     filteredLeagues,
@@ -34,10 +41,10 @@ export default function LeagueSwitcher() {
   return (
     <div className="relative inline-flex items-center gap-2">
       <Popover open={isOpen} onOpenChange={handleOpenChange}>
-        <PopoverTrigger className="ground-stone flex min-h-11 items-center gap-2 rounded-full border border-border bg-muted px-3 py-2 text-sm font-semibold text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-bar-foreground">
-          <span className="max-w-[140px] truncate xl:max-w-[180px] 2xl:max-w-[240px]">
-            {buttonLabel}
-          </span>
+        <PopoverTrigger
+          className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 gap-1.5 px-2.5', triggerClassName)}
+        >
+          <span className="max-w-[140px] truncate 2xl:max-w-[180px]">{buttonLabel}</span>
           <ChevronDown
             className={`h-4 w-4 text-muted-foreground transition-transform ${isOpen ? 'rotate-180' : ''}`}
             aria-hidden="true"

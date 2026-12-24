@@ -188,14 +188,17 @@ export function LeagueTeamsPanel({
           <tbody>
             {members.map((member) => {
               const roleLabel = getLeagueMemberRoleLabel(member, league);
+              const isYou = Boolean(currentUserId) && member.userId === currentUserId;
+              const rowBg = isYou ? 'ground-sun' : 'bg-card';
               const canRemoveMember = canRemoveTeams && member.userId !== league.ownerId;
 
               return (
-                <tr key={member.id} className={cn(tableStyles.row, 'bg-card')}>
+                <tr key={member.id} className={cn(tableStyles.row, rowBg)}>
                   <td
                     className={cn(
                       tableStyles.td,
-                      'sticky left-0 z-[1] bg-card shadow-[1px_0_0_0_var(--border)]'
+                      'sticky left-0 z-[1] shadow-[1px_0_0_0_var(--border)]',
+                      rowBg
                     )}
                   >
                     <div className="flex min-w-0 items-center gap-3">
@@ -216,6 +219,7 @@ export function LeagueTeamsPanel({
                           ) : (
                             member.teamName || 'Unnamed team'
                           )}
+                          {isYou ? <span className="sr-only"> (your team)</span> : null}
                         </p>
                         <p className="mt-0.5 text-xs text-muted-foreground">
                           {member.managerName || 'Coach'}

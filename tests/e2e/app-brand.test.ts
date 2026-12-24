@@ -108,7 +108,37 @@ for (const viewport of [
   });
 }
 
-// The league switcher sits in the cobalt header only from 1536px (`2xl`), so neither width above shows it.
+// Every link, search and the league switcher share the bar from 1280px (`xl`), and at 1536px (`2xl`)
+// search, the league and the account name all widen, so none of the links may be cut off at either.
+for (const width of [1280, 1536]) {
+  test(`the signed-in header shows every link in full at ${width}px`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width, height: 900 });
+    await authenticateAsDevelopmentUser(page);
+    await page.goto('/dashboard');
+    await heading(1)(page);
+    const banner = page.getByRole('banner');
+    // The longest label the switcher can show: it is cut at its own cap, never at the links' cost.
+    const label = banner.locator('[aria-haspopup="dialog"] > span').first();
+    await expect(label).toBeVisible({ timeout: 30_000 });
+    await label.evaluate((element) => {
+      element.textContent = 'The Very Long Premiership League Name';
+    });
+    await banner.locator('[aria-label^="Account menu"] > span.truncate').evaluate((element) => {
+      element.textContent = 'A Manager With A Very Long Name';
+    });
+    const nav = await banner.getByRole('navigation', { name: 'Main' }).boundingBox();
+    for (const item of await banner
+      .getByRole('navigation', { name: 'Main' })
+      .locator('a, button')
+      .all()) {
+      const box = await item.boundingBox();
+      expect(box!.x).toBeGreaterThanOrEqual(nav!.x);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(nav!.x + nav!.width);
+    }
+  });
+}
+
 test('the wide desktop header, with the league switcher, follows the brand', async ({ page }) => {
   test.setTimeout(120_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -116,10 +146,11 @@ test('the wide desktop header, with the league switcher, follows the brand', asy
   await authenticateAsDevelopmentUser(page);
   await page.goto('/dashboard');
   await heading(1)(page);
-  // The switcher is a stone chip on the cobalt bar: it must carry ink words, not the bar's white.
+  // The switcher is a hand-cut control on the red bar, like the product switcher beside it.
   const switcher = page.getByRole('banner').locator('[aria-haspopup="dialog"]').first();
   await expect(switcher).toBeVisible({ timeout: 30_000 });
-  await expect(switcher).toHaveCSS('color', 'rgb(17, 17, 17)');
+  await expect(switcher).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(switcher).toHaveClass(/rounded-cut/);
   const { findings } = await auditPage(page);
   expect.soft(findings, '/dashboard at 1536px').toEqual(EMPTY);
 });
@@ -132,10 +163,14 @@ test('the sign-in page follows the brand', async ({ page }) => {
     { width: 390, height: 844 },
   ]) {
     await page.setViewportSize(viewport);
-    await page.goto('/login');
-    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 30_000 });
-    const { findings } = await auditPage(page);
-    expect.soft(findings, `/login at ${viewport.width}px`).toEqual(EMPTY);
+    for (const path of ['/login', '/login?next=%2Ftipping%2Fhub']) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({
+        timeout: 30_000,
+      });
+      const { findings } = await auditPage(page);
+      expect.soft(findings, `${path} at ${viewport.width}px`).toEqual(EMPTY);
+    }
   }
 });
 

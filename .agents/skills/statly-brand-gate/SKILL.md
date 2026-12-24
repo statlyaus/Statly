@@ -40,7 +40,7 @@ works for static mockups). Use the semantic tokens, `controlStyles.ts`, `StatlyW
 npm run brand:audit -- <url or html file>
 ```
 
-It checks everything inside `<main>` at 1280 and 390px and exits 1 on findings: pills, rounded
+It checks everything inside `<main>`, the header, the footer and side panels at 1280 and 390px and exits 1 on findings: pills, rounded
 tiles, blurred shadows, red outside live and errors, text under 11px or under 4.5:1, Geist
 sentences, side stripes, oversized club colour, off-brand fonts. A static mockup must be wrapped in `<main>`; a page
 with none is refused. The story collage (`[data-collage]`) is skipped automatically; use `--exclude`

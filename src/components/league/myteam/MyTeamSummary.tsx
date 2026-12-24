@@ -25,7 +25,12 @@ export function MatchupStrip({
   return (
     <div className="flex flex-col gap-3 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-center gap-3">
-        <TeamMark teamName={team.teamName} logoUrl={team.logoUrl} logoFraming={team.logoFraming} />
+        <TeamMark
+          teamName={team.teamName}
+          logoUrl={team.logoUrl}
+          logoFraming={team.logoFraming}
+          side={opponent ? 'cobalt' : 'ink'}
+        />
         <div className="min-w-0">
           <p className="truncate font-display text-lg font-bold leading-tight text-foreground">
             {team.teamName}

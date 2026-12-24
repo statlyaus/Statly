@@ -95,14 +95,22 @@ describe('MainNavigation accessibility', () => {
     expect(screen.getAllByRole('menuitem').length).toBeGreaterThan(0);
   });
 
-  // Player search and the league switcher now sit in the bar from lg (1024px) up, so the
-  // mobile menu toggle stays hidden from lg for signed-in managers as well as visitors.
-  it('hides the menu toggle from lg for signed-in managers once search and leagues are in the bar', () => {
+  // Search, the league switcher and every link fit side by side from xl (1280px). Below that they
+  // are all in the menu, so the toggle has to stay until then.
+  it('keeps the menu toggle until xl for signed-in managers, when the whole bar fits', () => {
     render(<MainNavigation />);
 
     const toggle = screen.getByRole('button', { name: 'Open navigation' });
-    expect(toggle.className).toContain('lg:hidden');
-    expect(toggle.className).not.toContain('2xl:hidden');
+    expect(toggle).toHaveClass('xl:hidden');
+    expect(toggle).not.toHaveClass('lg:hidden');
+    expect(screen.getByRole('navigation', { name: 'Main' })).toHaveClass('xl:flex');
+  });
+
+  it('keeps notifications in the bar below xl, where the menu has none', () => {
+    render(<MainNavigation />);
+
+    const bell = screen.getByRole('button', { name: 'All notifications' });
+    expect(bell.closest('.hidden')).toBeNull();
   });
 
   it('links to /account from the mobile account section', async () => {

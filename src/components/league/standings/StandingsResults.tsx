@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 
 import { ResultChip, TeamMark } from '@/components/scores/MatchupScore';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { tableStyles } from '@/components/ui/controlStyles';
+import { focusInset, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 import {
@@ -91,7 +91,7 @@ export function StandingsResults({
           <tbody>
             {data.teams.map((team) => {
               const isYou = team.memberId === data.viewerMemberId;
-              const rowBg = isYou ? 'bg-accent' : 'bg-card';
+              const rowBg = isYou ? 'ground-sun' : 'bg-card';
               const byRound = new Map(team.results.map((result) => [result.round, result]));
               return (
                 <tr key={team.memberId} className={cn(tableStyles.row, 'h-12', rowBg)}>
@@ -127,6 +127,7 @@ export function StandingsResults({
                       <td key={round.round} className={cn(tableStyles.td, 'px-1 py-0 text-center')}>
                         {result ? (
                           <ResultCell
+                            isYou={isYou}
                             result={result}
                             label={`Round ${round.round}: ${team.teamName} ${describeResult(result, opponent?.teamName ?? null)}`}
                             opponent={opponent ?? null}
@@ -161,6 +162,7 @@ export function StandingsResults({
 }
 
 function ResultCell({
+  isYou,
   result,
   label,
   opponent,
@@ -168,6 +170,7 @@ function ResultCell({
   onShow,
   onHide,
 }: {
+  isYou: boolean;
   result: TeamRoundResult;
   label: string;
   opponent: StandingsData['teams'][number] | null;
@@ -190,7 +193,9 @@ function ResultCell({
         <span className="text-xs font-bold tabular-nums text-foreground">
           {result.categoriesFor}–{result.categoriesAgainst}
         </span>
-        <span className="text-[0.6875rem] font-bold uppercase text-status-live">Live</span>
+        <span className={cn('text-[0.6875rem] font-bold uppercase', !isYou && 'text-status-live')}>
+          Live
+        </span>
       </span>
     ) : (
       <span className="text-xs text-muted-foreground">
@@ -220,8 +225,7 @@ function ResultCell({
     },
     onFocus: () => onShow(label),
     onBlur: onHide,
-    className:
-      'mx-auto flex min-h-10 w-full max-w-16 items-center justify-center rounded-md hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-product-ring',
+    className: `mx-auto flex min-h-10 w-full max-w-16 items-center justify-center rounded-md hover:bg-muted ${focusInset}`,
   };
   return href ? (
     <Link href={href} {...common}>

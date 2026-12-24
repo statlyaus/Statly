@@ -174,7 +174,7 @@ function FinalLadder({
             const team = teams[row.memberId];
             const isYou = row.memberId === viewerMemberId;
             return (
-              <tr key={row.memberId} className={cn(tableStyles.row, 'h-12', isYou && 'bg-accent')}>
+              <tr key={row.memberId} className={cn(tableStyles.row, 'h-12', isYou && 'ground-sun')}>
                 <td
                   className={cn(
                     tableStyles.td,

@@ -9,13 +9,14 @@ import { cn } from '@/lib/utils';
 import { StandingsLadderCompact } from '@/components/league/standings/StandingsLadderCompact';
 import { premierOf, type StandingsData } from '@/components/league/standings/standingsFormat';
 import { CategoryPreviewScore } from '@/components/scores/CategoryPreviewScore';
-import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
+import { TeamMark } from '@/components/scores/MatchupScore';
+import { buttonStyles, focusOutline, tableStyles } from '@/components/ui/controlStyles';
+import { teamSymbolFramingOf } from '@/lib/teamSymbol';
 import type { LeagueMember } from '@/types/leagues';
 
 import {
   DetailRow,
   draftNeedsCommissioner,
-  LeagueTeamMark,
   OverviewCard,
   SetupChecklist,
   ThisRoundCard,
@@ -241,13 +242,14 @@ export function LeagueOverviewPanel({
                   <li
                     key={member.id}
                     className={`flex min-w-0 items-center gap-3 border-b border-border px-4 py-2.5 sm:odd:border-r ${
-                      member.userId === currentUserId ? 'bg-accent' : ''
+                      member.userId === currentUserId ? 'ground-sun' : ''
                     }`}
                   >
-                    <LeagueTeamMark
+                    <TeamMark
                       teamName={member.teamName || 'Team'}
                       logoUrl={member.teamLogoUrl ?? null}
-                      member={member}
+                      logoFraming={teamSymbolFramingOf(member)}
+                      size="sm"
                     />
                     <span className="min-w-0 break-words text-sm font-semibold text-foreground">
                       {member.teamName || 'Unnamed team'}
@@ -403,7 +405,7 @@ function LadderTable({
           const isYou = row.memberId === currentMemberId;
           const member = membersById.get(row.memberId);
           return (
-            <tr key={row.memberId} className={cn(tableStyles.row, 'h-11', isYou && 'bg-accent')}>
+            <tr key={row.memberId} className={cn(tableStyles.row, 'h-11', isYou && 'ground-sun')}>
               <td
                 className={cn(
                   tableStyles.td,
@@ -418,14 +420,15 @@ function LadderTable({
                 className={cn(tableStyles.td, 'min-w-0 px-0 py-1.5 text-left font-normal')}
               >
                 <span className="flex min-w-0 items-center gap-2.5">
-                  <LeagueTeamMark
+                  <TeamMark
                     teamName={row.teamName}
                     logoUrl={member?.teamLogoUrl ?? row.teamLogoUrl}
-                    member={member}
+                    logoFraming={member ? teamSymbolFramingOf(member) : undefined}
+                    size="sm"
                   />
                   <Link
                     href={`/leagues/${encodeURIComponent(leagueId)}/teams/${encodeURIComponent(row.memberId)}`}
-                    className={`min-w-0 truncate hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-product-ring ${
+                    className={`min-w-0 truncate hover:underline ${focusOutline} ${
                       isYou ? 'font-bold text-foreground' : 'font-semibold text-foreground'
                     }`}
                   >

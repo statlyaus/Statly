@@ -437,7 +437,7 @@ export function PracticeDraftRightRail({
               <div
                 key={team.id}
                 className={`rounded-xl border p-2.5 text-xs ${
-                  team.isUser ? 'border-foreground bg-muted' : 'border-border'
+                  team.isUser ? 'ground-sun border-foreground' : 'border-border'
                 }`}
               >
                 <div className="flex items-center justify-between font-semibold">
@@ -455,7 +455,7 @@ export function PracticeDraftRightRail({
                     team.picks.map((pick) => (
                       <span
                         key={pick.pickNumber}
-                        className="rounded border border-border bg-card px-1.5 py-0.5 text-xs"
+                        className="ground-white rounded border border-border px-1.5 py-0.5 text-xs"
                       >
                         {pick.player.name} ({pick.player.position})
                       </span>

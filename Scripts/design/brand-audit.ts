@@ -48,7 +48,7 @@ async function main() {
         console.error(`${url} answered ${response.status()}.`);
         process.exit(2);
       }
-      // The rules walk `main *`, so a page without one would pass with nothing checked.
+      // Without a `main` only the header and footer would be read, and the page would look clean.
       if ((await page.locator('main').count()) === 0) {
         console.error(`${url} has no <main> element: nothing to audit. Wrap the mockup in <main>.`);
         process.exit(2);

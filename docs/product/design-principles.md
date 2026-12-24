@@ -91,10 +91,8 @@ immersive route that skips the shell, such as the live draft room, renders its o
 Follow the conventions managers already read on AFL.com.au, ESPN and Yahoo rather than generic
 dashboard patterns.
 
-- Chrome: the fantasy app uses a solid `brand-bar` header with high-contrast navigation and a filled
-  active item. The public site (owner, 2026-11-18) uses a white header: the "Statly." wordmark, a
-  thin divider, then text tabs, the current one semibold with an underline on the header's bottom
-  border in the brand colour (cobalt from phase 3 of the style guide); the footer is `brand-bar`. Content sits in white cards on a light page, never on
+- Chrome: every header is a solid bar in its product's colour, described under Navigation in the
+  [style guide](style-guide.md#components); the public footer is `brand-bar`. Content sits in white cards on a light page, never on
   decorative gradients or photography.
 - Story surfaces are the exception (owner, 2026-11-16): the public home page hero and `/afl/stories`
   pages use the owner's collage designs. Club colours only, no club or league marks and no press

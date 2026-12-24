@@ -222,7 +222,7 @@ export function audit(exclusions: readonly string[]): AuditResult {
       out.clubFills.push(`svg ${name(element)} ${paint.trim()} ${dims}`);
   };
 
-  for (const element of document.querySelectorAll('main *')) {
+  for (const element of document.querySelectorAll(':is(main, header, footer, aside) *')) {
     if (element.closest('[data-collage]')) continue;
     const style = getComputedStyle(element);
     const box = element.getBoundingClientRect();
