@@ -1,22 +1,38 @@
 import type { Metadata } from 'next';
 import { unstable_cache } from 'next/cache';
+import Link from 'next/link';
 import { ArrowDown, Flame, Minus, Star, TrendingDown, TrendingUp } from 'lucide-react';
 
 export const metadata: Metadata = { title: 'Rankings' };
 
 import NineCategoryRankingsTable from '@/components/rankings/NineCategoryRankingsTable';
+import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
+import { logger } from '@/lib/logger';
 import { resolveCurrentStatsSeason } from '@/server/players/currentStatsSeason';
 import { listStatSeasons } from '@/server/players/playerPoolReadModel';
 import { getCategoryRankings } from '@/server/rankings/getCategoryRankings';
 
 // Same five-minute freshness the rankings API advertises to the CDN.
+// The cached read rejects when it fails, and a rejection is never cached.
 const getCachedRankingsSeasons = unstable_cache(
-  () => listStatSeasons().catch(() => [] as number[]),
+  async () => listStatSeasons(),
   ['rankings:seasons'],
   {
     revalidate: 300,
   }
 );
+
+/** Null when the list could not be read: the page still ranks the current season, and says so. */
+async function getRankingsSeasons(): Promise<number[] | null> {
+  try {
+    return await getCachedRankingsSeasons();
+  } catch (error) {
+    logger.warn('Rankings season list could not be read; showing the current season only', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
+}
 
 const getSeasonRankings = unstable_cache(
   async (season: number) => getCategoryRankings({ season }),
@@ -31,10 +47,11 @@ export default async function RankingsPage({
   searchParams?: Promise<{ season?: string }>;
 } = {}) {
   const query = searchParams ? await searchParams : {};
-  const [seasons, defaultSeason] = await Promise.all([
-    getCachedRankingsSeasons(),
+  const [loadedSeasons, defaultSeason] = await Promise.all([
+    getRankingsSeasons(),
     resolveCurrentStatsSeason(),
   ]);
+  const seasons = loadedSeasons ?? [];
   const requestedSeason = Number(query.season);
   const season = seasons.includes(requestedSeason)
     ? requestedSeason
@@ -97,6 +114,27 @@ export default async function RankingsPage({
           </p>
         </div>
       </header>
+
+      {loadedSeasons === null ? (
+        <div
+          role="alert"
+          className={alertStyles({
+            tone: 'outage',
+            className: 'mb-6 flex flex-wrap items-center justify-between gap-3 p-4 text-sm',
+          })}
+        >
+          <p>The list of seasons did not load, so only {season} is shown.</p>
+          <Link
+            href={
+              query.season ? `/rankings?season=${encodeURIComponent(query.season)}` : '/rankings'
+            }
+            prefetch={false}
+            className={buttonStyles({ size: 'sm', className: 'max-sm:min-h-11' })}
+          >
+            Try again
+          </Link>
+        </div>
+      ) : null}
 
       {/* Rankings table */}
       <NineCategoryRankingsTable players={players} seasons={seasons} season={season} />
