@@ -1,4 +1,4 @@
-import { after, type NextRequest } from 'next/server';
+import type { NextRequest } from 'next/server';
 
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
@@ -29,30 +29,35 @@ export function isSerializationFailure(error: unknown): boolean {
   return error instanceof Error && error.message.includes('40001');
 }
 
+/** A pick is saved by now, so a slow Redis may hold up its answer only this long. */
+const PICK_PUBLISH_WAIT_MS = 2_000;
+
 /**
- * Schedules realtime outbox publishing via Next.js `after()` so HTTP pick responses return
- * immediately without blocking, while serverless runtimes (Netlify) keep the container alive
- * until the outbox publish completes instead of freezing mid-claim.
+ * Tells the room about a saved pick before the request answers. Cloud Run all but stops an
+ * instance's CPU once it has answered, so work left for afterwards stalls while it holds the draft's
+ * outbox events, and the room waits for the socket server's sweep. A failed or slow publish never
+ * fails the pick: that same sweep delivers it.
  */
-export function scheduleDraftPublish(
+export async function publishPickToRoom(
   draftId: string | undefined,
   label: string,
   result: Parameters<typeof draftRealtimePublisher.publishCommandResult>[0]
-): void {
-  const publish = () =>
-    draftRealtimePublisher.publishCommandResult(result).catch((publishError) => {
+): Promise<void> {
+  const published = draftRealtimePublisher.publishCommandResult(result).then(
+    () => undefined,
+    (publishError: unknown) => {
       logger.warn(`Failed to publish draft ${label} side effects`, {
         draftId,
         error: publishError,
       });
-    });
-
-  try {
-    after(publish);
-  } catch {
-    // Outside a Next.js request scope (e.g. direct unit tests), run unawaited.
-    void publish();
-  }
+    }
+  );
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const waitedLongEnough = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, PICK_PUBLISH_WAIT_MS);
+  });
+  await Promise.race([published, waitedLongEnough]);
+  clearTimeout(timer);
 }
 
 export async function handlePickCommand(
@@ -130,7 +135,7 @@ export async function handlePickCommand(
       return errorResponse('Failed to make pick', 500);
     }
 
-    scheduleDraftPublish(requestContext.draftId, 'pick', result);
+    await publishPickToRoom(requestContext.draftId, 'pick', result);
 
     return successResponse({
       pick: eventPick,
@@ -142,7 +147,7 @@ export async function handlePickCommand(
   } catch (error) {
     // The manual pick came after the deadline and the auto-pick was committed in its place.
     if (error instanceof PickWindowClosedError) {
-      scheduleDraftPublish(requestContext.draftId, 'auto-pick', error.autoPick);
+      await publishPickToRoom(requestContext.draftId, 'auto-pick', error.autoPick);
     }
     const msg = error instanceof Error ? error.message : String(error);
     const [kind, detail] = isSerializationFailure(error)

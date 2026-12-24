@@ -206,4 +206,55 @@ describe('handlePickCommand expected pick', () => {
     );
     expect(draftRealtimePublisher.publishCommandResult).toHaveBeenCalledWith(autoPick);
   });
+
+  describe('telling the room', () => {
+    const publish = vi.mocked(draftRealtimePublisher.publishCommandResult);
+    const pick = () => handlePickCommand(pickRequest(), Promise.resolve({ id: 'draft-1' }));
+
+    beforeEach(() => {
+      publish.mockClear();
+      mocks.getAuthenticatedUserId.mockResolvedValue('signed-in-user');
+      mocks.makePick.mockResolvedValue({
+        data: { eventPick: { id: 'pick-1' }, idempotent: false },
+        currentPick: 2,
+        isComplete: false,
+      });
+    });
+
+    it('answers only once the room has been told', async () => {
+      let finishPublish = () => {};
+      publish.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishPublish = () => resolve(null);
+        })
+      );
+      const answered = vi.fn();
+      const response = pick().then(answered);
+
+      await vi.waitFor(() => expect(publish).toHaveBeenCalled());
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(answered).not.toHaveBeenCalled();
+
+      finishPublish();
+      await response;
+      expect(answered).toHaveBeenCalled();
+    });
+
+    it('still answers with the saved pick when telling the room fails', async () => {
+      publish.mockRejectedValueOnce(new Error('Redis is down'));
+      expect((await pick()).status).toBe(200);
+    });
+
+    it('stops waiting for a room that cannot be told', async () => {
+      vi.useFakeTimers();
+      try {
+        publish.mockReturnValueOnce(new Promise(() => {}));
+        const response = pick();
+        await vi.advanceTimersByTimeAsync(2_000);
+        expect((await response).status).toBe(200);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
 });
