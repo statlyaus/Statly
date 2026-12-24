@@ -242,9 +242,7 @@ export function TipSheet({
               {view.season} season
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="font-display text-3xl font-black tracking-[-0.03em] text-foreground sm:text-4xl">
-                {roundLabel(view.round)}
-              </h1>
+              <h1 className="heading-page text-foreground">{roundLabel(view.round)}</h1>
               {openMatches.length > 0 ? (
                 <span
                   className={badgeStyles({

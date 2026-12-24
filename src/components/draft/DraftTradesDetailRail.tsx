@@ -54,7 +54,7 @@ export function DraftTradesDetailRail({ explorer }: { explorer: DraftTradesExplo
           <div className="p-4 md:p-5">
             <div className="border-b border-border pb-4">
               <p className="text-xs font-semibold text-muted-foreground">Detail rail</p>
-              <h3 className="mt-1 text-lg font-semibold text-foreground">
+              <h3 className="heading-card mt-1 text-foreground">
                 Open a trade to load the full breakdown
               </h3>
               <p className="mt-2 text-sm text-muted-foreground">
@@ -152,14 +152,14 @@ export function DraftTradesDetailRail({ explorer }: { explorer: DraftTradesExplo
                 </div>
                 {loadingTradeId === selectedTrade.tradeId ? (
                   <>
-                    <h3 className="line-clamp-3 text-base font-semibold leading-snug text-foreground">
+                    <h3 className="heading-card line-clamp-3 text-foreground">
                       {selectedTrade.title}
                     </h3>
                     <p className="text-xs text-muted-foreground">Loading full breakdown…</p>
                   </>
                 ) : null}
                 {!loadingTradeId && detailError ? (
-                  <h3 className="line-clamp-3 text-base font-semibold leading-snug text-foreground">
+                  <h3 className="heading-card line-clamp-3 text-foreground">
                     {selectedTrade.title}
                   </h3>
                 ) : null}

@@ -62,7 +62,7 @@ export function DraftHistoryPickFeature({
           {pick.overall}
         </div>
         <div className="min-w-0">
-          <h2 className="truncate text-lg font-semibold">{pick.player.name}</h2>
+          <h2 className="heading-card truncate">{pick.player.name}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {pick.player.position} / {pick.player.club} / {pick.member.teamName}
           </p>
@@ -137,7 +137,7 @@ export function DraftHistoryRoundsView({
       {matchingRounds.map(({ round, picks }) => (
         <article key={round.round} className="border border-border bg-card">
           <div className="border-b border-border px-5 py-4">
-            <h2 className="text-lg font-semibold">Round {round.round}</h2>
+            <h2 className="heading-card">Round {round.round}</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {picks.length} of {round.picks.length} selections shown
             </p>
@@ -254,7 +254,7 @@ export function DraftHistoryRostersView({
                 logoFraming={participant.teamLogoFraming}
               />
               <div className="min-w-0">
-                <h2 className="truncate text-lg font-semibold">{participant.teamName}</h2>
+                <h2 className="heading-card truncate">{participant.teamName}</h2>
                 <p className="truncate text-sm text-muted-foreground">
                   {participant.displayName} / Slot {participant.slot ?? '-'}
                 </p>
@@ -332,7 +332,7 @@ export function DraftHistoryTimelineView({
   return (
     <section className="border border-border bg-card">
       <div className="border-b border-border px-5 py-4">
-        <h2 className="text-lg font-semibold">Pick timeline</h2>
+        <h2 className="heading-card">Pick timeline</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Showing {picks.length} selections newest first
         </p>

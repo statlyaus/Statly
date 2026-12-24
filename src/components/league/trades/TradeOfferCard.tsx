@@ -139,9 +139,7 @@ export function TradeOfferCard({
             <p className="break-words text-xs font-semibold text-muted-foreground">
               {`${opponentParty.teamName} · Offer ${offer.sequence}`}
             </p>
-            <h3 className="break-words font-display text-lg font-bold leading-tight text-foreground">
-              {displayTitle}
-            </h3>
+            <h3 className="heading-card break-words text-foreground">{displayTitle}</h3>
             <p className="break-words text-xs text-muted-foreground">
               {sendingHeading}{' '}
               <span className="font-semibold text-foreground">

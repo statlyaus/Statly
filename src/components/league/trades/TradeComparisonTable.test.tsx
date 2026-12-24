@@ -87,7 +87,7 @@ describe('TradeComparisonTable', () => {
     render(<TradeComparisonTable {...defaultProps} />);
 
     expect(screen.getByRole('heading', { level: 4, name: 'Category comparison' })).toHaveClass(
-      'text-base'
+      'heading-card'
     );
     const table = screen.getByRole('table', { name: /category comparison/i });
     expect(within(table).getByRole('columnheader', { name: 'Category' })).toBeInTheDocument();

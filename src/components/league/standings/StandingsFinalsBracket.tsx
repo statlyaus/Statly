@@ -43,7 +43,7 @@ export function StandingsFinalsBracket({
     return (
       <div className="space-y-4">
         <div className="border border-border bg-card p-4">
-          <h3 className="text-base font-semibold text-foreground">
+          <h3 className="heading-card text-foreground">
             Projected top {data.finalsTeams} finals qualifiers
           </h3>
           <p className="mt-1 text-sm text-muted-foreground">

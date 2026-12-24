@@ -78,7 +78,7 @@ export function PlayerLeagueAvailabilityPanel({
       <div className="ground-ink shrink-0 border-b border-border px-4 py-4">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <h2 id={titleId} className="text-base font-semibold leading-tight">
+            <h2 id={titleId} className="heading-card">
               League availability
             </h2>
             <p className="mt-1 max-w-64 text-xs leading-5 text-muted-foreground">

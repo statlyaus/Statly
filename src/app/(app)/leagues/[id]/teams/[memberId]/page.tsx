@@ -46,7 +46,7 @@ export default async function LeagueTeamRosterPage({
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
             Team roster
           </p>
-          <h1 className="mt-2 text-3xl font-semibold text-foreground">{roster.teamName}</h1>
+          <h1 className="heading-page mt-2 text-foreground break-words">{roster.teamName}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {roster.players.length} rostered {roster.players.length === 1 ? 'player' : 'players'}
           </p>

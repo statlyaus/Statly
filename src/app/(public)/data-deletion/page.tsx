@@ -15,7 +15,7 @@ export const metadata = {
 export default function DataDeletionPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 py-10">
-      <h1 className="font-display text-3xl font-bold mb-6">Data deletion</h1>
+      <h1 className="heading-page mb-6">Data deletion</h1>
       <p className="text-sm text-muted-foreground mb-8">Last updated: 11 August 2026</p>
 
       <section className="prose prose-neutral">

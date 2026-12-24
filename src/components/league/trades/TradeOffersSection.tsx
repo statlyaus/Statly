@@ -37,7 +37,7 @@ export function TradeOffersSection({
           id="trade-offers-heading"
           ref={offersHeadingRef}
           tabIndex={-1}
-          className={`rounded-cut pb-2.5 text-lg font-bold leading-tight text-foreground ${focusOutline}`}
+          className={`heading-card rounded-cut pb-2.5 text-foreground ${focusOutline}`}
         >
           Offers
         </h3>

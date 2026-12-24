@@ -53,10 +53,7 @@ export function StandingsRace({ data }: { data: StandingsData }): React.JSX.Elem
       className="overflow-hidden border border-border bg-card"
     >
       <header className="border-b border-border px-4 py-3">
-        <h3
-          id="standings-race-heading"
-          className="font-display text-lg font-bold leading-tight text-foreground"
-        >
+        <h3 id="standings-race-heading" className="heading-card text-foreground">
           Race to finals
         </h3>
         <p className="text-sm text-muted-foreground">

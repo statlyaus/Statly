@@ -136,7 +136,7 @@ export default async function BasketballRotationPage({
           </RotationPanel>
 
           <section aria-labelledby="rotation-teams" className="space-y-2">
-            <h2 id="rotation-teams" className="font-display text-xl font-bold text-foreground">
+            <h2 id="rotation-teams" className="heading-section text-foreground">
               NBA teams
             </h2>
             <p className="text-sm text-muted-foreground">
@@ -149,7 +149,7 @@ export default async function BasketballRotationPage({
           </section>
 
           <section aria-labelledby="rotation-players" className="scroll-mt-20 space-y-3">
-            <h2 id="rotation-players" className="font-display text-xl font-bold text-foreground">
+            <h2 id="rotation-players" className="heading-section text-foreground">
               Players
             </h2>
             <RotationFilters

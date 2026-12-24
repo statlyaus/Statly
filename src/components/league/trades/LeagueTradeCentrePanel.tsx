@@ -41,7 +41,7 @@ export function LeagueTradeCentrePanel({
       <section aria-labelledby="trade-centre-heading" className="text-foreground">
         <div className="space-y-4">
           <div>
-            <h2 id="trade-centre-heading" className="font-display text-2xl font-bold leading-tight">
+            <h2 id="trade-centre-heading" className="heading-section">
               Trades
             </h2>
           </div>
@@ -68,10 +68,7 @@ export function LeagueTradeCentrePanel({
         {confirmDialog}
         <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
-            <h2
-              id="trade-centre-heading"
-              className="font-display text-2xl font-bold leading-tight text-foreground"
-            >
+            <h2 id="trade-centre-heading" className="heading-section text-foreground">
               Trades
             </h2>
             <TradeRuleSummary rules={snapshot.rules} />

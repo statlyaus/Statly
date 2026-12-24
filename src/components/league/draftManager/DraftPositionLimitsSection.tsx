@@ -13,7 +13,7 @@ export function DraftPositionLimitsSection({ manager }: { manager: DraftManagerS
   return (
     <section className="border border-border bg-background p-5" aria-labelledby={titleId}>
       <div className="mb-4">
-        <h4 id={titleId} className="text-base font-semibold text-foreground">
+        <h4 id={titleId} className="heading-card text-foreground">
           Format and clock
         </h4>
         <p className="mt-1 text-sm text-muted-foreground">

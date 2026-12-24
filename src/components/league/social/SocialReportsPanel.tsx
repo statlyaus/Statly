@@ -153,7 +153,7 @@ export default function SocialReportsPanel({
           id="social-reports-title"
           ref={headingRef}
           tabIndex={-1}
-          className="font-display text-3xl font-bold leading-[1.08] text-foreground outline-none"
+          className="heading-page text-foreground outline-none"
         >
           Reports
         </h1>
@@ -255,7 +255,7 @@ function ReportCard({
       className="space-y-4 border border-border bg-card p-4"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <h2 id={titleId} className="min-w-0 break-words text-base font-semibold text-foreground">
+        <h2 id={titleId} className="heading-card min-w-0 break-words text-foreground">
           {title} from {item.authorName}
         </h2>
         {stateLabel ? <span className={badgeStyles({ caps: false })}>{stateLabel}</span> : null}

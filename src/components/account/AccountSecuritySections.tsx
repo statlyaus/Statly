@@ -34,10 +34,7 @@ export function AccountAppleSection({
       className="ground-white border border-border bg-card p-4 sm:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2
-          id="account-apple-heading"
-          className="font-display text-lg font-extrabold text-foreground"
-        >
+        <h2 id="account-apple-heading" className="heading-card text-foreground">
           Sign in with Apple
         </h2>
         <span className={badgeStyles({ tone: isAppleLinked ? 'brand' : 'neutral' })}>
@@ -122,10 +119,7 @@ export function AccountTotpSection({
       className="ground-white border border-border bg-card p-4 sm:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2
-          id="account-mfa-heading"
-          className="font-display text-lg font-extrabold text-foreground"
-        >
+        <h2 id="account-mfa-heading" className="heading-card text-foreground">
           Two-factor authentication
         </h2>
         <span className={badgeStyles({ tone: totpFactors.length > 0 ? 'brand' : 'neutral' })}>
@@ -291,10 +285,7 @@ export function AccountDeleteSection({
       aria-labelledby="account-delete-heading"
       className="ground-white border-2 border-destructive bg-card p-4 sm:p-6"
     >
-      <h2
-        id="account-delete-heading"
-        className="font-display text-lg font-extrabold text-destructive-text"
-      >
+      <h2 id="account-delete-heading" className="heading-card text-destructive-text">
         Delete account
       </h2>
       <p className="mt-2 text-sm text-muted-foreground">

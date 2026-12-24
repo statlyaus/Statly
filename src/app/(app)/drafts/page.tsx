@@ -52,7 +52,7 @@ export default async function DraftsPage() {
       <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
         <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Your drafts</h1>
+            <h1 className="heading-page">Your drafts</h1>
             <p className="mt-2 text-sm text-muted-foreground">
               Drafts in the leagues you play in. Open one to go to that league&apos;s Draft tab.
             </p>

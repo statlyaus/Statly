@@ -66,7 +66,7 @@ export function TradeComposerSection({
             id="trade-composer-heading"
             ref={composerHeadingRef}
             tabIndex={-1}
-            className={`rounded-cut text-lg font-bold text-foreground ${focusOutline}`}
+            className={`heading-card rounded-cut text-foreground ${focusOutline}`}
           >
             {counterTrade ? 'Counteroffer' : 'New trade'}
           </h3>

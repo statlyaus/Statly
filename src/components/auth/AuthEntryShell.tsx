@@ -149,9 +149,7 @@ export function AuthEntryShell({
               <p className="mb-2 font-display text-[0.6875rem] font-extrabold uppercase tracking-[0.1em] text-muted-foreground lg:hidden">
                 {badgeLabel}
               </p>
-              <h1 className="font-display text-2xl font-black tracking-[-0.03em] text-foreground sm:text-3xl">
-                {heading}
-              </h1>
+              <h1 className="heading-page text-foreground">{heading}</h1>
               <p className="mt-2 font-sans text-sm leading-6 text-muted-foreground">
                 {description}
               </p>

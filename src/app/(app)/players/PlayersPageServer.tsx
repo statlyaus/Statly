@@ -48,7 +48,7 @@ export default async function PlayersPageServer({
           <p className="text-sm font-semibold uppercase tracking-[0.16em] text-muted-foreground">
             Player Data
           </p>
-          <h1 className="mt-3 text-2xl font-bold text-foreground">Player data could not load.</h1>
+          <h1 className="heading-section mt-3 text-foreground">Player data could not load.</h1>
           <p className="mt-3 text-sm leading-6 text-muted-foreground">
             Try again, or sign in to access your league-specific player view if this data requires
             your Statly account.

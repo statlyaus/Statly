@@ -65,9 +65,7 @@ export function AflTradeValueUnavailablePanel({
             </span>
             <span className="text-xs font-medium text-muted-foreground">No numerical result</span>
           </div>
-          <Heading
-            className={`${isCompact ? 'mt-2 text-lg' : 'mt-3 text-xl'} font-semibold tracking-tight text-foreground`}
-          >
+          <Heading className={`heading-card ${isCompact ? 'mt-2' : 'mt-3'} text-foreground`}>
             {availabilityLabels[availability.availability]}
           </Heading>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">{availability.message}</p>

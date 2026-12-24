@@ -20,7 +20,7 @@ export function OutcomeAcquisitionCard({
     <article className="rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-sm sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-xl font-bold text-foreground">{item.player.displayName}</h3>
+          <h3 className="heading-card text-foreground">{item.player.displayName}</h3>
           <p className="mt-1 text-sm text-muted-foreground">
             {item.year} {item.acquisitionType} · {item.clubName}
           </p>
@@ -43,7 +43,7 @@ export function OutcomeAcquisitionCard({
           aria-label={`${item.player.displayName} achievements`}
           className="mt-5 border-t border-border pt-5"
         >
-          <h4 className="text-base font-semibold text-foreground">Awards and achievements</h4>
+          <h4 className="text-sm font-semibold text-foreground">Awards and achievements</h4>
           {/* One column with rules, not a grid of cards: text scans better in a list (Apple,
               Collections). */}
           <ul className="mt-3 divide-y divide-border border-y border-border">

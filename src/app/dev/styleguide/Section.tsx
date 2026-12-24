@@ -12,7 +12,7 @@ export function Section({
 }) {
   return (
     <section className="mt-12">
-      <h2 className="font-display text-2xl font-extrabold">{title}</h2>
+      <h2 className="heading-section">{title}</h2>
       <p className="mt-1 mb-4 text-sm text-muted-foreground">{note}</p>
       {children}
     </section>

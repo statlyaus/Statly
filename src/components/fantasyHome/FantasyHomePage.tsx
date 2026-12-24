@@ -97,10 +97,7 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
         {/* Red Fantasy masthead with the MCG line drawing */}
         <BrandMasthead variant="red" ariaLabelledBy="fantasy-hero-heading">
           <div className="mt-4 max-w-2xl space-y-4">
-            <h1
-              id="fantasy-hero-heading"
-              className="text-balance font-display text-[clamp(2rem,5vw,3.5rem)] font-black leading-[0.95] tracking-[-0.04em]"
-            >
+            <h1 id="fantasy-hero-heading" className="heading-hub text-balance">
               afl fantasy, won by categories.
             </h1>
             <p className="max-w-[54ch] font-sans text-base leading-relaxed sm:text-lg">
@@ -139,7 +136,7 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
               <div>
                 <h2
                   id="how-it-works-heading"
-                  className="text-balance font-display text-3xl font-black tracking-[-0.03em] text-foreground sm:text-4xl"
+                  className="heading-section text-balance text-foreground"
                 >
                   Category head-to-head, round by round
                 </h2>
@@ -160,9 +157,7 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
                       {step.number}
                     </span>
                     <div>
-                      <h3 className="font-display text-base font-extrabold text-foreground">
-                        {step.title}
-                      </h3>
+                      <h3 className="heading-card text-foreground">{step.title}</h3>
                       <p className="mt-1 font-sans text-sm leading-relaxed text-muted-foreground">
                         {step.body}
                       </p>
@@ -201,10 +196,7 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
         >
           <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-10 lg:py-16">
             <div className="max-w-2xl">
-              <h2
-                id="league-features-heading"
-                className="font-display text-3xl font-black tracking-[-0.03em] text-foreground sm:text-4xl"
-              >
+              <h2 id="league-features-heading" className="heading-section text-foreground">
                 Running the league
               </h2>
             </div>
@@ -217,9 +209,7 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
                 >
                   <div>
                     <span className={badgeStyles({ tone: 'brand', size: 'sm' })}>{card.tag}</span>
-                    <h3 className="mt-4 font-display text-xl font-extrabold text-foreground">
-                      {card.title}
-                    </h3>
+                    <h3 className="heading-card mt-4 text-foreground">{card.title}</h3>
                     <p className="mt-2 font-sans text-sm leading-relaxed text-muted-foreground">
                       {card.body}
                     </p>
@@ -237,10 +227,7 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
         >
           <div className="ground-white border border-border bg-card p-6 sm:p-8 lg:flex lg:items-center lg:justify-between lg:gap-8">
             <div className="max-w-2xl">
-              <h2
-                id="get-started-heading"
-                className="font-display text-2xl font-black tracking-[-0.03em] text-foreground sm:text-3xl"
-              >
+              <h2 id="get-started-heading" className="heading-section text-foreground">
                 Start a league
               </h2>
               <p className="mt-2 font-sans text-base leading-relaxed text-muted-foreground">

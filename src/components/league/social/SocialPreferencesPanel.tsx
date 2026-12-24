@@ -85,7 +85,7 @@ export default function SocialPreferencesPanel({
       aria-labelledby="social-preferences-heading"
       className="border-b border-border bg-card p-4 text-foreground"
     >
-      <h2 id="social-preferences-heading" className="text-base font-semibold text-foreground">
+      <h2 id="social-preferences-heading" className="heading-card text-foreground">
         Social notifications
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">

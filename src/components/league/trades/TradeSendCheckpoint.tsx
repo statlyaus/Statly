@@ -67,7 +67,7 @@ export function TradeSendCheckpoint({
           ref={headingRef}
           id={headingId}
           tabIndex={-1}
-          className={`rounded-cut text-lg font-bold leading-tight text-foreground ${focusOutline}`}
+          className={`heading-card rounded-cut text-foreground ${focusOutline}`}
         >
           Send to {recipientTeamName}?
         </h4>

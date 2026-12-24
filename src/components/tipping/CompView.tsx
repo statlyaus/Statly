@@ -196,9 +196,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
         <p className="font-display text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-muted-foreground">
           {comp.season} tipping comp
         </p>
-        <h1 className="break-words font-display text-3xl font-black tracking-[-0.03em] text-foreground">
-          {comp.name}
-        </h1>
+        <h1 className="heading-page break-words text-foreground">{comp.name}</h1>
         {continuesIn || !comp.inviteCode ? null : (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-sans text-sm text-foreground">
             <span>
@@ -269,7 +267,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
 
       <section aria-labelledby="ladder-heading" className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="ladder-heading" className="font-display text-xl font-extrabold text-foreground">
+          <h2 id="ladder-heading" className="heading-card text-foreground">
             Ladder
           </h2>
           {lastWinners ? (
@@ -376,10 +374,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
       {view.round !== null ? (
         <section aria-labelledby="round-picks-heading" className="space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-4">
-            <h2
-              id="round-picks-heading"
-              className="font-display text-xl font-extrabold text-foreground"
-            >
+            <h2 id="round-picks-heading" className="heading-card text-foreground">
               {roundLabel(view.round)} tips
             </h2>
             <nav aria-label="Rounds" className="flex gap-2">
@@ -517,7 +512,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
           aria-labelledby="settings-heading"
           className="space-y-4 rounded-cut border-2 border-foreground bg-card p-6"
         >
-          <h2 id="settings-heading" className="font-display text-xl font-extrabold text-foreground">
+          <h2 id="settings-heading" className="heading-card text-foreground">
             Comp settings
           </h2>
           <label className={cn(fieldLabelStyles, 'max-w-md')}>
@@ -633,7 +628,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
           aria-labelledby="renew-heading"
           className="space-y-4 rounded-cut border-2 border-foreground bg-card p-6"
         >
-          <h2 id="renew-heading" className="font-display text-xl font-extrabold text-foreground">
+          <h2 id="renew-heading" className="heading-card text-foreground">
             Renew for {nextSeason}
           </h2>
           <p className="font-sans text-sm text-muted-foreground">
@@ -667,7 +662,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
           aria-labelledby="leave-heading"
           className="space-y-3 rounded-cut border-2 border-destructive/60 bg-card p-6"
         >
-          <h2 id="leave-heading" className="font-display text-xl font-extrabold text-foreground">
+          <h2 id="leave-heading" className="heading-card text-foreground">
             {comp.isOwner ? 'Delete comp' : 'Leave comp'}
           </h2>
           <button

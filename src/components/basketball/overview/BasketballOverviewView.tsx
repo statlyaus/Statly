@@ -73,7 +73,7 @@ function ThisWeek({ overview, leagueId }: { overview: BasketballOverview; league
           : 'This week';
   return (
     <section aria-labelledby="bb-week-title" className="border border-border bg-card p-4 sm:p-5">
-      <h2 id="bb-week-title" className="font-display text-lg font-bold text-foreground">
+      <h2 id="bb-week-title" className="heading-card text-foreground">
         {title}
       </h2>
       {opponent ? (
@@ -134,7 +134,7 @@ function MyRoster({
   return (
     <section aria-labelledby="bb-my-roster-title" className="flex min-w-0 flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id="bb-my-roster-title" className="font-display text-lg font-bold text-foreground">
+        <h2 id="bb-my-roster-title" className="heading-card text-foreground">
           My roster
         </h2>
         <Link
@@ -225,7 +225,7 @@ function Injuries({ overview }: { overview: BasketballOverview }) {
   );
   return (
     <section aria-labelledby="bb-injuries-title" className="border border-border bg-card p-4">
-      <h2 id="bb-injuries-title" className="font-display text-lg font-bold text-foreground">
+      <h2 id="bb-injuries-title" className="heading-card text-foreground">
         Injuries
       </h2>
       {injured.length === 0 ? (
@@ -286,7 +286,7 @@ export function BasketballOverviewView({
         <div className="flex flex-col gap-5">
           <Injuries overview={overview} />
           <nav aria-label="More for this league" className="border border-border bg-card p-4">
-            <h2 className="font-display text-lg font-bold text-foreground">Next</h2>
+            <h2 className="heading-card text-foreground">Next</h2>
             <ul className="mt-2 flex flex-col gap-2 text-sm">
               <li>
                 <Link href={basketballLeagueHref(leagueId, 'players')} className={textLinkStyles}>

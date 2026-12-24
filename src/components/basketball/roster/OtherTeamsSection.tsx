@@ -61,11 +61,7 @@ export function OtherTeamsSection({
       className="flex scroll-mt-24 flex-col gap-3 border border-border bg-card p-4"
     >
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2
-          id={headingId}
-          tabIndex={-1}
-          className="font-display text-lg font-bold text-foreground outline-none"
-        >
+        <h2 id={headingId} tabIndex={-1} className="heading-card text-foreground outline-none">
           Players on other teams
         </h2>
         <span className="text-sm tabular-nums text-muted-foreground">

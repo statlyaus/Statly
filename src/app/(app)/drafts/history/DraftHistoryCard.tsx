@@ -68,7 +68,7 @@ export function DraftHistoryCard({ draft }: { draft: DraftHistorySummary }) {
               {draft.picksMade}/{draft.totalPicks} picks
             </span>
           </div>
-          <h2 className="mt-3 text-xl font-semibold tracking-tight">{draft.name}</h2>
+          <h2 className="heading-card mt-3">{draft.name}</h2>
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <CalendarClock className="h-4 w-4" aria-hidden="true" />

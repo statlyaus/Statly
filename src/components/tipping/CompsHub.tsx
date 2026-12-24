@@ -144,10 +144,7 @@ export function CompsHub({
   return (
     <div className="space-y-6">
       <section aria-labelledby="my-comps-heading" className="space-y-4">
-        <h1
-          id="my-comps-heading"
-          className="font-display text-3xl font-black tracking-[-0.03em] text-foreground"
-        >
+        <h1 id="my-comps-heading" className="heading-page text-foreground">
           Your comps
         </h1>
         {comps.length === 0 ? (
@@ -290,7 +287,7 @@ export function CompsHub({
           )}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="join-heading" className="font-display text-xl font-extrabold text-foreground">
+            <h2 id="join-heading" className="heading-card text-foreground">
               Join a comp
             </h2>
             {hasInitialCode ? (
@@ -343,7 +340,7 @@ export function CompsHub({
           aria-labelledby="create-heading"
           className="space-y-4 rounded-cut border-2 border-foreground bg-card p-6"
         >
-          <h2 id="create-heading" className="font-display text-xl font-extrabold text-foreground">
+          <h2 id="create-heading" className="heading-card text-foreground">
             Start a comp
           </h2>
           <form onSubmit={create} className="space-y-4">

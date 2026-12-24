@@ -59,7 +59,7 @@ export function TippingHub({ round, comps, displayName }: TippingHubProps): Reac
                 <span className={badgeStyles({ tone: 'accent', size: 'sm' })}>2× Joker</span>
               ) : null}
             </div>
-            <h1 className="font-display text-3xl font-black tracking-[-0.03em] text-foreground sm:text-4xl">
+            <h1 className="heading-page text-foreground">
               {displayName ? `Tipping hub · ${displayName}` : 'Tipping hub'}
             </h1>
             <p className="max-w-[58ch] font-sans text-sm leading-relaxed text-muted-foreground sm:text-base">
@@ -146,10 +146,7 @@ export function TippingHub({ round, comps, displayName }: TippingHubProps): Reac
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
             <div>
-              <h2
-                id="hub-round-heading"
-                className="font-display text-xl font-extrabold text-foreground"
-              >
+              <h2 id="hub-round-heading" className="heading-card text-foreground">
                 {round && totalMatches > 0
                   ? `${roundLabel(round.round)} matches`
                   : 'Upcoming round'}
@@ -221,10 +218,7 @@ export function TippingHub({ round, comps, displayName }: TippingHubProps): Reac
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
             <div>
-              <h2
-                id="hub-comps-heading"
-                className="font-display text-xl font-extrabold text-foreground"
-              >
+              <h2 id="hub-comps-heading" className="heading-card text-foreground">
                 Your tipping comps
               </h2>
               <p className="mt-0.5 font-sans text-xs text-muted-foreground">

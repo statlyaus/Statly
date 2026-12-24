@@ -16,7 +16,7 @@ export function LeagueAutoPickWaiverSection({
 
   return (
     <section className="border border-border bg-card p-5" aria-labelledby={titleId}>
-      <h3 id={titleId} className="text-base font-semibold text-foreground">
+      <h3 id={titleId} className="heading-card text-foreground">
         Auto-pick and waivers
       </h3>
       <div className="mt-4 grid gap-4 md:grid-cols-3">

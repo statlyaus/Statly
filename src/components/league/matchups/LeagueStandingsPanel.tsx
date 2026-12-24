@@ -86,10 +86,7 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
     <section className="space-y-4" aria-labelledby="league-standings-heading">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2
-            id="league-standings-heading"
-            className="font-display text-2xl font-bold leading-tight text-foreground"
-          >
+          <h2 id="league-standings-heading" className="heading-section text-foreground">
             Standings
           </h2>
           <p className="text-sm text-muted-foreground">{summary ?? ' '}</p>

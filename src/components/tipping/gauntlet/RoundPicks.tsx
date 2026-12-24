@@ -47,7 +47,7 @@ export function RoundPicks({ view }: { readonly view: PlayableGauntlet }): React
       ) : null}
       {view.outThisRound.length > 0 ? (
         <>
-          <h3 id="out-this-round-heading" className="mt-8 font-display text-base font-extrabold">
+          <h3 id="out-this-round-heading" className="font-display text-sm font-semibold mt-8">
             Out this round
           </h3>
           <PlayerTable

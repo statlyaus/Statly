@@ -82,7 +82,7 @@ function Panel({
 }) {
   return (
     <section aria-labelledby={id} className="rounded-lg border border-border bg-card p-4">
-      <h3 id={id} className="font-display text-lg font-bold text-foreground">
+      <h3 id={id} className="heading-card text-foreground">
         {title}
       </h3>
       <p className="mt-1 text-xs text-muted-foreground">{note}</p>

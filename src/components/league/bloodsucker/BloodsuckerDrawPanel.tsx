@@ -154,7 +154,7 @@ export function BloodsuckerDrawPanel({
       aria-labelledby="bloodsucker-draw-title"
       className="mx-4 border border-destructive-text bg-card p-4 text-foreground sm:mx-6 sm:p-5 lg:mx-8"
     >
-      <h2 id="bloodsucker-draw-title" className="text-base font-semibold sm:text-lg">
+      <h2 id="bloodsucker-draw-title" className="heading-card">
         The Bloodsucker
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">

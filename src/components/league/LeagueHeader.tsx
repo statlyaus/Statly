@@ -32,9 +32,7 @@ export function LeagueHeader({
   return (
     <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <h1 className="break-words font-display text-3xl font-bold leading-tight text-foreground">
-          {league.name}
-        </h1>
+        <h1 className="heading-page break-words text-foreground">{league.name}</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">{meta.join(' · ')}</p>
       </div>
       {viewer ? (

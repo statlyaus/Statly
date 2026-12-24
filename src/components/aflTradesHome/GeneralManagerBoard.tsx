@@ -26,7 +26,7 @@ function Column({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <h3 id={id} className="font-display text-2xl font-bold">
+      <h3 id={id} className="heading-card">
         {title}
       </h3>
       <ol aria-labelledby={id} className="tabular-nums">
@@ -66,13 +66,7 @@ function Column({
   );
 }
 
-export function GeneralManagerBoard({
-  ladder,
-  titleClassName,
-}: {
-  ladder: GeneralManagerLadder;
-  titleClassName: string;
-}) {
+export function GeneralManagerBoard({ ladder }: { ladder: GeneralManagerLadder }) {
   const { rows } = ladder;
   if (rows.length < SHOWN * 2) return null;
   const top = rows.slice(0, SHOWN);
@@ -80,7 +74,7 @@ export function GeneralManagerBoard({
   return (
     <section aria-labelledby="general-managers">
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2 border-b-4 border-foreground pb-3">
-        <h2 id="general-managers" className={titleClassName}>
+        <h2 id="general-managers" className="heading-section">
           General managers
         </h2>
         <Link

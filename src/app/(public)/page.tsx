@@ -90,10 +90,7 @@ export default async function HomePage(): Promise<ReactElement> {
     <div className="bg-muted text-foreground">
       <BrandMasthead ariaLabelledBy="statly-home-heading">
         <div className="mt-4 max-w-2xl space-y-4">
-          <h1
-            id="statly-home-heading"
-            className="text-balance font-display text-[clamp(2rem,5vw,3.5rem)] font-black leading-[0.95] tracking-[-0.04em]"
-          >
+          <h1 id="statly-home-heading" className="heading-hub text-balance">
             afl trades, fantasy and tipping.
           </h1>
           <p className="max-w-[54ch] font-sans text-base leading-relaxed sm:text-lg">
@@ -127,10 +124,7 @@ export default async function HomePage(): Promise<ReactElement> {
         className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-10 lg:py-16"
       >
         <div className="max-w-2xl">
-          <h2
-            id="statly-hubs-heading"
-            className="text-balance font-display text-3xl font-black tracking-[-0.03em] text-foreground sm:text-4xl"
-          >
+          <h2 id="statly-hubs-heading" className="heading-section text-balance text-foreground">
             Choose where to start
           </h2>
         </div>
@@ -143,9 +137,7 @@ export default async function HomePage(): Promise<ReactElement> {
             >
               <div>
                 <div className="flex items-center justify-between gap-3">
-                  <h3 className="font-display text-2xl font-black tracking-[-0.02em] text-foreground">
-                    {hub.name}
-                  </h3>
+                  <h3 className="heading-card text-foreground">{hub.name}</h3>
                   <span className="text-primary" aria-hidden="true">
                     <StatlyIcon name={hub.icon} className="size-6" />
                   </span>
@@ -190,10 +182,7 @@ export default async function HomePage(): Promise<ReactElement> {
           data-surface="paper"
         >
           <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-10 lg:py-16">
-            <FeaturedTradesStrip
-              trades={featuredTrades}
-              titleClassName="font-display text-3xl font-black tracking-[-0.03em] sm:text-4xl"
-            />
+            <FeaturedTradesStrip trades={featuredTrades} />
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2">
               <Link href="/afl" className={buttonStyles({ variant: 'primary', size: 'md' })}>
                 Open AFL Trades hub

@@ -80,7 +80,7 @@ export function ScoringSettingsPanel({
     <section className="border border-border bg-card p-5" aria-labelledby={titleId}>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h3 id={titleId} className="text-base font-semibold text-foreground">
+          <h3 id={titleId} className="heading-card text-foreground">
             Scoring settings
           </h3>
           <p className="mt-1 text-sm text-muted-foreground">

@@ -231,6 +231,22 @@ A trade has two sides, not a good side and a bad side: trade charts never use gr
 
 - Brand surfaces (masthead, posters, social, public site hero) set display lines lowercase with a full
   stop. In-app screen headings, section titles and tile headings are sentence case with no full stop.
+- A heading takes one of four sizes, defined once in `src/index.css`. It never sets a size of its own
+  at 16px or above:
+
+  | Class             | Use                                                                            | Phones | From 640px | Weight |
+  | ----------------- | ------------------------------------------------------------------------------ | ------ | ---------- | ------ |
+  | `heading-hub`     | The title of a product's front page                                            | 32px   | Up to 56px | 900    |
+  | `heading-page`    | A page's title: Players, Your comps, a league's or player's name               | 30px   | 36px       | 900    |
+  | `heading-section` | A section or league tab, and the title of a message page (not found, an error) | 24px   | 28px       | 800    |
+  | `heading-card`    | A card, panel, dialog or settings group                                        | 18px   | 18px       | 700    |
+
+- A smaller title (a draft rail panel, a category list, a group inside a card) is a UI label at body
+  size or below, and a dialog that holds its own sections takes `heading-section`. A title is always
+  larger than the titles inside it.
+  Every heading is Geist whatever its size. Three exceptions: the legal pages' section titles take
+  the `prose` size, the story collage keeps its own type, and the trade pages keep their four sizes in `tradeStory.css` (owner, 2026-10-18), where a trade's
+  headline sentence is Saira. `tests/unit/headingSizes.test.ts` checks this.
 - `body` sets tabular numerals; table numbers are right-aligned Saira, never centred.
 - `uppercase` only on labels and badges, never on navigation or group headings.
 - No display line leaves one word alone on its last line.

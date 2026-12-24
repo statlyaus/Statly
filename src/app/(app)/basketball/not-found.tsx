@@ -7,7 +7,7 @@ import { buttonStyles } from '@/components/ui/controlStyles';
 export default function BasketballLeagueNotFound() {
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
-      <h1 className="font-display text-2xl font-bold text-foreground">League not found</h1>
+      <h1 className="heading-section text-foreground">League not found</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         This basketball league doesn&apos;t exist, or it isn&apos;t one of yours.
       </p>

@@ -370,7 +370,7 @@ export function DraftScheduleField({
             <CalendarDays className="h-5 w-5" aria-hidden="true" />
           </span>
           <div>
-            <h3 id={headingId} className="text-base font-semibold text-foreground">
+            <h3 id={headingId} className="heading-card text-foreground">
               {heading}
             </h3>
             <p

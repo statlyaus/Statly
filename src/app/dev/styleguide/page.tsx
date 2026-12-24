@@ -106,7 +106,7 @@ export default function StyleGuidePage() {
   if (!isDevelopmentToolsEnabled()) notFound();
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
-      <h1 className="font-display text-4xl font-black">Style guide</h1>
+      <h1 className="heading-page">Style guide</h1>
       <p className="mt-2 max-w-2xl text-muted-foreground">
         Tokens, grounds and control recipes from src/index.css and controlStyles.ts. The rules are
         in docs/product/style-guide.md.
@@ -139,6 +139,10 @@ export default function StyleGuidePage() {
           <p className="font-display text-5xl leading-[0.9] font-black tracking-[-0.05em]">
             Display line
           </p>
+          <p className="heading-hub">heading-hub: a product&apos;s front page.</p>
+          <p className="heading-page">heading-page: a page</p>
+          <p className="heading-section">heading-section: a section or league tab</p>
+          <p className="heading-card">heading-card: a card or dialog</p>
           <p className="font-display text-[1.75rem] font-black">6–3</p>
           <p className="font-display text-base font-bold">UI: buttons, labels, tabs and names</p>
           <p className="font-display text-[0.6875rem] font-bold tracking-[0.1em] uppercase">
@@ -223,7 +227,7 @@ function SwatchGrid({ swatches }: { swatches: Swatch[] }) {
 function GroundSample({ className, label }: { className: string; label: string }) {
   return (
     <div className={`p-4 ${className}`}>
-      <h3 className="font-display text-lg font-extrabold">{label}</h3>
+      <h3 className="heading-card">{label}</h3>
       <p className="mt-1 text-sm">Body text on this ground.</p>
       <p className="text-sm text-muted-foreground">Secondary text on this ground.</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
