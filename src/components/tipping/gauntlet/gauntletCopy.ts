@@ -108,16 +108,6 @@ export function waitingText(view: PlayableGauntlet): string | null {
   }. Nobody can win the Gauntlet until ${until}.`;
 }
 
-/** The viewer's own match is one of those: it started hours ago, so it is not "on now". */
-export function ownResultIsLate(view: PlayableGauntlet): boolean {
-  const { pick, round, waitingOn } = view;
-  return (
-    pick?.outcome === 'pending' &&
-    waitingOn?.round === round &&
-    waitingOn.matches.some((match) => match.homeTeam === pick.club || match.awayTeam === pick.club)
-  );
-}
-
 /** Winners as the subject of a sentence, the viewer first as "You"; a long list becomes a count. */
 export function winnerNames(winners: readonly GauntletWinner[]): string {
   const youWon = winners.some((winner) => winner.isYou);

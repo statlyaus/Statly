@@ -176,8 +176,8 @@ A match that never gets a result (cancelled, or abandoned and not recorded yet) 
 and the Gauntlet cannot be won until that round is over. Statly never guesses a result or voids the
 match itself. Six hours after such a match starts, if a player who could still win has picked from it,
 the page names it to everyone (`waitingOn` in `gauntletRules.ts`), and moves to the next round so
-players can keep picking. Three hours later the missing-result check alerts us, and
-`npm run record-abandoned` records the match as abandoned
+players can keep picking. The hourly missing-result check alerts us nine hours after the
+start, and `npm run record-abandoned` records the match as abandoned
 ([runbook](../runbooks/monitoring-and-alerts.md#missing-afl-match-result)). The players who picked from
 it then stay in and get their club back, as in the table above.
 

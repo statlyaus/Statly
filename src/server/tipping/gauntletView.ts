@@ -140,6 +140,8 @@ export interface GauntletCard {
     readonly startTimeUtc: string | null;
     readonly outcome: GauntletOutcome;
     readonly margin: number | null;
+    /** The match started hours ago and still has no result, so it is not "on now". */
+    readonly resultLate: boolean;
   } | null;
   /** When the viewer must have picked by for `round`; null once there is nothing left to pick. */
   readonly pickBy: string | null;

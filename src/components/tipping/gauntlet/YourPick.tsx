@@ -7,7 +7,7 @@ import { getTeamName } from '@/lib/teamLogos';
 import { cn } from '@/lib/utils';
 
 import { formatMatchTime, roundLabel } from '../tippingFormat';
-import { countOf, gauntletHref, ownResultIsLate, type PlayableGauntlet } from './gauntletCopy';
+import { countOf, gauntletHref, type PlayableGauntlet } from './gauntletCopy';
 import { card, heading, smallText } from './gauntletStyles';
 
 /** The two grounds people call "the"; other venues read without it. */
@@ -51,7 +51,7 @@ export function YourPick({ view }: { readonly view: PlayableGauntlet }): ReactEl
       text = `The match moved to another round. It is too late to pick again, so you stay in and get ${club} back.`;
       break;
     default:
-      if (ownResultIsLate(view)) {
+      if (view.pick?.resultLate) {
         text = 'The match has no result yet. Win or draw and you stay in.';
         break;
       }

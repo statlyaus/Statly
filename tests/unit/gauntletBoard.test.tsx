@@ -113,6 +113,7 @@ const openPick = {
   startTimeUtc: '2026-04-19T05:15:00.000Z',
   outcome: 'open' as const,
   margin: null,
+  resultLate: false,
 };
 const beforeRoundOne: Partial<GauntletView> = {
   round: 1,
@@ -309,6 +310,7 @@ describe('GauntletBoard waiting on a late result', () => {
       startTimeUtc: late.startTimeUtc,
       outcome: 'pending' as const,
       margin: null,
+      resultLate: false,
     };
     const lastRound = {
       round: 24,
@@ -321,13 +323,13 @@ describe('GauntletBoard waiting on a late result', () => {
     const { rerender } = render(<GauntletBoard view={view(lastRound)} />);
     expect(text()).toContain('Your match is on now.');
     expect(text()).toContain('In play at the MCG');
-    rerender(
-      <GauntletBoard view={view({ ...lastRound, waitingOn: { round: 24, matches: [late] } })} />
-    );
+    rerender(<GauntletBoard view={view({ ...lastRound, pick: { ...pick, resultLate: true } })} />);
     expect(text()).toContain('Your match has no result yet.');
     expect(text()).toContain('The match has no result yet. Win or draw and you stay in.');
     expect(text()).not.toContain('on now');
     expect(text()).not.toContain('In play at');
+    rerender(<GauntletCard card={view({ ...lastRound, pick: { ...pick, resultLate: true } })} />);
+    expect(text()).toContain('Carlton is your Round 24 pick and the match has no result yet.');
   });
 });
 

@@ -240,6 +240,18 @@ describe('a result that never comes', () => {
     }
     expect((await game.view('uid-ann', now - 1)).waitingOn).toBeNull();
   });
+
+  it('says the viewer’s own result is late once the match cannot still be on', async () => {
+    const lastRound = FIXTURE.filter((row) => row.roundNumber <= 2);
+    const game = setup(PLAYERS, [...ROUND_ONE, ...results(2, 5, 5, null)], lastRound);
+    const now = startOf(2, 2) + 6 * HOUR;
+    expect((await game.card('uid-cat', now - 1)).pick?.resultLate).toBe(false);
+    expect((await game.card('uid-cat', now)).pick).toMatchObject({
+      outcome: 'pending',
+      resultLate: true,
+    });
+    expect((await game.card('uid-ann', now)).pick?.resultLate).toBe(false);
+  });
 });
 
 describe('names', () => {
@@ -395,6 +407,7 @@ describe('the result', () => {
         startTimeUtc: new Date(startOf(2)).toISOString(),
         outcome: 'lost',
         margin: 7,
+        resultLate: false,
       },
       pickBy: null,
       out: null,

@@ -162,8 +162,9 @@ Two failed or missed runs in a row open a Sentry issue.
 
 ## Missing AFL match result
 
-`netlify/functions/cron-afl-results.mts` calls `/api/cron/afl-results` hourly at :35 UTC. For every
-AFL game in the Firestore fixture that started this calendar year (UTC) and whose scheduled end (start + 3
+Cloud Scheduler (`infrastructure/fantasy-production/scheduler.tf`) calls `/api/cron/afl-results` hourly at
+:35 UTC. For every
+AFL game in the PostgreSQL fixture (`AflMatch`) that started this calendar year (UTC) and whose scheduled end (start + 3
 hours) was more than 6 hours ago, it looks for a current `AflMatchResult` row exactly as No Losers
 scoring joins one: same season, round and two clubs in either order, read from each side's
 `matchUid` (`src/server/etl/aflMatchJoinKey.ts`). Each game without one is logged as

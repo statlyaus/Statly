@@ -13,7 +13,6 @@ import {
   countOf,
   nextGauntletText,
   outText,
-  ownResultIsLate,
   sentenceCase,
   type PlayableGauntlet,
 } from './gauntletCopy';
@@ -66,7 +65,7 @@ function inStatus(view: PlayableGauntlet): string {
       : `${sentenceCase(countOf(gone, 'player has', 'players have'))} gone out in ${round} so far. `;
   switch (pick?.outcome) {
     case 'pending':
-      return `${players}${ownResultIsLate(view) ? 'Your match has no result yet.' : 'Your match is on now.'}`;
+      return `${players}${view.pick?.resultLate ? 'Your match has no result yet.' : 'Your match is on now.'}`;
     case 'won':
       return `${players}Your club won, so you stay in.`;
     case 'drew':

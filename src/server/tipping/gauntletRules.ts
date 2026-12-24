@@ -242,6 +242,9 @@ function toPlayer(userId: string, history: readonly PlayedRound[]): GauntletPlay
 const awaitingResult = (match: GauntletMatch) => match.started && !match.abandoned && !match.score;
 const withinResultWait = (match: GauntletMatch, now: Date) =>
   now.getTime() - match.startTimeUtc.getTime() < RESULT_WAIT_MS;
+/** Started so long ago that it is no longer "on now", and still has no result. */
+export const isResultLate = (match: GauntletMatch, now: Date): boolean =>
+  awaitingResult(match) && !withinResultWait(match, now);
 
 /**
  * Plays the whole pool. A player is in it when they have a pick for the first counted round, which
@@ -264,8 +267,7 @@ export function playGauntlet(
     if (contenders.length === 0 || !contenders.every((player) => player.history[index].settled)) {
       const late = matches.filter(
         (match) =>
-          awaitingResult(match) &&
-          !withinResultWait(match, season.now) &&
+          isResultLate(match, season.now) &&
           contenders.some((player) => player.history[index].match === match)
       );
       if (late.length > 0) waitingOn = { round, matches: late };

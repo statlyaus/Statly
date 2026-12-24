@@ -12,6 +12,7 @@ import {
   clubConflict,
   clubsLeft,
   gauntletSeason,
+  isResultLate,
   pickedMatch,
   playGauntlet,
   roundInPlay,
@@ -156,6 +157,7 @@ function buildCard(
           startTimeUtc: current.match?.startTimeUtc.toISOString() ?? null,
           outcome: current.outcome,
           margin: current.margin,
+          resultLate: current.match !== null && isResultLate(current.match, season.now),
         }
       : null,
     pickBy: pickBy?.toISOString() ?? null,
