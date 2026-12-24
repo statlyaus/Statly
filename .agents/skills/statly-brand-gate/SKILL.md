@@ -25,7 +25,7 @@ it does not restate it. Where the two disagree, the guide wins.
   time (who visits, what they click first, what the picture is, layout), then a worked example.
 - After two rejected iterations of the same thing, stop building. Ask what is wrong, one question at
   a time, and restate his answer before trying again. A third guess is how ten hero rounds happened.
-- Read the style guide's "Rules for agents" and "Owner decisions" before touching UI, plus the
+- Read the style guide's "Rules for agents" and "Exceptions" before touching UI, plus the
   section for what you are building (Components, Club colours, Content, Trade pages).
 
 ## 2. Build with the real parts

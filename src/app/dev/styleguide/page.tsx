@@ -97,7 +97,7 @@ const GROUNDS = [
 ] as const;
 
 /**
- * The living style guide (docs/product/style-guide.md, phase 6): every token, ground and control
+ * The living style guide (docs/product/style-guide.md): every token, ground and control
  * recipe, rendered from the same sources the app uses. Development only: it renders the not-found page
  * in production or without STATLY_ENABLE_DEV_TOOLS=true. The brand audit and axe run on it in
  * tests/e2e/styleguide.test.ts.
