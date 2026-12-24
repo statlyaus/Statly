@@ -61,17 +61,14 @@ describe('draft command routes', () => {
     expect(pickCommand).toContain('let userId = await getAuthenticatedUserId(request)');
   });
 
-  it('does not block HTTP pick responses on realtime side effects', () => {
+  it('tells the room about a pick before the request answers', () => {
     const pickCommand = read('src/server/draft/api/handlePickCommand.ts');
     const autoPickRoute = read('src/app/api/drafts/[id]/auto-pick/route.ts');
 
-    expect(pickCommand).toContain('after(publish)');
-    expect(pickCommand).toContain("scheduleDraftPublish(requestContext.draftId, 'pick', result)");
-    expect(pickCommand).not.toContain('await draftRealtimePublisher.publishCommandResult(result)');
-    expect(autoPickRoute).toContain("scheduleDraftPublish(draftId, 'auto-pick', result)");
-    expect(autoPickRoute).not.toContain(
-      'await draftRealtimePublisher.publishCommandResult(result)'
+    expect(pickCommand).toContain(
+      "await publishPickToRoom(requestContext.draftId, 'pick', result)"
     );
+    expect(autoPickRoute).toContain("await publishPickToRoom(draftId, 'auto-pick', result)");
   });
 
   it('supports the authenticated client POST path used by DraftContext.startDraft', () => {

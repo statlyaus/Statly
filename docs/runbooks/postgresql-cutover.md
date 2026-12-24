@@ -297,6 +297,38 @@ Afterwards, run the same command with `delete,LEAGUE_ID` in place of `add,LEAGUE
 deletes the league, its draft and its bots, so it needs the owner's go-ahead each time. Then
 remove the job with `gcloud run jobs delete statly-test-bots ${=R}`.
 
+### Turn the draft worker on and off
+
+The owner turned the draft worker off (0 instances) on 2026-12-24 to save money. While it is off, no
+scheduled draft starts by itself and nobody makes a pick whose clock has run out. The commissioner can
+still start the draft and make overdue picks by hand. The room marks the pick overdue, but nothing says
+that the worker is off.
+
+Turn it on at least 10 minutes before the start time, because it opens the draft lobby 5 minutes before.
+If it comes on more than 15 minutes after the start time, the commissioner has to start the draft. Turn
+it off when the draft has finished. A deploy leaves the count alone, but `tofu apply` sets it back to
+`worker_instance_count`, which defaults to 1.
+
+```sh
+gcloud beta run worker-pools update statly-fantasy-draft-worker \
+  --project=statly-4cbed --region=australia-southeast2 --scaling=1   # --scaling=0 turns it off
+```
+
+### Rehearsal on 2026-12-25
+
+One coach and three bots drafted 24 picks on `fantasy.statly.com.au` with a 30-second clock.
+
+| Check                                     | Result                                                        |
+| ----------------------------------------- | ------------------------------------------------------------- |
+| Scheduled start                           | live 0.2 seconds after its time                               |
+| Pick clock                                | every auto-pick landed 30.2 to 30.7 seconds after the last    |
+| Queue                                     | skipped a player already taken and took the next one          |
+| Network cut for 70 seconds                | the room said so, and showed the missed picks 8 seconds after |
+| Double click on a pick                    | one pick                                                      |
+| Pause and resume                          | nobody was picked for while paused, and the draft carried on  |
+| Finished rosters                          | 24 different players, and every team filled its positions     |
+| A coach's own pick appearing on the board | 3 to 10 seconds, because it was announced after the reply     |
+
 ## Completion record
 
 Link from the go-live ticket:
