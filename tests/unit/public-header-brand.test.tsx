@@ -58,10 +58,12 @@ describe('PublicHeaderBrand', () => {
     expect(report).toBeNull();
   });
 
-  it('shows the logo when the masthead is missing, so the bar is never left without one', () => {
+  // The error page can stand in for a masthead page. Its logo keeps its own row: only a logo that
+  // arrives on scroll may overlap the page.
+  it('shows the logo as on any other page when the masthead is missing', () => {
     navigation.pathname = '/';
     render(page(false));
-    expect(state()).toBe('revealed');
+    expect(state()).toBe('fixed');
   });
 
   it('starts hidden again on the next masthead page', () => {

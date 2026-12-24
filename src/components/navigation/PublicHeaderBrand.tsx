@@ -20,32 +20,36 @@ const MASTHEAD_PATHS: ReadonlySet<string> = new Set(['/', '/afl']);
 export function PublicHeaderBrand() {
   const pathname = usePathname() ?? '';
   const hasMasthead = MASTHEAD_PATHS.has(pathname);
-  const [scrolledPastOn, setScrolledPastOn] = useState<string | null>(null);
+  // Which masthead page the logo shows on, and why: scrolled past, or no wordmark there (an error page).
+  const [shownOn, setShownOn] = useState<{
+    readonly pathname: string;
+    readonly brand: 'revealed' | 'fixed';
+  } | null>(null);
 
   useEffect(() => {
     if (!hasMasthead) return undefined;
     const wordmark = document.querySelector('[data-masthead-wordmark]');
     if (!wordmark) {
-      setScrolledPastOn(pathname);
+      setShownOn({ pathname, brand: 'fixed' });
       return undefined;
     }
     const barHeight = document.querySelector('[data-sticky-header="public"]')?.clientHeight ?? 0;
     const observer = new IntersectionObserver(
-      ([entry]) => setScrolledPastOn(entry?.isIntersecting ? null : pathname),
+      ([entry]) => setShownOn(entry?.isIntersecting ? null : { pathname, brand: 'revealed' }),
       { rootMargin: `-${barHeight}px 0px 0px 0px` }
     );
     observer.observe(wordmark);
     return () => observer.disconnect();
   }, [hasMasthead, pathname]);
 
-  const shown = !hasMasthead || scrolledPastOn === pathname;
+  const brand = !hasMasthead ? 'fixed' : shownOn?.pathname === pathname ? shownOn.brand : 'hidden';
 
   return (
     <div
-      data-brand={hasMasthead ? (shown ? 'revealed' : 'hidden') : 'fixed'}
+      data-brand={brand}
       className={cn(
         'flex shrink-0 items-center transition-[max-width,opacity,visibility] duration-200 ease-out max-sm:h-11 max-sm:basis-full',
-        shown ? 'max-w-full sm:max-w-44' : 'invisible max-w-0 opacity-0 max-sm:hidden'
+        brand !== 'hidden' ? 'max-w-full sm:max-w-44' : 'invisible max-w-0 opacity-0 max-sm:hidden'
       )}
     >
       <Link
