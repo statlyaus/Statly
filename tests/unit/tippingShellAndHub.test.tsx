@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 const navigation = vi.hoisted(() => ({ pathname: '/tipping/hub' }));
 vi.mock('next/navigation', () => ({
   usePathname: () => navigation.pathname,
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
 
@@ -24,10 +25,22 @@ vi.mock('@/contexts/AuthContext', () => ({
 }));
 
 import { AflTradesSubNav } from '@/components/aflTradesHome/AflTradesSubNav';
+import { FantasyHomePage } from '@/components/fantasyHome/FantasyHomePage';
+import MainNavigation from '@/components/navigation/MainNavigation';
 import { getStatlyProductHref } from '@/components/navigation/statlyProducts';
 import { TippingAppShell } from '@/components/tipping/TippingAppShell';
 import { TippingHomePage } from '@/components/tipping/TippingHomePage';
 import { TippingHub } from '@/components/tipping/TippingHub';
+
+function productBarLinks() {
+  return within(screen.getByRole('navigation', { name: 'Statly' }))
+    .getAllByRole('link')
+    .map((link) => [
+      link.textContent,
+      link.getAttribute('href'),
+      link.getAttribute('aria-current'),
+    ]);
+}
 
 describe('TippingAppShell isolation and cross-product links', () => {
   it('renders Tipping-only primary navigation and excludes Fantasy app chrome', () => {
@@ -60,10 +73,13 @@ describe('TippingAppShell isolation and cross-product links', () => {
     expect(screen.queryByRole('link', { name: 'Dashboard' })).toBeNull();
     expect(screen.queryByPlaceholderText('Search players')).toBeNull();
 
-    // Cross-product switcher and ecosystem footer connect Tipping to Trades and Fantasy.
-    expect(
-      screen.getByRole('button', { name: /Tipping\s+— switch Statly product/i })
-    ).toBeInTheDocument();
+    // The row above the header and the footer connect Tipping to the rest of Statly.
+    expect(productBarLinks()).toEqual([
+      ['Home', 'https://statly.com.au', null],
+      ['AFL Trades', 'https://statly.com.au/afl', null],
+      ['Fantasy', 'https://fantasy.statly.com.au', null],
+      ['Tipping', '/tipping/hub', 'true'],
+    ]);
     const footerProducts = screen.getByRole('navigation', { name: 'Statly products' });
     expect(within(footerProducts).getByRole('link', { name: 'Statly home' })).toHaveAttribute(
       'href',
@@ -96,11 +112,43 @@ describe('TippingAppShell isolation and cross-product links', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('respects currentHref override for signed-out product landing switchers', () => {
+  it('respects currentHref override for signed-out product landing pages', () => {
     expect(getStatlyProductHref('tipping', 'tipping')).toBe('/tipping/hub');
     expect(getStatlyProductHref('tipping', 'tipping', { currentHref: '/' })).toBe('/');
     expect(getStatlyProductHref('fantasy', 'fantasy')).toBe('/dashboard');
     expect(getStatlyProductHref('fantasy', 'fantasy', { currentHref: '/' })).toBe('/');
+  });
+});
+
+describe('the way back to statly.com.au from Fantasy and Tipping', () => {
+  it.each([
+    [
+      'the signed-in Fantasy header',
+      <MainNavigation key="app" />,
+      ['Fantasy', '/dashboard', 'true'],
+      ['Tipping', 'https://tipping.statly.com.au', null],
+    ],
+    [
+      'the Fantasy landing page',
+      <FantasyHomePage key="fantasy" />,
+      ['Fantasy', '/', 'true'],
+      ['Tipping', 'https://tipping.statly.com.au', null],
+    ],
+    [
+      'the Tipping landing page',
+      <TippingHomePage key="tipping" />,
+      ['Fantasy', 'https://fantasy.statly.com.au', null],
+      ['Tipping', '/', 'true'],
+    ],
+  ])('shows Home and AFL Trades on %s without opening a menu', (_name, page, fantasy, tipping) => {
+    navigation.pathname = '/dashboard';
+    render(page);
+    expect(productBarLinks()).toEqual([
+      ['Home', 'https://statly.com.au', null],
+      ['AFL Trades', 'https://statly.com.au/afl', null],
+      fantasy,
+      tipping,
+    ]);
   });
 });
 

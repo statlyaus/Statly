@@ -11,10 +11,10 @@ function readRepoFile(path: string): string {
 
 describe('audited navigation destination contract', () => {
   it('sends Fantasy controls to the canonical workspace', () => {
-    const fantasyNavigation = publicNavigationItems.find((item) => item.name === 'Fantasy');
+    const fantasyNavigation = publicNavigationItems.find((item) => item.name === 'Dashboard');
 
     expect(fantasyNavigation).toMatchObject({
-      name: 'Fantasy',
+      name: 'Dashboard',
       href: '/dashboard',
       description: 'Open your fantasy workspace and leagues',
     });

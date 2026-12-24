@@ -119,7 +119,7 @@ quiet panels (`#f1efe8`). It changes `--background` and `--muted` only. Every ne
 - Inside Fantasy the danger button is red words on white (`--product-danger`), so it never matches the
   main button.
 - Buttons on a product's bar keep `hover:bg-brand-bar-hover`.
-- The product switcher shows each icon on a 36px square of its product's colour.
+- The product list in the phone menu shows each icon on a 36px square of its product's colour.
 - Sign-in, sign-up and password pages take the colour of the product being signed in to, with the MCG
   drawing below the words, never behind them.
 - The draft room has no app bar. Its way-out bar is the red ground inside a `data-product="fantasy"`
@@ -305,8 +305,12 @@ stays ink. A queued alert floats with the floating cut and hard shadow.
 Every header is the same flat bar in its product's colour, with the wordmark and text tabs. The current
 place is a 3px underline plus heavier type, and keeps its width so the row never shifts. Tabs scroll
 sideways on phones with a fade at the edge. A header never cuts a link off: when they do not all fit,
-all of them move into the menu, which for signed-in Fantasy is below 1280px. The product switcher,
-league switcher and account menu are hand-cut buttons.
+all of them move into the menu, which for signed-in Fantasy is below 1280px. The league
+switcher and account menu are hand-cut buttons.
+
+Above the Fantasy and Tipping headers sits a 44px row in the same colour with Home, AFL Trades, Fantasy
+and Tipping (`StatlyProductBar`), at every width. It scrolls away while the header sticks. Links to
+other products NEVER sit only inside a dropdown.
 
 ### Cards
 

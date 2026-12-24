@@ -20,7 +20,7 @@ import { GlobalNotificationBell } from './GlobalNotificationBell';
 import LeagueSwitcher from './LeagueSwitcher';
 
 import { NavDropdown } from './NavDropdown';
-import { StatlyProductList, StatlyProductSwitcher } from './StatlyProductSwitcher';
+import { StatlyProductBar, StatlyProductList } from './StatlyProductNav';
 import { TabText } from './TabText';
 import {
   isDraftHubPath,
@@ -89,6 +89,11 @@ export default function MainNavigation({
     <>
       <AlertContainer alerts={alerts} onRemove={removeAlert} />
 
+      <StatlyProductBar
+        current="fantasy"
+        currentHref={brandHref}
+        className="max-w-[var(--app-shell-max-width)] lg:px-8"
+      />
       <header
         data-sticky-header="app"
         className="ground-red sticky top-0 z-50 border-b border-transparent print:hidden"
@@ -99,8 +104,6 @@ export default function MainNavigation({
             <Link href={brandHref} aria-label="Statly" className="flex min-w-0 items-center">
               <StatlyWordmark className="mr-4" />
             </Link>
-            <span aria-hidden="true" className="hidden h-6 w-px bg-border sm:block" />
-            <StatlyProductSwitcher current="fantasy" className="hidden sm:inline-flex" />
           </div>
 
           <nav
@@ -210,8 +213,9 @@ export default function MainNavigation({
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
               className={cn(
-                // Taller than a short window once open, so the menu itself scrolls.
-                'ground-white max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-border bg-card',
+                // Taller than a short window once open, so the menu itself scrolls. 45px is the links
+                // row above the header.
+                'ground-white max-h-[calc(100dvh-4rem-45px)] overflow-y-auto border-t border-border bg-card',
                 barFrom.hide
               )}
             >

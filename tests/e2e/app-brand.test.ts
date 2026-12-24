@@ -146,7 +146,7 @@ test('the wide desktop header, with the league switcher, follows the brand', asy
   await authenticateAsDevelopmentUser(page);
   await page.goto('/dashboard');
   await heading(1)(page);
-  // The switcher is a hand-cut control on the red bar, like the product switcher beside it.
+  // The switcher is a hand-cut control on the red bar.
   const switcher = page.getByRole('banner').locator('[aria-haspopup="dialog"]').first();
   await expect(switcher).toBeVisible({ timeout: 30_000 });
   await expect(switcher).toHaveCSS('color', 'rgb(255, 255, 255)');
