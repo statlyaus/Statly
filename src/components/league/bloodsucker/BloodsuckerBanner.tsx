@@ -54,10 +54,7 @@ export function BloodsuckerBanner({
           <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.18em] text-destructive-text">
             Bloodsucker league
           </p>
-          <h2
-            id="bloodsucker-banner-title"
-            className={`mt-1 font-semibold ${compact ? 'text-base' : 'text-lg'}`}
-          >
+          <h2 id="bloodsucker-banner-title" className="heading-card mt-1">
             {bloodsucker ? (
               <>
                 The Bloodsucker is {bloodsucker.teamName}

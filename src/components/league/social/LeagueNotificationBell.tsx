@@ -133,7 +133,7 @@ export function LeagueNotificationBell({
           className="w-[min(22rem,calc(100vw-2rem))] bg-card p-3 text-foreground"
         >
           <div className="flex items-center justify-between gap-2 pb-2">
-            <h2 className="text-base font-semibold">Notifications</h2>
+            <h2 className="heading-card">Notifications</h2>
             {unread > (list?.toReview ?? 0) ? (
               <button
                 type="button"

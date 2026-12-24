@@ -27,7 +27,7 @@ export default function AccountSettingsClient(): ReactElement {
       {settings.dialog}
 
       <header>
-        <h1 className="font-display text-3xl font-black tracking-tight text-foreground">Account</h1>
+        <h1 className="heading-page text-foreground">Account</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Manage your sign-in methods, two-factor authentication and account data.
         </p>

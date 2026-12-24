@@ -13,10 +13,7 @@ export function MyTeamHeader({ team }: { team: MyTeamPanelState }): React.JSX.El
   return (
     <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <h2
-          id="my-team-heading"
-          className="font-display text-2xl font-bold leading-tight text-foreground"
-        >
+        <h2 id="my-team-heading" className="heading-section text-foreground">
           My team
         </h2>
         <p className="text-sm text-muted-foreground">

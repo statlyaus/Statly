@@ -52,7 +52,7 @@ export function TeamCategoryProfileTable({
     <section aria-labelledby="team-profile-heading" className="border border-border bg-background">
       <div className="flex flex-col gap-3 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 id="team-profile-heading" className="text-base font-semibold text-foreground">
+          <h2 id="team-profile-heading" className="heading-card text-foreground">
             {profile.teamName}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">

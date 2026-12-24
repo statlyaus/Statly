@@ -38,7 +38,7 @@ export default async function AflHubPage(): Promise<ReactElement> {
       ) : (
         <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
           <header className="max-w-3xl">
-            <h1 className="text-balance font-display text-4xl font-bold leading-tight text-foreground sm:text-5xl">
+            <h1 className="heading-page text-balance text-foreground">
               Which club came out ahead in every AFL trade since 2019
             </h1>
             <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1">

@@ -144,7 +144,7 @@ const PlayerChart: React.FC<Props> = ({
     <section className="border border-border bg-card p-4" aria-labelledby={titleId}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 id={titleId} className="text-lg font-semibold text-card-foreground">
+          <h2 id={titleId} className="heading-card text-card-foreground">
             Recent performance
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -228,7 +228,7 @@ const PlayerChart: React.FC<Props> = ({
         ) : (
           <div className="flex h-full items-center justify-center p-5 text-center">
             <div>
-              <h3 className="text-base font-semibold text-card-foreground">
+              <h3 className="text-sm font-semibold text-card-foreground">
                 {hasAggregateStats ? 'Season profile available' : 'No performance data yet'}
               </h3>
               <p className="mt-2 max-w-sm text-sm text-muted-foreground">

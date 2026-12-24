@@ -27,7 +27,7 @@ function MatchupOdds({ matchup, leagueId }: { matchup: MatchupView; leagueId: st
       aria-labelledby="overview-odds-heading"
       className="rounded-lg border border-border bg-card p-4"
     >
-      <h2 id="overview-odds-heading" className="font-display text-lg font-bold text-foreground">
+      <h2 id="overview-odds-heading" className="heading-card text-foreground">
         Projected result
       </h2>
       {projection.outcome ? (
@@ -93,7 +93,7 @@ function TopPickups({
       aria-labelledby="overview-pickups-heading"
       className="rounded-lg border border-border bg-card p-4"
     >
-      <h2 id="overview-pickups-heading" className="font-display text-lg font-bold text-foreground">
+      <h2 id="overview-pickups-heading" className="heading-card text-foreground">
         Best adds this week
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">

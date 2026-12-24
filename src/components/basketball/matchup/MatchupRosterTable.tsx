@@ -26,7 +26,7 @@ export function MatchupRosterTable({
   return (
     <section aria-label={title} className="space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <h2 className="font-display text-lg font-bold text-foreground">{title}</h2>
+        <h2 className="heading-card text-foreground">{title}</h2>
         <p className="text-xs text-muted-foreground">
           Left: NBA games left · Starts: simulated starts left · Done: days counted · categories:
           projected rest of week

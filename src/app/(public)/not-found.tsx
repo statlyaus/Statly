@@ -14,7 +14,7 @@ export default function PublicNotFound() {
     <div className="flex min-h-[60vh] items-center justify-center bg-background p-4 text-foreground">
       <div className="max-w-md text-center">
         <p className="mb-2 font-mono text-sm text-muted-foreground">404</p>
-        <h1 className="mb-2 text-2xl font-semibold">Page not found</h1>
+        <h1 className="heading-section mb-2">Page not found</h1>
         <p className="mb-6 text-muted-foreground">There is no page at this address.</p>
         <Link href="/" className={buttonStyles({ variant: 'primary' })}>
           Go home

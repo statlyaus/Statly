@@ -272,7 +272,7 @@ export function AflTradePackageEvaluationPanel({ narrative }: { narrative: Narra
             >
               <header className="flex items-start justify-between gap-3 border-b border-border bg-muted/40 p-4">
                 <div>
-                  <h3 className="text-lg font-semibold text-foreground">{club.clubName}</h3>
+                  <h3 className="heading-card text-foreground">{club.clubName}</h3>
                   <p className="text-xs text-muted-foreground">Complete club package</p>
                 </div>
                 <div className="flex items-center gap-3">

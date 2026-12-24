@@ -86,10 +86,7 @@ export function StandingsPastSeasons({
     <div className="space-y-8">
       {data.seasons.map(({ seasonId, label, result }) => (
         <section key={seasonId} aria-labelledby={`past-season-${seasonId}`} className="space-y-3">
-          <h3
-            id={`past-season-${seasonId}`}
-            className="font-display text-xl font-bold text-foreground"
-          >
+          <h3 id={`past-season-${seasonId}`} className="heading-section text-foreground">
             {label}
           </h3>
           {result ? (
@@ -240,10 +237,7 @@ function FinalsResults({
     memberId ? teams[memberId].teamName : 'To be confirmed';
   return (
     <div className="space-y-2">
-      <h4
-        id={`past-finals-${seasonId}`}
-        className="font-display text-base font-bold text-foreground"
-      >
+      <h4 id={`past-finals-${seasonId}`} className="heading-card text-foreground">
         Finals
       </h4>
       <ul

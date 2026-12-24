@@ -181,9 +181,7 @@ function DefaultErrorFallback({
           <AlertTriangle aria-hidden="true" />
         </div>
 
-        <h2
-          className={`${isPageLevel ? 'text-2xl' : 'text-lg'} mb-2 font-semibold text-foreground`}
-        >
+        <h2 className={`${isPageLevel ? 'heading-section' : 'heading-card'} mb-2 text-foreground`}>
           {isPageLevel ? 'Page Error' : 'Something went wrong'}
         </h2>
 

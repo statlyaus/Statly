@@ -47,7 +47,7 @@ export function LeaguePanelError({
       aria-labelledby="league-panel-error-heading"
       className="flex min-h-48 flex-col justify-center rounded-xl border border-destructive-text/30 bg-destructive-soft p-6"
     >
-      <h2 id="league-panel-error-heading" className="text-lg font-semibold text-foreground">
+      <h2 id="league-panel-error-heading" className="heading-card text-foreground">
         This league section could not be loaded
       </h2>
       <p className="mt-2 max-w-2xl text-sm text-muted-foreground">

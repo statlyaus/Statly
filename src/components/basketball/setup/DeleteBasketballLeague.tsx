@@ -44,7 +44,7 @@ export function DeleteBasketballLeague({ leagueId, name }: { leagueId: string; n
       aria-labelledby="bb-delete-title"
       className="grid gap-4 border-t border-border py-6 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8"
     >
-      <h2 id="bb-delete-title" className="font-display text-lg font-bold text-foreground">
+      <h2 id="bb-delete-title" className="heading-card text-foreground">
         Delete league
       </h2>
       <div className="flex flex-col items-start gap-3">

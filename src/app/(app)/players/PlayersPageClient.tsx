@@ -147,7 +147,7 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
   return (
     <div className="mx-auto flex w-full max-w-[var(--app-shell-max-width)] flex-col gap-4 px-4 py-6 sm:px-6 lg:px-8">
       <header>
-        <h1 className="text-2xl font-semibold text-foreground">Players</h1>
+        <h1 className="heading-page text-foreground">Players</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Per-game averages in the default scoring categories
           {season ? `, ${season} season` : ''}. Select a column to rank players by it.

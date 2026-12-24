@@ -101,9 +101,9 @@ export function TradeLadder({
     <section aria-labelledby="trade-ladder" className="flex flex-col gap-5">
       <h2
         id="trade-ladder"
-        className="flex items-end gap-3 border-b-4 border-foreground pb-3 font-display text-5xl leading-[1.08] font-extrabold sm:text-6xl"
+        className="heading-section flex items-end gap-3 border-b-4 border-foreground pb-3"
       >
-        <StatlyIcon name="ladder" className="size-10 sm:size-12" />
+        <StatlyIcon name="ladder" className="size-7 sm:size-8" />
         The trade ladder
       </h2>
 

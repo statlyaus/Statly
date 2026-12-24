@@ -35,7 +35,7 @@ export function OverviewCard({
     <section aria-labelledby={id} className="overflow-hidden border border-border bg-card">
       <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
         <div className="min-w-0">
-          <h2 id={id} className="font-display text-lg font-bold leading-tight text-foreground">
+          <h2 id={id} className="heading-card text-foreground">
             {title}
           </h2>
           {subtitle ? <p className="text-xs text-muted-foreground">{subtitle}</p> : null}
@@ -111,10 +111,7 @@ export function SetupChecklist({
       className="overflow-hidden border border-border bg-card"
     >
       <header className="border-b border-border px-4 py-3">
-        <h2
-          id="overview-setup-heading"
-          className="font-display text-lg font-bold leading-tight text-foreground"
-        >
+        <h2 id="overview-setup-heading" className="heading-card text-foreground">
           Get your league ready
         </h2>
       </header>
@@ -218,10 +215,7 @@ export function ThisRoundCard({
       className="overflow-hidden border border-border bg-card"
     >
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border px-4 py-3">
-        <h2
-          id="overview-round-heading"
-          className="font-display text-lg font-bold leading-tight text-foreground"
-        >
+        <h2 id="overview-round-heading" className="heading-card text-foreground">
           {roundLabel}
         </h2>
         {statusLine ? (

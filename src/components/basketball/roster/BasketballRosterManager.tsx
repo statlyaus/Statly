@@ -97,10 +97,7 @@ export function BasketballRosterManager({
           aria-labelledby="bb-opponent-title"
           className="scroll-mt-24 border border-border bg-card p-4"
         >
-          <h2
-            id="bb-opponent-title"
-            className="mb-3 font-display text-lg font-bold text-foreground"
-          >
+          <h2 id="bb-opponent-title" className="heading-card mb-3 text-foreground">
             This week&apos;s opponent
           </h2>
           <OpponentPicker
@@ -120,7 +117,7 @@ export function BasketballRosterManager({
           className="scroll-mt-24 border border-border bg-card p-4"
         >
           <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-            <h2 id="bb-add-title" className="font-display text-lg font-bold text-foreground">
+            <h2 id="bb-add-title" className="heading-card text-foreground">
               Add players
             </h2>
             <div className="flex items-center gap-2">
@@ -193,7 +190,7 @@ export function BasketballRosterManager({
               <h2
                 id={rosterHeadingId(group.key)}
                 tabIndex={-1}
-                className="font-display text-lg font-bold text-foreground outline-none"
+                className="heading-card text-foreground outline-none"
               >
                 {group.name}
               </h2>

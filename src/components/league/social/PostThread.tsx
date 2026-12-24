@@ -206,7 +206,7 @@ export default function PostThread({
           ) : null}
           <h2
             id="social-thread-heading"
-            className="mt-3 text-xl font-semibold tracking-tight text-foreground"
+            className="heading-section mt-3 text-foreground break-words"
           >
             {post.title}
           </h2>

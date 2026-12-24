@@ -40,7 +40,7 @@ export function TeamDetailsSection({
     <section className="border border-border bg-card p-5" aria-labelledby={titleId}>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)] lg:items-start">
         <div>
-          <h3 id={titleId} className="text-base font-semibold text-foreground">
+          <h3 id={titleId} className="heading-card text-foreground">
             Team details
           </h3>
           <div className="mt-4 grid gap-4">

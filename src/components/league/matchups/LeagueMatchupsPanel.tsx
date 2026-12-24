@@ -130,10 +130,7 @@ export function LeagueMatchupsPanel({
     <section className="min-w-0 space-y-4" aria-labelledby="league-matchups-heading">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2
-            id="league-matchups-heading"
-            className="font-display text-2xl font-bold leading-tight text-foreground"
-          >
+          <h2 id="league-matchups-heading" className="heading-section text-foreground">
             Matchups
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -264,9 +261,7 @@ function TeamBoxScores({ matchup }: { matchup: MatchupModel }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="font-display text-lg font-bold text-foreground">
-          Player stats · Round {matchup.round ?? ''}
-        </h3>
+        <h3 className="heading-card text-foreground">Player stats · Round {matchup.round ?? ''}</h3>
         <p className="text-xs text-muted-foreground">
           On-field and interchange players · – means no stats yet
         </p>

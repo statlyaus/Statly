@@ -31,8 +31,7 @@ export const draftHubHeaderShellClass =
 
 export const draftHubHeaderKickerClass = 'text-xs font-semibold text-muted-foreground';
 
-export const draftHubHeaderTitleClass =
-  'mt-1 font-display text-3xl font-bold text-foreground md:text-4xl';
+export const draftHubHeaderTitleClass = 'heading-page mt-1 text-foreground';
 
 export const draftHubHeaderDescriptionClass =
   'mt-2 max-w-3xl text-sm leading-6 text-muted-foreground md:text-base';

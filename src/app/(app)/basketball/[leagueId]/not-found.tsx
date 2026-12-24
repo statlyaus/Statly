@@ -12,7 +12,7 @@ export default function BasketballLeaguePageNotFound() {
   const leagueId = useParams<{ leagueId: string }>()?.leagueId ?? '';
   return (
     <div className="rounded-lg border border-border bg-card p-6">
-      <h1 className="font-display text-xl font-bold text-foreground">Page not found</h1>
+      <h1 className="heading-section text-foreground">Page not found</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         This league has no page at that address. Pick a section above.
       </p>

@@ -43,7 +43,7 @@ export function DraftTradesExplorerFilters({ explorer }: { explorer: DraftTrades
       <div className="mb-4 flex flex-col gap-2 border-b border-border pb-4 md:flex-row md:items-end md:justify-between">
         <div className="max-w-2xl">
           <p className="text-xs font-semibold text-muted-foreground">Refine results</p>
-          <h3 className="mt-1 text-lg font-semibold text-foreground">Narrow the market fast</h3>
+          <h3 className="heading-card mt-1 text-foreground">Narrow the market fast</h3>
           <p className="mt-1 text-sm text-muted-foreground">
             Use season, club, type, and search together to reduce the trade index to the exact slice
             you want to inspect.

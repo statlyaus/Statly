@@ -85,7 +85,7 @@ export default async function BasketballOutlookPage({
       ) : (
         <>
           <section aria-labelledby="outlook-players" className="scroll-mt-20 space-y-3">
-            <h2 id="outlook-players" className="font-display text-xl font-bold text-foreground">
+            <h2 id="outlook-players" className="heading-section text-foreground">
               Players
             </h2>
             <OutlookFilters path={path} params={query} query={tableQuery} />
@@ -128,7 +128,7 @@ export default async function BasketballOutlookPage({
 
           <section aria-labelledby="outlook-movers" className="space-y-3">
             <div>
-              <h2 id="outlook-movers" className="font-display text-xl font-bold text-foreground">
+              <h2 id="outlook-movers" className="heading-section text-foreground">
                 Biggest movers
               </h2>
               <p className="text-sm text-muted-foreground">

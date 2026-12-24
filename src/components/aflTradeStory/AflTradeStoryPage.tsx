@@ -80,7 +80,9 @@ export function AflTradeStoryPage({ model }: { model: AflTradePageModel }) {
         <header>
           {audience === 'public' ? null : (
             <>
-              <h1 className="max-w-[24ch] text-balance ts-head font-semibold">{headline(model)}</h1>
+              <h1 className="max-w-[24ch] text-balance font-sans ts-head font-semibold">
+                {headline(model)}
+              </h1>
               <p className="mt-1 ts-body text-muted-foreground">
                 <TradeName clubs={story.trade.clubs} /> trade, {story.trade.year}
               </p>

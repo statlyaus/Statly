@@ -256,7 +256,7 @@ export default function ModularDashboard({
     <div className="min-h-screen bg-muted">
       <div className="mx-auto flex max-w-[var(--app-shell-max-width)] flex-col gap-5 px-4 pb-12 pt-6 sm:px-6 lg:px-8 2xl:px-10">
         <header className="flex flex-wrap items-end justify-between gap-4">
-          <h1 className="font-display text-3xl font-bold text-foreground">Your leagues</h1>
+          <h1 className="heading-page text-foreground">Your leagues</h1>
           {state.kind !== 'ready' || leagues.length > 0 ? (
             <div className="flex gap-2">
               <SecondaryLink href="/leagues/join">Join league</SecondaryLink>

@@ -44,10 +44,7 @@ export default function AflDraftTradeOutcomeMethodologyPage() {
         <p className="text-xs font-semibold text-muted-foreground">
           Factual outcomes · release status
         </p>
-        <h2
-          id="outcome-methodology-heading"
-          className="mt-2 text-3xl font-bold tracking-tight text-foreground"
-        >
+        <h2 id="outcome-methodology-heading" className="heading-section mt-2 text-foreground">
           How Statly checks AFL Draft &amp; Trade outcomes
         </h2>
         <p className="mt-4 max-w-3xl text-sm leading-7 text-muted-foreground sm:text-base">
@@ -62,7 +59,7 @@ export default function AflDraftTradeOutcomeMethodologyPage() {
       </section>
 
       <section aria-labelledby="check-state-heading">
-        <h2 id="check-state-heading" className="text-2xl font-bold text-foreground">
+        <h2 id="check-state-heading" className="heading-section text-foreground">
           What each check label means
         </h2>
         <div className="mt-5 grid gap-4 md:grid-cols-2">
@@ -82,7 +79,7 @@ export default function AflDraftTradeOutcomeMethodologyPage() {
         aria-labelledby="source-boundary-heading"
         className="border border-border bg-muted/35 p-6 sm:p-8"
       >
-        <h2 id="source-boundary-heading" className="text-2xl font-bold text-foreground">
+        <h2 id="source-boundary-heading" className="heading-section text-foreground">
           Source, fitzRoy, and database roles
         </h2>
         <div className="mt-4 grid gap-5 text-sm leading-7 text-muted-foreground lg:grid-cols-3">
@@ -115,7 +112,7 @@ export default function AflDraftTradeOutcomeMethodologyPage() {
         aria-labelledby="ownership-heading"
         className="border border-border bg-card p-6 text-card-foreground"
       >
-        <h2 id="ownership-heading" className="text-xl font-semibold text-foreground">
+        <h2 id="ownership-heading" className="heading-card text-foreground">
           Separate from Statly Fantasy
         </h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">

@@ -21,7 +21,7 @@ export function OutcomeReleaseDetails({
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 id="active-outcome-release-heading" className="text-base font-semibold">
+          <h3 id="active-outcome-release-heading" className="heading-card">
             Exact factual release
           </h3>
           <p className="mt-1 text-sm leading-6 text-muted-foreground">

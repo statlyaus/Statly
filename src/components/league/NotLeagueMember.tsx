@@ -13,7 +13,7 @@ export function NotLeagueMember({ leagues }: { leagues: MemberLeagueOption[] }) 
   return (
     <div className="px-4 py-10">
       <section className="mx-auto max-w-lg border border-border bg-card p-6 text-card-foreground">
-        <h1 className="text-xl font-semibold">You&apos;re not in this league</h1>
+        <h1 className="heading-section">You&apos;re not in this league</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           This league isn&apos;t one of yours, or the link is out of date. Only a league&apos;s
           teams can see it.

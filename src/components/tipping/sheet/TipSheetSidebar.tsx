@@ -74,10 +74,7 @@ export function TipSheetSidebar({
         className="ground-white border border-border bg-card p-5"
       >
         <div className="flex items-center justify-between gap-2">
-          <h2
-            id="round-scorecard-heading"
-            className="font-display text-base font-extrabold text-foreground"
-          >
+          <h2 id="round-scorecard-heading" className="heading-card text-foreground">
             {roundLabel(round)} summary
           </h2>
           {jokerActiveHere ? (
@@ -162,7 +159,7 @@ export function TipSheetSidebar({
         <div className="flex items-center justify-between gap-2">
           <h2
             id="joker-round-heading"
-            className="inline-flex items-center gap-1.5 font-display text-base font-extrabold text-foreground"
+            className="heading-card inline-flex items-center gap-1.5 text-foreground"
           >
             <Sparkles className="size-4" aria-hidden="true" />
             <span>Joker round</span>
@@ -230,10 +227,7 @@ export function TipSheetSidebar({
           className="ground-white border border-border bg-card p-5"
         >
           <div className="flex items-center justify-between gap-2">
-            <h2
-              id="rail-comps-heading"
-              className="font-display text-base font-extrabold text-foreground"
-            >
+            <h2 id="rail-comps-heading" className="heading-card text-foreground">
               Your comps
             </h2>
             <Link href="/tipping/comps" className={cn(textLinkStyles, 'text-xs')}>

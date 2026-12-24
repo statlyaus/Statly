@@ -41,7 +41,7 @@ export function DraftTradesMobileList({ explorer }: { explorer: DraftTradesExplo
       <div className="flex items-end justify-between gap-3">
         <div>
           <p className="text-xs font-semibold text-muted-foreground">Mobile trade index</p>
-          <h3 className="text-lg font-semibold text-foreground">Browse and expand in place</h3>
+          <h3 className="heading-card text-foreground">Browse and expand in place</h3>
         </div>
         <div className="border border-border bg-background px-3 py-1 text-xs text-muted-foreground">
           {`${filteredTrades.length} visible`}

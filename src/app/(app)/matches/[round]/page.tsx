@@ -35,7 +35,7 @@ export default async function RoundMatchesPage({
   if (roundNumber === null) {
     return (
       <div className="mx-auto max-w-5xl p-4">
-        <h1 className="mb-4 text-2xl font-semibold text-destructive-text">
+        <h1 className="heading-section mb-4 text-destructive-text">
           Round not found. Choose a round from the fixture list.
         </h1>
       </div>
@@ -47,7 +47,7 @@ export default async function RoundMatchesPage({
   if (season === null) {
     return (
       <div className="mx-auto max-w-5xl p-4">
-        <h1 className="mb-4 text-2xl font-semibold text-destructive-text">
+        <h1 className="heading-section mb-4 text-destructive-text">
           Season not found. Choose a season from the fixture list.
         </h1>
       </div>
@@ -67,7 +67,7 @@ export default async function RoundMatchesPage({
   return (
     <div className="mx-auto max-w-5xl p-4">
       <div className="flex items-center justify-between mb-4 gap-2">
-        <h1 className="text-2xl font-semibold">Round {roundNumber} Matches</h1>
+        <h1 className="heading-page">Round {roundNumber} Matches</h1>
         <Link href="/matches" className="text-sm text-primary hover:text-primary/80">
           Back to Live Centre
         </Link>

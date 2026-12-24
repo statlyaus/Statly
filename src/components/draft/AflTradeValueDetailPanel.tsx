@@ -176,10 +176,7 @@ export function AflTradeValueDetailPanel({ analysis }: AflTradeValueDetailPanelP
             <p className="text-xs font-semibold text-muted-foreground">
               Statly verdict · {viewLabels[headline.view]}
             </p>
-            <h3
-              id="statly-trade-verdict-heading"
-              className="mt-2 text-xl font-semibold tracking-tight text-foreground"
-            >
+            <h3 id="statly-trade-verdict-heading" className="heading-card mt-2 text-foreground">
               {verdict(headline)}
             </h3>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
@@ -209,7 +206,7 @@ export function AflTradeValueDetailPanel({ analysis }: AflTradeValueDetailPanelP
         aria-labelledby="trade-value-views-heading"
         className="rounded-2xl border border-border bg-card p-5 shadow-sm md:p-6"
       >
-        <h3 id="trade-value-views-heading" className="text-lg font-semibold text-foreground">
+        <h3 id="trade-value-views-heading" className="heading-card text-foreground">
           Value by AFL club
         </h3>
         <div className="mt-4 space-y-4">
@@ -311,7 +308,7 @@ export function AflTradeValueDetailPanel({ analysis }: AflTradeValueDetailPanelP
         className="rounded-2xl border border-border bg-card p-5 shadow-sm md:p-6"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 id="trade-asset-breakdown-heading" className="text-lg font-semibold text-foreground">
+          <h3 id="trade-asset-breakdown-heading" className="heading-card text-foreground">
             Club-by-club asset breakdown
           </h3>
           <span className="text-xs text-muted-foreground">
@@ -364,7 +361,7 @@ export function AflTradeValueDetailPanel({ analysis }: AflTradeValueDetailPanelP
           aria-labelledby="trade-value-factors-heading"
           className="rounded-2xl border border-border bg-card p-5 shadow-sm md:p-6"
         >
-          <h3 id="trade-value-factors-heading" className="text-lg font-semibold text-foreground">
+          <h3 id="trade-value-factors-heading" className="heading-card text-foreground">
             Why the model says this
           </h3>
           <ul className="mt-3 space-y-2 text-sm leading-6 text-muted-foreground">

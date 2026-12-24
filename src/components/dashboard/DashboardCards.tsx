@@ -427,10 +427,7 @@ export function TeamCard({ league, now }: { league: ManagerHomeLeague; now: Date
           logoFraming={league.logoFraming}
         />
         <div className="min-w-0 flex-1">
-          <h3
-            id={`team-${league.leagueId}`}
-            className="font-display text-xl font-bold leading-tight text-foreground"
-          >
+          <h3 id={`team-${league.leagueId}`} className="heading-card text-foreground">
             {/* The link truncates, not the heading, so the heading cannot cut off its focus ring. */}
             <Link
               href={base}
@@ -509,7 +506,7 @@ export function RailSection({
     <section aria-labelledby={id} className="overflow-hidden border border-border bg-card">
       <h2
         id={id}
-        className="flex items-baseline justify-between border-b border-border px-4 py-3 font-display text-lg font-bold text-foreground"
+        className="heading-card flex items-baseline justify-between border-b border-border px-4 py-3 text-foreground"
       >
         {title}
         {count ? (

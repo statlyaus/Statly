@@ -34,7 +34,6 @@ export function DraftTradePartiesSection({
           description="Each row is one club side. Statly grades compare the assets received using the selected model view."
           pad={sectionHeaderPad}
           eyebrowClass={eyebrowClass}
-          isInline={isInline}
         />
         <div className="bg-background px-2 pb-2 pt-2 sm:px-3 sm:pb-3">
           <div className="relative overflow-hidden bg-background ring-1 ring-border/50">
@@ -58,7 +57,7 @@ export function DraftTradePartiesSection({
                 >
                   <div className="flex items-center gap-2.5">
                     <DraftTeamLogo team={party.clubName} size={24} withCircle decorative />
-                    <h4 className="min-w-0 text-base font-semibold leading-snug text-foreground">
+                    <h4 className="text-sm font-semibold min-w-0 text-foreground">
                       {party.clubName}
                     </h4>
                   </div>

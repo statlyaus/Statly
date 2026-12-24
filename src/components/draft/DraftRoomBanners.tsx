@@ -8,7 +8,7 @@ export function DraftRoomLoadingScreen() {
     <div className="flex min-h-[calc(100vh-var(--draft-room-bar))] items-center justify-center bg-background">
       <div className="text-center">
         <Spinner size="lg" label="Loading the draft room" hideLabel className="mb-6" />
-        <h2 className="mb-2 text-2xl font-semibold text-foreground">Loading Draft Room</h2>
+        <h2 className="heading-section mb-2 text-foreground">Loading Draft Room</h2>
         <p className="text-muted-foreground">Preparing your draft experience...</p>
       </div>
     </div>
@@ -43,7 +43,7 @@ export function DraftRoomErrorScreen({
             />
           </svg>
         </div>
-        <h2 className="mb-4 text-2xl font-bold text-foreground">Draft Error</h2>
+        <h2 className="heading-section mb-4 text-foreground">Draft Error</h2>
         <p className="mb-6 text-muted-foreground">{error}</p>
         <button
           type="button"
@@ -64,7 +64,7 @@ export function DraftRoomNotFoundScreen() {
   return (
     <div className="flex min-h-[calc(100vh-var(--draft-room-bar))] items-center justify-center bg-background">
       <div className="text-center">
-        <h2 className="mb-4 text-2xl font-bold text-foreground">Draft Not Found</h2>
+        <h2 className="heading-section mb-4 text-foreground">Draft Not Found</h2>
         <p className="text-muted-foreground">
           The draft you&apos;re looking for doesn&apos;t exist.
         </p>

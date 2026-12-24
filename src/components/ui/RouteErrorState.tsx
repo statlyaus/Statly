@@ -54,7 +54,7 @@ export function RouteErrorState({
           <AlertTriangle aria-hidden="true" />
         </div>
         <div role="alert">
-          <h1 className="mb-2 text-2xl font-semibold text-foreground">This page could not load</h1>
+          <h1 className="heading-section mb-2 text-foreground">This page could not load</h1>
           <p className="mb-4 text-muted-foreground">
             {failureReason(error)} {hint}
           </p>

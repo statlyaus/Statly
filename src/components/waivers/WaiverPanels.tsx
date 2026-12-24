@@ -233,7 +233,7 @@ export function MyClaimsPanel({
     >
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 id={titleId} className="text-base font-semibold text-foreground">
+          <h2 id={titleId} className="heading-card text-foreground">
             My claims
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">Pending and processed waiver claims.</p>
@@ -316,7 +316,7 @@ export function ActivityPanel({
       className="border border-border bg-card p-4 text-card-foreground"
       aria-labelledby={titleId}
     >
-      <h2 id={titleId} className="text-base font-semibold text-foreground">
+      <h2 id={titleId} className="heading-card text-foreground">
         League activity
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">Recent waiver submissions and outcomes.</p>

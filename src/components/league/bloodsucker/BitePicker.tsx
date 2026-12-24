@@ -257,7 +257,7 @@ export function BitePicker({
         <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.18em] text-destructive-text">
           Round {picker.round} bite
         </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">
+        <h1 className="heading-section mt-1 break-words">
           You beat {picker.victim.teamName} {picker.score}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">

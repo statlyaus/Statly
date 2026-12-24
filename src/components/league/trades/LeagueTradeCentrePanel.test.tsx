@@ -188,10 +188,10 @@ describe('LeagueTradeCentrePanel', () => {
 
     const title = screen.getByRole('heading', { level: 2, name: 'Trades' });
     const proposalHeading = screen.getByRole('heading', { name: 'New trade' });
-    expect(title).toHaveClass('font-display', 'text-2xl');
+    expect(title).toHaveClass('heading-section');
     expect(title.previousElementSibling).toBeNull();
     expect(screen.queryByRole('button', { name: 'Propose trade' })).not.toBeInTheDocument();
-    expect(proposalHeading).toHaveClass('text-lg');
+    expect(proposalHeading).toHaveClass('heading-card');
     expect(screen.getByText('Commissioner approves within 24h')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Alpha FC sends' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Beta FC sends' })).toBeInTheDocument();
@@ -208,7 +208,7 @@ describe('LeagueTradeCentrePanel', () => {
 
     const offersHeading = screen.getByRole('heading', { name: 'Offers' });
     const inboxButton = screen.getByRole('button', { name: /Inbox/ });
-    expect(offersHeading).toHaveClass('text-lg');
+    expect(offersHeading).toHaveClass('heading-card');
     expect(inboxButton).toHaveClass('h-11', 'border-b-2', 'border-product-ring');
     expect(screen.getByRole('button', { name: /Sent/ })).toHaveClass('border-transparent');
     expect(inboxButton).toHaveAttribute('aria-current', 'page');
@@ -319,7 +319,7 @@ describe('LeagueTradeCentrePanel', () => {
       />
     );
 
-    expect(screen.getByRole('heading', { name: 'Trades' })).toHaveClass('font-display', 'text-2xl');
+    expect(screen.getByRole('heading', { name: 'Trades' })).toHaveClass('heading-section');
     expect(screen.getByRole('alert')).toHaveClass('ground-sun');
   });
 

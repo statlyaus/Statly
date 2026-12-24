@@ -71,17 +71,15 @@ function GuernseyMark({
 
 export function FeaturedTradesStrip({
   trades,
-  titleClassName,
 }: {
   readonly trades: readonly FeaturedTradeCircle[];
-  readonly titleClassName: string;
 }) {
   if (trades.length === 0) return null;
 
   return (
     <section aria-labelledby="featured-trades" data-illustration>
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2 border-b-4 border-foreground pb-3">
-        <h2 id="featured-trades" className={titleClassName}>
+        <h2 id="featured-trades" className="heading-section">
           Trades worth a look
         </h2>
         <Link

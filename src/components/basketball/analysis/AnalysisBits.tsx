@@ -27,7 +27,7 @@ export function PageHeading({
 }): React.JSX.Element {
   return (
     <header className="space-y-1">
-      <h1 className="font-display text-2xl font-bold text-foreground sm:text-3xl">{title}</h1>
+      <h1 className="heading-section text-foreground">{title}</h1>
       <p className="max-w-3xl text-sm text-muted-foreground">{children}</p>
     </header>
   );

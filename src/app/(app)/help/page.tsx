@@ -24,7 +24,7 @@ function Section({
       id={id}
       className="scroll-mt-24 space-y-3 border border-border bg-card p-5 text-card-foreground"
     >
-      <h2 className="text-lg font-semibold text-foreground">{title}</h2>
+      <h2 className="heading-card text-foreground">{title}</h2>
       <div className="space-y-3 text-sm leading-6 text-muted-foreground">{children}</div>
     </section>
   );
@@ -34,7 +34,7 @@ export default function HelpPage() {
   return (
     <div className="mx-auto w-full min-w-0 max-w-3xl space-y-6 p-4 sm:p-6">
       <header className="space-y-2">
-        <h1 className="text-2xl font-semibold text-foreground">How Statly works</h1>
+        <h1 className="heading-page text-foreground">How Statly works</h1>
         <p className="text-muted-foreground">
           Statly is a category head-to-head league. There are no player prices, break-evens or trade
           limits: you draft a squad, set a lineup each round and try to win more stat categories

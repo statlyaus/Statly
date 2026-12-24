@@ -39,7 +39,7 @@ export function SignedInCard({ form, user }: { form: AuthFormState; user: AuthUs
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <h3 id="auth-signed-in-heading" className="text-xl font-semibold text-foreground">
+          <h3 id="auth-signed-in-heading" className="heading-card text-foreground">
             Welcome back
           </h3>
           <p className="truncate text-muted-foreground">{user.displayName || user.email}</p>

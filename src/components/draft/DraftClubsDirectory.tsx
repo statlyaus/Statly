@@ -106,10 +106,7 @@ export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
         <div className="flex flex-col gap-5 border-b border-brand-bar/20 pb-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 max-w-3xl">
             <p className="text-xs font-semibold text-brand-bar">Club lens</p>
-            <h2
-              id="club-directory-heading"
-              className="mt-2 text-2xl font-semibold tracking-tight text-foreground md:text-3xl"
-            >
+            <h2 id="club-directory-heading" className="heading-section mt-2 text-foreground">
               Club trade directory
             </h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground md:text-base">

@@ -19,7 +19,7 @@ export default function BasketballLeagueError({
 
   return (
     <div role="alert" className="rounded-lg border border-border bg-card p-6">
-      <h1 className="font-display text-xl font-bold text-foreground">This page could not load</h1>
+      <h1 className="heading-section text-foreground">This page could not load</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         Try again, or open another section above. Your league is unchanged.
       </p>

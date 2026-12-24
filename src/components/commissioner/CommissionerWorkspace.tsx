@@ -119,7 +119,7 @@ export default function CommissionerWorkspace({
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm font-semibold text-muted-foreground">Commissioner</p>
-          <h1 className="text-2xl font-semibold text-foreground">{league.name}</h1>
+          <h1 className="heading-page text-foreground break-words">{league.name}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {league.members.length} of {league.maxTeams} teams · Invite code{' '}
             <span className="font-mono font-semibold text-foreground">{league.inviteCode}</span>
@@ -188,10 +188,7 @@ export default function CommissionerWorkspace({
           className="flex flex-col gap-3 border border-border bg-background px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
         >
           <div>
-            <h2
-              id="commissioner-next-season-heading"
-              className="text-base font-semibold text-foreground"
-            >
+            <h2 id="commissioner-next-season-heading" className="heading-card text-foreground">
               {league.nextSeason.year} season
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -218,7 +215,7 @@ export default function CommissionerWorkspace({
         className="border border-border bg-background"
       >
         <div className="border-b border-border px-4 py-3">
-          <h2 id="commissioner-members-heading" className="text-base font-semibold text-foreground">
+          <h2 id="commissioner-members-heading" className="heading-card text-foreground">
             Managers
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">

@@ -31,7 +31,7 @@ export function CompetitionSettingsPanel(props: CompetitionSettingsPanelProps): 
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 id="competition-rules-title" className="text-base font-semibold text-foreground">
+          <h3 id="competition-rules-title" className="heading-card text-foreground">
             Competition rules
           </h3>
           <p className="mt-1 text-sm text-muted-foreground">{preflightSummary}</p>

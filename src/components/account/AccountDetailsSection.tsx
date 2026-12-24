@@ -54,10 +54,7 @@ export function AccountDetailsSection({
       aria-labelledby="account-details-heading"
       className="ground-white border border-border bg-card p-4 sm:p-6"
     >
-      <h2
-        id="account-details-heading"
-        className="font-display text-lg font-extrabold text-foreground"
-      >
+      <h2 id="account-details-heading" className="heading-card text-foreground">
         Account details
       </h2>
       <dl className="mt-4 divide-y divide-border text-sm">

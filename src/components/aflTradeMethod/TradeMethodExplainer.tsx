@@ -283,9 +283,7 @@ export function TradeMethodExplainer() {
         style={{ '--fit': fit.scale } as CSSProperties}
       >
         <div className="flex shrink-0 flex-wrap items-end justify-between gap-x-6 gap-y-3">
-          <h1 className="font-display text-[1.875rem] font-extrabold leading-[1.08] tracking-[-0.03em] md:text-[2.25rem]">
-            How Statly values trades
-          </h1>
+          <h1 className="heading-page">How Statly values trades</h1>
           <div className="grid gap-2 max-sm:w-full" role="group" aria-label="Season to follow">
             <span className="font-display text-[0.75rem] font-semibold text-muted-foreground">
               Follow Jordan Dawson&apos;s season
@@ -326,9 +324,7 @@ export function TradeMethodExplainer() {
               <span className="font-display text-[0.75rem] font-extrabold tracking-[0.04em] text-primary">
                 {s.kicker}
               </span>
-              <h2 className="font-display text-[1.75rem] font-bold leading-[1.05] tracking-[-0.02em] [text-wrap:balance] md:text-[2rem]">
-                {title}
-              </h2>
+              <h2 className="heading-section [text-wrap:balance]">{title}</h2>
               {(typeof s.copy === 'function' ? s.copy(d) : s.copy).map((c) => (
                 <p key={c} className="max-w-[52ch] text-[0.9375rem] leading-relaxed">
                   {cite(c)}
@@ -393,7 +389,7 @@ export function TradeMethodExplainer() {
                 <p className="font-display text-xs font-extrabold tracking-[0.04em] text-primary">
                   {index + 1} / {STEPS.length} · {stepItem.kicker}
                 </p>
-                <h2 className="mt-1 font-display text-xl font-bold leading-tight">{stepTitle}</h2>
+                <h2 className="heading-card mt-1">{stepTitle}</h2>
                 <div className="mt-2 space-y-2">
                   {paragraphs.map((paragraph) => (
                     <p key={paragraph} className="max-w-[65ch] text-sm leading-relaxed">

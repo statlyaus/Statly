@@ -83,7 +83,7 @@ export function DraftSettingsModal({ manager }: { manager: DraftManagerState }) 
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                 Draft setup
               </p>
-              <h3 id={titleId} className="mt-2 text-2xl font-semibold text-foreground">
+              <h3 id={titleId} className="heading-section mt-2 text-foreground">
                 Draft settings
               </h3>
               <p

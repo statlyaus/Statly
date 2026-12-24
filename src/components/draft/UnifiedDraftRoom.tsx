@@ -382,9 +382,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                   >
                     Completed
                   </span>
-                  <h1 className="mt-4 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                    Draft complete
-                  </h1>
+                  <h1 className="heading-section mt-4 text-foreground">Draft complete</h1>
                   <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
                     {displayDraftTitle} is finalised with {displayCurrentPick} of{' '}
                     {activeDraft.totalPicks} picks complete. Choose where to go next; the draft room

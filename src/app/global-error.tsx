@@ -34,7 +34,7 @@ export default function GlobalError({
             </div>
             {/* Reports go out only where a Sentry DSN is set, so the page promises none. */}
             <div role="alert">
-              <h1 className="mb-2 text-2xl font-semibold">Something went wrong</h1>
+              <h1 className="heading-section mb-2">Something went wrong</h1>
               <p className="mb-4 text-muted-foreground">
                 {failureReason(error)} Try again, or head back to the home page.
               </p>

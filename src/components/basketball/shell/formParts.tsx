@@ -91,7 +91,7 @@ export function FormSection({
       className="grid gap-4 border-t border-border py-6 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8"
     >
       <div>
-        <h2 id={`${id}-title`} className="font-display text-lg font-bold text-foreground">
+        <h2 id={`${id}-title`} className="heading-card text-foreground">
           {title}
         </h2>
         {summary ? <p className="mt-1 text-sm text-muted-foreground">{summary}</p> : null}

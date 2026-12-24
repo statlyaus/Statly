@@ -59,9 +59,7 @@ export default async function BasketballLeagueLayout({
       <header className="mb-6">
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div className="min-w-0">
-            <p className="truncate font-display text-3xl font-bold leading-tight text-foreground">
-              {league.name}
-            </p>
+            <p className="truncate heading-page text-foreground">{league.name}</p>
             <p className="mt-0.5 text-sm text-muted-foreground">{meta.join(' · ')}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
