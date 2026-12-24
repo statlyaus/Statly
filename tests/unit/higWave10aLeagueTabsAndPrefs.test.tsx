@@ -215,12 +215,8 @@ describe('Wave 10A HIG: LeagueTabNav consolidation and notification preferences'
       expect(draftCheckbox).not.toBeChecked();
       expect(scoringCheckbox).toBeChecked();
 
-      // Honest helper copy noting in-app alerts vs upcoming email delivery
-      expect(
-        screen.getByText(
-          'Saved to your league membership for in-app alerts. Email delivery is not available yet.'
-        )
-      ).toBeInTheDocument();
+      expect(screen.getByLabelText('League emails')).toBeChecked();
+      expect(screen.getByText(/Emails cover trade offers and trade results/)).toBeInTheDocument();
 
       await user.click(tradeCheckbox);
       await user.click(waiverCheckbox);
@@ -257,6 +253,59 @@ describe('Wave 10A HIG: LeagueTabNav consolidation and notification preferences'
         })
       );
       expect(await screen.findByText('Team settings saved.')).toBeInTheDocument();
+    });
+
+    it('sends the league email choice only when it changed, so an old page cannot undo an unsubscribe', async () => {
+      const user = userEvent.setup();
+      const member: LeagueMember = {
+        id: 'member-1',
+        leagueId: 'league-1',
+        userId: 'user-1',
+        role: 'member',
+        teamName: 'Dockers Crew',
+        joinedAt: '2026-06-01T00:00:00.000Z',
+        isActive: true,
+      };
+      const saved = (emailNotifications: boolean) => ({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: {
+            member: {
+              ...member,
+              notificationSettings: {
+                tradePush: true,
+                waiverPush: true,
+                draftReminder: true,
+                scoringAlerts: true,
+                emailNotifications,
+              },
+            },
+          },
+        }),
+      });
+      const sentEmailChoice = (call: number) =>
+        (
+          JSON.parse(authenticatedFetchMock.mock.calls[call][1].body as string) as {
+            notificationSettings: { emailNotifications?: boolean };
+          }
+        ).notificationSettings.emailNotifications;
+      authenticatedFetchMock.mockReset();
+      // The coach unsubscribed from an email after this page loaded.
+      authenticatedFetchMock.mockResolvedValue(saved(false));
+
+      render(
+        <TeamSettingsPanel league={testLeague} currentUserId="user-1" currentMember={member} />
+      );
+      const save = screen.getByRole('button', { name: 'Save team settings' });
+      await user.click(save);
+
+      await waitFor(() => expect(screen.getByLabelText('League emails')).not.toBeChecked());
+      expect(sentEmailChoice(0)).toBeUndefined();
+
+      await user.click(screen.getByLabelText('League emails'));
+      await user.click(save);
+      await waitFor(() => expect(authenticatedFetchMock).toHaveBeenCalledTimes(2));
     });
 
     it('shows why the server refused the chat notification settings', async () => {

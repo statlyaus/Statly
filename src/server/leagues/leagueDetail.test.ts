@@ -108,6 +108,7 @@ describe('loadAuthorizedLeagueDetail notification settings persistence', () => {
     const other = result.members.find((member) => member.userId === 'user-2');
 
     expect(viewer?.notificationSettings).toEqual({
+      emailNotifications: true,
       tradePush: false,
       waiverPush: true,
       draftReminder: false,

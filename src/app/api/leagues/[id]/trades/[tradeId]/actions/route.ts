@@ -5,7 +5,7 @@ import { logger } from '@/lib/logger';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { TradeServiceError } from '@/server/leagues/trades/tradeContracts';
 import { executeLeagueTradeAction } from '@/server/leagues/trades/tradeService';
-import { notifyTradeActionEmail } from '@/server/notifications/fantasyEmailEvents';
+import { notifyTradeOutcomeEmail } from '@/server/notifications/fantasyEmailEvents';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,20 +24,15 @@ export async function POST(
     const input = await request.json().catch(() => undefined);
     const result = await executeLeagueTradeAction(leagueId, userId, tradeId, input);
 
-    const action =
-      input && typeof input === 'object' && 'action' in input
-        ? (input as { action?: unknown }).action
-        : undefined;
-    if (typeof action === 'string') {
-      // Awaited: Cloud Run throttles work still running after the response. It never throws.
-      await notifyTradeActionEmail({
-        leagueId,
-        tradeId,
-        actorUserId: userId,
-        action,
-        resultingStatus: result.status,
-      });
-    }
+    // Awaited: Cloud Run throttles work still running after the response. It never throws.
+    await notifyTradeOutcomeEmail({
+      leagueId,
+      tradeId: result.threadId,
+      status: result.status,
+      version: result.version,
+      actorUserId: userId,
+      action: (input as { action: string }).action,
+    });
 
     return NextResponse.json(result, { status: 200, headers: privateHeaders });
   } catch (error) {

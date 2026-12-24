@@ -4,10 +4,8 @@ import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { STATLY_FANTASY_ORIGIN } from '@/lib/statlyOrigins';
 
-import { buildUnsubscribeUrl, enqueueEmailNotification } from './emailDispatcher';
-
-export type LeagueEmailPreferenceKey =
-  'tradeAlerts' | 'waiverAlerts' | 'draftReminders' | 'bloodsuckerAlerts';
+import { buildUnsubscribePageUrl, enqueueEmailNotification } from './emailDispatcher';
+import { isEmailEnabledForSettings, type LeagueEmailPreferenceKey } from './emailPreferences';
 
 function resolveAppBaseUrl(): string {
   return (
@@ -15,23 +13,6 @@ function resolveAppBaseUrl(): string {
     process.env.APP_URL?.trim() ||
     STATLY_FANTASY_ORIGIN
   ).replace(/\/+$/, '');
-}
-
-function readNotificationSettings(raw: unknown): Record<string, unknown> {
-  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-    return raw as Record<string, unknown>;
-  }
-  return {};
-}
-
-export function isEmailEnabledForSettings(
-  rawSettings: unknown,
-  preferenceKey?: LeagueEmailPreferenceKey
-): boolean {
-  const settings = readNotificationSettings(rawSettings);
-  if (settings.emailNotifications === false) return false;
-  if (preferenceKey && settings[preferenceKey] === false) return false;
-  return true;
 }
 
 export interface EnqueueLeagueEventEmailInput {
@@ -73,7 +54,7 @@ export async function enqueueLeagueEventEmail(
     const ctaUrl = input.ctaPath
       ? `${baseUrl}${input.ctaPath.startsWith('/') ? '' : '/'}${input.ctaPath}`
       : undefined;
-    const unsubscribeUrl = buildUnsubscribeUrl({
+    const unsubscribeUrl = buildUnsubscribePageUrl({
       baseUrl,
       userId: input.userId,
       leagueId: input.leagueId,
@@ -149,18 +130,133 @@ export async function notifyTradeProposalEmail(input: {
   }
 }
 
-export async function notifyTradeActionEmail(input: {
+interface TradeEmailCopy {
+  eventType: string;
+  subject: string;
+  heading: string;
+  detail: string;
+}
+
+/**
+ * What the email says comes from where the trade ended up, not from the button that was pressed: an
+ * accept can find the trade no longer possible, and one veto vote may change nothing. Returns null
+ * when there is nothing to tell the two teams.
+ */
+function describeTradeOutcome(input: {
+  status: string;
+  action: string | null;
+  actorTeam: string;
+  teams: string;
+  leagueName: string;
+}): TradeEmailCopy | null {
+  const { status, action, actorTeam, teams, leagueName } = input;
+  switch (status) {
+    case 'INVALIDATED':
+      return {
+        eventType: 'TRADE_INVALIDATED',
+        subject: `Your trade fell through in ${leagueName}`,
+        heading: 'Trade fell through',
+        detail: `The trade between ${teams} can no longer go ahead. No players moved.`,
+      };
+    case 'EXPIRED':
+      return {
+        eventType: 'TRADE_EXPIRED',
+        subject: `Your trade offer expired in ${leagueName}`,
+        heading: 'Trade offer expired',
+        detail: `The trade offer between ${teams} ran out of time. No players moved.`,
+      };
+    case 'VETOED':
+      return {
+        eventType: 'TRADE_VETOED',
+        subject: `Your trade was vetoed in ${leagueName}`,
+        heading: 'Trade vetoed',
+        detail: `The league voted down the trade between ${teams}. No players moved.`,
+      };
+    case 'WITHDRAWN':
+      return {
+        eventType: 'TRADE_WITHDRAWN',
+        subject: `${actorTeam} withdrew their trade offer in ${leagueName}`,
+        heading: 'Trade offer withdrawn',
+        detail: `${actorTeam} took back the trade offer they sent you.`,
+      };
+    case 'DECLINED':
+      return {
+        eventType: 'TRADE_DECLINED',
+        subject: `${actorTeam} declined your trade in ${leagueName}`,
+        heading: 'Trade declined',
+        detail: `${actorTeam} declined your trade offer.`,
+      };
+    case 'REJECTED':
+      return {
+        eventType: 'TRADE_REJECTED',
+        subject: `Your trade was rejected in ${leagueName}`,
+        heading: 'Trade rejected',
+        detail: `The commissioner rejected the trade between ${teams}. No players moved.`,
+      };
+    case 'COMPLETED':
+      if (action === 'accept') {
+        return {
+          eventType: 'TRADE_COMPLETED',
+          subject: `${actorTeam} accepted your trade in ${leagueName}`,
+          heading: 'Trade accepted',
+          detail: `${actorTeam} accepted your trade and the players have swapped teams.`,
+        };
+      }
+      if (action === 'approve') {
+        return {
+          eventType: 'TRADE_COMPLETED',
+          subject: `Your trade was approved in ${leagueName}`,
+          heading: 'Trade approved',
+          detail: `The commissioner approved the trade between ${teams} and the players have swapped teams.`,
+        };
+      }
+      return {
+        eventType: 'TRADE_COMPLETED',
+        subject: `Your trade went through in ${leagueName}`,
+        heading: 'Trade complete',
+        detail: `The review is over for the trade between ${teams} and the players have swapped teams.`,
+      };
+    case 'PENDING_ADMIN_REVIEW':
+    case 'PENDING_VETO_REVIEW':
+      if (action !== 'accept') return null;
+      return {
+        eventType: 'TRADE_ACCEPTED',
+        subject: `${actorTeam} accepted your trade in ${leagueName}`,
+        heading: 'Trade accepted',
+        detail:
+          status === 'PENDING_ADMIN_REVIEW'
+            ? `${actorTeam} accepted your trade. The commissioner has to approve it before the players move.`
+            : `${actorTeam} accepted your trade. The other coaches can vote to veto it before the players move.`,
+      };
+    case 'OPEN':
+      if (action !== 'counter') return null;
+      return {
+        eventType: 'TRADE_COUNTERED',
+        subject: `${actorTeam} countered your trade in ${leagueName}`,
+        heading: 'New counter-offer',
+        detail: `${actorTeam} sent you a counter-offer.`,
+      };
+    default:
+      return null;
+  }
+}
+
+/**
+ * Tells the two teams how their trade ended up. The coach who acted is left out; when nobody acted
+ * (the scheduled run settled it) both hear. Never throws.
+ */
+export async function notifyTradeOutcomeEmail(input: {
   leagueId: string;
   tradeId: string;
-  actorUserId: string;
-  action: string;
-  resultingStatus?: string;
+  status: string;
+  version: number;
+  actorUserId: string | null;
+  action: string | null;
 }): Promise<void> {
   try {
     const trade = await prisma.leagueTradeThread.findFirst({
       where: { id: input.tradeId, leagueId: input.leagueId },
       select: {
-        version: true,
         league: { select: { name: true } },
         memberOne: { select: { userId: true, teamName: true } },
         memberTwo: { select: { userId: true, teamName: true } },
@@ -168,72 +264,40 @@ export async function notifyTradeActionEmail(input: {
     });
     if (!trade) return;
 
-    const leagueName = trade.league.name;
     const parties = [trade.memberOne, trade.memberTwo];
-    const actorTeam =
-      parties.find((party) => party.userId === input.actorUserId)?.teamName ?? 'A league manager';
-    const recipients = parties.filter((party) => party.userId !== input.actorUserId);
-
-    const actionLabels: Record<string, { subject: string; heading: string; detail: string }> = {
-      counter: {
-        subject: `${actorTeam} countered your trade in ${leagueName}`,
-        heading: 'Trade counteroffer received',
-        detail: `${actorTeam} sent a counteroffer in ${leagueName}.`,
-      },
-      accept: {
-        subject: `${actorTeam} accepted your trade in ${leagueName}`,
-        heading: 'Trade accepted',
-        detail:
-          input.resultingStatus === 'COMPLETED'
-            ? `${actorTeam} accepted the trade and the rosters have been updated.`
-            : `${actorTeam} accepted the trade. It is now in the league review window.`,
-      },
-      decline: {
-        subject: `${actorTeam} declined your trade in ${leagueName}`,
-        heading: 'Trade declined',
-        detail: `${actorTeam} declined the trade offer in ${leagueName}.`,
-      },
-      approve: {
-        subject: `Your trade was approved in ${leagueName}`,
-        heading: 'Trade approved',
-        detail: `The commissioner approved your trade in ${leagueName} and rosters have been updated.`,
-      },
-      reject: {
-        subject: `Your trade was rejected in ${leagueName}`,
-        heading: 'Trade rejected',
-        detail: `The commissioner rejected your trade in ${leagueName}.`,
-      },
-      veto: {
-        subject: `Trade veto update in ${leagueName}`,
-        heading: 'Trade vetoed',
-        detail: `Your trade in ${leagueName} has been vetoed.`,
-      },
-    };
-
-    const copy = actionLabels[input.action];
+    const copy = describeTradeOutcome({
+      status: input.status,
+      action: input.action,
+      actorTeam:
+        parties.find((party) => party.userId === input.actorUserId)?.teamName ?? 'The other coach',
+      teams: `${trade.memberOne.teamName} and ${trade.memberTwo.teamName}`,
+      leagueName: trade.league.name,
+    });
     if (!copy) return;
 
     await Promise.all(
-      recipients.map((recipient) =>
-        enqueueLeagueEventEmail({
-          leagueId: input.leagueId,
-          userId: recipient.userId,
-          preferenceKey: 'tradeAlerts',
-          eventKey: `trade:${input.action}:${input.tradeId}:v${trade.version}:${recipient.userId}`,
-          eventType: `TRADE_${input.action.toUpperCase()}`,
-          subject: copy.subject,
-          heading: copy.heading,
-          bodyLines: [copy.detail],
-          ctaLabel: 'Open Trade Centre',
-          ctaPath: `/leagues/${encodeURIComponent(input.leagueId)}?tab=trades`,
-        })
-      )
+      parties
+        .filter((party) => party.userId !== input.actorUserId)
+        .map((recipient) =>
+          enqueueLeagueEventEmail({
+            leagueId: input.leagueId,
+            userId: recipient.userId,
+            preferenceKey: 'tradeAlerts',
+            eventKey: `trade:${input.tradeId}:v${input.version}:${recipient.userId}`,
+            eventType: copy.eventType,
+            subject: copy.subject,
+            heading: copy.heading,
+            bodyLines: [copy.detail],
+            ctaLabel: 'Open Trade Centre',
+            ctaPath: `/leagues/${encodeURIComponent(input.leagueId)}?tab=trades`,
+          })
+        )
     );
   } catch (error) {
-    logger.warn?.('Failed to prepare trade action email', {
+    logger.warn?.('Failed to prepare trade outcome email', {
       leagueId: input.leagueId,
       tradeId: input.tradeId,
-      action: input.action,
+      status: input.status,
       error: error instanceof Error ? error.message : String(error),
     });
   }

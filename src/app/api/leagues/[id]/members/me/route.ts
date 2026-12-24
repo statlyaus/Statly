@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
@@ -86,6 +87,9 @@ function parseNotificationSettings(value: unknown): LeagueMemberNotificationSett
       typeof settings.scoringAlerts === 'boolean'
         ? settings.scoringAlerts
         : DEFAULT_NOTIFICATION_SETTINGS.scoringAlerts,
+    ...(typeof settings.emailNotifications === 'boolean'
+      ? { emailNotifications: settings.emailNotifications }
+      : {}),
     social,
   };
 }
@@ -198,20 +202,21 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       if (hasBodyField(body, 'notificationSettings')) {
         const rawSettings = body.notificationSettings as Record<string, unknown>;
         const notificationSettings = parseNotificationSettings(rawSettings);
-        if (!hasBodyField(rawSettings, 'social')) {
-          const existingSettings = parseStoredNotificationSettings(
-            (
-              await prisma.leagueMember.findUnique({
-                where: { id: memberId },
-                select: { notificationSettingsJson: true },
-              })
-            )?.notificationSettingsJson
-          );
-          if (existingSettings?.social) {
-            notificationSettings.social = existingSettings.social;
-          }
+        const stored = (
+          await prisma.leagueMember.findUnique({
+            where: { id: memberId },
+            select: { notificationSettingsJson: true },
+          })
+        )?.notificationSettingsJson;
+        const existingSettings = parseStoredNotificationSettings(stored);
+        if (!hasBodyField(rawSettings, 'social') && existingSettings?.social) {
+          notificationSettings.social = existingSettings.social;
         }
-        prismaData.notificationSettingsJson = notificationSettings;
+        // Settings this form does not send, such as an email unsubscribe, stay as they were.
+        prismaData.notificationSettingsJson = {
+          ...(existingSettings ? (stored as Prisma.JsonObject) : {}),
+          ...notificationSettings,
+        };
       }
     } catch (error) {
       if (error instanceof Error) {

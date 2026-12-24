@@ -122,6 +122,27 @@ describe('PATCH /api/leagues/[id]/members/me', () => {
     expect(body.data.member).toMatchObject({ id: managerMemberId, teamName: 'Renamed Team' });
   });
 
+  it('keeps an email unsubscribe when the team settings form is saved without it', async () => {
+    authMocks.getAuthenticatedUserId.mockResolvedValue(managerUserId);
+    await prisma.leagueMember.update({
+      where: { id: managerMemberId },
+      data: { notificationSettingsJson: { tradePush: true, emailNotifications: false } },
+    });
+    const storedSettings = async () =>
+      (await prisma.leagueMember.findUniqueOrThrow({ where: { id: managerMemberId } }))
+        .notificationSettingsJson;
+
+    const saved = await patchMe({ notificationSettings: { tradePush: false } });
+    expect((await saved.json()).data.member.notificationSettings.emailNotifications).toBe(false);
+    await expect(storedSettings()).resolves.toMatchObject({
+      tradePush: false,
+      emailNotifications: false,
+    });
+
+    await patchMe({ notificationSettings: { emailNotifications: true } });
+    await expect(storedSettings()).resolves.toMatchObject({ emailNotifications: true });
+  });
+
   it('returns not found, not a server error, for a league owner with no team', async () => {
     authMocks.getAuthenticatedUserId.mockResolvedValue(ownerUserId);
 
