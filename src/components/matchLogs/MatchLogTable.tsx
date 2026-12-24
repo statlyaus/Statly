@@ -41,7 +41,7 @@ const MatchLogTable = (props: MatchLogTableProps) => {
       <div className={`border border-border bg-card p-5 ${className}`}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h2 className="text-xl font-semibold text-card-foreground">Match logs</h2>
+            <h2 className="heading-card text-card-foreground">Match logs</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               Round-by-round AFL category records
             </p>

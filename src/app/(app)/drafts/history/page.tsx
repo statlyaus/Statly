@@ -128,7 +128,7 @@ export default function DraftHistoryPage() {
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-md bg-muted text-muted-foreground">
             <Archive className="h-5 w-5" aria-hidden="true" />
           </div>
-          <h1 className="mt-4 text-2xl font-semibold tracking-tight">Sign in required</h1>
+          <h1 className="heading-section mt-4">Sign in required</h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
             Sign in to review completed draft rooms and archived roster outcomes.
           </p>
@@ -164,9 +164,7 @@ export default function DraftHistoryPage() {
               <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
                 Archive
               </p>
-              <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-                Draft history
-              </h1>
+              <h1 className="heading-page mt-2">Draft history</h1>
               <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground sm:text-base">
                 Audit completed drafts, compare roster builds, and replay every selection by round,
                 team, and player.

@@ -107,9 +107,7 @@ export function LeagueTeamsPanel({
           <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
             Team registry
           </p>
-          <h2 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
-            League Teams
-          </h2>
+          <h2 className="heading-section mt-1 text-foreground">League Teams</h2>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             Active ownership and team access for {league.name}. Commissioner actions are available
             only where the team can be managed.

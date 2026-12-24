@@ -46,7 +46,7 @@ export function TeamIdentitySection({
     <section className="border border-border bg-card p-5" aria-labelledby={titleId}>
       <div className="grid gap-6 lg:grid-cols-[minmax(280px,360px)_minmax(0,1fr)] lg:items-start">
         <div>
-          <h3 id={titleId} className="text-base font-semibold text-foreground">
+          <h3 id={titleId} className="heading-card text-foreground">
             Team identity
           </h3>
           <p className="mt-1 text-sm text-muted-foreground">

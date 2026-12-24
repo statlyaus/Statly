@@ -63,10 +63,7 @@ export function LineupField(props: LineupFieldProps): React.JSX.Element {
       className="overflow-hidden border border-border bg-card"
     >
       <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
-        <h3
-          id="my-team-field-heading"
-          className="font-display text-lg font-bold leading-tight text-foreground"
-        >
+        <h3 id="my-team-field-heading" className="heading-card text-foreground">
           On the field
         </h3>
         <button

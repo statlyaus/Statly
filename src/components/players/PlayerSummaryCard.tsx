@@ -44,9 +44,7 @@ const PlayerSummaryCard: React.FC<Props> = ({ player }) => {
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 Player profile
               </p>
-              <h1 className="mt-2 break-words text-3xl font-bold leading-tight sm:text-4xl">
-                {displayName}
-              </h1>
+              <h1 className="heading-page mt-2 break-words">{displayName}</h1>
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 {team && (
                   <span className={badgeStyles({ size: 'md', caps: false })}>

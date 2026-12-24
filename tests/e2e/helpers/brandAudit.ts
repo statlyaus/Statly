@@ -176,7 +176,7 @@ export function audit(exclusions: readonly string[]): AuditResult {
       out.sideStripes.push(`${name(element)} ${left}px`);
   };
 
-  // Only the three brand faces (style guide, "Typefaces"), SVG labels included.
+  // Only the three brand faces (style guide, "Type"), SVG labels included.
   const checkFont = ({ element, style, ownText }: Ctx) => {
     const face = style.fontFamily.split(',')[0]!.replace(/["']/g, '').trim();
     if (ownText.length > 0 && !/^(__)?(Geist|Saira|Caveat)(\b|_)/i.test(face))

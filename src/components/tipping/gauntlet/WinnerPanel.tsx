@@ -61,9 +61,7 @@ export function WinnerPanel({
 }): ReactElement {
   return (
     <header className="ground-ink p-6 md:p-8">
-      <h1 className="font-display text-base font-extrabold text-foreground">
-        The Gauntlet {view.season}
-      </h1>
+      <h1 className="heading-section text-foreground">The Gauntlet {view.season}</h1>
       <div className="mt-6 grid gap-8 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
         <div className="min-w-0">
           <p className="wrap-anywhere text-balance font-display text-5xl font-black leading-[0.95] tracking-[-0.05em] text-foreground md:text-7xl">

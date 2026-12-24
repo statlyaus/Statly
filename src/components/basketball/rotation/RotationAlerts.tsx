@@ -35,7 +35,7 @@ export function RotationPanel({
 }): React.JSX.Element {
   return (
     <section aria-labelledby={id} className="border border-border bg-card p-4">
-      <h2 id={id} className="font-display text-lg font-bold text-foreground">
+      <h2 id={id} className="heading-card text-foreground">
         {title}
       </h2>
       <div className="mt-2">{children}</div>

@@ -30,7 +30,7 @@ export function LeagueDraftTab({ league, members, currentUserId }: LeagueDraftTa
         <div className="rounded-lg border border-border bg-card p-4">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
-              <h2 className="text-lg font-semibold text-foreground">
+              <h2 className="heading-card text-foreground">
                 {draftRoomPath ? 'Draft room ready' : 'Draft setup status'}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">

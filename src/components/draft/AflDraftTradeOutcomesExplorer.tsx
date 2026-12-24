@@ -41,10 +41,7 @@ export function AflDraftTradeOutcomesExplorer({ response, query, filterNotice = 
               <p className="text-xs font-semibold text-muted-foreground">
                 Recorded facts and independent checks
               </p>
-              <h2
-                id="outcomes-overview-heading"
-                className="mt-2 text-2xl font-bold tracking-tight text-foreground sm:text-3xl"
-              >
+              <h2 id="outcomes-overview-heading" className="heading-section mt-2 text-foreground">
                 Check what each AFL acquisition produced
               </h2>
               <p className="mt-3 text-sm leading-7 text-muted-foreground sm:text-base">
@@ -79,7 +76,7 @@ export function AflDraftTradeOutcomesExplorer({ response, query, filterNotice = 
               role="status"
               className="rounded-xl border border-border bg-muted/40 p-5 text-foreground"
             >
-              <h3 className="text-base font-semibold">Checks are implemented but not activated</h3>
+              <h3 className="heading-card">Checks are implemented but not activated</h3>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
                 A public row appears only after stable player identity, source rights, matching
                 metric scope, and one exact reviewed release are all available. Missing evidence
@@ -106,7 +103,7 @@ export function AflDraftTradeOutcomesExplorer({ response, query, filterNotice = 
       <section aria-labelledby="metric-definitions-heading">
         <div className="max-w-3xl">
           <p className="text-xs font-semibold text-muted-foreground">Metric contract</p>
-          <h2 id="metric-definitions-heading" className="mt-2 text-2xl font-bold text-foreground">
+          <h2 id="metric-definitions-heading" className="heading-section mt-2 text-foreground">
             What Statly checks
           </h2>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
@@ -132,7 +129,7 @@ export function AflDraftTradeOutcomesExplorer({ response, query, filterNotice = 
 
       {response.items.length > 0 ? (
         <section aria-labelledby="outcome-results-heading">
-          <h2 id="outcome-results-heading" className="text-2xl font-bold text-foreground">
+          <h2 id="outcome-results-heading" className="heading-section text-foreground">
             Checked acquisitions
           </h2>
           <div className="mt-5 space-y-5">

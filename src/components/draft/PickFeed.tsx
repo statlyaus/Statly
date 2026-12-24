@@ -188,7 +188,7 @@ export default function PickFeed({
               <Clock3 aria-hidden="true" className="size-3.5" />
               Draft Flow
             </div>
-            <h3 className="mt-2 text-lg font-semibold text-foreground">Pick feed</h3>
+            <h3 className="heading-card mt-2 text-foreground">Pick feed</h3>
             <p className="mt-1 text-sm text-muted-foreground">
               Latest selections, auto-picks, and your watchlist hits.
             </p>

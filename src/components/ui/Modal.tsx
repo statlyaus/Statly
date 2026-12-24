@@ -225,7 +225,7 @@ export default function Modal({
                 >
                   <div className="min-w-0 flex-1">
                     {title && (
-                      <h3 id={titleId} className="font-display text-xl font-black text-foreground">
+                      <h3 id={titleId} className="heading-card text-foreground">
                         {title}
                       </h3>
                     )}

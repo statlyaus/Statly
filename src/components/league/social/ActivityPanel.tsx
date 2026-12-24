@@ -213,7 +213,7 @@ export default function ActivityPanel({
       }`}
     >
       <header className={compact ? 'sr-only' : 'border-b border-border bg-card px-4 py-3'}>
-        <h2 id="league-activity-heading" className="text-base font-semibold text-foreground">
+        <h2 id="league-activity-heading" className="heading-card text-foreground">
           League activity
         </h2>
         <p className="text-xs text-muted-foreground">

@@ -41,7 +41,7 @@ export async function LeagueToolPage({
     <div className="mx-auto w-full max-w-[var(--app-shell-max-width)] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-foreground">{title}</h1>
+          <h1 className="heading-page text-foreground">{title}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {league ? `${description} · ${league.name}` : description}
           </p>
@@ -55,7 +55,7 @@ export async function LeagueToolPage({
         children({ league, userId })
       ) : (
         <section className="border border-border bg-background p-6">
-          <h2 className="text-base font-semibold text-foreground">You are not in a league yet</h2>
+          <h2 className="heading-card text-foreground">You are not in a league yet</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Join a league with an invite code or create your own to see this page.
           </p>

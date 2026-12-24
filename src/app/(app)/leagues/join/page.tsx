@@ -132,7 +132,7 @@ export default function JoinLeaguePage(): ReactElement {
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-cut bg-accent text-brand-bar">
             <UserPlus className="h-5 w-5" aria-hidden="true" />
           </div>
-          <h1 className="mt-4 font-display text-2xl font-extrabold tracking-tight">Join league</h1>
+          <h1 className="heading-page mt-4">Join league</h1>
           {activeInviteCode ? (
             <p className={cn(badgeStyles({ tone: 'neutral', size: 'md', caps: false }), 'mt-3')}>
               <span>Invite code</span>
@@ -165,9 +165,7 @@ export default function JoinLeaguePage(): ReactElement {
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-cut bg-success-soft text-success">
             <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
           </div>
-          <h1 className="mt-4 font-display text-2xl font-extrabold tracking-tight">
-            Joined {joinedLeague.name}
-          </h1>
+          <h1 className="heading-section mt-4 break-words">Joined {joinedLeague.name}</h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
             Your team is connected. Continue to the league or save the draft time to your calendar.
           </p>
@@ -206,9 +204,7 @@ export default function JoinLeaguePage(): ReactElement {
 
           <header className="mt-6">
             <p className="text-xs font-semibold text-muted-foreground">Invite access</p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-              Join league
-            </h1>
+            <h1 className="heading-page mt-2 text-foreground">Join league</h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
               Enter the commissioner invite code and choose the team name managers will see in the
               league room.
@@ -299,7 +295,7 @@ export default function JoinLeaguePage(): ReactElement {
             <div className="flex h-10 w-10 items-center justify-center rounded-cut bg-accent text-brand-bar">
               <KeyRound className="h-5 w-5" aria-hidden="true" />
             </div>
-            <h2 id="invite-code-title" className="mt-4 text-base font-semibold text-foreground">
+            <h2 id="invite-code-title" className="heading-card mt-4 text-foreground">
               Invite code
             </h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">

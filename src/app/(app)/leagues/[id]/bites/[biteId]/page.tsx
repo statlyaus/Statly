@@ -70,7 +70,7 @@ export default async function BitePage({
     if (error instanceof BloodsuckerReadError) {
       return (
         <div className="mx-auto max-w-xl px-4 py-10 text-foreground">
-          <h1 className="text-xl font-semibold">This bite is not yours to change</h1>
+          <h1 className="heading-section">This bite is not yours to change</h1>
           <p className="mt-2 text-sm">
             Only the Bloodsucker can make a bite, and only a commissioner can cancel or redo one (
             {error.code}).

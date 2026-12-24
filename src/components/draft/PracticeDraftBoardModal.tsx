@@ -55,7 +55,7 @@ export default function PracticeDraftBoardModal({
       <div className="flex max-h-[90vh] w-full max-w-[1400px] flex-col overflow-hidden rounded-cut-float border-[2.5px] border-foreground bg-card shadow-hard">
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
           <div>
-            <h2 className="text-lg font-semibold">Full Draft Board</h2>
+            <h2 className="heading-card">Full Draft Board</h2>
             <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <span className="inline-block size-2.5 rounded-sm border border-brand-bar bg-secondary" />

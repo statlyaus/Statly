@@ -101,9 +101,7 @@ function MobileSelectionCard({ selection }: { selection: AflDraftHistorySelectio
           <span className="text-xs font-semibold text-muted-foreground">
             Pick {selection.selectionNumber}
           </span>
-          <h3 className="mt-1 text-lg font-semibold text-foreground">
-            {selection.player.displayName}
-          </h3>
+          <h3 className="heading-card mt-1 text-foreground">{selection.player.displayName}</h3>
           <p className="mt-1 text-sm text-muted-foreground">
             {draftKindLabel[selection.draftKind]}
             {selection.round ? ` · Round ${selection.round}` : ''}
@@ -165,7 +163,7 @@ export function AflDraftHistoryExplorer({ response, query, filterNotice = null }
               </p>
               <h2
                 id="draft-history-overview-heading"
-                className="mt-2 text-2xl font-bold tracking-tight text-foreground sm:text-3xl"
+                className="heading-section mt-2 text-foreground"
               >
                 Follow each pick from entitlement to player
               </h2>
@@ -279,7 +277,7 @@ export function AflDraftHistoryExplorer({ response, query, filterNotice = null }
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-xs font-semibold text-muted-foreground">{query.year} draft year</p>
-              <h2 id="draft-selections-heading" className="mt-1 text-2xl font-bold text-foreground">
+              <h2 id="draft-selections-heading" className="heading-section mt-1 text-foreground">
                 {response.year.filteredSelections.toLocaleString('en-AU')} of{' '}
                 {response.year.totalSelections.toLocaleString('en-AU')} selections
               </h2>

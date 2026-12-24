@@ -34,7 +34,7 @@ export function DraftTradesExplorerHero({ explorer }: { explorer: DraftTradesExp
       <div className="mb-5 flex flex-col gap-5 border-b border-border pb-5 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-3xl">
           <p className={draftHubHeaderKickerClass}>Trade explorer</p>
-          <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground md:text-3xl">
+          <h2 className="heading-section mt-2 text-foreground">
             Research the AFL trade market with list and detail in sync
           </h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground md:text-base">

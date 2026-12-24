@@ -75,7 +75,7 @@ export function TradePreview({
     >
       <div>
         <p className={label}>{story.trade.year} trade</p>
-        <h2 id="trade-preview-title" className="mt-1 ts-head font-semibold text-balance">
+        <h2 id="trade-preview-title" className="mt-1 font-sans ts-head font-semibold text-balance">
           {headline(model)}
         </h2>
         <ul className="mt-4 flex flex-wrap gap-2" aria-label="Each club’s net on this trade">

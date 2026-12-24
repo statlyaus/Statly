@@ -10,7 +10,7 @@ export function DraftAutoPickSection({ manager }: { manager: DraftManagerState }
 
   return (
     <section className="border border-border bg-background p-5" aria-labelledby={titleId}>
-      <h4 id={titleId} className="text-base font-semibold text-foreground">
+      <h4 id={titleId} className="heading-card text-foreground">
         Auto-pick and reminders
       </h4>
       <div className="mt-4 grid gap-6 lg:grid-cols-2">

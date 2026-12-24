@@ -59,10 +59,7 @@ export default async function AflTradeMethodologyPage() {
       <section aria-labelledby="trade-methodology-heading" className={draftHubHeroShellClass}>
         <div className="relative max-w-4xl">
           <p className={draftHubHeaderKickerClass}>Methodology and current status</p>
-          <h2
-            id="trade-methodology-heading"
-            className="mt-2 text-2xl font-semibold tracking-tight text-foreground md:text-3xl"
-          >
+          <h2 id="trade-methodology-heading" className="heading-section mt-2 text-foreground">
             {published
               ? 'How Statly explains AFL trade value'
               : 'How Statly will explain AFL trade value'}
@@ -86,7 +83,7 @@ export default async function AflTradeMethodologyPage() {
       <section aria-labelledby="methodology-views-heading" className={draftHubSubtlePanelClass}>
         <div className="border-b border-border p-5 md:p-6">
           <p className={draftHubHeaderKickerClass}>Valuation views</p>
-          <h3 id="methodology-views-heading" className="mt-2 text-xl font-semibold text-foreground">
+          <h3 id="methodology-views-heading" className="heading-card mt-2 text-foreground">
             Four questions that must remain distinct
           </h3>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
@@ -111,10 +108,7 @@ export default async function AflTradeMethodologyPage() {
         >
           <div className="border-b border-border p-5 md:p-6">
             <p className={draftHubHeaderKickerClass}>Active release</p>
-            <h3
-              id="published-methodology-heading"
-              className="mt-2 text-xl font-semibold text-foreground"
-            >
+            <h3 id="published-methodology-heading" className="heading-card mt-2 text-foreground">
               {published.primaryOutcome.label}
             </h3>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
@@ -155,7 +149,7 @@ export default async function AflTradeMethodologyPage() {
             <p className={draftHubHeaderKickerClass}>Interpretation rules</p>
             <h3
               id="methodology-interpretation-heading"
-              className="mt-2 text-xl font-semibold text-foreground"
+              className="heading-card mt-2 text-foreground"
             >
               Uncertainty is part of the answer
             </h3>
@@ -183,10 +177,7 @@ export default async function AflTradeMethodologyPage() {
         <section aria-labelledby="methodology-grades-heading" className={draftHubSubtlePanelClass}>
           <div className="p-5 md:p-6">
             <p className={draftHubHeaderKickerClass}>Statly grades</p>
-            <h3
-              id="methodology-grades-heading"
-              className="mt-2 text-xl font-semibold text-foreground"
-            >
+            <h3 id="methodology-grades-heading" className="heading-card mt-2 text-foreground">
               How Statly assigns a grade
             </h3>
             <p className="mt-4 text-sm leading-6 text-muted-foreground">
@@ -206,10 +197,7 @@ export default async function AflTradeMethodologyPage() {
       <section aria-labelledby="methodology-release-heading" className={draftHubSubtlePanelClass}>
         <div className="p-5 md:p-6">
           <p className={draftHubHeaderKickerClass}>Before any numerical release</p>
-          <h3
-            id="methodology-release-heading"
-            className="mt-2 text-xl font-semibold text-foreground"
-          >
+          <h3 id="methodology-release-heading" className="heading-card mt-2 text-foreground">
             Evidence and approval must precede publication
           </h3>
           <ol className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">

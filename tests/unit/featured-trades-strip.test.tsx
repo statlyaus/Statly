@@ -53,7 +53,7 @@ const TRADES: readonly FeaturedTradeCircle[] = [
 
 describe('FeaturedTradesStrip', () => {
   it('renders a compact circle link for each promoted trade plus a link to every trade', () => {
-    render(<FeaturedTradesStrip trades={TRADES} titleClassName="text-5xl" />);
+    render(<FeaturedTradesStrip trades={TRADES} />);
 
     const section = screen.getByRole('region', { name: 'Trades worth a look' });
     expect(section).toHaveAttribute('data-illustration');
@@ -76,7 +76,7 @@ describe('FeaturedTradesStrip', () => {
   });
 
   it('keeps decorative circle artwork hidden from screen readers and uses full club names', () => {
-    render(<FeaturedTradesStrip trades={TRADES.slice(0, 1)} titleClassName="text-5xl" />);
+    render(<FeaturedTradesStrip trades={TRADES.slice(0, 1)} />);
 
     const link = screen.getByRole('link', { name: /Lachie Neale/u });
     const circle = link.querySelector('[data-trade-circle]');
@@ -85,7 +85,7 @@ describe('FeaturedTradesStrip', () => {
   });
 
   it('renders nothing when no trades are supplied', () => {
-    const { container } = render(<FeaturedTradesStrip trades={[]} titleClassName="text-5xl" />);
+    const { container } = render(<FeaturedTradesStrip trades={[]} />);
     expect(container).toBeEmptyDOMElement();
   });
 

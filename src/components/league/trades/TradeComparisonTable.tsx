@@ -34,7 +34,7 @@ export function TradeComparisonTable({
   if (!selectionComplete) {
     return (
       <section aria-labelledby={headingId} className="border border-border bg-card p-4">
-        <Heading id={headingId} className="text-base font-bold text-foreground">
+        <Heading id={headingId} className="heading-card text-foreground">
           Category comparison
         </Heading>
         <p className="mt-1 text-sm text-muted-foreground">Pick from both teams to compare.</p>
@@ -52,7 +52,7 @@ export function TradeComparisonTable({
   return (
     <section aria-labelledby={headingId} className="overflow-hidden border border-border bg-card">
       <div className="border-b border-border px-4 py-3">
-        <Heading id={headingId} className="text-base font-bold text-foreground">
+        <Heading id={headingId} className="heading-card text-foreground">
           Category comparison
         </Heading>
         <p className="mt-0.5 text-sm text-foreground">

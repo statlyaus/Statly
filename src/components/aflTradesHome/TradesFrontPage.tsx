@@ -47,7 +47,6 @@ const rowFocusOutline =
   'focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-dashed focus-visible:outline-ring';
 // The hero's edges (`.mh-edge` in marketHero.css), so every section lines up with its words.
 const container = 'mh-edge';
-const sectionTitle = 'font-display text-5xl font-extrabold leading-[1.08] sm:text-6xl';
 export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
   const { stories } = list;
   const ladderYears = tradeLadderByYear(stories);
@@ -124,13 +123,13 @@ export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
       </section>
 
       <div className={`${container} grid grid-cols-[minmax(0,1fr)] gap-14 py-12 lg:py-16`}>
-        <FeaturedTradesStrip trades={featuredTrades} titleClassName={sectionTitle} />
+        <FeaturedTradesStrip trades={featuredTrades} />
         {ladderYears.length > 0 ? <TradeLadder years={ladderYears} /> : null}
-        <GeneralManagerBoard ladder={generalManagers} titleClassName={sectionTitle} />
+        <GeneralManagerBoard ladder={generalManagers} />
         {nextWins.length > 0 ? (
           <section aria-labelledby="next-wins">
             <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2 border-b-4 border-foreground pb-3">
-              <h2 id="next-wins" className={sectionTitle}>
+              <h2 id="next-wins" className="heading-section">
                 The biggest wins
               </h2>
               <Link
@@ -154,7 +153,7 @@ export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {
         ) : null}
 
         <section aria-labelledby="by-season">
-          <h2 id="by-season" className={`border-b-4 border-foreground pb-3 ${sectionTitle}`}>
+          <h2 id="by-season" className="heading-section border-b-4 border-foreground pb-3">
             Season by season
           </h2>
           {/* One chart of each year's biggest win, oldest first (owner, 2026-11-27): columns from

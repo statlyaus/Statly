@@ -42,7 +42,7 @@ export function DraftOrderSection({
     <section className="border border-border bg-background p-5" aria-labelledby={titleId}>
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h4 id={titleId} className="text-base font-semibold text-foreground">
+          <h4 id={titleId} className="heading-card text-foreground">
             Draft order
           </h4>
           <p className="mt-1 text-sm text-muted-foreground">{description}</p>

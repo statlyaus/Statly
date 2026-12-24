@@ -33,7 +33,6 @@ export function DraftTradeReceivesSection({
           description="Structured view: assets grouped by club, then by players, picks, and future picks."
           pad={sectionHeaderPad}
           eyebrowClass={eyebrowClass}
-          isInline={isInline}
         />
         <div className={`relative bg-background ${isInline ? 'p-3' : 'p-4'}`}>
           <TradeModuleAccent tone="receives" />
@@ -44,7 +43,7 @@ export function DraftTradeReceivesSection({
                 className={`border border-border bg-background ${isInline ? 'p-3' : 'p-4'}`}
               >
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-                  <h4 className="flex min-w-0 items-center gap-2.5 text-base font-semibold text-foreground sm:text-lg">
+                  <h4 className="text-sm font-semibold flex min-w-0 items-center gap-2.5 text-foreground">
                     <DraftTeamLogo
                       team={group.displayClubName}
                       size={isInline ? 28 : 32}

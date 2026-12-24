@@ -125,7 +125,7 @@ export function TeamSettingsPanel({
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h2 className="text-xl font-semibold text-foreground">Team settings</h2>
+        <h2 className="heading-section text-foreground">Team settings</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Manage your team name, identity, and league notifications.
         </p>
@@ -160,7 +160,7 @@ export function TeamSettingsPanel({
           aria-labelledby="leave-league-heading"
           className="border border-destructive-text/30 bg-card p-5"
         >
-          <h3 id="leave-league-heading" className="text-base font-semibold text-foreground">
+          <h3 id="leave-league-heading" className="heading-card text-foreground">
             Leave league
           </h3>
           <p className="mt-1 text-sm text-muted-foreground">

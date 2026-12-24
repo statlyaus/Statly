@@ -141,10 +141,7 @@ export function ConfirmDialogView({
         className={cn(floatingStyles(), 'w-full max-w-md p-6')}
       >
         <form onSubmit={submit} noValidate>
-          <h2
-            id={titleId}
-            className="font-display text-xl font-black leading-tight text-foreground"
-          >
+          <h2 id={titleId} className="heading-card text-foreground">
             {options.title}
           </h2>
           {options.description ? (

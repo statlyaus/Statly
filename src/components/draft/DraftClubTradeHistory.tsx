@@ -108,9 +108,7 @@ export function DraftClubTradeHistory({
             <p className="text-xs font-semibold text-brand-bar">Club trade history</p>
             <div className="mt-2 flex flex-wrap items-center gap-3">
               <DraftTeamLogo team={clubName} size={36} withCircle />
-              <h2 className="text-2xl font-semibold tracking-tight text-foreground md:text-3xl">
-                {clubName}
-              </h2>
+              <h2 className="heading-section text-foreground">{clubName}</h2>
             </div>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground md:text-base">
               Every recorded draft trade involving {clubName}. Search by title, year, pick text, or
@@ -242,7 +240,7 @@ export function DraftClubTradeHistory({
               </span>
               <span className={badgeStyles({ tone: 'muted', size: 'sm' })}>#{ref.seqInYear}</span>
             </div>
-            <h3 className="mt-2 text-lg font-semibold leading-tight text-foreground">
+            <h3 className="heading-card mt-2 text-foreground">
               <Link
                 href={`/draft/trades/${ref.tradeId}`}
                 className={textLinkStyles}
@@ -281,7 +279,7 @@ export function DraftClubTradeHistory({
         <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-semibold text-muted-foreground">Trade index</p>
-            <h3 className="text-xl font-semibold text-foreground">Scan this club</h3>
+            <h3 className="heading-card text-foreground">Scan this club</h3>
             <p className="text-sm text-muted-foreground">
               Newest season first. Select a trade title for the full page.
             </p>

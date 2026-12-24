@@ -95,9 +95,7 @@ export function PracticeDraftSetupView({
             <ArrowLeft className="size-4" aria-hidden="true" />
             Back to Draft Hub
           </Link>
-          <h1 className="mt-2 font-display text-3xl font-black tracking-[-0.03em] sm:text-4xl">
-            Practice draft vs bots
-          </h1>
+          <h1 className="heading-page mt-2">Practice draft vs bots</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Full 9-category AFL Fantasy mock draft room powered by the live {playerCount}
             -player pool{statsSeason ? ` and ${statsSeason} rankings` : ''}. Includes punt-category

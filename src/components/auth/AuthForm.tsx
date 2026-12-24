@@ -90,7 +90,7 @@ const AuthForm = (props: AuthFormProps) => {
             <div className="space-y-2">
               <div className="flex items-center gap-2 text-foreground">
                 <ShieldCheck aria-hidden="true" className="h-5 w-5" />
-                <h2 className="font-display text-xl font-black">Two-factor verification</h2>
+                <h2 className="heading-card">Two-factor verification</h2>
               </div>
               <p className="text-sm text-muted-foreground">
                 Enter the 6-digit code from your authenticator app

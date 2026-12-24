@@ -181,7 +181,7 @@ export function BiteCommissionerPanel({
         <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.18em] text-destructive-text">
           Round {review.round} bite · commissioner
         </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">
+        <h1 className="heading-section mt-1">
           {review.bloodsucker.teamName}&apos;s bite on {review.victim.teamName}
         </h1>
       </header>

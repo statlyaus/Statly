@@ -72,9 +72,7 @@ export default function NewLeaguePage(): ReactElement {
             <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
               Commissioner setup
             </p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-              Create a new league
-            </h1>
+            <h1 className="heading-page mt-2 text-foreground">Create a new league</h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
               Define the competition format, draft controls, and waiver defaults before you invite
               managers.
@@ -278,7 +276,7 @@ export default function NewLeaguePage(): ReactElement {
           aria-labelledby="league-summary-title"
           className="space-y-4 border border-border bg-card p-4 lg:sticky lg:top-20 lg:self-start"
         >
-          <h2 id="league-summary-title" className="text-base font-semibold text-foreground">
+          <h2 id="league-summary-title" className="heading-card text-foreground">
             League summary
           </h2>
           {[

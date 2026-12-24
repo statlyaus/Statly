@@ -394,6 +394,11 @@
     /* Stats line up in columns across the app: scores, tables and FAAB. */
     font-variant-numeric: tabular-nums;
   }
+  /* Every heading is Geist, whatever its size, outside the story collage (style guide, "Type"). */
+  :where(h1, h2, h3, h4, h5, h6):where(:not(.sc *, .mh *, [data-collage] *)) {
+    font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: -0.02em;
+  }
   /* Display type is Geist, set tight. Headings are sentence case, so no case transform here. */
   .font-display {
     letter-spacing: -0.02em;
@@ -422,6 +427,50 @@
   ):not(.text-lg, .text-xl, .text-2xl) {
     font-size: 1rem;
   }
+}
+
+/* The four heading sizes (style guide, "Type"): a product hub's title, a page's title, a section's
+   title and a card's title. Anything smaller is a UI label. `text-wrap-style`, not the `text-wrap`
+   shorthand, so a truncated title keeps to one line. */
+@utility heading-hub {
+  font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+  text-wrap-style: balance;
+}
+
+@utility heading-page {
+  font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  font-size: 1.875rem;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  text-wrap-style: balance;
+  @variant sm {
+    font-size: 2.25rem;
+  }
+}
+
+@utility heading-section {
+  font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap-style: balance;
+  @variant sm {
+    font-size: 1.75rem;
+  }
+}
+
+@utility heading-card {
+  font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
 }
 
 /* Torn tape for badges (style guide, "Badges"): a ragged clip and about one degree off straight,

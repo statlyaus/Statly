@@ -5,8 +5,9 @@ fantasy products. Use ESPN Fantasy as a benchmark for structured tables and rost
 SuperCoach for AFL statistical depth, and Yahoo Fantasy for approachable mobile draft/trade flows.
 These are quality references, not assets or layouts to copy.
 
-The [style guide](style-guide.md) is the reference for owner decisions, tokens, type, components and
-copy; this page holds the principles behind them.
+The [style guide](style-guide.md) is the reference for colour, type, components and copy, and
+[Style decisions](style-decisions.md) records what the owner decided and when. This page holds the
+principles behind them.
 
 ## Product hierarchy
 
@@ -31,8 +32,7 @@ copy; this page holds the principles behind them.
   loaded in `src/app/layout.tsx`. Numbers are tabular
   across the app so stats line up in columns.
 - Navigation icons come from `StatlyIcon` (`src/components/ui/StatlyIcon.tsx`): stroke-only,
-  `currentColor`; the glyphs are being redrawn as the hand-drawn marker set in the
-  [style guide](style-guide.md#icons) (target, phase 5). Each animates when its link or button is
+  `currentColor`, sized as the [style guide](style-guide.md#icons) says. Each animates when its link or button is
   hovered or focused and once for the current page (`aria-current="page"`), and stays still under
   reduced motion. Add a glyph there rather than inlining another SVG in a nav item.
 - Add a new abstraction only when immediate reuse exists; fix the owning shared primitive when a shared
@@ -104,17 +104,16 @@ dashboard patterns.
   values. Restraint over decoration: no hanging tabs, glows or oversized badges.
 - Identity beside every team name: logo or initials, and the record where it is known.
 - Tables and ladders: fixed row heights, a position column, the user's row highlighted, the key
-  column emphasised, and short condensed section titles.
+  column emphasised, and short section titles.
 - LIVE status uses the `status-live` token, never a result token, so a live match is not read as a loss.
-  Unread counts use the `primary` token (cobalt from phase 3; sun on the cobalt app bar).
+  Unread counts on a bar use the `primary` token, which follows its ground; inside a page they use `product-accent`.
 - Results use the `resultTone` recipe (win solid cobalt, loss a white chip with an ink edge, draw
   stone) and always carry a letter or symbol (W, L, D) so meaning never depends on colour. Errors use
   `destructive` and success uses `success`, never a result token.
 - Show real state only. Omit a module rather than fill it with estimates or placeholder numbers.
 - One palette. The league, social, trade centre and draft room palettes were folded into the core tokens
   on 2026-11-22; no area gets its own colour scheme, card shadow or accent.
-  Primary actions and focus use the brand colour (cobalt `brand-bar`). The one exception is
-  the warm paper surface mode on public trade pages (owner, 2026-11-19), which redefines the core
+  Primary actions and focus use the [product's colour](style-guide.md#product-colours). The one other surface is the warm paper mode on public trade pages (owner, 2026-11-19), which redefines the core
   roles rather than adding a palette.
 - Section navigation is one row of underlined tabs with a thin divider between groups, never pills
   or uppercase group labels. Each page opens with a plain heading, not a coloured hero block.

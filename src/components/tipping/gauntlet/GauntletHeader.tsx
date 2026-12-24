@@ -168,9 +168,7 @@ export function GauntletHeader({ view }: { readonly view: PlayableGauntlet }): R
             {view.season} · {roundLabel(view.round)}
           </span>
         </div>
-        <h1 className="mt-3 font-display text-3xl font-black tracking-[-0.03em] text-foreground md:text-4xl">
-          The Gauntlet
-        </h1>
+        <h1 className="heading-page mt-3 text-foreground">The Gauntlet</h1>
         <p className="mt-2 max-w-[58ch] font-sans text-base leading-relaxed text-foreground">
           {status}
         </p>

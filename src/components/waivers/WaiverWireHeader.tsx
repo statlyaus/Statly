@@ -28,7 +28,7 @@ export function WaiverWireHeader({
   return (
     <div className="flex flex-col gap-4 border-b border-border px-4 py-4 sm:px-5 lg:flex-row lg:items-start lg:justify-between">
       <div>
-        <h2 className="text-lg font-semibold text-foreground">Waiver wire</h2>
+        <h2 className="heading-section text-foreground">Waiver wire</h2>
         {closed ? null : (
           <p className="mt-1 text-sm text-muted-foreground">
             {userTeamName

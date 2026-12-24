@@ -75,7 +75,6 @@ export function DraftTradeDetail({
           description="Official trade title plus a quick count of players, picks, and future picks. Clubs are listed in Parties below."
           pad={sectionHeaderPad}
           eyebrowClass={eyebrowClass}
-          isInline={isInline}
         />
         <div
           className={`relative bg-linear-to-b from-muted/35 to-background ${isInline ? 'p-3' : 'p-4'}`}
@@ -87,7 +86,7 @@ export function DraftTradeDetail({
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                   <h2
                     id="trade-detail-heading"
-                    className={`${isInline ? 'text-lg' : 'text-xl'} font-semibold leading-snug text-foreground`}
+                    className={`${isInline ? 'heading-card' : 'heading-section'} text-foreground`}
                   >
                     {detail.trade.title}
                   </h2>

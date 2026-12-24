@@ -132,7 +132,7 @@ export default function DraftHistoryDetailPage() {
       <div className="min-h-screen bg-background px-4 py-10 text-foreground">
         <section className="mx-auto max-w-md border border-border bg-card p-6 text-center">
           <Trophy className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden="true" />
-          <h1 className="mt-4 text-2xl font-semibold tracking-tight">Sign in required</h1>
+          <h1 className="heading-section mt-4">Sign in required</h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
             Sign in to open archived draft boards.
           </p>
@@ -162,9 +162,7 @@ export default function DraftHistoryDetailPage() {
                 <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
                   Completed draft
                 </p>
-                <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-                  {draft.name}
-                </h1>
+                <h1 className="heading-page mt-2 break-words">{draft.name}</h1>
                 <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted-foreground">
                   <span className="inline-flex items-center gap-1.5">
                     <CalendarClock className="h-4 w-4" aria-hidden="true" />

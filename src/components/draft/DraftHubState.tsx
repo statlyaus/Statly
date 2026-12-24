@@ -86,7 +86,7 @@ export function DraftHubState({
         <span className="inline-flex px-3 py-1 text-xs font-semibold bg-destructive text-destructive-foreground">
           Load issue
         </span>
-        <h2 className="mt-4 text-2xl font-semibold tracking-tight text-card-foreground">{title}</h2>
+        <h2 className="heading-section mt-4 text-card-foreground">{title}</h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground md:text-base">{description}</p>
         {actionHref && actionLabel ? (
           <Link

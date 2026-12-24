@@ -117,7 +117,7 @@ export function PlayerDecisionDashboard({
           <p className="font-display text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-muted-foreground">
             9-category verdict
           </p>
-          <h2 id={titleId} className="mt-1 font-display text-xl font-bold text-foreground">
+          <h2 id={titleId} className="heading-card mt-1 text-foreground">
             Decision hub
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">

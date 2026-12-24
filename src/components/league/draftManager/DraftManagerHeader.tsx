@@ -15,7 +15,7 @@ export function DraftManagerHeader({ manager }: { manager: DraftManagerState }) 
             <Play aria-hidden="true" className="h-4 w-4 text-primary" />
             Draft Management
           </div>
-          <h2 className="text-2xl font-semibold text-foreground">Prepare the league draft room</h2>
+          <h2 className="heading-section text-foreground">Prepare the league draft room</h2>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
             Set the start time, draft order, roster limits, and auto-pick behaviour before the room
             opens to league members.

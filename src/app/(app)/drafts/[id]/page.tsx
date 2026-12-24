@@ -35,7 +35,7 @@ function DraftAccessState({
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-brand-bar">
             <Icon className="h-5 w-5" aria-hidden="true" />
           </div>
-          <h1 className="mt-4 text-2xl font-semibold tracking-tight">{title}</h1>
+          <h1 className="heading-section mt-4">{title}</h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
           <Link
             href={actionHref}

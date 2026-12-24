@@ -68,7 +68,7 @@ export function ClubResultStrip({
   return (
     <section aria-label="AFL results this round" className="space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h3 className="font-display text-base font-bold text-foreground">AFL results</h3>
+        <h3 className="heading-card text-foreground">AFL results</h3>
         <p className="text-xs text-muted-foreground">
           Counted players: {homeTeamName} · {awayTeamName}
         </p>

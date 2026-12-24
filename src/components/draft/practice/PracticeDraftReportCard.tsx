@@ -80,7 +80,7 @@ export function PracticeDraftReportCard({
                 <Trophy className="size-3.5" aria-hidden="true" />
                 Draft Report Card · {draftState.config.teamCount}-Team {draftState.config.format}
               </div>
-              <h1 className="mt-0.5 text-2xl font-semibold tracking-tight sm:text-3xl">
+              <h1 className="heading-page mt-0.5">
                 {userSummary
                   ? `Ranked #${userSummary.rank} of ${summaries.length} (${formatOverall(userSummary.totalOverall)} Total Z)`
                   : 'Draft complete'}
@@ -130,7 +130,7 @@ export function PracticeDraftReportCard({
 
         {reportCard && (
           <section className="rounded-cut border border-border bg-card p-5">
-            <h2 className="text-base font-semibold">Your 9-category league ranks</h2>
+            <h2 className="heading-card">Your 9-category league ranks</h2>
             <div className="mt-3 grid grid-cols-3 gap-2.5 sm:grid-cols-9">
               {reportCard.categoryRanks.map((cat) => {
                 const isTop = cat.rank <= Math.ceil(reportCard.teamCount / 3);
@@ -160,7 +160,7 @@ export function PracticeDraftReportCard({
 
         <div className="grid gap-6 lg:grid-cols-2">
           <section className="rounded-cut border border-border bg-card p-5">
-            <h2 className="text-base font-semibold">League draft leaderboard</h2>
+            <h2 className="heading-card">League draft leaderboard</h2>
             <div className="mt-3 overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-border text-xs text-muted-foreground">
@@ -199,7 +199,7 @@ export function PracticeDraftReportCard({
           </section>
 
           <section className="rounded-cut border border-border bg-card p-5">
-            <h2 className="text-base font-semibold">Your drafted squad</h2>
+            <h2 className="heading-card">Your drafted squad</h2>
             <ul className="mt-3 divide-y divide-border text-sm">
               {(userTeam?.picks ?? []).map((pick) => (
                 <li key={pick.pickNumber} className="flex items-center justify-between py-2">

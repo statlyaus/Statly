@@ -164,7 +164,7 @@ export default function MessageBoardPanel({
         }`}
       >
         <div>
-          <h2 id="message-board-heading" className="text-base font-semibold text-foreground">
+          <h2 id="message-board-heading" className="heading-card text-foreground">
             {compact ? 'Discussions' : 'Message board'}
           </h2>
           {!compact ? (

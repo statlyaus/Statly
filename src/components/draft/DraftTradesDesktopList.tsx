@@ -37,7 +37,7 @@ export function DraftTradesDesktopList({ explorer }: { explorer: DraftTradesExpl
       <div className="flex items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold text-muted-foreground">Trade index</p>
-          <h3 className="text-xl font-semibold text-foreground">
+          <h3 className="heading-section text-foreground">
             Scan the market with context preserved
           </h3>
           <p className="text-sm text-muted-foreground">
@@ -113,9 +113,7 @@ export function DraftTradesDesktopList({ explorer }: { explorer: DraftTradesExpl
                         </span>
                       ))}
                     </div>
-                    <h4 className="text-lg font-semibold leading-tight text-foreground">
-                      {trade.title}
-                    </h4>
+                    <h4 className="heading-card text-foreground">{trade.title}</h4>
                     <p className="text-sm text-muted-foreground">{summarizeTrade(trade)}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">

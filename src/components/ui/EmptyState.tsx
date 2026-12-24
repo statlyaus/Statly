@@ -60,7 +60,7 @@ export function EmptyState({
             </span>
           ) : null}
           {title ? (
-            <Heading id={titleId} className="font-display text-lg font-extrabold text-foreground">
+            <Heading id={titleId} className="heading-card text-foreground">
               {title}
             </Heading>
           ) : null}
@@ -91,7 +91,7 @@ export function EmptyState({
         </span>
       ) : null}
       {title ? (
-        <Heading id={titleId} className="font-display text-2xl font-extrabold">
+        <Heading id={titleId} className={headingLevel === 1 ? 'heading-section' : 'heading-card'}>
           {title}
         </Heading>
       ) : null}

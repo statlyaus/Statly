@@ -54,7 +54,6 @@ export function TradeModuleHeader({
   description,
   pad,
   eyebrowClass,
-  isInline,
   titleAs = 'section',
 }: {
   step: 1 | 2 | 3;
@@ -65,11 +64,10 @@ export function TradeModuleHeader({
   description: string;
   pad: string;
   eyebrowClass: string;
-  isInline: boolean;
   /** `lead` = styled paragraph (Summary); keeps a single h2 for the trade title below. */
   titleAs?: 'section' | 'lead';
 }) {
-  const titleClass = `mt-1 font-semibold text-foreground ${isInline ? 'text-base' : 'text-lg'}`;
+  const titleClass = 'mt-1 font-display text-sm font-bold text-foreground';
 
   return (
     <div className={`flex gap-3 border-b border-border bg-muted/50 ${pad}`}>

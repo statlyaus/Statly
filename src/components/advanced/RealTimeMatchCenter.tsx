@@ -106,7 +106,7 @@ export default function RealTimeMatchCenter({
     >
       {liveMatches.length > 0 ? (
         <div>
-          <h2 className="text-xl font-semibold text-foreground mb-4">Live now</h2>
+          <h2 className="heading-card text-foreground mb-4">Live now</h2>
           <div className="grid gap-4 md:grid-cols-2">
             {liveMatches.map((m) => (
               <motion.div
@@ -171,7 +171,7 @@ export default function RealTimeMatchCenter({
     <div className="max-w-6xl mx-auto p-6">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h2 className="text-3xl font-bold text-foreground">Live Match Centre</h2>
+          <h2 className="heading-section text-foreground">Live Match Centre</h2>
           <p className="text-muted-foreground mt-1">Real-time scores and fantasy updates</p>
         </div>
         <LiveStatusLine

@@ -1,5 +1,5 @@
 /* PageTransitionOverlay.tsx: a full-viewport cobalt SVG wave wipe with Statly's hand-drawn Sherrin
-   centred on cobalt (docs/product/style-guide.md, "Graphic language" and "Grounds"). All colours
+   centred on cobalt (docs/product/style-guide.md, "Drawings and pictures" and "Grounds"). All colours
    resolve through `.ground-cobalt` tokens so zero raw literals are introduced. */
 
 .page-transition-overlay {

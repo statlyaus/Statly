@@ -48,7 +48,7 @@ export function LeagueSettingsPanel({
     return (
       <div className="flex flex-col gap-6">
         <div>
-          <h2 className="text-xl font-semibold text-foreground">Competition rules</h2>
+          <h2 className="heading-section text-foreground">Competition rules</h2>
           <p className="mt-1 text-sm text-muted-foreground">Co-commissioner controls</p>
         </div>
         <CompetitionSettingsPanel
@@ -67,7 +67,7 @@ export function LeagueSettingsPanel({
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="text-xl font-semibold text-foreground">
+          <h2 className="heading-section text-foreground">
             {isAdmin ? 'League settings' : 'League rules'}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
