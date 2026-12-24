@@ -60,6 +60,8 @@ export function useNewLeagueForm() {
   );
   const formRef = useRef<HTMLFormElement>(null);
   const leagueNameInputRef = useRef<HTMLInputElement>(null);
+  // Set at once, so a second click before the button redraws cannot create a second league.
+  const submittingRef = useRef(false);
   const router = useRouter();
   const { user } = useAuth();
 
@@ -93,6 +95,7 @@ export function useNewLeagueForm() {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submittingRef.current) return;
     setHasAttemptedSubmit(true);
     setError(null);
 
@@ -117,6 +120,7 @@ export function useNewLeagueForm() {
     }
 
     setValidationIssue(null);
+    submittingRef.current = true;
     setIsLoading(true);
 
     try {
@@ -139,11 +143,12 @@ export function useNewLeagueForm() {
         }),
       });
       const createdLeague = normalizeCreateLeagueResponse(response);
+      // The form stays locked until the league's page replaces it.
       router.push(`/leagues/${createdLeague.id}`);
     } catch (err) {
       setError(getCreateLeagueErrorMessage(err));
       console.error(err);
-    } finally {
+      submittingRef.current = false;
       setIsLoading(false);
     }
   };
