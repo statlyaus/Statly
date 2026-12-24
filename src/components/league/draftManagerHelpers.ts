@@ -85,8 +85,9 @@ export function toDraftScheduleValue(settings: Pick<DraftSettings, 'scheduledTim
   } satisfies DraftScheduleValue;
 }
 
+/** Keeps a half-filled schedule: the time box is blank for a moment while someone types in it. */
 export function toScheduledTime(value: DraftScheduleValue): string {
-  return value.date && value.time ? `${value.date}T${value.time}` : '';
+  return value.date || value.time ? `${value.date}T${value.time}` : '';
 }
 
 export function normalizeExistingDraftStatus(

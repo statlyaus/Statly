@@ -70,6 +70,14 @@ describe('DraftManager saved settings', () => {
     expect(screen.getByText('5 roster spots per team, 1 bench')).toBeInTheDocument();
   });
 
+  it('counts the bench in the rounds and picks, as the server does', async () => {
+    renderWithSettings(() => Promise.resolve({ success: true, data: saved }));
+
+    expect(await screen.findByText('5 roster spots per team, 1 bench')).toBeInTheDocument();
+    expect(screen.getByText('Rounds').parentElement).toHaveTextContent('Rounds6');
+    expect(screen.getByText('Picks').parentElement).toHaveTextContent(`Picks${members.length * 6}`);
+  });
+
   it('tells the commissioner when it is showing defaults instead', async () => {
     renderWithSettings(() => Promise.reject(new Error('offline')));
 

@@ -97,4 +97,25 @@ describe('DraftManager calendar UX', () => {
     expect(screen.getByText(/Draft starts/i)).toBeInTheDocument();
     expect(container.querySelector('input[type="datetime-local"]')).not.toBeInTheDocument();
   });
+
+  it('keeps the chosen date while the start time is blank mid-typing', async () => {
+    render(
+      <DraftManager league={league} members={buildMembers()} currentUserId={league.ownerId} />
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Prepare draft settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tomorrow, 7:00 pm: schedule the draft' }));
+
+    const time = screen.getByLabelText('Start time');
+    fireEvent.change(time, { target: { value: '' } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose both a draft date and start time.');
+    fireEvent.change(time, { target: { value: '20:10' } });
+
+    expect(time).toHaveValue('20:10');
+    expect(screen.getByText('Draft starts').parentElement).toHaveTextContent(
+      'Monday 22 June 2026 at 8:10 pm'
+    );
+  });
 });
