@@ -1,17 +1,20 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 
-import { STATLY_PUBLIC_ORIGIN } from '@/lib/statlyOrigins';
+import { STATLY_FANTASY_ORIGIN } from '@/lib/statlyOrigins';
+
+import { resolveEmailRecipients, type EmailRecipient } from './emailRecipients';
 import { createUnsubscribeToken } from './unsubscribeToken';
 
 export const RESEND_API_URL = 'https://api.resend.com/emails';
 export const MAX_EMAIL_DELIVERY_ATTEMPTS = 3;
+/** A trade offer or reminder older than this is no longer news, so it is skipped, not sent late. */
+export const MAX_EMAIL_AGE_MS = 24 * 60 * 60 * 1000;
 
 export interface EnqueueEmailNotificationInput {
   userId: string;
   leagueId?: string;
   eventKey: string;
   eventType: string;
-  recipientEmail: string;
   subject: string;
   heading: string;
   bodyLines: readonly string[];
@@ -92,9 +95,6 @@ export async function enqueueEmailNotification(
   client: Pick<Prisma.TransactionClient, 'notificationDelivery'>,
   input: EnqueueEmailNotificationInput
 ): Promise<void> {
-  const email = input.recipientEmail.trim();
-  if (!email) return;
-
   const rendered = renderStatlyEmail({
     heading: input.heading,
     bodyLines: input.bodyLines,
@@ -112,7 +112,6 @@ export async function enqueueEmailNotification(
         eventType: input.eventType,
         channel: 'EMAIL',
         status: 'PENDING',
-        recipientEmail: email,
         subject: input.subject,
         textBody: rendered.text,
         htmlBody: rendered.html,
@@ -160,13 +159,22 @@ export async function sendViaResend(
 
   if (!response.ok) {
     const errorText = await response.text().catch(() => '');
-    throw new Error(`Resend API error ${response.status}: ${errorText.slice(0, 200)}`);
+    // Resend can quote the address back, and this message is stored on the row.
+    const detail = errorText.replaceAll(input.to, '[address]').slice(0, 200);
+    throw new Error(`Resend API error ${response.status}: ${detail}`);
   }
 
   const body = (await response.json()) as { id?: string };
   return { id: body.id ?? 'sent' };
 }
 
+/**
+ * Sends the queued emails that are due. The address comes from Firebase at this point, never from
+ * the row. A row with nowhere to send is SKIPPED for good; a failed send is retried up to
+ * `MAX_EMAIL_DELIVERY_ATTEMPTS`; if Firebase cannot be reached this throws and leaves rows as they
+ * were. Rows older than `MAX_EMAIL_AGE_MS` are retired first, so a stopped schedule or a backlog
+ * never ends in a burst of old news.
+ */
 export async function dispatchPendingEmailNotifications(
   prisma: Pick<PrismaClient, 'notificationDelivery'>,
   options: {
@@ -189,36 +197,44 @@ export async function dispatchPendingEmailNotifications(
   const baseUrl = (
     options.baseUrl ??
     process.env.NEXT_PUBLIC_APP_URL ??
-    STATLY_PUBLIC_ORIGIN
+    STATLY_FANTASY_ORIGIN
   ).trim();
   const now = options.now ?? new Date();
 
+  const due: Prisma.NotificationDeliveryWhereInput = {
+    channel: 'EMAIL',
+    OR: [
+      { status: 'PENDING' },
+      { status: 'FAILED', attempts: { lt: MAX_EMAIL_DELIVERY_ATTEMPTS } },
+    ],
+  };
+  const expired = await prisma.notificationDelivery.updateMany({
+    where: { ...due, createdAt: { lt: new Date(now.getTime() - MAX_EMAIL_AGE_MS) } },
+    data: { status: 'SKIPPED', lastError: 'Too old to send' },
+  });
+
   const pending = await prisma.notificationDelivery.findMany({
-    where: {
-      channel: 'EMAIL',
-      OR: [
-        { status: 'PENDING' },
-        { status: 'FAILED', attempts: { lt: MAX_EMAIL_DELIVERY_ATTEMPTS } },
-      ],
-    },
+    where: due,
     orderBy: [{ createdAt: 'asc' }],
     take: limit,
   });
 
   let sent = 0;
   let failed = 0;
-  let skipped = 0;
+  let skipped = expired.count;
+
+  const recipients = apiKey
+    ? await resolveEmailRecipients(pending.map((delivery) => delivery.userId))
+    : new Map<string, EmailRecipient>();
 
   for (const delivery of pending) {
-    if (!delivery.recipientEmail || !apiKey) {
+    const recipient = recipients.get(delivery.userId) ?? {
+      skipReason: 'RESEND_API_KEY not configured',
+    };
+    if ('skipReason' in recipient) {
       await prisma.notificationDelivery.update({
         where: { id: delivery.id },
-        data: {
-          status: 'SKIPPED',
-          lastError: !delivery.recipientEmail
-            ? 'Missing recipient email'
-            : 'RESEND_API_KEY not configured',
-        },
+        data: { status: 'SKIPPED', lastError: recipient.skipReason },
       });
       skipped += 1;
       continue;
@@ -241,7 +257,7 @@ export async function dispatchPendingEmailNotifications(
         {
           apiKey,
           from: fromAddress,
-          to: delivery.recipientEmail,
+          to: recipient.email,
           subject: delivery.subject,
           text: delivery.textBody,
           html: delivery.htmlBody,
@@ -274,5 +290,5 @@ export async function dispatchPendingEmailNotifications(
     }
   }
 
-  return { checked: pending.length, sent, failed, skipped };
+  return { checked: expired.count + pending.length, sent, failed, skipped };
 }

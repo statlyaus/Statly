@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   createLeagueTrade: vi.fn(),
   executeLeagueTradeAction: vi.fn(),
   apiError: vi.fn(),
+  notifyTradeProposalEmail: vi.fn(),
+  notifyTradeActionEmail: vi.fn(),
 }));
 
 vi.mock('@/lib/serverAuth', () => ({
@@ -31,6 +33,11 @@ vi.mock('@/server/leagues/trades/tradeReadModel', () => ({
 vi.mock('@/server/leagues/trades/tradeService', () => ({
   createLeagueTrade: mocks.createLeagueTrade,
   executeLeagueTradeAction: mocks.executeLeagueTradeAction,
+}));
+
+vi.mock('@/server/notifications/fantasyEmailEvents', () => ({
+  notifyTradeProposalEmail: mocks.notifyTradeProposalEmail,
+  notifyTradeActionEmail: mocks.notifyTradeActionEmail,
 }));
 
 const params = { params: Promise.resolve({ id: 'league-1' }) };
@@ -168,6 +175,34 @@ describe('league Trade Centre API routes', () => {
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
     expect(mocks.createLeagueTrade).toHaveBeenCalledWith('league-1', 'user-1', body);
     await expect(response.json()).resolves.toMatchObject({ threadId: 'trade-1', version: 0 });
+  });
+
+  it('answers only once the trade email is queued, so Cloud Run cannot throttle it away', async () => {
+    let queued = false;
+    const queueSlowly = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      queued = true;
+    };
+    mocks.notifyTradeProposalEmail.mockImplementationOnce(queueSlowly);
+    await createTrade(
+      new NextRequest('http://localhost/api/leagues/league-1/trades', {
+        method: 'POST',
+        body: JSON.stringify({ recipientMemberId: 'member-2' }),
+      }),
+      params
+    );
+    expect(queued).toBe(true);
+
+    queued = false;
+    mocks.notifyTradeActionEmail.mockImplementationOnce(queueSlowly);
+    await executeAction(
+      new NextRequest('http://localhost/api/leagues/league-1/trades/trade-1/actions', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'accept' }),
+      }),
+      actionParams
+    );
+    expect(queued).toBe(true);
   });
 
   it('executes an action with route and session identity and maps domain errors deliberately', async () => {

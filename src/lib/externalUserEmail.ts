@@ -1,5 +1,7 @@
 import { createHash } from 'crypto';
 
+const PLACEHOLDER_EMAIL_DOMAIN = '@statly.local';
+
 /**
  * The placeholder email stored on a lazily created Prisma `User` whose identity is a Firebase UID.
  * Kept free of `firebase-admin` imports so services that only need the email (such as fantasy
@@ -7,5 +9,10 @@ import { createHash } from 'crypto';
  */
 export function buildExternalUserEmail(userId: string): string {
   const digest = createHash('sha256').update(userId).digest('hex').slice(0, 20);
-  return `firebase_${digest}@statly.local`;
+  return `firebase_${digest}${PLACEHOLDER_EMAIL_DOMAIN}`;
+}
+
+/** Whether an address is one of Statly's stand-ins, which no mail server accepts. */
+export function isPlaceholderEmail(email: string): boolean {
+  return email.trim().toLowerCase().endsWith(PLACEHOLDER_EMAIL_DOMAIN);
 }

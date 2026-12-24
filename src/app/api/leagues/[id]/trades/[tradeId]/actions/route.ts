@@ -29,7 +29,8 @@ export async function POST(
         ? (input as { action?: unknown }).action
         : undefined;
     if (typeof action === 'string') {
-      void notifyTradeActionEmail({
+      // Awaited: Cloud Run throttles work still running after the response. It never throws.
+      await notifyTradeActionEmail({
         leagueId,
         tradeId,
         actorUserId: userId,

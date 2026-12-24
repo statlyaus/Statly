@@ -210,8 +210,7 @@ timer job validates the current draft version and turn before doing anything.
 
 ### Draft reminders
 
-Reminders are posts in the league's Activity feed, the only delivery channel Statly has; there is no
-email or push. The commissioner's "Post draft reminders in league activity" checkbox is stored as
+Reminders are posts in the league's Activity feed; there is no reminder email or push. The commissioner's "Post draft reminders in league activity" checkbox is stored as
 `Draft.remindersEnabled` (default on) when the draft is created. `netlify/functions/cron-reminders.mts`
 calls `/api/cron/reminders` hourly with `CRON_SECRET`, and `sendDueDraftReminders`
 (`src/server/draft/draftReminders.ts`) posts at most two reminders for each `SCHEDULED` draft: one

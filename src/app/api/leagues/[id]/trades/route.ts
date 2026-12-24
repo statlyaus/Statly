@@ -54,7 +54,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         ? (input as { recipientMemberId?: unknown }).recipientMemberId
         : undefined;
     if (result.threadId && typeof recipientMemberId === 'string') {
-      void notifyTradeProposalEmail({
+      // Awaited: Cloud Run throttles work still running after the response. It never throws.
+      await notifyTradeProposalEmail({
         leagueId,
         tradeId: result.threadId,
         proposerUserId: userId,

@@ -24,7 +24,7 @@ for the separate public AFL Trades site).
   - `statly-fantasy-migration-gate` Cloud Run Job: not in OpenTofu. `deploy-fantasy-gcp.yml` creates
     and updates it on every deploy to check the live migrations with the draft worker's service
     account ([what to do when it fails](../../docs/runbooks/postgresql-cutover.md#when-the-migration-gate-fails)).
-- **Cloud Scheduler** (`scheduler.tf`): All 9 `/api/cron/*` schedules (authenticated with short-lived
+- **Cloud Scheduler** (`scheduler.tf`): All 10 `/api/cron/*` schedules (authenticated with short-lived
   Google OIDC ID tokens — no `CRON_SECRET` stored in OpenTofu state) plus the match-day ETL trigger.
   All schedules deploy **paused** (`enable_schedules = false`) until smoke checks pass.
   `tests/unit/fantasyProductionSchedulerRoutes.test.ts` fails if a job's route is missing, does not
@@ -51,7 +51,7 @@ tofu validate
 Applied and live on `statly-4cbed` since 2026-12-14 (#1874). State is in the GCS bucket
 `statly-4cbed-tofu-state`, so every `tofu apply` from here changes production: run `tofu plan` first
 and get the owner's go-ahead for anything that replaces or deletes a resource. Pass
-`-var enable_schedules=true` (the default is `false`); without it an apply pauses all 10 live schedules. The live resources and
+`-var enable_schedules=true` (the default is `false`); without it an apply pauses every live schedule. The live resources and
 the open go-live evidence are in the [PostgreSQL Go-Live Checklist](../../docs/runbooks/postgresql-cutover.md).
 
 ## Bring-up order (as planned)

@@ -42,13 +42,35 @@ On fantasy production (Cloud Run, since 2026-12-14) Cloud Scheduler calls these 
 `compute.tf` sets `SENTRY_CRON_MONITORS_DISABLED=true`, so no route checks in there: Sentry Developer
 Free includes one cron monitor. A failed run still shows in Cloud Scheduler's job status and logs,
 and anything a route logs as an error still reaches Sentry. Turning monitors back on, or adding them
-for the other six scheduled routes, is a Sentry plan decision for the owner.
+for the other seven scheduled routes, is a Sentry plan decision for the owner.
 
 `tests/unit/fantasyProductionSchedulerRoutes.test.ts` reads every job in
 `infrastructure/fantasy-production/scheduler.tf` and fails when its route file is missing, does not
 export the job's `http_method` (`POST`), or never reaches `isCronOrSchedulerAuthorized`, the shared
 helper that accepts the scheduler's Google OIDC token as well as `CRON_SECRET`. #1904 fixed
 `/api/cron/prune-lobby`, which exported only `GET` and answered every scheduled run with 405.
+
+## League emails
+
+Trade offers and trade decisions queue a `NotificationDelivery` row (`src/server/notifications`) for
+each coach who has not turned that email off. `/api/cron/notifications/email` runs every five minutes
+and sends what is queued through Resend. The row never holds the coach's address: `User.email` is a
+`@statly.local` placeholder, so the sender asks Firebase Authentication for the address at send time.
+
+| Row status | Meaning                                                                                                  |
+| ---------- | -------------------------------------------------------------------------------------------------------- |
+| `PENDING`  | Queued. If rows stay here, the schedule is not running or Firebase cannot be reached (the route is 500). |
+| `SENT`     | Resend accepted it; `providerMessageId` finds it in the Resend dashboard.                                |
+| `FAILED`   | Resend refused it. Tried three times in all. `lastError` has the reason, with the address removed.       |
+| `SKIPPED`  | Never sent and never retried. `lastError` says why.                                                      |
+
+A row is skipped when the user has no Firebase account (test bots), the account is disabled or has no
+address, the address is unverified, or the row is more than 24 hours old. Unverified addresses are left out because anyone can sign up with somebody else's
+address. A coach verifies theirs from Account settings. The 24-hour limit means that a schedule that
+was off, or a backlog, never ends in a burst of old emails.
+
+To see one arrive, use two accounts you own in a test league. Verify the receiving account's address,
+send it a trade offer from the other one, and wait five minutes.
 
 ## Stalled scoring round
 
