@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="2 2 354 177">
+<!-- A footy through the goals beside a filled-in tip sheet. Hand-built line drawing for a product card on Statly home, not traced. -->
+<defs><filter id="rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="11"/><feDisplacementMap in="SourceGraphic" scale="4"/></filter></defs>
+<g filter="url(#rough)" fill="none" stroke="#111111" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+<path d="M8 160 C90 154 250 164 352 157"/>
+<path stroke-dasharray="9 9" d="M134 148 C148 118 172 90 208 74"/>
+<path fill="#ffc247" d="M150 158 L151 74 h7 L159 158 M196 158 L197 14 h8 L206 158 M262 158 L263 14 h8 L272 158 M311 158 L312 74 h7 L320 158"/>
+<path fill="#111111" stroke="none" d="M196 158 v-24 h11 v24 Z M262 158 v-24 h11 v24 Z M150 158 v-18 h10 v18 Z M311 158 v-18 h10 v18 Z"/>
+<g transform="translate(234 62) rotate(-28) scale(.84)"><path fill="#ffc247" stroke-width="3.4" d="M-29 0 C-20 -20 20 -20 29 0 C20 20 -20 20 -29 0 Z"/><path d="M-9 -8 h18 M-5 -12 v8 M0 -12 v8 M5 -12 v8 M-22 5 C-8 10 8 10 22 5"/></g>
+<g transform="translate(22 28) rotate(-6 45 60)"><path fill="#ffffff" d="M0 0 L88 0 L90 118 L1 120 Z"/><path stroke-width="4" d="M12 26 l7 8 l12 -17 M12 57 l7 8 l12 -17 M12 88 l7 8 l12 -17"/><path stroke-width="2.6" d="M42 28 h34 M42 59 h26 M42 90 h31"/></g>
+</g>
+</svg>
