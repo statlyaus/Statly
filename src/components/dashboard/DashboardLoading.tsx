@@ -1,7 +1,8 @@
 export default function DashboardLoading() {
   return (
     <div className="min-h-screen bg-muted">
-      <div className="ground-red h-16 w-full" aria-hidden="true" />
+      {/* As tall as the Statly links row (45px) and the header (4rem) that replace it. */}
+      <div className="ground-red h-[calc(4rem+45px)] w-full" aria-hidden="true" />
       <main
         className="mx-auto flex max-w-[var(--app-shell-max-width)] flex-col gap-5 px-4 pb-12 pt-6 sm:px-6 lg:px-8 2xl:px-10"
         role="main"

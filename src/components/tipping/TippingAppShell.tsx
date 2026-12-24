@@ -236,7 +236,7 @@ export function TippingAppShell({ children }: { readonly children: ReactNode }):
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
                 exit={{ opacity: 0, height: 0 }}
-                className="ground-white border-t border-border bg-card lg:hidden"
+                className="ground-white max-h-[calc(100dvh-4rem-45px)] overflow-y-auto border-t border-border bg-card lg:hidden"
               >
                 <div className="space-y-4 px-4 py-4">
                   <div className="border border-border bg-card p-2">

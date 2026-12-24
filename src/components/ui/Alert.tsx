@@ -193,10 +193,10 @@ interface AlertContainerProps {
   onRemove: (id: string) => void;
 }
 
-// Stacks queued alerts in the top-right corner.
+// Stacks queued alerts in the top-right corner, clear of the links row and the header.
 export function AlertContainer({ alerts, onRemove }: AlertContainerProps) {
   return (
-    <div className="fixed top-20 right-4 z-50 w-full max-w-[min(24rem,calc(100vw-2rem))] space-y-2 print:hidden">
+    <div className="fixed top-28 right-4 z-50 w-full max-w-[min(24rem,calc(100vw-2rem))] space-y-2 print:hidden">
       <AnimatePresence>
         {alerts.map((alert) => (
           <motion.div
