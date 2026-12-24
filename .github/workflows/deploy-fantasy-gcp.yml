@@ -150,8 +150,18 @@ jobs:
           NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
           NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID }}
         run: |
+          set -euo pipefail
           TAG="v1-${SHORT_SHA:0:8}"
           echo "IMAGE_TAG=${TAG}" >> "$GITHUB_ENV"
+
+          # Terraform sets the draft room address on the web service (var.socket_origin). The browser
+          # bundle needs the same value at build time, so read it from there; the build refuses an empty one.
+          if [ "$DEPLOY_WEB" = "true" ]; then
+            NEXT_PUBLIC_SOCKET_URL=$(gcloud run services describe statly-fantasy-web \
+              --project="$GCP_PROJECT_ID" --region="$CLOUD_RUN_HTTP_REGION" --format=json \
+              | python3 -c 'import json,sys; env=json.load(sys.stdin)["spec"]["template"]["spec"]["containers"][0]["env"]; print(next(e["value"] for e in env if e["name"] == "NEXT_PUBLIC_SOCKET_URL"))')
+            export NEXT_PUBLIC_SOCKET_URL
+          fi
 
           python3 - <<'PY'
           import json, os
@@ -172,6 +182,7 @@ jobs:
                   "NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET",
                   "NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID",
                   "NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID",
+                  "NEXT_PUBLIC_SOCKET_URL",
               ]:
                   val = os.environ.get(key, "")
                   if val:

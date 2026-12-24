@@ -143,7 +143,9 @@ The web build refuses to run without the public Firebase web config, so pass
 `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`
 and `NEXT_PUBLIC_FIREBASE_APP_ID` (optionally the storage bucket, messaging sender and measurement
 IDs) as `--build-arg`. They are compiled into the browser bundle and are public by design; never pass
-a secret as a build argument. The web image is the live website (`statly-fantasy-web`, step 1). The
+a secret as a build argument. It also refuses to run without `NEXT_PUBLIC_SOCKET_URL`, the draft room
+address: setting it on the running service does not reach the browser. The deploy workflow reads it from
+the live web service, where `socket_origin` in Terraform sets it. The web image is the live website (`statly-fantasy-web`, step 1). The
 stats import is built from `etl/Dockerfile`.
 
 ## 6. Smoke checks

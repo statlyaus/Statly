@@ -547,7 +547,10 @@ jobs:
           --build-arg NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=statly-ci.firebaseapp.com
           --build-arg NEXT_PUBLIC_FIREBASE_PROJECT_ID=statly-ci
           --build-arg NEXT_PUBLIC_FIREBASE_APP_ID=1:1234567890:web:ci
+          --build-arg NEXT_PUBLIC_SOCKET_URL=https://socket.statly-ci.example
           .
+      - name: Web image's browser bundle holds the draft room address
+        run: docker run --rm statly-web:ci grep -rqF https://socket.statly-ci.example .next/static
       - if: always()
         name: Stop smoke containers
         run: docker rm --force statly-socket statly-worker || true
