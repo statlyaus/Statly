@@ -90,6 +90,8 @@ export default function LeagueWaiversContainer(
           hasMorePlayers: waivers.hasMorePlayers,
           initialPlayerId: props.initialPlayerId,
           onSearchPlayers: waivers.setPlayersSearch,
+          searchStatus: waivers.playersSearchStatus,
+          onRetrySearch: waivers.retryPlayersSearch,
         }}
         userClaims={waivers.mappedClaims}
         activityItems={waivers.namedActivity}

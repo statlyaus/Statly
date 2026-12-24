@@ -94,6 +94,9 @@ export interface WaiverPlayerPool {
   onLoadMorePlayers?: () => void;
   /** Called with the trimmed search text so the parent can search every available player. */
   onSearchPlayers?: (term: string) => void;
+  /** Where that search is up to. Until it is idle, the list is not the answer to the search box. */
+  searchStatus?: 'idle' | 'searching' | 'failed';
+  onRetrySearch?: () => void;
 }
 
 export interface WaiverClaimActions {

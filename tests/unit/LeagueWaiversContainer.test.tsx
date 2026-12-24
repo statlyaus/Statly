@@ -490,6 +490,32 @@ describe('LeagueWaiversContainer', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('reports a saved free-agent add as added even when the refresh after it fails', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ claims: [], activity: [], remainingFAAB: 7, availablePlayers: [] }),
+      })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ success: true }) })
+      .mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<LeagueWaiversContainer leagueId="league-1" membersIndex={{}} />);
+    await waitFor(() => {
+      expect(waiverSystemSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ budget: expect.objectContaining({ currentBalance: 7 }) })
+      );
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Add free agent' }));
+
+    expect(await screen.findByText('added')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
   // The add route answers { error: { message, code } }. Passing that object on as text crashed the
   // whole Waivers tab when React tried to render it.
   it('returns the reason as text when the server refuses a free agent', async () => {
