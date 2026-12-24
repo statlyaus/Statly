@@ -10,6 +10,7 @@ const leagueId = 'integration-test-bots-league';
 const settingsId = 'integration-test-bots-settings';
 const ownerId = 'integrationTestBotsOwner';
 const coachId = 'integrationTestBotsCoach';
+const playerId = 'integration-test-bots-player';
 
 const members = () =>
   prisma.leagueMember.findMany({
@@ -21,8 +22,10 @@ const botUsers = () => prisma.user.count({ where: { id: { startsWith: 'test-bot-
 const rename = (name: string) => prisma.league.update({ where: { id: leagueId }, data: { name } });
 
 async function removeFixture(): Promise<void> {
+  await prisma.leagueTradeThread.deleteMany({ where: { leagueId } });
   await prisma.league.deleteMany({ where: { id: leagueId } });
   await prisma.leagueSettings.deleteMany({ where: { id: settingsId } });
+  await prisma.player.deleteMany({ where: { id: playerId } });
   await prisma.user.deleteMany({
     where: { OR: [{ id: { in: [ownerId, coachId] } }, { id: { startsWith: 'test-bot-' } }] },
   });
@@ -118,7 +121,85 @@ describe('test bots', () => {
     expect(await prisma.user.count({ where: { id: ownerId } })).toBe(1);
   });
 
-  it('keeps a test league that a real coach has ever joined', async () => {
+  it('deletes a test league that has drafted, traded and posted', async () => {
+    await addTestBots(leagueId, 1);
+    const [owner, bot] = await prisma.leagueMember.findMany({
+      where: { leagueId },
+      orderBy: { draftSlot: 'asc' },
+    });
+    const draft = await prisma.draft.findFirstOrThrow({ where: { leagueId } });
+    const seasonId = draft.seasonId;
+    await prisma.player.create({
+      data: { id: playerId, name: 'Bot Pick', club: 'Statly Test', position: 'MID' },
+    });
+    await prisma.draft.update({ where: { id: draft.id }, data: { status: 'COMPLETED' } });
+    await prisma.pick.create({
+      data: { draftId: draft.id, memberId: bot.id, playerId, round: 1, overall: 1, slot: 1 },
+    });
+    await prisma.leagueRosterPlayer.create({ data: { leagueId, memberId: bot.id, playerId } });
+    await prisma.waiverPriority.create({
+      data: { leagueId, seasonId, memberId: bot.id, priority: 1 },
+    });
+    await prisma.leagueTradeThread.create({
+      data: {
+        leagueId,
+        seasonId,
+        memberOneId: owner.id,
+        memberTwoId: bot.id,
+        offers: {
+          create: {
+            sequence: 1,
+            proposerMemberId: owner.id,
+            recipientMemberId: bot.id,
+            expiresAt: new Date(),
+            reviewMode: 'NONE',
+            reviewHours: 0,
+            vetoThreshold: 0,
+            players: {
+              create: {
+                playerId,
+                playerNameSnapshot: 'Bot Pick',
+                playerClubSnapshot: 'Statly Test',
+                playerPositionSnapshot: 'MID',
+                fromMemberId: bot.id,
+                toMemberId: owner.id,
+              },
+            },
+          },
+        },
+      },
+    });
+    const category = await prisma.socialBoardCategory.create({
+      data: { leagueId, seasonId, slug: 'general', name: 'General' },
+    });
+    await prisma.socialPost.create({
+      data: {
+        leagueId,
+        seasonId,
+        categoryId: category.id,
+        authorUserId: ownerId,
+        authorMemberId: owner.id,
+        title: 'Hello',
+        body: 'Test',
+      },
+    });
+
+    await deleteTestLeague(leagueId);
+
+    expect(await members()).toEqual([]);
+    expect(await prisma.pick.count({ where: { playerId } })).toBe(0);
+    expect(await prisma.leagueTradePlayer.count({ where: { playerId } })).toBe(0);
+    expect(await prisma.waiverPriority.count({ where: { leagueId } })).toBe(0);
+    expect(await prisma.socialPost.count({ where: { leagueId } })).toBe(0);
+    expect(await prisma.player.count({ where: { id: playerId } })).toBe(1);
+  });
+
+  it('keeps a test league that never had a bot', async () => {
+    await expect(deleteTestLeague(leagueId)).rejects.toThrow('never had a test bot');
+    expect(await members()).toHaveLength(1);
+  });
+
+  it('refuses a test league that a real coach has ever joined', async () => {
     await addTestBots(leagueId, 1);
     await prisma.leagueMember.create({
       data: {
@@ -131,6 +212,7 @@ describe('test bots', () => {
       },
     });
 
+    await expect(addTestBots(leagueId, 2)).rejects.toThrow('someone other than the owner');
     await expect(deleteTestLeague(leagueId)).rejects.toThrow('someone other than the owner');
     expect(await members()).toHaveLength(3);
     expect(await botUsers()).toBe(1);

@@ -22,13 +22,26 @@ const BOT_USER_PREFIX = 'test-bot-';
 /** Firebase ids are letters and digits only, so a bot never shares an id with a real account. */
 const botUserId = (leagueId: string, number: number) => `${BOT_USER_PREFIX}${leagueId}-${number}`;
 
-const isBot = (userId: string) => userId.startsWith(BOT_USER_PREFIX);
-
-function requireTestLeague(league: { name: string } | null): asserts league is { name: string } {
+/** The league, or an error when it is not a test league that only its owner and bots ever joined. */
+async function loadTestLeague(client: Pick<PrismaClient, 'league'>, leagueId: string) {
+  const league = await client.league.findUnique({
+    where: { id: leagueId },
+    select: {
+      name: true,
+      ownerId: true,
+      settingsId: true,
+      members: { select: { userId: true } },
+    },
+  });
   if (!league) throw new Error('No league has that id.');
   if (!league.name.startsWith(TEST_LEAGUE_PREFIX)) {
     throw new Error(`Refused: the league's name does not start with "${TEST_LEAGUE_PREFIX}".`);
   }
+  const others = league.members.filter(({ userId }) => userId !== league.ownerId);
+  if (others.some(({ userId }) => !userId.startsWith(BOT_USER_PREFIX))) {
+    throw new Error('Refused: someone other than the owner and test bots has joined this league.');
+  }
+  return { ...league, bots: others.length };
 }
 
 /** Tops the league up to `count` bots, so running it twice adds nobody twice. Returns their teams. */
@@ -39,9 +52,7 @@ export async function addTestBots(
 ): Promise<string[]> {
   if (!Number.isInteger(count) || count < 1)
     throw new Error('The number of bots must be 1 or more.');
-  requireTestLeague(
-    await client.league.findUnique({ where: { id: leagueId }, select: { name: true } })
-  );
+  await loadTestLeague(client, leagueId);
 
   const teams: string[] = [];
   for (let number = 1; number <= count; number += 1) {
@@ -59,8 +70,9 @@ export async function addTestBots(
 }
 
 /**
- * Permanently deletes a test league, everything in it and its bots. Refuses when anyone but the owner
- * and bots has ever been a member, so a real league with a test-like name survives.
+ * Permanently deletes a test league, everything in it and its bots. Refuses a
+ * league that never had a bot or that another coach has ever joined, so a real league with a test-like
+ * name survives.
  */
 export async function deleteTestLeague(
   leagueId: string,
@@ -69,22 +81,8 @@ export async function deleteTestLeague(
   return client.$transaction(async (tx) => {
     // The same lock a join takes, so nobody joins between the check and the delete.
     await tx.$executeRaw`UPDATE "League" SET "ownerId" = "ownerId" WHERE "id" = ${leagueId}`;
-    const league = await tx.league.findUnique({
-      where: { id: leagueId },
-      select: {
-        name: true,
-        ownerId: true,
-        settingsId: true,
-        members: { select: { userId: true } },
-      },
-    });
-    requireTestLeague(league);
-    const others = league.members.filter(({ userId }) => userId !== league.ownerId);
-    if (!others.every(({ userId }) => isBot(userId))) {
-      throw new Error(
-        'Refused: someone other than the owner and test bots has joined this league.'
-      );
-    }
+    const league = await loadTestLeague(tx, leagueId);
+    if (league.bots === 0) throw new Error('Refused: this league has never had a test bot.');
 
     // Trade rows hold their members with onDelete: Restrict, so they go before the league's cascade.
     await tx.leagueTradeThread.deleteMany({ where: { leagueId } });
