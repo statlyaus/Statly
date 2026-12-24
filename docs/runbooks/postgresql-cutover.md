@@ -299,10 +299,14 @@ remove the job with `gcloud run jobs delete statly-test-bots ${=R}`.
 
 ### Turn the draft worker on and off
 
-The owner turned the draft worker off (0 instances) on 2026-12-24 to save money. While
-it is off no scheduled draft starts and no pick clock runs out, and nothing on the site says so. Turn it
-on a few minutes before a draft and off when the draft has finished; it was ready 12 seconds after the
-command on 2026-12-25. A deploy leaves the count alone, but `tofu apply` sets it back to
+The owner turned the draft worker off (0 instances) on 2026-12-24 to save money. While it is off, no
+scheduled draft starts by itself and nobody makes a pick whose clock has run out. The commissioner can
+still start the draft and make overdue picks by hand. The room marks the pick overdue, but nothing says
+that the worker is off.
+
+Turn it on at least 10 minutes before the start time, because it opens the draft lobby 5 minutes before.
+If it comes on more than 15 minutes after the start time, the commissioner has to start the draft. Turn
+it off when the draft has finished. A deploy leaves the count alone, but `tofu apply` sets it back to
 `worker_instance_count`, which defaults to 1.
 
 ```sh

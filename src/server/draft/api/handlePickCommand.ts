@@ -54,7 +54,10 @@ export async function publishPickToRoom(
   );
   let timer: ReturnType<typeof setTimeout> | undefined;
   const waitedLongEnough = new Promise<void>((resolve) => {
-    timer = setTimeout(resolve, PICK_PUBLISH_WAIT_MS);
+    timer = setTimeout(() => {
+      logger.warn(`Stopped waiting to publish draft ${label} side effects`, { draftId });
+      resolve();
+    }, PICK_PUBLISH_WAIT_MS);
   });
   await Promise.race([published, waitedLongEnough]);
   clearTimeout(timer);
