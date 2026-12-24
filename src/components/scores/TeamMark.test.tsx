@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { TeamMark } from './MatchupScore';
@@ -26,5 +26,13 @@ describe('TeamMark', () => {
     );
 
     expect(container.querySelector('img')).not.toHaveAttribute('style');
+  });
+
+  it('puts initials on ink everywhere, and on cobalt only for the first side of a matchup', () => {
+    const { rerender } = render(<TeamMark teamName="Robbo Rockers" logoUrl={null} />);
+    expect(screen.getByText('RR')).toHaveClass('ground-ink');
+
+    rerender(<TeamMark teamName="Robbo Rockers" logoUrl={null} side="cobalt" />);
+    expect(screen.getByText('RR')).toHaveClass('ground-cobalt');
   });
 });

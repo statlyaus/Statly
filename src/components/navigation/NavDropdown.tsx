@@ -31,9 +31,6 @@ export function NavDropdown({
                 : 'border-transparent font-semibold text-muted-foreground hover:text-foreground'
             }`}
           >
-            <span className="hidden text-current sm:block" aria-hidden="true">
-              {item.icon}
-            </span>
             <TabText text={item.name} />
             <svg
               aria-hidden="true"

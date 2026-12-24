@@ -31,7 +31,7 @@ export function StandingsLadderRow({
   onToggle: () => void;
 }) {
   const isYou = team.memberId === data.viewerMemberId;
-  const rowBg = isYou ? 'bg-accent' : 'bg-card';
+  const rowBg = isYou ? 'ground-sun' : 'bg-card';
   const opponent = team.upcoming?.opponentId ? teamsById.get(team.upcoming.opponentId) : null;
   const liveResult = team.results.find((result) => result.status === 'LIVE');
   return (

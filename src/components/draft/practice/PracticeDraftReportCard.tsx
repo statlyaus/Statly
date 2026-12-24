@@ -173,7 +173,7 @@ export function PracticeDraftReportCard({
                 </thead>
                 <tbody className="divide-y divide-border">
                   {summaries.map((item) => (
-                    <tr key={item.teamId} className={item.isUser ? 'bg-muted font-semibold' : ''}>
+                    <tr key={item.teamId} className={item.isUser ? 'ground-sun font-semibold' : ''}>
                       <td className="py-2.5 pr-3">#{item.rank}</td>
                       <td className="py-2.5 pr-3">
                         <div>{item.teamName}</div>

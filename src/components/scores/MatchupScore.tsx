@@ -36,18 +36,23 @@ export const resultStyle: Record<
   pending: { letter: '–', label: 'not started', className: 'bg-muted text-muted-foreground' },
 };
 
+/**
+ * One tile for a team everywhere: its symbol, or its initials in white on ink. Only a matchup sets
+ * `side`, where the first side's initials sit on cobalt (style guide, "Two sides").
+ */
 export function TeamMark({
   teamName,
   logoUrl,
   logoFraming,
   size = 'md',
-}: ScoreTeam & { size?: 'sm' | 'md' }) {
+  side = 'ink',
+}: ScoreTeam & { size?: 'sm' | 'md'; side?: 'cobalt' | 'ink' }) {
   const box =
     size === 'md' ? 'size-10 rounded-md text-sm' : 'size-7 rounded text-[0.6875rem] tracking-tight';
   return (
     <span
       className={`${box} flex shrink-0 items-center justify-center overflow-hidden font-display font-bold leading-none ${
-        logoUrl ? 'bg-muted' : 'bg-product-accent text-product-accent-foreground'
+        logoUrl ? 'bg-muted' : side === 'cobalt' ? 'ground-cobalt' : 'ground-ink'
       }`}
       aria-hidden="true"
     >
@@ -105,7 +110,7 @@ export function MatchupScoreLine({
     <div>
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-3">
         <div className="flex min-w-0 items-center gap-2">
-          <TeamMark {...you} />
+          <TeamMark {...you} side="cobalt" />
           <span className="line-clamp-2 break-words text-sm font-semibold leading-tight text-foreground">
             {you.teamName}
           </span>

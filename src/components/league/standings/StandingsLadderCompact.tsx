@@ -69,7 +69,7 @@ export function StandingsLadderCompact({
               <Fragment key={team.memberId}>
                 <tr
                   aria-label={`${team.rank}. ${team.teamName}${isYou ? ' (your team)' : ''}`}
-                  className={cn(tableStyles.row, 'h-12', isYou && 'bg-accent')}
+                  className={cn(tableStyles.row, 'h-12', isYou && 'ground-sun')}
                 >
                   <td className={cn(tableStyles.td, 'p-0 pl-3 sm:pl-4')}>
                     <span className="flex items-center gap-1.5">

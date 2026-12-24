@@ -151,8 +151,10 @@ describe('LeagueTabs overview snapshot', () => {
     expect(screen.queryByText('Owner')).not.toBeInTheDocument();
     expect(screen.queryByText('Member')).not.toBeInTheDocument();
 
-    const firstTeamSymbol = screen.getByRole('img', { name: 'First Team symbol' });
-    expect(firstTeamSymbol).toHaveAttribute('src', 'https://cdn.example.com/first-team.png');
+    // Decorative: the team's name sits beside its symbol.
+    const firstTeamSymbol = screen
+      .getByRole('list', { name: 'League teams' })
+      .querySelector('img[src="https://cdn.example.com/first-team.png"]');
     expect(firstTeamSymbol).toHaveStyle({
       objectPosition: '20% 75%',
       transform: 'scale(1.75)',
@@ -404,7 +406,7 @@ describe('LeagueTabs overview snapshot', () => {
     expect(rows).toHaveLength(4);
     expect(rows[2]).toHaveTextContent('Second Team');
     expect(rows[2]).toHaveTextContent('(your team)');
-    expect(rows[2]).toHaveClass('bg-accent');
+    expect(rows[2]).toHaveClass('ground-sun');
     expect(rows[1]).toHaveTextContent('2–1–0');
     expect(screen.queryByRole('list', { name: 'League teams' })).not.toBeInTheDocument();
     expect(screen.queryByText('League overview')).toBeInTheDocument();

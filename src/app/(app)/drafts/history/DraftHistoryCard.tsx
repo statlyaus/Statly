@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { ArrowUpRight, CalendarClock, Trophy, Users } from 'lucide-react';
 
+import { TeamMark } from '@/components/scores/MatchupScore';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import type { DraftHistorySummary } from '@/server/draft/readModels/draftHistoryReadModel';
 
@@ -30,15 +31,6 @@ function getStatusClasses(status: string) {
     return 'bg-warning-soft text-warning-text';
   }
   return 'bg-accent text-brand-bar';
-}
-
-function getInitials(value: string) {
-  return value
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join('');
 }
 
 export function DraftHistorySummaryMetric({ label, value }: { label: string; value: number }) {
@@ -103,9 +95,11 @@ export function DraftHistoryCard({ draft }: { draft: DraftHistorySummary }) {
             {leaders.map((participant) => (
               <div key={participant.id} className="border-t border-border pt-3">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-semibold text-muted-foreground">
-                    {getInitials(participant.teamName)}
-                  </div>
+                  <TeamMark
+                    teamName={participant.teamName}
+                    logoUrl={participant.teamLogoUrl}
+                    logoFraming={participant.teamLogoFraming}
+                  />
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold">{participant.teamName}</p>
                     <p className="truncate text-xs text-muted-foreground">

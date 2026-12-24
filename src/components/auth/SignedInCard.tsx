@@ -22,7 +22,7 @@ export function SignedInCard({ form, user }: { form: AuthFormState; user: AuthUs
       className={`border border-border bg-background p-5 ${className}`}
     >
       <div className="flex items-center gap-4">
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-bar text-brand-bar-foreground">
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-foreground text-background">
           {showAvatar && user.photoURL ? (
             // eslint-disable-next-line @next/next/no-img-element -- external OAuth avatar URL with fallback
             <img

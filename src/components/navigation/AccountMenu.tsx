@@ -158,12 +158,12 @@ export function MobileAccountCard({
   const allLinks = includeLegalLinks ? [...links, ...LEGAL_ACCOUNT_LINKS] : links;
 
   return (
-    <div className="border border-border bg-muted p-4 lg:hidden">
+    <div className="border border-border bg-muted p-4">
       <div className="flex items-center gap-3">
         <AccountAvatar
           photoURL={user.photoURL ?? null}
           initial={initial}
-          className="h-10 w-10 rounded-full bg-brand-bar text-sm font-semibold text-brand-bar-foreground"
+          className="h-10 w-10 rounded-full bg-foreground text-sm font-semibold text-background"
         />
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-foreground">{label}</p>

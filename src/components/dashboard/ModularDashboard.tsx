@@ -97,7 +97,7 @@ function LadderRail({ league }: { league: ManagerHomeLeague }) {
                 className={cn(
                   tableStyles.row,
                   'h-11',
-                  row.isYou ? 'bg-accent font-semibold text-accent-foreground' : 'text-foreground',
+                  row.isYou ? 'ground-sun font-semibold' : 'text-foreground',
                   gap && 'border-t-2 border-t-border'
                 )}
               >
@@ -122,7 +122,8 @@ function LadderRail({ league }: { league: ManagerHomeLeague }) {
                   className={cn(
                     tableStyles.td,
                     tableStyles.number,
-                    'bg-muted/70 px-2 py-0 font-bold'
+                    'px-2 py-0 font-bold',
+                    !row.isYou && 'bg-muted/70'
                   )}
                 >
                   {row.wins}–{row.losses}

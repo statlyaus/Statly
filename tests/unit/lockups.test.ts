@@ -170,13 +170,13 @@ describe('lockups: same size in a row', () => {
       'max-sm:min-h-11'
     );
     expect(read('src/components/navigation/LeagueSwitcher.tsx')).toMatch(
-      /<PopoverTrigger className="[^"]*min-h-11/
+      /<PopoverTrigger\s+className=\{cn\(\s*buttonStyles\([^)]*\),\s*'min-h-11/
     );
   });
 
   it('the header player search is 44px, like the league switcher and account button beside it', () => {
     expect(read('src/components/navigation/MainNavigation.tsx')).toMatch(
-      /size="md"\s+variant="default"\s+className="w-40/
+      /size="md"\s+variant="default"\s+className="w-48/
     );
   });
 

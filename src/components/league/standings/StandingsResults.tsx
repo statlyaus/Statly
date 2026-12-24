@@ -91,7 +91,7 @@ export function StandingsResults({
           <tbody>
             {data.teams.map((team) => {
               const isYou = team.memberId === data.viewerMemberId;
-              const rowBg = isYou ? 'bg-accent' : 'bg-card';
+              const rowBg = isYou ? 'ground-sun' : 'bg-card';
               const byRound = new Map(team.results.map((result) => [result.round, result]));
               return (
                 <tr key={team.memberId} className={cn(tableStyles.row, 'h-12', rowBg)}>
