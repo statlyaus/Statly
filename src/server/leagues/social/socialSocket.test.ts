@@ -286,6 +286,49 @@ describe('league social socket sidecar', () => {
     );
   });
 
+  it('ends in the newest season when an older overlapping join answers last', async () => {
+    let answerOldSeason: ((seasonId: string) => void) | undefined;
+    mocks.ensureActiveLeagueSeason
+      .mockReset()
+      .mockImplementationOnce(() => new Promise((resolve) => (answerOldSeason = resolve)))
+      .mockResolvedValue('season-2027');
+    const socketState = createSocket();
+    attachSocket(socketState.socket);
+    const join = socketState.handlers.get('social:join');
+
+    const older = invokeWithAcknowledgement(join, { leagueId: 'league-1' });
+    const newer = invokeWithAcknowledgement(join, { leagueId: 'league-1' });
+    await new Promise((resolve) => setImmediate(resolve));
+    answerOldSeason?.('season-2026');
+    await older;
+
+    await expect(newer).resolves.toMatchObject({ ok: true, seasonId: 'season-2027' });
+    expect([...socketState.socket.rooms]).toEqual([
+      leagueSeasonSocialRoom('league-1', 'season-2027'),
+    ]);
+  });
+
+  it('stays out of the room when the leave arrives while a join is still running', async () => {
+    let answerSeason: ((seasonId: string) => void) | undefined;
+    mocks.ensureActiveLeagueSeason
+      .mockReset()
+      .mockImplementationOnce(() => new Promise((resolve) => (answerSeason = resolve)));
+    const socketState = createSocket();
+    attachSocket(socketState.socket);
+
+    const join = invokeWithAcknowledgement(socketState.handlers.get('social:join'), {
+      leagueId: 'league-1',
+    });
+    const leave = invokeWithAcknowledgement(socketState.handlers.get('social:leave'), {
+      leagueId: 'league-1',
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    answerSeason?.('season-2026');
+    await Promise.all([join, leave]);
+
+    expect([...socketState.socket.rooms]).toEqual([]);
+  });
+
   it('leaves every season room of the league and exposes no socket handlers for social writes', async () => {
     const otherLeagueRoom = leagueSeasonSocialRoom('league-2', 'season-x');
     const earlierSeasonRoom = leagueSeasonSocialRoom('league-1', 'season-2025');

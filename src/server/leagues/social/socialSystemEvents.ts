@@ -100,6 +100,33 @@ export async function publishLeagueSystemMessage({
 }
 
 /**
+ * Tells browsers still in the ended season's room that the league has moved on, so they rejoin. The
+ * event belongs to the season being left: that is the room they are in.
+ */
+export async function publishSeasonStarted({
+  leagueId,
+  endedSeasonId,
+  seasonId,
+}: {
+  leagueId: string;
+  endedSeasonId: string;
+  seasonId: string;
+}): Promise<void> {
+  await prisma.socialOutboxEvent.create({
+    data: {
+      leagueId,
+      seasonId: endedSeasonId,
+      channel: 'ACTIVITY',
+      actorUserId: null,
+      eventType: 'social:season-started',
+      aggregateType: 'season',
+      aggregateId: seasonId,
+      payloadJson: { seasonId },
+    },
+  });
+}
+
+/**
  * Writes a system message and its Activity outbox event inside the caller's transaction, so the caller
  * can commit its own record with the post or not at all. Content must already be trimmed and valid.
  */

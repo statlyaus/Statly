@@ -19,6 +19,7 @@ const SOCIAL_REALTIME_EVENTS = new Set<SocialRealtimeEnvelope['event']>([
   'social:reply',
   'social:moderation',
   'social:read-state',
+  'social:season-started',
 ]);
 
 export async function flushSocialOutboxBatch(io: SocketIOServer, batchSize = 50): Promise<number> {

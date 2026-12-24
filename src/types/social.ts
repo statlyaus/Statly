@@ -333,6 +333,8 @@ export interface SocialRealtimeEnvelope {
     | 'social:reply'
     | 'social:moderation'
     | 'social:read-state'
+    /** Sent to the ended season's room: the league has moved to `payload.seasonId`. */
+    | 'social:season-started'
     // League trade threads share the members' realtime room; see server/leagues/trades/tradePublisher.
     | 'trade:update';
   payload: SocialMessage | SocialPost | SocialReply | Record<string, unknown>;

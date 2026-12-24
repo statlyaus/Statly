@@ -101,6 +101,9 @@ the command refuses. The transaction:
   `SEASON_ENDED`;
 - copies mutes that are still running to the new season. Chat, boards and Activity start empty.
 
+After it commits, open tabs are told to move to the new season's chat; see
+[realtime](../architecture/realtime.md#room-names).
+
 The ended season's result is `LeagueSeason.finalResultJson`, built and validated by
 `src/server/leagues/seasonResult.ts`: the rules used, the ladder in final order, the finals, the finals
 seeds, the Grand Final teams, the Bloodsucker and the champion. A ladder is ranked from settings that

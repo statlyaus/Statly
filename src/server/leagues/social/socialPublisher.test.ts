@@ -104,6 +104,35 @@ describe('league social outbox publisher', () => {
     );
   });
 
+  it('announces a new season to the ended season’s room', async () => {
+    const createdAt = new Date('2026-12-22T00:00:00.000Z');
+    mocks.outboxFindMany.mockResolvedValueOnce([{ sequence: 20 }]).mockResolvedValueOnce([
+      {
+        sequence: 20,
+        id: 'outbox-20',
+        leagueId: 'league-1',
+        seasonId: 'season-1',
+        channel: 'ACTIVITY',
+        eventType: 'social:season-started',
+        payloadJson: { seasonId: 'season-2' },
+        attempts: 1,
+        createdAt,
+      },
+    ]);
+
+    await expect(flushSocialOutboxBatch({} as never)).resolves.toBe(1);
+
+    expect(mocks.publishRealtime).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({
+        leagueId: 'league-1',
+        seasonId: 'season-1',
+        event: 'social:season-started',
+        payload: { seasonId: 'season-2' },
+      })
+    );
+  });
+
   it('batches published rows into one updateMany while marking failed rows individually', async () => {
     const createdAt = new Date('2026-07-19T10:00:00.000Z');
     const makeRow = (sequence: number) => ({
