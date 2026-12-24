@@ -161,7 +161,7 @@ export default function CommissionerWorkspace({
           <p className="mt-1 text-sm text-muted-foreground">{INVITE_ACCESS_SUMMARY}</p>
           <button
             type="button"
-            disabled={isChangingCode}
+            disabled={isChangingCode || pendingUserId !== null}
             onClick={() => void changeInviteCode()}
             className={cn(buttonStyles({ size: 'sm' }), 'mt-2 min-h-11')}
           >

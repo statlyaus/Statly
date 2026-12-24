@@ -81,6 +81,7 @@ describe('LeagueTabs manage teams tab', () => {
         data: {
           removedUserId: removableMember.userId,
           memberCount: 1,
+          inviteCode: 'NEWCODE2',
         },
       }),
     });
@@ -119,7 +120,9 @@ describe('LeagueTabs manage teams tab', () => {
       expect(onMembersChange).toHaveBeenCalledWith([ownerMember]);
     });
     expect(
-      screen.getByText('Fixture Bot 11 removed. The old invite code and link no longer work.')
+      screen.getByText(
+        'Fixture Bot 11 removed. The new invite code is NEWCODE2. The old code and link no longer work.'
+      )
     ).toBeInTheDocument();
     // The league, with its new invite code, is read again.
     expect(navigationMocks.refresh).toHaveBeenCalled();

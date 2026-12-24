@@ -229,6 +229,12 @@ export async function joinTippingComp(
     if (locked.length === 0) {
       return fail('not-found', 'No comp uses that code. Check it with whoever sent it.');
     }
+    const existing = await tx.tippingCompMember.findUnique({
+      where: { compId_userId: { compId: comp.id, userId: input.userId } },
+    });
+    if (existing) {
+      return { ...fail('already-member', `You are already in ${comp.name}.`), compId: comp.id };
+    }
     // A renewed comp's code is retired: it must not let anyone (a removed tipster included) into
     // the renewal, which has its own code.
     const renewal = await tx.tippingComp.findUnique({
@@ -240,12 +246,6 @@ export async function joinTippingComp(
         'comp-renewed',
         `${comp.name} continues in ${renewal.season}. Ask the owner for the new code.`
       );
-    }
-    const existing = await tx.tippingCompMember.findUnique({
-      where: { compId_userId: { compId: comp.id, userId: input.userId } },
-    });
-    if (existing) {
-      return { ...fail('already-member', `You are already in ${comp.name}.`), compId: comp.id };
     }
     const members = await tx.tippingCompMember.count({ where: { compId: comp.id } });
     if (members >= MAX_COMP_MEMBERS) {

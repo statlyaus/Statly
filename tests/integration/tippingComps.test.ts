@@ -567,7 +567,7 @@ describe('tipping comps', () => {
 
       expect(
         await joinTippingComp({ userId: MEMBER, code: old.inviteCode, displayName: 'Jess' })
-      ).toMatchObject({ ok: false, code: 'comp-renewed' });
+      ).toMatchObject({ ok: false, code: 'already-member', compId: old.id });
       expect(
         await prisma.tippingCompMember.count({
           where: { compId: renewed.data.id, userId: MEMBER },
