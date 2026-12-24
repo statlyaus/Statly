@@ -208,12 +208,12 @@ export default function LeagueChatPanel({
   return (
     <section
       aria-label="League chat"
-      className="flex min-h-0 flex-1 flex-col overflow-hidden bg-muted text-foreground"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card text-foreground"
     >
       <div className="relative min-h-0 flex-1">
         <div
           ref={scrollRef}
-          className={`h-full overflow-y-auto px-3 py-3 ${compact ? 'min-h-0' : 'min-h-64'}`}
+          className={`h-full overflow-y-auto px-4 py-4 ${compact ? 'min-h-0' : 'min-h-64'}`}
           aria-busy={loading || loadingEarlier}
           onScroll={(event) => {
             const latestIsVisible = isNearBottom(event.currentTarget);
@@ -260,9 +260,7 @@ export default function LeagueChatPanel({
             </div>
           ) : visibleMessages.length === 0 ? (
             <div className="flex h-full min-h-48 flex-col items-center justify-center px-6 text-center">
-              <span className="flex size-12 items-center justify-center border border-border bg-card text-muted-foreground">
-                <MessageCircle className="size-6" aria-hidden="true" />
-              </span>
+              <MessageCircle className="size-8 text-muted-foreground" aria-hidden="true" />
               <p className="mt-3 text-sm font-semibold text-foreground">No messages yet</p>
               <p className="mt-1 text-sm text-muted-foreground">
                 Start the conversation with your league.
@@ -310,7 +308,7 @@ export default function LeagueChatPanel({
         ) : null}
       </div>
 
-      <footer className="bg-muted px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1">
+      <footer className="bg-card px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1">
         {!canPublish && !muted ? (
           <p role="status" className="py-2 text-center text-sm text-muted-foreground">
             Accept the community standards above before sending messages.

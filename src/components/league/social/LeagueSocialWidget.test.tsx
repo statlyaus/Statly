@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,6 +10,7 @@ import { LeagueSocialWidgetProvider } from './LeagueSocialWidgetProvider';
 
 const mocks = vi.hoisted(() => ({
   authenticatedFetch: vi.fn(),
+  socket: null as unknown,
 }));
 const navigation = vi.hoisted(() => ({ pathname: '/players', search: '' }));
 
@@ -19,7 +20,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('@/contexts/SocketContext', () => ({
-  useSocket: () => null,
+  useSocket: () => mocks.socket,
 }));
 
 vi.mock('@/lib/authenticatedFetch', () => ({
@@ -115,10 +116,12 @@ describe('LeagueSocialWidget', () => {
     await user.click(launcher);
     const panel = screen.getByLabelText('League chat');
     const shellControl = screen.getByTestId('social-shell-control');
-    expect(await screen.findByText('League chat')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Chat' })).toBeInTheDocument();
     expect(screen.getByText('Premier League')).toBeInTheDocument();
     expect(panel).toHaveClass(
-      'bg-muted',
+      'bg-card',
+      // Above the sticky app header (z-50), which would otherwise cover the chat tabs on a phone.
+      'max-sm:z-[60]',
       'inset-0',
       'h-[100dvh]',
       'w-full',
@@ -300,6 +303,55 @@ describe('LeagueSocialWidget', () => {
         expect(screen.getByRole('button', { name: /6 unread/i })).toBeInTheDocument()
       );
     } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says it is reconnecting only while requests fail, not while the live connection is down', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+    const answer = mocks.authenticatedFetch.getMockImplementation();
+    const poll = () =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(UNREAD_POLL_INTERVAL_MS);
+      });
+    // The live connection never opens, as when no Socket.IO server can be reached.
+    const handlers = new Map<string, (event?: unknown) => void>();
+    mocks.socket = {
+      connected: false,
+      on: (event: string, handler: (event?: unknown) => void) => handlers.set(event, handler),
+      off: vi.fn(),
+      emit: vi.fn(),
+      io: { on: vi.fn(), off: vi.fn() },
+    };
+    try {
+      render(
+        <LeagueSocialWidgetProvider>
+          <LeagueSocialWidget currentUserId="user-1" />
+        </LeagueSocialWidgetProvider>
+      );
+      fireEvent.click(await screen.findByRole('button', { name: /2 unread/i }));
+      act(() => handlers.get('connect_error')?.());
+      expect(screen.queryByText('Reconnecting…')).not.toBeInTheDocument();
+
+      mocks.authenticatedFetch.mockRejectedValue(new TypeError('Failed to fetch'));
+      await poll();
+      expect(await screen.findByText('Reconnecting…')).toBeInTheDocument();
+
+      mocks.authenticatedFetch.mockImplementation(answer!);
+      await poll();
+      await waitFor(() => expect(screen.queryByText('Reconnecting…')).not.toBeInTheDocument());
+
+      // A failure while the room was live is old news once the room drops: ask again first.
+      const emit = (mocks.socket as { emit: ReturnType<typeof vi.fn> }).emit;
+      act(() => handlers.get('connect')?.());
+      act(() => emit.mock.calls.at(-1)?.[2]({ ok: true }));
+      mocks.authenticatedFetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      await act(async () => handlers.get('social:message')?.({ leagueId: 'league-1' }));
+      await act(async () => handlers.get('disconnect')?.());
+      expect(screen.queryByText('Reconnecting…')).not.toBeInTheDocument();
+    } finally {
+      mocks.socket = null;
       vi.useRealTimers();
     }
   });

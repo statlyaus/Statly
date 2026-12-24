@@ -66,6 +66,8 @@ export default function SocialReportButton({
           }}
           title={`Report ${label}`}
           size="sm"
+          // Above the chat pop-up, which covers the whole screen on a phone (z-60).
+          zIndex={70}
           persistent={submitting}
           footer={
             <div className="flex flex-wrap gap-2">

@@ -342,6 +342,15 @@ hairlines separate the groups inside. A whole form or page is never one card. A 
 - A team shows its own symbol and a person their sign-in picture. Initials are only for those without
   one, always white on ink through `TeamMark`. In a matchup the first side turns cobalt.
 
+### Chat
+
+- The panel is white. Bubbles are slim, square and flat with no edge: tint for your own, on the right,
+  and pale stone for everyone else's, on the left.
+- The name, team and time sit on one line above the first bubble of a run, after a 13px square of the
+  coach's colour or their picture at 20px.
+- A message that mentions you has a 2px cobalt edge and the words "Mentions you".
+- Send is a plain icon while the message box is empty, not a dashed button.
+
 ### Tables
 
 `tableStyles`, with its `compactTable`, `compactTh` and `compactTd` for a table inside a card or figure.

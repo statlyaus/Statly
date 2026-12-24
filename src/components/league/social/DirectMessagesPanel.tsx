@@ -3,12 +3,7 @@
 import { ArrowLeft, EyeOff, Mail, Plus, Search, UserX } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import {
-  alertStyles,
-  buttonStyles,
-  fieldStyles,
-  focusOutline,
-} from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles, fieldStyles, focusInset } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import type { SocialMention, SocialMessage, SocialReportReason } from '@/types/social';
 
@@ -135,7 +130,7 @@ export default function DirectMessagesPanel({
     return (
       <section
         aria-label={`Direct message with ${threadTitle}`}
-        className="flex min-h-0 flex-1 flex-col overflow-hidden bg-muted text-foreground"
+        className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card text-foreground"
       >
         <div className="flex items-center justify-between gap-2 border-b border-border bg-card px-3 py-2">
           <div className="flex min-w-0 items-center gap-2">
@@ -186,7 +181,7 @@ export default function DirectMessagesPanel({
 
         <div
           ref={scrollRef}
-          className={`flex-1 overflow-y-auto px-3 py-3 ${compact ? 'min-h-0' : 'min-h-64'}`}
+          className={`flex-1 overflow-y-auto px-4 py-4 ${compact ? 'min-h-0' : 'min-h-64'}`}
           aria-busy={dm.loadingMessages || dm.loadingEarlier}
         >
           {dm.messagesCursor ? (
@@ -238,7 +233,7 @@ export default function DirectMessagesPanel({
               </p>
             </div>
           ) : (
-            <ol className="space-y-2">
+            <ol>
               {dm.messages.map((message, index) => {
                 const previous = dm.messages[index - 1];
                 const currentDay = messageDay(message.createdAt);
@@ -264,7 +259,7 @@ export default function DirectMessagesPanel({
         </div>
 
         {!isFormerMember ? (
-          <div className="border-t border-border bg-card p-2">
+          <div className="px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1">
             <SocialComposer
               label={`Message ${threadTitle}`}
               placeholder={
@@ -295,20 +290,19 @@ export default function DirectMessagesPanel({
   return (
     <section
       aria-label="Direct messages"
-      className="flex min-h-0 flex-1 flex-col overflow-hidden bg-muted text-foreground"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card text-foreground"
     >
       <div className="flex items-center justify-between gap-2 border-b border-border bg-card px-3 py-2">
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">Direct messages</h2>
-          <p className="text-xs text-muted-foreground">
-            Private 1-to-1 chats with coaches in this league.
-          </p>
-        </div>
+        <p className="text-xs text-muted-foreground">Private chats with coaches in this league.</p>
         <button
           type="button"
           onClick={() => setPickerOpen((open) => !open)}
           aria-expanded={pickerOpen}
-          className={buttonStyles({ variant: 'primary', size: 'sm' })}
+          className={buttonStyles({
+            variant: 'primary',
+            size: 'sm',
+            className: 'shrink-0 whitespace-nowrap',
+          })}
         >
           <Plus className="size-4" aria-hidden="true" />
           <span>New message</span>
@@ -383,7 +377,7 @@ export default function DirectMessagesPanel({
         </div>
       ) : null}
 
-      <div className="flex-1 overflow-y-auto p-3" aria-busy={dm.loadingList}>
+      <div className="flex-1 overflow-y-auto px-1 py-2" aria-busy={dm.loadingList}>
         {dm.listError ? (
           <div className={alertStyles({ tone: 'error', className: 'mb-3 p-3 text-sm' })}>
             <p role="alert" className="font-medium text-destructive-text">
@@ -412,7 +406,7 @@ export default function DirectMessagesPanel({
             </p>
           </div>
         ) : (
-          <ul className="space-y-2">
+          <ul className="divide-y divide-border">
             {dm.conversations.map((conversation) => {
               const name = conversation.otherCoach.teamName || conversation.otherCoach.displayName;
               const preview = formatPreview(conversation);
@@ -422,14 +416,14 @@ export default function DirectMessagesPanel({
               return (
                 <li
                   key={conversation.id}
-                  className="flex items-stretch gap-1 rounded-cut border border-border bg-card transition hover:border-foreground/40"
+                  className="flex items-stretch gap-1 transition-colors hover:bg-muted/60"
                 >
                   <button
                     type="button"
                     onClick={() => void dm.openConversation(conversation.id)}
                     className={cn(
                       'flex min-w-0 flex-1 items-center justify-between gap-3 px-3 py-2.5 text-left',
-                      focusOutline
+                      focusInset
                     )}
                   >
                     <div className="min-w-0 flex-1">
@@ -466,8 +460,8 @@ export default function DirectMessagesPanel({
                     aria-label={`Hide conversation with ${name}`}
                     title="Hide conversation"
                     className={cn(
-                      'inline-flex min-w-10 shrink-0 items-center justify-center border-l border-border px-2 text-muted-foreground transition hover:bg-secondary hover:text-foreground',
-                      focusOutline
+                      'inline-flex min-w-11 shrink-0 items-center justify-center px-2 text-muted-foreground transition hover:bg-secondary hover:text-foreground',
+                      focusInset
                     )}
                   >
                     <EyeOff className="size-4" aria-hidden="true" />

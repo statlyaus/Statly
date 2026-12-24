@@ -36,7 +36,9 @@ export function useSocialWidgetUnread({
     counts: UnreadCounts;
   }>({ leagueId: null, counts: EMPTY_UNREAD });
   const [resolvedLeagueName, setResolvedLeagueName] = useState<string | undefined>(leagueName);
-  const [connectionNotice, setConnectionNotice] = useState<ConnectionNotice>('hidden');
+  const [offline, setOffline] = useState(false);
+  /** The last request got no answer, or a server error: messages cannot load right now. */
+  const [unreachable, setUnreachable] = useState(false);
   const [badgeLive, setBadgeLive] = useState(false);
   /** The league the server last refused this user: they left it, were removed, or it is gone. */
   const [refusedLeagueId, setRefusedLeagueId] = useState<string | null>(null);
@@ -69,6 +71,7 @@ export function useSocialWidgetUnread({
         data?: LeagueSocialSummary;
       } | null;
       if (controller.signal.aborted || unreadRequestRef.current !== controller) return;
+      setUnreachable(response.status >= 500);
       if (response.status === 403 || response.status === 404) {
         setRefusedLeagueId(requestedLeagueId);
         return;
@@ -88,13 +91,15 @@ export function useSocialWidgetUnread({
         new CustomEvent('statly:social-read', { detail: { leagueId: requestedLeagueId } })
       );
     } catch {
-      // The social shell owns retry UI. A badge refresh failure should stay unobtrusive.
+      // The social shell owns retry UI. A badge refresh failure only changes the connection notice.
+      if (!controller.signal.aborted) setUnreachable(true);
     } finally {
       if (unreadRequestRef.current === controller) unreadRequestRef.current = null;
     }
   }, [currentUserId, leagueId]);
 
   useEffect(() => {
+    setUnreachable(false);
     void refreshUnread();
     return () => unreadRequestRef.current?.abort();
   }, [refreshUnread]);
@@ -164,9 +169,16 @@ export function useSocialWidgetUnread({
     events.forEach((event) => socket.on(event, refreshForLeague));
     // The badge joins the league room itself (shared with chat and the Trade Centre), so it is
     // live before chat has ever been opened. Each `live` follows a join or a reconnect.
+    // Losing a live room asks again too, so an old failure never shows as a current one.
+    let wasLive = false;
     const leaveRoom = subscribeLeagueSocialRoom(socket, leagueId, (status) => {
-      setBadgeLive(status === 'live');
-      if (status === 'live') void refreshUnread();
+      const live = status === 'live';
+      setBadgeLive(live);
+      if (live || wasLive) {
+        setUnreachable(false);
+        void refreshUnread();
+      }
+      wasLive = live;
     });
     return () => {
       events.forEach((event) => socket.off(event, refreshForLeague));
@@ -192,36 +204,27 @@ export function useSocialWidgetUnread({
   }, [badgeLive, leagueId, refreshUnread]);
 
   useEffect(() => {
-    const updateForNetwork = () => {
-      setConnectionNotice(navigator.onLine ? 'reconnecting' : 'offline');
+    const markOffline = () => setOffline(true);
+    const markOnline = () => {
+      setOffline(false);
+      void refreshUnread();
     };
-    const markOffline = () => setConnectionNotice('offline');
-    window.addEventListener('online', updateForNetwork);
+    window.addEventListener('online', markOnline);
     window.addEventListener('offline', markOffline);
     if (!navigator.onLine) markOffline();
     return () => {
-      window.removeEventListener('online', updateForNetwork);
+      window.removeEventListener('online', markOnline);
       window.removeEventListener('offline', markOffline);
     };
-  }, []);
+  }, [refreshUnread]);
 
-  useEffect(() => {
-    if (!socket) return;
-    const markConnected = () => setConnectionNotice('hidden');
-    const markReconnecting = () =>
-      setConnectionNotice(navigator.onLine ? 'reconnecting' : 'offline');
-    socket.on('connect', markConnected);
-    socket.on('disconnect', markReconnecting);
-    socket.on('connect_error', markReconnecting);
-    socket.io.on('reconnect_attempt', markReconnecting);
-    if (socket.connected) markConnected();
-    return () => {
-      socket.off('connect', markConnected);
-      socket.off('disconnect', markReconnecting);
-      socket.off('connect_error', markReconnecting);
-      socket.io.off('reconnect_attempt', markReconnecting);
-    };
-  }, [socket]);
+  // Chat sends over HTTP and polls while the live room is down, so losing only the live room is not
+  // a fault the coach would notice. Say so only when requests themselves are failing.
+  const connectionNotice: ConnectionNotice = offline
+    ? 'offline'
+    : unreachable && !badgeLive
+      ? 'reconnecting'
+      : 'hidden';
 
   return {
     hasAccess: !leagueId || refusedLeagueId !== leagueId,
