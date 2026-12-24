@@ -16,7 +16,9 @@ last season until that draft is created, which shuffles them when the pick order
 and waiver priority seeds from the picks of that draft only. A commissioner creates and schedules it
 from the league's Draft tab (`/leagues/<id>?tab=draft`); `POST /api/drafts` refuses a request
 without a `leagueId` (400), so no draft creates its own league. Only the development tool
-`/api/create-test-draft` does that. The `/drafts` hub lists the active season's draft of each league
+`/api/create-test-draft` does that. The tab offers the setup form only once the league's saved draft
+settings have loaded, because creating the draft saves what the form shows; if they fail to load it
+offers a retry instead. The `/drafts` hub lists the active season's draft of each league
 the viewer has an active team in
 (`src/server/draft/readModels/memberLeagueDraftsReadModel.ts`, also behind `GET /api/drafts/list`),
 each linking to its league's Draft tab. `/drafts/create` and `/drafts/settings` redirect to `/drafts`.
@@ -334,6 +336,10 @@ or a drop since the last run or still inside its waiver period; see `docs/domain
 is listed and claimable there, because free-agent Add refuses him. Free-agent Add also refuses (409)
 a player whose AFL game has started in the round in progress, until the round ends, and refuses (503)
 when match timing cannot be read (see [league competition rules](../product/league-competition-rules.md)).
+The list's search runs on the server over every available player. A failed search says so and offers a
+retry, never "no free agents match", and an older answer never replaces a newer one. The league overview
+does the same for its trade offers, waiver bids and matchup: a part that did not load says so on its
+own, and the rest of the overview still shows.
 On a full roster, free-agent Add is "add and drop": `POST /api/leagues/[id]/roster/add` without a
 `dropPlayerId` refuses with 422 `ROSTER_FULL` and `details.dropCandidates` (the manager's players
 whose game has not started this round), and the player page offers them in a drop picker, with a

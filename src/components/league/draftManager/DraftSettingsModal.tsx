@@ -29,6 +29,7 @@ export function DraftSettingsModal({ manager }: { manager: DraftManagerState }) 
     createDraft,
     draftSchedule,
     totalDraftPicks,
+    savedSettingsStatus,
   } = manager;
   // Position limit boxes showing an error; Create Draft waits until they are fixed.
   const { hasFieldErrors, reportFieldError } = useFieldErrors();
@@ -146,7 +147,12 @@ export function DraftSettingsModal({ manager }: { manager: DraftManagerState }) 
           <button
             type="button"
             onClick={createDraft}
-            disabled={savingDraft || !draftSettings.scheduledTime || hasFieldErrors}
+            disabled={
+              savingDraft ||
+              savedSettingsStatus !== 'loaded' ||
+              !draftSettings.scheduledTime ||
+              hasFieldErrors
+            }
             className={buttonStyles({ variant: 'primary', className: 'flex-1' })}
           >
             {savingDraft ? (
