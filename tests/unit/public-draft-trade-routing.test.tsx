@@ -78,10 +78,10 @@ describe('public AFL draft trade routing', () => {
 
     expect(heading).toBeVisible();
     expect(heading).not.toHaveClass('sr-only');
-    expect(screen.getByRole('link', { name: 'Explore AFL Trades' })).toHaveAttribute(
-      'href',
-      '/afl'
-    );
+    // The masthead button and the product card.
+    const tradesLinks = screen.getAllByRole('link', { name: 'Open AFL Trades' });
+    expect(tradesLinks).toHaveLength(2);
+    for (const link of tradesLinks) expect(link).toHaveAttribute('href', '/afl');
     expect(screen.getByRole('link', { name: 'See every trade' })).toHaveAttribute(
       'href',
       '/afl/trades'

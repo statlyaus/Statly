@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { AflTradesSubNav } from '@/components/aflTradesHome/AflTradesSubNav';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import { NavigationProgress } from '@/components/navigation/NavigationProgress';
+import { PublicHeaderBrand } from '@/components/navigation/PublicHeaderBrand';
 import { PublicNavigation } from '@/components/navigation/PublicNavigation';
 import { SkipToContentLink } from '@/components/navigation/SkipToContentLink';
 import {
@@ -62,20 +63,13 @@ export function PublicSiteShell({
       <div className="flex min-h-dvh flex-col">
         <header
           data-sticky-header="public"
-          className="ground-cobalt sticky top-0 z-40 print:hidden"
+          className="ground-cobalt sticky top-0 z-40 max-sm:has-[[data-brand=revealed]]:-mb-11 print:hidden"
         >
           <nav
             aria-label="Primary"
-            className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-7 px-4 pt-2 sm:h-16 sm:flex-nowrap sm:px-6 sm:pt-0 lg:px-10"
+            className="mx-auto flex max-w-6xl flex-wrap items-center px-4 pt-2 sm:h-16 sm:flex-nowrap sm:px-6 sm:pt-0 lg:px-10"
           >
-            <Link
-              href="/"
-              className={`inline-flex min-h-11 shrink-0 items-center transition hover:opacity-85 ${focusOutline}`}
-              aria-label="Statly home"
-            >
-              <StatlyWordmark className="mr-4 py-3" />
-            </Link>
-            <span aria-hidden="true" className="hidden h-6 w-px bg-border sm:block" />
+            <PublicHeaderBrand />
             <PublicNavigation markCurrentPage={markCurrentPage} />
           </nav>
           <NavigationProgress />

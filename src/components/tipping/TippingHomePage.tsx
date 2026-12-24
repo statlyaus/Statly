@@ -5,6 +5,7 @@ import { ArrowRight } from 'lucide-react';
 import LegalLinks from '@/components/LegalLinks';
 import { BrandMasthead } from '@/components/brand/BrandMasthead';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
+import { ProductHeaderBrand } from '@/components/navigation/ProductHeaderBrand';
 import { SkipToContentLink } from '@/components/navigation/SkipToContentLink';
 import { StatlyProductBar } from '@/components/navigation/StatlyProductNav';
 import {
@@ -85,15 +86,7 @@ export function TippingHomePage({
           aria-label="Primary"
           className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2 sm:h-16 sm:px-6 sm:py-0 lg:px-10"
         >
-          <div className="flex min-w-0 items-center gap-3">
-            <Link
-              href={homeHref}
-              aria-label="Statly Tipping home"
-              className={`inline-flex min-h-11 shrink-0 items-center ${focusOutline}`}
-            >
-              <StatlyWordmark className="mr-4 py-3" />
-            </Link>
-          </div>
+          <ProductHeaderBrand href={homeHref} product="Tipping" />
 
           <div className="flex items-center gap-2 sm:gap-3">
             <Link
@@ -121,7 +114,7 @@ export function TippingHomePage({
             <h1 id="tipping-hero-heading" className="heading-hub text-balance">
               footy tipping with your mates.
             </h1>
-            <p className="max-w-[54ch] font-sans text-base leading-relaxed sm:text-lg">
+            <p className="max-w-[54ch] font-sans text-base leading-relaxed sm:text-lg xl:max-w-[48ch]">
               Tip the winner of every AFL match, start a comp for your office or family, and see who
               tipped what once each game bounces.
             </p>

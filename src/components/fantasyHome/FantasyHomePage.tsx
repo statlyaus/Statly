@@ -5,6 +5,7 @@ import LegalLinks from '@/components/LegalLinks';
 import { BrandMasthead } from '@/components/brand/BrandMasthead';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import { CategoryMatchupSpecimen } from '@/components/fantasyHome/CategoryMatchupSpecimen';
+import { ProductHeaderBrand } from '@/components/navigation/ProductHeaderBrand';
 import { SkipToContentLink } from '@/components/navigation/SkipToContentLink';
 import { StatlyProductBar } from '@/components/navigation/StatlyProductNav';
 import {
@@ -62,15 +63,7 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
           aria-label="Primary"
           className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2 sm:h-16 sm:px-6 sm:py-0 lg:px-10"
         >
-          <div className="flex min-w-0 items-center gap-3">
-            <Link
-              href={homeHref}
-              aria-label="Statly Fantasy home"
-              className={`inline-flex min-h-11 shrink-0 items-center ${focusOutline}`}
-            >
-              <StatlyWordmark className="mr-4 py-3" />
-            </Link>
-          </div>
+          <ProductHeaderBrand href={homeHref} product="Fantasy" />
 
           <div className="flex items-center gap-2 sm:gap-3">
             <Link
@@ -99,7 +92,7 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
             <h1 id="fantasy-hero-heading" className="heading-hub text-balance">
               afl fantasy, won by categories.
             </h1>
-            <p className="max-w-[54ch] font-sans text-base leading-relaxed sm:text-lg">
+            <p className="max-w-[54ch] font-sans text-base leading-relaxed text-pretty sm:text-lg xl:max-w-[48ch]">
               Draft a squad, set your lineup each round and play one opponent across nine stat
               categories, from goals and tackles to score involvements.
             </p>

@@ -44,7 +44,8 @@ function currentSection(pathname: string): string | undefined {
 
 /**
  * Text tabs on the cobalt bar: tint labels, the current section in bold white with a 3px white
- * underline the width of the word, sitting on the bar's bottom edge.
+ * underline the width of the word, close under it: the bar and the masthead below share one colour, so
+ * a line on the bar's bottom edge would float.
  */
 export function PublicNavigation({ markCurrentPage = true }: { markCurrentPage?: boolean } = {}) {
   const pathname = usePathname() ?? '';
@@ -78,7 +79,7 @@ export function PublicNavigation({ markCurrentPage = true }: { markCurrentPage?:
             {active ? (
               <span
                 aria-hidden="true"
-                className="absolute inset-x-2 bottom-0 h-[3px] bg-foreground"
+                className="absolute inset-x-2 bottom-1 h-[3px] bg-foreground sm:bottom-3"
               />
             ) : null}
           </Link>

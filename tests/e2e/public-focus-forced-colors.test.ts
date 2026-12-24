@@ -105,11 +105,12 @@ test('masthead focus outlines stand out from the cobalt bar', async ({ page }) =
   }
 
   expect(stops.map((stop) => stop.name)).toEqual([
+    // No bar logo here: it waits until the masthead's wordmark has scrolled away.
     'Skip to content',
-    'Statly home',
     'Home',
     'AFL Trades',
     'Fantasy',
+    'Tipping',
   ]);
   const weak = stops
     .filter((stop) => stop.outline === stop.bar || stop.ratio < 3)

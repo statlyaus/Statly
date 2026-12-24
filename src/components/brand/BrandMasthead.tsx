@@ -26,7 +26,9 @@ const MASTHEAD_VARIANTS: Record<
 /**
  * Shared masthead carrying the MCG line drawing behind the giant Statly wordmark.
  * Used across Statly Home, the AFL Trades hub, Fantasy landing, and Tipping landing so brand
- * framing, responsive MCG cropping, and spacing stay consistent across every surface.
+ * framing, responsive MCG cropping, and spacing stay consistent across every surface. The drawing
+ * hangs off the right edge, so the stadium stays whole and clear of the words: from xl it fills the
+ * masthead, and below that it sits behind the wordmark only.
  */
 export function BrandMasthead({
   ariaLabel,
@@ -55,7 +57,7 @@ export function BrandMasthead({
         src={illustrationSrc}
         alt=""
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 hidden h-full w-full object-cover object-bottom sm:block"
+        className="pointer-events-none absolute inset-0 hidden h-full w-full object-cover object-right-bottom xl:block"
       />
       <div
         className={cn(
@@ -69,9 +71,9 @@ export function BrandMasthead({
             src={illustrationSrc}
             alt=""
             aria-hidden="true"
-            className="pointer-events-none absolute -top-8 bottom-0 -left-4 -right-4 h-[calc(100%+2rem)] w-[calc(100%+2rem)] max-w-none object-cover object-right-bottom sm:hidden"
+            className="pointer-events-none absolute -top-8 left-1/2 h-[calc(100%+2rem)] w-screen max-w-none -translate-x-1/2 object-cover object-right-bottom xl:hidden"
           />
-          <p className="relative m-0 justify-self-start pt-[0.3em]">
+          <p data-masthead-wordmark="" className="relative m-0 justify-self-start pt-[0.3em]">
             <StatlyWordmark size="mast" className="mb-[0.12em] -ml-[0.034em]" />
           </p>
         </div>
