@@ -122,7 +122,7 @@ quiet panels (`#f1efe8`). It changes `--background` and `--muted` only. Every ne
 - Statly home belongs to no product, so it shows all three colours. The masthead has one main button
   each, the same size, through `accent-trades`, `accent-fantasy` and `accent-tipping` (AFL Trades is
   white with cobalt words there, because cobalt never touches cobalt). Each product's card has a head in
-  its ground, with ink marks and an outline button below. These are the page's only sun areas.
+  its ground with a line drawing, then outline buttons below that each start something. These are the page's only sun areas.
 - The product list in the phone menu shows each icon on a 36px square of its product's colour.
 - Sign-in, sign-up and password pages take the colour of the product being signed in to, with the MCG
   drawing below the words, never behind them.
@@ -145,6 +145,10 @@ MCG, the city and a suburb roofline in sun at 40% on cobalt, with no sun disc an
 whole stadium is always in frame, and the drawing hangs off the right edge so the stadium stays clear
 of the words. Below 1280px it sits behind the wordmark only, and phones show its right end. Fantasy and
 Tipping use the red and sun copies.
+
+Each product card on Statly home has one line drawing in its head, `public/brand/card-*.svg`: two
+guernseys changing places, a draft board, and a footy through the posts beside a tip sheet. They use
+the head's own mark colours, with no club colours, names or logos.
 
 Pictures are realistic generated scenes or licensed black-and-white cutouts, alongside the hand
 marks. A generated picture never shows a real person's likeness, a logo or text. It carries no
