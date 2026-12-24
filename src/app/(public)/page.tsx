@@ -41,13 +41,11 @@ interface ProductHub {
   readonly href: string;
   readonly openLabel: string;
   readonly icon: StatlyIconName;
-  /** The product's colour (style guide, "Product colours"): the block's ground and its main button. */
+  /** The product's colour (style guide, "Product colours"): the card's head and the hero button. */
   readonly ground: 'ground-cobalt' | 'ground-red' | 'ground-sun';
   readonly accent: 'accent-trades' | 'accent-fantasy' | 'accent-tipping';
-  /** Main button on the block, where the ground's own main action is not the product's. */
-  readonly blockAccent?: 'accent-trades';
   readonly tagline: string;
-  /** Three things to do there, the main one first. */
+  /** Three things to do there, the likeliest first. */
   readonly actions: readonly [HubLink, HubLink, HubLink];
   readonly extra: HubLink;
 }
@@ -60,8 +58,7 @@ const PRODUCT_HUBS: readonly ProductHub[] = [
     icon: 'trade',
     ground: 'ground-cobalt',
     accent: 'accent-trades',
-    blockAccent: 'accent-trades',
-    tagline: 'Which club won every trade since 2019',
+    tagline: 'Who won every trade since 2019',
     actions: [
       { label: 'See every trade', href: '/afl/trades' },
       { label: 'Pick your club', href: '/afl#club-logos' },
@@ -94,7 +91,7 @@ const PRODUCT_HUBS: readonly ProductHub[] = [
     icon: 'footy',
     ground: 'ground-sun',
     accent: 'accent-tipping',
-    tagline: 'Tip every AFL match with your mates',
+    tagline: 'Tip the footy with your mates',
     actions: [
       { label: 'Start a comp', href: `${STATLY_TIPPING_ORIGIN}/tipping/comps#create-heading` },
       { label: 'Join a comp', href: `${STATLY_TIPPING_ORIGIN}/tipping/comps#join-heading` },
@@ -145,40 +142,48 @@ export default async function HomePage(): Promise<ReactElement> {
         aria-labelledby="statly-hubs-heading"
         className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-10 lg:py-16"
       >
-        <h2 id="statly-hubs-heading" className="sr-only">
+        <h2 id="statly-hubs-heading" className="heading-section text-balance text-foreground">
           Choose where to start
         </h2>
 
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className="mt-8 grid gap-6 lg:grid-cols-3">
           {PRODUCT_HUBS.map((hub) => (
-            <article key={hub.name} className={cn(hub.ground, 'flex flex-col p-4 sm:p-6')}>
-              <div className="flex items-center gap-4">
-                <StatlyIcon name={hub.icon} className="-ml-1.5 size-14 shrink-0" />
-                <h3 className="heading-section">{hub.name}</h3>
+            <article
+              key={hub.name}
+              className="ground-white flex flex-col border border-border bg-card"
+            >
+              <div className={cn(hub.ground, 'flex items-center gap-4 p-4 sm:p-6')}>
+                <StatlyIcon name={hub.icon} className="size-10 shrink-0" />
+                <div>
+                  <h3 className="heading-card">{hub.name}</h3>
+                  <p className="mt-1 font-sans text-sm">{hub.tagline}</p>
+                </div>
               </div>
-              <p className="mt-4 font-sans text-base">{hub.tagline}</p>
 
-              <ul className="mt-6 space-y-3">
-                {hub.actions.map((action, index) => (
-                  <li key={action.label}>
-                    <Link
-                      href={action.href}
-                      className={cn(
-                        buttonStyles({ variant: index === 0 ? 'primary' : 'outline', size: 'lg' }),
-                        noTilt,
-                        'w-full',
-                        index === 0 ? hub.blockAccent : 'hover:bg-brand-bar-hover'
-                      )}
-                    >
-                      {action.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-
-              <Link href={hub.extra.href} className={cn(standaloneLinkStyles, 'mt-4 self-center')}>
-                {hub.extra.label}
-              </Link>
+              <div className="flex flex-col p-4 sm:p-6">
+                <ul className="space-y-3">
+                  {hub.actions.map((action) => (
+                    <li key={action.label}>
+                      <Link
+                        href={action.href}
+                        className={cn(
+                          buttonStyles({ variant: 'outline', size: 'md' }),
+                          noTilt,
+                          'w-full'
+                        )}
+                      >
+                        {action.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                <Link
+                  href={hub.extra.href}
+                  className={cn(standaloneLinkStyles, 'mt-3 self-center')}
+                >
+                  {hub.extra.label}
+                </Link>
+              </div>
             </article>
           ))}
         </div>

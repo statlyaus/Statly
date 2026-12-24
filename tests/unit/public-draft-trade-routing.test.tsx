@@ -78,7 +78,7 @@ describe('public AFL draft trade routing', () => {
 
     expect(heading).toBeVisible();
     expect(heading).not.toHaveClass('sr-only');
-    // The masthead opens each product; its block below starts something in it.
+    // The masthead opens each product; its card below starts something in it.
     const destinations = {
       'Open AFL Trades': '/afl',
       'See every trade': '/afl/trades',
