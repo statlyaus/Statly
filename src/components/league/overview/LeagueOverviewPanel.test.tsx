@@ -42,6 +42,9 @@ function renderPanel(overrides: Partial<React.ComponentProps<typeof LeagueOvervi
       categoryLabels={['Goals', 'Tackles', 'Inside 50s']}
       waiverClaims={[]}
       waiversStatus="idle"
+      tradeDigest={{ actionRequired: 0, pending: 0, recent: [] }}
+      onRetryTrades={vi.fn()}
+      onRetryWaivers={vi.fn()}
       onNavigate={onNavigate}
       isCommissioner
       draftBlockers={[
@@ -205,6 +208,68 @@ describe('LeagueOverviewPanel first-run checklist', () => {
     expect(
       screen.getByRole('table', { name: /preview of your weekly matchup, no fixtures yet/i })
     ).toBeInTheDocument();
+  });
+});
+
+describe('LeagueOverviewPanel failed reads', () => {
+  const roundOne = () =>
+    new Response(
+      JSON.stringify({ success: true, data: { round: 1, matchups: [], standings: [] } })
+    );
+
+  it('says the matchup did not load instead of showing the pre-season preview, and retries', async () => {
+    let matchupsUp = false;
+    vi.mocked(authenticatedFetch).mockImplementation(async (url) =>
+      String(url).endsWith('/matchups') && matchupsUp
+        ? roundOne()
+        : new Response(JSON.stringify({ error: 'boom' }), { status: 500 })
+    );
+    renderPanel({ currentUserId: 'user-0' });
+
+    expect(await screen.findByText('Your matchup did not load.')).toBeInTheDocument();
+    expect(screen.queryByRole('table', { name: /no fixtures yet/i })).not.toBeInTheDocument();
+    // The other parts still show.
+    expect(screen.getByText('No pending trade offers.')).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'League teams' })).toBeInTheDocument();
+
+    matchupsUp = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again to load your matchup' }));
+
+    expect(await screen.findByRole('table', { name: /no fixtures yet/i })).toBeInTheDocument();
+    expect(screen.queryByText('Your matchup did not load.')).not.toBeInTheDocument();
+  });
+
+  it('treats a dropped connection as a failed matchup read', async () => {
+    vi.mocked(authenticatedFetch).mockRejectedValue(new TypeError('Failed to fetch'));
+    renderPanel({ currentUserId: 'user-0' });
+
+    expect(await screen.findByText('Your matchup did not load.')).toBeInTheDocument();
+  });
+
+  it('never says there are no trade offers when they did not load', () => {
+    const onRetryTrades = vi.fn();
+    renderPanel({ tradeDigest: null, onRetryTrades });
+
+    expect(screen.getByText('Your trade offers did not load.')).toBeInTheDocument();
+    expect(screen.queryByText('No pending trade offers.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again to load your trade offers' }));
+    expect(onRetryTrades).toHaveBeenCalledTimes(1);
+  });
+
+  it('never says there are no waiver bids when they did not load', () => {
+    const onRetryWaivers = vi.fn();
+    renderPanel({
+      waiversStatus: 'error',
+      waiverPriorityIndex: 1,
+      waiverPriorityLabel: 'Priority 2',
+      onRetryWaivers,
+    });
+
+    expect(screen.getByText('Your waiver bids did not load.')).toBeInTheDocument();
+    expect(screen.queryByText('No pending waiver bids.')).not.toBeInTheDocument();
+    expect(screen.getByText('Priority 2')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again to load your waiver bids' }));
+    expect(onRetryWaivers).toHaveBeenCalledTimes(1);
   });
 });
 

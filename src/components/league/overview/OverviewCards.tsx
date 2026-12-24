@@ -56,6 +56,35 @@ export function OverviewCard({
   );
 }
 
+/** One part of the overview that could not be read: says so with a retry, never as an empty list. */
+export function OverviewLoadFailure({
+  what,
+  onRetry,
+  retrying = false,
+}: {
+  /** What did not load, as in "Your trade offers did not load." */
+  what: string;
+  onRetry: () => void;
+  retrying?: boolean;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <p role="alert" className="text-sm text-foreground">
+        Your {what} did not load.
+      </p>
+      <button
+        type="button"
+        onClick={onRetry}
+        disabled={retrying}
+        aria-label={retrying ? undefined : `Try again to load your ${what}`}
+        className={buttonStyles({ size: 'sm', className: 'max-sm:min-h-11' })}
+      >
+        {retrying ? 'Loading…' : 'Try again'}
+      </button>
+    </div>
+  );
+}
+
 export function DetailRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-4 px-4 py-2.5">

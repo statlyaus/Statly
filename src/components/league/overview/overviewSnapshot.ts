@@ -30,9 +30,13 @@ export interface LeagueOverviewPanelProps {
   waiverPriorityLabel: string;
   waiverPolicyLabel: string;
   categoryLabels: string[];
+  /** Missing when the server could not read it. A league with no offers has an empty digest. */
   tradeDigest?: LeagueTradeDigest | null;
+  onRetryTrades: () => void;
+  retryingTrades?: boolean;
   waiverClaims: OverviewWaiverClaimSummary[];
   waiversStatus: 'idle' | 'loading' | 'ready' | 'error';
+  onRetryWaivers: () => void;
   onNavigate: (target: OverviewTarget) => void;
   /** Commissioners get a first-run checklist while the league is not ready to start. */
   isCommissioner?: boolean;
@@ -90,7 +94,10 @@ export interface RoundSnapshot {
 }
 
 export type SnapshotState =
-  { status: 'loading' } | { status: 'unavailable' } | { status: 'ready'; snapshot: RoundSnapshot };
+  | { status: 'loading' }
+  | { status: 'signed-out' }
+  | { status: 'failed'; retrying: boolean }
+  | { status: 'ready'; snapshot: RoundSnapshot };
 
 export function resultLine(matchup: RoundMatchup, viewerIsAway: boolean): string {
   const yours = viewerIsAway ? matchup.awayCategoryWins : matchup.homeCategoryWins;
