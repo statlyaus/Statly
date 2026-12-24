@@ -34,7 +34,7 @@ function formatTimestamp(value: string, style: 'date-and-time' | 'time'): string
 }
 
 /**
- * Coach colours for the avatar, name and bubble stripe, so each coach's messages are told apart at a
+ * Coach colours for the avatar and the square beside a name, so each coach's messages are told apart at a
  * glance; a member keeps one colour everywhere they appear. Ten distinct hues, each at least 5.2:1 on
  * white and the canvas, and dark enough for white initials.
  */
@@ -93,21 +93,46 @@ export function memberColourIndex(
   return assigned?.get(key) ?? preferredColourIndex(key);
 }
 
-/** The member's colour as the inline `--member` custom property. */
-export function memberColourStyle(colourIndex: number): React.CSSProperties {
-  return { '--member': MEMBER_COLOURS[colourIndex % MEMBER_COLOURS.length] } as React.CSSProperties;
-}
-
-/** The member's avatar, or their initials when they have none. Decorative: the name sits beside it. */
-export function SocialAvatar({
+/**
+ * The small mark beside a name in chat: the member's picture, or a 13px square of their colour.
+ * Decorative: the name sits beside it.
+ */
+export function MemberTag({
   author,
-  compact = false,
   colourIndex,
 }: {
   author: SocialAuthorIdentity | null;
+  colourIndex: number;
+}): React.JSX.Element {
+  if (author?.avatarUrl) {
+    return (
+      <span className="size-5 shrink-0 overflow-hidden" aria-hidden="true">
+        <img
+          src={author.avatarUrl}
+          style={teamSymbolImageStyle(author.avatarFraming)}
+          alt=""
+          className="h-full w-full object-cover"
+          referrerPolicy="no-referrer"
+        />
+      </span>
+    );
+  }
+  return (
+    <span
+      className="size-[13px] shrink-0 border border-foreground"
+      style={{ backgroundColor: MEMBER_COLOURS[colourIndex % MEMBER_COLOURS.length] }}
+      aria-hidden="true"
+    />
+  );
+}
+
+/** The member's avatar, or their initials when they have none. Decorative: the name sits beside it. */
+function SocialAvatar({
+  author,
+  compact = false,
+}: {
+  author: SocialAuthorIdentity | null;
   compact?: boolean;
-  /** The colour this author has in the conversation; defaults to their preferred colour. */
-  colourIndex?: number;
 }): React.JSX.Element {
   return (
     <span
@@ -116,7 +141,7 @@ export function SocialAvatar({
         author?.avatarUrl
           ? undefined
           : {
-              backgroundColor: MEMBER_COLOURS[colourIndex ?? memberColourIndex(author)],
+              backgroundColor: MEMBER_COLOURS[memberColourIndex(author)],
             }
       }
       aria-hidden="true"

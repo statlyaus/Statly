@@ -11,7 +11,7 @@ import DiscussionContextCard from './DiscussionContextCard';
 import GiphyMessageMedia from './GiphyMessageMedia';
 import { MessageDeleteConfirm, MessageEditForm } from './OwnMessageControls';
 import SafeSocialText from './SafeSocialText';
-import { formatSocialTime, memberColourStyle, SocialAvatar } from './SocialAuthor';
+import { formatSocialTime, MemberTag } from './SocialAuthor';
 import SocialRemoveButton from './SocialRemoveButton';
 import SocialReportButton from './SocialReportButton';
 
@@ -23,7 +23,7 @@ interface ChatMessageRowProps {
   message: SocialMessage;
   /** The day heading to print above this message; null when it shares the previous one's day. */
   day: string | null;
-  /** True when this message continues the previous author's run: no avatar or name, sits closer. */
+  /** True when this message continues the previous author's run: no name or time shown, sits closer. */
   continuation: boolean;
   /** This author's colour in the conversation (see `assignMemberColours`). */
   colourIndex: number;
@@ -39,10 +39,10 @@ interface ChatMessageRowProps {
 }
 
 /**
- * One chat message as a bubble, after the Ronas IT "Web Chat UI" reference: the name and time sit
- * inside the bubble, a rounded-square avatar sits beside the last bubble of a run, and the
- * member's own messages sit on the right, filled with the action colour. Direction is
- * carried by position and by the accessible name, never by colour alone. Actions stay behind one
+ * One chat message, after the chat mockups the owner approved on 2026-11-30: the name and time sit on
+ * one line above a slim flat bubble, with a small square of the coach's colour in place of an avatar.
+ * The member's own messages sit on the right on tint. Direction is carried by position and by the
+ * accessible name, never by colour alone. Actions stay behind one
  * options button that appears on hover or focus (always on touch screens), so a quiet
  * conversation is not a column of buttons.
  */
@@ -79,20 +79,18 @@ export default function ChatMessageRow({
   const editing = ownAction === 'edit' && Boolean(onEdit);
   const deleting = ownAction === 'delete' && Boolean(onDelete);
 
-  // The editor is a form: it sits on a plain surface, not on the filled bubble.
-  const filled = own && !removed && !editing;
-  // Another member's message that mentions you: blue outline (your own stays filled cobalt).
+  // Another member's message that mentions you gets a blue outline.
   const mentionOutline = mentionsViewer && !own && !editing;
 
   const tone = removed
-    ? 'border-dashed border-border bg-transparent'
+    ? 'border border-dashed border-border'
     : mentionOutline
-      ? 'border-2 border-primary border-l-4 border-l-[color:var(--member)] bg-card'
-      : filled
-        ? 'ground-cobalt border-transparent'
-        : editing
-          ? 'border-border bg-card'
-          : 'border-border border-l-4 border-l-[color:var(--member)] bg-card';
+      ? 'border-2 border-primary bg-card'
+      : editing
+        ? 'border border-border bg-card'
+        : own
+          ? 'bg-secondary'
+          : 'bg-muted/60';
 
   function closeOptions(): void {
     setOptionsOpen(false);
@@ -132,10 +130,7 @@ export default function ChatMessageRow({
   }, [editing, optionsOpen]);
 
   return (
-    <li
-      style={memberColourStyle(colourIndex)}
-      className={day || !continuation ? 'mt-4 first:mt-0' : 'mt-1'}
-    >
+    <li className={`relative ${day || !continuation ? 'mt-4 first:mt-0' : 'mt-1'}`}>
       {day ? (
         <div className="mb-3 flex justify-center">
           <time className="text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -144,33 +139,38 @@ export default function ChatMessageRow({
         </div>
       ) : null}
 
-      <div className={`group flex items-start gap-2 ${own ? 'flex-row-reverse' : ''}`}>
-        {!continuation ? (
-          <SocialAvatar author={message.author} colourIndex={colourIndex} />
-        ) : (
-          <span className="w-10 shrink-0" aria-hidden="true" />
+      <p
+        className={
+          continuation
+            ? 'sr-only'
+            : `mb-1 flex min-w-0 items-center gap-x-1.5 text-xs text-muted-foreground ${own ? 'justify-end' : ''}`
+        }
+      >
+        {own ? (
+          <span className="sr-only">You</span>
+        ) : continuation ? null : (
+          <>
+            <MemberTag author={message.author} colourIndex={colourIndex} />
+            <span className="truncate font-display text-[0.8125rem] font-bold text-foreground">
+              {message.author?.displayName || 'Former member'}
+            </span>
+            <span className="truncate">{message.author?.teamName || 'Team unavailable'}</span>
+          </>
         )}
+        <time className="shrink-0 tabular-nums" dateTime={message.createdAt}>
+          {formatSocialTime(message.createdAt)}
+        </time>
+      </p>
 
+      <div className={`group flex items-center gap-1 ${own ? 'flex-row-reverse' : ''}`}>
         <article
           aria-label={`${mentionsViewer ? 'Message mentioning you' : 'Message'} from ${authorName}`}
-          className={`min-w-0 border px-3.5 py-2 ${editing ? 'flex-1' : 'max-w-[75%]'} ${tone}`}
+          className={`min-w-0 px-3 py-1.5 ${editing ? 'flex-1' : 'max-w-[80%]'} ${tone}`}
         >
           {removed ? (
             <p className="text-sm italic text-muted-foreground">Message removed</p>
           ) : (
             <>
-              {continuation ? null : own ? (
-                <span className="sr-only">You</span>
-              ) : (
-                <p className="flex min-w-0 items-baseline gap-x-1.5 text-xs">
-                  <span className="truncate font-semibold text-[color:var(--member)]">
-                    {message.author?.displayName || 'Former member'}
-                  </span>
-                  <span className="truncate text-muted-foreground">
-                    {message.author?.teamName || 'Team unavailable'}
-                  </span>
-                </p>
-              )}
               {mentionOutline ? (
                 <span className="mb-0.5 inline-flex items-center gap-1 text-xs font-bold text-primary">
                   <AtSign className="size-3" aria-hidden="true" />
@@ -190,23 +190,12 @@ export default function ChatMessageRow({
                   }}
                 />
               ) : message.content ? (
-                <SafeSocialText
-                  value={message.content}
-                  mentions={mentions}
-                  className={
-                    filled
-                      ? '!text-brand-bar-foreground [&_a]:!text-brand-bar-foreground [&_a]:!decoration-brand-bar-foreground [&_a]:focus-visible:!outline-brand-bar-foreground [&_[data-mention]]:!bg-brand-bar-foreground [&_[data-mention]]:!text-brand-bar'
-                      : ''
-                  }
-                />
+                <SafeSocialText value={message.content} mentions={mentions} />
               ) : null}
               {message.gif ? <GiphyMessageMedia gif={message.gif} /> : null}
-              {editing ? null : (
-                <p className="mt-0.5 flex justify-end gap-1.5 text-[0.6875rem] tabular-nums text-muted-foreground">
-                  {message.editedAt ? <span>Edited</span> : null}
-                  <time dateTime={message.createdAt}>{formatSocialTime(message.createdAt)}</time>
-                </p>
-              )}
+              {message.editedAt && !editing ? (
+                <p className="text-right text-[0.6875rem] text-muted-foreground">Edited</p>
+              ) : null}
             </>
           )}
         </article>
@@ -219,7 +208,7 @@ export default function ChatMessageRow({
             aria-expanded={optionsOpen}
             aria-controls={optionsId}
             onClick={() => (optionsOpen ? closeOptions() : setOptionsOpen(true))}
-            className={`inline-flex size-11 shrink-0 items-center justify-center rounded-cut text-muted-foreground transition-[opacity,background-color,color] hover:bg-secondary hover:text-foreground hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100 ${focusOutline} ${
+            className={`-my-0.5 inline-flex size-11 shrink-0 items-center justify-center rounded-cut text-muted-foreground transition-[opacity,background-color,color] hover:bg-secondary hover:text-foreground hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100 ${focusOutline} ${
               optionsOpen ? 'opacity-100' : 'opacity-60'
             }`}
           >
@@ -229,7 +218,7 @@ export default function ChatMessageRow({
       </div>
 
       {hasOptions && optionsOpen && !editing ? (
-        <div ref={optionsPanelRef} id={optionsId} className={own ? '' : 'pl-10'}>
+        <div ref={optionsPanelRef} id={optionsId}>
           {deleting && onDelete ? (
             <MessageDeleteConfirm
               onCancel={() => setOwnAction(null)}
@@ -239,7 +228,7 @@ export default function ChatMessageRow({
               }}
             />
           ) : (
-            <div className="mt-1 flex flex-wrap justify-end gap-2">
+            <div className={`mt-1 flex flex-wrap gap-2 ${own ? 'justify-end' : ''}`}>
               {canEditOwn ? (
                 <button type="button" onClick={() => setOwnAction('edit')} className={quietButton}>
                   <Pencil className="size-3.5" aria-hidden="true" />

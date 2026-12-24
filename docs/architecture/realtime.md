@@ -29,6 +29,11 @@ A private trade stage (`trade:proposed`, `trade:countered`, `trade:declined`, `t
 never accepted, since the league never saw it. Acceptance into review, vetoes, rulings, completion and
 the invalidation of a trade already in review stay league-wide (owner decision 2026-11-15).
 
+League chat polls every 10 seconds while no live room is delivering, and sends over HTTP, so a lost
+Socket.IO connection alone shows the coach nothing. The chat pop-up says "Reconnecting…" only when
+its unread summary request gets no answer or a server error, and "Offline" when the browser is offline
+(`useSocialWidgetUnread`). It asks every 30 seconds while the room is down, so the words can lag.
+
 The Trade Centre catches up like league chat (`useTradeCentreLiveRefresh`). While no live room is
 delivering (no Socket.IO process, a disconnected socket, or a join the server never answers), it
 requests `GET /api/leagues/<id>/trades/revision` every 10 seconds while the tab is visible and

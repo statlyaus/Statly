@@ -4,7 +4,14 @@ import { Settings } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
-import { buttonStyles, focusOutline, textLinkStyles } from '@/components/ui/controlStyles';
+import {
+  alertStyles,
+  buttonStyles,
+  focusInset,
+  focusOutline,
+  textLinkStyles,
+} from '@/components/ui/controlStyles';
+import { TabText } from '@/components/navigation/TabText';
 import { cn } from '@/lib/utils';
 import type {
   SocialChannel,
@@ -47,6 +54,17 @@ const VIEW_DESCRIPTIONS: Record<LeagueSocialView, string> = {
   board: 'Longer discussions and commissioner announcements.',
   activity: 'Waivers, trades and other league moves.',
 };
+
+/** League chat or Direct messages: text tabs with the current one bold and underlined. */
+function channelTabStyles(current: boolean): string {
+  return cn(
+    'inline-flex min-h-11 items-center gap-1.5 border-b-[3px] px-1 font-display text-sm transition-colors',
+    focusInset,
+    current
+      ? 'border-product-ring font-bold text-foreground'
+      : 'border-transparent font-semibold text-muted-foreground hover:border-border hover:text-foreground'
+  );
+}
 
 export default function LeagueSocialShell({
   leagueId,
@@ -136,12 +154,12 @@ export default function LeagueSocialShell({
 
   return (
     <section
-      className={`flex min-w-0 flex-col overflow-hidden border border-border bg-muted text-foreground ${
+      className={`flex min-w-0 flex-col overflow-hidden border border-border bg-card text-foreground ${
         compact ? 'min-h-0' : 'min-h-[36rem]'
       } ${className}`}
       aria-label={title}
     >
-      <div className={compact ? 'bg-muted' : 'border-b border-border bg-card px-3 pt-3'}>
+      <div className={compact ? 'bg-card' : 'border-b border-border bg-card px-3 pt-3'}>
         {showHeader ? (
           <div className="flex items-start justify-between gap-3 px-1 pb-3">
             <div>
@@ -174,7 +192,10 @@ export default function LeagueSocialShell({
         ) : null}
         {controller.summary && !controller.summary.standardsAccepted ? (
           <div
-            className={` border border-product-ring bg-secondary p-3 ${compact ? 'm-3' : 'mb-3'}`}
+            className={alertStyles({
+              tone: 'info',
+              className: cn('p-3', compact ? 'm-3' : 'mb-3'),
+            })}
           >
             <p className="text-sm font-semibold text-foreground">Community standards</p>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -212,27 +233,19 @@ export default function LeagueSocialShell({
 
       <div
         hidden={activeView !== 'chat'}
-        className={`${activeView === 'chat' ? 'flex' : 'hidden'} min-h-0 flex-1 flex-col bg-muted ${
-          compact ? 'p-0' : 'p-3'
-        }`}
+        className={`${activeView === 'chat' ? 'flex' : 'hidden'} min-h-0 flex-1 flex-col bg-card`}
       >
         <div
-          className={cn(
-            'flex shrink-0 items-center gap-1.5 border-b border-border bg-card px-2 py-1.5',
-            compact ? '' : 'mb-2 rounded-cut border'
-          )}
+          className="flex shrink-0 items-center gap-4 border-b border-border px-4"
           aria-label="Chat channels"
         >
           <button
             type="button"
             aria-pressed={chatMode === 'league'}
             onClick={() => setChatMode('league')}
-            className={buttonStyles({
-              variant: chatMode === 'league' ? 'primary' : 'ghost',
-              size: 'sm',
-            })}
+            className={channelTabStyles(chatMode === 'league')}
           >
-            <span>League chat</span>
+            <TabText text="League chat" />
             {(controller.summary?.unread.chat ?? 0) > 0 && chatMode !== 'league' ? (
               <span className="inline-flex min-h-4 min-w-4 items-center justify-center rounded-cut bg-product-accent px-1 text-xs font-bold text-product-accent-foreground">
                 {controller.summary?.unread.chat}
@@ -243,12 +256,9 @@ export default function LeagueSocialShell({
             type="button"
             aria-pressed={chatMode === 'dm'}
             onClick={() => setChatMode('dm')}
-            className={buttonStyles({
-              variant: chatMode === 'dm' ? 'primary' : 'ghost',
-              size: 'sm',
-            })}
+            className={channelTabStyles(chatMode === 'dm')}
           >
-            <span>Direct messages</span>
+            <TabText text="Direct messages" />
             {(controller.summary?.unread.conversations ?? 0) > 0 ? (
               <span className="inline-flex min-h-4 min-w-4 items-center justify-center rounded-cut bg-product-accent px-1 text-xs font-bold text-product-accent-foreground">
                 <span className="sr-only">
