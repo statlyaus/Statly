@@ -13,6 +13,7 @@ import {
 } from '@/components/navigation/statlyProducts';
 import StatlyIcon, { type StatlyIconName } from '@/components/ui/StatlyIcon';
 import { buttonStyles, textLinkStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import { publicTradeStoryReads } from '@/server/aflTradeIntelligence/publication/publicTradeStoryReads';
 
 export const dynamic = 'force-dynamic';
@@ -24,9 +25,18 @@ export const metadata: Metadata = publicPageMetadata({
   path: '/',
 });
 
+/** A link on its own line: underlined at rest, because no row or name around it says it is one. */
+const standaloneLinkStyles = cn(
+  textLinkStyles,
+  'inline-flex min-h-11 items-center text-sm decoration-current'
+);
+
 interface ProductHubCard {
   readonly name: string;
   readonly icon: StatlyIconName;
+  /** The product's colour (style guide, "Product colours"): the card's head and the hero button. */
+  readonly ground: 'ground-cobalt' | 'ground-red' | 'ground-sun';
+  readonly accent: 'accent-trades' | 'accent-fantasy' | 'accent-tipping';
   readonly summary: string;
   readonly highlights: readonly string[];
   readonly primaryCta: { readonly label: string; readonly href: string };
@@ -37,6 +47,8 @@ const PRODUCT_HUBS: readonly ProductHubCard[] = [
   {
     name: 'AFL Trades',
     icon: 'trade',
+    ground: 'ground-cobalt',
+    accent: 'accent-trades',
     summary:
       'Every AFL trade since 2019, valued by what the players and picks went on to do for the club that got them.',
     highlights: [
@@ -50,6 +62,8 @@ const PRODUCT_HUBS: readonly ProductHubCard[] = [
   {
     name: 'Statly Fantasy',
     icon: 'bolt',
+    ground: 'ground-red',
+    accent: 'accent-fantasy',
     summary:
       'Draft a squad, pick your 22 each round and play one opponent across nine stat categories.',
     highlights: [
@@ -63,6 +77,8 @@ const PRODUCT_HUBS: readonly ProductHubCard[] = [
   {
     name: 'Statly Tipping',
     icon: 'footy',
+    ground: 'ground-sun',
+    accent: 'accent-tipping',
     summary:
       'Tip the winner of every AFL match, run a comp for work or your mates, and see how the tips split once each match starts.',
     highlights: [
@@ -93,29 +109,22 @@ export default async function HomePage(): Promise<ReactElement> {
           <h1 id="statly-home-heading" className="heading-hub text-balance">
             afl trades, fantasy and tipping.
           </h1>
-          <p className="max-w-[54ch] font-sans text-base leading-relaxed sm:text-lg">
+          <p className="max-w-[54ch] font-sans text-base xl:max-w-[48ch] leading-relaxed sm:text-lg">
             See which club won every AFL trade since 2019, run a fantasy league won on stat
             categories, or start a tipping comp with your mates.
           </p>
         </div>
 
         <div className="mt-8 flex flex-wrap items-center gap-3">
-          <Link href="/afl" className={buttonStyles({ variant: 'primary', size: 'lg' })}>
-            Explore AFL Trades
-            <ArrowRight className="size-5" aria-hidden="true" />
-          </Link>
-          <Link
-            href={STATLY_FANTASY_ORIGIN}
-            className={buttonStyles({ variant: 'outline', size: 'lg' })}
-          >
-            Open Fantasy
-          </Link>
-          <Link
-            href={STATLY_TIPPING_ORIGIN}
-            className={buttonStyles({ variant: 'outline', size: 'lg' })}
-          >
-            Open Tipping
-          </Link>
+          {PRODUCT_HUBS.map((hub) => (
+            <Link
+              key={hub.name}
+              href={hub.primaryCta.href}
+              className={cn(buttonStyles({ variant: 'primary', size: 'lg' }), hub.accent)}
+            >
+              {hub.primaryCta.label}
+            </Link>
+          ))}
         </div>
       </BrandMasthead>
 
@@ -133,16 +142,14 @@ export default async function HomePage(): Promise<ReactElement> {
           {PRODUCT_HUBS.map((hub) => (
             <article
               key={hub.name}
-              className="ground-white flex flex-col justify-between border border-border bg-card p-6"
+              className="ground-white flex flex-col border border-border bg-card"
             >
-              <div>
-                <div className="flex items-center justify-between gap-3">
-                  <h3 className="heading-card text-foreground">{hub.name}</h3>
-                  <span className="text-primary" aria-hidden="true">
-                    <StatlyIcon name={hub.icon} className="size-6" />
-                  </span>
-                </div>
-                <p className="mt-2 font-sans text-sm leading-relaxed text-muted-foreground">
+              <div className={cn(hub.ground, 'flex items-center justify-between gap-3 px-6 py-4')}>
+                <h3 className="heading-card">{hub.name}</h3>
+                <StatlyIcon name={hub.icon} className="size-6 shrink-0" />
+              </div>
+              <div className="flex-1 p-6">
+                <p className="font-sans text-sm leading-relaxed text-muted-foreground">
                   {hub.summary}
                 </p>
                 <ul className="mt-4 space-y-2 border-t border-border pt-4 font-sans text-sm text-foreground">
@@ -150,7 +157,7 @@ export default async function HomePage(): Promise<ReactElement> {
                     <li key={item} className="flex items-start gap-2">
                       <span
                         aria-hidden="true"
-                        className="mt-2 inline-block size-1.5 shrink-0 bg-primary"
+                        className="mt-2 inline-block size-1.5 shrink-0 bg-foreground"
                       />
                       <span>{item}</span>
                     </li>
@@ -158,7 +165,7 @@ export default async function HomePage(): Promise<ReactElement> {
                 </ul>
               </div>
 
-              <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-4">
+              <div className="mx-6 flex flex-col items-start gap-2 border-t border-border py-4">
                 <Link
                   href={hub.primaryCta.href}
                   className={buttonStyles({ variant: 'outline', size: 'md' })}
@@ -166,7 +173,7 @@ export default async function HomePage(): Promise<ReactElement> {
                   {hub.primaryCta.label}
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
-                <Link href={hub.secondaryCta.href} className={textLinkStyles}>
+                <Link href={hub.secondaryCta.href} className={standaloneLinkStyles}>
                   {hub.secondaryCta.label}
                 </Link>
               </div>
@@ -188,10 +195,10 @@ export default async function HomePage(): Promise<ReactElement> {
                 Open AFL Trades hub
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
-              <Link href="/afl/stories/jeremy-cameron" className={textLinkStyles}>
+              <Link href="/afl/stories/jeremy-cameron" className={standaloneLinkStyles}>
                 Read the Jeremy Cameron story
               </Link>
-              <Link href="/afl/trades/general-managers" className={textLinkStyles}>
+              <Link href="/afl/trades/general-managers" className={standaloneLinkStyles}>
                 General manager rankings
               </Link>
             </div>

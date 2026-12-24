@@ -95,8 +95,8 @@ without knowing which. Aliases such as `--brand-bar` and the field colours do no
 - Cobalt never touches cobalt, and sun never sits next to tint.
 - One sun area per screen, because with two neither reads as "yours". Tipping may show two: its bar
   and its button.
-- `.ground-red` is only for Fantasy's bars, masthead, footer and sign-in panel. The brand audit
-  accepts Fantasy's red only there and on `.bg-product-accent`.
+- `.ground-red` is only for Fantasy's bars, masthead, footer and sign-in panel, and the head of its card
+  on Statly home. The brand audit accepts Fantasy's red only there and on `.bg-product-accent`.
 
 The public trade pages and the front page set `data-surface="paper"`: a warm page (`#fbfaf7`) with
 quiet panels (`#f1efe8`). It changes `--background` and `--muted` only. Every net figure there is ink.
@@ -119,6 +119,10 @@ quiet panels (`#f1efe8`). It changes `--background` and `--muted` only. Every ne
 - Inside Fantasy the danger button is red words on white (`--product-danger`), so it never matches the
   main button.
 - Buttons on a product's bar keep `hover:bg-brand-bar-hover`.
+- Statly home belongs to no product, so it shows all three colours. The masthead has one main button
+  each, the same size, through `accent-trades`, `accent-fantasy` and `accent-tipping` (AFL Trades is
+  white with cobalt words there, because cobalt never touches cobalt). Each product's card has a head in
+  its ground, with ink marks and an outline button below. These are the page's only sun areas.
 - The product list in the phone menu shows each icon on a 36px square of its product's colour.
 - Sign-in, sign-up and password pages take the colour of the product being signed in to, with the MCG
   drawing below the words, never behind them.
@@ -137,8 +141,10 @@ sun.
   Rays start outside the ball.
 
 The home masthead carries one line drawing behind the wordmark, `public/brand/masthead-mcg.svg`: the
-MCG, the city and a suburb roofline in sun at 40% on cobalt, with no sun disc and no hand note. Phones
-show only its right end. Fantasy and Tipping use the red and sun copies.
+MCG, the city and a suburb roofline in sun at 40% on cobalt, with no sun disc and no hand note. The
+whole stadium is always in frame, and the drawing hangs off the right edge so the stadium stays clear
+of the words. Below 1280px it sits behind the wordmark only, and phones show its right end. Fantasy and
+Tipping use the red and sun copies.
 
 Pictures are realistic generated scenes or licensed black-and-white cutouts, alongside the hand
 marks. A generated picture never shows a real person's likeness, a logo or text. It carries no
@@ -304,7 +310,9 @@ stays ink. A queued alert floats with the floating cut and hard shadow.
 
 Every header is the same flat bar in its product's colour, with the wordmark and text tabs. The current
 place is a 3px underline plus heavier type, and keeps its width so the row never shifts. Tabs scroll
-sideways on phones with a fade at the edge. A header never cuts a link off: when they do not all fit,
+sideways on phones with a fade at the edge. On Statly home and the AFL Trades overview, the bar's logo
+stays away until the masthead's large wordmark has scrolled behind the bar (`PublicHeaderBrand`), so it
+never shows twice, and its arrival never moves the page. A header never cuts a link off: when they do not all fit,
 all of them move into the menu, which for signed-in Fantasy is below 1280px. The league
 switcher and account menu are hand-cut buttons.
 

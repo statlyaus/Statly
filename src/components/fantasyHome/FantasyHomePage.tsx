@@ -99,7 +99,7 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
             <h1 id="fantasy-hero-heading" className="heading-hub text-balance">
               afl fantasy, won by categories.
             </h1>
-            <p className="max-w-[54ch] font-sans text-base leading-relaxed sm:text-lg">
+            <p className="max-w-[54ch] font-sans text-base leading-relaxed text-pretty sm:text-lg xl:max-w-[48ch]">
               Draft a squad, set your lineup each round and play one opponent across nine stat
               categories, from goals and tackles to score involvements.
             </p>

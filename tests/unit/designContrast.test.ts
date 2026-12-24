@@ -213,6 +213,20 @@ describe.each(Object.entries(PRODUCTS))('the %s product colour', (_product, prod
   });
 });
 
+// Statly home belongs to no product, so its three main buttons carry their own fill (`accent-*`).
+it.each(['.accent-trades', '.ground-cobalt .accent-trades', '.accent-fantasy', '.accent-tipping'])(
+  '%s keeps its button words readable',
+  (selector) => {
+    const accent = new Map([...tokens, ...readTokenBlock(css, selector)]);
+    expect(
+      contrastRatio(
+        resolveColour(accent, '--product-accent-foreground'),
+        resolveColour(accent, '--product-accent')
+      )
+    ).toBeGreaterThanOrEqual(4.5);
+  }
+);
+
 it('keeps LIVE a darker red than Fantasy', () => {
   expect(resolveColour(PRODUCTS.fantasy, '--status-live')).not.toBe(
     resolveColour(PRODUCTS.fantasy, '--product')

@@ -121,7 +121,7 @@ export function TippingHomePage({
             <h1 id="tipping-hero-heading" className="heading-hub text-balance">
               footy tipping with your mates.
             </h1>
-            <p className="max-w-[54ch] font-sans text-base leading-relaxed sm:text-lg">
+            <p className="max-w-[54ch] font-sans text-base leading-relaxed sm:text-lg xl:max-w-[48ch]">
               Tip the winner of every AFL match, start a comp for your office or family, and see who
               tipped what once each game bounces.
             </p>

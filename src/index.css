@@ -342,6 +342,24 @@
     background-color: var(--background);
     color: var(--foreground);
   }
+  /* One product's main button on Statly home, which belongs to no product. Only the fill changes; the
+     edge and focus ring stay the ground's. Cobalt never touches cobalt, so there AFL Trades is white. */
+  .accent-trades {
+    --product-accent: var(--brand-cobalt);
+    --product-accent-foreground: #fff;
+  }
+  .ground-cobalt .accent-trades {
+    --product-accent: #fff;
+    --product-accent-foreground: var(--brand-cobalt);
+  }
+  .accent-fantasy {
+    --product-accent: var(--brand-red);
+    --product-accent-foreground: #fff;
+  }
+  .accent-tipping {
+    --product-accent: var(--brand-sun);
+    --product-accent-foreground: var(--brand-ink);
+  }
   .ground-sun ::selection {
     background-color: var(--brand-ink);
     color: #fff;
