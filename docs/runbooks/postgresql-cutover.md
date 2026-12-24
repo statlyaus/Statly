@@ -267,6 +267,36 @@ To avoid a stopped deploy, apply a migration that only adds to the schema before
 merges. The gate ignores migrations the database has and the release lacks. The gate compares names
 only: it does not notice a schema change with no migration, or one marked applied by hand.
 
+## Rehearse a draft with test bots
+
+A draft needs at least four teams. To rehearse one on the live site without four accounts, create a
+league whose name starts with `TEST ` (capitals, then a space) and fill it with bots. Nobody can sign in
+as a bot, so the draft clock makes its picks. `src/server/workers/leagueTestBots.ts` refuses any other
+league name, and there is no web address for it: it runs as a Cloud Run job, so only someone with access
+to the Google project can use it.
+
+```sh
+R="--project=statly-4cbed --region=australia-southeast2"
+POOL=$(gcloud beta run worker-pools describe statly-fantasy-draft-worker ${=R} --format=json)
+gcloud run jobs deploy statly-test-bots ${=R} \
+  --image="$(jq -r '.spec.template.spec.containers[0].image' <<<"$POOL")" \
+  --service-account="$(jq -r '.spec.template.spec.serviceAccountName' <<<"$POOL")" \
+  --set-cloudsql-instances=statly-4cbed:australia-southeast2:statly-fantasy-pg16 \
+  --set-secrets=DATABASE_URL=statly-fantasy-database-url:latest \
+  --command=node --args=--import,tsx,src/server/workers/leagueTestBots.ts,add,LEAGUE_ID,3 \
+  --tasks=1 --max-retries=0 --task-timeout=180s --execute-now --wait
+```
+
+`${=R}` is zsh, the Mac's default shell; in bash write `$R`. Running it again adds nobody twice.
+
+Give the league a short pick clock first, because every bot pick waits for it to run out. Do not share
+the invite code: once another coach has joined, the job refuses both to add bots and to delete the
+league.
+
+Afterwards, run the same command with `delete,LEAGUE_ID` in place of `add,LEAGUE_ID,3`. That permanently
+deletes the league, its draft and its bots, so it needs the owner's go-ahead each time. Then
+remove the job with `gcloud run jobs delete statly-test-bots ${=R}`.
+
 ## Completion record
 
 Link from the go-live ticket:
