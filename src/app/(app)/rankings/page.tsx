@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { unstable_cache } from 'next/cache';
-import Link from 'next/link';
 import { ArrowDown, Flame, Minus, Star, TrendingDown, TrendingUp } from 'lucide-react';
 
 export const metadata: Metadata = { title: 'Rankings' };
@@ -124,15 +123,15 @@ export default async function RankingsPage({
           })}
         >
           <p>The list of seasons did not load, so only {season} is shown.</p>
-          <Link
+          {/* A full load: a link to the page already open may not read it again. */}
+          <a
             href={
               query.season ? `/rankings?season=${encodeURIComponent(query.season)}` : '/rankings'
             }
-            prefetch={false}
             className={buttonStyles({ size: 'sm', className: 'max-sm:min-h-11' })}
           >
             Try again
-          </Link>
+          </a>
         </div>
       ) : null}
 

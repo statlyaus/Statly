@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { REQUEST_FAILED_MESSAGE } from '@/lib/api';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type {
   SocialConversationHideResult,
@@ -39,9 +40,7 @@ async function readApiData<T>(response: Response): Promise<T> {
 
   if (!response.ok || body?.success !== true || body.data === undefined) {
     const errorMessage =
-      typeof body?.error === 'string'
-        ? body.error
-        : body?.error?.message || `Request failed (${response.status})`;
+      typeof body?.error === 'string' ? body.error : body?.error?.message || REQUEST_FAILED_MESSAGE;
     throw new Error(errorMessage);
   }
 

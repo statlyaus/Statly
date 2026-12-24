@@ -514,6 +514,9 @@ describe('LeagueWaiversContainer', () => {
 
     expect(await screen.findByText('added')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(
+      await screen.findByText(/was added, but this page did not refresh\./)
+    ).toBeInTheDocument();
   });
 
   // The add route answers { error: { message, code } }. Passing that object on as text crashed the

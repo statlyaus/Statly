@@ -691,17 +691,22 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
           const { message } = readRefusal(
             await res.json().catch(() => null),
             res.status,
-            `Could not add ${playerName} (${res.status}).`
+            `Could not add ${playerName}. Try again in a moment.`
           );
           return { ok: false, error: message };
         }
         setSubmitError(null);
-        // The player is added; a failed refresh must not report him as refused.
+        // The player is added; a failed refresh must not report him as refused, but the lists on screen
+        // are now behind, so the page offers its retry.
         await loadWaiverSnapshot({
           includePlayers: true,
           playersSearch: wantedPlayersSearch.current,
         }).catch((error: unknown) => {
           console.error('Waiver refresh after an add failed', error);
+          setWaiverLoadErrors((prev) => ({
+            ...prev,
+            snapshot: `${playerName} was added, but this page did not refresh.`,
+          }));
         });
         return {
           ok: true,

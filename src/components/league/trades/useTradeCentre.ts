@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
+import { REQUEST_FAILED_MESSAGE } from '@/lib/api';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type {
   LeagueTradeCentreSnapshot,
@@ -122,7 +123,7 @@ export function useTradeCentre({
         status?: string;
       } | null;
       if (!response.ok) {
-        throw new Error(payload?.error || `Trade request failed (${response.status}).`);
+        throw new Error(payload?.error || REQUEST_FAILED_MESSAGE);
       }
       setAnnouncement(describeTradeOutcome(action, payload?.status));
       router.refresh();

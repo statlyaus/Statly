@@ -1,5 +1,6 @@
 // Callers show these messages to people, so the status, code and body go to the console instead.
-const REQUEST_FAILED_MESSAGE = 'Statly could not complete that request. Try again in a moment.';
+export const REQUEST_FAILED_MESSAGE =
+  'Statly could not complete that request. Try again in a moment.';
 const UNREADABLE_ANSWER_MESSAGE =
   'The answer from Statly could not be read. Refresh the page to check.';
 
