@@ -88,7 +88,7 @@ describe('public AFL draft trade routing', () => {
       'Open Fantasy': 'https://fantasy.statly.com.au',
       'Create a league': 'https://fantasy.statly.com.au/leagues/new',
       'Join a league': 'https://fantasy.statly.com.au/leagues/join',
-      'Renew a league': 'https://fantasy.statly.com.au/leagues',
+      'Renew a league': 'https://fantasy.statly.com.au/commissioner',
       'Practise a draft against bots': 'https://fantasy.statly.com.au/drafts/practice',
       'Open Tipping': 'https://tipping.statly.com.au',
       'Start a comp': 'https://tipping.statly.com.au/tipping/comps#create-heading',

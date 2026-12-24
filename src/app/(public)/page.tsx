@@ -78,7 +78,7 @@ const PRODUCT_HUBS: readonly ProductHub[] = [
     actions: [
       { label: 'Create a league', href: `${STATLY_FANTASY_ORIGIN}/leagues/new` },
       { label: 'Join a league', href: `${STATLY_FANTASY_ORIGIN}/leagues/join` },
-      { label: 'Renew a league', href: `${STATLY_FANTASY_ORIGIN}/leagues` },
+      { label: 'Renew a league', href: `${STATLY_FANTASY_ORIGIN}/commissioner` },
     ],
     extra: {
       label: 'Practise a draft against bots',
