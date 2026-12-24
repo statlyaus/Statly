@@ -204,6 +204,16 @@ between finals weeks does not jump to next season's empty fixture. New comps and
 `currentTippingSeason`. A comp shows no ladder rank on the hub or tip sheet until its season has a
 result.
 
+## When something goes wrong
+
+- A page that fails keeps the tipping menu (`src/app/(tipping)/error.tsx`), and "Try again" asks the
+  server for the page again.
+- A failed save mentions the person's connection only when no answer came back. A server failure says
+  the problem is at our end, unless the server sent a reason, which is shown as it is
+  (`src/lib/tippingClient.ts`).
+- Saves are refused with 503 while the rate limiter is down, and the message says that the problem is
+  ours (`tippingRateLimited`). Only a 429 says there were too many requests.
+
 ## Not built yet
 
 Reminders before the first lock of a round and a confidence mode are candidates for later changes.

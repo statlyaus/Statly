@@ -135,6 +135,58 @@ describe('tippingClient', () => {
   });
 });
 
+describe('who a failed request blames', () => {
+  const tips = { season: 2026, round: 1, tips: [] };
+  const comp = {
+    name: 'Office',
+    displayName: 'Rob',
+    missedTip: 'AWAY',
+    perfectRoundBonus: 0,
+  } as const;
+  const noMessage = {
+    ok: false,
+    status: 500,
+    json: async () => {
+      throw new SyntaxError('Unexpected token <');
+    },
+  };
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+  });
+
+  it.each([
+    ['joining', () => joinTippingComp({ code: 'ABCD1234', displayName: 'Rob' }), ''],
+    ['saving tips', () => saveRoundTips(tips), 'Nothing changed. '],
+    ['starting a comp', () => createTippingComp(comp), 'Nothing was saved. '],
+    ['renewing', () => renewTippingComp('comp-1'), 'Nothing was saved. '],
+    ['saving a name', () => saveAccountName('Rob'), ''],
+  ])(
+    '%s: says it is our problem when the server fails without a message',
+    async (_, send, lead) => {
+      fetchMock.mockResolvedValueOnce(noMessage);
+      expect(await send()).toMatchObject({
+        ok: false,
+        error: `${lead}Something is wrong at our end. Try again shortly.`,
+      });
+    }
+  );
+
+  it('mentions the connection only when no answer came back, and keeps a server message', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    expect(await saveRoundTips(tips)).toEqual({
+      ok: false,
+      error: 'Check your connection and try again.',
+    });
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 503,
+      json: async () => ({ success: false, error: 'Tipping is closed for repairs.' }),
+    });
+    expect(await saveRoundTips(tips)).toMatchObject({ error: 'Tipping is closed for repairs.' });
+  });
+});
+
 describe('Gauntlet requests', () => {
   beforeEach(() => {
     fetchMock.mockReset();
