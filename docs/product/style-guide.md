@@ -138,7 +138,7 @@ Each Statly product has its own colour (owner, 2026-12-21). The shell of each pr
 - The Fantasy and Tipping mastheads use recoloured copies of the MCG drawing,
   `masthead-mcg-red.svg` and `masthead-mcg-sun.svg`. `tests/unit/mastheadVariants.test.ts` keeps
   them in step with the original.
-- The product switcher shows each product's icon on a 36px square of its colour.
+- The product list in the phone menu shows each product's icon on a 36px square of its colour.
 - Inside a product, a cobalt fill such as a count badge, the current pick or a send button reads
   `bg-product-accent` with `text-product-accent-foreground`. A selected edge, a focus ring or a
   checkbox reads `border-product-ring`, `ring-product-ring` or `accent-product-ring`. Words such as
@@ -354,8 +354,10 @@ One primitive per job, in `src/components/ui/`.
   red in Fantasy, sun in Tipping. It carries the Sherrin wordmark and text tabs, and stays flat when
   the page scrolls. The current place is a 3px underline plus heavier type. Tabs scroll sideways on
   phones with a fade at the edge. A header never cuts a link off: when everything does not fit, it
-  all moves into the menu, which for signed-in Fantasy is below 1280px. The product switcher, league
-  switcher and account menu are hand-cut buttons.
+  all moves into the menu, which for signed-in Fantasy is below 1280px. The league switcher and
+  account menu are hand-cut buttons. Above the Fantasy and Tipping headers sits a 44px row in the same
+  colour with Home, AFL Trades, Fantasy and Tipping (`StatlyProductBar`), at every width. It scrolls
+  away while the header sticks. Links to other products never sit only inside a dropdown (2026-12-24).
 - **Cards:** one card, one thing, square and flat. Edges say whose: a 4px top edge for a side, the 6px
   sun left edge for yours. Following Apple's Boxes guidance (2026-12-13), a card never holds another
   card or tile: groups inside it are set apart by spacing, alignment and hairline rules. A card stays

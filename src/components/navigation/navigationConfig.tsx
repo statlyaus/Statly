@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import StatlyIcon from '@/components/ui/StatlyIcon';
-import { STATLY_PUBLIC_ORIGIN, STATLY_TIPPING_ORIGIN } from './statlyProducts';
 
 export interface NavigationItem {
   name: string;
@@ -15,30 +14,13 @@ export interface NavigationItem {
   }>;
 }
 
+/** Signed-out links in the Fantasy header. The other Statly products are in the row above it. */
 export const publicNavigationItems: NavigationItem[] = [
   {
-    name: 'Home',
-    href: '/',
-    description: 'Product overview and primary entry points',
-    icon: <StatlyIcon name="home" />,
-  },
-  {
-    name: 'AFL Trades',
-    href: `${STATLY_PUBLIC_ORIGIN}/afl`,
-    description: 'Every AFL trade since 2019, valued',
-    icon: <StatlyIcon name="trade" />,
-  },
-  {
-    name: 'Fantasy',
+    name: 'Dashboard',
     href: '/dashboard',
     description: 'Open your fantasy workspace and leagues',
-    icon: <StatlyIcon name="bolt" />,
-  },
-  {
-    name: 'Tipping',
-    href: STATLY_TIPPING_ORIGIN,
-    description: 'Tip every AFL match and run a comp',
-    icon: <StatlyIcon name="footy" />,
+    icon: <StatlyIcon name="gauge" />,
   },
   {
     name: 'Players',

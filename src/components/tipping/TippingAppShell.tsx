@@ -10,10 +10,7 @@ import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import LegalLinks from '@/components/LegalLinks';
 import { AccountMenu, MobileAccountCard } from '@/components/navigation/AccountMenu';
 import { SkipToContentLink } from '@/components/navigation/SkipToContentLink';
-import {
-  StatlyProductList,
-  StatlyProductSwitcher,
-} from '@/components/navigation/StatlyProductSwitcher';
+import { StatlyProductBar, StatlyProductList } from '@/components/navigation/StatlyProductNav';
 import {
   STATLY_FANTASY_ORIGIN,
   STATLY_PUBLIC_ORIGIN,
@@ -75,7 +72,7 @@ const footerLink = `inline-flex min-h-11 items-center font-medium underline-offs
 
 /**
  * Standalone shell for signed-in Statly Tipping. Gives tipping its own header, navigation,
- * product switcher and footer completely separate from the Fantasy app chrome.
+ * links to the other Statly products and footer completely separate from the Fantasy app chrome.
  */
 export function TippingAppShell({ children }: { readonly children: ReactNode }): ReactElement {
   const pathname = usePathname() ?? '';
@@ -129,6 +126,7 @@ export function TippingAppShell({ children }: { readonly children: ReactNode }):
       >
         <SkipToContentLink outlineTone="ring" />
 
+        <StatlyProductBar current="tipping" />
         <header
           data-sticky-header="tipping"
           className="ground-sun sticky top-0 z-50 border-b border-transparent print:hidden"
@@ -143,8 +141,6 @@ export function TippingAppShell({ children }: { readonly children: ReactNode }):
               >
                 <StatlyWordmark className="mr-4 py-2" />
               </Link>
-              <span aria-hidden="true" className="hidden h-6 w-px bg-border sm:block" />
-              <StatlyProductSwitcher current="tipping" className="hidden sm:inline-flex" />
             </div>
 
             <nav aria-label="Tipping" className="hidden items-center gap-1 lg:flex">

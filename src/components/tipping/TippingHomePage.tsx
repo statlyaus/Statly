@@ -6,7 +6,7 @@ import LegalLinks from '@/components/LegalLinks';
 import { BrandMasthead } from '@/components/brand/BrandMasthead';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import { SkipToContentLink } from '@/components/navigation/SkipToContentLink';
-import { StatlyProductSwitcher } from '@/components/navigation/StatlyProductSwitcher';
+import { StatlyProductBar } from '@/components/navigation/StatlyProductNav';
 import {
   STATLY_FANTASY_ORIGIN,
   STATLY_PUBLIC_ORIGIN,
@@ -79,6 +79,7 @@ export function TippingHomePage({
     <div data-product="tipping" className="flex min-h-dvh flex-col bg-muted text-foreground">
       <SkipToContentLink outlineTone="ring" />
 
+      <StatlyProductBar current="tipping" currentHref={homeHref} />
       <header className="ground-sun sticky top-0 z-40 border-b border-border">
         <nav
           aria-label="Primary"
@@ -92,8 +93,6 @@ export function TippingHomePage({
             >
               <StatlyWordmark className="mr-4 py-3" />
             </Link>
-            <span aria-hidden="true" className="hidden h-6 w-px bg-border sm:block" />
-            <StatlyProductSwitcher current="tipping" currentHref={homeHref} />
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">

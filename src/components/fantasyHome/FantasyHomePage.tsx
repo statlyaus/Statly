@@ -6,7 +6,7 @@ import { BrandMasthead } from '@/components/brand/BrandMasthead';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import { CategoryMatchupSpecimen } from '@/components/fantasyHome/CategoryMatchupSpecimen';
 import { SkipToContentLink } from '@/components/navigation/SkipToContentLink';
-import { StatlyProductSwitcher } from '@/components/navigation/StatlyProductSwitcher';
+import { StatlyProductBar } from '@/components/navigation/StatlyProductNav';
 import {
   STATLY_PUBLIC_ORIGIN,
   STATLY_TIPPING_ORIGIN,
@@ -56,6 +56,7 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
     <div data-product="fantasy" className="flex min-h-dvh flex-col bg-muted text-foreground">
       <SkipToContentLink />
 
+      <StatlyProductBar current="fantasy" currentHref={homeHref} />
       <header className="ground-red sticky top-0 z-40 border-b border-border">
         <nav
           aria-label="Primary"
@@ -69,8 +70,6 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
             >
               <StatlyWordmark className="mr-4 py-3" />
             </Link>
-            <span aria-hidden="true" className="hidden h-6 w-px bg-border sm:block" />
-            <StatlyProductSwitcher current="fantasy" currentHref={homeHref} />
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
