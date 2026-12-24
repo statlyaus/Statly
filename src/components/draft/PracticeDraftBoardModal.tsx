@@ -101,18 +101,14 @@ export default function PracticeDraftBoardModal({
                     key={team.id}
                     className={`min-w-[132px] rounded-lg border px-2.5 py-2 text-left ${
                       team.isUser
-                        ? 'border-foreground bg-foreground text-background'
+                        ? 'ground-sun border-foreground'
                         : 'border-border bg-muted text-foreground'
                     }`}
                   >
                     <div className="truncate font-semibold">
                       #{team.slot} {team.name}
                     </div>
-                    <div
-                      className={`truncate text-xs font-normal ${
-                        team.isUser ? 'text-background' : 'text-muted-foreground'
-                      }`}
-                    >
+                    <div className="truncate text-xs font-normal text-muted-foreground">
                       {team.personality ? BOT_PERSONALITY_LABELS[team.personality] : 'You'}
                     </div>
                   </th>

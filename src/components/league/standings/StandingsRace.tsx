@@ -110,16 +110,8 @@ export function StandingsRace({ data }: { data: StandingsData }): React.JSX.Elem
             const finals = team.finals;
             const record = formatRecord(team.wins, team.losses, team.draws);
             const chance = formatChance(finals);
-            const dotColour = isYou
-              ? 'bg-primary'
-              : isActive
-                ? 'bg-foreground'
-                : 'bg-muted-foreground';
-            const bandColour = isYou
-              ? 'bg-primary/20'
-              : isActive
-                ? 'bg-foreground/20'
-                : 'bg-foreground/10';
+            const dotColour = isActive ? 'bg-foreground' : 'bg-muted-foreground';
+            const bandColour = isYou || isActive ? 'bg-foreground/20' : 'bg-foreground/10';
             return (
               <li key={team.memberId}>
                 {data.finalsTeams > 0 && team.rank === data.finalsTeams + 1 ? (
@@ -131,8 +123,12 @@ export function StandingsRace({ data }: { data: StandingsData }): React.JSX.Elem
                   aria-label={`${team.rank}. ${team.teamName}${isYou ? ' (your team)' : ''}, ${winsLabel(wins)}, ${record}${finals ? `, finals chance ${chance}` : ''}`}
                   onClick={() => setActiveId(team.memberId)}
                   onFocus={() => setActiveId(team.memberId)}
-                  className={`${GRID} min-h-12 w-full items-center rounded-md text-left hover:bg-muted ${focusOutline} ${
-                    isActive ? 'bg-accent hover:bg-accent' : ''
+                  className={`${GRID} min-h-12 w-full items-center rounded-md text-left ${focusOutline} ${
+                    isYou
+                      ? `ground-sun ${isActive ? 'ring-2 ring-inset ring-foreground' : ''}`
+                      : isActive
+                        ? 'bg-accent'
+                        : 'hover:bg-muted'
                   }`}
                 >
                   <span className="text-right font-sans text-base font-bold tabular-nums text-foreground">
@@ -206,7 +202,7 @@ export function StandingsRace({ data }: { data: StandingsData }): React.JSX.Elem
                     <span
                       className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 ${
                         isYou
-                          ? 'size-3.5 rotate-45 border-2 border-foreground bg-primary ring-2 ring-card'
+                          ? 'size-3.5 rotate-45 border-2 border-foreground bg-foreground ring-2 ring-card'
                           : `size-4 rounded-full ring-2 ring-card ${dotColour}`
                       }`}
                       style={{ left: position(wins) }}
@@ -231,7 +227,7 @@ export function StandingsRace({ data }: { data: StandingsData }): React.JSX.Elem
           <span className="inline-flex items-center gap-1.5">
             <span
               aria-hidden="true"
-              className="size-2.5 rotate-45 border border-foreground bg-primary"
+              className="size-2.5 rotate-45 border border-foreground bg-foreground"
             />
             Your team
           </span>

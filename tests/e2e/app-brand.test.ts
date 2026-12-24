@@ -108,30 +108,36 @@ for (const viewport of [
   });
 }
 
-// Every link, search and the league switcher share the bar from 1280px (`xl`), so none may be cut off.
-test('the signed-in header shows every link in full at 1280px', async ({ page }) => {
-  test.setTimeout(120_000);
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await authenticateAsDevelopmentUser(page);
-  await page.goto('/dashboard');
-  await heading(1)(page);
-  const banner = page.getByRole('banner');
-  // The longest label the switcher can show: it is cut at its own cap, never at the links' cost.
-  const label = banner.locator('[aria-haspopup="dialog"] > span').first();
-  await expect(label).toBeVisible({ timeout: 30_000 });
-  await label.evaluate((element) => {
-    element.textContent = 'The Very Long Premiership League Name';
+// Every link, search and the league switcher share the bar from 1280px (`xl`), and at 1536px (`2xl`)
+// search, the league and the account name all widen, so none of the links may be cut off at either.
+for (const width of [1280, 1536]) {
+  test(`the signed-in header shows every link in full at ${width}px`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width, height: 900 });
+    await authenticateAsDevelopmentUser(page);
+    await page.goto('/dashboard');
+    await heading(1)(page);
+    const banner = page.getByRole('banner');
+    // The longest label the switcher can show: it is cut at its own cap, never at the links' cost.
+    const label = banner.locator('[aria-haspopup="dialog"] > span').first();
+    await expect(label).toBeVisible({ timeout: 30_000 });
+    await label.evaluate((element) => {
+      element.textContent = 'The Very Long Premiership League Name';
+    });
+    await banner.locator('[aria-label^="Account menu"] > span.truncate').evaluate((element) => {
+      element.textContent = 'A Manager With A Very Long Name';
+    });
+    const nav = await banner.getByRole('navigation', { name: 'Main' }).boundingBox();
+    for (const item of await banner
+      .getByRole('navigation', { name: 'Main' })
+      .locator('a, button')
+      .all()) {
+      const box = await item.boundingBox();
+      expect(box!.x).toBeGreaterThanOrEqual(nav!.x);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(nav!.x + nav!.width);
+    }
   });
-  const nav = await banner.getByRole('navigation', { name: 'Main' }).boundingBox();
-  for (const item of await banner
-    .getByRole('navigation', { name: 'Main' })
-    .locator('a, button')
-    .all()) {
-    const box = await item.boundingBox();
-    expect(box!.x).toBeGreaterThanOrEqual(nav!.x);
-    expect(box!.x + box!.width).toBeLessThanOrEqual(nav!.x + nav!.width);
-  }
-});
+}
 
 test('the wide desktop header, with the league switcher, follows the brand', async ({ page }) => {
   test.setTimeout(120_000);

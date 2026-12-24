@@ -32,6 +32,24 @@ function renderGrandFinal(champion: SeasonChampion | null, winnerMemberId: strin
 }
 
 describe('StandingsFinalsBracket', () => {
+  it('puts your team on sun among the projected qualifiers', () => {
+    const data = {
+      teams: [
+        { memberId: 'me', teamName: 'My FC', rank: 1, wins: 2, losses: 0, draws: 0 },
+        { memberId: 'them', teamName: 'Their FC', rank: 2, wins: 0, losses: 2, draws: 0 },
+      ],
+      viewerMemberId: 'me',
+      finalsTeams: 2,
+      finalsMatchups: [],
+      regularSeasonRounds: 10,
+    } as unknown as StandingsData;
+    render(<StandingsFinalsBracket data={data} leagueId="league-1" />);
+
+    const [mine, theirs] = screen.getAllByRole('listitem');
+    expect(mine).toHaveClass('ground-sun');
+    expect(theirs).not.toHaveClass('ground-sun');
+  });
+
   it('names the higher seed as premier of a drawn Grand Final and says why', () => {
     renderGrandFinal({ outcome: 'HIGHER_SEED', memberId: 'second' });
 

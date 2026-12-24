@@ -143,7 +143,7 @@ export default function MainNavigation({
 
             {showLeagueSwitcher ? (
               <div className={cn('hidden', barFrom.show)}>
-                <LeagueSwitcher />
+                <LeagueSwitcher triggerClassName="hover:bg-brand-bar-hover" />
               </div>
             ) : null}
 
@@ -216,15 +216,17 @@ export default function MainNavigation({
               )}
             >
               <div className="space-y-4 px-4 py-4">
-                {user ? (
+                {isAuthenticated ? (
                   <>
-                    <div className="rounded-lg border border-border bg-muted p-4">
-                      <p className="text-xs font-semibold text-muted-foreground">Quick actions</p>
-                      <div className="mt-3 space-y-3">
-                        <PlayerSearch placeholder="Search players" size="md" variant="default" />
-                        {showLeagueSwitcher ? <LeagueSwitcher /> : null}
+                    {user ? (
+                      <div className="rounded-lg border border-border bg-muted p-4">
+                        <p className="text-xs font-semibold text-muted-foreground">Quick actions</p>
+                        <div className="mt-3 space-y-3">
+                          <PlayerSearch placeholder="Search players" size="md" variant="default" />
+                          {showLeagueSwitcher ? <LeagueSwitcher /> : null}
+                        </div>
                       </div>
-                    </div>
+                    ) : null}
 
                     <div className="rounded-lg border border-border bg-card p-2">
                       <p className="px-3 pt-2 text-xs font-semibold text-muted-foreground">
@@ -290,19 +292,21 @@ export default function MainNavigation({
 
                     <StatlyProductList current="fantasy" onSelect={() => setIsMobileOpen(false)} />
 
-                    <MobileAccountCard
-                      user={user}
-                      links={[
-                        { href: '/dashboard', label: 'Dashboard' },
-                        { href: '/account', label: 'Account settings' },
-                      ]}
-                      onNavigate={() => setIsMobileOpen(false)}
-                      onSignOut={() => {
-                        void handleLogout();
-                      }}
-                      isLoggingOut={isLoggingOut}
-                      disabled={isLoggingOut || loading}
-                    />
+                    {user ? (
+                      <MobileAccountCard
+                        user={user}
+                        links={[
+                          { href: '/dashboard', label: 'Dashboard' },
+                          { href: '/account', label: 'Account settings' },
+                        ]}
+                        onNavigate={() => setIsMobileOpen(false)}
+                        onSignOut={() => {
+                          void handleLogout();
+                        }}
+                        isLoggingOut={isLoggingOut}
+                        disabled={isLoggingOut || loading}
+                      />
+                    ) : null}
                   </>
                 ) : (
                   <div className="rounded-lg border border-border bg-card p-2">
@@ -348,7 +352,7 @@ export default function MainNavigation({
                     </div>
                   </div>
                 )}
-                {!user ? (
+                {!isAuthenticated ? (
                   <StatlyProductList current="fantasy" onSelect={() => setIsMobileOpen(false)} />
                 ) : null}
               </div>

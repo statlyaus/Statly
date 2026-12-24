@@ -135,7 +135,9 @@ export function StandingsLadderRow({
               </span>
               {liveResult ? (
                 <span className="block text-xs text-foreground">
-                  <span className="font-bold uppercase text-status-live">Live</span>{' '}
+                  <span className={cn('font-bold uppercase', !isYou && 'text-status-live')}>
+                    Live
+                  </span>{' '}
                   <span className="tabular-nums">
                     {liveResult.categoriesFor}–{liveResult.categoriesAgainst}
                   </span>

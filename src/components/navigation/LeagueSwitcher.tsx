@@ -16,7 +16,12 @@ import { cn } from '@/lib/utils';
 
 import { useLeagueSwitcher } from './useLeagueSwitcher';
 
-export default function LeagueSwitcher() {
+export default function LeagueSwitcher({
+  triggerClassName,
+}: {
+  /** The header bar passes its own hover fill; the white menu keeps the button's. */
+  readonly triggerClassName?: string;
+} = {}) {
   const {
     leagues,
     filteredLeagues,
@@ -37,10 +42,7 @@ export default function LeagueSwitcher() {
     <div className="relative inline-flex items-center gap-2">
       <Popover open={isOpen} onOpenChange={handleOpenChange}>
         <PopoverTrigger
-          className={cn(
-            buttonStyles({ size: 'sm' }),
-            'min-h-11 gap-1.5 px-2.5 hover:bg-brand-bar-hover'
-          )}
+          className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 gap-1.5 px-2.5', triggerClassName)}
         >
           <span className="max-w-[140px] truncate 2xl:max-w-[180px]">{buttonLabel}</span>
           <ChevronDown

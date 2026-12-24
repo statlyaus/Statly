@@ -10,7 +10,7 @@ import { StandingsLadderCompact } from '@/components/league/standings/StandingsL
 import { premierOf, type StandingsData } from '@/components/league/standings/standingsFormat';
 import { CategoryPreviewScore } from '@/components/scores/CategoryPreviewScore';
 import { TeamMark } from '@/components/scores/MatchupScore';
-import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, focusOutline, tableStyles } from '@/components/ui/controlStyles';
 import { teamSymbolFramingOf } from '@/lib/teamSymbol';
 import type { LeagueMember } from '@/types/leagues';
 
@@ -428,7 +428,7 @@ function LadderTable({
                   />
                   <Link
                     href={`/leagues/${encodeURIComponent(leagueId)}/teams/${encodeURIComponent(row.memberId)}`}
-                    className={`min-w-0 truncate hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-product-ring ${
+                    className={`min-w-0 truncate hover:underline ${focusOutline} ${
                       isYou ? 'font-bold text-foreground' : 'font-semibold text-foreground'
                     }`}
                   >
