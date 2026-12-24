@@ -84,7 +84,7 @@ describe('lockups: room to grow', () => {
 
   it('chat message options sit 8px apart and notification rows draw their ring inside the list', () => {
     expect(read('src/components/league/social/ChatMessageRow.tsx')).toContain(
-      'mt-1 flex flex-wrap justify-end gap-2'
+      'mt-1 flex flex-wrap gap-2 '
     );
     const bell = read('src/components/league/social/LeagueNotificationBell.tsx');
     expect(bell).toContain('hover:bg-secondary ${focusInset}');
