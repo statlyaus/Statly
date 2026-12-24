@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 
@@ -11,8 +12,7 @@ import {
   STATLY_FANTASY_ORIGIN,
   STATLY_TIPPING_ORIGIN,
 } from '@/components/navigation/statlyProducts';
-import StatlyIcon, { type StatlyIconName } from '@/components/ui/StatlyIcon';
-import { buttonStyles, textLinkStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, noTilt, textLinkStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import { publicTradeStoryReads } from '@/server/aflTradeIntelligence/publication/publicTradeStoryReads';
 
@@ -31,65 +31,76 @@ const standaloneLinkStyles = cn(
   'inline-flex min-h-11 items-center text-sm decoration-current'
 );
 
-interface ProductHubCard {
+interface HubLink {
+  readonly label: string;
+  readonly href: string;
+}
+
+interface ProductHub {
   readonly name: string;
-  readonly icon: StatlyIconName;
+  readonly href: string;
+  readonly openLabel: string;
+  /** The card's marker drawing, in colours that suit its ground (style guide, "Drawings and pictures"). */
+  readonly drawing: string;
   /** The product's colour (style guide, "Product colours"): the card's head and the hero button. */
   readonly ground: 'ground-cobalt' | 'ground-red' | 'ground-sun';
   readonly accent: 'accent-trades' | 'accent-fantasy' | 'accent-tipping';
-  readonly summary: string;
-  readonly highlights: readonly string[];
-  readonly primaryCta: { readonly label: string; readonly href: string };
-  readonly secondaryCta: { readonly label: string; readonly href: string };
+  readonly tagline: string;
+  /** Three things to do there, the likeliest first. */
+  readonly actions: readonly [HubLink, HubLink, HubLink];
+  readonly extra: HubLink;
 }
 
-const PRODUCT_HUBS: readonly ProductHubCard[] = [
+const PRODUCT_HUBS: readonly ProductHub[] = [
   {
     name: 'AFL Trades',
-    icon: 'trade',
+    href: '/afl',
+    openLabel: 'Open AFL Trades',
+    drawing: '/brand/card-trades.svg',
     ground: 'ground-cobalt',
     accent: 'accent-trades',
-    summary:
-      'Every AFL trade since 2019, valued by what the players and picks went on to do for the club that got them.',
-    highlights: [
-      'A ladder of clubs and the biggest wins each season',
-      'Every general manager ranked on their trades',
-      'The full story of each big trade, and how the values are worked out',
+    tagline: 'Who won every trade since 2019',
+    actions: [
+      { label: 'See every trade', href: '/afl/trades' },
+      { label: 'Pick your club', href: '/afl#club-logos' },
+      { label: 'Compare general managers', href: '/afl/trades/general-managers' },
     ],
-    primaryCta: { label: 'Open AFL Trades', href: '/afl' },
-    secondaryCta: { label: 'See every trade', href: '/afl/trades' },
+    extra: { label: 'How trades are valued', href: '/afl/trades/method' },
   },
   {
     name: 'Statly Fantasy',
-    icon: 'bolt',
+    href: STATLY_FANTASY_ORIGIN,
+    openLabel: 'Open Fantasy',
+    drawing: '/brand/card-fantasy.svg',
     ground: 'ground-red',
     accent: 'accent-fantasy',
-    summary:
-      'Draft a squad, pick your 22 each round and play one opponent across nine stat categories.',
-    highlights: [
-      'Live snake drafts that survive a dropped connection',
-      'Nine default categories, or your league picks its own',
-      'Waivers, trades and a commissioner desk',
+    tagline: 'Win your league on nine stats',
+    actions: [
+      { label: 'Create a league', href: `${STATLY_FANTASY_ORIGIN}/leagues/new` },
+      { label: 'Join a league', href: `${STATLY_FANTASY_ORIGIN}/leagues/join` },
+      { label: 'Renew a league', href: `${STATLY_FANTASY_ORIGIN}/commissioner` },
     ],
-    primaryCta: { label: 'Open Fantasy', href: STATLY_FANTASY_ORIGIN },
-    secondaryCta: { label: 'Join with invite code', href: `${STATLY_FANTASY_ORIGIN}/leagues/join` },
+    extra: {
+      label: 'Practise a draft against bots',
+      href: `${STATLY_FANTASY_ORIGIN}/drafts/practice`,
+    },
   },
   {
     name: 'Statly Tipping',
-    icon: 'footy',
+    href: STATLY_TIPPING_ORIGIN,
+    openLabel: 'Open Tipping',
+    drawing: '/brand/card-tipping.svg',
     ground: 'ground-sun',
     accent: 'accent-tipping',
-    summary:
-      'Tip the winner of every AFL match, run a comp for work or your mates, and see how the tips split once each match starts.',
-    highlights: [
-      'One set of tips counts in every comp you join',
-      'Each match locks at its own start time, so Thursday night never locks Sunday',
-      'Each comp sets its own rules for missed tips and bonuses',
+    tagline: 'Tip the footy with your mates',
+    actions: [
+      { label: 'Start a comp', href: `${STATLY_TIPPING_ORIGIN}/tipping/comps#create-heading` },
+      { label: 'Join a comp', href: `${STATLY_TIPPING_ORIGIN}/tipping/comps#join-heading` },
+      { label: 'Renew a comp', href: `${STATLY_TIPPING_ORIGIN}/tipping/comps` },
     ],
-    primaryCta: { label: 'Open Tipping', href: STATLY_TIPPING_ORIGIN },
-    secondaryCta: { label: 'Join a comp', href: `${STATLY_TIPPING_ORIGIN}/tipping/comps` },
+    extra: { label: 'Enter your tips', href: `${STATLY_TIPPING_ORIGIN}/tipping/play` },
   },
-] as const;
+];
 
 /**
  * Statly’s brand front door. Introduces the three connected AFL spaces — AFL Trades (`/afl`),
@@ -119,10 +130,10 @@ export default async function HomePage(): Promise<ReactElement> {
           {PRODUCT_HUBS.map((hub) => (
             <Link
               key={hub.name}
-              href={hub.primaryCta.href}
+              href={hub.href}
               className={cn(buttonStyles({ variant: 'primary', size: 'lg' }), hub.accent)}
             >
-              {hub.primaryCta.label}
+              {hub.openLabel}
             </Link>
           ))}
         </div>
@@ -132,11 +143,9 @@ export default async function HomePage(): Promise<ReactElement> {
         aria-labelledby="statly-hubs-heading"
         className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-10 lg:py-16"
       >
-        <div className="max-w-2xl">
-          <h2 id="statly-hubs-heading" className="heading-section text-balance text-foreground">
-            Choose where to start
-          </h2>
-        </div>
+        <h2 id="statly-hubs-heading" className="heading-section text-balance text-foreground">
+          Choose where to start
+        </h2>
 
         <div className="mt-8 grid gap-6 lg:grid-cols-3">
           {PRODUCT_HUBS.map((hub) => (
@@ -144,37 +153,41 @@ export default async function HomePage(): Promise<ReactElement> {
               key={hub.name}
               className="ground-white flex flex-col border border-border bg-card"
             >
-              <div className={cn(hub.ground, 'flex items-center justify-between gap-3 px-6 py-4')}>
-                <h3 className="heading-card">{hub.name}</h3>
-                <StatlyIcon name={hub.icon} className="size-6 shrink-0" />
+              <div className={cn(hub.ground, 'p-4 sm:p-6')}>
+                <Image
+                  src={hub.drawing}
+                  alt=""
+                  width={360}
+                  height={180}
+                  unoptimized
+                  className="mx-auto w-full max-w-90"
+                />
+                <h3 className="heading-card mt-6">{hub.name}</h3>
+                <p className="mt-1 font-sans text-sm">{hub.tagline}</p>
               </div>
-              <div className="flex-1 p-6">
-                <p className="font-sans text-sm leading-relaxed text-muted-foreground">
-                  {hub.summary}
-                </p>
-                <ul className="mt-4 space-y-2 border-t border-border pt-4 font-sans text-sm text-foreground">
-                  {hub.highlights.map((item) => (
-                    <li key={item} className="flex items-start gap-2">
-                      <span
-                        aria-hidden="true"
-                        className="mt-2 inline-block size-1.5 shrink-0 bg-foreground"
-                      />
-                      <span>{item}</span>
+
+              <div className="flex flex-col p-4 sm:p-6">
+                <ul className="space-y-3">
+                  {hub.actions.map((action) => (
+                    <li key={action.label}>
+                      <Link
+                        href={action.href}
+                        className={cn(
+                          buttonStyles({ variant: 'outline', size: 'md' }),
+                          noTilt,
+                          'w-full'
+                        )}
+                      >
+                        {action.label}
+                      </Link>
                     </li>
                   ))}
                 </ul>
-              </div>
-
-              <div className="mx-6 flex flex-col items-start gap-2 border-t border-border py-4">
                 <Link
-                  href={hub.primaryCta.href}
-                  className={buttonStyles({ variant: 'outline', size: 'md' })}
+                  href={hub.extra.href}
+                  className={cn(standaloneLinkStyles, 'mt-3 self-center')}
                 >
-                  {hub.primaryCta.label}
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                </Link>
-                <Link href={hub.secondaryCta.href} className={standaloneLinkStyles}>
-                  {hub.secondaryCta.label}
+                  {hub.extra.label}
                 </Link>
               </div>
             </article>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="14 14 332 166">
+<!-- Two guernseys changing places. Hand-built line drawing for a product card on Statly home, not traced. -->
+<defs><filter id="rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="4"/></filter></defs>
+<g filter="url(#rough)" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+<g transform="translate(34 26) rotate(-7 54 70) scale(1.5)" stroke-width="2.4"><path fill="#ffffff" d="M22,6 C17,6 10,9 6,12 L10,27 C13,34 14,40 13,47 L15,82 C15,86 24,87 36,87 C48,87 57,86 57,82 L59,47 C58,40 59,34 62,27 L66,12 C62,9 55,6 50,6 C47,14 42,19 36,19 C30,19 25,14 22,6 Z"/><path stroke="#1a2cff" d="M14 42 Q36 48 58 42 M14 54 Q36 60 58 54"/></g><g transform="translate(218 22) rotate(7 54 70) scale(1.5)" stroke-width="2.4"><path fill="#1a2cff" d="M22,6 C17,6 10,9 6,12 L10,27 C13,34 14,40 13,47 L15,82 C15,86 24,87 36,87 C48,87 57,86 57,82 L59,47 C58,40 59,34 62,27 L66,12 C62,9 55,6 50,6 C47,14 42,19 36,19 C30,19 25,14 22,6 Z"/><path d="M26 12 L36 40 L46 12 M22 80 L22 74 M50 80 L50 74"/></g><path stroke="#ffc247" stroke-width="4" d="M146 50 C162 34 190 32 208 46 M197 32 L210 47 L191 53 M212 128 C196 145 168 147 150 132 M161 147 L148 131 L168 126"/><path d="M22 172 C90 166 250 176 338 169"/>
+</g>
+</svg>
