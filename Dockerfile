@@ -89,6 +89,10 @@ ARG NEXT_PUBLIC_FIREBASE_APP_ID
 ARG NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
 ARG NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
 ARG NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID
+# The draft room address is compiled into the browser bundle too. Without it every browser tries its own
+# localhost:3002, so refuse to build; setting it on the running container is too late.
+ARG NEXT_PUBLIC_SOCKET_URL
+RUN : "${NEXT_PUBLIC_SOCKET_URL:?pass --build-arg NEXT_PUBLIC_SOCKET_URL=<Socket.IO origin>}"
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV FIREBASE_ADMIN_DISABLED=true
 ENV REDIS_DISABLED=1
