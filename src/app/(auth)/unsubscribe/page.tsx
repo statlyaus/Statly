@@ -32,7 +32,7 @@ export default async function UnsubscribePage({
 
   const words = {
     invalid: {
-      heading: 'This link has expired',
+      heading: 'This link no longer works',
       description:
         'Unsubscribe links last 30 days. You can still turn league emails off in your team settings.',
     },
@@ -45,6 +45,15 @@ export default async function UnsubscribePage({
       description: `You won’t get trade emails${from}. You can turn them back on in your team settings.`,
     },
   }[subscription.state];
+
+  const settingsLink = (
+    <Link
+      href={league ? `/leagues/${encodeURIComponent(league.id)}?tab=team-settings` : '/leagues'}
+      className={cn(buttonStyles({ variant: 'outline' }), noTilt, 'w-full')}
+    >
+      {league ? 'Open team settings' : 'Open my leagues'}
+    </Link>
+  );
 
   return (
     <AuthEntryShell
@@ -59,14 +68,7 @@ export default async function UnsubscribePage({
           </Link>
         </p>
       }
-      footerActions={
-        <Link
-          href={league ? `/leagues/${encodeURIComponent(league.id)}?tab=team-settings` : '/leagues'}
-          className={cn(buttonStyles({ variant: 'outline' }), noTilt, 'w-full')}
-        >
-          {league ? 'Open team settings' : 'Open my leagues'}
-        </Link>
-      }
+      footerActions={subscription.state === 'on' ? settingsLink : undefined}
     >
       {subscription.state === 'on' ? (
         <form
@@ -86,7 +88,9 @@ export default async function UnsubscribePage({
             Turn off league emails
           </button>
         </form>
-      ) : null}
+      ) : (
+        settingsLink
+      )}
     </AuthEntryShell>
   );
 }

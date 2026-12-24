@@ -221,8 +221,8 @@ export async function dispatchPendingEmailNotifications(
     'Statly Fantasy <notifications@statly.com.au>'
   ).trim();
   const baseUrl = (
-    options.baseUrl ??
-    process.env.NEXT_PUBLIC_APP_URL ??
+    options.baseUrl ||
+    process.env.NEXT_PUBLIC_APP_URL ||
     STATLY_FANTASY_ORIGIN
   ).trim();
   const now = options.now ?? new Date();
@@ -260,22 +260,24 @@ export async function dispatchPendingEmailNotifications(
     : new Map<string, EmailRecipient>();
 
   for (const delivery of pending) {
+    // Matches nothing once another run has claimed, sent or skipped the row.
+    const unchanged = { id: delivery.id, status: delivery.status, attempts: delivery.attempts };
     const optOutReason = await findOptOutReason(prisma, delivery);
     const recipient = optOutReason
       ? { skipReason: optOutReason }
       : (recipients.get(delivery.userId) ?? { skipReason: 'RESEND_API_KEY not configured' });
     if ('skipReason' in recipient) {
-      await prisma.notificationDelivery.update({
-        where: { id: delivery.id },
+      const retired = await prisma.notificationDelivery.updateMany({
+        where: unchanged,
         data: { status: 'SKIPPED', lastError: recipient.skipReason },
       });
-      skipped += 1;
+      skipped += retired.count;
       continue;
     }
 
     const attempts = delivery.attempts + 1;
     const claimed = await prisma.notificationDelivery.updateMany({
-      where: { id: delivery.id, status: delivery.status, attempts: delivery.attempts },
+      where: unchanged,
       data: { attempts },
     });
     if (claimed.count === 0) continue;

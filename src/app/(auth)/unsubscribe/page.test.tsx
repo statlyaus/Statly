@@ -49,7 +49,9 @@ describe('unsubscribe page', () => {
   it('explains an expired or broken link', async () => {
     mocks.readEmailSubscription.mockResolvedValue({ state: 'invalid' });
     await open({});
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('This link has expired');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'This link no longer works'
+    );
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 });

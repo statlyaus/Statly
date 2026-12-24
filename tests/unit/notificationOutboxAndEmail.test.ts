@@ -193,7 +193,9 @@ describe('Email rendering and Resend outbox dispatcher', () => {
   });
 
   it('marks deliveries SKIPPED when RESEND_API_KEY is absent', async () => {
-    prismaMock.notificationDelivery.updateMany.mockResolvedValue({ count: 0 });
+    prismaMock.notificationDelivery.updateMany
+      .mockResolvedValueOnce({ count: 0 })
+      .mockResolvedValue({ count: 1 });
     prismaMock.notificationDelivery.findMany.mockResolvedValue([
       {
         id: 'del-1',
@@ -210,9 +212,9 @@ describe('Email rendering and Resend outbox dispatcher', () => {
 
     const result = await dispatchPendingEmailNotifications(prismaMock as never, { apiKey: '' });
     expect(result).toEqual({ checked: 1, sent: 0, failed: 0, skipped: 1 });
-    expect(prismaMock.notificationDelivery.update).toHaveBeenCalledWith(
+    expect(prismaMock.notificationDelivery.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'del-1' },
+        where: expect.objectContaining({ id: 'del-1' }),
         data: expect.objectContaining({ status: 'SKIPPED' }),
       })
     );

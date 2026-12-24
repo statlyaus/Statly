@@ -79,13 +79,13 @@ function useInMemoryOutbox() {
       where,
       data,
     }: {
-      where: { id?: string; attempts?: number; createdAt?: { lt: Date } };
+      where: { id?: string; status?: string; attempts?: number; createdAt?: { lt: Date } };
       data: object;
     }) => {
       const matches = rows.filter((row) =>
         where.createdAt
           ? isUnfinished(row) && row.createdAt < where.createdAt.lt
-          : row.id === where.id && row.attempts === where.attempts
+          : row.id === where.id && row.status === where.status && row.attempts === where.attempts
       );
       matches.forEach((row) => Object.assign(row, data, { updatedAt: clock }));
       return { count: matches.length };
@@ -321,6 +321,19 @@ describe('league emails from queue to Resend', () => {
     expect(await dispatch(fetchMock)).toEqual({ checked: 1, sent: 0, failed: 0, skipped: 1 });
     expect(fetchMock).not.toHaveBeenCalled();
     expect(rows[0]).toMatchObject({ status: 'SKIPPED', attempts: 0 });
+  });
+
+  it('leaves a sent row alone when the coach unsubscribes during an overlapping run', async () => {
+    await queueTradeOffer();
+    // A second run sends the row, then the coach unsubscribes, before this run gets to it.
+    mocks.getUsers.mockImplementationOnce(async () => {
+      Object.assign(rows[0], { status: 'SENT', attempts: 1 });
+      memberSettings = { emailNotifications: false };
+      return { users: firebaseUsers, notFound: [] };
+    });
+
+    expect(await dispatch(vi.fn<typeof fetch>())).toMatchObject({ sent: 0, skipped: 0 });
+    expect(rows[0]).toMatchObject({ status: 'SENT', lastError: null });
   });
 
   it('links the coach to the page with a button, not to the address that unsubscribes', async () => {

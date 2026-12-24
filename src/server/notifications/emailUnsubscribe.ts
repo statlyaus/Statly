@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { prisma } from '@/lib/prisma';
+import { updateNotificationSettings } from '@/server/leagues/notificationSettings';
 
 import { isEmailEnabledForSettings } from './emailPreferences';
 import { verifyUnsubscribeToken, type UnsubscribeTokenPayload } from './unsubscribeToken';
@@ -44,16 +45,8 @@ export async function unsubscribeFromLeagueEmails(token: string): Promise<number
   if (!payload) return null;
   const memberships = await findMemberships(payload);
   await Promise.all(
-    memberships.map(({ id, notificationSettingsJson: stored }) =>
-      prisma.leagueMember.update({
-        where: { id },
-        data: {
-          notificationSettingsJson: {
-            ...(stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {}),
-            emailNotifications: false,
-          },
-        },
-      })
+    memberships.map(({ id }) =>
+      updateNotificationSettings(id, (stored) => ({ ...stored, emailNotifications: false }))
     )
   );
   return memberships.length;

@@ -1,4 +1,3 @@
-import type { Prisma } from '@prisma/client';
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
@@ -12,6 +11,7 @@ import {
 } from '@/lib/teamSymbol';
 import { updateLeagueMember } from '@/server/leagues/memberCommands';
 import { getLeagueMembershipAccess } from '@/server/leagues/membership';
+import { updateNotificationSettings } from '@/server/leagues/notificationSettings';
 import type { LeagueMemberNotificationSettings } from '@/types/leagues';
 import {
   DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES,
@@ -186,8 +186,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       teamLogoPositionX?: number;
       teamLogoPositionY?: number;
       teamLogoZoom?: number;
-      notificationSettingsJson?: LeagueMemberNotificationSettings;
     } = {};
+    let notificationSettings: LeagueMemberNotificationSettings | undefined;
+    let sendsSocialSettings = false;
     const shouldUpdateTeamLogo = hasTeamLogoPatch(body);
 
     try {
@@ -200,23 +201,11 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       }
 
       if (hasBodyField(body, 'notificationSettings')) {
-        const rawSettings = body.notificationSettings as Record<string, unknown>;
-        const notificationSettings = parseNotificationSettings(rawSettings);
-        const stored = (
-          await prisma.leagueMember.findUnique({
-            where: { id: memberId },
-            select: { notificationSettingsJson: true },
-          })
-        )?.notificationSettingsJson;
-        const existingSettings = parseStoredNotificationSettings(stored);
-        if (!hasBodyField(rawSettings, 'social') && existingSettings?.social) {
-          notificationSettings.social = existingSettings.social;
-        }
-        // Settings this form does not send, such as an email unsubscribe, stay as they were.
-        prismaData.notificationSettingsJson = {
-          ...(existingSettings ? (stored as Prisma.JsonObject) : {}),
-          ...notificationSettings,
-        };
+        notificationSettings = parseNotificationSettings(body.notificationSettings);
+        sendsSocialSettings = hasBodyField(
+          body.notificationSettings as Record<string, unknown>,
+          'social'
+        );
       }
     } catch (error) {
       if (error instanceof Error) {
@@ -226,7 +215,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       return NextResponse.json({ error: 'Invalid team settings' }, { status: 400 });
     }
 
-    if (teamName === undefined && Object.keys(prismaData).length === 0) {
+    if (teamName === undefined && !notificationSettings && Object.keys(prismaData).length === 0) {
       return NextResponse.json({ error: 'No team settings provided' }, { status: 400 });
     }
 
@@ -245,6 +234,16 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
           { status: renamed.code === 'team-name-taken' ? 400 : 403 }
         );
       }
+    }
+
+    if (notificationSettings) {
+      const { social, ...switches } = notificationSettings;
+      // Settings this request does not send, such as an email unsubscribe, stay as they were.
+      await updateNotificationSettings(memberId, (stored) => ({
+        ...stored,
+        ...switches,
+        ...(sendsSocialSettings || !stored.social ? { social } : {}),
+      }));
     }
 
     const updatedMember = await prisma.leagueMember.update({

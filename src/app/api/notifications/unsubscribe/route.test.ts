@@ -1,12 +1,23 @@
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ findMany: vi.fn(), update: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  findMany: vi.fn(),
+  findUniqueOrThrow: vi.fn(),
+  update: vi.fn(),
+}));
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn() } }));
 vi.mock('@/lib/prisma', () => ({
-  prisma: { leagueMember: { findMany: mocks.findMany, update: mocks.update } },
+  prisma: {
+    leagueMember: { findMany: mocks.findMany },
+    $transaction: async (work: (tx: unknown) => unknown) =>
+      work({
+        $queryRaw: async () => [],
+        leagueMember: { findUniqueOrThrow: mocks.findUniqueOrThrow, update: mocks.update },
+      }),
+  },
 }));
 
 import { createUnsubscribeToken } from '@/server/notifications/unsubscribeToken';
@@ -32,6 +43,7 @@ describe('/api/notifications/unsubscribe', () => {
     vi.resetAllMocks();
     vi.stubEnv('NOTIFICATION_UNSUBSCRIBE_SECRET', 'test-secret');
     token = createUnsubscribeToken({ userId: 'coach', leagueId: 'league-1' });
+    mocks.findUniqueOrThrow.mockResolvedValue({ notificationSettingsJson: { tradePush: false } });
     mocks.findMany.mockResolvedValue([
       {
         id: 'member-1',
