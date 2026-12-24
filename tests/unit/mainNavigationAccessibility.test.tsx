@@ -106,6 +106,13 @@ describe('MainNavigation accessibility', () => {
     expect(screen.getByRole('navigation', { name: 'Main' })).toHaveClass('xl:flex');
   });
 
+  it('keeps notifications in the bar below xl, where the menu has none', () => {
+    render(<MainNavigation />);
+
+    const bell = screen.getByRole('button', { name: 'All notifications' });
+    expect(bell.closest('.hidden')).toBeNull();
+  });
+
   it('links to /account from the mobile account section', async () => {
     const user = userEvent.setup();
     render(<MainNavigation />);

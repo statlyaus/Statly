@@ -176,7 +176,7 @@ describe('lockups: same size in a row', () => {
 
   it('the header player search is 44px, like the league switcher and account button beside it', () => {
     expect(read('src/components/navigation/MainNavigation.tsx')).toMatch(
-      /size="md"\s+variant="default"\s+className="w-48/
+      /size="md"\s+variant="default"\s+className="w-40/
     );
   });
 

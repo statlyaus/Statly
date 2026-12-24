@@ -129,77 +129,76 @@ export default function MainNavigation({
             {user ? <NavDropdown item={toolsNavigationItem} pathname={pathname} /> : null}
           </nav>
 
-          <div className={cn('hidden min-w-0 items-center justify-self-end gap-2', barFrom.show)}>
+          <div className="col-start-3 flex min-w-0 items-center justify-self-end gap-2">
             {user ? (
-              <div className="block">
+              <div className={cn('hidden', barFrom.show)}>
                 <PlayerSearch
                   placeholder="Search players"
                   size="md"
                   variant="default"
-                  className="w-48 2xl:w-56"
+                  className="w-40 2xl:w-56"
                 />
               </div>
             ) : null}
 
             {showLeagueSwitcher ? (
-              <div className="block">
+              <div className={cn('hidden', barFrom.show)}>
                 <LeagueSwitcher />
               </div>
             ) : null}
 
+            {/* The menu has no notifications, so the bell stays in the bar at every width. */}
             {user ? <GlobalNotificationBell currentUserId={user.uid} /> : null}
 
-            {user ? (
-              <AccountMenu
-                user={user}
-                links={[
-                  { href: '/dashboard', label: 'Dashboard' },
-                  { href: '/account', label: 'Account settings' },
-                  { href: '/help', label: 'Help' },
-                ]}
-                onSignOut={() => {
-                  void handleLogout();
-                }}
-                isLoggingOut={isLoggingOut}
-                disabled={isLoggingOut || loading}
-              />
-            ) : (
-              <Link href="/login" className={buttonStyles({ variant: 'primary' })}>
-                Sign in
-              </Link>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setIsMobileOpen((open) => !open)}
-            className={cn(
-              buttonStyles(),
-              'ml-auto size-11 px-0 hover:bg-brand-bar-hover',
-              barFrom.hide
-            )}
-            aria-expanded={isMobileOpen}
-            aria-controls="mobile-main-navigation"
-            aria-label={isMobileOpen ? 'Close navigation' : 'Open navigation'}
-          >
-            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              {isMobileOpen ? (
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M6 18L18 6M6 6l12 12"
+            <div className={cn('hidden', barFrom.show)}>
+              {user ? (
+                <AccountMenu
+                  user={user}
+                  links={[
+                    { href: '/dashboard', label: 'Dashboard' },
+                    { href: '/account', label: 'Account settings' },
+                    { href: '/help', label: 'Help' },
+                  ]}
+                  onSignOut={() => {
+                    void handleLogout();
+                  }}
+                  isLoggingOut={isLoggingOut}
+                  disabled={isLoggingOut || loading}
                 />
-              ) : (
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M4 6h16M4 12h16M4 18h16"
-                />
+              ) : isAuthenticated ? null : (
+                <Link href="/login" className={buttonStyles({ variant: 'primary' })}>
+                  Sign in
+                </Link>
               )}
-            </svg>
-          </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setIsMobileOpen((open) => !open)}
+              className={cn(buttonStyles(), 'size-11 px-0 hover:bg-brand-bar-hover', barFrom.hide)}
+              aria-expanded={isMobileOpen}
+              aria-controls="mobile-main-navigation"
+              aria-label={isMobileOpen ? 'Close navigation' : 'Open navigation'}
+            >
+              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                {isMobileOpen ? (
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                ) : (
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M4 6h16M4 12h16M4 18h16"
+                  />
+                )}
+              </svg>
+            </button>
+          </div>
         </div>
 
         <AnimatePresence>
