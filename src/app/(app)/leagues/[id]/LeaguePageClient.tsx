@@ -14,6 +14,8 @@ import type {
 } from '@/server/leagues/trades/tradeContracts';
 import type { League, LeagueMember } from '@/types/leagues';
 
+const LEAGUE_LOAD_ERROR = 'This league could not be loaded. Try again in a moment.';
+
 interface Props {
   league: League | null;
   members: LeagueMember[];
@@ -82,7 +84,8 @@ export default function LeaguePageClient({
         }
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
-        if (mounted) setError('Failed to fetch league data.');
+        console.error('League could not be loaded', err);
+        if (mounted) setError(LEAGUE_LOAD_ERROR);
       } finally {
         if (mounted) setLoading(false);
       }
@@ -109,7 +112,8 @@ export default function LeaguePageClient({
       setCurLeague(snapshot.league);
       setCurMembers(snapshot.members);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch league data.');
+      console.error('League could not be loaded', err);
+      setError(LEAGUE_LOAD_ERROR);
     } finally {
       setLoading(false);
     }

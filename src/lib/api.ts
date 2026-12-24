@@ -1,3 +1,8 @@
+// Callers show these messages to people, so the status, code and body go to the console instead.
+const REQUEST_FAILED_MESSAGE = 'Statly could not complete that request. Try again in a moment.';
+const UNREADABLE_ANSWER_MESSAGE =
+  'The answer from Statly could not be read. Refresh the page to check.';
+
 export function getApiErrorMessage(errorData: unknown, status: number, statusText: string): string {
   const body =
     typeof errorData === 'object' && errorData !== null
@@ -21,10 +26,12 @@ export function getApiErrorMessage(errorData: unknown, status: number, statusTex
     nestedMessage,
     topLevelMessage !== nestedMessage ? topLevelMessage : undefined,
     topLevelDetails,
-    nestedCode ? `code=${nestedCode}` : undefined,
   ].filter((message): message is string => Boolean(message));
 
-  return Array.from(new Set(messages)).join(' - ') || `HTTP ${status}: ${statusText}`;
+  if (nestedCode || messages.length === 0) {
+    console.warn('API request failed', { status, statusText, code: nestedCode });
+  }
+  return Array.from(new Set(messages)).join(' - ') || REQUEST_FAILED_MESSAGE;
 }
 
 interface FetchJsonInit extends RequestInit {
@@ -36,11 +43,11 @@ export async function fetchJson<T>(input: RequestInfo | URL, init?: FetchJsonIni
   const { fetcher = fetch, userId, ...requestInit } = init ?? {};
   const response = await fetcher(input, requestInit, userId);
   if (!response.ok) {
-    let message = `Request failed with status ${response.status}`;
+    let message = REQUEST_FAILED_MESSAGE;
     try {
       message = getApiErrorMessage(await response.json(), response.status, response.statusText);
     } catch {
-      // ignore parse error; use default message
+      console.warn('API request failed without a readable body', { status: response.status });
     }
     throw new Error(message);
   }
@@ -127,11 +134,12 @@ export async function fetchApi(endpoint: string, options: RequestInit = {}) {
       responseText = await response.text();
       errorData = responseText.trim() ? JSON.parse(responseText) : null;
     } catch (_parseError) {
-      const suffix = responseText.trim() ? ` - ${responseText.trim()}` : '';
-      throw withHttpStatus(
-        new Error(`HTTP ${response.status}: ${response.statusText}${suffix}`),
-        response.status
-      );
+      console.warn('API request failed without a readable body', {
+        status: response.status,
+        statusText: response.statusText,
+        body: responseText.trim().slice(0, 200),
+      });
+      throw withHttpStatus(new Error(REQUEST_FAILED_MESSAGE), response.status);
     }
 
     throw withHttpStatus(
@@ -143,21 +151,21 @@ export async function fetchApi(endpoint: string, options: RequestInit = {}) {
   // Check if response has content
   const contentType = response.headers.get('content-type');
   if (!contentType || !contentType.includes('application/json')) {
-    throw new Error('Expected JSON response but received: ' + contentType);
+    console.error('Expected a JSON response', { status: response.status, contentType });
+    throw new Error(UNREADABLE_ANSWER_MESSAGE);
   }
 
   // Get response text first to check if it's empty
   const responseText = await response.text();
   if (!responseText.trim()) {
-    throw new Error('Received empty response from server');
+    console.error('Received an empty JSON response', { status: response.status });
+    throw new Error(UNREADABLE_ANSWER_MESSAGE);
   }
 
   try {
     return JSON.parse(responseText);
   } catch (_parseError) {
     console.error('Failed to parse JSON response:', responseText);
-    throw new Error(
-      `HTTP ${response.status}: ${response.statusText} - Invalid JSON response from server`
-    );
+    throw new Error(UNREADABLE_ANSWER_MESSAGE);
   }
 }
