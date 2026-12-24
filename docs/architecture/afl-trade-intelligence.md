@@ -4533,8 +4533,8 @@ layout has one). While the reader is unavailable every page says so; an unknown 
 found. The list shows each club's net at the trade's latest checkpoint, a * while that net is
 provisional, and what the club received; `development/tradeStoryListResults.ts` reads these straight from
 the sealed value lines and structure, because building all 286 full stories for one page takes about
-12 seconds. In production the stored bundle is a blob in the site's private Netlify Blobs store
-`afl-trade-story-bundles`, keyed by the bundle id's hash (`publication/publicTradeBundleStore.ts`), so
+12 seconds. In production the stored bundle is an object in a private Google Cloud Storage bucket, under
+`afl-trade-story-bundles/`, keyed by the bundle id's hash (`publication/publicTradeBundleStore.ts`), so
 approving a different id never reads an older bundle. `POST /api/admin/afl-trade-story-bundle` (bearer
 `CRON_SECRET`) stores an upload only when it verifies and its id equals the approved id; the same
 route's `GET` reports whether the approved bundle is stored. A local run sets
@@ -4578,7 +4578,7 @@ show) the preview opens the first row. The layout is the owner's F6 design (2026
   each club. The preview's story is one `loadStory` lookup in the already loaded bundle (about 80 ms).
 
 From 1024px the list and preview sit side by side and scroll on their own; narrower, a chosen trade
-shows alone with a link back to the list. Every list link has `prefetch={false}` (Netlify credits).
+shows alone with a link back to the list. Every list link has `prefetch={false}`.
 
 **Home page and stories.** While the reader is available the home page (`components/aflTradesHome/`)
 is the trade pages' front page: the owner's "Every October, footy goes to market" collage, the Jeremy
