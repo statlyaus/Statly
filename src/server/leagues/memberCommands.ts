@@ -5,6 +5,7 @@ import { buildExternalUserEmail } from '@/lib/externalUserEmail';
 import { generateDeterministicMemberId } from '@/lib/memberId';
 
 import { isActivePrismaMembership } from './activeMembership';
+import { rotateLeagueInviteCode } from './inviteCode';
 import { isLeagueAtCapacity } from './leagueCapacity';
 import { hasDraftStarted } from './draftStarted';
 import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeSeasonDraft';
@@ -140,6 +141,8 @@ export interface RemovedMember {
   leftAt: Date;
   /** The league's draft, whose live room the removed member's sockets must leave; null if none. */
   draftId: string | null;
+  /** The league's new invite code when the owner removed the member; null when they left. */
+  inviteCode: string | null;
 }
 
 type LeagueForCommand = NonNullable<Awaited<ReturnType<typeof loadLeagueForCommand>>>;
@@ -204,7 +207,9 @@ async function endMembership(
 
 /**
  * Removes a member while the league is still forming. Once a draft starts or the competition is
- * published, rosters, fixtures and standings depend on every team, so the member stays.
+ * published, rosters, fixtures and standings depend on every team, so the member stays. The owner
+ * removing someone also issues a new invite code, so they cannot rejoin with the old one; a manager
+ * leaving keeps the code.
  */
 export async function removeLeagueMember(
   input: MemberCommandInput,
@@ -242,6 +247,7 @@ export async function removeLeagueMember(
         activeMembers.find((member) => member.userId === input.actorUserId)?.id ?? null,
       payload: { left: isSelf },
     });
+    const inviteCode = isSelf ? null : await rotateLeagueInviteCode(tx, league.id);
 
     return {
       ok: true,
@@ -252,6 +258,7 @@ export async function removeLeagueMember(
         left: isSelf,
         leftAt,
         draftId: draft?.id ?? null,
+        inviteCode,
       },
     };
   });
@@ -482,6 +489,8 @@ export interface JoinLeagueInput {
   leagueId: string;
   userId: string;
   teamName?: string;
+  /** The code the joiner used, checked again under the league lock in case it was just changed. */
+  inviteCode?: string;
 }
 
 export interface JoinedLeagueMember {
@@ -527,7 +536,8 @@ function nextDefaultTeamName(
  * Adds a manager to a league that is still forming: before its draft starts and before its
  * competition is published (again, if a departure withdrew its fixture). The league row is locked
  * before membership is read, so concurrent joins queue behind each other and cannot both take the last
- * slot, and a join that waits for publication sees it.
+ * slot, and a join that waits for publication sees it. Someone already in the league is told so before
+ * anything else, since a closed league does not concern them.
  */
 export async function joinLeague(
   input: JoinLeagueInput,
@@ -580,6 +590,14 @@ export async function joinLeague(
       },
     });
     if (!league) return fail('league-not-found', 'League not found.');
+    if (input.inviteCode && input.inviteCode !== league.inviteCode) {
+      return fail('league-not-found', 'League not found.');
+    }
+
+    const activeMembers = league.members.filter(isActivePrismaMembership);
+    if (activeMembers.some((member) => member.userId === input.userId)) {
+      return fail('already-member', `You are already in ${league.name}.`);
+    }
 
     const draft = activeSeasonDraftOf(league);
     if (hasDraftStarted(draft)) {
@@ -597,10 +615,6 @@ export async function joinLeague(
       );
     }
 
-    const activeMembers = league.members.filter(isActivePrismaMembership);
-    if (activeMembers.some((member) => member.userId === input.userId)) {
-      return fail('already-member', 'Already a member of this league');
-    }
     if (
       isLeagueAtCapacity({
         activeMemberCount: activeMembers.length,

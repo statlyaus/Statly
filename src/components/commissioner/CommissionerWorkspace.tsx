@@ -26,6 +26,10 @@ type Feedback = { kind: 'status' | 'alert'; message: string } | null;
 
 const dateFormatter = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium' });
 
+function newInviteCodeMessage(inviteCode: string): string {
+  return `The new invite code is ${inviteCode}. The old code and link no longer work.`;
+}
+
 export default function CommissionerWorkspace({
   leagues,
   selectedLeagueId,
@@ -35,6 +39,7 @@ export default function CommissionerWorkspace({
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [pendingUserId, setPendingUserId] = useState<string | null>(null);
   const [isStartingSeason, setIsStartingSeason] = useState(false);
+  const [isChangingCode, setIsChangingCode] = useState(false);
 
   const league = leagues.find((candidate) => candidate.id === selectedLeagueId) ?? leagues[0];
 
@@ -46,11 +51,18 @@ export default function CommissionerWorkspace({
     setFeedback(null);
     setPendingUserId(member.userId);
     try {
-      await fetchApi(`leagues/${league.id}/members`, {
+      const response = await fetchApi(`leagues/${league.id}/members`, {
         method: 'POST',
         body: JSON.stringify({ action, targetUserId: member.userId }),
       });
-      setFeedback({ kind: 'status', message: successMessage });
+      const inviteCode: unknown = response?.data?.inviteCode;
+      setFeedback({
+        kind: 'status',
+        message:
+          typeof inviteCode === 'string'
+            ? `${successMessage} ${newInviteCodeMessage(inviteCode)}`
+            : successMessage,
+      });
       router.refresh();
     } catch (error) {
       setFeedback({
@@ -65,11 +77,33 @@ export default function CommissionerWorkspace({
   const removeMember = async (member: CommissionerLeagueMember) => {
     const confirmed = await confirm({
       title: `Remove ${member.teamName}?`,
-      description: 'Their team leaves the league and its draft slot is given to the next team.',
+      description:
+        'Their team leaves the league and its draft slot is given to the next team. The invite code changes, so they cannot rejoin with the old one.',
       confirmLabel: 'Remove manager',
       tone: 'danger',
     });
     if (confirmed) await runMemberAction(member, 'removeMember', `${member.teamName} was removed.`);
+  };
+
+  const changeInviteCode = async () => {
+    const confirmed = await confirm({
+      title: 'Get a new invite code?',
+      description:
+        'The old code and invite link stop working. Managers already in the league stay in.',
+      confirmLabel: 'Get new code',
+    });
+    if (!confirmed) return;
+    setFeedback(null);
+    setIsChangingCode(true);
+    try {
+      const response = await fetchApi(`leagues/${league.id}/invite/rotate`, { method: 'POST' });
+      setFeedback({ kind: 'status', message: newInviteCodeMessage(response.data.inviteCode) });
+      router.refresh();
+    } catch {
+      setFeedback({ kind: 'alert', message: 'Invite code not changed. Try again.' });
+    } finally {
+      setIsChangingCode(false);
+    }
   };
 
   const transferOwnership = async (member: CommissionerLeagueMember) => {
@@ -125,6 +159,14 @@ export default function CommissionerWorkspace({
             <span className="font-mono font-semibold text-foreground">{league.inviteCode}</span>
           </p>
           <p className="mt-1 text-sm text-muted-foreground">{INVITE_ACCESS_SUMMARY}</p>
+          <button
+            type="button"
+            disabled={isChangingCode}
+            onClick={() => void changeInviteCode()}
+            className={cn(buttonStyles({ size: 'sm' }), 'mt-2 min-h-11')}
+          >
+            {isChangingCode ? 'Changing code' : 'New invite code'}
+          </button>
         </div>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           {leagues.length > 1 ? (

@@ -142,7 +142,14 @@ current value is accepted, so the commissioner can still save the rest of the fo
 - Every member removal (or a manager leaving) and every ownership transfer is written to the league
   audit (`LeagueCompetitionAudit`, `MEMBER_REMOVED` / `OWNERSHIP_TRANSFERRED`) in the same transaction
   as the change, with the acting member (owner decision 2026-11-15).
-- A removed manager can rejoin before publication with the invite code. They come back as a plain
+- When the owner removes a manager, the league gets a new invite code in the same transaction, so the
+  old code and link stop working and the commissioner screen shows the new one. A manager who leaves by
+  choice does not change the code. The owner can also ask for a new code there at any time
+  (`POST /api/leagues/:id/invite/rotate`, which co-commissioners may call too). A join checks its code
+  again under the League row lock, so a join waiting on a removal cannot get in with the old code.
+- Someone already in the league who opens an invite is told so and given a link to the league, whatever
+  state it is in. Only that answer carries the league id.
+- A removed manager can rejoin before publication with the current invite code. They come back as a plain
   manager: co-commissioner powers end with the old membership. Active teams in a league never share a
   name, whether it is set on joining, by the owner or by the manager.
 - Deleting a Statly account is refused, with nothing changed, while any of the account's leagues has

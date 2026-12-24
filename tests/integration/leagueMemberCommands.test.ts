@@ -141,6 +141,10 @@ describe('league member commands', () => {
     const removed = await prisma.leagueMember.findUniqueOrThrow({
       where: { id: memberIds[2] },
     });
+    const { inviteCode } = await prisma.league.findUniqueOrThrow({
+      where: { id: FIXTURE.leagueId },
+    });
+    expect(inviteCode).not.toBe('INTMEMB1');
     expect(result).toEqual({
       ok: true,
       data: {
@@ -150,6 +154,7 @@ describe('league member commands', () => {
         left: false,
         leftAt: removed.leftAt,
         draftId: FIXTURE.draftId,
+        inviteCode,
       },
     });
     expect(removed).toMatchObject({ isActive: false, status: 'REMOVED', draftSlot: null });
@@ -225,14 +230,17 @@ describe('league member commands', () => {
     ).toBe(false);
   });
 
-  it('lets a manager leave before the draft', async () => {
+  it('lets a manager leave before the draft and keeps the invite code', async () => {
     const result = await removeLeagueMember({
       leagueId: FIXTURE.leagueId,
       actorUserId: charlieUserId,
       targetUserId: charlieUserId,
     });
 
-    expect(result.ok).toBe(true);
+    expect(result).toMatchObject({ ok: true, data: { inviteCode: null } });
+    expect(
+      (await prisma.league.findUniqueOrThrow({ where: { id: FIXTURE.leagueId } })).inviteCode
+    ).toBe('INTMEMB1');
   });
 
   it('refuses removal by a manager who is not the owner', async () => {

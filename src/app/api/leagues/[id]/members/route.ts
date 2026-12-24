@@ -169,7 +169,11 @@ async function handleRemoveMember(
   return NextResponse.json({
     success: true,
     message: 'Member removed successfully',
-    data: { removedUserId: result.data.removedUserId, memberCount: result.data.memberCount },
+    data: {
+      removedUserId: result.data.removedUserId,
+      memberCount: result.data.memberCount,
+      ...(result.data.inviteCode && { inviteCode: result.data.inviteCode }),
+    },
   });
 }
 
