@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   ensureActiveLeagueSeason: vi.fn(),
   getLeagueMembershipAccess: vi.fn(),
   loggerError: vi.fn(),
+  loggerWarn: vi.fn(),
   pubSubPublish: vi.fn(),
   pubSubStart: vi.fn(),
   privateConversationAudience: vi.fn(),
@@ -34,6 +35,7 @@ vi.mock('./socialAccess', () => ({
 vi.mock('@/lib/logger', () => ({
   logger: {
     error: mocks.loggerError,
+    warn: mocks.loggerWarn,
   },
 }));
 
@@ -61,6 +63,7 @@ function createSocket(userId: string | null = 'user-1', rooms: string[] = []) {
   const handlers = new Map<string, EventHandler>();
   const socket = {
     id: 'socket-1',
+    connected: true,
     data: userId ? { userId } : {},
     rooms: new Set<string>(rooms),
     on: vi.fn((event: string, handler: EventHandler) => {
@@ -306,6 +309,65 @@ describe('league social socket sidecar', () => {
     expect([...socketState.socket.rooms]).toEqual([
       leagueSeasonSocialRoom('league-1', 'season-2027'),
     ]);
+  });
+
+  it('gives up a hung join after 10 seconds, and never lets it into a room later', async () => {
+    vi.useFakeTimers();
+    try {
+      let answerHung: ((seasonId: string) => void) | undefined;
+      mocks.ensureActiveLeagueSeason
+        .mockReset()
+        .mockImplementationOnce(() => new Promise((resolve) => (answerHung = resolve)))
+        .mockResolvedValue('season-2027');
+      const socketState = createSocket();
+      attachSocket(socketState.socket);
+      const join = socketState.handlers.get('social:join');
+      const hungAnswer = vi.fn();
+      const nextAnswer = vi.fn();
+
+      const hung = join?.({ leagueId: 'league-1' }, hungAnswer);
+      const next = join?.({ leagueId: 'league-1' }, nextAnswer);
+      // Another league does not wait for it.
+      await join?.({ leagueId: 'league-2' }, vi.fn());
+      expect([...socketState.socket.rooms]).toEqual([
+        leagueSeasonSocialRoom('league-2', 'season-2027'),
+      ]);
+      expect(nextAnswer).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(10_000);
+      await Promise.all([hung, next]);
+      expect(nextAnswer).toHaveBeenCalledWith(expect.objectContaining({ ok: true }));
+
+      const rooms = [...socketState.socket.rooms];
+      answerHung?.('season-2026');
+      await vi.advanceTimersByTimeAsync(0);
+      expect([...socketState.socket.rooms]).toEqual(rooms);
+      expect(hungAnswer).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not join a room for a socket that has disconnected', async () => {
+    let answerSeason: ((seasonId: string) => void) | undefined;
+    mocks.ensureActiveLeagueSeason
+      .mockReset()
+      .mockImplementationOnce(() => new Promise((resolve) => (answerSeason = resolve)));
+    const socketState = createSocket();
+    attachSocket(socketState.socket);
+    const join = socketState.handlers.get('social:join');
+
+    const running = join?.({ leagueId: 'league-1' }, vi.fn());
+    const queued = join?.({ leagueId: 'league-1' }, vi.fn());
+    await new Promise((resolve) => setImmediate(resolve));
+    Object.assign(socketState.socket, { connected: false });
+    answerSeason?.('season-2026');
+    await Promise.all([running, queued]);
+
+    expect(socketState.join).not.toHaveBeenCalled();
+    // The queued one returned before asking the database anything.
+    expect(mocks.getLeagueMembershipAccess).toHaveBeenCalledTimes(1);
   });
 
   it('stays out of the room when the leave arrives while a join is still running', async () => {
