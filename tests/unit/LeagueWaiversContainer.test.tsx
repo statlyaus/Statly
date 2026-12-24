@@ -288,12 +288,16 @@ describe('LeagueWaiversContainer', () => {
     render(<LeagueWaiversContainer leagueId="league-1" membersIndex={{}} />);
 
     expect(waiverSystemSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ budget: expect.objectContaining({ balanceStatus: 'loading' }) })
+      expect.objectContaining({
+        budget: expect.objectContaining({ balanceStatus: 'loading' }),
+        playerPool: expect.objectContaining({ searchStatus: 'searching' }),
+      })
     );
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent('Waiver data temporarily unavailable');
     });
-    expect(waiverSystemSpy).toHaveBeenLastCalledWith(
+    // Nothing has loaded, so there are no lists to call empty.
+    expect(waiverSystemSpy).not.toHaveBeenCalledWith(
       expect.objectContaining({ budget: expect.objectContaining({ balanceStatus: 'failed' }) })
     );
 
