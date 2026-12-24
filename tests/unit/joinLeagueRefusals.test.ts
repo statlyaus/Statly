@@ -16,7 +16,7 @@ const LIVE_DRAFT = {
 };
 
 /** A full two-team league: user-1 is in it and user-2 was removed from it. */
-function clientFor({ settings = SETUP, drafts = [] as unknown[] } = {}) {
+function clientFor({ settings = SETUP, drafts = [] }: { settings?: object; drafts?: object[] }) {
   const member = { teamName: 'Team', draftSlot: 1, isActive: true, status: 'ACTIVE' };
   const tx = {
     $executeRaw: vi.fn().mockResolvedValue(1),
@@ -65,7 +65,7 @@ describe('joinLeague refusals', () => {
   it('refuses a code that changed while the join waited for the league lock', async () => {
     const result = await joinLeague(
       { leagueId: 'league-1', userId: 'user-2', inviteCode: 'OLDCODE1' },
-      clientFor()
+      clientFor({})
     );
 
     expect(result).toMatchObject({ ok: false, code: 'league-not-found' });
