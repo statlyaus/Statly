@@ -20,6 +20,8 @@ that are still open have no recorded evidence yet; close them with the evidence,
 The Firebase Hosting setup that sends `statly-fantasy.web.app` to Cloud Run is not in this repository
 (`firebase.json` has no `hosting` block). Pushes to `main` deploy changed workloads through
 `.github/workflows/deploy-fantasy-gcp.yml` (#1888); it does not run `tofu apply` or migrations.
+`Scripts/ci/release-targets.mjs` picks the workloads: the live-chat server and the draft worker are
+released when a file they import has changed since the last release that finished.
 It refuses a release whose migrations are not all applied to the live database; see
 [When the migration gate fails](#when-the-migration-gate-fails).
 Firebase Hosting caches pre-rendered pages for a year and clears its CDN only on a new Hosting

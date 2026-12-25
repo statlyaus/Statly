@@ -13,6 +13,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'next.config.*'
+      - 'tsconfig*.json'
   workflow_dispatch:
     inputs:
       target:
@@ -46,6 +47,9 @@ jobs:
   detect-targets:
     name: Detect changed workloads
     runs-on: ubuntu-latest
+    permissions:
+      actions: read # finds the last release that finished
+      contents: read
     outputs:
       web: ${{ steps.detect.outputs.web }}
       socket: ${{ steps.detect.outputs.socket }}
@@ -55,11 +59,16 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
 
       - name: Determine targets to deploy
         id: detect
         env:
+          GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           DISPATCH_TARGET: ${{ inputs.target }}
         run: |
@@ -78,32 +87,7 @@ jobs:
             exit 0
           fi
 
-          CHANGED=$(git diff --name-only HEAD~1 HEAD || true)
-          echo "Changed files:"
-          echo "$CHANGED"
-
-          DEPLOY_WEB=false
-          DEPLOY_SOCKET=false
-          DEPLOY_WORKER=false
-          DEPLOY_ETL=false
-
-          if echo "$CHANGED" | grep -qE '^(src/|config/|prisma/|Dockerfile$|package\.json$|package-lock\.json$|next\.config\.)'; then
-            DEPLOY_WEB=true
-          fi
-          if echo "$CHANGED" | grep -qE '^(src/server/socketio|src/server/draft/|src/lib/redis|prisma/|Dockerfile$|package\.json$|package-lock\.json$)'; then
-            DEPLOY_SOCKET=true
-          fi
-          if echo "$CHANGED" | grep -qE '^(src/server/workers/|src/server/draft/|src/lib/redis|prisma/|Dockerfile$|package\.json$|package-lock\.json$)'; then
-            DEPLOY_WORKER=true
-          fi
-          if echo "$CHANGED" | grep -qE '^etl/'; then
-            DEPLOY_ETL=true
-          fi
-
-          echo "web=${DEPLOY_WEB}" >> "$GITHUB_OUTPUT"
-          echo "socket=${DEPLOY_SOCKET}" >> "$GITHUB_OUTPUT"
-          echo "worker=${DEPLOY_WORKER}" >> "$GITHUB_OUTPUT"
-          echo "etl=${DEPLOY_ETL}" >> "$GITHUB_OUTPUT"
+          node Scripts/ci/release-targets.mjs
 
   deploy:
     name: Build and deploy to Cloud Run
