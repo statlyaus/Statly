@@ -36,6 +36,12 @@ test.describe('shared app shell at 390px', () => {
       '/rosters',
       '/basketball',
     ];
+    // These redirect from behind the loading screen, about a second after it has loaded. Measuring
+    // before the new page is in reads an empty document.
+    const landsOn: Record<string, RegExp> = {
+      '/rosters': /\/leagues\/[^/?]+\?tab=roster$/,
+      '/basketball': /\/basketball\/[^/?]+$/,
+    };
 
     for (const route of protectedRoutes) {
       await test.step(route, async () => {
@@ -45,6 +51,7 @@ test.describe('shared app shell at 390px', () => {
         try {
           await authenticateAsDevelopmentUser(routePage);
           await routePage.goto(route);
+          if (landsOn[route]) await routePage.waitForURL(landsOn[route]);
           if (route.startsWith('/players/')) {
             await expect(routePage.getByRole('heading', { name: 'Darcy Cameron' })).toBeVisible();
           }
