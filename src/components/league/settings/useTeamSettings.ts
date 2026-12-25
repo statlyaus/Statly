@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { League, LeagueMember, LeagueMemberNotificationSettings } from '@/types/leagues';
+import { REQUEST_FAILED_MESSAGE } from '@/lib/api';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { DEFAULT_TEAM_SYMBOL_ZOOM } from '@/lib/teamSymbol';
 import { getTeamLogoPositionValue, getTeamLogoZoomValue } from '../leagueTabPanelUtils';
@@ -115,6 +116,9 @@ export function useTeamSettings({
     try {
       setIsSavingTeamSettings(true);
       setTeamSettingsMessage(null);
+      // Left out unless it was changed here, so a page opened before an unsubscribe can't undo it.
+      const savedEmails = getMemberNotificationSettings(currentMember).emailNotifications;
+      const { emailNotifications, ...otherSettings } = notificationSettings;
       const response = await authenticatedFetch(
         `/api/leagues/${league.id}/members/me`,
         {
@@ -122,7 +126,8 @@ export function useTeamSettings({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             teamName,
-            notificationSettings,
+            notificationSettings:
+              emailNotifications === savedEmails ? otherSettings : notificationSettings,
           }),
         },
         currentUserId
@@ -130,7 +135,7 @@ export function useTeamSettings({
       const payload = await response.json();
 
       if (!response.ok || !payload.success) {
-        throw new Error(payload.error ?? `status ${response.status}`);
+        throw new Error(payload.error ?? REQUEST_FAILED_MESSAGE);
       }
 
       const nextMember = mergeMemberResponse(payload, {
@@ -200,7 +205,7 @@ export function useTeamSettings({
       const payload = await response.json();
 
       if (!response.ok || !payload.success) {
-        throw new Error(payload.error ?? `status ${response.status}`);
+        throw new Error(payload.error ?? REQUEST_FAILED_MESSAGE);
       }
 
       const nextMember = mergeMemberResponse(payload, {

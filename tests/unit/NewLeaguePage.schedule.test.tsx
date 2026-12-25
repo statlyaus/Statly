@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import NewLeaguePage from '@/app/(app)/leagues/new/page';
@@ -125,6 +125,25 @@ describe('NewLeaguePage draft schedule', () => {
     });
     expect(mocks.push).toHaveBeenCalledWith('/leagues/league-1');
   });
+
+  it('creates one league however often the button is clicked, and stays locked afterwards', async () => {
+    render(<NewLeaguePage />);
+    fireEvent.change(screen.getByLabelText(/League name/), { target: { value: 'One League' } });
+    const form = screen.getByRole('button', { name: 'Create league' }).closest('form')!;
+
+    // Two submits in one batch, before React can redraw the button as disabled.
+    act(() => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/leagues/league-1'));
+    await act(async () => {});
+
+    expect(form.querySelector('button[type="submit"]')).toBeDisabled();
+    fireEvent.submit(form);
+    expect(mocks.fetchApi).toHaveBeenCalledTimes(1);
+  });
+
   it('shows the reason the server refused the league', async () => {
     mocks.fetchApi.mockRejectedValue(
       Object.assign(new Error('League size must be 4-20 teams'), { status: 400 })
@@ -138,6 +157,10 @@ describe('NewLeaguePage draft schedule', () => {
 
     expect(await screen.findByText('League size must be 4-20 teams')).toBeInTheDocument();
     expect(mocks.push).not.toHaveBeenCalled();
+
+    // A refusal unlocks the form for another try.
+    fireEvent.click(screen.getByRole('button', { name: 'Create league' }));
+    await waitFor(() => expect(mocks.fetchApi).toHaveBeenCalledTimes(2));
   });
 
   it.each([

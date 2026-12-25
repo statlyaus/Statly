@@ -52,19 +52,33 @@ helper that accepts the scheduler's Google OIDC token as well as `CRON_SECRET`. 
 
 ## League emails
 
-Trade offers and trade decisions queue a `NotificationDelivery` row (`src/server/notifications`) for
-each coach who has not turned that email off. `/api/cron/notifications/email` runs every five minutes
+Trade offers and trade results queue a `NotificationDelivery` row (`src/server/notifications`) for
+each coach who has not turned that email off. The words follow where the trade ended up, so an accept
+that finds the trade no longer possible says it fell through, and a veto vote below the threshold sends
+nothing. Trades settled by the scheduled run (`/api/cron/trades`) email both teams. `/api/cron/notifications/email` runs every five minutes
 and sends what is queued through Resend. The row never holds the coach's address: `User.email` is a
 `@statly.local` placeholder, so the sender asks Firebase Authentication for the address at send time.
 
-| Row status | Meaning                                                                                                  |
-| ---------- | -------------------------------------------------------------------------------------------------------- |
-| `PENDING`  | Queued. If rows stay here, the schedule is not running or Firebase cannot be reached (the route is 500). |
-| `SENT`     | Resend accepted it; `providerMessageId` finds it in the Resend dashboard.                                |
-| `FAILED`   | Resend refused it. Tried three times in all. `lastError` has the reason, with the address removed.       |
-| `SKIPPED`  | Never sent and never retried. `lastError` says why.                                                      |
+| Row status | Meaning                                                                                                                                                     |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PENDING`  | Queued, or tried by a run that stopped before it finished. If rows stay here, the schedule is not running or Firebase cannot be reached (the route is 500). |
+| `SENT`     | Resend accepted it; `providerMessageId` finds it in the Resend dashboard.                                                                                   |
+| `FAILED`   | Resend refused it. Tried three times in all, 15 minutes apart. `lastError` has the reason, with the address removed.                                        |
+| `SKIPPED`  | Never sent and never retried. `lastError` says why.                                                                                                         |
 
-A row is skipped when the user has no Firebase account (test bots), the account is disabled or has no
+A coach turns league emails off with "League emails" in Team settings, or from the link in the email.
+Both store `emailNotifications: false` on the `LeagueMember` row. The link opens `/unsubscribe`, where a
+button makes the change, because mail scanners open every link. Mail apps with their own unsubscribe
+button post to `/api/notifications/unsubscribe`. Links are signed with `NOTIFICATION_UNSUBSCRIBE_SECRET`,
+or `CRON_SECRET` when that is unset, so changing the secret breaks links already sent.
+
+Each send counts its attempt first, so two runs at once never send the same row twice, and carries a
+Resend idempotency key, so a retry after a lost reply does not send a second email. Queueing happens
+just after the trade is saved and is best effort: if the process stops in between, the trade stands and
+its email is lost.
+
+A row is skipped when the coach has left the league or turned its emails off since it was queued, the
+user has no Firebase account (test bots), the account is disabled or has no
 address, the address is unverified, or the row is more than 24 hours old. Unverified addresses are left out because anyone can sign up with somebody else's
 address. A coach verifies theirs from Account settings. The 24-hour limit means that a schedule that
 was off, or a backlog, never ends in a burst of old emails.
@@ -162,8 +176,9 @@ Two failed or missed runs in a row open a Sentry issue.
 
 ## Missing AFL match result
 
-`netlify/functions/cron-afl-results.mts` calls `/api/cron/afl-results` hourly at :35 UTC. For every
-AFL game in the Firestore fixture that started this calendar year (UTC) and whose scheduled end (start + 3
+Cloud Scheduler (`infrastructure/fantasy-production/scheduler.tf`) calls `/api/cron/afl-results` hourly at
+:35 UTC. For every
+AFL game in the PostgreSQL fixture (`AflMatch`) that started this calendar year (UTC) and whose scheduled end (start + 3
 hours) was more than 6 hours ago, it looks for a current `AflMatchResult` row exactly as No Losers
 scoring joins one: same season, round and two clubs in either order, read from each side's
 `matchUid` (`src/server/etl/aflMatchJoinKey.ts`). Each game without one is logged as
@@ -174,6 +189,11 @@ its round waits on a result that is in fact stored, usually because Footywire's 
 from the fixture's. A missing result keeps alerting every hour until it is stored or the year ends
 (owner decision 2026-11-15); Sentry groups the repeats for one game into one issue. The check writes nothing. It is not a Crons monitor
 (billing), so a scheduler outage is silent; the waivers and scoring monitors cover the scheduler.
+
+This is the tipping alert too. Tipping and the Gauntlet join results on the same key, so a match that
+keeps the site-wide [Gauntlet](../domain/tipping.md#waiting-on-a-result) from being decided is one this
+check names, whether or not any fantasy league uses it. The `match_uid` in the message
+(`2026-R5-GEE-HAW`) gives the season and round.
 
 What to do:
 
@@ -196,16 +216,21 @@ correction` and the run answers 500. `FINAL_ROUND_RESULTS_UNJOINED` there means 
    run answers 500 and logs it under `overdueResultCorrections` with the league, round and
    `correctedAt` (owner decision 2026-11-15). Find why the round cannot be recalculated (usually a
    lineup player whose stat row lost its identity link) and fix the data; the next run re-scores it.
-3. A game abandoned without a result, or cancelled and never played, has no Footywire match page, so
+3. If the ingest is healthy, look the game up in the AFL's own fixture. If it was postponed, leave it:
+   the fixture takes the new start time. Record it as below only when the AFL has said that it was
+   abandoned or cancelled and will not be replayed.
+   A game abandoned without a result, or cancelled and never played, has no Footywire match page, so
    the ingest never records it and the fixture never marks it final. Its round then stalls in every
-   league (`unavailable-stats`: its players have no stats). Record it from `etl/` with `DATABASE_URL`
+   league (`unavailable-stats`: its players have no stats), and the Gauntlet has no winner while a player
+   who could still win has picked from it. Record it from `etl/` with `DATABASE_URL`
    naming the fantasy database, clubs as the fixture names them, home first (no hand SQL):
    `npm run record-abandoned -- --season 2026 --round 5 --home Geelong --away Hawthorn`.
    Add `--match-id {id}` if Footywire has a match id for it; otherwise the row's id is
    `abandoned-{matchUid}`. It writes one `ABANDONED` row (no scores, no margin), supersedes a stored
    result of the same match id, and re-running it changes nothing. From then on scoring reads the
    game as final and its players as did-not-play, so autosubs run and the next scoring run (hourly)
-   finalizes the round. The fixture row itself is left alone: the fixture ingest may keep calling
+   finalizes the round. Tipping reads the row on the next page load: the match is void, and Gauntlet
+   players who picked from it stay in with their club back. The fixture row itself is left alone: the fixture ingest may keep calling
    the game in progress, and that does not reopen the round. Only this command marks a game
    abandoned.
 4. For `Unjoined AFL result`, compare the result's `matchUid` with the fixture game's `matchUid` in

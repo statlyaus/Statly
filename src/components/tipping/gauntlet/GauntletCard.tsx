@@ -30,7 +30,9 @@ function inText(card: GauntletCardData, round: string): string {
     case 'void':
       return `${club}’s ${round} match was abandoned. You are still in.`;
     case 'pending':
-      return `${club} is your ${round} pick and the match is on now. Win or draw and you stay in.`;
+      return `${club} is your ${round} pick and the match ${
+        pick.resultLate ? 'has no result yet' : 'is on now'
+      }. Win or draw and you stay in.`;
     default:
       return `${club} is your ${round} pick.${
         pick.startTimeUtc ? ` You can change it until ${formatDeadline(pick.startTimeUtc)}.` : ''

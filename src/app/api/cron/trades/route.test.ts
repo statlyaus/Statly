@@ -8,6 +8,11 @@ vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(), error: vi.fn() },
 }));
 
+const notifyTradeOutcomeEmailMock = vi.fn();
+vi.mock('@/server/notifications/fantasyEmailEvents', () => ({
+  notifyTradeOutcomeEmail: (...args: unknown[]) => notifyTradeOutcomeEmailMock(...args),
+}));
+
 vi.mock('@/server/leagues/trades/tradeService', () => ({
   processDueLeagueTrades: (...args: unknown[]) => processDueLeagueTradesMock(...args),
 }));
@@ -61,5 +66,27 @@ describe('/api/cron/trades authorization', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ ok: true, processed: 2 });
     expect(processDueLeagueTradesMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('emails both teams about each trade the run settles', async () => {
+    vi.stubEnv('CRON_SECRET', 'cron-secret');
+    const settled = { leagueId: 'league-1', threadId: 'trade-1', status: 'EXPIRED', version: 3 };
+    processDueLeagueTradesMock.mockImplementation(
+      async (_now: Date, _limit: undefined, options: { onSettled: (trade: object) => unknown }) => {
+        await options.onSettled(settled);
+        return 1;
+      }
+    );
+
+    await GET(new NextRequest(URL_BASE, { headers: { authorization: 'Bearer cron-secret' } }));
+
+    expect(notifyTradeOutcomeEmailMock).toHaveBeenCalledWith({
+      leagueId: 'league-1',
+      tradeId: 'trade-1',
+      status: 'EXPIRED',
+      version: 3,
+      actorUserId: null,
+      action: null,
+    });
   });
 });

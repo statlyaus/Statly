@@ -1,66 +1,60 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
-import { prisma } from '@/lib/prisma';
-import { verifyUnsubscribeToken } from '@/server/notifications/unsubscribeToken';
+import { logger } from '@/lib/logger';
+import { unsubscribeFromLeagueEmails } from '@/server/notifications/emailUnsubscribe';
 
 export const runtime = 'nodejs';
 
-async function applyEmailUnsubscribe(token: string): Promise<NextResponse> {
-  const payload = verifyUnsubscribeToken(token);
-  if (!payload) {
-    return NextResponse.json(
-      { error: 'Invalid or expired unsubscribe link.' },
-      { status: 400, headers: { 'Cache-Control': 'no-store' } }
-    );
-  }
+const noStore = { 'Cache-Control': 'no-store' };
 
-  const memberships = await prisma.leagueMember.findMany({
-    where: {
-      userId: payload.userId,
-      ...(payload.leagueId ? { leagueId: payload.leagueId } : {}),
-      isActive: true,
+/** Relative, so it stays on the host the coach is on: behind Cloud Run the request URL is internal. */
+function redirectToPage(token: string, failed = false): NextResponse {
+  return new NextResponse(null, {
+    status: 303,
+    headers: {
+      ...noStore,
+      Location: `/unsubscribe?token=${encodeURIComponent(token)}${failed ? '&failed=1' : ''}`,
     },
-    select: { id: true, notificationSettingsJson: true },
   });
-
-  await Promise.all(
-    memberships.map((membership) => {
-      const existing =
-        membership.notificationSettingsJson &&
-        typeof membership.notificationSettingsJson === 'object' &&
-        !Array.isArray(membership.notificationSettingsJson)
-          ? (membership.notificationSettingsJson as Record<string, unknown>)
-          : {};
-      return prisma.leagueMember.update({
-        where: { id: membership.id },
-        data: {
-          notificationSettingsJson: {
-            ...existing,
-            emailNotifications: false,
-          },
-        },
-      });
-    })
-  );
-
-  return NextResponse.json(
-    {
-      ok: true,
-      message: 'You have been unsubscribed from Statly league emails.',
-      updatedLeagues: memberships.length,
-    },
-    { status: 200, headers: { 'Cache-Control': 'no-store' } }
-  );
 }
 
-/** Signed one-click email unsubscribe link (human click). */
-export async function GET(request: NextRequest): Promise<NextResponse> {
-  const token = request.nextUrl.searchParams.get('token') ?? '';
-  return applyEmailUnsubscribe(token);
+/**
+ * Links in emails sent before the unsubscribe page existed. Opening a link must change nothing:
+ * mail scanners open every link in an email.
+ */
+export function GET(request: NextRequest): NextResponse {
+  return redirectToPage(request.nextUrl.searchParams.get('token') ?? '');
 }
 
-/** RFC 8058 one-click email unsubscribe (mail client POST). */
+/**
+ * The unsubscribe page's button (`from=page`), and the mail app's own unsubscribe button (RFC 8058),
+ * which must get an answer and never a redirect.
+ */
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const token = request.nextUrl.searchParams.get('token') ?? '';
-  return applyEmailUnsubscribe(token);
+  const form = await request.formData().catch(() => null);
+  const isPage = form?.get('from') === 'page';
+
+  let updatedLeagues: number | null;
+  try {
+    updatedLeagues = await unsubscribeFromLeagueEmails(token);
+  } catch (error) {
+    logger.error('Failed to turn league emails off', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    if (isPage) return redirectToPage(token, true);
+    return NextResponse.json(
+      { error: 'Failed to turn league emails off.' },
+      { status: 500, headers: noStore }
+    );
+  }
+  if (isPage) return redirectToPage(token);
+
+  if (updatedLeagues === null) {
+    return NextResponse.json(
+      { error: 'Invalid or expired unsubscribe link.' },
+      { status: 400, headers: noStore }
+    );
+  }
+  return NextResponse.json({ ok: true, updatedLeagues }, { headers: noStore });
 }

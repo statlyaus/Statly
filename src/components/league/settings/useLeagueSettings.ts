@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { League, LeagueFixtureGenerationMode } from '@/types/leagues';
+import { REQUEST_FAILED_MESSAGE } from '@/lib/api';
 import type { PositionLimitKey } from '@/lib/draftSettings';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { useFieldErrors } from '@/components/ui/WholeNumberField';
@@ -95,7 +96,7 @@ export function useLeagueSettings({
         const payload = await response.json();
 
         if (!response.ok || !payload.success) {
-          throw new Error(payload.error ?? `status ${response.status}`);
+          throw new Error(payload.error ?? REQUEST_FAILED_MESSAGE);
         }
 
         if (controller.signal.aborted || generation !== loadGenerationRef.current) return;

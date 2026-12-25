@@ -40,7 +40,7 @@ export function LeagueBasicsSection({
             className={fieldStyles()}
           />
         </label>
-        {/* Nobody can change the code, so it reads as text people can select and copy, not a field. */}
+        {/* The code changes on the Commissioner page, so here it is text to select and copy, not a field. */}
         <div className="flex flex-col gap-2 text-sm font-medium text-foreground">
           <span>League code</span>
           <code className="select-all pt-2 font-sans text-base font-semibold text-foreground">

@@ -3,7 +3,7 @@ import type { NextRequest } from 'next/server';
 import { commonErrors, errorResponse, successResponse } from '@/lib/apiResponse';
 import { logger } from '@/lib/logger';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
-import { scheduleDraftPublish, splitDraftCommandError } from '@/server/draft/api/handlePickCommand';
+import { publishPickToRoom, splitDraftCommandError } from '@/server/draft/api/handlePickCommand';
 import { draftApplicationService } from '@/server/draft/services/DraftApplicationService';
 
 export const runtime = 'nodejs';
@@ -61,7 +61,7 @@ export async function POST(
       requireExpired: true,
     });
 
-    scheduleDraftPublish(draftId, 'auto-pick', result);
+    await publishPickToRoom(draftId, 'auto-pick', result);
 
     return successResponse({
       pick: result.data.pick,

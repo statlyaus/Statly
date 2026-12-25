@@ -70,7 +70,8 @@ scored is stored, so a corrected result re-scores every comp the next time it is
   nothing is scheduled). Members (`TippingCompMember`) each choose a
   tipping name. An owner can run up to 10 comps in one season (earlier seasons' comps do not count);
   a comp holds up to 500 tipsters.
-- Join by code or by pasting the invite link (`/tipping/comps?code=…`). Joining is rate limited per
+- Join by code or by pasting the invite link (`/tipping/comps?code=…`). Someone already in the comp gets
+  a link to it; only that answer carries the comp id. Joining is rate limited per
   user because codes are short. A tipping page that sends a signed-out visitor to sign in keeps its
   query in `next` (the invite code, the tip sheet's season and round, a comp's round), and the
   fantasy host's `/tipping…` redirect to `tipping.statly.com.au` keeps it too.
@@ -170,6 +171,17 @@ The page stays on a round while one of its matches is still to start before the 
 started in the last six hours and has no result. A player who can still pick in an earlier round is
 kept on that one (`roundInPlay`).
 
+### Waiting on a result
+
+A match that never gets a result (cancelled, or abandoned and not recorded yet) keeps its round open,
+and the Gauntlet cannot be won until that round is over. Statly never guesses a result or voids the
+match itself. Six hours after such a match starts, if a player who could still win has picked from it,
+the page names it to everyone (`waitingOn` in `gauntletRules.ts`), and moves to the next round so
+players can keep picking. The hourly missing-result check alerts us nine hours after the
+start, and `npm run record-abandoned` records the match as abandoned
+([runbook](../runbooks/monitoring-and-alerts.md#missing-afl-match-result)). The players who picked from
+it then stay in and get their club back, as in the table above.
+
 ### Known limits
 
 - The fixture does not say when a match moved to another round, so a player whose match moved early
@@ -203,6 +215,16 @@ ten days after its last bounce (`tipSheetSeason`), so the Grand Final result sta
 between finals weeks does not jump to next season's empty fixture. New comps and renewals still use
 `currentTippingSeason`. A comp shows no ladder rank on the hub or tip sheet until its season has a
 result.
+
+## When something goes wrong
+
+- A page that fails keeps the tipping menu (`src/app/(tipping)/error.tsx`), and "Try again" asks the
+  server for the page again.
+- A failed save mentions the person's connection only when no answer came back. A server failure says
+  the problem is at our end, unless the server sent a reason, which is shown as it is
+  (`src/lib/tippingClient.ts`).
+- Saves are refused with 503 while the rate limiter is down, and the message says that the problem is
+  ours (`tippingRateLimited`). Only a 429 says there were too many requests.
 
 ## Not built yet
 

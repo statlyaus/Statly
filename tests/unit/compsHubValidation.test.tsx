@@ -1,9 +1,19 @@
 import '@testing-library/jest-dom/vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+  push: vi.fn(),
+  createTippingComp: vi.fn(),
+  joinTippingComp: vi.fn(),
+}));
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: mocks.push }),
+}));
+vi.mock('@/lib/tippingClient', () => ({
+  createTippingComp: mocks.createTippingComp,
+  joinTippingComp: mocks.joinTippingComp,
 }));
 
 import { CompsHub } from '@/components/tipping/CompsHub';
@@ -103,5 +113,62 @@ describe('CompsHub tipping name validation', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Hide rules' }));
     expect(screen.queryByRole('button', { name: 'Home team' })).toBeNull();
+  });
+});
+
+describe('CompsHub joining and starting', () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  it.each([
+    ['Join comp', mocks.joinTippingComp],
+    ['Start comp', mocks.createTippingComp],
+  ])('%s runs once however often it is clicked, and stays locked', async (name, request) => {
+    request.mockResolvedValue({ ok: true, data: { id: 'comp-1' } });
+    render(<CompsHub comps={[]} initialCode="K7M9P2Q4" initialDisplayName="Rob" />);
+    fireEvent.change(screen.getByLabelText('Comp name'), { target: { value: 'Office Footy' } });
+    const form = screen.getByRole('button', { name }).closest('form')!;
+
+    // Two submits in one batch, before React can redraw the button as disabled.
+    act(() => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/tipping/comps/comp-1'));
+    await act(async () => {});
+
+    expect(form.querySelector('button[type="submit"]')).toBeDisabled();
+    fireEvent.submit(form);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('unlocks after a refusal and says why', async () => {
+    mocks.joinTippingComp.mockResolvedValue({ ok: false, error: 'No comp uses that code.' });
+    render(<CompsHub comps={[]} initialCode="K7M9P2Q4" initialDisplayName="Rob" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Join comp' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Not joined. No comp uses that code.'
+    );
+    expect(screen.getByRole('button', { name: 'Join comp' })).toBeEnabled();
+    expect(screen.queryByRole('link', { name: 'Open comp' })).toBeNull();
+  });
+
+  it('links a tipster who is already in the comp to it', async () => {
+    mocks.joinTippingComp.mockResolvedValue({
+      ok: false,
+      code: 'already-member',
+      error: 'You are already in Office Footy.',
+      compId: 'comp-1',
+    });
+    render(<CompsHub comps={[]} initialCode="K7M9P2Q4" initialDisplayName="Rob" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Join comp' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('You are already in Office Footy.');
+    expect(screen.getByRole('link', { name: 'Open comp' })).toHaveAttribute(
+      'href',
+      '/tipping/comps/comp-1'
+    );
   });
 });

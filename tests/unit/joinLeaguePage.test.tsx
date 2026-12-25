@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { proxy } from '@/proxy';
@@ -20,6 +20,9 @@ vi.mock('next/navigation', () => ({
   useRouter: navigationMocks.useRouter,
   useSearchParams: navigationMocks.useSearchParams,
 }));
+
+const fetchApiMock = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/api', () => ({ fetchApi: fetchApiMock }));
 
 import JoinLeaguePage from '../../src/app/(app)/leagues/join/page';
 
@@ -67,6 +70,51 @@ describe('JoinLeaguePage', () => {
     );
     expect(leaguesResponse.status).toBe(307);
     expect(leaguesResponse.headers.get('location')).toContain('/login?next=%2Fleagues');
+  });
+
+  it('waits for sign-in to resolve before asking anyone to log in', () => {
+    authMocks.useAuth.mockReturnValue({ user: null, loading: true });
+    navigationMocks.useSearchParams.mockReturnValue(new URLSearchParams({ code: 'AB12CD34' }));
+    const { rerender } = render(<JoinLeaguePage />);
+
+    expect(screen.getByRole('status')).toHaveTextContent('Checking your sign-in');
+    expect(screen.queryByRole('link', { name: 'Log in' })).not.toBeInTheDocument();
+
+    authMocks.useAuth.mockReturnValue({ user: { uid: 'manager-1' }, loading: false });
+    rerender(<JoinLeaguePage />);
+    expect(screen.getByLabelText('League code')).toHaveValue('AB12CD34');
+  });
+
+  it('links someone who is already in the league to it', async () => {
+    authMocks.useAuth.mockReturnValue({ user: { uid: 'manager-1' }, loading: false });
+    navigationMocks.useSearchParams.mockReturnValue(new URLSearchParams({ code: 'AB12CD34' }));
+    fetchApiMock.mockRejectedValue(
+      Object.assign(new Error('You are already in Keepers League.'), {
+        status: 400,
+        body: { code: 'already-member', leagueId: 'league-1' },
+      })
+    );
+    render(<JoinLeaguePage />);
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Join league' })));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('You are already in Keepers League.');
+    expect(screen.getByRole('link', { name: 'Open league' })).toHaveAttribute(
+      'href',
+      '/leagues/league-1'
+    );
+  });
+
+  it('shows any other refusal without a link', async () => {
+    authMocks.useAuth.mockReturnValue({ user: { uid: 'manager-1' }, loading: false });
+    navigationMocks.useSearchParams.mockReturnValue(new URLSearchParams({ code: 'AB12CD34' }));
+    fetchApiMock.mockRejectedValue(
+      Object.assign(new Error('League is full'), { status: 400, body: { code: 'league-full' } })
+    );
+    render(<JoinLeaguePage />);
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Join league' })));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('League is full');
+    expect(screen.queryByRole('link', { name: 'Open league' })).not.toBeInTheDocument();
   });
 
   it('takes the code out of a pasted invite link', () => {

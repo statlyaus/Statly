@@ -38,6 +38,8 @@ const NOW = new Date('2026-12-24T09:00:00Z');
 let rows: NotificationDelivery[];
 let firebaseUsers: Array<Record<string, unknown>>;
 let memberSettings: Record<string, unknown> | null;
+let isMember: boolean;
+let clock: Date;
 
 /** Stores what is queued and reads it back, the way the table does between queueing and sending. */
 function useInMemoryOutbox() {
@@ -59,19 +61,41 @@ function useInMemoryOutbox() {
       return { count: data.length };
     }
   );
-  const isDue = (row: NotificationDelivery) =>
+  const isUnfinished = (row: NotificationDelivery) =>
     row.status === 'PENDING' || (row.status === 'FAILED' && row.attempts < 3);
-  mocks.prisma.notificationDelivery.findMany.mockImplementation(async () => rows.filter(isDue));
+  mocks.prisma.notificationDelivery.findMany.mockImplementation(
+    async ({ where }: { where: { OR: [unknown, { updatedAt: { lte: Date } }] } }) =>
+      rows
+        .filter(
+          (row) =>
+            isUnfinished(row) &&
+            row.attempts < 3 &&
+            (row.attempts === 0 || row.updatedAt <= where.OR[1].updatedAt.lte)
+        )
+        .map((row) => ({ ...row }))
+  );
   mocks.prisma.notificationDelivery.updateMany.mockImplementation(
-    async ({ where, data }: { where: { createdAt: { lt: Date } }; data: object }) => {
-      const stale = rows.filter((row) => isDue(row) && row.createdAt < where.createdAt.lt);
-      stale.forEach((row) => Object.assign(row, data));
-      return { count: stale.length };
+    async ({
+      where,
+      data,
+    }: {
+      where: { id?: string; status?: string; attempts?: number; createdAt?: { lt: Date } };
+      data: object;
+    }) => {
+      const matches = rows.filter((row) =>
+        where.createdAt
+          ? isUnfinished(row) && row.createdAt < where.createdAt.lt
+          : row.id === where.id && row.status === where.status && row.attempts === where.attempts
+      );
+      matches.forEach((row) => Object.assign(row, data, { updatedAt: clock }));
+      return { count: matches.length };
     }
   );
   mocks.prisma.notificationDelivery.update.mockImplementation(
     async ({ where, data }: { where: { id: string }; data: object }) =>
-      Object.assign(rows.find((row) => row.id === where.id) as object, data)
+      Object.assign(rows.find((row) => row.id === where.id) as object, data, {
+        updatedAt: clock,
+      })
   );
 }
 
@@ -94,7 +118,7 @@ function dispatch(fetchImpl: typeof fetch) {
   return dispatchPendingEmailNotifications(mocks.prisma as never, {
     apiKey: 're_test_key',
     fetchImpl,
-    now: NOW,
+    now: clock,
   });
 }
 
@@ -111,14 +135,19 @@ describe('league emails from queue to Resend', () => {
     vi.stubEnv('NOTIFICATION_UNSUBSCRIBE_SECRET', 'test-secret');
     rows = [];
     memberSettings = null;
+    isMember = true;
+    clock = NOW;
     firebaseUsers = [{ uid: COACH, email: REAL_ADDRESS, emailVerified: true, disabled: false }];
     mocks.firebaseAdminIsDisabled.mockReturnValue(false);
     // The User row only ever holds the placeholder; Firebase Authentication holds the real address.
     mocks.prisma.leagueMember.findFirst.mockImplementation(
-      async ({ where }: { where: { userId: string } }) => ({
-        notificationSettingsJson: memberSettings,
-        user: { email: buildExternalUserEmail(where.userId) },
-      })
+      async ({ where }: { where: { userId: string } }) =>
+        isMember
+          ? {
+              notificationSettingsJson: memberSettings,
+              user: { email: buildExternalUserEmail(where.userId) },
+            }
+          : null
     );
     mocks.getUsers.mockImplementation(async (ids: Array<{ uid: string }>) => ({
       users: firebaseUsers.filter((user) => ids.some(({ uid }) => uid === user.uid)),
@@ -230,6 +259,88 @@ describe('league emails from queue to Resend', () => {
     expect(rows[0]).toMatchObject({ status: 'FAILED', attempts: 1 });
     expect(rows[0].lastError).toContain('422');
     expect(rows[0].lastError).not.toContain(REAL_ADDRESS);
+  });
+
+  const minutesLater = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);
+
+  it('waits 15 minutes before trying a failed email again, three tries in all', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => new Response('down', { status: 500 }));
+    await queueTradeOffer();
+
+    const triedAt: number[] = [];
+    for (let minutes = 0; minutes <= 60; minutes += 5) {
+      clock = minutesLater(minutes);
+      const before = fetchMock.mock.calls.length;
+      await dispatch(fetchMock);
+      if (fetchMock.mock.calls.length > before) triedAt.push(minutes);
+    }
+
+    expect(triedAt).toEqual([0, 15, 30]);
+    expect(rows[0]).toMatchObject({ status: 'FAILED', attempts: 3 });
+  });
+
+  it('retries with the same key and the same bytes, so Resend never sends it twice', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new Error('timed out'))
+      .mockResolvedValueOnce(resendOk());
+    await queueTradeOffer();
+    await dispatch(fetchMock);
+    clock = minutesLater(20);
+    await dispatch(fetchMock);
+
+    const [first, second] = fetchMock.mock.calls.map((call) => call[1] as RequestInit);
+    expect((first.headers as Record<string, string>)['Idempotency-Key']).toBe(
+      'statly-email/delivery-1'
+    );
+    expect(second.headers).toEqual(first.headers);
+    expect(second.body).toBe(first.body);
+    expect(rows[0]).toMatchObject({ status: 'SENT', attempts: 2 });
+  });
+
+  it('sends a row once when two runs overlap', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => resendOk());
+    await queueTradeOffer();
+
+    const results = await Promise.all([dispatch(fetchMock), dispatch(fetchMock)]);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(results.map((result) => result.sent).sort()).toEqual([0, 1]);
+  });
+
+  it.each([
+    ['unsubscribed', () => (memberSettings = { emailNotifications: false })],
+    ['left the league', () => (isMember = false)],
+  ])('sends nothing to a coach who %s after it was queued', async (_name, change) => {
+    const fetchMock = vi.fn<typeof fetch>();
+    await queueTradeOffer();
+    change();
+
+    expect(await dispatch(fetchMock)).toEqual({ checked: 1, sent: 0, failed: 0, skipped: 1 });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(rows[0]).toMatchObject({ status: 'SKIPPED', attempts: 0 });
+  });
+
+  it('leaves a sent row alone when the coach unsubscribes during an overlapping run', async () => {
+    await queueTradeOffer();
+    // A second run sends the row, then the coach unsubscribes, before this run gets to it.
+    mocks.getUsers.mockImplementationOnce(async () => {
+      Object.assign(rows[0], { status: 'SENT', attempts: 1 });
+      memberSettings = { emailNotifications: false };
+      return { users: firebaseUsers, notFound: [] };
+    });
+
+    expect(await dispatch(vi.fn<typeof fetch>())).toMatchObject({ sent: 0, skipped: 0 });
+    expect(rows[0]).toMatchObject({ status: 'SENT', lastError: null });
+  });
+
+  it('links the coach to the page with a button, not to the address that unsubscribes', async () => {
+    await queueTradeOffer();
+
+    expect(rows[0].textBody).toMatch(/https:\/\/[^ ]+\/unsubscribe\?token=/);
+    expect(rows[0].textBody).not.toContain('/api/notifications/unsubscribe');
   });
 
   it.each([{ emailNotifications: false }, { tradeAlerts: false }])(

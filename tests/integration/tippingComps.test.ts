@@ -135,7 +135,11 @@ describe('tipping comps', () => {
       code: created.data.inviteCode,
       displayName: 'Jess',
     });
-    expect(again).toMatchObject({ ok: false, code: 'already-member' });
+    expect(again).toMatchObject({
+      ok: false,
+      code: 'already-member',
+      compId: created.data.id,
+    });
 
     const mine = await loadMyTippingComps({ userId: MEMBER });
     expect(mine.map((comp) => [comp.name, comp.memberCount, comp.isOwner])).toEqual([
@@ -563,7 +567,7 @@ describe('tipping comps', () => {
 
       expect(
         await joinTippingComp({ userId: MEMBER, code: old.inviteCode, displayName: 'Jess' })
-      ).toMatchObject({ ok: false, code: 'comp-renewed' });
+      ).toMatchObject({ ok: false, code: 'already-member', compId: old.id });
       expect(
         await prisma.tippingCompMember.count({
           where: { compId: renewed.data.id, userId: MEMBER },

@@ -9,6 +9,7 @@ import {
   readJsonBody,
   tippingFailure,
   tippingJson,
+  tippingRateLimited,
   tippingUnauthorized,
 } from '../tippingResponse';
 
@@ -23,12 +24,7 @@ export async function PUT(request: NextRequest) {
   if (!userId) return tippingUnauthorized();
   const limit = await checkJokerRateLimit(request, { userId });
   if (!limit.success) {
-    const response = tippingJson(
-      { success: false, error: 'Too many requests. Wait a moment, then try again.' },
-      limit.status
-    );
-    for (const [name, value] of Object.entries(limit.headers)) response.headers.set(name, value);
-    return response;
+    return tippingRateLimited(limit, 'Too many requests. Wait a moment, then try again.');
   }
 
   const body = await readJsonBody(request);

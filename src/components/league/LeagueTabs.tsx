@@ -1,5 +1,7 @@
 'use client';
 
+import { useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import { LeagueHeader } from '@/components/league/LeagueHeader';
 import { LeagueOverviewPanel } from '@/components/league/overview/LeagueOverviewPanel';
 import { LeagueTeamsPanel } from '@/components/league/LeagueTeamsPanel';
@@ -73,10 +75,11 @@ export default function LeagueTabs({
     currentUserId,
     activeTab
   );
-  const { overviewWaiverClaims, overviewWaiversStatus } = useOverviewWaiverClaims(
-    league.id,
-    currentUserId
-  );
+  const { overviewWaiverClaims, overviewWaiversStatus, retryOverviewWaivers } =
+    useOverviewWaiverClaims(league.id, currentUserId);
+  // The page reads the trade digest on the server, so a retry asks the server for the page again.
+  const router = useRouter();
+  const [retryingTrades, startTradesRetry] = useTransition();
   const {
     activeMembers,
     waiverPriorityIndex,
@@ -146,8 +149,11 @@ export default function LeagueTabs({
                   waiverPolicyLabel={waiverPolicyLabel}
                   categoryLabels={categoryLabels}
                   tradeDigest={initialTradeDigest}
+                  onRetryTrades={() => startTradesRetry(() => router.refresh())}
+                  retryingTrades={retryingTrades}
                   waiverClaims={overviewWaiverClaims}
                   waiversStatus={overviewWaiversStatus}
+                  onRetryWaivers={retryOverviewWaivers}
                   onNavigate={handleTabChange}
                   isCommissioner={isAdmin}
                   draftBlockers={draftReadiness?.blockers ?? []}

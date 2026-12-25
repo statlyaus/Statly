@@ -61,6 +61,7 @@ describe('loadAuthorizedLeagueDetail notification settings persistence', () => {
           leagueId: 'league-1',
           userId: 'user-1',
           teamName: 'Viewer Team',
+          isCoCommissioner: false,
           teamLogoUrl: null,
           teamLogoPositionX: null,
           teamLogoPositionY: null,
@@ -81,6 +82,7 @@ describe('loadAuthorizedLeagueDetail notification settings persistence', () => {
           leagueId: 'league-1',
           userId: 'user-2',
           teamName: 'Other Team',
+          isCoCommissioner: true,
           teamLogoUrl: null,
           teamLogoPositionX: null,
           teamLogoPositionY: null,
@@ -108,11 +110,14 @@ describe('loadAuthorizedLeagueDetail notification settings persistence', () => {
     const other = result.members.find((member) => member.userId === 'user-2');
 
     expect(viewer?.notificationSettings).toEqual({
+      emailNotifications: true,
       tradePush: false,
       waiverPush: true,
       draftReminder: false,
       scoringAlerts: false,
     });
     expect(other?.notificationSettings).toBeUndefined();
+    expect(viewer?.isCoCommissioner).toBe(false);
+    expect(other?.isCoCommissioner).toBe(true);
   });
 });

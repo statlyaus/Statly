@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const prismaMock = vi.hoisted(() => ({
+  leagueMember: { findFirst: vi.fn(async () => ({ notificationSettingsJson: null })) },
   leagueNotification: { updateMany: vi.fn() },
   notificationDelivery: {
     createMany: vi.fn(),
@@ -77,7 +78,7 @@ describe('Email rendering and Resend outbox dispatcher', () => {
     expect(rendered.html).not.toContain('<script>');
     expect(rendered.html).toContain('&lt;script&gt;');
     expect(rendered.html).toContain('Review trade');
-    expect(rendered.html).toContain('Unsubscribe in one click');
+    expect(rendered.html).toContain('Unsubscribe</a>');
     expect(rendered.text).toContain('Unsubscribe from Statly league emails');
   });
 
@@ -110,6 +111,9 @@ describe('Email rendering and Resend outbox dispatcher', () => {
   });
 
   it('dispatches pending deliveries via Resend with RFC 8058 one-click unsubscribe headers', async () => {
+    prismaMock.notificationDelivery.updateMany
+      .mockResolvedValueOnce({ count: 0 })
+      .mockResolvedValue({ count: 1 });
     prismaMock.notificationDelivery.findMany.mockResolvedValue([
       {
         id: 'del-1',
@@ -119,6 +123,7 @@ describe('Email rendering and Resend outbox dispatcher', () => {
         textBody: 'Your draft starts soon.',
         htmlBody: '<p>Your draft starts soon.</p>',
         attempts: 0,
+        createdAt: new Date('2026-12-13T11:55:00Z'),
       },
       {
         id: 'del-2',
@@ -128,6 +133,7 @@ describe('Email rendering and Resend outbox dispatcher', () => {
         textBody: 'Your trade was accepted.',
         htmlBody: null,
         attempts: 1,
+        createdAt: new Date('2026-12-13T11:55:00Z'),
       },
     ]);
     prismaMock.notificationDelivery.update.mockResolvedValue({});
@@ -162,25 +168,34 @@ describe('Email rendering and Resend outbox dispatcher', () => {
       '/api/notifications/unsubscribe?token='
     );
 
+    // The attempt is counted before the send.
+    expect(prismaMock.notificationDelivery.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: 'del-2', attempts: 1 }),
+        data: { attempts: 2 },
+      })
+    );
     expect(prismaMock.notificationDelivery.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'del-1' },
         data: expect.objectContaining({
           status: 'SENT',
           providerMessageId: 'resend-msg-1',
-          attempts: 1,
         }),
       })
     );
     expect(prismaMock.notificationDelivery.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'del-2' },
-        data: expect.objectContaining({ status: 'FAILED', attempts: 2 }),
+        data: expect.objectContaining({ status: 'FAILED' }),
       })
     );
   });
 
   it('marks deliveries SKIPPED when RESEND_API_KEY is absent', async () => {
+    prismaMock.notificationDelivery.updateMany
+      .mockResolvedValueOnce({ count: 0 })
+      .mockResolvedValue({ count: 1 });
     prismaMock.notificationDelivery.findMany.mockResolvedValue([
       {
         id: 'del-1',
@@ -190,15 +205,16 @@ describe('Email rendering and Resend outbox dispatcher', () => {
         textBody: 'Hi',
         htmlBody: null,
         attempts: 0,
+        createdAt: new Date('2026-12-13T11:55:00Z'),
       },
     ]);
     prismaMock.notificationDelivery.update.mockResolvedValue({});
 
     const result = await dispatchPendingEmailNotifications(prismaMock as never, { apiKey: '' });
     expect(result).toEqual({ checked: 1, sent: 0, failed: 0, skipped: 1 });
-    expect(prismaMock.notificationDelivery.update).toHaveBeenCalledWith(
+    expect(prismaMock.notificationDelivery.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'del-1' },
+        where: expect.objectContaining({ id: 'del-1' }),
         data: expect.objectContaining({ status: 'SKIPPED' }),
       })
     );

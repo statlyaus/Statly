@@ -2,13 +2,14 @@ import type { LeagueMember, LeagueMemberNotificationSettings } from '@/types/lea
 import { isRecord } from '../leagueTabPanelUtils';
 
 export type TeamNotificationToggleKey =
-  'tradePush' | 'waiverPush' | 'draftReminder' | 'scoringAlerts';
+  'tradePush' | 'waiverPush' | 'draftReminder' | 'scoringAlerts' | 'emailNotifications';
 
 const DEFAULT_MEMBER_NOTIFICATION_SETTINGS: LeagueMemberNotificationSettings = {
   tradePush: true,
   waiverPush: true,
   draftReminder: true,
   scoringAlerts: true,
+  emailNotifications: true,
 };
 
 export function getMemberNotificationSettings(

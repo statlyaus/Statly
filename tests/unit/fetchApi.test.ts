@@ -25,6 +25,7 @@ describe('fetchApi', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     firebaseMocks.currentUser = null;
     clearSignInExpired();
   });
@@ -43,6 +44,25 @@ describe('fetchApi', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/leagues/league-1/draft', expect.any(Object));
     const [, init] = fetchMock.mock.calls[0];
     expect(new Headers(init?.headers).get('Content-Type')).toBe('application/json');
+  });
+
+  it('keeps the refusal body on the error, for a caller that needs more than its message', async () => {
+    const body = { success: false, error: 'You are already in it.', leagueId: 'league-1' };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify(body), {
+          status: 400,
+          headers: { 'content-type': 'application/json' },
+        })
+      )
+    );
+
+    await expect(fetchApi('leagues/join')).rejects.toMatchObject({
+      message: 'You are already in it.',
+      status: 400,
+      body,
+    });
   });
 
   it('attaches the signed-in development user to internal API requests', async () => {
@@ -67,6 +87,7 @@ describe('fetchApi', () => {
   });
 
   it('reports non-JSON error responses without reading the body twice', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const fetchMock = vi.fn().mockResolvedValue(
       new Response('Chunk failed to load', {
         status: 500,
@@ -77,7 +98,37 @@ describe('fetchApi', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(fetchApi('user/draft-settings')).rejects.toThrow(
-      'HTTP 500: Internal Server Error - Chunk failed to load'
+      'Statly could not complete that request. Try again in a moment.'
+    );
+    expect(warn).toHaveBeenCalledWith(
+      'API request failed without a readable body',
+      expect.objectContaining({ status: 500, body: 'Chunk failed to load' })
+    );
+  });
+
+  it.each([
+    ['no body', new Response(null, { status: 502, statusText: 'Bad Gateway' })],
+    ['an empty object', new Response('{}', { status: 500, statusText: 'Internal Server Error' })],
+  ])('shows plain words, never the HTTP status, for a failure with %s', async (_label, answer) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer));
+
+    await expect(fetchApi('leagues')).rejects.toMatchObject({
+      message: 'Statly could not complete that request. Try again in a moment.',
+      status: answer.status,
+    });
+  });
+
+  it.each([
+    ['a web page', new Response('<html></html>', { headers: { 'content-type': 'text/html' } })],
+    ['nothing', new Response('', { headers: { 'content-type': 'application/json' } })],
+    ['broken JSON', new Response('{', { headers: { 'content-type': 'application/json' } })],
+  ])('shows plain words when a success answers with %s', async (_label, answer) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer));
+
+    await expect(fetchApi('leagues')).rejects.toThrow(
+      'The answer from Statly could not be read. Refresh the page to check.'
     );
   });
 
@@ -100,6 +151,7 @@ describe('fetchApi', () => {
   });
 
   it('normalizes legacy and standardized API errors through one contract', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect(getApiErrorMessage({ error: 'Legacy failure' }, 400, 'Bad Request')).toBe(
       'Legacy failure'
     );
@@ -109,7 +161,11 @@ describe('fetchApi', () => {
         401,
         'Unauthorized'
       )
-    ).toBe('Unauthorized - code=UNAUTHORIZED');
+    ).toBe('Unauthorized');
+    expect(warn).toHaveBeenCalledWith(
+      'API request failed',
+      expect.objectContaining({ status: 401, code: 'UNAUTHORIZED' })
+    );
     expect(
       getApiErrorMessage({ message: 'Missing', details: 'leagueId' }, 400, 'Bad Request')
     ).toBe('Missing - leagueId');
@@ -127,7 +183,16 @@ describe('fetchApi', () => {
     );
 
     await expect(fetchJson('/api/leagues/missing', { fetcher })).rejects.toThrow(
-      'League not found - code=NOT_FOUND'
+      /^League not found$/
+    );
+  });
+
+  it('shows plain words from fetchJson when the failure has no readable body', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetcher = vi.fn().mockResolvedValue(new Response('<html>', { status: 500 }));
+
+    await expect(fetchJson('/api/dashboard/home', { fetcher })).rejects.toThrow(
+      'Statly could not complete that request. Try again in a moment.'
     );
   });
 

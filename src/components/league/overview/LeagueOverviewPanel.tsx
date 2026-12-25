@@ -18,6 +18,7 @@ import {
   DetailRow,
   draftNeedsCommissioner,
   OverviewCard,
+  OverviewLoadFailure,
   SetupChecklist,
   ThisRoundCard,
 } from './OverviewCards';
@@ -45,35 +46,43 @@ export function LeagueOverviewPanel({
   waiverPolicyLabel,
   categoryLabels,
   tradeDigest,
+  onRetryTrades,
+  retryingTrades,
   waiverClaims,
   waiversStatus,
+  onRetryWaivers,
   onNavigate,
   isCommissioner = false,
   draftBlockers = [],
 }: LeagueOverviewPanelProps): React.JSX.Element {
   const [state, setState] = useState<SnapshotState>({ status: 'loading' });
+  const [matchupAttempt, setMatchupAttempt] = useState(0);
 
   useEffect(() => {
     if (!currentUserId) {
-      setState({ status: 'unavailable' });
+      setState({ status: 'signed-out' });
       return;
     }
     let cancelled = false;
-    setState({ status: 'loading' });
+    setState((current) =>
+      current.status === 'failed' ? { ...current, retrying: true } : { status: 'loading' }
+    );
     authenticatedFetch(`/api/leagues/${encodeURIComponent(league.id)}/matchups`, {}, currentUserId)
       .then(async (response) => {
         const payload = (await response.json().catch(() => null)) as unknown;
         const snapshot = response.ok ? parseRoundSnapshot(payload, currentMember?.id) : null;
         if (!cancelled)
-          setState(snapshot ? { status: 'ready', snapshot } : { status: 'unavailable' });
+          setState(
+            snapshot ? { status: 'ready', snapshot } : { status: 'failed', retrying: false }
+          );
       })
       .catch(() => {
-        if (!cancelled) setState({ status: 'unavailable' });
+        if (!cancelled) setState({ status: 'failed', retrying: false });
       });
     return () => {
       cancelled = true;
     };
-  }, [league.id, currentUserId, currentMember?.id]);
+  }, [league.id, currentUserId, currentMember?.id, matchupAttempt]);
 
   // The ladder comes from the Standings read model, so it matches the Standings tab exactly.
   const [standings, setStandings] = useState<StandingsData | null>(null);
@@ -202,6 +211,14 @@ export function LeagueOverviewPanel({
               timeZone={league.timeZone}
               onNavigate={onNavigate}
             />
+          ) : state.status === 'failed' ? (
+            <OverviewCard id="overview-matchup-failed-heading" title="Your weekly matchup">
+              <OverviewLoadFailure
+                what="matchup"
+                onRetry={() => setMatchupAttempt((attempt) => attempt + 1)}
+                retrying={state.retrying}
+              />
+            </OverviewCard>
           ) : state.status !== 'loading' && league.categories.length > 0 ? (
             <OverviewCard id="overview-preview-heading" title="Your weekly matchup">
               <div className="px-4 py-4">
@@ -272,7 +289,13 @@ export function LeagueOverviewPanel({
             title="Trade offers"
             action={{ label: 'Trade centre', onClick: () => onNavigate('trades') }}
           >
-            {tradeDigest?.recent.length ? (
+            {!tradeDigest ? (
+              <OverviewLoadFailure
+                what="trade offers"
+                onRetry={onRetryTrades}
+                retrying={retryingTrades}
+              />
+            ) : tradeDigest.recent.length > 0 ? (
               <ul className="divide-y divide-border">
                 {tradeDigest.recent.map((trade) => (
                   <li key={trade.id} className="px-4 py-2.5">
@@ -309,6 +332,10 @@ export function LeagueOverviewPanel({
               <p className="border-t border-border px-4 py-3 text-sm text-muted-foreground">
                 Checking waiver bids...
               </p>
+            ) : waiversStatus === 'error' ? (
+              <div className="border-t border-border">
+                <OverviewLoadFailure what="waiver bids" onRetry={onRetryWaivers} />
+              </div>
             ) : waiverClaims.length > 0 ? (
               <ul className="divide-y divide-border border-t border-border">
                 {waiverClaims.map((claim) => (

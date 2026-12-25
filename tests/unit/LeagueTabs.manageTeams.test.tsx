@@ -6,6 +6,7 @@ import type { League, LeagueMember } from '@/types/leagues';
 
 const navigationMocks = vi.hoisted(() => ({
   push: vi.fn(),
+  refresh: vi.fn(),
   tab: 'teams',
 }));
 
@@ -15,6 +16,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/leagues/league-1',
   useRouter: () => ({
     push: navigationMocks.push,
+    refresh: navigationMocks.refresh,
   }),
   useSearchParams: () => ({
     get: (key: string) => (key === 'tab' ? navigationMocks.tab : null),
@@ -79,6 +81,7 @@ describe('LeagueTabs manage teams tab', () => {
         data: {
           removedUserId: removableMember.userId,
           memberCount: 1,
+          inviteCode: 'NEWCODE2',
         },
       }),
     });
@@ -116,6 +119,12 @@ describe('LeagueTabs manage teams tab', () => {
     await waitFor(() => {
       expect(onMembersChange).toHaveBeenCalledWith([ownerMember]);
     });
-    expect(screen.getByText('Fixture Bot 11 removed.')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Fixture Bot 11 removed. The new invite code is NEWCODE2. The old code and link no longer work.'
+      )
+    ).toBeInTheDocument();
+    // The league, with its new invite code, is read again.
+    expect(navigationMocks.refresh).toHaveBeenCalled();
   });
 });

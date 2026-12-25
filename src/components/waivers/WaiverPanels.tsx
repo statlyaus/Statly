@@ -8,6 +8,7 @@ import { clubRecordSrText, formatClubRecord } from '@/components/league/noLosers
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SearchField } from '@/components/ui/SearchField';
 import {
+  alertStyles,
   badgeStyles,
   buttonStyles,
   fieldLabelStyles,
@@ -177,6 +178,28 @@ export function WaiverToolbar({
       <div className="mt-3 text-sm text-muted-foreground">
         Showing {filteredCount} of {totalCount} free agents
       </div>
+    </div>
+  );
+}
+
+/** The search never reached every free agent, so an empty or short list proves nothing. */
+export function WaiverSearchFailure({ onRetry }: { onRetry?: () => void }): React.JSX.Element {
+  return (
+    <div
+      role="alert"
+      className={alertStyles({
+        tone: 'error',
+        className: 'm-4 flex flex-wrap items-center justify-between gap-3 p-3 text-sm',
+      })}
+    >
+      <span>Your search did not finish, so some free agents may be missing here.</span>
+      <button
+        type="button"
+        onClick={onRetry}
+        className={buttonStyles({ size: 'sm', className: 'max-sm:min-h-11' })}
+      >
+        Try again
+      </button>
     </div>
   );
 }

@@ -288,12 +288,16 @@ describe('LeagueWaiversContainer', () => {
     render(<LeagueWaiversContainer leagueId="league-1" membersIndex={{}} />);
 
     expect(waiverSystemSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ budget: expect.objectContaining({ balanceStatus: 'loading' }) })
+      expect.objectContaining({
+        budget: expect.objectContaining({ balanceStatus: 'loading' }),
+        playerPool: expect.objectContaining({ searchStatus: 'searching' }),
+      })
     );
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent('Waiver data temporarily unavailable');
     });
-    expect(waiverSystemSpy).toHaveBeenLastCalledWith(
+    // Nothing has loaded, so there are no lists to call empty.
+    expect(waiverSystemSpy).not.toHaveBeenCalledWith(
       expect.objectContaining({ budget: expect.objectContaining({ balanceStatus: 'failed' }) })
     );
 
@@ -488,6 +492,35 @@ describe('LeagueWaiversContainer', () => {
     expect(await screen.findByText('error Insufficient FAAB remaining')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('reports a saved free-agent add as added even when the refresh after it fails', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ claims: [], activity: [], remainingFAAB: 7, availablePlayers: [] }),
+      })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ success: true }) })
+      .mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<LeagueWaiversContainer leagueId="league-1" membersIndex={{}} />);
+    await waitFor(() => {
+      expect(waiverSystemSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ budget: expect.objectContaining({ currentBalance: 7 }) })
+      );
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Add free agent' }));
+
+    expect(await screen.findByText('added')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(
+      await screen.findByText(/was added, but this page did not refresh\./)
+    ).toBeInTheDocument();
   });
 
   // The add route answers { error: { message, code } }. Passing that object on as text crashed the

@@ -2,6 +2,7 @@
 
 import React from 'react';
 
+import { Spinner } from '@/components/ui/Spinner';
 import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
 import { REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
 import type {
@@ -14,6 +15,7 @@ import {
   EmptyWaiverTable,
   MyClaimsPanel,
   WaiverOverview,
+  WaiverSearchFailure,
   WaiverToolbar,
 } from './WaiverPanels';
 import { WaiverPlayerTable } from './WaiverPlayerTable';
@@ -51,6 +53,8 @@ export default function WaiverFAABSystem({
     hasMorePlayers,
     initialPlayerId,
     onSearchPlayers,
+    searchStatus = 'idle',
+    onRetrySearch,
   } = playerPool ?? {};
   const { onSubmitClaim, onAddFreeAgent, onCancelClaim } = actions ?? {};
   const {
@@ -147,14 +151,9 @@ export default function WaiverFAABSystem({
           onSortChange={setSortBy}
         />
 
-        {filteredPlayers.length === 0 ? (
-          <div className="p-4">
-            <EmptyWaiverTable
-              hasActiveFilters={hasActiveFilters}
-              onClearFilters={handleClearFilters}
-            />
-          </div>
-        ) : (
+        {searchStatus === 'failed' && <WaiverSearchFailure onRetry={onRetrySearch} />}
+
+        {filteredPlayers.length > 0 ? (
           <WaiverPlayerTable
             players={filteredPlayers}
             visibleCategories={visibleCategories}
@@ -176,6 +175,17 @@ export default function WaiverFAABSystem({
             }
             closed={closed}
           />
+        ) : searchStatus === 'searching' ? (
+          <div className="flex justify-center p-8">
+            <Spinner label="Searching free agents" />
+          </div>
+        ) : searchStatus === 'failed' ? null : (
+          <div className="p-4">
+            <EmptyWaiverTable
+              hasActiveFilters={hasActiveFilters}
+              onClearFilters={handleClearFilters}
+            />
+          </div>
         )}
 
         {hasMorePlayers && (

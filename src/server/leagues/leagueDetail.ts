@@ -97,6 +97,7 @@ async function loadLeagueDetail(
               ),
             }
           : {}),
+        isCoCommissioner: member.isCoCommissioner,
         joinedAt: member.joinedAt.toISOString(),
         isActive: true,
         role: member.userId === prismaLeague.ownerId ? 'owner' : 'member',
@@ -243,6 +244,7 @@ function parseStoredMemberNotificationSettings(
     waiverPush: typeof settings.waiverPush === 'boolean' ? settings.waiverPush : true,
     draftReminder: typeof settings.draftReminder === 'boolean' ? settings.draftReminder : true,
     scoringAlerts: typeof settings.scoringAlerts === 'boolean' ? settings.scoringAlerts : true,
+    emailNotifications: settings.emailNotifications !== false,
     ...(social ? { social } : {}),
   };
 }

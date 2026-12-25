@@ -51,6 +51,10 @@ export function YourPick({ view }: { readonly view: PlayableGauntlet }): ReactEl
       text = `The match moved to another round. It is too late to pick again, so you stay in and get ${club} back.`;
       break;
     default:
+      if (view.pick?.resultLate) {
+        text = 'The match has no result yet. Win or draw and you stay in.';
+        break;
+      }
       text = `In play${match?.venue ? ` at ${atVenue(match.venue)}` : ''}${
         pick.startTimeUtc ? `, started ${formatMatchTime(pick.startTimeUtc)}` : ''
       }. Win or draw and you stay in.`;

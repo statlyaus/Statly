@@ -1069,9 +1069,24 @@ describe.sequential('league trade service transactions', () => {
     expect(second).toMatchObject({ status: 'PENDING_VETO_REVIEW' });
 
     await deactivateMember(leaver.memberId);
+    const settled: unknown[] = [];
     await expect(
-      service.processDueLeagueTrades(new Date(now.getTime() + 25 * 60 * 60 * 1000))
+      service.processDueLeagueTrades(new Date(now.getTime() + 25 * 60 * 60 * 1000), 50, {
+        onSettled: async (trade) => {
+          // The result is already saved when the emails are queued.
+          settled.push({ ...trade, saved: await statusOf(trade.threadId) });
+        },
+      })
     ).resolves.toBe(1);
+    expect(settled).toEqual([
+      expect.objectContaining({
+        leagueId: ids.league,
+        threadId: created.threadId,
+        status: 'VETOED',
+        version: second.version + 1,
+        saved: 'VETOED',
+      }),
+    ]);
     await expect(statusOf(created.threadId)).resolves.toBe('VETOED');
     await expect(ownerOf(ids.firstPlayer)).resolves.toBe(ids.firstMember);
   });

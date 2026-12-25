@@ -1,7 +1,7 @@
 'use client';
 
 import { Calendar, CheckCircle2, Settings, AlertTriangle } from 'lucide-react';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
 import type { DraftManagerState } from './useDraftManager';
 
 function formatPickClock(seconds: number): string {
@@ -22,6 +22,8 @@ export function DraftSetupChecklist({ manager }: { manager: DraftManagerState })
     canCreateDraft,
     readinessItems,
     draftSettings,
+    savedSettingsStatus,
+    retrySavedSettings,
   } = manager;
 
   const formatLabel = draftSettings.draftType === 'linear' ? 'Linear draft' : 'Snake draft';
@@ -96,15 +98,32 @@ export function DraftSetupChecklist({ manager }: { manager: DraftManagerState })
         </p>
 
         {/* Create Draft Button */}
-        {canCreateDraft && (
+        {canCreateDraft && savedSettingsStatus === 'failed' && (
+          <div className={alertStyles({ tone: 'error', className: 'mt-4 space-y-3 p-4 text-sm' })}>
+            <p role="alert">
+              Your saved draft settings did not load, so this page shows the defaults. Load them
+              before you create the draft.
+            </p>
+            <button type="button" onClick={retrySavedSettings} className={buttonStyles()}>
+              Try again
+            </button>
+          </div>
+        )}
+        {canCreateDraft && savedSettingsStatus !== 'failed' && (
           <button
             type="button"
             onClick={() => setShowDraftSettings(true)}
+            disabled={savedSettingsStatus === 'loading'}
             className={buttonStyles({ variant: 'primary', className: 'mt-4 w-full' })}
           >
             <Calendar aria-hidden="true" className="size-5" />
             <span>Prepare draft settings</span>
           </button>
+        )}
+        {canCreateDraft && savedSettingsStatus === 'loading' && (
+          <p role="status" className="mt-2 text-sm text-muted-foreground">
+            Loading your saved draft settings. You can create the draft once they are here.
+          </p>
         )}
 
         {!canCreateDraft && (

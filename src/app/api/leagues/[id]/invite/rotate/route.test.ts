@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const getAuthenticatedUserIdMock = vi.hoisted(() => vi.fn());
 const canManageLeagueMock = vi.hoisted(() => vi.fn());
 const leagueUpdateMock = vi.hoisted(() => vi.fn());
+const leagueFindUniqueMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/serverAuth', () => ({
   getAuthenticatedUserId: getAuthenticatedUserIdMock,
@@ -15,7 +16,7 @@ vi.mock('@/server/leagues/membership', () => ({
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    league: { update: leagueUpdateMock },
+    league: { findUnique: leagueFindUniqueMock, update: leagueUpdateMock },
   },
 }));
 
@@ -26,6 +27,7 @@ describe('POST /api/leagues/[id]/invite/rotate', () => {
     getAuthenticatedUserIdMock.mockReset();
     canManageLeagueMock.mockReset();
     leagueUpdateMock.mockReset();
+    leagueFindUniqueMock.mockReset().mockResolvedValue(null);
   });
 
   it('rejects unauthenticated requests with 401', async () => {
@@ -50,9 +52,8 @@ describe('POST /api/leagues/[id]/invite/rotate', () => {
   it('rotates the invite code for commissioners', async () => {
     getAuthenticatedUserIdMock.mockResolvedValue('user-1');
     canManageLeagueMock.mockResolvedValue(true);
-    leagueUpdateMock.mockImplementation(async ({ data }: { data: { inviteCode: string } }) => ({
-      inviteCode: data.inviteCode,
-    }));
+    // The first code belongs to another league, so a second is drawn.
+    leagueFindUniqueMock.mockResolvedValueOnce({ id: 'league-9' });
 
     const res = await POST(
       new NextRequest('http://localhost/api/leagues/league-1/invite/rotate', { method: 'POST' }),
@@ -62,6 +63,10 @@ describe('POST /api/leagues/[id]/invite/rotate', () => {
     const body = (await res.json()) as { success: boolean; data: { inviteCode: string } };
     expect(body.success).toBe(true);
     expect(body.data.inviteCode).toMatch(/^[A-Z2-9]{8}$/);
-    expect(leagueUpdateMock).toHaveBeenCalledTimes(1);
+    expect(leagueFindUniqueMock).toHaveBeenCalledTimes(2);
+    expect(leagueUpdateMock).toHaveBeenCalledExactlyOnceWith({
+      where: { id: 'league-1' },
+      data: { inviteCode: body.data.inviteCode },
+    });
   });
 });

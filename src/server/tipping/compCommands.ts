@@ -29,7 +29,14 @@ export type CompCommandCode =
   | 'comp-renewed';
 
 export type CompCommandResult<T> =
-  { ok: true; data: T } | { ok: false; code: CompCommandCode; message: string };
+  | { ok: true; data: T }
+  | {
+      ok: false;
+      code: CompCommandCode;
+      message: string;
+      /** Only with `already-member`: the comp the caller is in, so the page can link to it. */
+      compId?: string;
+    };
 
 type CompClient = Pick<
   PrismaClient,
@@ -222,6 +229,12 @@ export async function joinTippingComp(
     if (locked.length === 0) {
       return fail('not-found', 'No comp uses that code. Check it with whoever sent it.');
     }
+    const existing = await tx.tippingCompMember.findUnique({
+      where: { compId_userId: { compId: comp.id, userId: input.userId } },
+    });
+    if (existing) {
+      return { ...fail('already-member', `You are already in ${comp.name}.`), compId: comp.id };
+    }
     // A renewed comp's code is retired: it must not let anyone (a removed tipster included) into
     // the renewal, which has its own code.
     const renewal = await tx.tippingComp.findUnique({
@@ -234,10 +247,6 @@ export async function joinTippingComp(
         `${comp.name} continues in ${renewal.season}. Ask the owner for the new code.`
       );
     }
-    const existing = await tx.tippingCompMember.findUnique({
-      where: { compId_userId: { compId: comp.id, userId: input.userId } },
-    });
-    if (existing) return fail('already-member', `You are already in ${comp.name}.`);
     const members = await tx.tippingCompMember.count({ where: { compId: comp.id } });
     if (members >= MAX_COMP_MEMBERS) {
       return fail(

@@ -17,6 +17,7 @@ import AppNotFound from '@/app/(app)/not-found';
 import AuthRouteError from '@/app/(auth)/error';
 import PublicRouteError from '@/app/(public)/error';
 import PublicNotFound from '@/app/(public)/not-found';
+import TippingRouteError from '@/app/(tipping)/error';
 import GlobalError from '@/app/global-error';
 import NotFound, { metadata as notFoundMetadata } from '@/app/not-found';
 
@@ -44,6 +45,7 @@ describe('app route error boundary', () => {
 describe.each([
   ['public', PublicRouteError, 'public-route', 'Go home', '/'],
   ['sign-in', AuthRouteError, 'auth-route', 'Go home', '/'],
+  ['tipping', TippingRouteError, 'tipping-route', 'Go to tipping hub', '/tipping/hub'],
 ])('%s route error boundary', (_label, RouteError, boundary, linkName, href) => {
   it('keeps the group layout, reports the error, hides raw details and retries', () => {
     const retry = vi.fn();
