@@ -5,7 +5,7 @@ import type { DraftManagerState } from './useDraftManager';
 
 /** Draft panel heading with the team, pick and roster counts. */
 export function DraftManagerHeader({ manager }: { manager: DraftManagerState }) {
-  const { members, rosterSize, totalDraftPicks } = manager;
+  const { members, draftRounds, totalDraftPicks } = manager;
 
   return (
     <div className="border-b border-border p-6">
@@ -28,7 +28,7 @@ export function DraftManagerHeader({ manager }: { manager: DraftManagerState }) 
           </div>
           <div className="border-r border-border p-3">
             <p className="text-xs font-medium text-muted-foreground">Rounds</p>
-            <p className="mt-1 text-lg font-semibold text-foreground">{rosterSize}</p>
+            <p className="mt-1 text-lg font-semibold text-foreground">{draftRounds}</p>
           </div>
           <div className="p-3">
             <p className="text-xs font-medium text-muted-foreground">Picks</p>

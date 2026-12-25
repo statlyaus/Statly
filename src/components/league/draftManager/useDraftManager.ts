@@ -227,6 +227,7 @@ export function useDraftManager({
   };
 
   const updateDraftSchedule = (value: DraftScheduleValue) => {
+    setError(null);
     setDraftSettings((prev) => ({
       ...prev,
       scheduledTime: toScheduledTime(value),
@@ -324,7 +325,9 @@ export function useDraftManager({
   const draftSchedule = toDraftScheduleValue(draftSettings);
   const rosterSize = getRosterSizeFromPositionLimits(draftSettings.positionLimits);
   const benchSize = getBenchSizeFromPositionLimits(draftSettings.positionLimits);
-  const totalDraftPicks = members.length * rosterSize;
+  // Every spot is drafted, the bench included.
+  const draftRounds = rosterSize + benchSize;
+  const totalDraftPicks = members.length * draftRounds;
   const readinessItems = [
     {
       label: 'League members',
@@ -383,6 +386,7 @@ export function useDraftManager({
     draftSchedule,
     rosterSize,
     benchSize,
+    draftRounds,
     totalDraftPicks,
     readinessItems,
   };
