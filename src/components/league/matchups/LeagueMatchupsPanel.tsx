@@ -3,10 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { ClubResultStrip } from '@/components/league/noLosers/ClubResultStrip';
-import { NoLosersResultBadge } from '@/components/league/noLosers/NoLosersResultBadge';
 import { CategoryPreviewScore } from '@/components/scores/CategoryPreviewScore';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { buttonStyles, fieldStyles, tableStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
 import {
   BloodsuckerMatchupWarning,
   shouldWarnOfBloodsucker,
@@ -14,20 +13,14 @@ import {
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { cn } from '@/lib/utils';
-import { formatCategoryValue } from '@/types/fantasyCategories';
 
-import {
-  BoxScoreSlot,
-  CategoryTotalsGrid,
-  MatchupHeadToHeadCard,
-  PlayerCategoryCell,
-} from './MatchupDetailCards';
-import {
-  type LeagueMatchupsPanelProps,
-  type MatchupModel,
-  type MatchupReadModel,
-} from './matchupTypes';
+import { changedStats, NO_CHANGES } from './changedStats';
+import { LeagueScoreboard } from './LeagueScoreboard';
+import { CategoryTotalsGrid, MatchupHeadToHeadCard } from './MatchupDetailCards';
+import { type LeagueMatchupsPanelProps, type MatchupReadModel } from './matchupTypes';
+import { TeamBoxScores } from './TeamBoxScores';
 
+/** How often Live Scoring refetches while a matchup is live and the tab is visible. */
 export const LIVE_SCORING_REFRESH_MS = 60_000;
 
 export function LeagueMatchupsPanel({
@@ -40,6 +33,10 @@ export function LeagueMatchupsPanel({
   viewerMemberId,
 }: LeagueMatchupsPanelProps) {
   const [data, setData] = useState<MatchupReadModel | null>(null);
+  // The numbers the last background refresh changed, shaded until the next one.
+  const [changed, setChanged] = useState<ReadonlySet<string>>(NO_CHANGES);
+  // The last payload shown, read by the refresh timer, whose closure would hold an older one.
+  const shownRef = useRef<MatchupReadModel | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [message, setMessage] = useState<string | null>(null);
   // When the scores on screen were read, and whether a background refresh has failed since, so a
@@ -47,27 +44,36 @@ export function LeagueMatchupsPanel({
   const [loadedAt, setLoadedAt] = useState<Date | null>(null);
   const [refreshFailed, setRefreshFailed] = useState(false);
   // Links such as Standings results open the Match Centre on a given round (?round=N).
-  const [selectedRound, setSelectedRound] = useState<number | null>(() => {
-    if (typeof window === 'undefined') return null;
+  // No round is the current one, and no matchup is the viewer's own. Each choice is a new object, so
+  // making the same choice again after a failure asks again.
+  const [wanted, setWanted] = useState<{ round?: number; matchupId?: string }>(() => {
+    if (typeof window === 'undefined') return {};
     const requested = Number(new URLSearchParams(window.location.search).get('round'));
-    return Number.isInteger(requested) && requested > 0 ? requested : null;
+    return Number.isInteger(requested) && requested > 0 ? { round: requested } : {};
   });
 
   // Only the latest request may update the page, so a slow refresh cannot overwrite a newer round.
   const latestRequestRef = useRef(0);
+  // A choice still loading is not overtaken by a background refresh, whose failure would drop it.
+  const choiceLoadingRef = useRef(false);
 
   /** A background refresh keeps what is on screen while it loads and if it fails. */
   async function loadMatchups({ background = false }: { background?: boolean } = {}) {
+    if (background && choiceLoadingRef.current) return;
     const requestId = ++latestRequestRef.current;
     if (!background) {
+      choiceLoadingRef.current = true;
       setStatus('loading');
       setMessage(null);
       setRefreshFailed(false);
     }
     try {
-      const roundQuery = selectedRound ? `?round=${selectedRound}` : '';
+      const query = new URLSearchParams();
+      if (wanted.round) query.set('round', String(wanted.round));
+      if (wanted.matchupId) query.set('matchup', wanted.matchupId);
+      const search = query.size ? `?${query}` : '';
       const response = await authenticatedFetch(
-        `/api/leagues/${leagueId}/matchups${roundQuery}`,
+        `/api/leagues/${leagueId}/matchups${search}`,
         {},
         currentUserId
       );
@@ -76,6 +82,8 @@ export function LeagueMatchupsPanel({
         throw new Error(payload.error ?? 'Failed to load matchups.');
       }
       if (requestId !== latestRequestRef.current) return;
+      setChanged(background ? changedStats(shownRef.current, payload.data) : NO_CHANGES);
+      shownRef.current = payload.data;
       setData(payload.data);
       setLoadedAt(new Date());
       setRefreshFailed(false);
@@ -91,16 +99,20 @@ export function LeagueMatchupsPanel({
       }
       setMessage(error instanceof Error ? error.message : 'Failed to load matchups.');
       setStatus('error');
+    } finally {
+      if (requestId === latestRequestRef.current) choiceLoadingRef.current = false;
     }
   }
 
   useEffect(() => {
     void loadMatchups();
-  }, [leagueId, currentUserId, selectedRound]);
+  }, [leagueId, currentUserId, wanted]);
 
   // No realtime event carries live scores, so poll while a matchup is live. Paused while the tab is
   // hidden; showing it again refreshes at once.
-  const anyMatchupLive = data?.matchups.some((matchup) => matchup.status === 'LIVE') ?? false;
+  const anyMatchupLive = [...(data?.matchups ?? []), ...(data?.leagueMatchups ?? [])].some(
+    (matchup) => matchup.status === 'LIVE'
+  );
   useEffect(() => {
     if (!anyMatchupLive) return;
     const refresh = () => {
@@ -112,14 +124,15 @@ export function LeagueMatchupsPanel({
       window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [anyMatchupLive, leagueId, currentUserId, selectedRound]);
+  }, [anyMatchupLive, leagueId, currentUserId, wanted]);
 
-  if (status === 'loading') {
+  // Another round or matchup loads over the one on screen; only the first load has nothing to show.
+  if (status === 'loading' && !data) {
     return (
       <div
         role="status"
         aria-busy="true"
-        className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground"
+        className="border border-border bg-card p-4 text-sm text-muted-foreground"
       >
         Loading matchups…
       </div>
@@ -127,7 +140,11 @@ export function LeagueMatchupsPanel({
   }
 
   return (
-    <section className="min-w-0 space-y-4" aria-labelledby="league-matchups-heading">
+    <section
+      className="min-w-0 space-y-4"
+      aria-labelledby="league-matchups-heading"
+      aria-busy={status === 'loading'}
+    >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 id="league-matchups-heading" className="heading-section text-foreground">
@@ -137,13 +154,16 @@ export function LeagueMatchupsPanel({
             Weekly head-to-head Match Centre across the league scoring categories.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <p role="status" className="text-sm text-muted-foreground">
+            {status === 'loading' ? 'Loading…' : null}
+          </p>
           {data?.availableRounds?.length ? (
             <label className="flex items-center gap-2 text-sm text-muted-foreground">
               Round
               <select
-                value={data.round}
-                onChange={(event) => setSelectedRound(Number(event.target.value))}
+                value={status === 'loading' ? (wanted.round ?? data.round) : data.round}
+                onChange={(event) => setWanted({ round: Number(event.target.value) })}
                 className={cn(fieldStyles(), 'w-auto font-medium')}
               >
                 {data.availableRounds.map((round) => (
@@ -174,6 +194,13 @@ export function LeagueMatchupsPanel({
           {message}
         </div>
       )}
+      {data?.leagueMatchups ? (
+        <LeagueScoreboard
+          matchups={data.leagueMatchups}
+          shownId={data.matchups[0]?.id}
+          onPick={(matchupId) => setWanted({ round: data.round, matchupId })}
+        />
+      ) : null}
       {status === 'error' && !data ? null : data?.matchups.length ? (
         <div className="grid min-w-0 gap-3">
           {data.matchups.map((matchup, index) => (
@@ -210,12 +237,23 @@ export function LeagueMatchupsPanel({
                     />
                   ) : null}
                   <CategoryTotalsGrid matchup={matchup} />
-                  <TeamBoxScores matchup={matchup} />
+                  <TeamBoxScores
+                    matchup={matchup}
+                    isViewer={
+                      data.leagueMatchups?.find(({ id }) => id === matchup.id)?.isViewer ?? true
+                    }
+                    changed={changed}
+                    timeZone={timeZone}
+                  />
                 </div>
               )}
             </article>
           ))}
         </div>
+      ) : data?.leagueMatchups?.length ? (
+        <p className="border border-border bg-card p-4 text-sm text-foreground">
+          You have no matchup this round. Pick one above to follow it.
+        </p>
       ) : (
         <div className="space-y-4 border border-border bg-card p-4">
           <EmptyState
@@ -232,176 +270,5 @@ export function LeagueMatchupsPanel({
         </div>
       )}
     </section>
-  );
-}
-
-function TeamBoxScores({ matchup }: { matchup: MatchupModel }) {
-  const homePlayers = matchup.homeMember?.players ?? [];
-  const awayPlayers = matchup.awayMember?.players ?? [];
-
-  if (!homePlayers.length && !awayPlayers.length && matchup.status === 'FINAL') {
-    return (
-      <p className="rounded-md border border-border bg-card px-4 py-5 text-sm text-muted-foreground">
-        No players were recorded for this matchup.
-      </p>
-    );
-  }
-
-  if (!homePlayers.length && !awayPlayers.length) {
-    return (
-      <div className="rounded-md border border-border bg-card px-4 py-5 text-sm text-muted-foreground">
-        <div className="font-semibold text-foreground">Set your lineup</div>
-        <p className="mt-1">
-          No players are set for this matchup yet. Open the My Team tab to pick your lineup.
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="heading-card text-foreground">Player stats · Round {matchup.round ?? ''}</h3>
-        <p className="text-xs text-muted-foreground">
-          On-field and interchange players · – means no stats yet
-        </p>
-      </div>
-      <TeamBoxScoreTable matchup={matchup} side="home" />
-      <TeamBoxScoreTable matchup={matchup} side="away" />
-    </div>
-  );
-}
-
-function TeamBoxScoreTable({ matchup, side }: { matchup: MatchupModel; side: 'home' | 'away' }) {
-  const team = side === 'home' ? matchup.homeMember : matchup.awayMember;
-  const players = team?.players ?? [];
-  const categoryHeaders = matchup.categoryRows ?? [];
-  const teamName = team?.teamName ?? (side === 'home' ? 'Home' : 'Away');
-
-  return (
-    <div className={cn(tableStyles.frame, 'overflow-hidden')}>
-      <div className="relative overflow-x-auto">
-        <table
-          className={cn(tableStyles.table, 'min-w-[760px] table-fixed')}
-          aria-label={`${teamName} box score`}
-        >
-          <caption className="border-b border-border px-4 py-2.5 text-left font-display text-base font-bold text-foreground">
-            {teamName}
-          </caption>
-          <thead>
-            <tr className={tableStyles.headRow}>
-              <th
-                scope="col"
-                className={cn(tableStyles.th, 'sticky left-0 z-20 w-[4.75rem] bg-muted py-2')}
-              >
-                Slot
-              </th>
-              <th
-                scope="col"
-                className={cn(
-                  tableStyles.th,
-                  'sticky left-[4.75rem] z-20 bg-muted px-2 py-2 shadow-[1px_0_0_0_var(--border)]'
-                )}
-              >
-                Player
-              </th>
-              {categoryHeaders.map((row) => (
-                <th
-                  key={row.category}
-                  scope="col"
-                  title={row.label}
-                  className={cn(tableStyles.th, tableStyles.number, 'w-14 px-2 py-2')}
-                >
-                  {row.shortLabel}
-                </th>
-              ))}
-              <th scope="col" className="w-4" aria-hidden="true" />
-            </tr>
-          </thead>
-          <tbody>
-            {players.length ? (
-              players.map((player) => (
-                <tr
-                  key={`${player.slot}-${player.slotIndex}-${player.playerId}`}
-                  className={tableStyles.row}
-                >
-                  <td className={cn(tableStyles.td, 'sticky left-0 z-10 bg-card py-2')}>
-                    <BoxScoreSlot slot={player.slot} />
-                  </td>
-                  <th
-                    scope="row"
-                    className={cn(
-                      tableStyles.td,
-                      'sticky left-[4.75rem] z-10 bg-card px-2 py-2 text-left font-normal shadow-[1px_0_0_0_var(--border)]'
-                    )}
-                  >
-                    <span className="font-semibold text-foreground">{player.name}</span>
-                    <span className="ml-2 text-xs text-muted-foreground">{player.position}</span>
-                    {player.noLosers ? (
-                      <span className="mt-0.5 block sm:ml-2 sm:mt-0 sm:inline">
-                        <NoLosersResultBadge result={player.noLosers} />
-                      </span>
-                    ) : null}
-                  </th>
-                  {categoryHeaders.map((category) => (
-                    <PlayerCategoryCell
-                      key={category.category}
-                      player={player}
-                      category={category}
-                    />
-                  ))}
-                  <td aria-hidden="true" />
-                </tr>
-              ))
-            ) : (
-              <tr className={tableStyles.row}>
-                <td
-                  colSpan={categoryHeaders.length + 3}
-                  className={cn(tableStyles.td, 'py-4 text-muted-foreground')}
-                >
-                  No lineup set for this round.
-                </td>
-              </tr>
-            )}
-          </tbody>
-          {players.length ? (
-            <tfoot className="border-t-2 border-border bg-muted text-foreground">
-              <tr>
-                <th
-                  scope="row"
-                  colSpan={2}
-                  className={cn(
-                    tableStyles.td,
-                    'sticky left-0 z-10 bg-muted py-2 text-left text-xs font-semibold shadow-[1px_0_0_0_var(--border)]'
-                  )}
-                >
-                  Team total
-                </th>
-                {categoryHeaders.map((row) => {
-                  const won = row.winner === side;
-                  return (
-                    <td
-                      key={row.category}
-                      className={cn(
-                        tableStyles.td,
-                        tableStyles.number,
-                        'px-2 py-2',
-                        won ? 'bg-secondary font-semibold' : 'font-medium text-muted-foreground'
-                      )}
-                    >
-                      {formatCategoryValue(
-                        side === 'home' ? row.homeValue : row.awayValue,
-                        row.category
-                      )}
-                    </td>
-                  );
-                })}
-                <td aria-hidden="true" />
-              </tr>
-            </tfoot>
-          ) : null}
-        </table>
-      </div>
-    </div>
   );
 }

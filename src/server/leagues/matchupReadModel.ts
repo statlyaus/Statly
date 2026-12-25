@@ -80,6 +80,7 @@ import {
   type NoLosersStripGame,
   type StoredNoLosersPlayerScore,
 } from './noLosersScreens';
+import { gamesByClub, playerGameFields, type PlayerGame } from './playerGames';
 import { loadRoundForfeits } from './roundForfeits';
 import { calculateStandingsRows } from './standingsService';
 import { inferUnselectedDidNotPlay, loadTeamSheetStatlyPlayerIds } from './unselectedPlayers';
@@ -141,6 +142,9 @@ export interface LeagueMatchupPlayerContribution {
   position: string;
   slot: string;
   slotIndex: number;
+  /** His AFL club, and its game this round when the fixture is loaded. */
+  club?: string;
+  game?: PlayerGame;
   total: number;
   /** False when the provider has no stat line for the player yet; values are then not real zeros. */
   hasStats: boolean;
@@ -188,6 +192,21 @@ export interface LeagueMatchupCard {
   noLosersClubCounts?: NoLosersClubCount[];
 }
 
+/** One of the round's matchups as the league scoreboard lists it. */
+export interface LeagueMatchupSummary {
+  id: string;
+  status: LeagueMatchupCard['status'];
+  /** The requesting manager plays in it. */
+  isViewer: boolean;
+  home: LeagueMatchupSummaryTeam;
+  away: LeagueMatchupSummaryTeam;
+}
+
+type LeagueMatchupSummaryTeam = Pick<
+  LeagueMatchupTeamSummary,
+  'teamName' | 'teamLogoUrl' | 'teamLogoFraming'
+> & { categoryWins: number };
+
 export interface LeagueMatchupReadModel {
   leagueId: string;
   round: number;
@@ -207,7 +226,10 @@ export interface LeagueMatchupReadModel {
     endsAt: string | null;
     fallbackLockAt: string | null;
   } | null;
+  /** The requested matchup, or by default the viewer's (his bye when he has one). */
   matchups: LeagueMatchupCard[];
+  /** Every two-team matchup of the round, the viewer's first. */
+  leagueMatchups: LeagueMatchupSummary[];
   /** No Losers leagues only: the round's games and stored results (BR-41). */
   noLosersRound?: { games: NoLosersStripGame[] };
   standings: LeagueStandingReadRow[];
@@ -413,6 +435,7 @@ export function buildPlayerContributions({
   lineup,
   categories,
   totalsByPlayerId,
+  clubGames,
   rawTotalsByPlayerId,
   noLosersViews,
 }: {
@@ -422,12 +445,13 @@ export function buildPlayerContributions({
           playerId: string;
           slot: string;
           slotIndex: number;
-          player: { name: string; position: string };
+          player: { name: string; position: string; club?: string | null };
         }>;
       }
     | undefined;
   categories: FantasyCategoryKey[];
   totalsByPlayerId: Map<string, CategoryTotals>;
+  clubGames?: ReadonlyMap<string, PlayerGame>;
   rawTotalsByPlayerId?: Map<string, CategoryTotals>;
   noLosersViews?: Map<string, NoLosersPlayerView>;
 }): LeagueMatchupPlayerContribution[] {
@@ -463,6 +487,7 @@ export function buildPlayerContributions({
           position: lineupPlayer.player.position,
           slot: lineupPlayer.slot,
           slotIndex: lineupPlayer.slotIndex,
+          ...playerGameFields(lineupPlayer.player.club, clubGames),
           total: sumCategoryTotals(totals, categories),
           hasStats: totalsByPlayerId.has(lineupPlayer.playerId),
           ...(noLosers ? { noLosers } : {}),
@@ -519,6 +544,7 @@ export function buildMatchupCard({
   lineupsByMemberId: savedLineupsByMemberId,
   totalsByPlayerId: rawTotalsByPlayerId,
   liveRound,
+  clubGames,
   noLosers,
   noLosersStored,
   noLosersFormat = false,
@@ -547,6 +573,8 @@ export function buildMatchupCard({
   totalsByPlayerId: Map<string, CategoryTotals>;
   /** Whether the round's live stats loaded, and whether any AFL game in it has started. */
   liveRound: { available: boolean; started: boolean };
+  /** Each club's AFL game this round, from `gamesByClub`. */
+  clubGames?: ReadonlyMap<string, PlayerGame>;
   /** No Losers leagues only: the round's stored results (BR-20: nothing is guessed). */
   noLosers?: NoLosersRoundContext;
   /** No Losers leagues only: this matchup's stored per-player rows (BR-21), shown once FINAL. */
@@ -602,6 +630,7 @@ export function buildMatchupCard({
       lineupsByMemberId,
       categories,
       totalsByPlayerId,
+      clubGames,
       rawTotalsByPlayerId: storedRawTotals,
       noLosersViews,
     });
@@ -755,6 +784,7 @@ function buildSidePlayers({
   lineupsByMemberId: Map<string, MatchupCardLineup>;
   categories: FantasyCategoryKey[];
   totalsByPlayerId: Map<string, CategoryTotals>;
+  clubGames?: ReadonlyMap<string, PlayerGame>;
   rawTotalsByPlayerId?: Map<string, CategoryTotals>;
   noLosersViews?: Map<string, NoLosersPlayerView>;
 }): LeagueMatchupPlayerContribution[] {
@@ -1059,11 +1089,14 @@ export async function loadLeagueMatchupReadModel({
   leagueId,
   userId,
   round,
+  matchupId,
   canManage,
 }: {
   leagueId: string;
   userId: string;
   round?: number;
+  /** Another of the round's matchups to open; ignored when it is not in the round. */
+  matchupId?: string;
   canManage: boolean;
 }): Promise<LeagueMatchupReadModel | null> {
   const settings = await loadLeagueCompetitionSettings(leagueId);
@@ -1083,18 +1116,6 @@ export async function loadLeagueMatchupReadModel({
     seasonId: activeSeasonIdOf(settings.league),
     fixtureVersion: settings.league.settings.competitionRulesVersion,
   };
-  const viewerMatchupWhere = {
-    AND: [
-      currentFixtureMatchupWhere(currentFixture),
-      {
-        OR: [
-          { homeMemberId: viewerMember.id },
-          { awayMemberId: viewerMember.id },
-          { byeMemberId: viewerMember.id },
-        ],
-      },
-    ],
-  };
   const competitionRounds =
     settings.competitionStatus === 'SETUP'
       ? []
@@ -1109,9 +1130,9 @@ export async function loadLeagueMatchupReadModel({
     round && availableRounds.includes(round) ? round : (resolvedRound?.round ?? 1);
   const activeCompetitionRound =
     competitionRounds.find((competitionRound) => competitionRound.round === activeRound) ?? null;
-  const [matchups, persistedStandings, finalizedScores, members] = await Promise.all([
+  const [roundMatchups, persistedStandings, finalizedScores, members] = await Promise.all([
     prisma.leagueMatchup.findMany({
-      where: { ...viewerMatchupWhere, round: activeRound },
+      where: { AND: [currentFixtureMatchupWhere(currentFixture), { round: activeRound }] },
       orderBy: [{ createdAt: 'asc' }],
       include: {
         homeMember: true,
@@ -1148,6 +1169,12 @@ export async function loadLeagueMatchupReadModel({
       },
     }),
   ]);
+  const isViewerMatchup = (matchup: (typeof roundMatchups)[number]) =>
+    [matchup.homeMemberId, matchup.awayMemberId, matchup.byeMemberId].includes(viewerMember.id);
+  const requestedMatchup = roundMatchups.find(
+    (matchup) => matchup.id === matchupId && matchup.homeMember && matchup.awayMember
+  );
+  const matchups = requestedMatchup ? [requestedMatchup] : roundMatchups.filter(isViewerMatchup);
   const liveTotals = activeCompetitionRound?.aflRound
     ? await loadLivePlayerTotalsForRound(
         activeCompetitionRound.season?.year ?? new Date().getFullYear(),
@@ -1169,7 +1196,7 @@ export async function loadLeagueMatchupReadModel({
       };
   const visibleMemberIds = [
     ...new Set(
-      matchups.flatMap((matchup) =>
+      roundMatchups.flatMap((matchup) =>
         [matchup.homeMemberId, matchup.awayMemberId].filter((memberId): memberId is string =>
           Boolean(memberId)
         )
@@ -1194,13 +1221,48 @@ export async function loadLeagueMatchupReadModel({
         })
       : [];
   const lineupsByMemberId = new Map(lineups.map((lineup) => [lineup.memberId, lineup]));
-  const noLosersReadModel = await loadNoLosersReadModel({
-    leagueFormat: settings.leagueFormat,
-    season: activeCompetitionRound?.season?.year ?? new Date().getFullYear(),
-    aflRound: activeCompetitionRound?.aflRound ?? null,
-    liveTotals,
-    matchups,
-  });
+  const roundSeason = activeCompetitionRound?.season?.year ?? new Date().getFullYear();
+  const aflRound = activeCompetitionRound?.aflRound ?? null;
+  const [noLosersReadModel, aflResults] = await Promise.all([
+    loadNoLosersReadModel({
+      leagueFormat: settings.leagueFormat,
+      season: roundSeason,
+      aflRound,
+      liveTotals,
+      matchups,
+    }),
+    aflRound && matchups.length > 0 ? loadRoundAflResults(roundSeason, aflRound) : [],
+  ]);
+  const clubGames = gamesByClub(
+    buildNoLosersClubStrip({
+      matches: liveTotals.rawMatches,
+      results: aflResults,
+      // Footywire posts stats only after the siren, so a stat row proves its game is over.
+      finishedMatchUids: new Set(
+        liveTotals.statRows.flatMap((row: NormalizedLiveStatRow) =>
+          row.matchId ? [row.matchId] : []
+        )
+      ),
+    }),
+    liveTotals.rawMatches
+  );
+  const cardOf = (matchup: (typeof roundMatchups)[number]) =>
+    buildMatchupCard({
+      matchup,
+      categories: settings.categories,
+      categoryDirections: settings.categoryDirections,
+      scoringMode: settings.scoringMode,
+      lineupsByMemberId,
+      totalsByPlayerId: liveTotals.totalsByPlayerId,
+      liveRound: {
+        available: liveTotals.available,
+        started: liveTotals.roundStatus.matches.some(
+          (match) => match.status === 'live' || match.status === 'final'
+        ),
+      },
+      clubGames,
+      ...noLosersReadModel.cardFields(matchup.id),
+    });
   const tieBreakCategoryTotalByMemberId = aggregateFinalizedCategoryTotals(
     finalizedScores,
     settings.competitionRules.standingsTieBreakCategory
@@ -1227,23 +1289,10 @@ export async function loadLeagueMatchupReadModel({
           fallbackLockAt: toIsoString(activeCompetitionRound.fallbackLockAt),
         }
       : null,
-    matchups: matchups.map((matchup) =>
-      buildMatchupCard({
-        matchup,
-        categories: settings.categories,
-        categoryDirections: settings.categoryDirections,
-        scoringMode: settings.scoringMode,
-        lineupsByMemberId,
-        totalsByPlayerId: liveTotals.totalsByPlayerId,
-        liveRound: {
-          available: liveTotals.available,
-          started: liveTotals.roundStatus.matches.some(
-            (match) => match.status === 'live' || match.status === 'final'
-          ),
-        },
-        ...noLosersReadModel.cardFields(matchup.id),
-      })
-    ),
+    matchups: matchups.map(cardOf),
+    leagueMatchups: roundMatchups
+      .flatMap((matchup) => summarizeMatchup(cardOf(matchup), isViewerMatchup(matchup)))
+      .sort((a, b) => Number(b.isViewer) - Number(a.isViewer)),
     ...noLosersReadModel.roundFields,
     standings: buildLeagueStandings({
       members,
@@ -1254,6 +1303,26 @@ export async function loadLeagueMatchupReadModel({
     }),
     permissions: { canManage },
   };
+}
+
+/** A card's scoreboard line, from the same score as the card; none for a bye or an unfilled final. */
+function summarizeMatchup(card: LeagueMatchupCard, isViewer: boolean): LeagueMatchupSummary[] {
+  if (!card.homeMember || !card.awayMember) return [];
+  const team = (member: LeagueMatchupTeamSummary, categoryWins: number) => ({
+    teamName: member.teamName,
+    teamLogoUrl: member.teamLogoUrl,
+    ...(member.teamLogoFraming ? { teamLogoFraming: member.teamLogoFraming } : {}),
+    categoryWins,
+  });
+  return [
+    {
+      id: card.id,
+      status: card.status,
+      isViewer,
+      home: team(card.homeMember, card.homeCategoryWins),
+      away: team(card.awayMember, card.awayCategoryWins),
+    },
+  ];
 }
 
 /**

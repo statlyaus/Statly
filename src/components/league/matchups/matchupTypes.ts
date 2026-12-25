@@ -70,12 +70,42 @@ export interface MatchupCategoryRow {
   winner: 'home' | 'away' | 'draw';
 }
 
+/** A player's AFL game. Footywire has no in-game score, so only a final result carries points. */
+export type MatchupPlayerGame =
+  | { state: 'BYE' }
+  | {
+      state: ClubStripGame['state'];
+      opponent: string;
+      points: number | null;
+      opponentPoints: number | null;
+      startsAt: string | null;
+    };
+
+/** One of the round's matchups on the league scoreboard. */
+export interface LeagueMatchupSummary {
+  id: string;
+  status: 'SCHEDULED' | 'LIVE' | 'FINAL';
+  isViewer: boolean;
+  home: LeagueMatchupSummaryTeam;
+  away: LeagueMatchupSummaryTeam;
+}
+
+export interface LeagueMatchupSummaryTeam {
+  teamName: string;
+  teamLogoUrl: string | null;
+  teamLogoFraming?: TeamSymbolFraming;
+  categoryWins: number;
+}
+
 export interface MatchupPlayerContribution {
   playerId: string;
   name: string;
   position: string;
   slot: string;
   slotIndex: number;
+  /** His AFL club and its game this round. */
+  club?: string;
+  game?: MatchupPlayerGame;
   total: number;
   hasStats?: boolean;
   /** No Losers: the club result's multiplier, or a result not stored yet. */
@@ -96,13 +126,13 @@ export interface MatchupReadModel {
   fixtureGenerationMode?: 'AUTOMATIC' | 'MANUAL';
   availableRounds?: number[];
   matchups: MatchupModel[];
+  /** Every two-team matchup of the round, the viewer's first. */
+  leagueMatchups?: LeagueMatchupSummary[];
   /** No Losers leagues: the round's AFL games and stored results. */
   noLosersRound?: { games: ClubStripGame[] };
   roundContext?: { phase?: 'REGULAR' | 'FINALS'; status?: string } | null;
   permissions?: { canManage?: boolean };
 }
-
-/** How often Live Scoring refetches while a matchup is live and the tab is visible. */
 
 export function formatDateTime(value: string | null | undefined, timeZone?: string): string | null {
   if (!value) return null;
@@ -162,5 +192,3 @@ export function matchupResultLine(matchup: MatchupModel): string {
     ? `${leader} won ${Math.max(home, away)}–${Math.min(home, away)}${drawn}`
     : `${leader} lead by ${margin} ${margin === 1 ? 'category' : 'categories'}${drawn}`;
 }
-
-/** Same score line as the league overview: teams either side, categories won, one result line. */
