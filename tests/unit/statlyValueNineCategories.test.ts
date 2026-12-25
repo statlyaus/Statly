@@ -31,23 +31,22 @@ const zero: PlayerStats = {
 };
 
 describe('Statly value', () => {
-  it('is a weighted per-game sum of the nine league categories', () => {
+  it('is a weighted per-game sum of the counting categories in the nine-category preset', () => {
     const value = calculateTotalValue({
       ...zero,
       games: 2,
       goals: 4,
+      scoreInvolvements: 10,
+      metresGained: 400,
+      contestedPossessions: 20,
+      clearances: 10,
       tackles: 10,
-      inside50s: 6,
       intercepts: 4,
       contestedMarks: 2,
-      rebound50s: 2,
-      contestedPossessions: 20,
-      effectiveDisposals: 30,
-      scoreInvolvements: 10,
     });
 
-    // Per game: 2*6 + 5*4 + 3*2 + 2*4 + 1*4 + 1*3 + 10*3 + 15*1 + 5*2 = 108
-    expect(value).toBe(108);
+    // Per game: 2*6 + 5*2 + 200*0.05 + 10*3 + 5*3 + 5*4 + 2*4 + 1*4 = 109
+    expect(value).toBe(109);
   });
 
   it('ignores time on ground, disposal efficiency and stats outside the nine', () => {

@@ -249,7 +249,7 @@ describe('draft players read model route', () => {
       expect.arrayContaining([
         expect.objectContaining({ category: 'goals', value: 0.5, zScore: 0 }),
         expect.objectContaining({ category: 'tackles', value: 4, zScore: 0 }),
-        expect.objectContaining({ category: 'inside50s', value: 3, zScore: 0 }),
+        expect.objectContaining({ category: 'metresGained', value: 300, zScore: 0 }),
       ])
     );
     expect(calebDaniel.statlyZMissingCategories).toEqual([]);

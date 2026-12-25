@@ -8,14 +8,14 @@ const player = {
   position: '',
   categories: {
     goals: 2,
+    scoreInvolvements: 7,
+    metresGained: 480,
+    contestedPossessions: 12,
+    clearances: 6,
     tackles: null,
-    inside50s: 4,
     intercepts: 1,
     contestedMarks: 0,
-    rebound50s: 2,
-    contestedPossessions: 12,
-    effectiveDisposals: 25,
-    scoreInvolvements: 7,
+    disposalEffPct: 81.5,
   },
   hitouts: null,
   round: 3,
@@ -55,7 +55,7 @@ describe('Match Centre players tab', () => {
       'href',
       '/players/ply_nick_daicos'
     );
-    expect(valueFor('I50')).toBe('4');
+    expect(valueFor('CL')).toBe('6');
     expect(valueFor('T')).toBe('-');
     expect(valueFor('CP')).toBe('12');
     expect(valueFor('HO')).toBe('-');

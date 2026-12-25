@@ -12,7 +12,11 @@ import {
 } from '@/components/ui/controlStyles';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { cn } from '@/lib/utils';
-import { FANTASY_CATEGORIES, REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
+import {
+  FANTASY_CATEGORIES,
+  formatStatValue,
+  REAL_DATA_NINE_CATEGORY_PRESET,
+} from '@/types/fantasyCategories';
 
 type RankingCategory = (typeof REAL_DATA_NINE_CATEGORY_PRESET)[number];
 type RankingsSortKey = 'rank' | 'playerName' | 'games' | 'overall' | RankingCategory;
@@ -28,13 +32,15 @@ export interface PlayerCategoryRanking {
   games: number;
   overall: number;
   rank: number;
-  categories: Record<
-    RankingCategory,
-    {
-      /** Null when the player never reported the stat. */
-      perGame: number | null;
-      zScore: number | null;
-    }
+  categories: Partial<
+    Record<
+      RankingCategory,
+      {
+        /** Null when the player never reported the stat. */
+        perGame: number | null;
+        zScore: number | null;
+      }
+    >
   >;
 }
 
@@ -395,7 +401,9 @@ function NineCategoryRankingsTable({
                           )}
                         >
                           <div className={`rounded px-1 py-1 text-xs ${getStatColor(z)}`}>
-                            <div className="font-bold">{perGame.toFixed(1)}</div>
+                            <div className="font-bold">
+                              {formatStatValue(perGame, FANTASY_CATEGORIES[cat])}
+                            </div>
                             <div className="mt-0.5 opacity-80">
                               {tier.icon}
                               <span className="sr-only"> {tier.label}</span>

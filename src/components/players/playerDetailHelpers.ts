@@ -28,8 +28,10 @@ export function readPlayerNumber(player: Player, key: string): number | null {
     goalAssists: ['goal_assists'],
     inside50s: ['inside_50s'],
     rebound50s: ['rebound_50s'],
+    metresGained: ['metres_gained'],
     scoreInvolvements: ['score_involvements'],
     effectiveDisposals: ['effective_disposals'],
+    disposalEffPct: ['disposal_efficiency', 'disposalEfficiency'],
     contestedMarks: ['contested_marks'],
     contestedPossessions: ['contested_possessions'],
   };
