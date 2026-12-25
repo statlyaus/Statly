@@ -135,21 +135,10 @@ jobs:
         timeout-minutes: 10
         run: node Scripts/ci/fantasy-migration-gate.mjs
 
-      - name: Build changed images via Cloud Build
+      - name: Prepare image tag and web build config
         env:
           DEPLOY_WEB: ${{ needs.detect-targets.outputs.web }}
-          DEPLOY_SOCKET: ${{ needs.detect-targets.outputs.socket }}
-          DEPLOY_WORKER: ${{ needs.detect-targets.outputs.worker }}
-          DEPLOY_ETL: ${{ needs.detect-targets.outputs.etl }}
           SHORT_SHA: ${{ github.sha }}
-          NEXT_PUBLIC_FIREBASE_API_KEY: ${{ vars.NEXT_PUBLIC_FIREBASE_API_KEY }}
-          NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ vars.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }}
-          NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID }}
-          NEXT_PUBLIC_FIREBASE_APP_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_APP_ID }}
-          NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ vars.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET }}
-          NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
-          NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID }}
-          NEXT_PUBLIC_GIPHY_WEB_SDK_KEY: ${{ vars.NEXT_PUBLIC_GIPHY_WEB_SDK_KEY }}
         run: |
           set -euo pipefail
           TAG="v1-${SHORT_SHA:0:8}"
@@ -161,83 +150,79 @@ jobs:
             NEXT_PUBLIC_SOCKET_URL=$(gcloud run services describe statly-fantasy-web \
               --project="$GCP_PROJECT_ID" --region="$CLOUD_RUN_HTTP_REGION" --format=json \
               | python3 -c 'import json,sys; env=json.load(sys.stdin)["spec"]["template"]["spec"]["containers"][0]["env"]; print(next(e["value"] for e in env if e["name"] == "NEXT_PUBLIC_SOCKET_URL"))')
-            export NEXT_PUBLIC_SOCKET_URL
+            echo "NEXT_PUBLIC_SOCKET_URL=${NEXT_PUBLIC_SOCKET_URL}" >> "$GITHUB_ENV"
           fi
 
-          python3 - <<'PY'
-          import json, os
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
-          repo = os.environ["AR_REPO"]
-          tag = f"v1-{os.environ['SHORT_SHA'][:8]}"
-          steps = []
-          images = []
+      - name: Log in to Artifact Registry
+        run: |
+          set -euo pipefail
+          gcloud auth print-access-token \
+            | docker login -u oauth2accesstoken --password-stdin "${AR_REGION}-docker.pkg.dev"
 
-          if os.environ.get("DEPLOY_WEB") == "true":
-              img = f"{repo}/web:{tag}"
-              args = ["build", "-t", img]
-              for key in [
-                  "NEXT_PUBLIC_FIREBASE_API_KEY",
-                  "NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN",
-                  "NEXT_PUBLIC_FIREBASE_PROJECT_ID",
-                  "NEXT_PUBLIC_FIREBASE_APP_ID",
-                  "NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET",
-                  "NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID",
-                  "NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID",
-                  "NEXT_PUBLIC_GIPHY_WEB_SDK_KEY",
-                  "NEXT_PUBLIC_SOCKET_URL",
-              ]:
-                  val = os.environ.get(key, "")
-                  if val:
-                      args.extend(["--build-arg", f"{key}={val}"])
-              args.append(".")
-              steps.append({"id": "build-web", "name": "gcr.io/cloud-builders/docker", "args": args, "waitFor": ["-"]})
-              images.append(img)
+      - name: Build and push web image
+        if: needs.detect-targets.outputs.web == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: web
+          platforms: linux/amd64
+          provenance: false
+          push: true
+          tags: ${{ env.AR_REPO }}/web:${{ env.IMAGE_TAG }}
+          cache-from: type=gha,scope=fantasy-web
+          cache-to: type=gha,mode=max,scope=fantasy-web
+          build-args: |
+            NEXT_PUBLIC_FIREBASE_API_KEY=${{ vars.NEXT_PUBLIC_FIREBASE_API_KEY }}
+            NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=${{ vars.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }}
+            NEXT_PUBLIC_FIREBASE_PROJECT_ID=${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID }}
+            NEXT_PUBLIC_FIREBASE_APP_ID=${{ vars.NEXT_PUBLIC_FIREBASE_APP_ID }}
+            NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=${{ vars.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET }}
+            NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=${{ vars.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
+            NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=${{ vars.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID }}
+            NEXT_PUBLIC_GIPHY_WEB_SDK_KEY=${{ vars.NEXT_PUBLIC_GIPHY_WEB_SDK_KEY }}
+            NEXT_PUBLIC_SOCKET_URL=${{ env.NEXT_PUBLIC_SOCKET_URL }}
 
-          if os.environ.get("DEPLOY_SOCKET") == "true":
-              img = f"{repo}/socket:{tag}"
-              steps.append({
-                  "id": "build-socket",
-                  "name": "gcr.io/cloud-builders/docker",
-                  "args": ["build", "--target", "socket", "-t", img, "."],
-                  "waitFor": ["-"],
-              })
-              images.append(img)
+      - name: Build and push socket image
+        if: needs.detect-targets.outputs.socket == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: socket
+          platforms: linux/amd64
+          provenance: false
+          push: true
+          tags: ${{ env.AR_REPO }}/socket:${{ env.IMAGE_TAG }}
+          cache-from: type=gha,scope=fantasy-server
+          cache-to: type=gha,mode=max,scope=fantasy-server
 
-          if os.environ.get("DEPLOY_WORKER") == "true":
-              img = f"{repo}/worker:{tag}"
-              steps.append({
-                  "id": "build-worker",
-                  "name": "gcr.io/cloud-builders/docker",
-                  "args": ["build", "--target", "worker", "-t", img, "."],
-                  "waitFor": ["-"],
-              })
-              images.append(img)
+      - name: Build and push worker image
+        if: needs.detect-targets.outputs.worker == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: worker
+          platforms: linux/amd64
+          provenance: false
+          push: true
+          tags: ${{ env.AR_REPO }}/worker:${{ env.IMAGE_TAG }}
+          cache-from: type=gha,scope=fantasy-server
+          cache-to: type=gha,mode=max,scope=fantasy-server
 
-          if os.environ.get("DEPLOY_ETL") == "true":
-              img = f"{repo}/etl:{tag}"
-              steps.append({
-                  "id": "build-etl",
-                  "name": "gcr.io/cloud-builders/docker",
-                  "args": ["build", "-f", "etl/Dockerfile", "-t", img, "etl"],
-                  "waitFor": ["-"],
-              })
-              images.append(img)
-
-          cfg = {
-              "steps": steps,
-              "images": images,
-              "options": {"machineType": "E2_HIGHCPU_8", "logging": "CLOUD_LOGGING_ONLY"},
-          }
-          with open("/tmp/cloudbuild-deploy.json", "w") as f:
-              json.dump(cfg, f, indent=2)
-          print("Targets to build:", [s["id"] for s in steps])
-          PY
-
-          gcloud builds submit . \
-            --project="$GCP_PROJECT_ID" \
-            --region="$AR_REGION" \
-            --config=/tmp/cloudbuild-deploy.json \
-            --timeout=20m
+      - name: Build and push etl image
+        if: needs.detect-targets.outputs.etl == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: etl
+          file: etl/Dockerfile
+          platforms: linux/amd64
+          provenance: false
+          push: true
+          tags: ${{ env.AR_REPO }}/etl:${{ env.IMAGE_TAG }}
+          cache-from: type=gha,scope=fantasy-etl
+          cache-to: type=gha,mode=max,scope=fantasy-etl
 
       - name: Roll out updated Cloud Run workloads
         env:

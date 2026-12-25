@@ -10,7 +10,7 @@ describe('fantasy migration gate', () => {
     const gate = workflow.indexOf('run: node Scripts/ci/fantasy-migration-gate.mjs');
 
     expect(gate).toBeGreaterThan(workflow.indexOf('google-github-actions/setup-gcloud'));
-    expect(gate).toBeLessThan(workflow.indexOf('gcloud builds submit'));
+    expect(gate).toBeLessThan(workflow.indexOf('docker/build-push-action'));
     expect(gate).toBeLessThan(workflow.indexOf('gcloud run services update'));
   });
 
