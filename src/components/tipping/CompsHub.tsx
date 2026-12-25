@@ -74,6 +74,10 @@ export function CompsHub({
   const [showRules, setShowRules] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [alreadyIn, setAlreadyIn] = useState<{ compId: string; message: string } | null>(null);
+  // Set at once, so a second click before the buttons redraw cannot join or start twice.
+  const submittingRef = useRef(false);
+  const submitting = joining || creating;
 
   function requireDisplayName(): boolean {
     if (displayName.trim()) {
@@ -92,46 +96,49 @@ export function CompsHub({
     setJoinCode(parsed.value);
     setCodeExtractedFromLink(parsed.extracted);
     if (joinError) setJoinError(null);
+    if (alreadyIn) setAlreadyIn(null);
   }
 
   async function join(event: FormEvent) {
     event.preventDefault();
-    if (!requireDisplayName()) return;
+    if (submittingRef.current || !requireDisplayName()) return;
+    submittingRef.current = true;
     setJoining(true);
     setJoinError(null);
-    try {
-      const result = await joinTippingComp({ code: joinCode, displayName });
-      if (!result.ok) {
-        setJoinError(`Not joined. ${result.error}`);
-        return;
-      }
-      router.push(`/tipping/comps/${result.data.id}`);
-    } finally {
+    setAlreadyIn(null);
+    const result = await joinTippingComp({ code: joinCode, displayName });
+    if (!result.ok) {
+      if (result.compId) setAlreadyIn({ compId: result.compId, message: result.error });
+      else setJoinError(`Not joined. ${result.error}`);
+      submittingRef.current = false;
       setJoining(false);
+      return;
     }
+    // The forms stay locked until the comp's page replaces them.
+    router.push(`/tipping/comps/${result.data.id}`);
   }
 
   async function create(event: FormEvent) {
     event.preventDefault();
-    if (!requireDisplayName()) return;
+    if (submittingRef.current || !requireDisplayName()) return;
+    submittingRef.current = true;
     setCreating(true);
     setCreateError(null);
-    try {
-      const result = await createTippingComp({
-        name: compName,
-        displayName,
-        missedTip: rule,
-        perfectRoundBonus: bonus,
-        jokerEnabled,
-      });
-      if (!result.ok) {
-        setCreateError(`Comp not created. ${result.error}`);
-        return;
-      }
-      router.push(`/tipping/comps/${result.data.id}`);
-    } finally {
+    const result = await createTippingComp({
+      name: compName,
+      displayName,
+      missedTip: rule,
+      perfectRoundBonus: bonus,
+      jokerEnabled,
+    });
+    if (!result.ok) {
+      setCreateError(`Comp not created. ${result.error}`);
+      submittingRef.current = false;
       setCreating(false);
+      return;
     }
+    // The forms stay locked until the comp's page replaces them.
+    router.push(`/tipping/comps/${result.data.id}`);
   }
 
   const missedTipSummary =
@@ -326,9 +333,23 @@ export function CompsHub({
                 {joinError}
               </p>
             ) : null}
+            {alreadyIn ? (
+              <div
+                role="alert"
+                className={cn(
+                  alertStyles({ tone: 'info' }),
+                  'flex flex-wrap items-center justify-between gap-3 p-3 font-sans text-sm'
+                )}
+              >
+                {alreadyIn.message}
+                <Link href={`/tipping/comps/${alreadyIn.compId}`} className={buttonStyles()}>
+                  Open comp
+                </Link>
+              </div>
+            ) : null}
             <button
               type="submit"
-              disabled={joining || !joinCode.trim()}
+              disabled={submitting || !joinCode.trim()}
               className={buttonStyles({ variant: hasInitialCode ? 'primary' : 'outline' })}
             >
               {joining ? 'Joining comp' : 'Join comp'}
@@ -462,7 +483,7 @@ export function CompsHub({
             ) : null}
             <button
               type="submit"
-              disabled={creating || !compName.trim()}
+              disabled={submitting || !compName.trim()}
               className={buttonStyles({ variant: hasInitialCode ? 'outline' : 'primary' })}
             >
               {creating ? 'Starting comp' : 'Start comp'}

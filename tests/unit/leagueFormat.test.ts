@@ -168,12 +168,10 @@ describe('clearing the Bloodsucker when they leave (BR-07)', () => {
       // The League row lock (a no-op UPDATE) finds the league.
       $executeRaw: vi.fn(async () => 1),
       league: {
-        findUnique: vi.fn(async () => ({
-          id: 'league-1',
-          ownerId: 'owner-user',
-          members,
-          drafts: [],
-        })),
+        findUnique: vi.fn(async ({ where }: { where: { id?: string } }) =>
+          where.id ? { id: 'league-1', ownerId: 'owner-user', members, drafts: [] } : null
+        ),
+        update: vi.fn(async () => ({})),
       },
       leagueMember: { update: vi.fn(async () => ({})) },
     };

@@ -25,7 +25,14 @@ export async function POST(request: NextRequest) {
   const limit = await checkRateLimit(request, { userId });
   if (!limit.success) {
     const response = tippingJson(
-      { success: false, error: 'Too many tries. Wait a few minutes, then try again.' },
+      {
+        success: false,
+        // 503 means the limiter itself is down, so the wait is not the person's doing.
+        error:
+          limit.status === 503
+            ? 'Something is wrong at our end. Try again shortly.'
+            : 'Too many tries. Wait a few minutes, then try again.',
+      },
       limit.status
     );
     for (const [name, value] of Object.entries(limit.headers)) response.headers.set(name, value);

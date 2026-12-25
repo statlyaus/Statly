@@ -22,14 +22,21 @@ function normalizeInviteCode(code: string): string {
  */
 async function joinPrismaLeague(
   leagueId: string,
+  inviteCode: string,
   userId: string,
   teamName: string | undefined
 ): Promise<NextResponse | null> {
-  const result = await joinLeague({ leagueId, userId, teamName });
+  const result = await joinLeague({ leagueId, inviteCode, userId, teamName });
   if (!result.ok) {
     if (result.code === 'league-not-found') return null;
     return NextResponse.json(
-      { success: false, error: result.message, code: result.code },
+      {
+        success: false,
+        error: result.message,
+        code: result.code,
+        // The command answers this only for an active member, so the id reaches nobody else.
+        ...(result.code === 'already-member' && { leagueId }),
+      },
       {
         status: result.code === 'competition-published' ? 409 : 400,
         headers: PRIVATE_NO_STORE_HEADERS,
@@ -75,7 +82,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const limit = await checkJoinRateLimit(req, { userId });
   if (!limit.success) {
     const response = NextResponse.json(
-      { success: false, error: 'Too many join attempts. Wait a few minutes, then try again.' },
+      {
+        success: false,
+        // 503 means the limiter itself is down, so the wait is not the person's doing.
+        error:
+          limit.status === 503
+            ? 'You have not joined the league. Something is wrong at our end. Try again shortly.'
+            : 'Too many join attempts. Wait a few minutes, then try again.',
+      },
       { status: limit.status, headers: PRIVATE_NO_STORE_HEADERS }
     );
     for (const [name, value] of Object.entries(limit.headers)) response.headers.set(name, value);
@@ -106,7 +120,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     // Prisma owns membership: a code with no Prisma league is not found, never decided from Firestore.
     const prismaLeagueId = await findPrismaLeagueIdByInviteCode(normalizedCode);
     const prismaJoin =
-      prismaLeagueId && (await joinPrismaLeague(prismaLeagueId, userId, requestedTeamName));
+      prismaLeagueId &&
+      (await joinPrismaLeague(prismaLeagueId, normalizedCode, userId, requestedTeamName));
     if (prismaJoin) {
       return prismaJoin;
     }

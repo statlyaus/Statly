@@ -7,7 +7,13 @@ const CONNECTION_ERROR = 'Check your connection and try again.';
 
 export type TippingActionResult<T = undefined> =
   | { readonly ok: true; readonly data: T }
-  | { readonly ok: false; readonly error: string; readonly code?: string };
+  | {
+      readonly ok: false;
+      readonly error: string;
+      readonly code?: string;
+      /** Set when joining a comp the person is already in. */
+      readonly compId?: string;
+    };
 
 export type TipRefusalReason = 'locked' | 'club-not-playing' | 'not-in-round';
 
@@ -67,12 +73,15 @@ async function requestJson<T>(
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const json = (await response.json().catch(() => null)) as
-      { success: true; data: T } | { success: false; error?: string; code?: string } | null;
+      | { success: true; data: T }
+      | { success: false; error?: string; code?: string; compId?: string }
+      | null;
     if (!response.ok || !json || !json.success) {
       return {
         ok: false,
         error: json && !json.success && json.error ? json.error : fallbackError,
         code: json && !json.success ? json.code : undefined,
+        ...(json && !json.success && json.compId ? { compId: json.compId } : {}),
       };
     }
     return { ok: true, data: json.data };

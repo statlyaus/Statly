@@ -303,6 +303,7 @@ describe('league membership route Firestore architecture', () => {
         left: false,
         leftAt: new Date('2026-12-13T01:00:00.000Z'),
         draftId: 'draft-1',
+        inviteCode: 'NEWCODE2',
       },
     });
 
@@ -321,6 +322,7 @@ describe('league membership route Firestore architecture', () => {
     expect(body.data).toMatchObject({
       removedUserId: 'target-user',
       memberCount: 2,
+      inviteCode: 'NEWCODE2',
     });
     expect(memberCommandMocks.removeLeagueMember).toHaveBeenCalledWith({
       leagueId: 'league-1',

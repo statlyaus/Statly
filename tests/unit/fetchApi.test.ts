@@ -45,6 +45,25 @@ describe('fetchApi', () => {
     expect(new Headers(init?.headers).get('Content-Type')).toBe('application/json');
   });
 
+  it('keeps the refusal body on the error, for a caller that needs more than its message', async () => {
+    const body = { success: false, error: 'You are already in it.', leagueId: 'league-1' };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify(body), {
+          status: 400,
+          headers: { 'content-type': 'application/json' },
+        })
+      )
+    );
+
+    await expect(fetchApi('leagues/join')).rejects.toMatchObject({
+      message: 'You are already in it.',
+      status: 400,
+      body,
+    });
+  });
+
   it('attaches the signed-in development user to internal API requests', async () => {
     vi.stubEnv('NEXT_PUBLIC_STATLY_ENABLE_DEV_AUTH', 'true');
     const localPassphrase = resolveLocalDevelopmentAuthPhrase();

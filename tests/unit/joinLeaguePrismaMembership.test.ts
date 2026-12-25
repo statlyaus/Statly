@@ -76,6 +76,24 @@ describe('join league route membership authority', () => {
     expect(mocks.findPrismaLeagueIdByInviteCode).not.toHaveBeenCalled();
   });
 
+  it('says the problem is at our end, and lets nobody through, when the limiter is down', async () => {
+    mocks.checkJoinRateLimit.mockResolvedValueOnce({
+      success: false,
+      status: 503,
+      headers: { 'Retry-After': '5' },
+    });
+
+    const response = await join({ code: 'PRISMA12' });
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get('Retry-After')).toBe('5');
+    expect((await response.json()).error).toBe(
+      'You have not joined the league. Something is wrong at our end. Try again shortly.'
+    );
+    expect(mocks.findPrismaLeagueIdByInviteCode).not.toHaveBeenCalled();
+    expect(mocks.joinLeague).not.toHaveBeenCalled();
+  });
+
   it('joins a Prisma league through the Prisma command without Firestore projection', async () => {
     mocks.findPrismaLeagueIdByInviteCode.mockResolvedValue('league-1');
 
@@ -86,6 +104,7 @@ describe('join league route membership authority', () => {
     expect(mocks.findPrismaLeagueIdByInviteCode).toHaveBeenCalledWith('PRISMA12');
     expect(mocks.joinLeague).toHaveBeenCalledWith({
       leagueId: 'league-1',
+      inviteCode: 'PRISMA12',
       userId: 'joining-user',
       teamName: 'New Team',
     });
@@ -108,7 +127,7 @@ describe('join league route membership authority', () => {
       "This league's fixtures are already set, so it isn't taking new teams.",
       409,
     ],
-    ['already-member', 'Already a member of this league', 400],
+    ['already-member', 'You are already in Prisma League.', 400],
     ['team-name-taken', 'Team name already taken', 400],
   ] as const)('reports the %s command refusal', async (code, message, status) => {
     mocks.findPrismaLeagueIdByInviteCode.mockResolvedValue('league-1');
@@ -119,6 +138,8 @@ describe('join league route membership authority', () => {
 
     expect(response.status).toBe(status);
     expect(body).toMatchObject({ success: false, error: message });
+    // Only someone already in the league learns its id.
+    expect(body.leagueId).toBe(code === 'already-member' ? 'league-1' : undefined);
   });
 
   it('reports an unknown code as not found', async () => {

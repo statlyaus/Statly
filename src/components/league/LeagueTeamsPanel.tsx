@@ -53,7 +53,7 @@ export function LeagueTeamsPanel({
     const confirmed = await confirm({
       title: `Remove ${teamLabel}?`,
       description:
-        'This removes the manager from the league and frees their spot. This cannot be undone.',
+        'This removes the manager from the league, frees their spot and changes the invite code. This cannot be undone.',
       confirmLabel: 'Remove manager',
       tone: 'danger',
     });
@@ -86,10 +86,16 @@ export function LeagueTeamsPanel({
 
       const nextMembers = members.filter((candidate) => candidate.userId !== member.userId);
       onMembersChange?.(nextMembers);
-      if (!onMembersChange) {
-        router.refresh?.();
-      }
-      setTeamActionMessage({ type: 'success', text: `${member.teamName} removed.` });
+      // The removal also changed the invite code, which other tabs show.
+      router.refresh?.();
+      const inviteCode = isRecord(payload.data) ? payload.data.inviteCode : null;
+      setTeamActionMessage({
+        type: 'success',
+        text:
+          typeof inviteCode === 'string'
+            ? `${member.teamName} removed. The new invite code is ${inviteCode}. The old code and link no longer work.`
+            : `${member.teamName} removed. The old invite code and link no longer work.`,
+      });
     } catch (error) {
       setTeamActionMessage({
         type: 'error',

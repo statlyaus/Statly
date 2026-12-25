@@ -40,17 +40,26 @@ function buildJoinReturnPath(code: string, teamName: string): string {
   return query ? `/leagues/join?${query}` : '/leagues/join';
 }
 
+/** The league to open when the join was refused because this person is already in it. */
+function alreadyMemberLeagueId(err: unknown): string | null {
+  const body = (err as { body?: { code?: unknown; leagueId?: unknown } | null } | null)?.body;
+  return body?.code === 'already-member' && typeof body.leagueId === 'string'
+    ? body.leagueId
+    : null;
+}
+
 export default function JoinLeaguePage(): ReactElement {
   const [code, setCode] = useState('');
   const [teamName, setTeamName] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [alreadyIn, setAlreadyIn] = useState<{ leagueId: string; message: string } | null>(null);
   const [joinedLeague, setJoinedLeague] = useState<{
     id: string;
     name: string;
     draftDate?: string;
   } | null>(null);
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -86,6 +95,7 @@ export default function JoinLeaguePage(): ReactElement {
 
     setLoading(true);
     setError('');
+    setAlreadyIn(null);
 
     try {
       const result = await fetchApi('leagues/join', {
@@ -101,7 +111,10 @@ export default function JoinLeaguePage(): ReactElement {
 
       setJoinedLeague(result.data.league);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to join league.');
+      const message = err instanceof Error ? err.message : 'Failed to join league.';
+      const leagueId = alreadyMemberLeagueId(err);
+      if (leagueId) setAlreadyIn({ leagueId, message });
+      else setError(message);
     } finally {
       setLoading(false);
     }
@@ -123,6 +136,14 @@ export default function JoinLeaguePage(): ReactElement {
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
   };
+
+  if (authLoading && !user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-muted px-4 py-10">
+        <Spinner label="Checking your sign-in" />
+      </div>
+    );
+  }
 
   if (!user) {
     const activeInviteCode = code || searchCode;
@@ -223,6 +244,7 @@ export default function JoinLeaguePage(): ReactElement {
                 onChange={(e) => {
                   setCode(normalizeInviteCode(e.target.value));
                   if (error) setError('');
+                  if (alreadyIn) setAlreadyIn(null);
                 }}
                 placeholder="ABCD1234"
                 autoComplete="off"
@@ -273,6 +295,21 @@ export default function JoinLeaguePage(): ReactElement {
                 className={cn(alertStyles({ tone: 'error' }), 'px-4 py-3 text-sm font-medium')}
               >
                 {error}
+              </div>
+            )}
+
+            {alreadyIn && (
+              <div
+                role="alert"
+                className={cn(
+                  alertStyles({ tone: 'info' }),
+                  'flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm font-medium'
+                )}
+              >
+                {alreadyIn.message}
+                <Link href={`/leagues/${alreadyIn.leagueId}`} className={buttonStyles()}>
+                  Open league
+                </Link>
               </div>
             )}
 

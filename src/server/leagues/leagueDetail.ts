@@ -97,6 +97,7 @@ async function loadLeagueDetail(
               ),
             }
           : {}),
+        isCoCommissioner: member.isCoCommissioner,
         joinedAt: member.joinedAt.toISOString(),
         isActive: true,
         role: member.userId === prismaLeague.ownerId ? 'owner' : 'member',

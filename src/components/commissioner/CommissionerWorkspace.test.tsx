@@ -64,11 +64,17 @@ describe('CommissionerWorkspace', () => {
   });
 
   it('removes a manager after confirmation and refreshes the persisted list', async () => {
-    mocks.fetchApi.mockResolvedValue({ success: true, data: { memberCount: 1 } });
-    render(<CommissionerWorkspace leagues={[league()]} selectedLeagueId="league-1" />);
+    mocks.fetchApi.mockResolvedValue({
+      success: true,
+      data: { memberCount: 1, inviteCode: 'NEWCODE2' },
+    });
+    const { rerender } = render(
+      <CommissionerWorkspace leagues={[league()]} selectedLeagueId="league-1" />
+    );
 
     fireEvent.click(within(memberRow('Alpha FC')).getByRole('button', { name: 'Remove Alpha FC' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove manager' }));
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('The invite code changes');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove manager' }));
 
     await waitFor(() =>
       expect(mocks.fetchApi).toHaveBeenCalledWith('leagues/league-1/members', {
@@ -76,8 +82,49 @@ describe('CommissionerWorkspace', () => {
         body: JSON.stringify({ action: 'removeMember', targetUserId: 'alpha' }),
       })
     );
-    expect(await screen.findByRole('status')).toHaveTextContent('Alpha FC was removed.');
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Alpha FC was removed. The new invite code is NEWCODE2. The old code and link no longer work.'
+    );
     expect(mocks.refresh).toHaveBeenCalled();
+
+    rerender(
+      <CommissionerWorkspace
+        leagues={[league({ inviteCode: 'NEWCODE2' })]}
+        selectedLeagueId="league-1"
+      />
+    );
+    expect(screen.getByText(/of 8 teams/)).toHaveTextContent('Invite code NEWCODE2');
+  });
+
+  it('gets a new invite code only after confirmation', async () => {
+    mocks.fetchApi.mockResolvedValue({ success: true, data: { inviteCode: 'NEWCODE2' } });
+    render(<CommissionerWorkspace leagues={[league()]} selectedLeagueId="league-1" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'New invite code' }));
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      'The old code and invite link stop working.'
+    );
+    expect(mocks.fetchApi).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Get new code' }));
+
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
+    expect(mocks.fetchApi).toHaveBeenCalledExactlyOnceWith('leagues/league-1/invite/rotate', {
+      method: 'POST',
+    });
+    expect(screen.getByRole('status')).toHaveTextContent('The new invite code is NEWCODE2.');
+  });
+
+  it('says the invite code did not change when the request fails', async () => {
+    mocks.fetchApi.mockRejectedValue(new Error('Failed to rotate invite code.'));
+    render(<CommissionerWorkspace leagues={[league()]} selectedLeagueId="league-1" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'New invite code' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Get new code' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent('Invite code not changed. Try again.')
+    );
+    expect(mocks.refresh).not.toHaveBeenCalled();
   });
 
   it.each([
