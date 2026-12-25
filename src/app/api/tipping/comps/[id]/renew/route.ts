@@ -8,6 +8,7 @@ import {
   badBody,
   tippingFailure,
   tippingJson,
+  tippingRateLimited,
   tippingUnauthorized,
 } from '../../../tippingResponse';
 
@@ -25,12 +26,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!userId) return tippingUnauthorized();
   const limit = await checkRateLimit(request, { userId });
   if (!limit.success) {
-    const response = tippingJson(
-      { success: false, error: 'Too many requests. Wait a moment, then try again.' },
-      limit.status
-    );
-    for (const [name, value] of Object.entries(limit.headers)) response.headers.set(name, value);
-    return response;
+    return tippingRateLimited(limit, 'Too many requests. Wait a moment, then try again.');
   }
   const { id } = await params;
   // The body is optional: an empty one keeps the comp's name. A body that is there must be a JSON

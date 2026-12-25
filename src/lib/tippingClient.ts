@@ -3,7 +3,10 @@ import type { TippingMissedTipRule } from '@prisma/client';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type { TippingRoundView } from '@/server/tipping/readModels';
 
+/** Only when no answer came back: an answer means the connection worked. */
 const CONNECTION_ERROR = 'Check your connection and try again.';
+/** An answer with no message of its own. */
+const SERVER_ERROR = 'Something is wrong at our end. Try again shortly.';
 
 export type TippingActionResult<T = undefined> =
   | { readonly ok: true; readonly data: T }
@@ -64,7 +67,7 @@ async function requestJson<T>(
   url: string,
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   body?: unknown,
-  fallbackError = CONNECTION_ERROR
+  fallbackError = SERVER_ERROR
 ): Promise<TippingActionResult<T>> {
   try {
     const response = await authenticatedFetch(url, {
@@ -97,7 +100,7 @@ export function saveRoundTips(
     `/api/tipping/rounds/${input.season}/${input.round}`,
     'PUT',
     { tips: input.tips },
-    `Nothing changed. ${CONNECTION_ERROR}`
+    `Nothing changed. ${SERVER_ERROR}`
   );
 }
 
@@ -114,7 +117,7 @@ export function createTippingComp(
     '/api/tipping/comps',
     'POST',
     input,
-    `Nothing was saved. ${CONNECTION_ERROR}`
+    `Nothing was saved. ${SERVER_ERROR}`
   );
 }
 
@@ -147,7 +150,7 @@ export function renewTippingComp(
     `/api/tipping/comps/${encodeURIComponent(compId)}/renew`,
     'POST',
     input,
-    `Nothing was saved. ${CONNECTION_ERROR}`
+    `Nothing was saved. ${SERVER_ERROR}`
   );
 }
 
@@ -191,7 +194,7 @@ export async function saveAccountName(displayName: string): Promise<TippingActio
     });
     if (response.ok) return { ok: true, data: undefined };
     const json = (await response.json().catch(() => null)) as { error?: string } | null;
-    return { ok: false, error: json?.error ?? CONNECTION_ERROR };
+    return { ok: false, error: json?.error ?? SERVER_ERROR };
   } catch {
     return { ok: false, error: CONNECTION_ERROR };
   }

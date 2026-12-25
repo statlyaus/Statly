@@ -222,6 +222,38 @@ describe('what other players can see', () => {
   });
 });
 
+describe('a result that never comes', () => {
+  it('names the match to everyone, without saying who picked from it', async () => {
+    const game = setup(PLAYERS, [...ROUND_ONE, ...results(2, 5, 5, null)]);
+    const now = startOf(2, 2) + 6 * HOUR;
+    for (const viewer of ['uid-ann', 'uid-dan', 'uid-new']) {
+      expect((await game.view(viewer, now)).waitingOn).toEqual({
+        round: 2,
+        matches: [
+          {
+            homeTeam: 'Essendon',
+            awayTeam: 'Fremantle',
+            startTimeUtc: new Date(startOf(2, 2)).toISOString(),
+          },
+        ],
+      });
+    }
+    expect((await game.view('uid-ann', now - 1)).waitingOn).toBeNull();
+  });
+
+  it('says the viewer’s own result is late once the match cannot still be on', async () => {
+    const lastRound = FIXTURE.filter((row) => row.roundNumber <= 2);
+    const game = setup(PLAYERS, [...ROUND_ONE, ...results(2, 5, 5, null)], lastRound);
+    const now = startOf(2, 2) + 6 * HOUR;
+    expect((await game.card('uid-cat', now - 1)).pick?.resultLate).toBe(false);
+    expect((await game.card('uid-cat', now)).pick).toMatchObject({
+      outcome: 'pending',
+      resultLate: true,
+    });
+    expect((await game.card('uid-ann', now)).pick?.resultLate).toBe(false);
+  });
+});
+
 describe('names', () => {
   it('calls an account with no name of its own Player, and asks that player for one', async () => {
     const game = setup({
@@ -375,6 +407,7 @@ describe('the result', () => {
         startTimeUtc: new Date(startOf(2)).toISOString(),
         outcome: 'lost',
         margin: 7,
+        resultLate: false,
       },
       pickBy: null,
       out: null,

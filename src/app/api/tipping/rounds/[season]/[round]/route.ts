@@ -11,6 +11,7 @@ import {
   readJsonBody,
   tippingFailure,
   tippingJson,
+  tippingRateLimited,
   tippingUnauthorized,
 } from '../../../tippingResponse';
 
@@ -60,12 +61,7 @@ export async function PUT(request: NextRequest, { params }: Params) {
   if (!userId) return tippingUnauthorized();
   const limit = await checkSaveRateLimit(request, { userId });
   if (!limit.success) {
-    const response = tippingJson(
-      { success: false, error: 'Too many save requests. Wait a moment, then try again.' },
-      limit.status
-    );
-    for (const [name, value] of Object.entries(limit.headers)) response.headers.set(name, value);
-    return response;
+    return tippingRateLimited(limit, 'Too many save requests. Wait a moment, then try again.');
   }
   const { season, round } = await params;
   const parsed = parseRoundParams(season, round);

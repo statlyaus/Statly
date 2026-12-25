@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { fetchApi } from '@/lib/api';
 import { Spinner } from './ui/Spinner';
 import { ClubSquare } from './ui/ClubSquare';
+import { buttonStyles } from './ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { isAbortError } from '@/lib/utils';
 
@@ -30,6 +31,7 @@ export const RoundMatches = ({ round, season, initialMatches }: RoundMatchesProp
   const [matches, setMatches] = useState<ApiMatch[]>(initialMatches ?? []);
   const [loading, setLoading] = useState(!initialMatches);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!Number.isFinite(round)) return;
@@ -60,7 +62,7 @@ export const RoundMatches = ({ round, season, initialMatches }: RoundMatchesProp
       } catch (err) {
         if (isAbortError(err)) return;
         console.error('Failed to load match data for round', round, err);
-        if (mounted) setError('Failed to load match data for this round.');
+        if (mounted) setError('Matches for this round did not load.');
       } finally {
         if (mounted) setLoading(false);
       }
@@ -71,7 +73,7 @@ export const RoundMatches = ({ round, season, initialMatches }: RoundMatchesProp
       mounted = false;
       ac.abort();
     };
-  }, [round, season, initialMatches]);
+  }, [round, season, initialMatches, attempt]);
 
   if (loading) {
     return (
@@ -82,7 +84,20 @@ export const RoundMatches = ({ round, season, initialMatches }: RoundMatchesProp
   }
 
   if (error) {
-    return <p className="text-destructive-text text-center">{error}</p>;
+    return (
+      <div className="space-y-3 text-center">
+        <p role="alert" className="text-destructive-text">
+          {error}
+        </p>
+        <button
+          type="button"
+          onClick={() => setAttempt((count) => count + 1)}
+          className={buttonStyles()}
+        >
+          Try again
+        </button>
+      </div>
+    );
   }
 
   if (!matches.length) {

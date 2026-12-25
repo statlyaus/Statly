@@ -101,6 +101,7 @@ function view(changes: Partial<GauntletView> = {}): GauntletView {
     playersTotal: 2,
     outThisRound: [],
     outThisRoundTotal: 0,
+    waitingOn: null,
     matches: MATCHES,
     result: null,
     ...changes,
@@ -112,6 +113,7 @@ const openPick = {
   startTimeUtc: '2026-04-19T05:15:00.000Z',
   outcome: 'open' as const,
   margin: null,
+  resultLate: false,
 };
 const beforeRoundOne: Partial<GauntletView> = {
   round: 1,
@@ -269,6 +271,65 @@ describe('GauntletBoard picking', () => {
     await waitFor(() =>
       expect(savePick).toHaveBeenCalledWith(expect.objectContaining({ round: 7 }))
     );
+  });
+});
+
+describe('GauntletBoard waiting on a late result', () => {
+  const late = {
+    homeTeam: 'Carlton',
+    awayTeam: 'Collingwood',
+    startTimeUtc: '2026-04-16T09:30:00.000Z',
+  };
+  const other = {
+    homeTeam: 'Geelong',
+    awayTeam: 'Sydney',
+    startTimeUtc: '2026-04-18T09:30:00.000Z',
+  };
+
+  it.each(['in', 'out', 'closed'] as const)('names the match to a player who is %s', (phase) => {
+    render(<GauntletBoard view={view({ phase, waitingOn: { round: 5, matches: [late] } })} />);
+    expect(text()).toContain(
+      'Carlton v Collingwood (Thursday 16 April) in Round 5 still has no result. Nobody can win the Gauntlet until that match has a result or is recorded as abandoned.'
+    );
+  });
+
+  it('names every match when there are several, and none otherwise', () => {
+    const { rerender } = render(
+      <GauntletBoard view={view({ waitingOn: { round: 5, matches: [late, other] } })} />
+    );
+    expect(text()).toContain(
+      'Carlton v Collingwood (Thursday 16 April) and Geelong v Sydney (Saturday 18 April) in Round 5 still have no results. Nobody can win the Gauntlet until those matches have results or are recorded as abandoned.'
+    );
+    rerender(<GauntletBoard view={view()} />);
+    expect(text()).not.toContain('Nobody can win');
+  });
+
+  it('does not tell a player their match is on now when its result is late', () => {
+    const pick = {
+      club: 'Carlton',
+      startTimeUtc: late.startTimeUtc,
+      outcome: 'pending' as const,
+      margin: null,
+      resultLate: false,
+    };
+    const lastRound = {
+      round: 24,
+      pickerRound: 24,
+      nextRound: null,
+      pickBy: null,
+      roundUnderWay: true,
+      pick,
+    };
+    const { rerender } = render(<GauntletBoard view={view(lastRound)} />);
+    expect(text()).toContain('Your match is on now.');
+    expect(text()).toContain('In play at the MCG');
+    rerender(<GauntletBoard view={view({ ...lastRound, pick: { ...pick, resultLate: true } })} />);
+    expect(text()).toContain('Your match has no result yet.');
+    expect(text()).toContain('The match has no result yet. Win or draw and you stay in.');
+    expect(text()).not.toContain('on now');
+    expect(text()).not.toContain('In play at');
+    rerender(<GauntletCard card={view({ ...lastRound, pick: { ...pick, resultLate: true } })} />);
+    expect(text()).toContain('Carlton is your Round 24 pick and the match has no result yet.');
   });
 });
 

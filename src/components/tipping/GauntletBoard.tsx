@@ -2,7 +2,9 @@
 
 import type { ReactElement } from 'react';
 
+import { alertStyles } from '@/components/ui/controlStyles';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { cn } from '@/lib/utils';
 import type { GauntletView } from '@/server/tipping/gauntletView';
 
 import { ClubPicker } from './gauntlet/ClubPicker';
@@ -12,6 +14,7 @@ import {
   canPickNow,
   isPlayable,
   nextGauntletText,
+  waitingText,
   type PlayableGauntlet,
 } from './gauntlet/gauntletCopy';
 import { GauntletHeader } from './gauntlet/GauntletHeader';
@@ -130,9 +133,11 @@ export function GauntletBoard({ view }: { readonly view: GauntletView }): ReactE
   const picking =
     view.phase === 'entry' ||
     (view.phase === 'in' && (canPickNow(view) || aheadRound(view) !== null));
+  const waiting = waitingText(view);
   return (
     <div className="space-y-6">
       <GauntletHeader view={view} />
+      {waiting ? <p className={cn(alertStyles(), 'p-4 font-sans text-sm')}>{waiting}</p> : null}
       {picking ? (
         <Picking view={view} />
       ) : view.phase === 'in' ? (

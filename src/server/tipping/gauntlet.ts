@@ -12,6 +12,7 @@ import {
   clubConflict,
   clubsLeft,
   gauntletSeason,
+  isResultLate,
   pickedMatch,
   playGauntlet,
   roundInPlay,
@@ -156,6 +157,7 @@ function buildCard(
           startTimeUtc: current.match?.startTimeUtc.toISOString() ?? null,
           outcome: current.outcome,
           margin: current.margin,
+          resultLate: current.match !== null && isResultLate(current.match, season.now),
         }
       : null,
     pickBy: pickBy?.toISOString() ?? null,
@@ -444,6 +446,14 @@ export async function loadGauntletView(
     playersTotal: rows.length,
     outThisRound: capRows(outRows),
     outThisRoundTotal: outRows.length,
+    waitingOn: pool.waitingOn && {
+      round: pool.waitingOn.round,
+      matches: pool.waitingOn.matches.map(({ homeTeam, awayTeam, startTimeUtc }) => ({
+        homeTeam,
+        awayTeam,
+        startTimeUtc: startTimeUtc.toISOString(),
+      })),
+    },
     matches: picker ? toOptions(state, picker, userId, intel) : [],
     result: buildResult(pool, winners, userId, nameOf),
   };

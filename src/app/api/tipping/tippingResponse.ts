@@ -77,3 +77,22 @@ export async function readJsonBody(request: Request): Promise<Record<string, unk
 export function badBody(): NextResponse {
   return tippingJson({ success: false, error: 'The request body must be a JSON object.' }, 400);
 }
+
+/**
+ * The answer to a request the rate limiter refused. A 503 means the limiter itself is down, so the
+ * wait is not the person's doing; `tooMany` is only for someone over the limit.
+ */
+export function tippingRateLimited(
+  limit: { status: number; headers: Record<string, string> },
+  tooMany: string
+): NextResponse {
+  const response = tippingJson(
+    {
+      success: false,
+      error: limit.status === 503 ? 'Something is wrong at our end. Try again shortly.' : tooMany,
+    },
+    limit.status
+  );
+  for (const [name, value] of Object.entries(limit.headers)) response.headers.set(name, value);
+  return response;
+}

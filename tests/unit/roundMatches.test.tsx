@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RoundMatches } from '@/components/RoundMatches';
@@ -49,5 +49,23 @@ describe('RoundMatches', () => {
     expect(mocks.fetchApi).toHaveBeenCalledWith('matches?round=28&season=2025', {
       signal: expect.any(AbortSignal),
     });
+  });
+
+  it('loads the round again after a failure when asked', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.fetchApi.mockRejectedValueOnce(new Error('down'));
+    mocks.fetchApi.mockResolvedValueOnce({ data: [match('a', 'final')] });
+
+    render(<RoundMatches round={28} season={2025} />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Matches for this round did not load.'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText('Final')).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(mocks.fetchApi).toHaveBeenCalledTimes(2);
+    consoleError.mockRestore();
   });
 });

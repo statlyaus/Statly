@@ -470,7 +470,55 @@ describe('deciding the Gauntlet', () => {
       results: homeWins(1),
       players: { a: picks(null, 'ADE') },
     });
-    expect(pool).toEqual({ players: [], leftAfter: [], decided: null });
+    expect(pool).toEqual({ players: [], leftAfter: [], decided: null, waitingOn: null });
+  });
+});
+
+describe('the match everyone is waiting on', () => {
+  // Round 2's last match, WBD v WCE, never gets a result.
+  const players = { a: picks('ADE', 'CAR', 'ESS'), b: picks('ADE', 'WCE', 'ESS') };
+  const lastStart = startOf(2, 8);
+  const noResult = [...homeWins(1), ...homeWins(2, { WBD: null })];
+  const waitingAt = (
+    now: number,
+    results = noResult,
+    stored: Record<string, StoredGauntletPick[]> = players
+  ) => {
+    const { waitingOn } = play({ now: new Date(now), results, players: stored }).pool;
+    return waitingOn && [waitingOn.round, ...waitingOn.matches.map((match) => match.matchUid)];
+  };
+
+  it('is named once its result is late, and stays named as later rounds are played', () => {
+    expect(waitingAt(lastStart - 1)).toBeNull();
+    expect(waitingAt(lastStart + 6 * HOUR - 1)).toBeNull();
+    expect(waitingAt(lastStart + 6 * HOUR)).toEqual([2, '2026-R2-WBD-WCE']);
+    expect(waitingAt(after(3).getTime(), [...noResult, ...homeWins(3)])).toEqual([
+      2,
+      '2026-R2-WBD-WCE',
+    ]);
+  });
+
+  it('is not named when no player who can still win picked from it', () => {
+    expect(
+      waitingAt(after(2).getTime(), noResult, {
+        a: picks('ADE', 'CAR'),
+        b: picks('ADE', 'ESS'),
+        // Out in Round 1, so this Round 2 pick holds nobody up.
+        c: picks('BRI', 'WCE'),
+      })
+    ).toBeNull();
+    expect(waitingAt(after(2).getTime(), noResult, {})).toBeNull();
+  });
+
+  it('is cleared by an abandoned result, which keeps the player in', () => {
+    const { pool, player } = play({
+      now: after(2),
+      results: [...homeWins(1), ...homeWins(2, { WBD: 'abandoned' })],
+      players,
+    });
+    expect(pool.waitingOn).toBeNull();
+    expect(pool.leftAfter.at(-1)).toEqual({ round: 2, left: 2 });
+    expect(player('b').outRound).toBeNull();
   });
 });
 
