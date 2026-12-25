@@ -7,11 +7,13 @@ import type { League, LeagueMember } from '@/types/leagues';
 
 const authenticatedFetchMock = vi.hoisted(() => vi.fn());
 const routerPushMock = vi.hoisted(() => vi.fn());
+const routerRefreshMock = vi.hoisted(() => vi.fn());
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/leagues/league-1',
   useRouter: () => ({
     push: routerPushMock,
+    refresh: routerRefreshMock,
   }),
   useSearchParams: () => ({
     get: (key: string) => (key === 'tab' ? 'overview' : null),
@@ -295,6 +297,29 @@ describe('LeagueTabs overview snapshot', () => {
     ).toBeInTheDocument();
 
     expect(authenticatedFetchMock).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a refused read', { ok: false, status: 500, json: async () => ({ error: 'boom' }) }],
+    ['an answer with no claim list', { ok: true, status: 200, json: async () => ({}) }],
+  ])('retries the trade offers and waiver bids after %s', async (_label, failure) => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(failure)
+      .mockResolvedValue({ ok: true, json: async () => ({ claims: [], playersIndex: {} }) });
+    vi.stubGlobal('fetch', fetchMock);
+    authenticatedFetchMock.mockResolvedValue({ ok: true, json: async () => ({}) });
+    routerRefreshMock.mockClear();
+
+    render(<LeagueTabs league={league} members={members} currentUserId="user-2" />);
+
+    expect(await screen.findByText('Your waiver bids did not load.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again to load your waiver bids' }));
+    expect(await screen.findByText('No pending waiver bids.')).toBeInTheDocument();
+
+    // The digest comes from the server, so its retry asks the server for the page again.
+    fireEvent.click(screen.getByRole('button', { name: 'Try again to load your trade offers' }));
+    expect(routerRefreshMock).toHaveBeenCalledTimes(1);
   });
 
   it('leads with this round and the ladder once results exist', async () => {

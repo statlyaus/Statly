@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { isRecord } from './leagueTabPanelUtils';
 
 export type OverviewWaiverClaim = {
@@ -14,6 +14,8 @@ export type OverviewWaiversStatus = 'idle' | 'loading' | 'ready' | 'error';
 export function useOverviewWaiverClaims(leagueId: string, currentUserId: string | undefined) {
   const [overviewWaiverClaims, setOverviewWaiverClaims] = useState<OverviewWaiverClaim[]>([]);
   const [overviewWaiversStatus, setOverviewWaiversStatus] = useState<OverviewWaiversStatus>('idle');
+  const [attempt, setAttempt] = useState(0);
+  const retryOverviewWaivers = useCallback(() => setAttempt((current) => current + 1), []);
 
   useEffect(() => {
     if (!currentUserId) return;
@@ -28,16 +30,15 @@ export function useOverviewWaiverClaims(leagueId: string, currentUserId: string 
           `/api/leagues/${encodeURIComponent(leagueId)}/waivers?playersLimit=0&activityLimit=0`,
           { signal: controller.signal }
         );
-        const payload = (await response.json().catch(() => ({}))) as unknown;
+        const payload = (await response.json().catch(() => null)) as unknown;
 
-        if (!response.ok) {
+        // An answer with no claim list is a failed read, not a manager with no claims.
+        if (!response.ok || !isRecord(payload) || !Array.isArray(payload.claims)) {
           throw new Error(`status ${response.status}`);
         }
 
-        const claims = isRecord(payload) && Array.isArray(payload.claims) ? payload.claims : [];
-        const playersIndex =
-          isRecord(payload) && isRecord(payload.playersIndex) ? payload.playersIndex : {};
-        const pendingClaims = claims
+        const playersIndex = isRecord(payload.playersIndex) ? payload.playersIndex : {};
+        const pendingClaims = payload.claims
           .map((claim): OverviewWaiverClaim | null => {
             if (!isRecord(claim)) return null;
             const id = typeof claim.id === 'string' ? claim.id : null;
@@ -79,7 +80,7 @@ export function useOverviewWaiverClaims(leagueId: string, currentUserId: string 
     return () => {
       controller.abort();
     };
-  }, [currentUserId, leagueId]);
+  }, [attempt, currentUserId, leagueId]);
 
-  return { overviewWaiverClaims, overviewWaiversStatus };
+  return { overviewWaiverClaims, overviewWaiversStatus, retryOverviewWaivers };
 }

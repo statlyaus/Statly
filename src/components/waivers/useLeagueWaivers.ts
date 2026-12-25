@@ -241,6 +241,26 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
   const [activityHasMore, setActivityHasMore] = useState<boolean>(false);
   const [loadingMoreActivity, setLoadingMoreActivity] = useState<boolean>(false);
 
+  // Player search. `wanted` is what the search box says; `shown` is what the list on screen holds,
+  // which stays behind while a search runs and after one fails.
+  const [playersSearch, setPlayersSearchTerm] = useState('');
+  const [playersSearchStatus, setPlayersSearchStatus] = useState<'idle' | 'searching' | 'failed'>(
+    'idle'
+  );
+  const [playersSearchAttempt, setPlayersSearchAttempt] = useState(0);
+  const wantedPlayersSearch = useRef('');
+  const shownPlayersSearch = useRef('');
+  const lastPlayerRequest = useRef(0);
+  const shownPlayerRequest = useRef(0);
+  const setPlayersSearch = useCallback((term: string) => {
+    wantedPlayersSearch.current = term;
+    setPlayersSearchTerm(term);
+  }, []);
+  const retryPlayersSearch = useCallback(
+    () => setPlayersSearchAttempt((attempt) => attempt + 1),
+    []
+  );
+
   const loadWaiverSnapshot = useCallback(
     async ({
       signal,
@@ -260,6 +280,10 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
       cursor?: string | null;
       playersCursor?: string | null;
     } = {}) => {
+      const replacesPlayers = includePlayers && !appendPlayers;
+      const playerRequest = replacesPlayers ? ++lastPlayerRequest.current : 0;
+      const pagedList = shownPlayerRequest.current;
+
       const url = waiverSnapshotUrl(leagueId, {
         playersLimit: includePlayers ? 100 : 0,
         activityLimit: ACTIVITY_PAGE_SIZE,
@@ -274,9 +298,13 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
       // A refused sign-in is refreshed once, then raises the app-wide "sign in again" prompt.
       const response = await authenticatedFetch(url.toString(), { signal, cache: 'no-store' });
       const data = (await response.json().catch(() => ({}))) as WaiverBootstrapResponse;
-      if (!response.ok) {
-        throw new Error(data.error || `Waiver data failed with status ${response.status}`);
+      const playersMissing = includePlayers && !Array.isArray(data.availablePlayers);
+      if (!response.ok || playersMissing) {
+        console.error('Waiver data request failed', { status: response.status, playersMissing });
+        throw new Error(data.error || 'Waivers did not load. Try again in a moment.');
       }
+      // The search moved on while this answer was being read.
+      if (signal?.aborted) return;
 
       if (Array.isArray(data.claims)) {
         setClaims(data.claims.map((claim) => mapClaim(leagueId, claim)));
@@ -300,7 +328,19 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
       if (Array.isArray(data.selectedCategories)) {
         setSelectedCategories(data.selectedCategories);
       }
-      if (includePlayers && Array.isArray(data.availablePlayers)) {
+      // A slower, older answer never replaces a newer list, and a page only joins the list it was
+      // asked for.
+      const playersAreCurrent = replacesPlayers
+        ? playerRequest > shownPlayerRequest.current
+        : pagedList === shownPlayerRequest.current;
+      if (includePlayers && playersAreCurrent && Array.isArray(data.availablePlayers)) {
+        if (replacesPlayers) {
+          shownPlayerRequest.current = playerRequest;
+          shownPlayersSearch.current = playersSearch ?? '';
+          if (shownPlayersSearch.current === wantedPlayersSearch.current) {
+            setPlayersSearchStatus('idle');
+          }
+        }
         setAvailablePlayers((prev) => {
           if (!appendPlayers) return data.availablePlayers ?? [];
 
@@ -331,18 +371,30 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
 
   // Search runs on the server over every available player, debounced, so it is not limited to the
   // pages already loaded.
-  const [playersSearch, setPlayersSearch] = useState('');
-  const appliedPlayersSearch = useRef('');
   useEffect(() => {
-    if (!effectiveUserId || playersSearch === appliedPlayersSearch.current) return;
+    if (!effectiveUserId) return;
+    if (playersSearch === shownPlayersSearch.current) {
+      setPlayersSearchStatus('idle');
+      return;
+    }
+    setPlayersSearchStatus('searching');
+    const controller = new AbortController();
     const timer = setTimeout(() => {
-      appliedPlayersSearch.current = playersSearch;
-      loadWaiverSnapshot({ includePlayers: true, playersSearch }).catch((error: unknown) => {
+      loadWaiverSnapshot({
+        signal: controller.signal,
+        includePlayers: true,
+        playersSearch,
+      }).catch((error: unknown) => {
+        if (controller.signal.aborted) return;
         console.error('Waiver player search failed', error);
+        setPlayersSearchStatus('failed');
       });
     }, 300);
-    return () => clearTimeout(timer);
-  }, [effectiveUserId, loadWaiverSnapshot, playersSearch]);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [effectiveUserId, loadWaiverSnapshot, playersSearch, playersSearchAttempt]);
 
   // Claims resolve overnight and other managers' moves land without a click here, so
   // refresh the list whenever the tab comes back into view.
@@ -409,6 +461,7 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
       setRetryingWaiverSnapshot(true);
       await loadWaiverSnapshot({
         includePlayers: shouldRequestInitialPlayers && availablePlayers.length === 0,
+        playersSearch: wantedPlayersSearch.current,
       });
     } catch (error) {
       const detail = error instanceof Error ? error.message : 'Waiver data is unavailable';
@@ -638,14 +691,22 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
           const { message } = readRefusal(
             await res.json().catch(() => null),
             res.status,
-            `Could not add ${playerName} (${res.status}).`
+            `Could not add ${playerName}. Try again in a moment.`
           );
           return { ok: false, error: message };
         }
         setSubmitError(null);
+        // The player is added; a failed refresh must not report him as refused, but the lists on screen
+        // are now behind, so the page offers its retry.
         await loadWaiverSnapshot({
           includePlayers: true,
-          playersSearch: appliedPlayersSearch.current,
+          playersSearch: wantedPlayersSearch.current,
+        }).catch((error: unknown) => {
+          console.error('Waiver refresh after an add failed', error);
+          setWaiverLoadErrors((prev) => ({
+            ...prev,
+            snapshot: `${playerName} was added, but this page did not refresh.`,
+          }));
         });
         return {
           ok: true,
@@ -671,7 +732,7 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
         appendPlayers: true,
         appendActivity: false,
         playersCursor,
-        playersSearch: appliedPlayersSearch.current,
+        playersSearch: shownPlayersSearch.current,
       });
     } catch (err) {
       console.error('Load more players error', err);
@@ -713,7 +774,9 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
     retryingWaiverSnapshot,
     submitError,
     closedReason,
+    playersSearchStatus,
     setPlayersSearch,
+    retryPlayersSearch,
     handleRetryWaiverSnapshot,
     handleSubmitClaim,
     handleAddFreeAgent,

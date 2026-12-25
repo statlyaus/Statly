@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { League, LeagueMember, LeagueMemberNotificationSettings } from '@/types/leagues';
+import { REQUEST_FAILED_MESSAGE } from '@/lib/api';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { DEFAULT_TEAM_SYMBOL_ZOOM } from '@/lib/teamSymbol';
 import { getTeamLogoPositionValue, getTeamLogoZoomValue } from '../leagueTabPanelUtils';
@@ -134,7 +135,7 @@ export function useTeamSettings({
       const payload = await response.json();
 
       if (!response.ok || !payload.success) {
-        throw new Error(payload.error ?? `status ${response.status}`);
+        throw new Error(payload.error ?? REQUEST_FAILED_MESSAGE);
       }
 
       const nextMember = mergeMemberResponse(payload, {
@@ -204,7 +205,7 @@ export function useTeamSettings({
       const payload = await response.json();
 
       if (!response.ok || !payload.success) {
-        throw new Error(payload.error ?? `status ${response.status}`);
+        throw new Error(payload.error ?? REQUEST_FAILED_MESSAGE);
       }
 
       const nextMember = mergeMemberResponse(payload, {

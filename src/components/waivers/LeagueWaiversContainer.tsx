@@ -33,6 +33,12 @@ export default function LeagueWaiversContainer(
     );
   }
 
+  // Until a first answer arrives, empty lists would say there are no free agents and no claims.
+  const nothingToShow =
+    waivers.balanceStatus !== 'loaded' &&
+    waivers.availablePlayers.length === 0 &&
+    waivers.mappedClaims.length === 0;
+
   return (
     <>
       {waivers.waiverLoadError && (
@@ -65,44 +71,51 @@ export default function LeagueWaiversContainer(
           {waivers.closedReason}
         </p>
       )}
-      <WaiverFAABSystem
-        budget={{
-          currentBalance: waivers.remainingFAAB,
-          pendingBids: waivers.pendingBids,
-          pendingClaimsCount: waivers.pendingClaimsCount,
-          totalBudget: waivers.totalBudget,
-          waiverSystem: waivers.waiverSystem,
-          waiverPriority: waivers.waiverPriority,
-          balanceStatus: waivers.balanceStatus,
-          userTeamName: waivers.userTeamName,
-          minimumBid: waivers.minimumBid,
-        }}
-        playerPool={{
-          availablePlayers: waivers.availablePlayers,
-          rosterDropOptions: waivers.rosterDropOptions,
-          selectedCategories: waivers.selectedCategories,
-          onLoadMorePlayers: waivers.hasMorePlayers
-            ? () => {
-                void waivers.handleLoadMorePlayers();
-              }
-            : undefined,
-          loadingMorePlayers: waivers.loadingMorePlayers,
-          hasMorePlayers: waivers.hasMorePlayers,
-          initialPlayerId: props.initialPlayerId,
-          onSearchPlayers: waivers.setPlayersSearch,
-        }}
-        userClaims={waivers.mappedClaims}
-        activityItems={waivers.namedActivity}
-        actions={{
-          onSubmitClaim: waivers.handleSubmitClaim,
-          onAddFreeAgent: waivers.handleAddFreeAgent,
-          onCancelClaim: (claimId) => {
-            void waivers.handleCancelClaim(claimId);
-          },
-        }}
-        closed={Boolean(waivers.closedReason)}
-        timeZone={props.timeZone}
-      />
+      {!(nothingToShow && waivers.balanceStatus === 'failed') && (
+        <WaiverFAABSystem
+          budget={{
+            currentBalance: waivers.remainingFAAB,
+            pendingBids: waivers.pendingBids,
+            pendingClaimsCount: waivers.pendingClaimsCount,
+            totalBudget: waivers.totalBudget,
+            waiverSystem: waivers.waiverSystem,
+            waiverPriority: waivers.waiverPriority,
+            balanceStatus: waivers.balanceStatus,
+            userTeamName: waivers.userTeamName,
+            minimumBid: waivers.minimumBid,
+          }}
+          playerPool={{
+            availablePlayers: waivers.availablePlayers,
+            rosterDropOptions: waivers.rosterDropOptions,
+            selectedCategories: waivers.selectedCategories,
+            onLoadMorePlayers: waivers.hasMorePlayers
+              ? () => {
+                  void waivers.handleLoadMorePlayers();
+                }
+              : undefined,
+            loadingMorePlayers: waivers.loadingMorePlayers,
+            hasMorePlayers: waivers.hasMorePlayers,
+            initialPlayerId: props.initialPlayerId,
+            onSearchPlayers: waivers.setPlayersSearch,
+            searchStatus:
+              nothingToShow && waivers.playersSearchStatus === 'idle'
+                ? 'searching'
+                : waivers.playersSearchStatus,
+            onRetrySearch: waivers.retryPlayersSearch,
+          }}
+          userClaims={waivers.mappedClaims}
+          activityItems={waivers.namedActivity}
+          actions={{
+            onSubmitClaim: waivers.handleSubmitClaim,
+            onAddFreeAgent: waivers.handleAddFreeAgent,
+            onCancelClaim: (claimId) => {
+              void waivers.handleCancelClaim(claimId);
+            },
+          }}
+          closed={Boolean(waivers.closedReason)}
+          timeZone={props.timeZone}
+        />
+      )}
 
       {waivers.hasMoreActivity && (
         <div className="mt-4 flex justify-center">

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import DraftManager from '@/components/league/DraftManager';
@@ -73,6 +73,38 @@ describe('DraftManager saved settings', () => {
   it('tells the commissioner when it is showing defaults instead', async () => {
     renderWithSettings(() => Promise.reject(new Error('offline')));
 
-    expect(await screen.findByText(/saved draft settings didn't load/)).toBeInTheDocument();
+    expect(await screen.findByText(/saved draft settings did not load/)).toBeInTheDocument();
+  });
+
+  it('holds the draft back until the saved settings arrive, and says why', async () => {
+    let answer: (value: unknown) => void = () => {};
+    renderWithSettings(() => new Promise((resolve) => (answer = resolve)));
+
+    const prepare = await screen.findByRole('button', { name: 'Prepare draft settings' });
+    expect(prepare).toBeDisabled();
+    expect(screen.getByText(/Loading your saved draft settings/)).toBeInTheDocument();
+
+    answer({ success: true, data: saved });
+    await waitFor(() => expect(prepare).toBeEnabled());
+    expect(screen.queryByText(/Loading your saved draft settings/)).not.toBeInTheDocument();
+    fireEvent.click(prepare);
+    expect(screen.getByRole('button', { name: 'Create Draft' })).toBeEnabled();
+  });
+
+  it('offers a retry instead of the draft when the saved settings fail', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const settings = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue({ success: true, data: saved });
+    renderWithSettings(settings);
+
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    expect(screen.queryByRole('button', { name: 'Prepare draft settings' })).toBeNull();
+
+    fireEvent.click(retry);
+    expect(await screen.findByText('30 seconds per pick')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Prepare draft settings' })).toBeEnabled();
+    expect(screen.queryByText(/did not load/)).not.toBeInTheDocument();
   });
 });

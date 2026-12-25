@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { League, LeagueMember } from '@/types/leagues';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { REQUEST_FAILED_MESSAGE } from '@/lib/api';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import {
   buttonStyles,
@@ -80,7 +81,7 @@ export function LeagueTeamsPanel({
         const message =
           isRecord(payload) && typeof payload.error === 'string'
             ? payload.error
-            : `status ${response.status}`;
+            : REQUEST_FAILED_MESSAGE;
         throw new Error(message);
       }
 

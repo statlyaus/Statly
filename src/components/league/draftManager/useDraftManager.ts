@@ -67,7 +67,11 @@ export function useDraftManager({
   const [isLoadingDraft, setIsLoadingDraft] = useState(true);
   const [existingDraft, setExistingDraft] = useState<ExistingDraft | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [savedSettingsMissing, setSavedSettingsMissing] = useState(false);
+  // Creating the draft saves whatever this page shows, so it waits for the league's own settings.
+  const [savedSettingsStatus, setSavedSettingsStatus] = useState<'loading' | 'loaded' | 'failed'>(
+    'loading'
+  );
+  const [savedSettingsAttempt, setSavedSettingsAttempt] = useState(0);
 
   const [draftSettings, setDraftSettings] = useState<DraftSettings>(() => {
     const initialTimeZone = resolveInitialTimeZone(league.timeZone);
@@ -193,15 +197,22 @@ export function useDraftManager({
               : prev.positionLimits,
           };
         });
+        setSavedSettingsStatus('loaded');
       })
-      .catch(() => {
-        if (!cancelled) setSavedSettingsMissing(true);
+      .catch((error: unknown) => {
+        console.error('Saved draft settings could not be loaded', error);
+        if (!cancelled) setSavedSettingsStatus('failed');
       });
 
     return () => {
       cancelled = true;
     };
-  }, [league.id, league.timeZone]);
+  }, [league.id, league.timeZone, savedSettingsAttempt]);
+
+  const retrySavedSettings = () => {
+    setSavedSettingsStatus('loading');
+    setSavedSettingsAttempt((attempt) => attempt + 1);
+  };
 
   useEffect(() => {
     void refreshDraftState();
@@ -224,7 +235,7 @@ export function useDraftManager({
   };
 
   const createDraft = async () => {
-    if (!canCreateDraft) return;
+    if (!canCreateDraft || savedSettingsStatus !== 'loaded') return;
 
     setSavingDraft(true);
     setError(null);
@@ -350,12 +361,9 @@ export function useDraftManager({
     isLoadingDraft,
     existingDraft,
     setExistingDraft,
-    // Creating the draft saves whatever this page shows, so say when that isn't the league's own settings.
-    error:
-      error ??
-      (savedSettingsMissing && canCreateDraft
-        ? "Your saved draft settings didn't load, so this page shows the defaults. Refresh before you create the draft."
-        : null),
+    error,
+    savedSettingsStatus,
+    retrySavedSettings,
     setError,
     draftOrderRandomized,
     draftSettings,
