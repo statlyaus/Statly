@@ -27,6 +27,10 @@ export const PUBLIC_API_ROUTES: readonly PublicRouteEntry[] = [
     route: 'DELETE /auth/session',
     reason: "Clears the caller's own session cookie; same-origin checked and reads nothing.",
   },
+  {
+    route: 'GET /notifications/unsubscribe',
+    reason: 'Redirects to the unsubscribe page; reads and changes nothing.',
+  },
 
   // Operational probes. No user or league data is returned.
   { route: '/ping', reason: 'Liveness probe; reads nothing.' },

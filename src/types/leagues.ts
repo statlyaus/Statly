@@ -70,6 +70,8 @@ export type LeagueMemberNotificationSettings = {
   waiverPush: boolean;
   draftReminder: boolean;
   scoringAlerts: boolean;
+  /** League emails. Unset means on; the unsubscribe link and the team settings switch store it. */
+  emailNotifications?: boolean;
   social?: SocialNotificationPreferences;
 };
 

@@ -15,6 +15,7 @@ const NOTIFICATION_TOGGLES: ReadonlyArray<{
   { key: 'waiverPush', label: 'Waiver updates', channel: 'In-app alert' },
   { key: 'draftReminder', label: 'Draft reminders', channel: 'In-app alert' },
   { key: 'scoringAlerts', label: 'Scoring alerts', channel: 'In-app alert' },
+  { key: 'emailNotifications', label: 'League emails', channel: 'Email' },
 ];
 
 /** Team name and notification toggles, with the team symbol preview beside them. */
@@ -58,8 +59,8 @@ export function TeamDetailsSection({
             <fieldset aria-describedby={notificationsHintId} className="grid gap-3">
               <legend className="text-sm font-medium text-foreground">League notifications</legend>
               <p id={notificationsHintId} className="text-xs text-muted-foreground">
-                Saved to your league membership for in-app alerts. Email delivery is not available
-                yet.
+                These apply to this league only. Emails cover trade offers and trade results, and go
+                to your account&apos;s address once you&apos;ve verified it.
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
                 {NOTIFICATION_TOGGLES.map(({ key, label, channel }) => {

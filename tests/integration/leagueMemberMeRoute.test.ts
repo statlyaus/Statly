@@ -14,9 +14,12 @@ vi.mock('@/lib/firebaseAdmin', () => {
   };
 });
 vi.mock('@/lib/serverAuth', () => authMocks);
+vi.mock('server-only', () => ({}));
 
 import { PATCH } from '@/app/api/leagues/[id]/members/me/route';
 import { prisma } from '@/lib/prisma';
+import { unsubscribeFromLeagueEmails } from '@/server/notifications/emailUnsubscribe';
+import { createUnsubscribeToken } from '@/server/notifications/unsubscribeToken';
 
 const FIXTURE = {
   leagueId: 'integration-member-me-league',
@@ -120,6 +123,46 @@ describe('PATCH /api/leagues/[id]/members/me', () => {
 
     expect(response.status).toBe(200);
     expect(body.data.member).toMatchObject({ id: managerMemberId, teamName: 'Renamed Team' });
+  });
+
+  it('keeps an email unsubscribe when the team settings form is saved without it', async () => {
+    authMocks.getAuthenticatedUserId.mockResolvedValue(managerUserId);
+    await prisma.leagueMember.update({
+      where: { id: managerMemberId },
+      data: { notificationSettingsJson: { tradePush: true, emailNotifications: false } },
+    });
+    const storedSettings = async () =>
+      (await prisma.leagueMember.findUniqueOrThrow({ where: { id: managerMemberId } }))
+        .notificationSettingsJson;
+
+    const saved = await patchMe({ notificationSettings: { tradePush: false } });
+    expect((await saved.json()).data.member.notificationSettings.emailNotifications).toBe(false);
+    await expect(storedSettings()).resolves.toMatchObject({
+      tradePush: false,
+      emailNotifications: false,
+    });
+
+    await patchMe({ notificationSettings: { emailNotifications: true } });
+    await expect(storedSettings()).resolves.toMatchObject({ emailNotifications: true });
+  });
+
+  it('keeps both changes when an unsubscribe and a settings save land together', async () => {
+    authMocks.getAuthenticatedUserId.mockResolvedValue(managerUserId);
+    vi.stubEnv('NOTIFICATION_UNSUBSCRIBE_SECRET', 'integration-secret');
+    const token = createUnsubscribeToken({ userId: managerUserId, leagueId: FIXTURE.leagueId });
+
+    await Promise.all([
+      patchMe({ notificationSettings: { tradePush: false } }),
+      unsubscribeFromLeagueEmails(token),
+      patchMe({ notificationSettings: { tradePush: false } }),
+    ]);
+    vi.unstubAllEnvs();
+
+    const member = await prisma.leagueMember.findUniqueOrThrow({ where: { id: managerMemberId } });
+    expect(member.notificationSettingsJson).toMatchObject({
+      tradePush: false,
+      emailNotifications: false,
+    });
   });
 
   it('returns not found, not a server error, for a league owner with no team', async () => {

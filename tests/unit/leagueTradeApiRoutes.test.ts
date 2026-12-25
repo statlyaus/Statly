@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   executeLeagueTradeAction: vi.fn(),
   apiError: vi.fn(),
   notifyTradeProposalEmail: vi.fn(),
-  notifyTradeActionEmail: vi.fn(),
+  notifyTradeOutcomeEmail: vi.fn(),
 }));
 
 vi.mock('@/lib/serverAuth', () => ({
@@ -37,7 +37,7 @@ vi.mock('@/server/leagues/trades/tradeService', () => ({
 
 vi.mock('@/server/notifications/fantasyEmailEvents', () => ({
   notifyTradeProposalEmail: mocks.notifyTradeProposalEmail,
-  notifyTradeActionEmail: mocks.notifyTradeActionEmail,
+  notifyTradeOutcomeEmail: mocks.notifyTradeOutcomeEmail,
 }));
 
 const params = { params: Promise.resolve({ id: 'league-1' }) };
@@ -194,7 +194,7 @@ describe('league Trade Centre API routes', () => {
     expect(queued).toBe(true);
 
     queued = false;
-    mocks.notifyTradeActionEmail.mockImplementationOnce(queueSlowly);
+    mocks.notifyTradeOutcomeEmail.mockImplementationOnce(queueSlowly);
     await executeAction(
       new NextRequest('http://localhost/api/leagues/league-1/trades/trade-1/actions', {
         method: 'POST',

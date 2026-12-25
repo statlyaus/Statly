@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 
 import { STATLY_FANTASY_ORIGIN } from '@/lib/statlyOrigins';
 
+import { isEmailEnabledForSettings } from './emailPreferences';
 import { resolveEmailRecipients, type EmailRecipient } from './emailRecipients';
 import { createUnsubscribeToken } from './unsubscribeToken';
 
@@ -9,6 +10,9 @@ export const RESEND_API_URL = 'https://api.resend.com/emails';
 export const MAX_EMAIL_DELIVERY_ATTEMPTS = 3;
 /** A trade offer or reminder older than this is no longer news, so it is skipped, not sent late. */
 export const MAX_EMAIL_AGE_MS = 24 * 60 * 60 * 1000;
+/** A row that has been tried waits this long before the next try. */
+export const EMAIL_RETRY_DELAY_MS = 15 * 60 * 1000;
+const RESEND_TIMEOUT_MS = 10_000;
 
 export interface EnqueueEmailNotificationInput {
   userId: string;
@@ -32,18 +36,33 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-export function buildUnsubscribeUrl(input: {
+interface UnsubscribeLinkInput {
   baseUrl: string;
   userId: string;
   leagueId?: string;
   secret?: string;
-}): string {
+  nowMs?: number;
+}
+
+function buildUnsubscribeLink(path: string, input: UnsubscribeLinkInput): string {
   const token = createUnsubscribeToken(
-    { userId: input.userId, leagueId: input.leagueId },
+    { userId: input.userId, leagueId: input.leagueId, nowMs: input.nowMs },
     input.secret
   );
-  const origin = input.baseUrl.replace(/\/+$/, '');
-  return `${origin}/api/notifications/unsubscribe?token=${encodeURIComponent(token)}`;
+  return `${input.baseUrl.replace(/\/+$/, '')}${path}?token=${encodeURIComponent(token)}`;
+}
+
+/** The address a mail app posts to for its own unsubscribe button (RFC 8058). */
+export function buildUnsubscribeUrl(input: UnsubscribeLinkInput): string {
+  return buildUnsubscribeLink('/api/notifications/unsubscribe', input);
+}
+
+/**
+ * The link a coach clicks in the email. It opens a page with a button, because mail scanners open
+ * every link and must not unsubscribe anyone.
+ */
+export function buildUnsubscribePageUrl(input: UnsubscribeLinkInput): string {
+  return buildUnsubscribeLink('/unsubscribe', input);
 }
 
 export function renderStatlyEmail(input: {
@@ -76,7 +95,7 @@ export function renderStatlyEmail(input: {
       : '';
 
   const footerBlock = input.unsubscribeUrl
-    ? `<p style="margin:24px 0 0;padding-top:16px;border-top:1px solid gainsboro;color:dimgray;font-size:12px;">Don&apos;t want these emails? <a href="${escapeHtml(input.unsubscribeUrl)}" style="color:dimgray;text-decoration:underline;">Unsubscribe in one click</a>.</p>`
+    ? `<p style="margin:24px 0 0;padding-top:16px;border-top:1px solid gainsboro;color:dimgray;font-size:12px;">Don&apos;t want these emails? <a href="${escapeHtml(input.unsubscribeUrl)}" style="color:dimgray;text-decoration:underline;">Unsubscribe</a>.</p>`
     : '';
 
   const html = `<!doctype html><html><body style="margin:0;padding:24px;background:whitesmoke;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;"><div style="max-width:560px;margin:0 auto;background:white;border:1px solid gainsboro;border-radius:8px;padding:24px;"><p style="margin:0 0 8px;color:royalblue;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;">Statly AFL Fantasy</p><h1 style="margin:0 0 16px;color:midnightblue;font-size:20px;line-height:1.3;">${escapeHtml(input.heading)}</h1>${paragraphs}${ctaBlock}${footerBlock}</div></body></html>`;
@@ -130,12 +149,15 @@ export async function sendViaResend(
     text: string;
     html?: string | null;
     unsubscribeUrl?: string;
+    /** Resend sends one email per key for 24 hours, so a retry after a lost reply is not a second one. */
+    idempotencyKey: string;
   },
   fetchImpl: typeof fetch = fetch
 ): Promise<{ id: string }> {
   const headers: Record<string, string> = {
     Authorization: `Bearer ${input.apiKey}`,
     'Content-Type': 'application/json',
+    'Idempotency-Key': input.idempotencyKey,
   };
 
   const emailHeaders: Record<string, string> = {};
@@ -147,6 +169,7 @@ export async function sendViaResend(
   const response = await fetchImpl(RESEND_API_URL, {
     method: 'POST',
     headers,
+    signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),
     body: JSON.stringify({
       from: input.from,
       to: [input.to],
@@ -171,12 +194,15 @@ export async function sendViaResend(
 /**
  * Sends the queued emails that are due. The address comes from Firebase at this point, never from
  * the row. A row with nowhere to send is SKIPPED for good; a failed send is retried up to
- * `MAX_EMAIL_DELIVERY_ATTEMPTS`; if Firebase cannot be reached this throws and leaves rows as they
+ * `MAX_EMAIL_DELIVERY_ATTEMPTS`, `EMAIL_RETRY_DELAY_MS` apart; if Firebase cannot be reached this throws and leaves rows as they
  * were. Rows older than `MAX_EMAIL_AGE_MS` are retired first, so a stopped schedule or a backlog
  * never ends in a burst of old news.
+ *
+ * Counting the attempt before the send claims the row, so two runs at once never both send it. A
+ * coach who left the league or turned its emails off after the row was queued is not emailed.
  */
 export async function dispatchPendingEmailNotifications(
-  prisma: Pick<PrismaClient, 'notificationDelivery'>,
+  prisma: Pick<PrismaClient, 'leagueMember' | 'notificationDelivery'>,
   options: {
     limit?: number;
     apiKey?: string;
@@ -195,13 +221,14 @@ export async function dispatchPendingEmailNotifications(
     'Statly Fantasy <notifications@statly.com.au>'
   ).trim();
   const baseUrl = (
-    options.baseUrl ??
-    process.env.NEXT_PUBLIC_APP_URL ??
+    options.baseUrl ||
+    process.env.NEXT_PUBLIC_APP_URL ||
     STATLY_FANTASY_ORIGIN
   ).trim();
   const now = options.now ?? new Date();
 
-  const due: Prisma.NotificationDeliveryWhereInput = {
+  // A row whose run stopped mid-send stays PENDING with its attempt counted.
+  const unfinished: Prisma.NotificationDeliveryWhereInput = {
     channel: 'EMAIL',
     OR: [
       { status: 'PENDING' },
@@ -209,12 +236,17 @@ export async function dispatchPendingEmailNotifications(
     ],
   };
   const expired = await prisma.notificationDelivery.updateMany({
-    where: { ...due, createdAt: { lt: new Date(now.getTime() - MAX_EMAIL_AGE_MS) } },
+    where: { ...unfinished, createdAt: { lt: new Date(now.getTime() - MAX_EMAIL_AGE_MS) } },
     data: { status: 'SKIPPED', lastError: 'Too old to send' },
   });
 
   const pending = await prisma.notificationDelivery.findMany({
-    where: due,
+    where: {
+      channel: 'EMAIL',
+      status: { in: ['PENDING', 'FAILED'] },
+      attempts: { lt: MAX_EMAIL_DELIVERY_ATTEMPTS },
+      OR: [{ attempts: 0 }, { updatedAt: { lte: new Date(now.getTime() - EMAIL_RETRY_DELAY_MS) } }],
+    },
     orderBy: [{ createdAt: 'asc' }],
     take: limit,
   });
@@ -228,17 +260,27 @@ export async function dispatchPendingEmailNotifications(
     : new Map<string, EmailRecipient>();
 
   for (const delivery of pending) {
-    const recipient = recipients.get(delivery.userId) ?? {
-      skipReason: 'RESEND_API_KEY not configured',
-    };
+    // Matches nothing once another run has claimed, sent or skipped the row.
+    const unchanged = { id: delivery.id, status: delivery.status, attempts: delivery.attempts };
+    const optOutReason = await findOptOutReason(prisma, delivery);
+    const recipient = optOutReason
+      ? { skipReason: optOutReason }
+      : (recipients.get(delivery.userId) ?? { skipReason: 'RESEND_API_KEY not configured' });
     if ('skipReason' in recipient) {
-      await prisma.notificationDelivery.update({
-        where: { id: delivery.id },
+      const retired = await prisma.notificationDelivery.updateMany({
+        where: unchanged,
         data: { status: 'SKIPPED', lastError: recipient.skipReason },
       });
-      skipped += 1;
+      skipped += retired.count;
       continue;
     }
+
+    const attempts = delivery.attempts + 1;
+    const claimed = await prisma.notificationDelivery.updateMany({
+      where: unchanged,
+      data: { attempts },
+    });
+    if (claimed.count === 0) continue;
 
     let unsubscribeUrl: string | undefined;
     try {
@@ -247,6 +289,8 @@ export async function dispatchPendingEmailNotifications(
         userId: delivery.userId,
         leagueId: delivery.leagueId ?? undefined,
         secret: options.unsubscribeSecret,
+        // Dated from the row, so a retry sends the same bytes: Resend refuses a reused key otherwise.
+        nowMs: delivery.createdAt.getTime(),
       });
     } catch {
       unsubscribeUrl = undefined;
@@ -262,6 +306,7 @@ export async function dispatchPendingEmailNotifications(
           text: delivery.textBody,
           html: delivery.htmlBody,
           unsubscribeUrl,
+          idempotencyKey: `statly-email/${delivery.id}`,
         },
         options.fetchImpl
       );
@@ -271,7 +316,6 @@ export async function dispatchPendingEmailNotifications(
         data: {
           status: 'SENT',
           providerMessageId: result.id,
-          attempts: delivery.attempts + 1,
           sentAt: now,
           lastError: null,
         },
@@ -282,7 +326,6 @@ export async function dispatchPendingEmailNotifications(
         where: { id: delivery.id },
         data: {
           status: 'FAILED',
-          attempts: delivery.attempts + 1,
           lastError: error instanceof Error ? error.message : String(error),
         },
       });
@@ -291,4 +334,20 @@ export async function dispatchPendingEmailNotifications(
   }
 
   return { checked: expired.count + pending.length, sent, failed, skipped };
+}
+
+/** Why a queued league email should no longer go out, or null when it still should. */
+async function findOptOutReason(
+  prisma: Pick<PrismaClient, 'leagueMember'>,
+  delivery: { leagueId: string | null; userId: string }
+): Promise<string | null> {
+  if (!delivery.leagueId) return null;
+  const member = await prisma.leagueMember.findFirst({
+    where: { leagueId: delivery.leagueId, userId: delivery.userId, isActive: true },
+    select: { notificationSettingsJson: true },
+  });
+  if (!member) return 'No longer in the league';
+  return isEmailEnabledForSettings(member.notificationSettingsJson)
+    ? null
+    : 'League emails turned off';
 }

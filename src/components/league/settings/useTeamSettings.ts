@@ -115,6 +115,9 @@ export function useTeamSettings({
     try {
       setIsSavingTeamSettings(true);
       setTeamSettingsMessage(null);
+      // Left out unless it was changed here, so a page opened before an unsubscribe can't undo it.
+      const savedEmails = getMemberNotificationSettings(currentMember).emailNotifications;
+      const { emailNotifications, ...otherSettings } = notificationSettings;
       const response = await authenticatedFetch(
         `/api/leagues/${league.id}/members/me`,
         {
@@ -122,7 +125,8 @@ export function useTeamSettings({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             teamName,
-            notificationSettings,
+            notificationSettings:
+              emailNotifications === savedEmails ? otherSettings : notificationSettings,
           }),
         },
         currentUserId

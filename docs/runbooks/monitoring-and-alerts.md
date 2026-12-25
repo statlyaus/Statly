@@ -52,19 +52,33 @@ helper that accepts the scheduler's Google OIDC token as well as `CRON_SECRET`. 
 
 ## League emails
 
-Trade offers and trade decisions queue a `NotificationDelivery` row (`src/server/notifications`) for
-each coach who has not turned that email off. `/api/cron/notifications/email` runs every five minutes
+Trade offers and trade results queue a `NotificationDelivery` row (`src/server/notifications`) for
+each coach who has not turned that email off. The words follow where the trade ended up, so an accept
+that finds the trade no longer possible says it fell through, and a veto vote below the threshold sends
+nothing. Trades settled by the scheduled run (`/api/cron/trades`) email both teams. `/api/cron/notifications/email` runs every five minutes
 and sends what is queued through Resend. The row never holds the coach's address: `User.email` is a
 `@statly.local` placeholder, so the sender asks Firebase Authentication for the address at send time.
 
-| Row status | Meaning                                                                                                  |
-| ---------- | -------------------------------------------------------------------------------------------------------- |
-| `PENDING`  | Queued. If rows stay here, the schedule is not running or Firebase cannot be reached (the route is 500). |
-| `SENT`     | Resend accepted it; `providerMessageId` finds it in the Resend dashboard.                                |
-| `FAILED`   | Resend refused it. Tried three times in all. `lastError` has the reason, with the address removed.       |
-| `SKIPPED`  | Never sent and never retried. `lastError` says why.                                                      |
+| Row status | Meaning                                                                                                                                                     |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PENDING`  | Queued, or tried by a run that stopped before it finished. If rows stay here, the schedule is not running or Firebase cannot be reached (the route is 500). |
+| `SENT`     | Resend accepted it; `providerMessageId` finds it in the Resend dashboard.                                                                                   |
+| `FAILED`   | Resend refused it. Tried three times in all, 15 minutes apart. `lastError` has the reason, with the address removed.                                        |
+| `SKIPPED`  | Never sent and never retried. `lastError` says why.                                                                                                         |
 
-A row is skipped when the user has no Firebase account (test bots), the account is disabled or has no
+A coach turns league emails off with "League emails" in Team settings, or from the link in the email.
+Both store `emailNotifications: false` on the `LeagueMember` row. The link opens `/unsubscribe`, where a
+button makes the change, because mail scanners open every link. Mail apps with their own unsubscribe
+button post to `/api/notifications/unsubscribe`. Links are signed with `NOTIFICATION_UNSUBSCRIBE_SECRET`,
+or `CRON_SECRET` when that is unset, so changing the secret breaks links already sent.
+
+Each send counts its attempt first, so two runs at once never send the same row twice, and carries a
+Resend idempotency key, so a retry after a lost reply does not send a second email. Queueing happens
+just after the trade is saved and is best effort: if the process stops in between, the trade stands and
+its email is lost.
+
+A row is skipped when the coach has left the league or turned its emails off since it was queued, the
+user has no Firebase account (test bots), the account is disabled or has no
 address, the address is unverified, or the row is more than 24 hours old. Unverified addresses are left out because anyone can sign up with somebody else's
 address. A coach verifies theirs from Account settings. The 24-hour limit means that a schedule that
 was off, or a backlog, never ends in a burst of old emails.

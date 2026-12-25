@@ -247,12 +247,18 @@ export interface DueTradeSweepOptions {
   budgetMs?: number;
   /** Injectable for tests. */
   clock?: () => number;
+  /** Told about each trade the run settles, after its transaction commits. Must not throw. */
+  onSettled?: (trade: SettledTrade) => Promise<void>;
 }
+
+export type SettledTrade = Pick<TradeCommandResult, 'threadId' | 'status' | 'version'> & {
+  leagueId: string;
+};
 
 export async function processDueLeagueTrades(
   now = new Date(),
   limit = 50,
-  { budgetMs = TRADE_SWEEP_BUDGET_MS, clock = Date.now }: DueTradeSweepOptions = {}
+  { budgetMs = TRADE_SWEEP_BUDGET_MS, clock = Date.now, onSettled }: DueTradeSweepOptions = {}
 ): Promise<number> {
   const take = Math.min(Math.max(limit, 1), 100);
   const deadline = clock() + budgetMs;
@@ -298,14 +304,14 @@ export async function processDueLeagueTrades(
           );
         }
 
-        await prisma.$transaction(async (tx) => {
+        const settled = await prisma.$transaction(async (tx) => {
           await lockLeagueRowOrBusy(tx, candidate.leagueId, TRADE_SWEEP_LOCK_WAIT_MS);
           const thread = await loadTradeForMutation(tx, candidate.id);
-          if (!thread || thread.version !== candidate.version) return;
+          if (!thread || thread.version !== candidate.version) return null;
 
           const invalidationReason = await getTradeLifecycleInvalidationReason(tx, thread);
           if (invalidationReason) {
-            await resolveThread(
+            return resolveThread(
               tx,
               thread,
               'INVALIDATED',
@@ -314,14 +320,10 @@ export async function processDueLeagueTrades(
               now,
               invalidationReason
             );
-            processed += 1;
-            return;
           }
 
           if (thread.status === 'OPEN' && thread.currentOffer.expiresAt <= now) {
-            await resolveThread(tx, thread, 'EXPIRED', 'EXPIRED', null, now, 'OFFER_EXPIRED');
-            processed += 1;
-            return;
+            return resolveThread(tx, thread, 'EXPIRED', 'EXPIRED', null, now, 'OFFER_EXPIRED');
           }
 
           if (
@@ -336,7 +338,7 @@ export async function processDueLeagueTrades(
             if (
               vetoCount >= effectiveVetoThreshold(thread.currentOffer.vetoThreshold, eligibleVoters)
             ) {
-              await resolveThread(
+              return resolveThread(
                 tx,
                 thread,
                 'VETOED',
@@ -346,12 +348,8 @@ export async function processDueLeagueTrades(
                 'VETO_THRESHOLD_REACHED',
                 { vetoCount }
               );
-              processed += 1;
-              return;
             }
-            await finalizeTrade(tx, thread, null, now);
-            processed += 1;
-            return;
+            return finalizeTrade(tx, thread, null, now);
           }
 
           // A commissioner review the commissioner has not decided is approved when it ends.
@@ -360,10 +358,14 @@ export async function processDueLeagueTrades(
             thread.reviewEndsAt &&
             thread.reviewEndsAt <= now
           ) {
-            await finalizeTrade(tx, thread, null, now);
-            processed += 1;
+            return finalizeTrade(tx, thread, null, now);
           }
+          return null;
         }, SCHEDULED_LEAGUE_LOCK.transaction);
+        if (settled) {
+          processed += 1;
+          await onSettled?.({ ...settled, leagueId: candidate.leagueId });
+        }
       } catch (error) {
         // A busy league (round scoring holds the row) is left for the next run.
         if (error instanceof LeagueBusyError) {
@@ -382,7 +384,11 @@ export async function processDueLeagueTrades(
   }
 
   if (!outOfTime()) {
-    processed += await moveStrandedAdminReviews(now, take, failures, { busyLeagueIds, outOfTime });
+    processed += await moveStrandedAdminReviews(now, take, failures, {
+      busyLeagueIds,
+      outOfTime,
+      onSettled,
+    });
   }
 
   if (failures.length > 0) {
@@ -404,7 +410,10 @@ async function moveStrandedAdminReviews(
   now: Date,
   take: number,
   failures: unknown[],
-  run: { busyLeagueIds: Set<string>; outOfTime: () => boolean }
+  run: Pick<DueTradeSweepOptions, 'onSettled'> & {
+    busyLeagueIds: Set<string>;
+    outOfTime: () => boolean;
+  }
 ): Promise<number> {
   const stranded = await prisma.$queryRaw<Array<{ id: string; leagueId: string }>>`
     SELECT DISTINCT t."id", t."leagueId"
@@ -422,7 +431,7 @@ async function moveStrandedAdminReviews(
     if (run.outOfTime()) break;
     if (run.busyLeagueIds.has(candidate.leagueId)) continue;
     try {
-      const completed = await prisma.$transaction(async (tx) => {
+      const outcome = await prisma.$transaction(async (tx) => {
         await lockLeagueRowOrBusy(tx, candidate.leagueId, TRADE_SWEEP_LOCK_WAIT_MS);
         const thread = await loadTradeForMutation(tx, candidate.id);
         if (!thread || thread.status !== 'PENDING_ADMIN_REVIEW') return null;
@@ -441,7 +450,7 @@ async function moveStrandedAdminReviews(
             [...firstPlayerIds, ...secondPlayerIds],
             now
           );
-          return (await finalizeTrade(tx, thread, null, now)).status === 'COMPLETED';
+          return { settled: await finalizeTrade(tx, thread, null, now) };
         }
         const transition = determineAcceptanceTransition(
           reviewMode,
@@ -468,9 +477,12 @@ async function moveStrandedAdminReviews(
             reasonCode: 'REVIEW_MOVED_TO_VETO',
           }
         );
-        return false;
+        return { settled: null };
       }, SCHEDULED_LEAGUE_LOCK.transaction);
-      if (completed !== null) moved += 1;
+      if (outcome) moved += 1;
+      if (outcome?.settled) {
+        await run.onSettled?.({ ...outcome.settled, leagueId: candidate.leagueId });
+      }
     } catch (error) {
       if (error instanceof LeagueBusyError) {
         run.busyLeagueIds.add(candidate.leagueId);
