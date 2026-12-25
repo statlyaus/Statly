@@ -17,7 +17,7 @@ import {
 import { buildSeasonResult } from './seasonResult';
 import { leagueSeasonData } from './seasonYear';
 import { closeSeasonReports } from './social/socialReportState';
-import { publishLeagueSystemMessage } from './social/socialSystemEvents';
+import { publishLeagueSystemMessage, publishSeasonStarted } from './social/socialSystemEvents';
 
 /** Social message event type for a rollover, in the new season's Activity channel. */
 export const SEASON_STARTED_EVENT_TYPE = 'SEASON_STARTED';
@@ -153,6 +153,7 @@ export async function startNextSeason(input: StartNextSeasonInput): Promise<Star
   }
 
   await announceSeasonStarted(leagueId, started);
+  await moveOpenTabs(leagueId, fromSeasonId, started);
   return started;
 }
 
@@ -289,6 +290,26 @@ async function announceSeasonStarted(leagueId: string, season: StartedSeason): P
     });
   } catch (error) {
     logger.warn('Failed to post the new season to league activity', {
+      leagueId,
+      seasonId: season.seasonId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+/**
+ * Best effort, after the commit, like the post above. A browser that misses it moves when it next
+ * reads the league's season from the server.
+ */
+async function moveOpenTabs(
+  leagueId: string,
+  endedSeasonId: string,
+  season: StartedSeason
+): Promise<void> {
+  try {
+    await publishSeasonStarted({ leagueId, endedSeasonId, seasonId: season.seasonId });
+  } catch (error) {
+    logger.warn('Failed to tell open tabs about the new season', {
       leagueId,
       seasonId: season.seasonId,
       error: error instanceof Error ? error.message : String(error),

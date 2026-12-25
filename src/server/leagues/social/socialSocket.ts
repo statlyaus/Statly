@@ -20,6 +20,7 @@ import { socialPubSub } from './socialPubSub';
 const SOCIAL_JOIN_RATE_LIMIT_WINDOW_MS = 60_000;
 const SOCIAL_JOIN_RATE_LIMIT_MAX_ATTEMPTS = 10;
 const SOCIAL_LEAGUE_ID_MAX_LENGTH = 128;
+const SOCIAL_ROOM_CHANGE_TIMEOUT_MS = 10_000;
 
 type SocialRoomRequest = {
   leagueId?: unknown;
@@ -130,6 +131,41 @@ function unauthorizedAcknowledgement(): SocialSocketAcknowledgement {
 
 function attachSocketHandlers(socket: SocketIOSocket): void {
   const joinAttempts: number[] = [];
+  // One league's room changes run one at a time, in the order they were asked for. Two overlapping
+  // joins could otherwise read different active seasons, and the older answer could move the socket
+  // back. A change that takes too long gives up its turn; `isCurrent` then stops it from touching a
+  // room or answering late. An unanswered join reads as "realtime unavailable" in the browser, which
+  // polls, where an error would read as a refusal.
+  const lastRoomChange = new Map<string, Promise<void>>();
+  const inOrder = (
+    leagueId: string,
+    change: (isCurrent: () => boolean) => Promise<void>
+  ): Promise<void> => {
+    const run = async (): Promise<void> => {
+      let timedOut = false;
+      let timeoutId: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<void>((resolve) => {
+        timeoutId = setTimeout(() => {
+          timedOut = true;
+          logger.warn('League social room change timed out', { socketId: socket.id, leagueId });
+          resolve();
+        }, SOCIAL_ROOM_CHANGE_TIMEOUT_MS);
+      });
+      try {
+        await Promise.race([change(() => !timedOut && socket.connected), timeout]);
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    };
+    const result = (lastRoomChange.get(leagueId) ?? Promise.resolve()).then(run);
+    const settled = result
+      .catch(() => undefined)
+      .then(() => {
+        if (lastRoomChange.get(leagueId) === settled) lastRoomChange.delete(leagueId);
+      });
+    lastRoomChange.set(leagueId, settled);
+    return result;
+  };
 
   socket.on(
     'social:join',
@@ -161,61 +197,70 @@ function attachSocketHandlers(socket: SocketIOSocket): void {
         return;
       }
 
-      try {
-        const access = await getLeagueMembershipAccess(leagueId, userId);
-        if (!access.isMember) {
-          acknowledge(callback, {
+      await inOrder(leagueId, async (isCurrent) => {
+        const reply = (result: SocialSocketAcknowledgement): void => {
+          if (isCurrent()) acknowledge(callback, result);
+        };
+        // The socket may have disconnected while this join waited its turn.
+        if (!isCurrent()) return;
+        try {
+          const access = await getLeagueMembershipAccess(leagueId, userId);
+          if (!access.isMember) {
+            reply({
+              ok: false,
+              error: {
+                code: 'FORBIDDEN',
+                message: 'Current league membership is required',
+              },
+            });
+            return;
+          }
+
+          // League membership admits a member to the league's active season, the season every
+          // social and trade read serves; a client-named season is checked against it, never trusted.
+          const seasonId = await ensureActiveLeagueSeason(leagueId);
+          if (requestedSeasonId !== undefined && requestedSeasonId !== seasonId) {
+            reply({
+              ok: false,
+              error: {
+                code: 'FORBIDDEN',
+                message: 'Membership of that league season is required',
+              },
+            });
+            return;
+          }
+
+          const room = leagueSeasonSocialRoom(leagueId, seasonId);
+          // A rejoin after the active season changed moves the socket rather than adding a room.
+          if (!isCurrent()) return;
+          await leaveLeagueSocialRooms(socket, leagueId, room);
+          if (!isCurrent()) return;
+          await socket.join(room);
+          reply({ ok: true, leagueId, seasonId, room });
+        } catch (error) {
+          if (error instanceof SocialError && error.code === 'NOT_FOUND') {
+            reply({
+              ok: false,
+              error: { code: 'FORBIDDEN', message: 'Current league membership is required' },
+            });
+            return;
+          }
+
+          logger.error('Failed to authorize league social socket join', {
+            socketId: socket.id,
+            leagueId,
+            userId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+          reply({
             ok: false,
             error: {
-              code: 'FORBIDDEN',
-              message: 'Current league membership is required',
+              code: 'INTERNAL',
+              message: 'League social realtime is temporarily unavailable',
             },
           });
-          return;
         }
-
-        // League membership admits a member to the league's active season, the season every
-        // social and trade read serves; a client-named season is checked against it, never trusted.
-        const seasonId = await ensureActiveLeagueSeason(leagueId);
-        if (requestedSeasonId !== undefined && requestedSeasonId !== seasonId) {
-          acknowledge(callback, {
-            ok: false,
-            error: {
-              code: 'FORBIDDEN',
-              message: 'Membership of that league season is required',
-            },
-          });
-          return;
-        }
-
-        const room = leagueSeasonSocialRoom(leagueId, seasonId);
-        // A rejoin after the active season changed moves the socket rather than adding a room.
-        await leaveLeagueSocialRooms(socket, leagueId, room);
-        await socket.join(room);
-        acknowledge(callback, { ok: true, leagueId, seasonId, room });
-      } catch (error) {
-        if (error instanceof SocialError && error.code === 'NOT_FOUND') {
-          acknowledge(callback, {
-            ok: false,
-            error: { code: 'FORBIDDEN', message: 'Current league membership is required' },
-          });
-          return;
-        }
-
-        logger.error('Failed to authorize league social socket join', {
-          socketId: socket.id,
-          leagueId,
-          userId,
-          error: error instanceof Error ? error.message : String(error),
-        });
-        acknowledge(callback, {
-          ok: false,
-          error: {
-            code: 'INTERNAL',
-            message: 'League social realtime is temporarily unavailable',
-          },
-        });
-      }
+      });
     })
   );
 
@@ -234,23 +279,28 @@ function attachSocketHandlers(socket: SocketIOSocket): void {
         return;
       }
 
-      try {
-        const rooms = await leaveLeagueSocialRooms(socket, leagueId);
-        acknowledge(callback, { ok: true, leagueId, rooms });
-      } catch (error) {
-        logger.error('Failed to leave league social socket room', {
-          socketId: socket.id,
-          leagueId,
-          error: error instanceof Error ? error.message : String(error),
-        });
-        acknowledge(callback, {
-          ok: false,
-          error: {
-            code: 'INTERNAL',
-            message: 'League social realtime is temporarily unavailable',
-          },
-        });
-      }
+      await inOrder(leagueId, async (isCurrent) => {
+        const reply = (result: SocialSocketAcknowledgement): void => {
+          if (isCurrent()) acknowledge(callback, result);
+        };
+        try {
+          const rooms = await leaveLeagueSocialRooms(socket, leagueId);
+          reply({ ok: true, leagueId, rooms });
+        } catch (error) {
+          logger.error('Failed to leave league social socket room', {
+            socketId: socket.id,
+            leagueId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+          reply({
+            ok: false,
+            error: {
+              code: 'INTERNAL',
+              message: 'League social realtime is temporarily unavailable',
+            },
+          });
+        }
+      });
     })
   );
 }

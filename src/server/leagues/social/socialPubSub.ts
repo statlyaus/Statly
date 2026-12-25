@@ -20,6 +20,7 @@ const SocialEnvelopeSchema = z.object({
     'social:reply',
     'social:moderation',
     'social:read-state',
+    'social:season-started',
     'trade:update',
   ]),
   payload: z.unknown(),

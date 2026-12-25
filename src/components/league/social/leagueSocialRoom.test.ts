@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { LEAGUE_SOCIAL_JOIN_TIMEOUT_MS, subscribeLeagueSocialRoom } from './leagueSocialRoom';
+import {
+  followLeagueSocialSeason,
+  LEAGUE_SOCIAL_JOIN_TIMEOUT_MS,
+  leagueSocialRoomSeason,
+  subscribeLeagueSocialRoom,
+} from './leagueSocialRoom';
 
 type Handler = (...args: unknown[]) => void;
 
@@ -17,11 +22,12 @@ function createSocket(connected = true) {
       handlers.get(event)?.delete(handler);
     }),
   };
-  const fire = (event: string) => [...(handlers.get(event) ?? [])].forEach((handler) => handler());
+  const fire = (event: string, value?: unknown) =>
+    [...(handlers.get(event) ?? [])].forEach((handler) => handler(value));
   const emitted = (event: string) => socket.emit.mock.calls.filter(([name]) => name === event);
-  const answerJoin = (index: number, acknowledgement?: { ok?: boolean }) => {
+  const answerJoin = (index: number, acknowledgement?: { ok?: boolean; seasonId?: string }) => {
     const call = emitted('social:join')[index];
-    (call?.[2] as (value?: { ok?: boolean }) => void)(acknowledgement);
+    (call?.[2] as (value?: unknown) => void)(acknowledgement);
   };
   return { socket, fire, emitted, answerJoin, handlers };
 }
@@ -117,5 +123,71 @@ describe('subscribeLeagueSocialRoom', () => {
     expect(emitted('social:leave')).toHaveLength(1);
     expect(handlers.get('connect')?.size).toBe(0);
     expect(handlers.get('disconnect')?.size).toBe(0);
+    expect(handlers.get('social:season-started')?.size).toBe(0);
+  });
+
+  describe('when the league starts its next season', () => {
+    const seasonStarted = (seasonId: string, leagueId = 'league-1') => ({
+      leagueId,
+      seasonId: 'season-1',
+      event: 'social:season-started',
+      payload: { seasonId },
+    });
+
+    it('joins again once for every subscriber and reports live for the new season', () => {
+      const { socket, fire, emitted, answerJoin } = createSocket();
+      const chat = vi.fn();
+      const badge = vi.fn();
+      subscribeLeagueSocialRoom(socket, 'league-1', chat);
+      subscribeLeagueSocialRoom(socket, 'league-1', badge);
+      answerJoin(0, { ok: true, seasonId: 'season-1' });
+
+      fire('social:season-started', seasonStarted('season-2', 'league-2'));
+      expect(emitted('social:join')).toHaveLength(1);
+
+      fire('social:season-started', seasonStarted('season-2'));
+      expect(emitted('social:join')).toHaveLength(2);
+      answerJoin(1, { ok: true, seasonId: 'season-2' });
+
+      expect(leagueSocialRoomSeason(socket, 'league-1')).toBe('season-2');
+      for (const listener of [chat, badge]) {
+        expect(listener.mock.calls.filter(([status]) => status === 'live')).toHaveLength(2);
+      }
+
+      // Delivery is at least once: a repeat changes nothing.
+      fire('social:season-started', seasonStarted('season-2'));
+      expect(emitted('social:join')).toHaveLength(2);
+    });
+
+    it('does not let a late answer for the old season win over the newer join', () => {
+      const { socket, fire, emitted, answerJoin } = createSocket();
+      const listener = vi.fn();
+      subscribeLeagueSocialRoom(socket, 'league-1', listener);
+
+      // The first join is still unanswered when the signal arrives.
+      fire('social:season-started', seasonStarted('season-2'));
+      expect(emitted('social:join')).toHaveLength(2);
+      answerJoin(1, { ok: true, seasonId: 'season-2' });
+      answerJoin(0, { ok: true, seasonId: 'season-1' });
+
+      expect(leagueSocialRoomSeason(socket, 'league-1')).toBe('season-2');
+      expect(listener.mock.calls.filter(([status]) => status === 'live')).toHaveLength(1);
+    });
+
+    it('moves without the signal when a response names another season', () => {
+      const { socket, emitted, answerJoin } = createSocket();
+      subscribeLeagueSocialRoom(socket, 'league-1', vi.fn());
+      followLeagueSocialSeason(socket, 'league-1', 'season-1');
+      expect(emitted('social:join')).toHaveLength(1);
+      answerJoin(0, { ok: true, seasonId: 'season-1' });
+
+      followLeagueSocialSeason(socket, 'league-1', 'season-1');
+      expect(emitted('social:join')).toHaveLength(1);
+
+      followLeagueSocialSeason(socket, 'league-1', 'season-2');
+      // The chat and the badge can both notice; the join in flight serves them all.
+      followLeagueSocialSeason(socket, 'league-1', 'season-2');
+      expect(emitted('social:join')).toHaveLength(2);
+    });
   });
 });

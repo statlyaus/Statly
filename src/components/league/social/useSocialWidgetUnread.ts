@@ -6,7 +6,7 @@ import { useSocket } from '@/contexts/SocketContext';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type { LeagueSocialSummary, SocialRealtimeEnvelope } from '@/types/social';
 
-import { subscribeLeagueSocialRoom } from './leagueSocialRoom';
+import { followLeagueSocialSeason, subscribeLeagueSocialRoom } from './leagueSocialRoom';
 
 export type ConnectionNotice = 'hidden' | 'offline' | 'reconnecting';
 export type UnreadCounts = { chat: number; board: number; activity: number };
@@ -31,6 +31,8 @@ export function useSocialWidgetUnread({
   currentUserId: string;
 }) {
   const socket = useSocket();
+  const socketRef = useRef(socket);
+  socketRef.current = socket;
   const [unreadState, setUnreadState] = useState<{
     leagueId: string | null;
     counts: UnreadCounts;
@@ -78,6 +80,9 @@ export function useSocialWidgetUnread({
       }
       if (!response.ok || payload?.success !== true || !payload.data) return;
       setRefusedLeagueId(null);
+      if (socketRef.current) {
+        followLeagueSocialSeason(socketRef.current, requestedLeagueId, payload.data.seasonId);
+      }
       setUnreadState({
         leagueId: requestedLeagueId,
         counts: {

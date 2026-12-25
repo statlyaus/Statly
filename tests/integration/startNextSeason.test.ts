@@ -43,6 +43,13 @@ vi.mock('@/server/etl/etlRoundData', () => ({
   ),
 }));
 
+// The real thing unless a test makes it fail.
+vi.mock('@/server/leagues/social/socialSystemEvents', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@/server/leagues/social/socialSystemEvents')>();
+  return { ...actual, publishSeasonStarted: vi.fn(actual.publishSeasonStarted) };
+});
+
 import { prisma } from '@/lib/prisma';
 import { findActiveSeasonDraft } from '@/server/draft/activeSeasonDraft';
 import { draftRepository } from '@/server/draft/repository/DraftRepository';
@@ -57,6 +64,7 @@ import { lockLeagueRow } from '@/server/leagues/leagueRowLock';
 import { getLeagueSettings, updateLeagueSettings } from '@/server/leagues/leagueSettingsService';
 import { recalculateLeagueRoundMatchups } from '@/server/leagues/matchupReadModel';
 import { scoreStartedLeagueRounds } from '@/server/leagues/roundScoringSchedule';
+import { publishSeasonStarted } from '@/server/leagues/social/socialSystemEvents';
 import { startNextSeason } from '@/server/leagues/startNextSeason';
 import { processDueLeagueTrades } from '@/server/leagues/trades/tradeService';
 import { TransactionsClosedError } from '@/server/leagues/transactionWindow';
@@ -877,6 +885,26 @@ describe('starting the next season', () => {
     },
     60_000
   );
+
+  it('tells the ended season’s chat room about the new season, once per rollover', async () => {
+    const { seasonId } = await start();
+    await expect(start()).rejects.toMatchObject({ code: 'SEASON_ALREADY_STARTED' });
+
+    expect(
+      await prisma.socialOutboxEvent.findMany({
+        where: { leagueId: LEAGUE, eventType: 'social:season-started' },
+        select: { seasonId: true, payloadJson: true, status: true },
+      })
+    ).toEqual([{ seasonId: LAST_SEASON, payloadJson: { seasonId }, status: 'PENDING' }]);
+  }, 60_000);
+
+  it('starts the season even when open tabs cannot be told', async () => {
+    vi.mocked(publishSeasonStarted).mockRejectedValueOnce(new Error('signal failed'));
+
+    const { seasonId } = await start();
+
+    expect(await activeSeasonId()).toBe(seasonId);
+  }, 60_000);
 
   it('carries over mutes that are still running, and no other chat', async () => {
     const mute = (reason: string, extra: { expiresAt?: Date; revokedAt?: Date }) => ({

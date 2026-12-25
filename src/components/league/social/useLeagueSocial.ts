@@ -21,7 +21,12 @@ import type {
   SocialReply,
 } from '@/types/social';
 
-import { subscribeLeagueSocialRoom, type LeagueSocialRoomStatus } from './leagueSocialRoom';
+import {
+  followLeagueSocialSeason,
+  leagueSocialRoomSeason,
+  subscribeLeagueSocialRoom,
+  type LeagueSocialRoomStatus,
+} from './leagueSocialRoom';
 
 type ThreadState = SocialCursorPage<SocialReply> & {
   loading: boolean;
@@ -34,6 +39,9 @@ export type SocialPostSort = 'latestActivity' | 'createdAt';
 // join the server never answers). One summary request per tick; the snapshot reloads only when a
 // channel's latest sequence advanced.
 const SOCIAL_CATCH_UP_INTERVAL_MS = 10_000;
+
+/** How many pages of league chat one resync reads back through before it drops anything older. */
+const MAX_CHAT_RESYNC_PAGES = 4;
 
 // An unanswered join means the socket is not delivering; only a refusal is an authorization failure.
 
@@ -124,21 +132,41 @@ function upsertById<T extends { id: string }>(items: T[], item: T): T[] {
   return [...items.filter((candidate) => candidate.id !== item.id), item];
 }
 
-function reconcileById<T extends { id: string }>(
-  current: T[],
-  snapshot: T[],
-  preferCurrent: boolean
-): T[] {
-  const reconciled = new Map<string, T>();
-  const first = preferCurrent ? snapshot : current;
-  const second = preferCurrent ? current : snapshot;
-  first.forEach((item) => reconciled.set(item.id, item));
-  second.forEach((item) => reconciled.set(item.id, item));
+/**
+ * Merges a snapshot into what is on screen. `before` is what was on screen when the snapshot was
+ * requested: an item changed since then (a realtime event, the coach's own action) is newer than the
+ * snapshot and stays. Every other item takes the snapshot's version, so an edit or removal made while
+ * the live connection was down shows even when a new message arrives during the reload.
+ */
+function reconcileById<T extends { id: string }>(current: T[], snapshot: T[], before: T[]): T[] {
+  const unchanged = new Set(before);
+  const reconciled = new Map(snapshot.map((item) => [item.id, item]));
+  current.forEach((item) => {
+    if (!reconciled.has(item.id) || !unchanged.has(item)) reconciled.set(item.id, item);
+  });
   return [...reconciled.values()];
 }
 
+/** What a chat resync read; `coversScreen` when that includes every message that was on screen. */
+type ChatResync = SocialCursorPage<SocialMessage> & { coversScreen: boolean };
+
 /**
- * Reconciles a resync page of messages with what is on screen. When the page has older messages
+ * Drops messages older than what a chat resync read. They may have been edited or removed since, or
+ * sit behind a gap; "Load earlier" pages back to them from the resync's cursor.
+ */
+function dropOlderThanRead(
+  current: SocialMessage[],
+  { items, nextCursor }: SocialCursorPage<SocialMessage>
+): SocialMessage[] {
+  if (nextCursor === null || items.length === 0) return current;
+  const readIds = new Set(items.map((message) => message.id));
+  return current.filter(
+    (message) => message.createdAt > items[0].createdAt || readIds.has(message.id)
+  );
+}
+
+/**
+ * Reconciles a resync page of activity with what is on screen. When the page has older messages
  * behind it and shares none with the list, more arrived while disconnected than one page holds.
  * Merging would hide that gap in the middle of the conversation, so the page replaces the list
  * (keeping anything newer that realtime already delivered) and "Load earlier" pages back from it.
@@ -147,12 +175,12 @@ function reconcileMessagePage(
   current: SocialMessage[],
   snapshot: SocialMessage[],
   hasEarlier: boolean,
-  preferCurrent: boolean
+  before: SocialMessage[]
 ): SocialMessage[] {
   const snapshotIds = new Set(snapshot.map((message) => message.id));
   const disjoint =
     hasEarlier && current.length > 0 && !current.some((message) => snapshotIds.has(message.id));
-  if (!disjoint) return reconcileById(current, snapshot, preferCurrent);
+  if (!disjoint) return reconcileById(current, snapshot, before);
 
   const newestSnapshotAt = snapshot.reduce(
     (newest, message) => (message.createdAt > newest ? message.createdAt : newest),
@@ -190,9 +218,15 @@ function reconcileSummary(
   }, snapshot);
 }
 
-function getRealtimePayload<T>(value: T | SocialRealtimeEnvelope, leagueId: string): T | null {
+/** `roomSeasonId` is the season the socket has joined; a late event from another one is dropped. */
+function getRealtimePayload<T>(
+  value: T | SocialRealtimeEnvelope,
+  leagueId: string,
+  roomSeasonId: string | null
+): T | null {
   if (!value || typeof value !== 'object') return null;
   if ('leagueId' in value && value.leagueId !== leagueId) return null;
+  if (roomSeasonId && 'seasonId' in value && value.seasonId !== roomSeasonId) return null;
   if ('payload' in value && 'event' in value) return value.payload as T;
   return value as T;
 }
@@ -206,15 +240,20 @@ function getRealtimeSequence(
 /**
  * What league chat does with a realtime chat event. An event that names another conversation (a DM
  * or group) is not league chat's: ignore it. While the summary has no league conversation (none
- * existed when it loaded), an event naming one is resynced instead, which learns the id.
+ * existed when it loaded, or it is still another season's), an event naming one is resynced instead,
+ * which learns the id.
  */
 function leagueChatEventAction(
   value: unknown,
-  leagueConversationId: string | null
+  summary: LeagueSocialSummary | null
 ): 'apply' | 'ignore' | 'resync' {
-  const conversationId =
-    value && typeof value === 'object' && 'conversationId' in value ? value.conversationId : null;
+  const event = (
+    value && typeof value === 'object' ? value : {}
+  ) as Partial<SocialRealtimeEnvelope>;
+  const { conversationId } = event;
   if (typeof conversationId !== 'string' || conversationId === '') return 'apply';
+  const leagueConversationId =
+    summary?.seasonId === event.seasonId ? (summary?.leagueConversationId ?? null) : null;
   if (leagueConversationId === null) return 'resync';
   return conversationId === leagueConversationId ? 'apply' : 'ignore';
 }
@@ -289,8 +328,9 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
   const resyncPromiseRef = useRef<Promise<void> | null>(null);
   const postAttemptRef = useRef<{ draft: string; idempotencyKey: string } | null>(null);
   const [realtimeLive, setRealtimeLive] = useState(false);
-  const latestSequenceRef = useRef<LeagueSocialSummary['latestSequence'] | null>(null);
-  const leagueConversationIdRef = useRef<string | null>(null);
+  const stateRef = useRef(state);
+  const socketRef = useRef(socket);
+  socketRef.current = socket;
   const basePath = useMemo(() => `/api/leagues/${encodeURIComponent(leagueId)}/social`, [leagueId]);
 
   const apiRequest = useCallback(
@@ -307,67 +347,101 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
     );
   }, []);
 
-  const loadSummary = useCallback(async (): Promise<void> => {
-    const summary = await apiRequest<LeagueSocialSummary>('/summary');
-    setState((current) => ({ ...current, summary }));
-  }, [apiRequest]);
+  /** Moves the live room when a response names a season other than the one it was joined for. */
+  const followSeason = useCallback(
+    (seasonId: string): void => {
+      if (socketRef.current) followLeagueSocialSeason(socketRef.current, leagueId, seasonId);
+    },
+    [leagueId]
+  );
+
+  /**
+   * The newest page of league chat, then back through earlier pages, up to a limit, until every
+   * message on screen has been read again: an edit or removal can be on any of them. `coversScreen`
+   * says it got there, so the list and its "Load earlier" cursor can stay as they are. Otherwise the
+   * screen must drop whatever is older than what was read.
+   */
+  const loadMessagesOnScreen = useCallback(
+    async ({ messages: onScreen, messagesCursor }: LeagueSocialState): Promise<ChatResync> => {
+      const loadPage = (cursor?: string) =>
+        apiRequest<SocialCursorPage<SocialMessage>>(
+          `/messages?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`
+        );
+      let { items, nextCursor } = await loadPage();
+      const onScreenIds = new Set(onScreen.map((message) => message.id));
+      const overlaps = items.some((message) => onScreenIds.has(message.id));
+      const oldestIndex = () => items.findIndex((message) => message.id === onScreen[0]?.id);
+      for (
+        let pages = 1;
+        overlaps && nextCursor && oldestIndex() < 0 && pages < MAX_CHAT_RESYNC_PAGES;
+        pages += 1
+      ) {
+        const earlier: SocialCursorPage<SocialMessage> = await loadPage(nextCursor);
+        items = [...earlier.items, ...items];
+        nextCursor = earlier.nextCursor;
+      }
+      // Without a cursor the screen does not know what is behind it, so take the page's.
+      const coversScreen = messagesCursor !== null && oldestIndex() >= 0;
+      if (coversScreen) items = items.slice(oldestIndex());
+      return { items, nextCursor, coversScreen };
+    },
+    [apiRequest]
+  );
 
   const loadInitial = useCallback(async (): Promise<void> => {
+    const before = stateRef.current;
     setState((current) => ({ ...current, loading: true, error: null }));
     try {
       const [summary, messagePage, activityPage, postPage] = await Promise.all([
         apiRequest<LeagueSocialSummary>('/summary'),
-        apiRequest<SocialCursorPage<SocialMessage>>('/messages?limit=50'),
+        loadMessagesOnScreen(before),
         apiRequest<SocialCursorPage<SocialMessage>>('/activity?limit=50'),
         apiRequest<SocialCursorPage<SocialPost>>(`/posts?limit=30&sort=${postSort}`),
       ]);
-      setState((current) => {
-        const reconciledSummary = reconcileSummary(current.summary, summary);
-        const sameScope =
-          current.summary?.leagueId === summary.leagueId &&
-          current.summary.seasonId === summary.seasonId;
-        const chatAdvanced =
-          sameScope &&
-          current.summary !== null &&
-          current.summary.latestSequence.chat > summary.latestSequence.chat;
-        const activityAdvanced =
-          sameScope &&
-          current.summary !== null &&
-          current.summary.latestSequence.activity > summary.latestSequence.activity;
-        const boardAdvanced =
-          sameScope &&
-          current.summary !== null &&
-          current.summary.latestSequence.board > summary.latestSequence.board;
+      followSeason(summary.seasonId);
+      // The requests can fall either side of a season change, so each item is checked, not each list.
+      const inSeason = <T extends { seasonId: string }>(items: T[]): T[] =>
+        items.filter((item) => item.seasonId === summary.seasonId);
+      const merge = (current: LeagueSocialState): LeagueSocialState => {
+        const seasonChanged =
+          current.summary !== null && current.summary.seasonId !== summary.seasonId;
 
         return {
           ...current,
-          summary: reconciledSummary,
+          summary: reconcileSummary(current.summary, summary),
+          threads: seasonChanged ? {} : current.threads,
           messages: sortMessages(
-            reconcileMessagePage(
-              sameScope ? current.messages : [],
-              memberMessagesOnly(messagePage.items),
-              messagePage.nextCursor !== null,
-              chatAdvanced
+            reconcileById(
+              messagePage.coversScreen
+                ? inSeason(current.messages)
+                : dropOlderThanRead(inSeason(current.messages), messagePage),
+              inSeason(memberMessagesOnly(messagePage.items)),
+              before.messages
             )
           ),
           activity: sortMessages(
             reconcileMessagePage(
-              sameScope ? current.activity : [],
-              activityMessagesOnly(activityPage.items),
+              inSeason(current.activity),
+              inSeason(activityMessagesOnly(activityPage.items)),
               activityPage.nextCursor !== null,
-              activityAdvanced
+              before.activity
             )
           ),
           posts: sortPosts(
-            reconcileById(sameScope ? current.posts : [], postPage.items, boardAdvanced)
+            reconcileById(inSeason(current.posts), inSeason(postPage.items), before.posts)
           ),
-          messagesCursor: messagePage.nextCursor,
+          messagesCursor: messagePage.coversScreen
+            ? current.messagesCursor
+            : messagePage.nextCursor,
           activityCursor: activityPage.nextCursor,
           postsCursor: postPage.nextCursor,
           loading: false,
           error: null,
         };
-      });
+      };
+      // Another load can start before React renders this one, and must see these items as on screen.
+      stateRef.current = merge(stateRef.current);
+      setState(merge);
     } catch (error) {
       setState((current) => ({
         ...current,
@@ -375,7 +449,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
         error: error instanceof Error ? error.message : 'Failed to load league social activity.',
       }));
     }
-  }, [apiRequest, postSort]);
+  }, [apiRequest, followSeason, loadMessagesOnScreen, postSort]);
 
   const resync = useCallback((): Promise<void> => {
     if (resyncPromiseRef.current) return resyncPromiseRef.current;
@@ -399,9 +473,8 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
   }, [resync]);
 
   useEffect(() => {
-    latestSequenceRef.current = state.summary?.latestSequence ?? null;
-    leagueConversationIdRef.current = state.summary?.leagueConversationId ?? null;
-  }, [state.summary]);
+    stateRef.current = state;
+  }, [state]);
 
   const catchUp = useCallback(async (): Promise<void> => {
     if (resyncPromiseRef.current) return;
@@ -412,10 +485,11 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
       // The next tick retries; a transient failure must not replace content already on screen.
       return;
     }
-    const known = latestSequenceRef.current;
+    const known = stateRef.current.summary;
     const channels: SocialChannel[] = ['chat', 'board', 'activity'];
     const advanced =
-      !known || channels.some((channel) => summary.latestSequence[channel] > known[channel]);
+      known?.seasonId !== summary.seasonId ||
+      channels.some((channel) => summary.latestSequence[channel] > known.latestSequence[channel]);
     if (advanced) {
       await resync();
       return;
@@ -447,6 +521,13 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
     if (!socket || !leagueId) return;
 
     let cancelled = false;
+    /** A load already in flight may have read too early, so wait for it and load again. */
+    const resyncAfterCurrent = async (): Promise<void> => {
+      await resyncPromiseRef.current;
+      if (!cancelled) await resyncRef.current();
+    };
+    const payloadOf = <T>(value: T | SocialRealtimeEnvelope): T | null =>
+      getRealtimePayload<T>(value, leagueId, leagueSocialRoomSeason(socket, leagueId));
     const handleRoomStatus = (status: LeagueSocialRoomStatus) => {
       if (cancelled) return;
       if (status !== 'live') {
@@ -461,26 +542,20 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
         return;
       }
       setRealtimeLive(true);
-      // Reported on the first join and after every reconnect: events may have been missed.
-      void (async () => {
-        const preAuthorizationResync = resyncPromiseRef.current;
-        if (preAuthorizationResync) {
-          await preAuthorizationResync;
-        }
-        if (cancelled) return;
-        await resyncRef.current();
-      })();
+      // Reported on the first join, after every reconnect and after a move to a new season: events
+      // may have been missed.
+      void resyncAfterCurrent();
     };
 
     // Applies league chat's events; skips a DM's or group's; resyncs when league chat's id is unknown.
     const isLeagueChatEvent = (value: unknown): boolean => {
-      const action = leagueChatEventAction(value, leagueConversationIdRef.current);
-      if (action === 'resync') void resyncRef.current();
+      const action = leagueChatEventAction(value, stateRef.current.summary);
+      if (action === 'resync') void resyncAfterCurrent();
       return action === 'apply';
     };
 
     const handleMessage = (value: SocialMessage | SocialRealtimeEnvelope) => {
-      const payload = getRealtimePayload<SocialMessage>(value, leagueId);
+      const payload = payloadOf<SocialMessage>(value);
       if (!payload?.id || !payload.createdAt || payload.type === 'system') return;
       if (!isLeagueChatEvent(value)) return;
       const sequence = getRealtimeSequence(value);
@@ -493,7 +568,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
       }));
     };
     const handleActivity = (value: SocialMessage | SocialRealtimeEnvelope) => {
-      const payload = getRealtimePayload<SocialMessage>(value, leagueId);
+      const payload = payloadOf<SocialMessage>(value);
       if (!payload?.id || !payload.createdAt || payload.type !== 'system') return;
       const sequence = getRealtimeSequence(value);
       setState((current) => ({
@@ -503,7 +578,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
       }));
     };
     const handlePost = (value: SocialPost | SocialRealtimeEnvelope) => {
-      const payload = getRealtimePayload<SocialPost>(value, leagueId);
+      const payload = payloadOf<SocialPost>(value);
       if (!payload?.id || !payload.latestActivityAt) return;
       const sequence = getRealtimeSequence(value);
       const isOwn = Boolean(currentUserId && payload.author?.userId === currentUserId);
@@ -515,7 +590,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
       }));
     };
     const handleReply = (value: SocialReply | SocialRealtimeEnvelope) => {
-      const payload = getRealtimePayload<SocialReply>(value, leagueId);
+      const payload = payloadOf<SocialReply>(value);
       if (!payload?.id || !payload.postId) return;
       const sequence = getRealtimeSequence(value);
       const isOwn = Boolean(currentUserId && payload.author?.userId === currentUserId);
@@ -552,8 +627,8 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
     const handleModeration = (value?: SocialMessage | SocialRealtimeEnvelope) => {
       // An edited or removed chat message arrives whole: apply it in place. Anything else (posts,
       // replies, restores, mutes) reloads the snapshot.
-      if (value && !isLeagueChatEvent(value)) return;
-      const payload = value ? getRealtimePayload<SocialMessage>(value, leagueId) : null;
+      const payload = value ? payloadOf<SocialMessage>(value) : null;
+      if (value && (!payload || !isLeagueChatEvent(value))) return;
       if (payload?.id && payload.createdAt && payload.type === 'member') {
         const isOwn = Boolean(currentUserId && payload.author?.userId === currentUserId);
         setState((current) =>
@@ -569,11 +644,11 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
       void loadInitialRef.current();
     };
     const handleReadState = (value: SocialRealtimeEnvelope) => {
-      const readState = getRealtimePayload<{
+      const readState = payloadOf<{
         userId: string;
         channel: SocialChannel;
         sequence: number;
-      }>(value, leagueId);
+      }>(value);
       if (!readState || readState.userId !== currentUserId) return;
       if (!isLeagueChatEvent(value)) return;
       setState((current) => ({
@@ -623,17 +698,23 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
       const page = await apiRequest<SocialCursorPage<SocialMessage>>(
         `/messages?limit=50&cursor=${encodeURIComponent(state.messagesCursor)}`
       );
-      setState((current) => ({
-        ...current,
-        messages: sortMessages([
-          ...page.items,
-          ...current.messages.filter(
-            (message) => !page.items.some((candidate) => candidate.id === message.id)
-          ),
-        ]),
-        messagesCursor: page.nextCursor,
-        loadingEarlierMessages: false,
-      }));
+      setState((current) => {
+        // A resync moved the cursor while this page loaded: adding it would leave a hidden gap.
+        if (current.messagesCursor !== state.messagesCursor) {
+          return { ...current, loadingEarlierMessages: false };
+        }
+        return {
+          ...current,
+          messages: sortMessages([
+            ...page.items,
+            ...current.messages.filter(
+              (message) => !page.items.some((candidate) => candidate.id === message.id)
+            ),
+          ]),
+          messagesCursor: page.nextCursor,
+          loadingEarlierMessages: false,
+        };
+      });
     } catch (error) {
       setState((current) => ({
         ...current,
@@ -706,6 +787,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(input),
         });
+        followSeason(message.seasonId);
         setState((current) => ({
           ...current,
           messages: sortMessages(upsertById(current.messages, message)),
@@ -720,7 +802,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
         throw error;
       }
     },
-    [apiRequest]
+    [apiRequest, followSeason]
   );
 
   const createPost = useCallback(
@@ -742,6 +824,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
           } satisfies CreateSocialPostInput),
         });
         postAttemptRef.current = null;
+        followSeason(post.seasonId);
         setState((current) => ({
           ...current,
           posts: sortPosts(upsertById(current.posts, post)),
@@ -757,7 +840,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
         throw error;
       }
     },
-    [apiRequest]
+    [apiRequest, followSeason]
   );
 
   const updatePost = useCallback(
@@ -1067,14 +1150,14 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
           };
         });
       } catch {
-        void loadSummary();
+        void catchUp();
       } finally {
         if (inFlightReadSequences.current[channel] === sequence) {
           delete inFlightReadSequences.current[channel];
         }
       }
     },
-    [apiRequest, loadSummary, state.summary]
+    [apiRequest, catchUp, state.summary]
   );
 
   return {
