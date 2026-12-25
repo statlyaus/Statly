@@ -100,7 +100,11 @@ describe('DraftManager calendar UX', () => {
 
   it('keeps the chosen date while the start time is blank mid-typing', async () => {
     render(
-      <DraftManager league={league} members={buildMembers()} currentUserId={league.ownerId} />
+      <DraftManager
+        league={{ ...league, timeZone: 'Australia/Melbourne' }}
+        members={buildMembers()}
+        currentUserId={league.ownerId}
+      />
     );
     await act(async () => {
       await Promise.resolve();
