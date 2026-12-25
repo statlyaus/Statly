@@ -27,7 +27,7 @@ export function NavDropdown({
           <MenuButton
             className={`inline-flex min-h-10 items-center gap-2 rounded-none border-b-[3px] px-3 py-2 text-sm transition ${focusInset} ${
               isActive
-                ? 'border-foreground font-bold text-foreground'
+                ? 'border-primary font-bold text-primary'
                 : 'border-transparent font-semibold text-muted-foreground hover:text-foreground'
             }`}
           >

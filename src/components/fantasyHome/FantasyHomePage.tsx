@@ -58,7 +58,7 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
       <SkipToContentLink />
 
       <StatlyProductBar current="fantasy" currentHref={homeHref} />
-      <header className="ground-red sticky top-0 z-40 border-b border-border">
+      <header className="ground-white sticky top-0 z-40 border-b border-border">
         <nav
           aria-label="Primary"
           className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2 sm:h-16 sm:px-6 sm:py-0 lg:px-10"
@@ -86,8 +86,8 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
       </header>
 
       <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
-        {/* Red Fantasy masthead with the MCG line drawing */}
-        <BrandMasthead variant="red" ariaLabelledBy="fantasy-hero-heading">
+        {/* Signature Cobalt masthead with the MCG line drawing */}
+        <BrandMasthead variant="cobalt" ariaLabelledBy="fantasy-hero-heading">
           <div className="mt-4 max-w-2xl space-y-4">
             <h1 id="fantasy-hero-heading" className="heading-hub text-balance">
               afl fantasy, won by categories.
@@ -246,7 +246,7 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
         </section>
       </main>
 
-      <footer className="ground-red pb-[env(safe-area-inset-bottom)]">
+      <footer className="ground-ink pb-[env(safe-area-inset-bottom)]">
         <div className="mx-auto max-w-6xl px-4 py-10 text-sm sm:px-6 lg:px-10">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
             <div className="space-y-2">

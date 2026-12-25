@@ -160,10 +160,10 @@ export default function SocialComposer({
       <div
         className={
           compact
-            ? `flex min-h-12 items-end gap-0.5 rounded-cut border-2 bg-field p-0.5 transition-colors focus-within:outline-[3px] focus-within:outline-dashed focus-within:outline-ring focus-within:outline-offset-2 ${
+            ? `flex min-h-12 items-end gap-0.5 rounded-cut border bg-field p-0.5 transition-colors focus-within:outline-2 focus-within:outline-solid focus-within:outline-ring focus-within:outline-offset-2 ${
                 visibleError
                   ? 'border-destructive focus-within:border-destructive'
-                  : 'border-input focus-within:border-foreground'
+                  : 'border-input focus-within:border-primary'
               }`
             : undefined
         }

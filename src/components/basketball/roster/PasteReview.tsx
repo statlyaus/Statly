@@ -82,7 +82,7 @@ function LineChoice({
             return (
               <label
                 key={candidate.id}
-                className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-cut px-2 hover:bg-muted has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-dashed has-[:focus-visible]:outline-ring"
+                className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-cut px-2 hover:bg-muted has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-ring"
               >
                 <input
                   type="radio"
@@ -105,7 +105,7 @@ function LineChoice({
               </label>
             );
           })}
-          <label className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-cut px-2 text-sm text-muted-foreground hover:bg-muted has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-dashed has-[:focus-visible]:outline-ring">
+          <label className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-cut px-2 text-sm text-muted-foreground hover:bg-muted has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-ring">
             <input
               type="radio"
               name={groupName}

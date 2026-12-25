@@ -108,7 +108,7 @@ describe('TradeReviewStep', () => {
 
     const heading = screen.getByRole('heading', { level: 4, name: 'Send to AFL Legends?' });
     expect(heading).toHaveAttribute('tabindex', '-1');
-    expect(heading).toHaveClass('focus-visible:outline-[3px]');
+    expect(heading).toHaveClass('focus-visible:outline-2');
     headingRef.current?.focus();
     expect(heading).toHaveFocus();
   });

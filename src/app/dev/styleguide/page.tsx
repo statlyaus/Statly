@@ -133,7 +133,7 @@ export default function StyleGuidePage() {
 
       <Section
         title="Type"
-        note="Geist for display and UI, Saira for reading, Caveat for one note."
+        note="Geist for display, UI, reading and table numbers, Caveat for one note."
       >
         <div className="space-y-4">
           <p className="font-display text-5xl leading-[0.9] font-black tracking-[-0.05em]">
@@ -149,20 +149,23 @@ export default function StyleGuidePage() {
             Label
           </p>
           <p className="max-w-prose">
-            Reading text is Saira. Sentences, captions, alerts and table numbers use it, and numbers
+            Reading text is Geist. Sentences, captions, alerts and table numbers use it, and numbers
             line up in columns: 1,204 and 98.6.
           </p>
           <p className="font-hand text-[1.375rem] font-bold">One hand note per view</p>
         </div>
       </Section>
 
-      <Section title="Shape and elevation" note="Square page, hand-cut controls, one hard shadow.">
+      <Section
+        title="Shape and elevation"
+        note="Flat cards, crisp 6px controls, 8px floating overlays with soft elevation."
+      >
         <div className="flex flex-wrap items-start gap-8">
-          <div className="h-24 w-40 border border-border bg-card p-3 text-sm">Square tile</div>
-          <div className="h-24 w-40 rounded-cut border-2 border-input bg-field p-3 text-sm">
-            rounded-cut
+          <div className="h-24 w-40 border border-border bg-card p-3 text-sm">Flat card</div>
+          <div className="h-24 w-40 rounded-cut border border-input bg-field p-3 text-sm">
+            rounded-cut (6px)
           </div>
-          <div className="ground-white h-24 w-40 rounded-cut-float border-[2.5px] border-foreground p-3 text-sm shadow-hard">
+          <div className="ground-white h-24 w-40 rounded-cut-float border border-border p-3 text-sm shadow-hard">
             rounded-cut-float, shadow-hard
           </div>
           <div className="ground-ink h-24 w-40 rounded-cut-float p-3 text-sm shadow-hard-cobalt">

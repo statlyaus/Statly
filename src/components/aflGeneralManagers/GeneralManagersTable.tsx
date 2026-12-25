@@ -20,8 +20,7 @@ const SORT_LABEL: Record<SortKey, string> = { net: 'PAV +/−', perDeal: 'Per tr
 const SORT_SPOKEN: Record<SortKey, string> = { net: 'PAV net', perDeal: 'Per trade' };
 type Sort = { readonly key: SortKey; readonly dir: 1 | -1 };
 
-const focusRing =
-  'focus-visible:outline-[3px] focus-visible:outline-ring focus-visible:outline-dashed';
+const focusRing = 'focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid';
 
 function sortRows(rows: readonly GeneralManagerLadderRow[], { key, dir }: Sort) {
   return [...rows].sort(

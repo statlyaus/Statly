@@ -84,7 +84,7 @@ export function CategoryTotalsGrid({ matchup }: { matchup: MatchupModel }) {
       tabIndex={0}
       className={cn(
         tableStyles.frame,
-        'relative overflow-x-auto focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-dashed focus-visible:outline-ring'
+        'relative overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring'
       )}
     >
       {/* Auto layout sizes each category to its value, and Team stays pinned on sideways scroll,

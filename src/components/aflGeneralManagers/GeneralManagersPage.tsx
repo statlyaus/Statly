@@ -11,8 +11,7 @@ import { GeneralManagersTable } from './GeneralManagersTable';
  * department, or by per trade when the reader picks it. An asterisk marks a person whose dates in the role are not confirmed yet.
  */
 
-const focusRing =
-  'focus-visible:outline-[3px] focus-visible:outline-ring focus-visible:outline-dashed';
+const focusRing = 'focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid';
 
 export function GeneralManagersPage({ ladder }: { ladder: GeneralManagerLadder }) {
   const { rows, uncredited, projected } = ladder;

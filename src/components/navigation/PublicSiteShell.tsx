@@ -47,8 +47,8 @@ const footerGroups = [
 ] as const;
 
 /**
- * The public site's skip link, cobalt header bar, main and footer. The public layout wraps every
- * public page in it, and the root not-found page uses it too.
+ * The public site's skip link, unified Ink header bar, main and Ink footer. The public layout
+ * wraps every public page in it, and the root not-found page uses it too.
  */
 export function PublicSiteShell({
   children,
@@ -63,7 +63,7 @@ export function PublicSiteShell({
       <div className="flex min-h-dvh flex-col">
         <header
           data-sticky-header="public"
-          className="ground-cobalt sticky top-0 z-40 max-sm:has-[[data-brand=revealed]]:-mb-11 print:hidden"
+          className="ground-ink sticky top-0 z-40 max-sm:has-[[data-brand=revealed]]:-mb-11 print:hidden"
         >
           <nav
             aria-label="Primary"
@@ -78,7 +78,7 @@ export function PublicSiteShell({
         <main id="main-content" tabIndex={-1} className="w-full min-w-0 flex-1 outline-none">
           {children}
         </main>
-        <footer className="ground-cobalt pb-[env(safe-area-inset-bottom)] print:hidden">
+        <footer className="ground-ink pb-[env(safe-area-inset-bottom)] print:hidden">
           <div className="mx-auto max-w-6xl px-4 py-12 text-sm sm:px-6 lg:px-10">
             <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))] lg:gap-12">
               <div className="flex flex-col gap-3 sm:col-span-2 lg:col-span-1">

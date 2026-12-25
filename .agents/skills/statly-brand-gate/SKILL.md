@@ -40,9 +40,9 @@ works for static mockups). Use the semantic tokens, `controlStyles.ts`, `StatlyW
 npm run brand:audit -- <url or html file>
 ```
 
-It checks everything inside `<main>`, the header, the footer and side panels at 1280 and 390px and exits 1 on findings: pills, rounded
-tiles, blurred shadows, red outside live and errors, text under 11px or under 4.5:1, Geist
-sentences, side stripes, oversized club colour, off-brand fonts. A static mockup must be wrapped in `<main>`; a page
+It checks everything inside `<main>`, the header, the footer and side panels at 1280 and 390px and exits 1 on findings: pills, over-rounded
+tiles (> 8px), shadows on static page cards, red outside live, alerts and destructive actions, text under 11px or under 4.5:1,
+side stripes, oversized club colour, off-brand fonts. A static mockup must be wrapped in `<main>`; a page
 with none is refused. The story collage (`[data-collage]`) is skipped automatically; use `--exclude`
 only for another documented exception, and say which. Fix and re-run until it reports zero.
 
@@ -50,12 +50,12 @@ only for another documented exception, and say which. Fix and re-run until it re
 
 Check each by eye and count them:
 
-1. Saira for sentences and table numbers, Geist for headings, labels, buttons, names and numbers
-   28px or larger.
+1. Geist for display, UI, sentences and table numbers; Caveat only for one short hand note per view.
 2. One sun area per screen. Ink text on sun, never white or cobalt.
 3. Club colour only in the 13px square beside the abbreviation, with its 1px ink edge. Text never
    sits on club colour.
-4. Page things flat and square; only pressed or floating controls are hand-cut, and only one primary.
+4. Page cards flat; controls crisp at 6px (`rounded-cut`) and floating overlays at 8px with soft
+   elevation (`rounded-cut-float`, `shadow-hard`). Only one primary button per view.
 5. Spacing on the 4px scale; nothing cramped against the logo, wordmark or masthead scene.
 6. Two sides are cobalt and ink, never good and bad colours. Results carry W, L or D.
 7. Every PAV comparison states its basis, linked to the method page.

@@ -62,7 +62,7 @@ function DraftRoomBar() {
       <nav
         aria-label="Draft room"
         data-draft-room-bar
-        className="ground-red flex min-h-[var(--draft-room-bar)] items-center border-b border-border px-4 py-1.5 sm:px-6 lg:px-8"
+        className="ground-ink flex min-h-[var(--draft-room-bar)] items-center border-b border-border px-4 py-1.5 sm:px-6 lg:px-8"
       >
         <Link href="/drafts" className={cn(buttonStyles(), 'hover:bg-brand-bar-hover')}>
           <ArrowLeft className="size-5" aria-hidden="true" />

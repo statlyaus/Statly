@@ -27,10 +27,10 @@ principles behind them.
   so it cannot regress.
 - Statly is light only (owner, 2026-11-19). Do not add `dark:` utilities or a dark theme.
 - Keep spacing, radius, typography, and elevation consistent with existing tokens.
-- Type is Geist for display and UI, Saira for reading and table numbers, and Caveat for hand notes
-  (owner, 2026-11-19): `font-display` is Geist, `font-sans` is Saira and `font-hand` is Caveat, all
-  loaded in `src/app/layout.tsx`. Numbers are tabular
-  across the app so stats line up in columns.
+- Type is Geist for display, UI, reading and table numbers, with Caveat for optional hand notes
+  (owner, 2026-12-25): `font-display` and `font-sans` both resolve to Geist and `font-hand` is
+  Caveat, loaded in `src/app/layout.tsx`. Numbers are tabular across the app so stats line up in
+  columns.
 - Navigation icons come from `StatlyIcon` (`src/components/ui/StatlyIcon.tsx`): stroke-only,
   `currentColor`, sized as the [style guide](style-guide.md#icons) says. Each animates when its link or button is
   hovered or focused and once for the current page (`aria-current="page"`), and stays still under
@@ -91,9 +91,10 @@ immersive route that skips the shell, such as the live draft room, renders its o
 Follow the conventions managers already read on AFL.com.au, ESPN and Yahoo rather than generic
 dashboard patterns.
 
-- Chrome: every header is a solid bar in its product's colour, described under Navigation in the
-  [style guide](style-guide.md#components); the public footer is `brand-bar`. Content sits in white cards on a light page, never on
-  decorative gradients or photography.
+- Chrome: every product shares one Ink (`#111111`) top product switcher and a clean white product
+  header with cobalt active tabs, described under Navigation in the
+  [style guide](style-guide.md#components); footers use `.ground-ink`. Content sits in white cards on
+  a quiet stone or warm paper page, never on decorative gradients or photography.
 - Story surfaces are the exception (owner, 2026-11-16): the public home page hero and `/afl/stories`
   pages use the owner's collage designs. Club colours only, no club or league marks and no press
   photography. Sketches are original; a generated illustration shows invented people, never a real
@@ -112,8 +113,9 @@ dashboard patterns.
   `destructive` and success uses `success`, never a result token.
 - Show real state only. Omit a module rather than fill it with estimates or placeholder numbers.
 - One palette. The league, social, trade centre and draft room palettes were folded into the core tokens
-  on 2026-11-22; no area gets its own colour scheme, card shadow or accent.
-  Primary actions and focus use the [product's colour](style-guide.md#product-colours). The one other surface is the warm paper mode on public trade pages (owner, 2026-11-19), which redefines the core
+  on 2026-11-22, and the product chrome was unified on 2026-12-25; no area gets its own colour scheme
+  or accent. Primary actions and focus use cobalt across AFL Trades, Fantasy and Tipping. The one other
+  surface is the warm paper mode on public trade pages (owner, 2026-11-19), which redefines the core
   roles rather than adding a palette.
 - Section navigation is one row of underlined tabs with a thin divider between groups, never pills
   or uppercase group labels. Each page opens with a plain heading, not a coloured hero block.

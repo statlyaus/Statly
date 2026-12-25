@@ -112,7 +112,7 @@ export function ControlSpecimens() {
         </div>
       </Section>
 
-      <Section title="Badges" note="badgeStyles: torn tape, always a word or letter.">
+      <Section title="Badges" note="badgeStyles: crisp straight tags, always a word or letter.">
         <div className="flex flex-wrap items-center gap-3">
           {BADGE_TONES.map((tone) => (
             <span key={tone} className={badgeStyles({ tone })}>

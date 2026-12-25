@@ -6,23 +6,23 @@
 <path d="M112 138 L96 172 M268 135 L286 170 M190 137 L191 158"/>
 <path d="M86 44 L293 40"/>
 <path fill="#ffffff" stroke-width="3" d="M94.0 52.0 h31 v18 h-31 Z"/>
-<path stroke="#c81e1e" stroke-width="3.2" d="M100.0 61.0 h18"/>
+<path stroke="#111111" stroke-width="3.2" d="M100.0 61.0 h18"/>
 <path fill="#ffffff" stroke-width="3" d="M134.0 51.3 h31 v18 h-31 Z"/>
-<path stroke="#c81e1e" stroke-width="3.2" d="M140.0 60.3 h14"/>
+<path stroke="#111111" stroke-width="3.2" d="M140.0 60.3 h14"/>
 <path fill="#ffffff" stroke-width="3" d="M174.0 50.6 h31 v18 h-31 Z"/>
-<path stroke="#c81e1e" stroke-width="3.2" d="M180.0 59.6 h19"/>
+<path stroke="#111111" stroke-width="3.2" d="M180.0 59.6 h19"/>
 <path fill="#ffffff" stroke-width="3" d="M214.0 49.9 h31 v18 h-31 Z"/>
-<path stroke="#c81e1e" stroke-width="3.2" d="M220.0 58.9 h12"/>
+<path stroke="#111111" stroke-width="3.2" d="M220.0 58.9 h12"/>
 <path fill="#ffffff" stroke-width="3" d="M254.0 49.2 h31 v18 h-31 Z"/>
-<path stroke="#c81e1e" stroke-width="3.2" d="M260.0 58.2 h17"/>
+<path stroke="#111111" stroke-width="3.2" d="M260.0 58.2 h17"/>
 <path fill="#ffffff" stroke-width="3" d="M94.6 80.0 h31 v18 h-31 Z"/>
-<path stroke="#c81e1e" stroke-width="3.2" d="M100.6 89.0 h19"/>
+<path stroke="#111111" stroke-width="3.2" d="M100.6 89.0 h19"/>
 <path fill="#ffffff" stroke-width="3" d="M134.6 79.3 h31 v18 h-31 Z"/>
-<path stroke="#c81e1e" stroke-width="3.2" d="M140.6 88.3 h12"/>
+<path stroke="#111111" stroke-width="3.2" d="M140.6 88.3 h12"/>
 <path fill="#ffffff" stroke-width="3" d="M174.6 78.6 h31 v18 h-31 Z"/>
-<path stroke="#c81e1e" stroke-width="3.2" d="M180.6 87.6 h17"/>
+<path stroke="#111111" stroke-width="3.2" d="M180.6 87.6 h17"/>
 <path fill="#ffffff" stroke-width="3" d="M214.6 77.9 h31 v18 h-31 Z"/>
-<path stroke="#c81e1e" stroke-width="3.2" d="M220.6 86.9 h18"/>
+<path stroke="#111111" stroke-width="3.2" d="M220.6 86.9 h18"/>
 <path stroke-dasharray="5 6" d="M254.6 77.2 h31 v18 h-31 Z"/>
 <path fill="none" stroke-width="3" d="M95.2 108.0 h31 v18 h-31 Z"/>
 <path fill="none" stroke-width="3" d="M135.2 107.3 h31 v18 h-31 Z"/>
@@ -30,7 +30,7 @@
 <path fill="none" stroke-width="3" d="M215.2 105.9 h31 v18 h-31 Z"/>
 <path fill="none" stroke-width="3" d="M255.2 105.2 h31 v18 h-31 Z"/>
 <path stroke-width="2.6" d="M118 32 h38 M168 31 h22 M204 30 h50"/>
-<g transform="translate(304 106) rotate(8)"><path fill="#ffffff" d="M0 0 h44 v26 h-44 Z"/><path stroke="#c81e1e" d="M9 13 h25"/></g>
+<g transform="translate(304 106) rotate(8)"><path fill="#ffffff" d="M0 0 h44 v26 h-44 Z"/><path stroke="#111111" d="M9 13 h25"/></g>
 <path stroke="#ffffff" stroke-width="4" d="M330 98 C328 80 314 74 293 84 M307 73 L292 85 L309 93"/>
 <circle cx="42" cy="88" r="27"/><path d="M42 61 v-10 M33 49 h18 M62 67 l7 -7 M42 88 L42 71 M42 88 L53 95"/><path stroke-width="2.4" d="M42 66 v2 M64 88 h-2 M42 110 v-2 M20 88 h2"/>
 </g>

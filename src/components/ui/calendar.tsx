@@ -85,7 +85,7 @@ export function Calendar({
         ),
         [DayFlag.hidden]: cn('invisible', classNames?.[DayFlag.hidden]),
         [DayFlag.focused]: cn(
-          '[&>button]:outline-[3px] [&>button]:outline-dashed [&>button]:outline-ring [&>button]:outline-offset-[-3px]',
+          '[&>button]:outline-2 [&>button]:outline-solid [&>button]:outline-ring [&>button]:outline-offset-[-2px]',
           classNames?.[DayFlag.focused]
         ),
         [SelectionState.selected]: cn(

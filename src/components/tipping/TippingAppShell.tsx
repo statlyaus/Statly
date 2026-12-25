@@ -129,7 +129,7 @@ export function TippingAppShell({ children }: { readonly children: ReactNode }):
         <StatlyProductBar current="tipping" />
         <header
           data-sticky-header="tipping"
-          className="ground-sun sticky top-0 z-50 border-b border-transparent print:hidden"
+          className="ground-white sticky top-0 z-50 border-b border-border print:hidden"
           role="banner"
         >
           <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-10">
@@ -155,7 +155,7 @@ export function TippingAppShell({ children }: { readonly children: ReactNode }):
                       'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-none border-b-[3px] px-3 py-2 text-sm transition',
                       focusInset,
                       active
-                        ? 'border-foreground font-bold text-foreground'
+                        ? 'border-primary font-bold text-primary'
                         : 'border-transparent font-semibold text-muted-foreground hover:text-foreground'
                     )}
                   >
@@ -194,10 +194,7 @@ export function TippingAppShell({ children }: { readonly children: ReactNode }):
             <button
               type="button"
               onClick={() => setIsMobileOpen((open) => !open)}
-              className={cn(
-                buttonStyles(),
-                'ml-auto size-11 px-0 hover:bg-brand-bar-hover lg:hidden'
-              )}
+              className={cn(buttonStyles(), 'ml-auto size-11 px-0 lg:hidden')}
               aria-expanded={isMobileOpen}
               aria-controls="mobile-tipping-navigation"
               aria-label={isMobileOpen ? 'Close navigation' : 'Open navigation'}
@@ -300,7 +297,7 @@ export function TippingAppShell({ children }: { readonly children: ReactNode }):
           <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-10">{children}</div>
         </main>
 
-        <footer className="ground-sun pb-[env(safe-area-inset-bottom)] print:hidden">
+        <footer className="ground-ink pb-[env(safe-area-inset-bottom)] print:hidden">
           <div className="mx-auto max-w-6xl px-4 py-10 text-sm sm:px-6 lg:px-10">
             <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
               <div className="space-y-2">

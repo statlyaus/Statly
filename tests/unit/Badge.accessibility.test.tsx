@@ -19,13 +19,13 @@ describe('Badge accessibility', () => {
     const linkBadge = screen.getByRole('link', { name: 'Browse players' });
 
     expect(buttonBadge).toHaveClass(
-      'focus-visible:outline-[3px]',
-      'focus-visible:outline-dashed',
+      'focus-visible:outline-2',
+      'focus-visible:outline-solid',
       'focus-visible:outline-ring'
     );
     expect(linkBadge).toHaveClass(
-      'focus-visible:outline-[3px]',
-      'focus-visible:outline-dashed',
+      'focus-visible:outline-2',
+      'focus-visible:outline-solid',
       'focus-visible:outline-ring'
     );
 
@@ -48,8 +48,8 @@ describe('Badge accessibility', () => {
 
     const removeButton = screen.getByRole('button', { name: 'Remove Midfielder' });
     expect(removeButton).toHaveClass(
-      'focus-visible:outline-[3px]',
-      'focus-visible:outline-dashed',
+      'focus-visible:outline-2',
+      'focus-visible:outline-solid',
       'focus-visible:outline-ring'
     );
 

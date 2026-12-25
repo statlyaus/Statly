@@ -15,7 +15,7 @@ export function SkipToContentLink({
     <a
       href={href}
       className={cn(
-        'sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-cut focus:border focus:border-border focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-offset-4',
+        'sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-cut focus:border focus:border-border focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2',
         outlineTone === 'ring'
           ? 'focus-visible:outline-ring'
           : 'focus-visible:outline-brand-bar-foreground'

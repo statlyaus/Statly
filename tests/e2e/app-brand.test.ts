@@ -146,10 +146,10 @@ test('the wide desktop header, with the league switcher, follows the brand', asy
   await authenticateAsDevelopmentUser(page);
   await page.goto('/dashboard');
   await heading(1)(page);
-  // The switcher is a hand-cut control on the red bar.
+  // The switcher sits on the clean white app header with ink text.
   const switcher = page.getByRole('banner').locator('[aria-haspopup="dialog"]').first();
   await expect(switcher).toBeVisible({ timeout: 30_000 });
-  await expect(switcher).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(switcher).toHaveCSS('color', 'rgb(17, 17, 17)');
   await expect(switcher).toHaveClass(/rounded-cut/);
   const { findings } = await auditPage(page);
   expect.soft(findings, '/dashboard at 1536px').toEqual(EMPTY);

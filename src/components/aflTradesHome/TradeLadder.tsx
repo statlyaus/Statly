@@ -127,7 +127,7 @@ export function TradeLadder({
                 type="button"
                 aria-pressed={on}
                 onClick={() => toggle(year)}
-                className={`min-h-11 min-w-11 border-l-[1.5px] border-foreground font-display text-xs font-bold tabular-nums first:border-l-0 max-sm:[&:nth-child(4n+1)]:border-l-0 max-sm:[&:nth-child(n+5)]:border-t-[1.5px] sm:text-sm focus-visible:outline-[3px] focus-visible:outline-offset-[-5px] focus-visible:outline-ring focus-visible:outline-dashed ${
+                className={`min-h-11 min-w-11 border-l-[1.5px] border-foreground font-display text-xs font-bold tabular-nums first:border-l-0 max-sm:[&:nth-child(4n+1)]:border-l-0 max-sm:[&:nth-child(n+5)]:border-t-[1.5px] sm:text-sm focus-visible:outline-2 focus-visible:outline-offset-[-5px] focus-visible:outline-ring focus-visible:outline-solid ${
                   on
                     ? 'bg-warning text-warning-foreground'
                     : 'bg-card text-foreground hover:bg-muted'
@@ -176,7 +176,7 @@ export function TradeLadder({
                     sort: 'newest',
                   })}
                   prefetch={false}
-                  className={`${ROW} hover:bg-muted focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-ring focus-visible:outline-dashed`}
+                  className={`${ROW} hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring focus-visible:outline-solid`}
                 >
                   <span className="text-right text-muted-foreground">{index + 1}</span>
                   <span className="flex min-w-0 items-center gap-2 font-display font-bold whitespace-nowrap">
@@ -251,7 +251,7 @@ function SortButton({
       onClick={() => onSort(sortKey)}
       className={`flex min-h-8 items-center font-display text-xs font-bold whitespace-nowrap ${
         align === 'end' ? 'justify-end' : 'justify-center'
-      } ${on ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'} focus-visible:outline-[3px] focus-visible:outline-ring focus-visible:outline-dashed`}
+      } ${on ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'} focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid`}
     >
       <span aria-hidden="true">{SORT_LABEL[sortKey]}</span>
       <span aria-hidden="true" className="inline-block w-[1ch]">

@@ -113,7 +113,7 @@ export function GlobalNotificationBell({
         className={buttonStyles({
           variant: 'ghost',
           size: 'md',
-          className: 'relative size-11 px-0 text-foreground no-underline hover:bg-brand-bar-hover',
+          className: 'relative size-11 px-0 text-foreground no-underline hover:bg-muted',
         })}
       >
         <Bell className="size-5" aria-hidden="true" />
