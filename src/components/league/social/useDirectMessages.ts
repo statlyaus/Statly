@@ -11,6 +11,7 @@ import type {
   SocialConversationOpenResult,
   SocialConversationSummary,
   SocialCursorPage,
+  SocialGif,
   SocialMessage,
 } from '@/types/social';
 
@@ -314,7 +315,7 @@ export function useDirectMessages({
   }, [activeConversationId, baseUrl, currentUserId, loadingEarlier, messagesCursor]);
 
   const sendMessage = useCallback(
-    async (content: string, idempotencyKey: string) => {
+    async (content: string, idempotencyKey: string, gif?: SocialGif) => {
       // The coach may open another thread, or go back to the inbox, before the reply arrives.
       const stillInThread = () =>
         activeConversationIdRef.current === activeConversationId &&
@@ -328,7 +329,7 @@ export function useDirectMessages({
             {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ content, idempotencyKey }),
+              body: JSON.stringify({ content, gif, idempotencyKey }),
             },
             currentUserId
           );
@@ -352,6 +353,7 @@ export function useDirectMessages({
               body: JSON.stringify({
                 memberId: draftRecipient.memberId,
                 content,
+                gif,
                 idempotencyKey,
               }),
             },

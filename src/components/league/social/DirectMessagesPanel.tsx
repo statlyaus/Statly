@@ -9,6 +9,8 @@ import type { SocialMention, SocialMessage, SocialReportReason } from '@/types/s
 
 import ChatMessageRow from './ChatMessageRow';
 import { assignMemberColours, formatSocialTime, memberColourIndex } from './SocialAuthor';
+import { GIPHY_WEB_SDK_KEY } from './giphyClient';
+import GiphyPicker from './GiphyPicker';
 import SocialComposer from './SocialComposer';
 import { useDirectMessages, type DirectConversationSummary } from './useDirectMessages';
 
@@ -277,6 +279,23 @@ export default function DirectMessagesPanel({
               pending={dm.sending}
               error={dm.submitError}
               onDismissError={dm.clearSubmitError}
+              leadingAction={
+                GIPHY_WEB_SDK_KEY ? (
+                  <GiphyPicker
+                    compact={compact}
+                    disabled={!canSendInThread || dm.sending}
+                    onSelect={async (gif, idempotencyKey) => {
+                      try {
+                        await dm.sendMessage('', idempotencyKey, gif);
+                      } catch (error) {
+                        // The picker shows this failure; the message box would offer to retry the text.
+                        dm.clearSubmitError();
+                        throw error;
+                      }
+                    }}
+                  />
+                ) : undefined
+              }
               onSubmit={async (value, idempotencyKey) => {
                 await dm.sendMessage(value, idempotencyKey);
               }}

@@ -3,23 +3,21 @@ import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  gif: vi.fn().mockResolvedValue({
-    data: {
-      id: 'xT9IgG50Fb7Mi0prBC',
-      title: 'Celebration',
-      images: {
-        downsized_medium: {
-          url: 'https://media.giphy.com/celebration.gif',
-          width: '480',
-          height: '360',
-        },
+  loadGiphyGif: vi.fn().mockResolvedValue({
+    id: 'xT9IgG50Fb7Mi0prBC',
+    title: 'Celebration',
+    images: {
+      downsized_medium: {
+        url: 'https://media.giphy.com/celebration.gif',
+        width: '480',
+        height: '360',
       },
     },
   }),
 }));
 
 vi.mock('./giphyClient', () => ({
-  getGiphyClient: () => ({ gif: mocks.gif }),
+  loadGiphyGif: mocks.loadGiphyGif,
 }));
 
 import GiphyMessageMedia from './GiphyMessageMedia';

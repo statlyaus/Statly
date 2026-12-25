@@ -124,6 +124,16 @@ describe('GiphyPicker', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it('says GIPHY is unavailable instead of claiming there are no GIFs', async () => {
+    mocks.trending.mockRejectedValue(new Error('429'));
+    render(<GiphyPicker apiKey="test-web-key" onSelect={vi.fn()} />);
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Add a GIF' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('GIPHY is unavailable right now.');
+    expect(screen.queryByText('No GIFs found')).not.toBeInTheDocument();
+  });
+
   it('uses an icon-sized trigger in a compact composer', () => {
     render(<GiphyPicker apiKey="test-web-key" compact onSelect={vi.fn()} />);
 

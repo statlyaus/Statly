@@ -124,6 +124,33 @@ export default function SocialComposer({
       ? 'disabled:border-transparent disabled:bg-transparent'
       : 'disabled:border-dashed disabled:border-muted-foreground disabled:bg-muted';
 
+  const submitButton = (
+    <button
+      type="submit"
+      disabled={!canSubmit}
+      aria-label={compact ? sendLabel : undefined}
+      className={`inline-flex shrink-0 items-center justify-center border-2 font-semibold transition-colors ${focusOutline} disabled:cursor-not-allowed ${
+        compact ? 'size-11 rounded-cut' : 'min-h-11 rounded-cut px-4 text-sm'
+      } ${submitButtonTone} ${idleSendTone}`}
+    >
+      {compact ? (
+        isSubmitting ? (
+          <Spinner size="sm" inherit />
+        ) : hasFailure ? (
+          <RotateCcw className="size-4" aria-hidden="true" />
+        ) : (
+          <SendHorizontal className="size-4" aria-hidden="true" />
+        )
+      ) : isSubmitting ? (
+        'Sending…'
+      ) : hasFailure ? (
+        'Retry'
+      ) : (
+        submitLabel
+      )}
+    </button>
+  );
+
   return (
     <form className="relative space-y-2" onSubmit={handleSubmit}>
       <label htmlFor={inputId} className="sr-only">
@@ -170,30 +197,14 @@ export default function SocialComposer({
               : cn(fieldStyles({ size: 'area' }), 'block resize-y')
           }
         />
-        <button
-          type="submit"
-          disabled={!canSubmit}
-          aria-label={compact ? sendLabel : undefined}
-          className={`inline-flex shrink-0 items-center justify-center border-2 font-semibold transition-colors ${focusOutline} disabled:cursor-not-allowed ${
-            compact ? 'size-11 rounded-cut' : 'min-h-11 rounded-cut px-4 text-sm'
-          } ${submitButtonTone} ${idleSendTone}`}
-        >
-          {compact ? (
-            isSubmitting ? (
-              <Spinner size="sm" inherit />
-            ) : hasFailure ? (
-              <RotateCcw className="size-4" aria-hidden="true" />
-            ) : (
-              <SendHorizontal className="size-4" aria-hidden="true" />
-            )
-          ) : isSubmitting ? (
-            'Sending…'
-          ) : hasFailure ? (
-            'Retry'
-          ) : (
-            submitLabel
-          )}
-        </button>
+        {!compact && leadingAction ? (
+          <div className="mt-2 flex items-center gap-2">
+            {leadingAction}
+            {submitButton}
+          </div>
+        ) : (
+          submitButton
+        )}
       </div>
 
       <p id={helpId} className="sr-only">

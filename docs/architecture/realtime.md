@@ -173,9 +173,13 @@ a retry by member id or by conversation id returns the first result.
 
 Chat GIFs persist only the GIPHY id (`SocialMessage.giphyId`); the browser resolves renditions with
 the public `NEXT_PUBLIC_GIPHY_WEB_SDK_KEY`, and the GIF picker is hidden while that key is unset.
-GIPHY's API terms forbid caching or proxying media URLs, so the server stores none. A beta key is
-limited to 100 calls per hour shared by every member, and each rendered GIF costs one call;
-production needs a GIPHY-approved key.
+GIPHY's API terms forbid caching or proxying media URLs, so the server stores none. Coaches can send
+GIFs in league chat and in direct messages. A beta key is limited to 100 calls per hour shared by
+every member, and each member's browser makes its own calls. GIFs that a chat shows together load in
+one call (`loadGiphyGif`). Opening the picker, each search, each "Load more GIFs" and each GIF that
+arrives while the chat is open cost one more. Past the limit a GIF shows as a link to GIPHY. Raising
+the limit needs a GIPHY-approved key, which GIPHY prices on application. The production build takes
+the key from the GitHub repository variable of the same name.
 
 ### Room names
 
