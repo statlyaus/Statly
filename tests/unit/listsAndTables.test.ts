@@ -60,7 +60,7 @@ describe('lists and tables', () => {
     'src/app/(app)/drafts/history/[id]/DraftHistoryDetailViews.tsx',
     'src/components/waivers/WaiverPlayerTable.tsx',
     'src/components/league/matchups/MatchupDetailCards.tsx',
-    'src/components/league/matchups/LeagueMatchupsPanel.tsx',
+    'src/components/league/matchups/TeamBoxScores.tsx',
     'src/components/draft/DraftClubsDirectory.tsx',
     'src/components/advanced/RealTimeMatchCenter.tsx',
     'src/components/league/LeagueTeamsPanel.tsx',

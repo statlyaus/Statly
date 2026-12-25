@@ -21,16 +21,6 @@ import {
   type MatchupTeamSummary,
 } from './matchupTypes';
 
-const BOX_SCORE_SLOT_LABELS: Record<string, string> = {
-  FWD: 'FWD',
-  DEF: 'DEF',
-  MID: 'MID',
-  RUC: 'RUC',
-  UTIL: 'UTIL',
-  INTERCHANGE: 'INT',
-  BENCH: 'BN',
-};
-
 export function MatchupHeadToHeadCard({
   matchup,
   timeZone,
@@ -227,43 +217,37 @@ export function CategoryTotalsRow({
   );
 }
 
-export function BoxScoreSlot({ slot }: { slot: string }) {
-  const label = BOX_SCORE_SLOT_LABELS[slot] ?? slot;
-  const isInterchange = slot === 'INTERCHANGE';
-  return (
-    <span
-      className={`inline-flex h-6 w-11 items-center justify-center rounded-sm text-[0.6875rem] font-bold ${
-        isInterchange ? 'border border-border text-foreground' : 'bg-foreground text-background'
-      }`}
-    >
-      {label}
-    </span>
-  );
-}
-
 export function PlayerCategoryCell({
   player,
   category,
+  changed = false,
 }: {
-  player?: MatchupPlayerContribution;
+  player: MatchupPlayerContribution;
   category: MatchupCategoryRow;
+  /** The last refresh changed this number. */
+  changed?: boolean;
 }) {
-  const entry = player?.categories.find((row) => row.category === category.category);
+  const entry = player.categories.find((row) => row.category === category.category);
   const value = entry?.value;
-  const hasValue = value !== undefined && value !== null && player?.hasStats !== false;
+  const hasValue = value !== undefined && value !== null && player.hasStats !== false;
   const rawValue = hasValue ? entry?.rawValue : undefined;
-  const zeroed = player?.noLosers?.status === 'COUNTED' && player.noLosers.multiplier === 0;
+  const zeroed = player.noLosers?.status === 'COUNTED' && player.noLosers.multiplier === 0;
 
   return (
     <td
       className={cn(
         tableStyles.td,
         tableStyles.number,
-        'px-2 py-2',
-        hasValue ? 'font-medium text-foreground' : 'text-muted-foreground'
+        'px-1 py-2 last:pr-2',
+        changed
+          ? 'bg-accent font-bold text-accent-foreground'
+          : hasValue
+            ? 'font-medium text-foreground'
+            : 'text-muted-foreground'
       )}
     >
       {hasValue ? formatCategoryValue(value, category.category) : '–'}
+      {changed ? <span className="sr-only"> (changed)</span> : null}
       {rawValue !== undefined ? (
         // BR-40: the raw line stays visible; a zeroed value is struck through, a halved one is
         // shown as "of" its raw value.

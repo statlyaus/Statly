@@ -5,6 +5,7 @@
 const LEAGUE_TIME_OPTIONS = {
   full: { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' },
   time: { hour: 'numeric', minute: '2-digit' },
+  day: { weekday: 'short', hour: 'numeric', minute: '2-digit' },
 } as const satisfies Record<string, Intl.DateTimeFormatOptions>;
 
 /** Format an instant in the league's timezone, e.g. "Sat, 3 Oct, 7:30 pm AEST" or "7:30 pm AEST". */

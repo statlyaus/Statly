@@ -309,7 +309,7 @@ describe('matchupReadModel helpers', () => {
     expect(readModel).toContain('FANTASY_CATEGORIES');
     expect(readModel).toContain('userId: string');
     expect(readModel).toContain('viewerMember');
-    expect(readModel).toContain('viewerMatchupWhere');
+    expect(readModel).toContain('isViewerMatchup');
     expect(readModel).toContain("lineupPlayer.slot !== 'BENCH'");
     expect(readModel).not.toContain('generateLeagueFixtures');
     expect(readModel).toContain('resolveAflRoundForScoring');

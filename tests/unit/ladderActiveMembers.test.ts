@@ -62,6 +62,45 @@ describe('ladder members', () => {
     expect(prismaMocks.leagueMember.findMany).toHaveBeenCalledWith(activeOnly);
   });
 
+  it("returns the viewer's matchup, or another one of the round when asked", async () => {
+    const team = (id: string) => ({ id, teamName: `Team ${id}`, teamLogoUrl: null });
+    const matchup = (id: string, home: string, away: string) => ({
+      id,
+      round: 1,
+      status: 'SCHEDULED',
+      homeMemberId: home,
+      awayMemberId: away,
+      byeMemberId: null,
+      homeMember: team(home),
+      awayMember: team(away),
+      byeMember: null,
+      homeCategoryWins: 0,
+      awayCategoryWins: 0,
+      drawnCategories: 0,
+      scores: [],
+    });
+    prismaMocks.leagueMatchup.findMany.mockResolvedValue([
+      matchup('other', 'member-2', 'member-3'),
+      matchup('mine', 'member-1', 'member-4'),
+    ]);
+    const load = (matchupId?: string) =>
+      loadLeagueMatchupReadModel({
+        leagueId: 'league-1',
+        userId: 'user-1',
+        canManage: false,
+        matchupId,
+      });
+
+    const own = await load();
+    expect(own?.matchups.map((card) => card.id)).toEqual(['mine']);
+    expect(own?.leagueMatchups.map((card) => [card.id, card.isViewer])).toEqual([
+      ['mine', true],
+      ['other', false],
+    ]);
+    expect((await load('other'))?.matchups.map((card) => card.id)).toEqual(['other']);
+    expect((await load('another-league'))?.matchups.map((card) => card.id)).toEqual(['mine']);
+  });
+
   it('builds the Standings ladder from active members only', async () => {
     await loadLeagueStandingsHistory('league-1');
 

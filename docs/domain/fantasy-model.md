@@ -267,6 +267,14 @@ from a draw by the matchup's totals alone. `LeagueSeason.finalResultJson` keeps 
 ratio category is a rate, so DE% is left out. Neither value orders the standings or is shown on a
 screen; they are kept on score and standing rows and in the matchup API.
 
+The matchup read model (`loadLeagueMatchupReadModel`) returns the viewer's own matchup by default.
+`?matchup=<id>` returns another matchup of the same round and active fixture; any other id is ignored.
+`leagueMatchups` lists every two-team matchup of the round, scored the same way as the open card.
+Every league member can therefore see every team's lineup for the round, before lock as well as after.
+Each player row also carries his AFL club and `game`: a bye, or the opponent, state and start time.
+A score is present only once a final result is stored (`playerGames.ts`), because Footywire has no
+in-game score.
+
 Time on ground % is read and shown for players but is not a scoring category (owner decision,
 2026-11-11): it is marked `selectable: false`, and league creation and the settings save refuse it.
 

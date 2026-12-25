@@ -467,3 +467,198 @@ describe('LeagueMatchupsPanel in a No Losers league (#1296)', () => {
     expect(strip.getByText('Counted players: Ball Magnets · Hard Ball Gets')).toBeInTheDocument();
   });
 });
+
+describe('LeagueMatchupsPanel player rows and the league scoreboard', () => {
+  const player = (playerId: string, slot: string, goals: number | null, game?: unknown) => ({
+    playerId,
+    name: `Player ${playerId}`,
+    position: 'MID',
+    slot,
+    slotIndex: 0,
+    total: goals ?? 0,
+    hasStats: goals !== null,
+    club: 'Geelong',
+    game,
+    categories: [{ category: 'goals', shortLabel: 'G', value: goals }],
+  });
+  const playing = {
+    state: 'IN_PROGRESS',
+    opponent: 'Hawthorn',
+    points: null,
+    opponentPoints: null,
+    startsAt: null,
+  };
+  const won = { ...playing, state: 'FINAL', points: 92, opponentPoints: 71 };
+  const summary = (id: string, home: string, away: string, isViewer: boolean) => ({
+    id,
+    status: 'LIVE',
+    isViewer,
+    home: { teamName: home, teamLogoUrl: null, categoryWins: 1 },
+    away: { teamName: away, teamLogoUrl: null, categoryWins: 0 },
+  });
+  const payload = (over: Record<string, unknown> = {}, home: unknown[] = []) => ({
+    round: 3,
+    availableRounds: [3],
+    leagueMatchups: [
+      summary('m1', 'Ball Magnets', 'Hard Ball Gets', true),
+      summary('m2', 'Pie Night', 'Seagull FC', false),
+    ],
+    matchups: [
+      {
+        id: 'm1',
+        round: 3,
+        status: 'LIVE',
+        homeMember: { id: 'h', teamName: 'Ball Magnets', players: home },
+        awayMember: {
+          id: 'a',
+          teamName: 'Hard Ball Gets',
+          players: [player('a1', 'MID', 2, won), player('a2', 'MID', 1, { state: 'BYE' })],
+        },
+        homeCategoryWins: 0,
+        awayCategoryWins: 1,
+        categoryRows: [row('goals', 'Goals', 'G', 0, 3, 'away')],
+      },
+    ],
+    ...over,
+  });
+  const answer = (data: unknown) => () =>
+    Promise.resolve({ ok: true, json: async () => ({ success: true, data }) });
+  const boxScore = async (team: string) =>
+    within(await screen.findByRole('table', { name: `${team} box score` }));
+
+  beforeEach(() => {
+    authenticatedFetchMock.mockReset();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("shows each player's club, opponent and game, and keeps both teams' rows level", async () => {
+    authenticatedFetchMock.mockImplementation(
+      answer(payload({}, [player('h1', 'MID', null, playing), player('h2', 'INTERCHANGE', 1, won)]))
+    );
+    render(<LeagueMatchupsPanel leagueId="l" currentUserId="u" />);
+
+    const home = await boxScore('Ball Magnets');
+    const away = await boxScore('Hard Ball Gets');
+    expect(home.getByRole('row', { name: /Player h1/ })).toHaveTextContent(/GEEv HAW·Playing–/);
+    expect(away.getByRole('row', { name: /Player a1/ })).toHaveTextContent('Won 92–71');
+    expect(away.getByRole('row', { name: /Player a2/ })).toHaveTextContent('Bye');
+    expect(home.getAllByText('No player')).toHaveLength(1);
+    expect(home.getAllByRole('row')).toHaveLength(away.getAllByRole('row').length);
+    expect(home.getByText('Doesn’t count towards the total')).toBeInTheDocument();
+  });
+
+  it('opens another matchup of the round from the scoreboard', async () => {
+    authenticatedFetchMock.mockImplementation(answer(payload()));
+    render(<LeagueMatchupsPanel leagueId="l" currentUserId="u" />);
+
+    const mine = await screen.findByRole('button', { name: /Your matchup/ });
+    expect(mine).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: /Pie Night/ }));
+    await waitFor(() =>
+      expect(authenticatedFetchMock).toHaveBeenLastCalledWith(
+        '/api/leagues/l/matchups?round=3&matchup=m2',
+        {},
+        'u'
+      )
+    );
+  });
+
+  it('lets a manager with no matchup follow another one', async () => {
+    authenticatedFetchMock.mockImplementation(answer(payload({ matchups: [] })));
+    render(<LeagueMatchupsPanel leagueId="l" currentUserId="u" />);
+
+    expect(await screen.findByText(/You have no matchup this round/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Pie Night/ })).toBeInTheDocument();
+  });
+
+  it('marks the numbers a refresh changed, and only those', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const setIntervalSpy = vi.spyOn(window, 'setInterval');
+    const { unmount } = (() => {
+      authenticatedFetchMock.mockImplementation(
+        answer(payload({}, [player('h1', 'MID', null, playing)]))
+      );
+      return render(<LeagueMatchupsPanel leagueId="l" currentUserId="u" />);
+    })();
+    await boxScore('Ball Magnets');
+    expect(screen.queryByText('(changed)')).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(setIntervalSpy).toHaveBeenCalledWith(expect.any(Function), LIVE_SCORING_REFRESH_MS)
+    );
+
+    authenticatedFetchMock.mockImplementation(answer(payload({}, [player('h1', 'MID', 4, won)])));
+    await act(async () => {
+      vi.advanceTimersByTime(LIVE_SCORING_REFRESH_MS);
+    });
+    expect(await screen.findAllByText('(changed)')).toHaveLength(1);
+    expect(screen.getByText('Shaded numbers changed in the last update.')).toBeInTheDocument();
+    unmount();
+    setIntervalSpy.mockRestore();
+  });
+
+  it('keeps the matchup on screen when another fails to open, and asks again on a second click', async () => {
+    authenticatedFetchMock.mockImplementation(answer(payload()));
+    render(<LeagueMatchupsPanel leagueId="l" currentUserId="u" />);
+    await screen.findByRole('button', { name: /Pie Night/ });
+
+    authenticatedFetchMock.mockRejectedValueOnce(new Error('Scores are down'));
+    fireEvent.click(screen.getByRole('button', { name: /Pie Night/ }));
+    expect(await screen.findByText('Scores are down')).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: 'Ball Magnets box score' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Your matchup/ })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    const calls = authenticatedFetchMock.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: /Pie Night/ }));
+    await waitFor(() => expect(authenticatedFetchMock).toHaveBeenCalledTimes(calls + 1));
+    await waitFor(() => expect(screen.queryByText('Scores are down')).not.toBeInTheDocument());
+  });
+
+  it('does not let a background refresh overtake a choice still loading', async () => {
+    authenticatedFetchMock.mockImplementation(answer(payload()));
+    render(<LeagueMatchupsPanel leagueId="l" currentUserId="u" />);
+    await screen.findByRole('button', { name: /Pie Night/ });
+
+    authenticatedFetchMock.mockImplementation(() => new Promise(() => {}));
+    const calls = authenticatedFetchMock.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: /Pie Night/ }));
+    expect(await screen.findByText('Loading…')).toBeInTheDocument();
+    fireEvent(document, new Event('visibilitychange'));
+    expect(authenticatedFetchMock).toHaveBeenCalledTimes(calls + 1);
+  });
+
+  it('keeps refreshing the scoreboard for a manager whose own round is not live', async () => {
+    authenticatedFetchMock.mockImplementation(answer(payload({ matchups: [] })));
+    render(<LeagueMatchupsPanel leagueId="l" currentUserId="u" />);
+    await screen.findByText(/You have no matchup this round/);
+
+    const calls = authenticatedFetchMock.mock.calls.length;
+    fireEvent(document, new Event('visibilitychange'));
+    await waitFor(() => expect(authenticatedFetchMock).toHaveBeenCalledTimes(calls + 1));
+  });
+
+  it("does not ask a manager to set someone else's lineup", async () => {
+    const other = payload({
+      matchups: [
+        {
+          id: 'm2',
+          round: 3,
+          status: 'SCHEDULED',
+          homeMember: { id: 'p', teamName: 'Pie Night', players: [] },
+          awayMember: { id: 's', teamName: 'Seagull FC', players: [] },
+          categoryRows: [],
+        },
+      ],
+    });
+    authenticatedFetchMock.mockImplementation(answer(other));
+    render(<LeagueMatchupsPanel leagueId="l" currentUserId="u" />);
+
+    expect(await screen.findByText('Neither team has set a lineup yet.')).toBeInTheDocument();
+    expect(screen.queryByText('Set your lineup')).not.toBeInTheDocument();
+  });
+});

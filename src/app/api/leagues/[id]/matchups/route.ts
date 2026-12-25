@@ -24,6 +24,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     leagueId: id,
     userId,
     round: parseRound(request),
+    matchupId: request.nextUrl.searchParams.get('matchup') || undefined,
     canManage: access.canManage,
   });
   if (!data) return NextResponse.json({ error: 'League not found' }, { status: 404 });

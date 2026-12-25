@@ -19,10 +19,14 @@ describe('league matchups UI architecture', () => {
     ]
       .map((name) => readRepoFile(`src/components/league/${name}`))
       .join('\n');
-    const matchupsPanel =
-      readRepoFile('src/components/league/matchups/LeagueMatchupsPanel.tsx') +
-      '\n' +
-      readRepoFile('src/components/league/matchups/MatchupDetailCards.tsx');
+    const matchupsPanel = [
+      'LeagueMatchupsPanel.tsx',
+      'MatchupDetailCards.tsx',
+      'TeamBoxScores.tsx',
+      'LeagueScoreboard.tsx',
+    ]
+      .map((name) => readRepoFile(`src/components/league/matchups/${name}`))
+      .join('\n');
     const lineupPanel = [
       'LeagueMyTeamPanel.tsx',
       'useMyTeamLineup.ts',
@@ -57,8 +61,9 @@ describe('league matchups UI architecture', () => {
     // The totals table sizes each category to its value and pins Team on sideways scroll.
     expect(matchupsPanel).toContain('sticky left-0');
     // Screen-reader-only cell labels are absolutely positioned; a positioned scroll wrapper keeps
-    // them from widening the page on phones.
-    expect(matchupsPanel.match(/relative overflow-x-auto/g)).toHaveLength(2);
+    // them from widening the page on phones (`tableStyles.frame` scrolls, `relative` positions).
+    expect(matchupsPanel).toMatch(/tableStyles\.frame,\s*'relative overflow-x-auto/);
+    expect(matchupsPanel).toMatch(/tableStyles\.frame,\s*'relative min-w-0'/);
     expect(matchupsPanel).toContain('Team total');
     expect(matchupsPanel).toContain('box score');
     expect(matchupsPanel).not.toContain('Statly Z');
