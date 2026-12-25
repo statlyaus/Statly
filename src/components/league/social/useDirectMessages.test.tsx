@@ -181,6 +181,26 @@ describe('useDirectMessages', () => {
     expect(result.current.messages.map((message) => message.id)).toEqual(['b-1']);
   });
 
+  it('sends a GIF as a message of its own', async () => {
+    const { result } = await renderDms();
+    await act(() => result.current.openConversation('a'));
+    overrides['POST /conversations/a/messages'] = () =>
+      ok({ conversationId: 'a', message: dm('a-4', 4, { isOwn: true, content: '' }) });
+
+    await act(() =>
+      result.current.sendMessage('', 'key-1', { provider: 'giphy', id: 'xT9IgG50Fb7Mi0prBC' })
+    );
+
+    const sent = mocks.authenticatedFetch.mock.calls.find(
+      ([, init]) => init?.method === 'POST' && init.body?.toString().includes('key-1')
+    );
+    expect(JSON.parse(String(sent?.[1]?.body))).toEqual({
+      content: '',
+      gif: { provider: 'giphy', id: 'xT9IgG50Fb7Mi0prBC' },
+      idempotencyKey: 'key-1',
+    });
+  });
+
   it('does not show a failed send in a thread opened after it', async () => {
     const { result } = await renderDms();
     await act(() => result.current.openConversation('a'));

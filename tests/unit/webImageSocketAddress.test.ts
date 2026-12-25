@@ -24,3 +24,18 @@ describe('draft room address in the web image', () => {
     expect(workflow).toContain('                  "NEXT_PUBLIC_SOCKET_URL",\n');
   });
 });
+
+describe('GIPHY key in the web image', () => {
+  it('reaches the production build, so league chat can show its GIF button', () => {
+    const dockerfile = read('Dockerfile');
+    const argument = dockerfile.indexOf('ARG NEXT_PUBLIC_GIPHY_WEB_SDK_KEY');
+    expect(argument).toBeGreaterThan(-1);
+    expect(argument).toBeLessThan(dockerfile.indexOf('RUN npm run build'));
+
+    const workflow = read('.github/workflows/deploy-fantasy-gcp.yml');
+    expect(workflow).toContain(
+      'NEXT_PUBLIC_GIPHY_WEB_SDK_KEY: ${{ vars.NEXT_PUBLIC_GIPHY_WEB_SDK_KEY }}'
+    );
+    expect(workflow).toContain('                  "NEXT_PUBLIC_GIPHY_WEB_SDK_KEY",\n');
+  });
+});

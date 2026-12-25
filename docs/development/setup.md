@@ -60,8 +60,8 @@ never be replayed).
   `x-forwarded-for`; rate limits key anonymous callers by the hop that many entries from the right.
   On Netlify (`NETLIFY=true`) `x-nf-client-connection-ip` takes precedence. See
   [rate limits](../architecture/data-platform.md#rate-limits).
-- `NEXT_PUBLIC_GIPHY_WEB_SDK_KEY`: optional browser-only GIPHY key for league chat GIFs; the GIF
-  button is hidden while it is unset.
+- `NEXT_PUBLIC_GIPHY_WEB_SDK_KEY`: optional browser-only GIPHY key for GIFs in league chat and
+  direct messages; the GIF button is hidden while it is unset.
 - `INTERNAL_TASK_SECRET` and cron/metrics credentials: server-only; use deployment secret storage.
 
 Variables prefixed `NEXT_PUBLIC_` are included in browser bundles. Never put a private key, service

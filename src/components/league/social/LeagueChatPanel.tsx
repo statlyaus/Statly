@@ -347,9 +347,15 @@ export default function LeagueChatPanel({
                 <GiphyPicker
                   compact
                   disabled={sending}
-                  onSelect={(gif, idempotencyKey) =>
-                    sendWithContext({ content: '', gif, idempotencyKey })
-                  }
+                  onSelect={async (gif, idempotencyKey) => {
+                    try {
+                      await sendWithContext({ content: '', gif, idempotencyKey });
+                    } catch (error) {
+                      // The picker shows this failure; the message box would offer to retry the text.
+                      onDismissSubmitError?.();
+                      throw error;
+                    }
+                  }}
                 />
               }
               onSubmit={(content, idempotencyKey) => sendWithContext({ content, idempotencyKey })}

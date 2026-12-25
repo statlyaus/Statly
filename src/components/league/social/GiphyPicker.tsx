@@ -231,7 +231,7 @@ export default function GiphyPicker({
   }
 
   return (
-    <div ref={rootRef} className={compact ? 'relative' : 'relative mb-2'}>
+    <div ref={rootRef} className="relative">
       <Popover open={open} onOpenChange={handleOpenChange}>
         <PopoverTrigger
           type="button"
@@ -300,7 +300,12 @@ export default function GiphyPicker({
                 Loading GIFs…
               </p>
             ) : initialGifs.length === 0 ? (
-              <p className="py-16 text-center text-sm text-muted-foreground">No GIFs found</p>
+              <p
+                role={error ? 'alert' : undefined}
+                className="px-4 py-16 text-center text-sm text-muted-foreground"
+              >
+                {error ?? 'No GIFs found'}
+              </p>
             ) : (
               // The tiles sit 6px apart inside a scroller, so a focus ring 7px out would be cut off
               // and cover the next GIF: it is drawn inside the tile instead (Apple, Collections). The
@@ -347,7 +352,7 @@ export default function GiphyPicker({
             )}
           </div>
 
-          {error ? (
+          {error && initialGifs.length > 0 ? (
             <p role="alert" className="mt-2 text-sm font-medium text-destructive-text">
               {error}
             </p>

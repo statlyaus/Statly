@@ -7,7 +7,7 @@ import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import { usePrefersReducedMotion } from '@/lib/motionPreference';
 import type { SocialGif } from '@/types/social';
 
-import { getGiphyClient, type GiphyGif } from './giphyClient';
+import { loadGiphyGif, type GiphyGif } from './giphyClient';
 
 interface GiphyMessageMediaProps {
   gif: SocialGif;
@@ -42,18 +42,11 @@ export default function GiphyMessageMedia({ gif }: GiphyMessageMediaProps): Reac
   const giphyUrl = `https://giphy.com/gifs/${encodeURIComponent(gif.id)}`;
 
   useEffect(() => {
-    const client = getGiphyClient();
-    if (!client) {
-      setFailed(true);
-      return;
-    }
-
     let cancelled = false;
     setResolvedGif(null);
     setFailed(false);
-    void client
-      .gif(gif.id)
-      .then(({ data }) => {
+    void loadGiphyGif(gif.id)
+      .then((data) => {
         if (cancelled) return;
         if (getGifImage(data, false)) {
           setResolvedGif(data);
