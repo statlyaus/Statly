@@ -356,7 +356,7 @@ FINAL, the Bloodsucker's opponent is frozen the same way with code `BLOODSUCKER_
 is done: acceptance and approval answer `BITE_PENDING`, and the veto-review cron holds it. The trade centre
 marks such a trade as on hold and does not offer accept or approve. A bite not made by its deadline is made by the system: the 5-minute
 `cron-bloodsucker` sweep (`src/server/leagues/bloodsuckerAutoBite.ts`) takes the victim's
-highest-Statly-Z player for the Bloodsucker's lowest, never while a round is in progress. A bite with no
+highest-Statly-Z player for the Bloodsucker's lowest, never while a round is in progress or a postponed match of an earlier round is being played. A bite with no
 pair (a roster is empty) ends cancelled as `NO_PAIR`, and a Bloodsucker holding a bite cannot drop its
 last player (`LAST_PLAYER_BITE_HELD`). A bite itself is a roster swap through `src/server/leagues/rosterSwap.ts`
 under the League row lock (see

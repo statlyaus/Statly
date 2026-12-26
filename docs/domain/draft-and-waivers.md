@@ -387,8 +387,9 @@ debit and no roster change; submit does not refuse it, because the claim may set
 ends. A run reads match timing for every claimed and dropped player once, before any claim settles,
 and reads the active players' identity groups once too, outside the League row lock. If match timing
 cannot be read the run stops and every claim stays pending. A settled drop also
-removes the player from the member's unlocked lineups from the round in progress onward (see
-[league competition rules](../product/league-competition-rules.md)). The duplicate check runs after the submit locks the member's waiver
+removes the player from the member's unlocked lineups from the round in progress onward, and from an
+earlier round still open if his match there has not started (see
+[league competition rules](../product/league-competition-rules.md#earlier-rounds-still-open)). The duplicate check runs after the submit locks the member's waiver
 priority row, so two identical submits at once store one claim. Processing must be deterministic and
 safe to retry; failures do not partially assign the same player to multiple teams.
 The submit route returns the claim it stored (id, canonical player, drop player, bid). The Waivers tab

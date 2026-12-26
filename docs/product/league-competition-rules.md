@@ -298,8 +298,10 @@ one `LeagueBite` row, unique per `(roundId, matchupId)`.
   - `BITE_NOT_OPEN`: the bite is done, or changed since it was read.
   - `EARLIER_BITE_PENDING`: an older open bite comes first (E7, oldest grant first).
   - `BITE_SUSPENDED`: its matchup is not FINAL (E5).
-  - `ROUND_IN_PROGRESS`: any round is between its first lock and its end (E8, no bites during lock
-    periods; this replaces the per-player lock check for bites).
+  - `ROUND_IN_PROGRESS`: the newest started round is between its first lock and its end (E8, no
+    bites during lock periods; this replaces the per-player lock check for bites), or a postponed
+    match of an earlier round is being played.
+  - `TIMING_UNAVAILABLE` (503): an earlier round is still open and its match times cannot be read.
   - `ROSTER_CHANGED`: a player is no longer where the bite expects him.
   - `LEAGUE_BUSY` (503): round scoring or another move still held the League row after 8 seconds.
     Nothing changed; the same command can be sent again. Bite commands, the auto-bite and waiver
@@ -313,7 +315,8 @@ one `LeagueBite` row, unique per `(roundId, matchupId)`.
   player takes the outgoing player's slot when he is listed for it (UTIL and interchange take
   anyone); if he is not listed for a DEF, MID, RUC or FWD slot, that slot is left empty and he is
   on the bench for the manager to place, the same position rule a lineup save enforces. Scored and
-  locked lineups never change. Pending trades
+  locked lineups never change. In an
+  [earlier round still open](#earlier-rounds-still-open) a bite only takes players out. Pending trades
   with either player are invalidated and pending waiver claims that would drop either player are
   rejected, both with reason `PLAYER_BITTEN`. The bite records the taken player's slot in the
   victim's lineup for that round, a `BLOODSUCKER_BITE` team action is written, and after commit one
@@ -389,8 +392,8 @@ one `LeagueBite` row, unique per `(roundId, matchupId)`.
     failing (see the [monitoring runbook](../runbooks/monitoring-and-alerts.md#bloodsucker-sweep)).
     Other leagues' bites run regardless.
   - A bite whose matchup is not FINAL (E5), or behind an older unexecuted bite (E7), waits for a
-    later sweep. Lock periods come from the stored round windows, so no live match timing is read;
-    any other failure stops that league's sweep at that bite, as described above. A sweep that
+    later sweep. Lock periods come from the stored round windows; match times are read only while an
+    earlier round is still open, and a bite waits for a later sweep when they cannot be read. Any other failure stops that league's sweep at that bite, as described above. A sweep that
     cannot get the League row within 20 seconds skips the bite without failing; the next run
     takes it.
 
@@ -578,10 +581,36 @@ a round whose whole lineup has locked (the Thursday lock or a round deadline has
 the manager can no longer fill his slot there; he leaves the later rounds. Owned by
 `src/server/leagues/playerMoveLock.ts`.
 
+### Earlier rounds still open
+
+A postponed AFL match keeps its round, so a fantasy round can still be open after a later one has
+started. The round in progress is always the newest one that has started; an older open round never
+takes its place. In every round a player scores for one team at most, and points from a match he has
+played stay with the team he played it for:
+
+- An earlier open round holds only the players of a match being played, from its start until the
+  round is final or the next round starts, and for three hours in any case. Players who have
+  finished their match there, or are still waiting for it, can be moved.
+- A move takes the player out of his old team's lineup there only if his match in that round has not
+  started. The fixture decides that, not the row's `lockedAt`, which can hold the time the match was
+  first set down for. Whole-locked rounds stay as they are. Without a readable fixture the move is
+  refused (503).
+- A lineup save refuses a player who is in another team's lineup for the round.
+- A player who has played and then left the squad keeps his spot in that round's lineup. A save
+  never removes him, need not name him, and cannot use his spot; My Team shows him there as locked,
+  marked "Left squad".
+
+A default lineup stands in for the one the coach could have had. It leaves out a player who is in
+another team's lineup for the round, and one who joined the squad (by trade, waiver, free agency or a
+bite, not the draft) after the round locked or, when players lock one by one, after his own match
+started. Each default is written under the League row lock against the roster of that moment; if the
+league is busy it waits for the next run. Owned by `src/server/leagues/defaultLineups.ts`.
+
 A lineup save takes the League row lock that drops, trades, waiver awards and add-and-drops take,
 then re-reads the roster before it writes. A roster move therefore either commits first, and the save
 answers 409 asking the manager to try again, or waits until the lineup is stored and then removes the
-departed player from it, so a saved open-round lineup never names a player who has left the roster.
+departed player from it, so a saved open-round lineup names a player who has left the roster only
+if he had already played.
 A save that cannot get the row within 8 seconds (round scoring holds it) answers 409 with a "try
 again" message and stores nothing. Owned by `saveMemberLineup` in
 `src/server/leagues/lineupService.ts`.

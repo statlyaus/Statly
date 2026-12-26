@@ -341,6 +341,46 @@ describe('round resolution and default lineups', () => {
   });
 });
 
+describe('players who left the squad', () => {
+  it('describes one who had already played, so the page can show his spot as taken', async () => {
+    const row = (playerId: string, slotIndex: number) => ({
+      id: `row-${playerId}`,
+      playerId,
+      slot: 'MID',
+      slotIndex,
+      lockedAt: null,
+      player: { id: playerId, name: `Name ${playerId}`, club: 'GWS', position: 'MID' },
+    });
+    mocks.loadMemberLineup.mockResolvedValue({
+      id: 'lineup-2',
+      round: 2,
+      lockedAt: null,
+      players: [row('played', 0), row('never-played', 1), row('in-squad', 2)],
+    });
+    mocks.rosterFindMany.mockResolvedValue([row('in-squad', 2)]);
+    const gameStart = new Date('2026-07-18T09:00:00.000Z');
+    mocks.synchronizeLineupPlayerLocks.mockResolvedValue(
+      new Map([
+        ['played', gameStart],
+        ['in-squad', gameStart],
+      ])
+    );
+
+    const response = await GET(
+      new NextRequest('http://localhost/api/leagues/league-1/lineups/2'),
+      params
+    );
+    const body = await response.json();
+
+    expect(body.data.departedPlayers).toEqual([
+      expect.objectContaining({ playerId: 'played', name: 'Name played', position: 'MID' }),
+    ]);
+    expect(body.data.rosterPlayers.map((p: { playerId: string }) => p.playerId)).toEqual([
+      'in-squad',
+    ]);
+  });
+});
+
 describe('carried lineup normalization', () => {
   it('normalizes BENCH and clears stale prior-round locks throughout the payload', async () => {
     const staleLockedAt = new Date('2026-07-10T09:00:00.000Z');

@@ -226,6 +226,7 @@ export async function addFreeAgentToRoster(
           memberId: member.id,
           playerId: drop.playerId,
           rowPlayerId: dropRowPlayerId,
+          earlierRounds: lock.earlierRounds,
           now: input.now,
         })
       : null;
@@ -238,7 +239,13 @@ export async function addFreeAgentToRoster(
     }
 
     const rosterPlayer = await tx.leagueRosterPlayer.create({
-      data: { leagueId, memberId: member.id, playerId, acquiredBy: 'FREE_AGENT' },
+      data: {
+        leagueId,
+        memberId: member.id,
+        playerId,
+        acquiredBy: 'FREE_AGENT',
+        acquiredAt: input.now,
+      },
       select: { id: true },
     });
     if (!drop) {
