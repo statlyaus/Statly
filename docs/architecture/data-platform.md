@@ -279,8 +279,9 @@ lists a round the AFL has not timed yet.
 
 ### Injury list snapshots
 
-The Footywire injury list is the only source of lineup availability. `netlify/functions/cron-injuries.mts`
-calls `/api/cron/injuries` every six hours; the route does nothing outside 1 January to 7 October
+The Footywire injury list is the only source of lineup availability. Cloud Scheduler
+(`infrastructure/fantasy-production/scheduler.tf`) calls `/api/cron/injuries` every six hours; the
+route does nothing outside 1 January to 7 October
 Melbourne time (`src/server/injuries/injuryListSchedule.ts`), so the off-season holds the last
 in-season snapshot until it ages out. In season, `src/server/injuries/injuryListIngestion.ts` fetches,
 parses and matches the list, then stores it as an `InjuryListSnapshot` with one `InjuryListEntry`
