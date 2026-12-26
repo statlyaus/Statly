@@ -7,7 +7,12 @@ export const unstable_settings = { anchor: 'home' };
 /** The system tab bar: SF Symbols on iOS, Material icons on Android. */
 export default function TabsLayout() {
   return (
-    <NativeTabs tintColor={colors.cobalt} indicatorColor={colors.tint}>
+    <NativeTabs
+      tintColor={colors.cobalt}
+      indicatorColor={colors.tint}
+      // Android hides the labels of all but the open tab once there are more than three.
+      labelVisibilityMode="labeled"
+    >
       {TABS.map(({ name, label, sf, sfSelected, md }) => (
         <NativeTabs.Trigger key={name} name={name}>
           <NativeTabs.Trigger.Label>{label}</NativeTabs.Trigger.Label>
