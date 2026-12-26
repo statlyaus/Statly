@@ -660,7 +660,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
       {!comp.isOwner || view.ladder.length === 1 ? (
         <section
           aria-labelledby="leave-heading"
-          className="space-y-3 rounded-cut border-2 border-destructive/60 bg-card p-6"
+          className="space-y-3 rounded-cut border border-destructive/60 bg-card p-6"
         >
           <h2 id="leave-heading" className="heading-card text-foreground">
             {comp.isOwner ? 'Delete comp' : 'Leave comp'}

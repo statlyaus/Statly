@@ -289,8 +289,8 @@ export function CompsHub({
         <section
           aria-labelledby="join-heading"
           className={cn(
-            'space-y-4 rounded-cut border-2 bg-card p-6',
-            hasInitialCode ? 'border-primary' : 'border-foreground'
+            'space-y-4 rounded-cut border bg-card p-6',
+            hasInitialCode ? 'border-primary' : 'border-border'
           )}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">

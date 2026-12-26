@@ -95,8 +95,8 @@ export function PracticeDraftRoomHeader({
     <>
       {/* Top clock, controls, and horizontal Snake Pick Train */}
       <header
-        className={`flex flex-col gap-3 rounded-cut border-2 bg-card p-3.5 ${
-          isUserTurn ? 'border-foreground shadow-hard' : 'border-border'
+        className={`flex flex-col gap-3 rounded-cut border bg-card p-3.5 ${
+          isUserTurn ? 'border-primary shadow-hard' : 'border-border'
         }`}
       >
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">

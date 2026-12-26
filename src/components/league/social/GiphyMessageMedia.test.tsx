@@ -52,7 +52,7 @@ describe('GiphyMessageMedia', () => {
     await user.click(expand);
     expect(screen.getByRole('dialog', { name: 'GIF preview' })).toHaveClass(
       'bg-card',
-      'border-foreground',
+      'border-border',
       'shadow-hard'
     );
 

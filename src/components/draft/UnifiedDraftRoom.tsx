@@ -636,7 +636,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
           >
             <div
               ref={pickFeedDialogRef}
-              className="ground-white absolute right-0 top-0 h-full w-80 overflow-y-auto max-w-full border-l-[2.5px] border-foreground bg-card p-4 text-foreground"
+              className="ground-white absolute right-0 top-0 h-full w-80 overflow-y-auto max-w-full border-l border-border bg-card p-4 text-foreground shadow-hard"
               role="dialog"
               aria-modal="true"
               aria-labelledby="pickFeedTitle"
