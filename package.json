@@ -145,7 +145,7 @@
     "dev:down": "bash -lc 'pkill -f \"next dev\" || true; pkill -f \"tsx .*socketioServer\" || true; pkill -f \"tsx .*enhancedDraftWorker\" || true'"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "3.1189.0",
+    "@aws-sdk/client-s3": "3.1196.0",
     "@giphy/js-analytics": "5.0.0",
     "@giphy/js-fetch-api": "5.8.0",
     "@google-cloud/storage": "8.4.0",
