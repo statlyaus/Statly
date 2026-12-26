@@ -1,4 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+const cacheCalls = vi.hoisted(() => [] as { key: string[]; options: unknown }[]);
+vi.mock('next/cache', () => ({
+  unstable_cache: (fn: () => Promise<unknown>, key: string[], options: unknown) => {
+    cacheCalls.push({ key, options });
+    // The data cache stores JSON: anything that does not survive a round trip would break.
+    return async () => JSON.parse(JSON.stringify(await fn()));
+  },
+}));
 
 import {
   createFakeNbaClient,
@@ -226,6 +235,18 @@ describe('loadPlayerPool', () => {
     const dollars = budget.players.map((player) => player.auctionDollars);
     expect(dollars.slice(2)).toEqual([1, 1]);
     expect((dollars[0] ?? 0) + (dollars[1] ?? 0)).toBeGreaterThanOrEqual(399);
+  });
+
+  it('caches both seasons’ totals until the next box-score ingest', async () => {
+    cacheCalls.length = 0;
+    await loadPlayerPool(leagueFixture(), { client: createFakeNbaClient(data()), today });
+
+    expect(cacheCalls).toEqual(
+      ['2027', '2026'].map((season) => ({
+        key: ['basketball:season-totals', season, '2026-11-08T10:00:00.000Z'],
+        options: { revalidate: 300 },
+      }))
+    );
   });
 
   it('returns no players when no NBA stats are loaded', async () => {

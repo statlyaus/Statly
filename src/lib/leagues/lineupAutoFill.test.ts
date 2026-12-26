@@ -20,6 +20,9 @@ describe('lineupAutoFill', () => {
     expect(positionSuitsSlot('DEF/MID', 'MID')).toBe(true);
     expect(positionSuitsSlot('DEF/MID', 'FWD')).toBe(false);
     expect(positionSuitsSlot('Ruck', 'RUC')).toBe(true);
+    expect(positionSuitsSlot('Midfielder, Forward', 'FWD')).toBe(true);
+    expect(positionSuitsSlot('Defence', 'DEF')).toBe(true);
+    expect(positionSuitsSlot('Utility', 'DEF')).toBe(false);
     expect(positionSuitsSlot(null, 'DEF')).toBe(false);
     expect(positionSuitsSlot(null, 'UTIL')).toBe(true);
     expect(positionSuitsSlot('FWD', 'INTERCHANGE')).toBe(true);
