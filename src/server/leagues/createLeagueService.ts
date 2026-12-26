@@ -26,6 +26,7 @@ import {
 import { REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
 import { startLeagueSeason } from '@/server/leagues/activeSeason';
 import { getBloodsuckerLeagueSizeError } from '@/server/leagues/leagueFormat';
+import { containsObjectionableWord } from '@/server/moderation/objectionableWords';
 import {
   BLOODSUCKER_UNAVAILABLE_MESSAGE,
   isBloodsuckerSelectable,
@@ -251,7 +252,20 @@ function normalizeOwnerTeamName(raw: string | undefined, leagueName: string): st
       'VALIDATION'
     );
   }
+  refuseObjectionableNames([trimmed]);
   return trimmed;
+}
+
+/** Everyone with the invite link reads these, so they meet the same wording rule as a team name. */
+function refuseObjectionableNames(names: readonly string[]): void {
+  const refused = names.find(containsObjectionableWord);
+  if (refused) {
+    throw new LeagueCreationError(
+      `"${refused}" has a word Statly does not allow. Choose another name.`,
+      400,
+      'VALIDATION'
+    );
+  }
 }
 
 function validateMigrationSlotsInput(
@@ -267,6 +281,9 @@ function validateMigrationSlotsInput(
   if (!result.ok) {
     throw new LeagueCreationError(result.error, 400, 'VALIDATION');
   }
+  refuseObjectionableNames(
+    result.value.flatMap(({ teamName, placeholderCoach }) => [teamName, placeholderCoach ?? ''])
+  );
   return result.value;
 }
 
