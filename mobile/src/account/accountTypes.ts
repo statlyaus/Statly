@@ -7,10 +7,10 @@ export interface SavedDisplayName {
 
 /** GET /api/leagues/[id]. Only the coach's own row carries `notificationSettings`. */
 export interface LeagueMembers {
-  members: Array<{
+  members: {
     userId: string;
     notificationSettings?: LeagueMemberNotificationSettings;
-  }>;
+  }[];
 }
 
 /** PATCH /api/leagues/[id]/members/me */

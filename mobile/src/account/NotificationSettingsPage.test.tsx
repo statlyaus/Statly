@@ -48,7 +48,7 @@ it('puts a switch back, with the reason, when the server refuses it', async () =
 });
 
 it('sends quick taps one after another, each with every switch', async () => {
-  const answers: Array<() => void> = [];
+  const answers: (() => void)[] = [];
   send.mockImplementation(() => new Promise((resolve) => answers.push(() => resolve({}))));
   await open();
   const user = userEvent.setup();

@@ -32,7 +32,7 @@ import {
 } from './newLeagueModel';
 import { useOpenLeague } from './useOpenLeague';
 
-const DRAFT_CHOICES: ReadonlyArray<{ value: DraftChoice; title: string }> = [
+const DRAFT_CHOICES: readonly { value: DraftChoice; title: string }[] = [
   { value: 'later', title: 'Decide later' },
   { value: 'tomorrow', title: 'Tomorrow' },
   { value: 'saturday', title: 'Next Saturday' },

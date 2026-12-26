@@ -7,6 +7,7 @@ import {
   TotpMultiFactorGenerator,
   type User,
 } from 'firebase/auth';
+import { useEffect } from 'react';
 
 import { setSessionEndedHandler } from '~/api/client';
 
@@ -54,7 +55,10 @@ const signIn = jest.mocked(signInWithEmailAndPassword);
 const failed = (code: string) => Object.assign(new Error(), { code });
 
 function Probe() {
-  context = useAuth();
+  const value = useAuth();
+  useEffect(() => {
+    context = value;
+  });
   return null;
 }
 const inApp = (page: React.ReactElement) => (
