@@ -44,7 +44,10 @@ describe('WaiverFAABSystem table view', () => {
       />
     );
 
-    expect(screen.getByRole('link', { name: 'How waivers work' })).toBeInTheDocument();
+    // One in the note for wide screens, one beside the heading for phones; CSS shows one of them.
+    const helpLinks = screen.getAllByRole('link', { name: 'How waivers work' });
+    expect(helpLinks).toHaveLength(2);
+    for (const link of helpLinks) expect(link).toHaveAttribute('href', '/help#waivers');
 
     const table = screen.getByRole('table', { name: 'Available waiver players' });
     expect(within(table).getByRole('columnheader', { name: 'Player' })).toBeInTheDocument();

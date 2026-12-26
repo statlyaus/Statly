@@ -39,7 +39,11 @@ export function StandingsLadderCompact({
             </th>
             <th
               scope="col"
-              className={cn(tableStyles.th, tableStyles.number, 'w-12 px-1 py-2 sm:w-16 sm:px-2')}
+              className={cn(
+                tableStyles.th,
+                tableStyles.number,
+                'w-14 px-1 py-2 max-sm:whitespace-nowrap sm:w-16 sm:px-2'
+              )}
             >
               <abbr title="Wins, losses, draws" className="no-underline">
                 W–L–D
@@ -84,16 +88,19 @@ export function StandingsLadderCompact({
                     className={cn(tableStyles.td, 'min-w-0 p-0 py-1.5 text-left font-normal')}
                   >
                     <span className="flex min-w-0 items-center gap-2 sm:gap-2.5">
-                      <TeamMark
-                        teamName={team.teamName}
-                        logoUrl={team.teamLogoUrl}
-                        logoFraming={team.teamLogoFraming}
-                        size="sm"
-                      />
+                      {/* On the smallest phones the room goes to the name. */}
+                      <span className="contents max-[359px]:hidden">
+                        <TeamMark
+                          teamName={team.teamName}
+                          logoUrl={team.teamLogoUrl}
+                          logoFraming={team.teamLogoFraming}
+                          size="sm"
+                        />
+                      </span>
                       <Link
                         href={`/leagues/${encodeURIComponent(leagueId)}/teams/${encodeURIComponent(team.memberId)}`}
                         className={cn(
-                          'min-w-0 truncate font-semibold text-foreground hover:underline',
+                          'min-w-0 font-semibold text-foreground hover:underline max-md:flex max-md:min-h-11 max-md:items-center max-md:leading-tight max-md:wrap-anywhere md:truncate',
                           focusOutline
                         )}
                       >

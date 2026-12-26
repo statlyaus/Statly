@@ -243,7 +243,7 @@ export function TradeRosterTable({
                           disabled ? 'cursor-default' : 'cursor-pointer'
                         }`}
                       >
-                        <span className="block truncate text-sm font-semibold text-foreground">
+                        <span className="block truncate text-sm font-semibold text-foreground max-md:whitespace-normal max-md:break-words">
                           {player.name}
                         </span>
                         <span className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">

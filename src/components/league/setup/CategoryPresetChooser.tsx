@@ -368,7 +368,10 @@ export function CategoryPresetChooser({
           type="button"
           aria-expanded={showCustomPicker}
           onClick={() => setShowCustomPicker((prev) => !prev)}
-          className={buttonStyles({ variant: 'ghost', size: 'sm' })}
+          className={buttonStyles({
+            variant: 'ghost',
+            size: 'sm',
+          })}
         >
           {locked
             ? `${showCustomPicker ? 'Hide' : 'Show'} all categories`
@@ -437,7 +440,7 @@ export function CategoryPresetChooser({
                     value={categoryDirections[key] ?? 'HIGH_WINS'}
                     disabled={disabled}
                     onChange={(event) => setDirection(key, event.target.value as CategoryDirection)}
-                    className={fieldStyles({ size: 'sm' })}
+                    className={cn(fieldStyles({ size: 'sm' }))}
                   >
                     <option value="HIGH_WINS">Higher wins</option>
                     <option value="LOW_WINS">Lower wins</option>

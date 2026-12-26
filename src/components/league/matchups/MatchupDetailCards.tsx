@@ -18,20 +18,46 @@ import {
   type MatchupCategoryRow,
   type MatchupModel,
   type MatchupPlayerContribution,
+  type MatchupSide,
   type MatchupTeamSummary,
 } from './matchupTypes';
 
 export function MatchupHeadToHeadCard({
   matchup,
+  firstSide = 'home',
   timeZone,
 }: {
   matchup: MatchupModel;
+  /** The team a phone shows on the left; a wider screen always starts with the home team. */
+  firstSide?: MatchupSide;
   timeZone?: string;
 }) {
+  const home = {
+    teamName: matchup.homeMember?.teamName ?? 'Home',
+    logoUrl: matchup.homeMember?.teamLogoUrl ?? null,
+    logoFraming: matchup.homeMember?.teamLogoFraming,
+  };
+  const away = {
+    teamName: matchup.awayMember?.teamName ?? 'Away',
+    logoUrl: matchup.awayMember?.teamLogoUrl ?? null,
+    logoFraming: matchup.awayMember?.teamLogoFraming,
+  };
+  const homeWins = matchup.homeCategoryWins ?? 0;
+  const awayWins = matchup.awayCategoryWins ?? 0;
+  const homeFirst = (
+    <MatchupScoreLine
+      you={home}
+      opponent={away}
+      yourWins={homeWins}
+      opponentWins={awayWins}
+      resultLine={matchupResultLine(matchup)}
+      stackOnPhones
+    />
+  );
   const finalsLabel =
     matchup.phase === 'FINALS' ? (formatFinalsBracketLabel(matchup.bracketKey) ?? 'Finals') : null;
   return (
-    <div className="border-b border-border pb-4">
+    <div className="border-b border-border pb-4 max-md:border-b-0 max-md:pb-0">
       <p className="mb-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         {finalsLabel ? (
           <span className="rounded bg-accent px-2 py-0.5 font-semibold text-foreground">
@@ -52,21 +78,23 @@ export function MatchupHeadToHeadCard({
           {line}
         </p>
       ))}
-      <MatchupScoreLine
-        you={{
-          teamName: matchup.homeMember?.teamName ?? 'Home',
-          logoUrl: matchup.homeMember?.teamLogoUrl ?? null,
-          logoFraming: matchup.homeMember?.teamLogoFraming,
-        }}
-        opponent={{
-          teamName: matchup.awayMember?.teamName ?? 'Away',
-          logoUrl: matchup.awayMember?.teamLogoUrl ?? null,
-          logoFraming: matchup.awayMember?.teamLogoFraming,
-        }}
-        yourWins={matchup.homeCategoryWins ?? 0}
-        opponentWins={matchup.awayCategoryWins ?? 0}
-        resultLine={matchupResultLine(matchup)}
-      />
+      {firstSide === 'home' ? (
+        homeFirst
+      ) : (
+        <>
+          <div className="md:hidden">
+            <MatchupScoreLine
+              you={away}
+              opponent={home}
+              yourWins={awayWins}
+              opponentWins={homeWins}
+              resultLine={matchupResultLine(matchup)}
+              stackOnPhones
+            />
+          </div>
+          <div className="max-md:hidden">{homeFirst}</div>
+        </>
+      )}
     </div>
   );
 }
@@ -76,7 +104,7 @@ export function CategoryTotalsGrid({ matchup }: { matchup: MatchupModel }) {
   const hasStarted = matchup.status === 'LIVE' || matchup.status === 'FINAL';
 
   return (
-    // The table scrolls sideways on narrow screens, so the region takes focus for keyboard scrolling.
+    // A phone shows PhoneCategoryResults instead. A long table scrolls sideways on a tablet, so the region takes focus for keyboard scrolling.
     <div
       role="region"
       aria-label="Match-up totals by scoring category"
@@ -84,11 +112,11 @@ export function CategoryTotalsGrid({ matchup }: { matchup: MatchupModel }) {
       tabIndex={0}
       className={cn(
         tableStyles.frame,
-        'relative overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring'
+        'relative overflow-x-auto max-md:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring'
       )}
     >
       {/* Auto layout sizes each category to its value, and Team stays pinned on sideways scroll,
-          so the categories never shrink to nothing on a phone. */}
+          so the categories never shrink to nothing. */}
       <table className={cn(tableStyles.table, 'min-w-full')}>
         <caption className="sr-only">Match-up totals by scoring category.</caption>
         <thead>
@@ -217,41 +245,36 @@ export function CategoryTotalsRow({
   );
 }
 
-export function PlayerCategoryCell({
+/** A player's number in a category; none when he has no stats or the provider left it out. */
+export function playerStat(player: MatchupPlayerContribution, category: MatchupCategoryRow) {
+  const entry = player.categories.find((row) => row.category === category.category);
+  const value = entry?.value ?? null;
+  const hasValue = value !== null && player.hasStats !== false;
+  return { value, hasValue, rawValue: hasValue ? entry?.rawValue : undefined };
+}
+
+export function PlayerStatValue({
   player,
   category,
   changed = false,
+  rawClassName = 'block text-[0.6875rem]',
 }: {
   player: MatchupPlayerContribution;
   category: MatchupCategoryRow;
   /** The last refresh changed this number. */
   changed?: boolean;
+  rawClassName?: string;
 }) {
-  const entry = player.categories.find((row) => row.category === category.category);
-  const value = entry?.value;
-  const hasValue = value !== undefined && value !== null && player.hasStats !== false;
-  const rawValue = hasValue ? entry?.rawValue : undefined;
+  const { value, hasValue, rawValue } = playerStat(player, category);
   const zeroed = player.noLosers?.status === 'COUNTED' && player.noLosers.multiplier === 0;
-
   return (
-    <td
-      className={cn(
-        tableStyles.td,
-        tableStyles.number,
-        'px-1 py-2 last:pr-2',
-        changed
-          ? 'bg-accent font-bold text-accent-foreground'
-          : hasValue
-            ? 'font-medium text-foreground'
-            : 'text-muted-foreground'
-      )}
-    >
+    <>
       {hasValue ? formatCategoryValue(value, category.category) : '–'}
       {changed ? <span className="sr-only"> (changed)</span> : null}
       {rawValue !== undefined ? (
         // BR-40: the raw line stays visible; a zeroed value is struck through, a halved one is
         // shown as "of" its raw value.
-        <span className="block text-[0.6875rem] font-normal text-muted-foreground">
+        <span className={cn('font-normal text-muted-foreground', rawClassName)}>
           <span aria-hidden="true">
             {zeroed ? (
               <s>{formatCategoryValue(rawValue, category.category)}</s>
@@ -266,6 +289,34 @@ export function PlayerCategoryCell({
           </span>
         </span>
       ) : null}
+    </>
+  );
+}
+
+export function PlayerCategoryCell({
+  player,
+  category,
+  changed = false,
+}: {
+  player: MatchupPlayerContribution;
+  category: MatchupCategoryRow;
+  /** The last refresh changed this number. */
+  changed?: boolean;
+}) {
+  return (
+    <td
+      className={cn(
+        tableStyles.td,
+        tableStyles.number,
+        'px-1 py-2 last:pr-2',
+        changed
+          ? 'bg-accent font-bold text-accent-foreground'
+          : playerStat(player, category).hasValue
+            ? 'font-medium text-foreground'
+            : 'text-muted-foreground'
+      )}
+    >
+      <PlayerStatValue player={player} category={category} changed={changed} />
     </td>
   );
 }

@@ -1,5 +1,7 @@
 import type React from 'react';
 
+import type { League } from '@/types/leagues';
+
 export type TabType =
   | 'overview'
   | 'players'
@@ -72,14 +74,37 @@ export const PRE_DRAFT_PRIMARY_LEAGUE_TAB_IDS = [
   'waivers',
 ] as const satisfies readonly TabType[];
 
+/** The four sections on the phone's bottom bar; every other one is under More. */
+export const PHONE_LEAGUE_TAB_IDS = [
+  'overview',
+  'lineup',
+  'matchups',
+  'waivers',
+] as const satisfies readonly TabType[];
+
+export const PRE_DRAFT_PHONE_LEAGUE_TAB_IDS = [
+  'overview',
+  'players',
+  'draft',
+  'teams',
+] as const satisfies readonly TabType[];
+
 export interface PartitionedLeagueTabs {
   primaryTabs: Tab[];
   overflowGroups: TabGroup[];
 }
 
+/** Before the draft a league leads with the sections that matter then. */
+export function isLeaguePreDraft(league: Pick<League, 'draftReadiness' | 'status'>): boolean {
+  const readiness = league.draftReadiness;
+  return readiness
+    ? readiness.status !== 'completed' && !readiness.lifecycle.isComplete
+    : league.status === 'preseason';
+}
+
 export function partitionLeagueTabs(
   tabGroups: readonly TabGroup[],
-  options: { preDraft?: boolean } = {}
+  options: { preDraft?: boolean; phone?: boolean } = {}
 ): PartitionedLeagueTabs {
   const tabsById = new Map<TabType, Tab>();
   for (const group of tabGroups) {
@@ -88,9 +113,10 @@ export function partitionLeagueTabs(
     }
   }
 
-  const primaryIds: readonly TabType[] = options.preDraft
-    ? PRE_DRAFT_PRIMARY_LEAGUE_TAB_IDS
-    : PRIMARY_LEAGUE_TAB_IDS;
+  const [preDraftIds, inSeasonIds]: (readonly TabType[])[] = options.phone
+    ? [PRE_DRAFT_PHONE_LEAGUE_TAB_IDS, PHONE_LEAGUE_TAB_IDS]
+    : [PRE_DRAFT_PRIMARY_LEAGUE_TAB_IDS, PRIMARY_LEAGUE_TAB_IDS];
+  const primaryIds = options.preDraft ? preDraftIds : inSeasonIds;
   const primarySet = new Set<TabType>(primaryIds);
 
   const primaryTabs = primaryIds
@@ -117,11 +143,6 @@ export function groupLeagueTabs(tabs: readonly Tab[]): TabGroup[] {
       .map((tabId) => tabsById.get(tabId))
       .filter((tab): tab is Tab => Boolean(tab)),
   })).filter((group) => group.tabs.length > 0);
-}
-
-export function getTabOptionLabel(tab: Tab): string {
-  if (!tab.badge) return tab.name;
-  return `${tab.name} (${tab.badge} ${tab.badgeLabel ?? 'unread'})`;
 }
 
 /** League menu items that open the league social page, and the view each opens ('' = chat). */

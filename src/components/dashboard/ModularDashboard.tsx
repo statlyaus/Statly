@@ -133,7 +133,7 @@ function LadderRail({ league }: { league: ManagerHomeLeague }) {
                   className={cn(
                     tableStyles.td,
                     tableStyles.number,
-                    'px-3 py-0 text-muted-foreground'
+                    'px-3 py-0 text-muted-foreground max-md:whitespace-nowrap max-md:pl-0'
                   )}
                 >
                   {row.categoryWins}–{row.categoryLosses}
@@ -332,6 +332,13 @@ export default function ModularDashboard({
 
         {state.kind === 'ready' && leagues.length > 0 ? (
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
+            {/* First on a phone, where the rail falls below every league card. Hidden with display,
+                so only one of the two lists is ever read out. */}
+            {needsYou.length > 0 ? (
+              <div className="md:hidden">
+                <NeedsYouRail items={needsYou} id="needs-you-first" />
+              </div>
+            ) : null}
             <section
               id="leagues"
               aria-labelledby="leagues-heading"
@@ -347,7 +354,9 @@ export default function ModularDashboard({
               </div>
             </section>
             <div className="flex flex-col gap-5 lg:col-start-2 lg:row-start-1">
-              <NeedsYouRail items={needsYou} />
+              <div className={needsYou.length > 0 ? 'max-md:hidden' : undefined}>
+                <NeedsYouRail items={needsYou} />
+              </div>
               {ladderLeague ? <LadderRail league={ladderLeague} /> : null}
               {activityLeague ? (
                 <LeagueActivityRail key={activityLeague.leagueId} league={activityLeague} />

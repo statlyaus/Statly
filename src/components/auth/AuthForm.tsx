@@ -169,7 +169,8 @@ const AuthForm = (props: AuthFormProps) => {
       <NotificationToast notification={notification} onDismiss={hideNotification} />
 
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
+        // No fade on the first view: the form would stay invisible until the code loads.
+        initial={false}
         animate={{ opacity: 1, y: 0 }}
         className={className}
       >

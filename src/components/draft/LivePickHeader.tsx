@@ -5,7 +5,7 @@
  * viewer's next pick, the commissioner's overdue-pick button, and the pick train below.
  */
 
-import { useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { Clock } from 'lucide-react';
 
 import DraftPickTrain from '@/components/draft/DraftPickTrain';
@@ -18,10 +18,11 @@ import {
   normalizeDraftStatus,
 } from '@/components/draft/livePickHeaderCopy';
 import { useLivePickClock, type PickAlert } from '@/components/draft/useLivePickClock';
+import { useOverduePick } from '@/components/draft/useOverduePick';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import type { LivePickHeaderData } from '@/lib/mappers/draftUiMappers';
 
-interface LivePickHeaderProps {
+export interface LivePickHeaderProps {
   draftData: LivePickHeaderData;
   timePerPick?: number; // seconds
   isYourTurn: boolean;
@@ -44,9 +45,7 @@ export default function LivePickHeader({
   canMakePick = false,
   onMakeOverduePick,
 }: LivePickHeaderProps): ReactElement {
-  const [overduePickPending, setOverduePickPending] = useState(false);
-  // Kept with its pick so a refusal never shows under a later overdue pick.
-  const [overduePickError, setOverduePickError] = useState<{ pick: number; message: string }>();
+  const overduePick = useOverduePick(draftData?.currentPick, onMakeOverduePick);
   const {
     timeLeft,
     timerState,
@@ -117,22 +116,6 @@ export default function LivePickHeader({
   );
   const showOverduePickButton =
     timerState.phase === 'OVERDUE' && Boolean(onMakeOverduePick) && !canPickNow;
-  const makeOverduePick = async () => {
-    if (!onMakeOverduePick) return;
-    const pick = draftData.currentPick;
-    setOverduePickPending(true);
-    setOverduePickError(undefined);
-    try {
-      await onMakeOverduePick();
-    } catch (error) {
-      setOverduePickError({
-        pick,
-        message: error instanceof Error ? error.message : 'The pick could not be made.',
-      });
-    } finally {
-      setOverduePickPending(false);
-    }
-  };
   const timerDisplay = timerState.phase === 'SYNCING' ? '—' : formatClock(timeLeft);
   const timerAriaLabel = getTimerAriaLabel(timerState.phase, timeLeft);
   const effectiveDuration = draftData.clock?.durationSeconds ?? timePerPick;
@@ -182,16 +165,16 @@ export default function LivePickHeader({
                 <div className="mt-2 flex flex-wrap items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => void makeOverduePick()}
-                    disabled={overduePickPending}
-                    aria-busy={overduePickPending}
+                    onClick={() => void overduePick.makeOverduePick()}
+                    disabled={overduePick.pending}
+                    aria-busy={overduePick.pending}
                     className={buttonStyles({ variant: 'primary' })}
                   >
                     Make the pick now
                   </button>
-                  {overduePickError?.pick === draftData.currentPick && (
+                  {overduePick.error && (
                     <p role="alert" className="text-sm text-destructive-text">
-                      {overduePickError.message}
+                      {overduePick.error}
                     </p>
                   )}
                 </div>

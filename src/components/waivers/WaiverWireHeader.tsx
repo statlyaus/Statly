@@ -1,3 +1,7 @@
+import Link from 'next/link';
+
+import { textLinkStyles } from '@/components/ui/controlStyles';
+
 interface WaiverWireHeaderProps {
   userTeamName?: string;
   isFaab: boolean;
@@ -27,51 +31,59 @@ export function WaiverWireHeader({
   const showFaabStats = isFaab || balanceStatus !== 'loaded';
 
   return (
-    <div className="flex flex-col gap-4 border-b border-border px-4 py-4 sm:px-5 lg:flex-row lg:items-start lg:justify-between">
+    <div className="flex flex-col gap-4 border-b border-border px-4 py-4 max-md:gap-2 max-md:px-3 max-md:py-3 md:px-5 lg:flex-row lg:items-start lg:justify-between">
       <div>
-        <h2 className="heading-section text-foreground">Waiver wire</h2>
+        <div className="flex flex-wrap items-center justify-between gap-x-2">
+          <h2 className="heading-section text-foreground">Waiver wire</h2>
+          <Link
+            href="/help#waivers"
+            className={`${textLinkStyles} inline-flex min-h-11 items-center text-[0.8125rem] md:hidden`}
+          >
+            How waivers work
+          </Link>
+        </div>
         {closed ? null : (
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground max-md:hidden">
             {userTeamName
               ? `${userTeamName} can claim available free agents.`
               : 'Claim available free agents.'}
           </p>
         )}
       </div>
-      <div className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm md:grid md:grid-cols-3 md:gap-x-6 md:gap-y-3">
         {showFaabStats ? (
           <>
-            <div>
+            <div className="max-md:flex max-md:items-baseline max-md:gap-1">
               <div className="text-xs font-medium text-muted-foreground">
                 <abbr title="Free Agent Acquisition Budget" className="no-underline">
                   FAAB
                 </abbr>{' '}
                 remaining
               </div>
-              <div className="mt-1 font-semibold text-foreground">{balanceLabel}</div>
+              <div className="font-semibold text-foreground md:mt-1">{balanceLabel}</div>
             </div>
-            <div>
+            <div className="max-md:flex max-md:items-baseline max-md:gap-1">
               <div className="text-xs font-medium text-muted-foreground">Pending</div>
-              <div className="mt-1 font-semibold text-foreground">${pendingBids}</div>
+              <div className="font-semibold text-foreground md:mt-1">${pendingBids}</div>
             </div>
           </>
         ) : (
           <>
-            <div>
+            <div className="max-md:flex max-md:items-baseline max-md:gap-1">
               <div className="text-xs font-medium text-muted-foreground">Waiver priority</div>
-              <div className="mt-1 font-semibold text-foreground">
+              <div className="font-semibold text-foreground md:mt-1">
                 {typeof waiverPriority === 'number' ? `#${waiverPriority}` : 'Not set'}
               </div>
             </div>
-            <div>
+            <div className="max-md:flex max-md:items-baseline max-md:gap-1">
               <div className="text-xs font-medium text-muted-foreground">Pending claims</div>
-              <div className="mt-1 font-semibold text-foreground">{pendingClaimsCount}</div>
+              <div className="font-semibold text-foreground md:mt-1">{pendingClaimsCount}</div>
             </div>
           </>
         )}
-        <div>
+        <div className="max-md:flex max-md:items-baseline max-md:gap-1">
           <div className="text-xs font-medium text-muted-foreground">Pool</div>
-          <div className="mt-1 font-semibold text-foreground">{poolSize ?? '–'}</div>
+          <div className="font-semibold text-foreground md:mt-1">{poolSize ?? '–'}</div>
         </div>
       </div>
     </div>

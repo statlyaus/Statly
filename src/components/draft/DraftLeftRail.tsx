@@ -77,7 +77,11 @@ function getTabCount(tab: TabConfig, queueCount: number, watchlistCount: number)
   return null;
 }
 
-function RosterPanel({ rosterSlots }: { rosterSlots: DraftLeftRailRosterSlot[] }): ReactElement {
+export function RosterPanel({
+  rosterSlots,
+}: {
+  rosterSlots: DraftLeftRailRosterSlot[];
+}): ReactElement {
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-3" aria-label="Roster slots">
       <div className="flex items-center justify-between gap-3">
@@ -92,39 +96,46 @@ function RosterPanel({ rosterSlots }: { rosterSlots: DraftLeftRailRosterSlot[] }
           No roster slots available.
         </p>
       ) : (
-        <ol className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto" aria-label="Roster">
+        <ol
+          className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto max-md:overflow-visible"
+          aria-label="Roster"
+        >
           {rosterSlots.map((slot) => (
             <li
               key={slot.id}
               data-roster-state={slot.player ? 'filled' : 'empty'}
               className={cn(
-                ' border border-border px-3 py-2 text-sm',
+                ' border border-border px-3 py-2 text-sm max-md:flex max-md:min-h-11 max-md:items-center max-md:gap-3',
                 slot.player ? 'bg-muted' : 'border-dashed bg-background'
               )}
             >
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start justify-between gap-3 max-md:w-20 max-md:shrink-0">
                 <div className="min-w-0">
-                  <p className="truncate font-medium text-foreground">{slot.label}</p>
+                  <p className="truncate font-medium max-md:whitespace-normal text-foreground">
+                    {slot.label}
+                  </p>
                   {slot.position && (
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">{slot.position}</p>
                   )}
                 </div>
                 {!slot.player && (
-                  <span className="shrink-0 border border-border bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
+                  <span className="shrink-0 border border-border bg-muted px-2 py-1 max-md:hidden text-xs font-medium text-muted-foreground">
                     Empty slot
                   </span>
                 )}
               </div>
 
               {slot.player ? (
-                <div className="mt-2 min-w-0">
-                  <p className="truncate font-semibold text-foreground">{slot.player.name}</p>
+                <div className="mt-2 min-w-0 max-md:mt-0">
+                  <p className="truncate font-semibold text-foreground max-md:whitespace-normal">
+                    {slot.player.name}
+                  </p>
                   <p className="mt-0.5 truncate text-xs text-muted-foreground">
                     {slot.player.position} / {slot.player.club}
                   </p>
                 </div>
               ) : (
-                <p className="mt-2 text-xs text-muted-foreground">Awaiting selection</p>
+                <p className="mt-2 text-xs text-muted-foreground max-md:mt-0">Awaiting selection</p>
               )}
             </li>
           ))}

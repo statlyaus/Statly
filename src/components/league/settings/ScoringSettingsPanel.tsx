@@ -77,7 +77,7 @@ export function ScoringSettingsPanel({
     Boolean(formatLockReason) || (isLocked && format.leagueFormat === 'NO_LOSERS');
 
   return (
-    <section className="border border-border bg-card p-5" aria-labelledby={titleId}>
+    <section className="border border-border bg-card p-5 max-md:p-4" aria-labelledby={titleId}>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h3 id={titleId} className="heading-card text-foreground">
@@ -93,7 +93,7 @@ export function ScoringSettingsPanel({
           )}
         </div>
         {isLocked && (
-          <span className="rounded-full border border-border px-3 py-1 text-xs font-semibold text-muted-foreground">
+          <span className="self-start rounded-sm border border-border px-3 py-1 text-xs font-semibold text-muted-foreground">
             Locked
           </span>
         )}

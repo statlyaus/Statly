@@ -26,7 +26,7 @@ export function PickStatusBanner({
         aria-label="Pick status"
         aria-live="polite"
         aria-atomic="true"
-        className="mt-4 border border-warning bg-warning/20 px-4 py-3 text-sm font-medium text-foreground"
+        className="mt-4 max-md:mt-0 border border-warning bg-warning/20 px-4 py-3 text-sm font-medium text-foreground"
       >
         Submitting your pick: {playerLabel}. Waiting for the server to confirm.
       </div>
@@ -37,7 +37,7 @@ export function PickStatusBanner({
     <div
       role="alert"
       aria-label="Pick status"
-      className="mt-4 flex flex-col gap-3 border border-destructive-text bg-destructive-soft px-4 py-3 text-sm text-foreground sm:flex-row sm:items-center sm:justify-between"
+      className="mt-4 max-md:mt-0 flex flex-col gap-3 border border-destructive-text bg-destructive-soft px-4 py-3 text-sm text-foreground sm:flex-row sm:items-center sm:justify-between"
     >
       <p>
         <span className="font-semibold">Pick not made: {playerLabel}.</span> {feedback.message}

@@ -3,7 +3,7 @@ import type { League, LeagueFixtureGenerationMode } from '@/types/leagues';
 import { REQUEST_FAILED_MESSAGE } from '@/lib/api';
 import type { PositionLimitKey } from '@/lib/draftSettings';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
-import { useFieldErrors } from '@/components/ui/WholeNumberField';
+import type { useFieldErrors } from '@/components/ui/WholeNumberField';
 import {
   createFallbackLeagueSettings,
   normalizeLeagueSettingsPayload,
@@ -66,8 +66,6 @@ export function useLeagueSettings({
   const loadGenerationRef = useRef(0);
   const saveGenerationRef = useRef(0);
   const saveAbortControllerRef = useRef<AbortController | null>(null);
-  // Number boxes showing an error; Save waits until they are fixed.
-  const { hasFieldErrors, reportFieldError } = useFieldErrors();
 
   useEffect(() => {
     setSettings(createFallbackLeagueSettings(league));
@@ -240,11 +238,11 @@ export function useLeagueSettings({
     updateFixtureGenerationMode,
     handleSaveSettings,
     formDisabled,
-    hasFieldErrors,
-    reportFieldError,
     draftStructureLock,
     teamFillPercent,
   };
 }
 
-export type LeagueSettingsForm = ReturnType<typeof useLeagueSettings>;
+/** The form as one of its sections takes it, with that section's own place to report a bad number. */
+export type LeagueSettingsForm = ReturnType<typeof useLeagueSettings> &
+  Pick<ReturnType<typeof useFieldErrors>, 'reportFieldError'>;

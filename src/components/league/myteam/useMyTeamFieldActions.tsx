@@ -54,7 +54,7 @@ export function useMyTeamFieldActions(lineup: MyTeamLineupState) {
     }
     if (selection.kind === 'spot' && selection.spot.id === spot.id) {
       return (
-        <span className="flex justify-end gap-2">
+        <span className="flex justify-end gap-2 max-sm:gap-1">
           {selection.playerId ? (
             <ActionButton
               label="Bench"
@@ -187,11 +187,11 @@ export function useMyTeamFieldActions(lineup: MyTeamLineupState) {
 
   const fieldGroups = groupSpots(spots);
   // Minimum table widths; narrower screens scroll the stats while slot and player stay pinned.
-  // Phones: slot 4.5rem, player 9rem, action 11rem. From sm: player 11rem, action 11rem and the
+  // Phones: slot 4.5rem, player 8.5rem, action 9rem. From sm: player 11rem, action 11rem and the
   // 8rem opponent column. Every stat column is 4.25rem. The action column fits Bench and Cancel
   // side by side, so neither slides under the pinned player column (Apple, Lockups: room to grow).
   const tableMinWidthStyle = {
-    '--table-min': `${4.5 + 9 + 11 + statColumns.length * 4.25}rem`,
+    '--table-min': `${4.5 + 8.5 + 9 + statColumns.length * 4.25}rem`,
     '--table-min-sm': `${4.5 + 11 + 11 + 8 + statColumns.length * 4.25}rem`,
   } as CSSProperties;
   const statsById = data?.playerStats?.playersById ?? {};

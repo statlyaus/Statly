@@ -80,7 +80,7 @@ export function OverviewLoadFailure({
         onClick={onRetry}
         disabled={retrying}
         aria-label={retrying ? undefined : `Try again to load your ${what}`}
-        className={buttonStyles({ size: 'sm', className: 'max-sm:min-h-11' })}
+        className={buttonStyles({ size: 'sm' })}
       >
         {retrying ? 'Loading…' : 'Try again'}
       </button>
@@ -308,6 +308,7 @@ export function ThisRoundCard({
             yourWins={viewerIsAway ? matchup.awayCategoryWins : matchup.homeCategoryWins}
             opponentWins={viewerIsAway ? matchup.homeCategoryWins : matchup.awayCategoryWins}
             resultLine={resultLine(matchup, viewerIsAway)}
+            stackOnPhones
           />
           {matchup.categoryRows.length > 0 ? (
             <div className="mt-4">

@@ -227,7 +227,9 @@ export default function DraftQueue({
             <ListPlus className="mx-auto h-6 w-6 text-muted-foreground" aria-hidden="true" />
             <p className="mt-2 text-sm font-medium text-foreground">Your queue is empty</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Add players below in the order you want them drafted.
+              {showAvailableList
+                ? 'Add players below in the order you want them drafted.'
+                : 'Queue players from the player list, in the order you want them drafted.'}
             </p>
           </div>
         ) : (
@@ -238,7 +240,7 @@ export default function DraftQueue({
             onMove={handleMovePlayer}
             busy={controlsDisabled}
             label="Queued players"
-            className="mt-3 flex max-h-72 flex-col gap-2 overflow-y-auto pr-3 [scrollbar-gutter:stable]"
+            className="mt-3 flex max-h-72 flex-col gap-2 overflow-y-auto pr-3 max-md:max-h-none max-md:overflow-visible max-md:pr-0 max-md:[scrollbar-gutter:auto] [scrollbar-gutter:stable]"
             rowClassName="rounded-md border border-border bg-card px-3 py-2 text-card-foreground transition-colors"
             renderRow={({ playerId, player }, index, handle) => {
               const posChange = player

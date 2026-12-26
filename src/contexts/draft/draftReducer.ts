@@ -102,6 +102,10 @@ export function mergeSnapshotState(
   state: DraftState,
   snapshot: NormalizedDraftSnapshot
 ): DraftState {
+  // A deleted or refused draft arrives as an error, so a reply with no draft in it says nothing about
+  // the room. Applying it would swap a live board for "Draft Not Found".
+  if (!snapshot.draft && state.draft) return { ...state, isLoading: false };
+
   const incomingDraft =
     !snapshot.includesDraftType && snapshot.draft && state.draft
       ? {

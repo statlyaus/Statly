@@ -357,16 +357,13 @@ export function DraftScheduleField({
       aria-labelledby={headingId}
       aria-describedby={descriptionId}
       aria-invalid={Boolean(errorMessage)}
-      className={cn(
-        'rounded-2xl border border-border bg-card text-foreground shadow-sm',
-        className
-      )}
+      className={cn('border border-border bg-card text-foreground', className)}
     >
       <legend className="sr-only">{heading}</legend>
 
       <div className="flex flex-col gap-4 border-b border-border p-4 sm:flex-row sm:items-start sm:justify-between sm:p-5">
         <div className="flex min-w-0 gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent text-brand-bar">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-cut bg-accent text-brand-bar">
             <CalendarDays className="h-5 w-5" aria-hidden="true" />
           </span>
           <div>
