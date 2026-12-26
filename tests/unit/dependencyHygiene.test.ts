@@ -89,6 +89,8 @@ describe('dependency and runtime hygiene', () => {
       'integration-tests',
       'browser-tests',
       'build',
+      'container-images',
+      'web-image',
     ]) {
       expect(gate).toContain(`      - ${job}`);
     }

@@ -116,14 +116,14 @@ jobs:
           --vanilla /opt/statly/capture/test_decode_contract.R
 
   outcomes-postgres:
-    name: AFL outcomes PostgreSQL (shard ${{ matrix.shard }}/4)
+    name: AFL outcomes PostgreSQL (shard ${{ matrix.shard }}/5)
     runs-on: ubuntu-latest
-    # tests/testUtils/outcomesShardSequencer.ts splits the files by measured duration. See
+    # tests/testUtils/durationShardSequencer.ts splits the files by measured duration. See
     # docs/development/testing.md before changing the count.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     services:
       postgres:
         image: postgres:16-alpine
@@ -181,52 +181,25 @@ jobs:
           fi
           echo "AFL_OUTCOMES_TEST_CONTAINER_ID=${container_ids[0]}" >> "$GITHUB_ENV"
       - name: PostgreSQL integration tests
-        run: node Scripts/ci/quarantine.mjs run outcomes-int blocking -- --shard=${{ matrix.shard }}/4
+        run: node Scripts/ci/quarantine.mjs run outcomes-int blocking -- --shard=${{ matrix.shard }}/5
       - name: Quarantined PostgreSQL integration tests (non-blocking)
-        run: node Scripts/ci/quarantine.mjs run outcomes-int quarantined -- --shard=${{ matrix.shard }}/4
+        run: node Scripts/ci/quarantine.mjs run outcomes-int quarantined -- --shard=${{ matrix.shard }}/5
 
   # Unit, integration and browser tests are separate jobs so that "Re-run failed jobs" repeats only
   # the tier that failed. See docs/development/delivery.md, "Re-running CI".
   unit-tests:
     name: Unit tests (shard ${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
-    # Vitest assigns files to shards by a hash of their path, not by duration. Three shards put all
-    # three native-PAV files in one shard and were no faster than two. See docs/development/testing.md.
+    # tests/testUtils/durationShardSequencer.ts splits the files by measured duration. See
+    # docs/development/testing.md.
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2]
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_DB: statly_fantasy_test
-          POSTGRES_USER: statly_test
-          POSTGRES_PASSWORD: statly_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U statly_test -d statly_fantasy_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
+    # The unit tier never opens a database or Redis connection (tests/setup/unit.setup.ts), so this job
+    # has no services.
     env:
       NODE_ENV: test
-      DATABASE_URL: postgresql://statly_test:statly_test@localhost:5432/statly_fantasy_test
-      DIRECT_DATABASE_URL: postgresql://statly_test:statly_test@localhost:5432/statly_fantasy_test
-      DATABASE_URL_TEST: postgresql://statly_test:statly_test@localhost:5432/statly_fantasy_test
-      REDIS_URL: redis://localhost:6379
-      PLAYWRIGHT_WITH_SOCKET: 'true'
-      PLAYWRIGHT_WITH_DRAFT_WORKER: 'false'
       NEXT_PUBLIC_FIREBASE_API_KEY: ci-emulator-key # skipcq: SCT-A000 placeholder for CI, not a credential
       NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: statly-ci.firebaseapp.com
       NEXT_PUBLIC_FIREBASE_PROJECT_ID: statly-e2e
@@ -241,8 +214,6 @@ jobs:
           cache: npm
       - name: Install
         run: npm ci
-      - name: Migrate disposable test database
-        run: npx prisma migrate deploy
       - name: Unit tests
         run: node Scripts/ci/quarantine.mjs run unit blocking -- --shard=${{ matrix.shard }}/2
       - name: Quarantined unit tests (non-blocking)
@@ -304,8 +275,14 @@ jobs:
         run: node Scripts/ci/quarantine.mjs run int quarantined
 
   browser-tests:
-    name: Browser tests
+    name: Browser tests (shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
+    # playwright.config.ts splits the files by measured duration (tests/testUtils/e2eShard.ts). Each
+    # shard has its own database, Redis and dev server, so tests still run one at a time against them.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     services:
       postgres:
         image: postgres:16-alpine
@@ -331,6 +308,7 @@ jobs:
           --health-retries 12
     env:
       NODE_ENV: test
+      PLAYWRIGHT_SHARD: ${{ matrix.shard }}/4
       DATABASE_URL: postgresql://statly_test:statly_test@localhost:5432/statly_fantasy_test
       DIRECT_DATABASE_URL: postgresql://statly_test:statly_test@localhost:5432/statly_fantasy_test
       DATABASE_URL_TEST: postgresql://statly_test:statly_test@localhost:5432/statly_fantasy_test
@@ -362,7 +340,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-artifacts
+          name: test-artifacts-${{ matrix.shard }}
           path: |
             playwright-report/**
             test-results/**
@@ -538,6 +516,18 @@ jobs:
           const prisma = new prismaClient.PrismaClient();
           console.log(await prisma.$queryRawUnsafe("SELECT 1 AS ok"));
           await prisma.$disconnect();'
+      - if: always()
+        name: Stop smoke containers
+        run: docker rm --force statly-socket statly-worker || true
+
+  web-image:
+    name: Web image
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Build web image (default target)
         env:
           NEXT_PUBLIC_FIREBASE_API_KEY: ci-build-key # skipcq: SCT-A000 placeholder for CI, not a credential
@@ -551,9 +541,6 @@ jobs:
           .
       - name: Web image's browser bundle holds the draft room address
         run: docker run --rm statly-web:ci grep -rqF https://socket.statly-ci.example .next/static
-      - if: always()
-        name: Stop smoke containers
-        run: docker rm --force statly-socket statly-worker || true
 
   ci-gate:
     name: CI Gate
@@ -570,6 +557,7 @@ jobs:
       - draft-worker-e2e
       - build
       - container-images
+      - web-image
     runs-on: ubuntu-latest
     permissions: {}
     steps:

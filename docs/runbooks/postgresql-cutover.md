@@ -146,9 +146,10 @@ Deploy in this order, each against the production database:
 
 ### Container images
 
-The root `Dockerfile` builds one image per Cloud Run process. CI's Container images job builds all
-three on every pull request and starts the Socket.IO image and draft worker image against a
-throwaway Redis and a freshly migrated throwaway PostgreSQL. It never pushes. The draft worker
+The root `Dockerfile` builds one image per Cloud Run process. On every pull
+request, CI's Web image job builds the web image, and its Container images job builds the other two
+and starts them against a throwaway Redis and a freshly migrated throwaway PostgreSQL. Neither job
+pushes. The draft worker
 refuses to start without a reachable database, because it reconciles live draft timers on startup.
 
 | Image     | Build command                                                          | Runs                                                          | Port                                                            |

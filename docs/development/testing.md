@@ -408,9 +408,10 @@ behaves differently from production; use local credential values instead. See th
 
 The CI workflow has four explicit ownership boundaries:
 
-- root jobs own documentation, root lint, application and test typechecks, the production build, and
-  the `Unit tests`, `Integration tests`, and `Browser tests` jobs, each with its own disposable
-  PostgreSQL and Redis services;
+- root jobs own documentation, root lint, application and test typechecks, the production build, the
+  `Container images` and `Web image` builds, and the `Unit tests`, `Integration tests`, and
+  `Browser tests` jobs. Integration and browser jobs each have their own disposable PostgreSQL and
+  Redis services; unit jobs have none, because the unit tier opens no database or Redis connection;
 - `Draft worker E2E` owns the isolated Chromium, Socket.IO, and BullMQ lifecycle against its own Redis
   service and disposable PostgreSQL database;
 - `ETL` owns its independent install, Node/R static validation, typecheck, deterministic compiled
@@ -517,22 +518,27 @@ schemas of one database produce identical lock keys. A four-worker run on one da
 seven tests this way: lock waits past the test budget, a try-lock raising `changed concurrently` for a
 row in another schema, and a cancelled statement landing on the wrong finalizer.
 
-CI splits the suite across four matrix jobs with `vitest --shard=<n>/4`. Each shard has its own
+CI splits the suite across five matrix jobs with `vitest --shard=<n>/5`. Each shard has its own
 runner and PostgreSQL service, so shards share no database, role or CPU. Vitest's own sharding
 assigns files by a hash of their path, and with three shards it put the four heaviest files in one
 shard: on PR #977's run that shard took 9m45s and the other two 6m28s and 4m44s.
-`tests/testUtils/outcomesShardSequencer.ts` replaces the hash. It reads per-file seconds from
-`tests/testUtils/outcomesFileDurations.json`, places files longest first on the shard with the least
-total so far, and within a shard starts the longest files first so the two workers finish together.
-Every shard job computes the same assignment from the same file list, and
-`tests/unit/outcomesShardSequencer.test.ts` checks that each file lands in exactly one shard. Three
-balanced shards would each still run about 7 minutes, as long as the slower unit shard (see below),
-so the suite uses four. A file missing from the list is costed as the median file, so adding a test
-file needs no list change. When the shard times drift apart, rewrite the list from a green run's log:
+
+The unit, outcomes and browser suites therefore share one rule, in `tests/testUtils/durationShards.ts`:
+files go longest first to the shard with the least total so far. Within a Vitest shard the longest
+files also start first, so the workers finish together. The seconds come from
+`tests/testUtils/{unit,outcomes,e2e}FileDurations.json`. Every shard job computes the same assignment
+from the same file list, and `tests/unit/durationShardSequencer.test.ts` and
+`tests/unit/playwrightMatrixArchitecture.test.ts` check that each file lands in exactly one shard. A
+file missing from a list gets an estimate (the median file for outcomes and browser tests, half a
+second for unit tests), so adding a test file needs no list change. When the shard times drift apart,
+rewrite the lists from a green run's log:
 
 ```sh
-gh run view <run-id> --repo statlyaus/Statly --log | node Scripts/dev/outcomes-shard-durations.mjs
+gh run view <run-id> --repo statlyaus/Statly --log | node Scripts/dev/shard-durations.mjs
 ```
+
+To change a shard count, change the matrix and the total in the command together;
+`tests/unit/playwrightMatrixArchitecture.test.ts` fails when they differ.
 
 Locally, `npm run test:outcomes:int` runs the whole suite and does not forward `--shard`.
 
@@ -571,18 +577,19 @@ Unit tests run on four workers, and V8 coverage is off by default because it slo
 native-PAV files by about two thirds and no gate reads the report. Pass `--coverage.enabled=true` to
 collect it locally.
 
-CI splits the unit tests across two matrix jobs with `vitest --shard=<n>/2`. Before the split the job
-took 14m32s on `main`, and its Vitest run (805 seconds) was close to the summed per-file time divided
-by four workers, so it was limited by total work rather than by one file. Three native-PAV files
-(`native-pav-candidate-checkpoint`, `native-pav-final-test-checkpoint` and
-`native-pav-final-execution`) took 366, 314 and 269 seconds, 47% of the summed test time. They build
-an in-memory SQL fixture and refit the model in every test, and they use no database. Vitest assigns
-files by a hash of their path, so the shard count was chosen by replaying that assignment against the
-measured per-file times: two shards split the three files 2 to 1 and came out at about 400 seconds
-each, three shards put all three in one shard and were no faster than two, and four saved under half
-a minute more than two. On PR #977 the two shards took 4m58s and 6m58s, and outcomes shard 2 took
-9m45s in the same run. The candidate-checkpoint file (5 to 6 minutes) is the floor for any shard
-count. Locally, `npm run test:unit` runs every file and does not shard.
+The unit config has two projects. `unit` runs `.test.ts` files in Node and `unit-dom` runs `.test.tsx`
+files in jsdom. Starting jsdom for the thousand or so `.test.ts` files, nearly all of which never touch a
+DOM, often took longer than their tests. A `.test.ts` file that does need a DOM starts with
+`// @vitest-environment jsdom`.
+
+CI splits the unit tests across two matrix jobs with `vitest --shard=<n>/2`, by the duration rule
+above. The list holds only files that take five seconds or more. The heaviest are three native-PAV
+files (`native-pav-candidate-checkpoint`, `native-pav-final-test-checkpoint` and
+`native-pav-final-execution`), which refit the model against an in-memory SQL fixture and use no
+database. The synthetic source data under that fixture is expensive to build, so `sharedFixture`
+(`tests/testUtils/sharedFixture.ts`) builds it once per file and deep-freezes it: a test that mutates
+it throws instead of changing the next test's input. Locally, `npm run test:unit` runs every file and
+does not shard.
 
 CI already owns a disposable PostgreSQL service and therefore runs
 `npm run test:outcomes:int:provisioned` with explicit test URLs. That command is not the supported local
@@ -645,6 +652,12 @@ identifiers. Do not point it at a shared or production environment. Keep screens
 and reports in ignored output directories. The suite exercises the full flow in Chromium and a
 deliberately smaller smoke contract in Firefox and WebKit, so CI installs all three browsers; this is
 intentional cross-browser coverage rather than an unused browser download.
+
+CI splits the browser suite across four matrix jobs by the same duration rule. Playwright's own
+`--shard` balances by test count, but one file (`app-brand.test.ts`) takes about a fifth of the time,
+so `playwright.config.ts` reads `PLAYWRIGHT_SHARD=<n>/<total>` instead and gives each browser project the
+files of that shard. A malformed value or an empty shard stops the run. Unset, as it is locally, the
+whole suite runs.
 
 `npm run test:e2e` keeps Socket.IO enabled, leaves the draft worker disabled, and excludes
 `@draft-worker` tests. The representative browser lifecycle intentionally stops at four picks: one

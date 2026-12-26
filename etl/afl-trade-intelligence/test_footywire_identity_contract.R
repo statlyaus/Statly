@@ -1,7 +1,13 @@
 #!/usr/bin/env Rscript
 
-# Offline public season-fetch contract: replace HTTP only, retain the real parser and pacer.
+# Offline public season-fetch contract: replace HTTP and the pacer's waiting, retain the real parser.
+# test_footywire_pacing_contract.R verifies the real three-second pacing in the same image build.
 local({
+  # Shadow Sys.sleep for the pacer alone: skip its wait by clearing the last completion time.
+  pacer <- environment(fitzRoy:::footywire_read_html)
+  stopifnot(exists("last_completed", envir = pacer, inherits = FALSE))
+  assign("Sys.sleep", function(...) assign("last_completed", -Inf, envir = pacer), envir = pacer)
+  on.exit(rm("Sys.sleep", envir = pacer), add = TRUE)
   namespace <- asNamespace("curl")
   original <- get("curl_fetch_memory", namespace)
   replace_fetch <- function(value) {

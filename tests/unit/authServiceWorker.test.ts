@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 function createRequest(
@@ -196,9 +197,8 @@ describe('ensureAuthServiceWorkerReady', () => {
   it('surfaces registration failures as typed recoverable errors', async () => {
     const registrationError = new Error('registration denied');
     installServiceWorkerContainer({ registrationError });
-    const { AuthServiceWorkerError, ensureAuthServiceWorkerReady } = await import(
-      '@/lib/authServiceWorker'
-    );
+    const { AuthServiceWorkerError, ensureAuthServiceWorkerReady } =
+      await import('@/lib/authServiceWorker');
 
     const error = await ensureAuthServiceWorkerReady().catch((reason: unknown) => reason);
 
@@ -210,9 +210,8 @@ describe('ensureAuthServiceWorkerReady', () => {
   it('times out with a typed recoverable error when no controller takes ownership', async () => {
     vi.useFakeTimers();
     installServiceWorkerContainer();
-    const { AuthServiceWorkerError, ensureAuthServiceWorkerReady } = await import(
-      '@/lib/authServiceWorker'
-    );
+    const { AuthServiceWorkerError, ensureAuthServiceWorkerReady } =
+      await import('@/lib/authServiceWorker');
     const ready = ensureAuthServiceWorkerReady();
     const outcome = ready.catch((reason: unknown) => reason);
 
@@ -226,9 +225,8 @@ describe('ensureAuthServiceWorkerReady', () => {
   it('shares one timeout budget across registration and controller ownership', async () => {
     vi.useFakeTimers();
     installServiceWorkerContainer({ registrationDelayMs: 6_000 });
-    const { AuthServiceWorkerError, ensureAuthServiceWorkerReady } = await import(
-      '@/lib/authServiceWorker'
-    );
+    const { AuthServiceWorkerError, ensureAuthServiceWorkerReady } =
+      await import('@/lib/authServiceWorker');
     const outcome = ensureAuthServiceWorkerReady().catch((reason: unknown) => reason);
 
     await vi.advanceTimersByTimeAsync(6_000);
@@ -242,9 +240,8 @@ describe('ensureAuthServiceWorkerReady', () => {
   it('times out with a typed recoverable error when registration does not settle', async () => {
     vi.useFakeTimers();
     installServiceWorkerContainer({ registrationPending: true });
-    const { AuthServiceWorkerError, ensureAuthServiceWorkerReady } = await import(
-      '@/lib/authServiceWorker'
-    );
+    const { AuthServiceWorkerError, ensureAuthServiceWorkerReady } =
+      await import('@/lib/authServiceWorker');
     const outcome = ensureAuthServiceWorkerReady().catch((reason: unknown) => reason);
 
     await vi.advanceTimersByTimeAsync(10_000);
@@ -256,9 +253,8 @@ describe('ensureAuthServiceWorkerReady', () => {
 
   it('rejects unsupported browsers with a typed recoverable error', async () => {
     Reflect.deleteProperty(navigator, 'serviceWorker');
-    const { AuthServiceWorkerError, ensureAuthServiceWorkerReady } = await import(
-      '@/lib/authServiceWorker'
-    );
+    const { AuthServiceWorkerError, ensureAuthServiceWorkerReady } =
+      await import('@/lib/authServiceWorker');
 
     const error = await ensureAuthServiceWorkerReady().catch((reason: unknown) => reason);
 

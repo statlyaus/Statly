@@ -292,7 +292,7 @@ describe('useDirectMessages', () => {
 
     rerender({ active: true });
     await waitFor(() => expect(calls('POST', '/conversations/a/read')).toBe(2));
-    expect(result.current.messages.at(-1)?.id).toBe('a-4');
+    await waitFor(() => expect(result.current.messages.at(-1)?.id).toBe('a-4'));
   });
 
   it('keeps loaded history and its cursor when a poll refreshes the thread', async () => {

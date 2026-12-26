@@ -64,7 +64,8 @@ describe('team symbol file handling', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save team symbol' }));
 
     await waitFor(() => expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument());
-    expect(leaveIsBlocked()).toBe(false);
+    // The leave warning is removed in an effect, which can run after the text has gone.
+    await waitFor(() => expect(leaveIsBlocked()).toBe(false));
   });
 
   it('keeps an unsaved symbol edit when the team name is saved', async () => {

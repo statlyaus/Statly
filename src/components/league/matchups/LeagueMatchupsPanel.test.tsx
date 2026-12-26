@@ -227,6 +227,15 @@ describe('LeagueMatchupsPanel before any fixtures exist', () => {
   });
 });
 
+// The table appears at commit, but polling and its visibility listener start in a passive effect that
+// React runs on a later real task (RTL turns the act environment off inside findBy/waitFor). Advancing
+// the clock or firing the event before that effect runs would be missed, so wait until it has run.
+async function livePollingStarted(setIntervalSpy: ReturnType<typeof vi.spyOn>) {
+  await waitFor(() =>
+    expect(setIntervalSpy).toHaveBeenCalledWith(expect.any(Function), LIVE_SCORING_REFRESH_MS)
+  );
+}
+
 describe('LeagueMatchupsPanel live refresh', () => {
   let visibility: DocumentVisibilityState = 'visible';
 
@@ -241,15 +250,6 @@ describe('LeagueMatchupsPanel live refresh', () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
-
-  // The table appears at commit, but polling starts in a passive effect that React runs on a later
-  // real task (RTL turns the act environment off inside findBy/waitFor). Advancing the fake clock
-  // before that effect runs would skip the first tick, so wait until polling is installed.
-  async function livePollingStarted(setIntervalSpy: ReturnType<typeof vi.spyOn>) {
-    await waitFor(() =>
-      expect(setIntervalSpy).toHaveBeenCalledWith(expect.any(Function), LIVE_SCORING_REFRESH_MS)
-    );
-  }
 
   it('refreshes the scores while a matchup is live, without blanking the page', async () => {
     const setIntervalSpy = vi.spyOn(window, 'setInterval');
@@ -736,9 +736,11 @@ describe('LeagueMatchupsPanel player rows and the league scoreboard', () => {
   });
 
   it('keeps refreshing the scoreboard for a manager whose own round is not live', async () => {
+    const setIntervalSpy = vi.spyOn(window, 'setInterval');
     authenticatedFetchMock.mockImplementation(answer(payload({ matchups: [] })));
     render(<LeagueMatchupsPanel leagueId="l" currentUserId="u" />);
     await screen.findByText(/You have no matchup this round/);
+    await livePollingStarted(setIntervalSpy);
 
     const calls = authenticatedFetchMock.mock.calls.length;
     fireEvent(document, new Event('visibilitychange'));
