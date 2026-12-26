@@ -216,6 +216,26 @@ beforeEach(async () => {
 afterAll(removeFixture);
 
 describe('deleting an account that is in a fantasy league', () => {
+  it("clears the coach's nickname from the imported team they claimed", async () => {
+    await seed(DraftStatus.COMPLETED);
+    await prisma.leagueMigrationSlot.create({
+      data: {
+        leagueId: LEAGUE,
+        teamName: 'Bontempelli FC',
+        placeholderCoach: 'Bazza',
+        status: 'CLAIMED',
+        claimedByMemberId: members[1],
+        claimedAt: new Date(),
+      },
+    });
+
+    await deleteAccountForUser(users[1]);
+
+    expect(
+      await prisma.leagueMigrationSlot.findFirstOrThrow({ where: { leagueId: LEAGUE } })
+    ).toMatchObject({ teamName: 'Deleted team', placeholderCoach: null, status: 'CLAIMED' });
+  });
+
   it.each([
     ['a manager', DraftStatus.LIVE, 1],
     ['the owner', DraftStatus.PAUSED, 0],

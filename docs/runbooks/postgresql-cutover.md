@@ -241,6 +241,13 @@ season's year, starts a next season or loads past seasons. If the merge comes fi
 stops the deploy and the running version stays up; see
 [When the migration gate fails](#when-the-migration-gate-fails).
 
+### Imported teams
+
+`20261226000000_league_migration_slots` adds the `LeagueMigrationSlot` table and its two enums, and
+changes no rows. Apply it the same way, from the pull request's branch before merging. The release
+before it works with the table there. This release fails without it when it loads a league, saves league
+settings, joins or leaves a league, or previews an invite.
+
 ### Using a Gauntlet club again
 
 `20261224000000_gauntlet_club_reuse` drops the unique index on a player's season and club in
