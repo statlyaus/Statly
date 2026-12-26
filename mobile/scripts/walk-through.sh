@@ -9,12 +9,17 @@ name=$2
 
 maestro --device "$device" test --test-output-dir="walk-through/$name" .maestro && exit 0
 
+echo "== Maestro log"
+log=$(find "$HOME/.maestro" "walk-through/$name" -name 'maestro*.log' -exec ls -t {} + 2>/dev/null | head -1)
+[[ -n $log ]] && grep -vE '^\s+at (java|jdk|kotlin|io\.grpc|okhttp)' "$log" | tail -60 | cut -c1-400
 echo "== On screen"
 maestro --device "$device" hierarchy 2>/dev/null |
   grep -oE '"(text|accessibilityText|hintText)" *: *"[^"]+"' | sort -u | head -80
 echo "== App log"
 if [[ $device == emulator-* ]]; then
-  adb -s "$device" logcat -d -s ReactNativeJS:V ReactNative:W AndroidRuntime:E | tail -60
+  adb -s "$device" logcat -d -b main,system,crash ReactNativeJS:V ReactNative:W AndroidRuntime:E \
+    DEBUG:F libc:F ActivityManager:I ActivityTaskManager:I '*:S' |
+    grep -E 'ReactNative|AndroidRuntime|DEBUG|libc|statly' | tail -80 | cut -c1-400
 else
   xcrun simctl spawn "$device" log show --last 5m --style compact \
     --predicate 'process == "StatlyFantasy" AND messageType >= 16' | tail -60
