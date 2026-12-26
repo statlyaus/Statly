@@ -40,6 +40,11 @@ fetch_fw_results.R → NDJSON stdout → fetchPipeline.ts → resultIngest.ts �
       rule, so a final's stats carry the fixture's `match_uid`. Any other round label fails the run.
   - Clubs with no game in a round are its `confirmed_bye_teams`; in a finals round that is every club
     not playing that week.
+  - A match the page newly lists in another home-and-away round, or with home and away swapped, leaves
+    its old row behind. The same write sets that row's `dataSource` to `footywire_fitzroy_unlisted`
+    (`leftoverMatches`) and readers skip it. Rows are never deleted, and a short page, a finals
+    rematch, or a match that has started or has a result or stats marks nothing
+    ([rules](../docs/domain/tipping.md#fixture-rows-the-afl-no-longer-lists)).
   - Every row is checked before the first write, and only rows whose stored fields changed are written.
 
 - `fetch_fw_round.R` loads Footywire data through fitzRoy and emits one JSON row per line, for the

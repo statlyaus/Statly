@@ -2,16 +2,19 @@
  * Tips survive fixture changes made after they were saved: a home and away swap in the same round
  * writes a new fixture row, and a time change can make another match start first. Either way the
  * tipster's pick and stored margin still show, still save and still score. A match that has locked
- * stays locked when a later fixture refresh pushes its start back.
+ * stays locked when a later fixture refresh pushes its start back. A match moved to another round
+ * leaves its round at once, for tipping and for fantasy, and takes no tip, result or stat with it.
  */
 import { Pool } from 'pg';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { prisma } from '@/lib/prisma';
+import { getRoundMatchesResult } from '@/server/etl/etlRoundData';
+import { setJokerRound } from '@/server/tipping/jokerCommands';
 import { loadTippingRound } from '@/server/tipping/readModels';
 import { saveTips } from '@/server/tipping/tipCommands';
 
-import { ingestFixtureRows } from '../../etl/fixtureIngest';
+import { ingestFixtureRows, UNLISTED_DATA_SOURCE } from '../../etl/fixtureIngest';
 import { pgFixtureStore } from '../../etl/fixtureStore';
 
 const SEASON = 1904;
@@ -37,7 +40,31 @@ const melbourneWallClock = (at: Date) =>
     hourCycle: 'h23',
   }).format(at);
 
+type Listing = [round: number, home: string, away: string, start: Date];
+
+/** One whole-season fixture refresh. */
+function refresh(listings: Listing[]) {
+  return ingestFixtureRows(
+    listings.map(([round, home, away, start], index) => ({
+      season: SEASON,
+      season_game: index + 1,
+      round_label: `Round ${round}`,
+      home_team: home,
+      away_team: away,
+      venue: 'M.C.G.',
+      local_start: melbourneWallClock(start),
+      completed_match_count: 0,
+    })),
+    {
+      now: new Date(),
+      readStored: (season) => fixtureStore.readStored(season),
+      write: (matches) => fixtureStore.write(matches),
+    }
+  );
+}
+
 async function cleanup() {
+  await prisma.tippingJokerRound.deleteMany({ where: { season: SEASON } });
   await prisma.tip.deleteMany({ where: { season: SEASON } });
   await prisma.$executeRaw`DELETE FROM "AflMatchResult" WHERE "season" = ${SEASON}`;
   await prisma.aflMatch.deleteMany({ where: { season: SEASON } });
@@ -247,25 +274,7 @@ describe('tips through fixture changes', () => {
 
     // The next fixture refresh lists the start 30 minutes later, which the clock reads as not yet
     // started.
-    await ingestFixtureRows(
-      [
-        {
-          season: SEASON,
-          season_game: 1,
-          round_label: 'Round 1',
-          home_team: 'Sydney',
-          away_team: 'Collingwood',
-          venue: 'M.C.G.',
-          local_start: melbourneWallClock(hoursFromNow(0.4)),
-          completed_match_count: 0,
-        },
-      ],
-      {
-        now: new Date(),
-        readStored: (season) => fixtureStore.readStored(season),
-        write: (matches) => fixtureStore.write(matches),
-      }
-    );
+    await refresh([[1, 'Sydney', 'Collingwood', hoursFromNow(0.4)]]);
 
     const late = await saveTips({
       userId: USER,
@@ -287,5 +296,92 @@ describe('tips through fixture changes', () => {
         select: { startTimeUtc: true, status: true },
       })
     ).toEqual({ startTimeUtc: bounce, status: 'in_progress' });
+  });
+
+  it('closes a round by its new first match when the old one moves to another round', async () => {
+    const first = `${SEASON}-R1-GEE-HAW`;
+    const second = `${SEASON}-R1-CAR-RIC`;
+    const carlton: Listing = [1, 'Carlton', 'Richmond', hoursFromNow(48)];
+    const sydney: Listing = [2, 'Sydney', 'Collingwood', hoursFromNow(168)];
+    await refresh([[1, 'Geelong', 'Hawthorn', hoursFromNow(24)], carlton, sydney]);
+    const tips = [
+      { matchUid: first, pickedClub: 'Geelong', margin: 10 },
+      { matchUid: second, pickedClub: 'Carlton', margin: null },
+    ];
+    expect(await saveTips({ userId: USER, season: SEASON, round: 1, tips })).toMatchObject({
+      ok: true,
+      refused: [],
+    });
+
+    await refresh([carlton, sydney, [2, 'Geelong', 'Hawthorn', hoursFromNow(170)]]);
+    const open = await loadTippingRound({ userId: USER, season: SEASON, round: 1 });
+    expect(open?.matches).toMatchObject([
+      { matchUid: second, isMarginMatch: true, myTip: { pickedClub: 'Carlton', margin: 10 } },
+    ]);
+    // The old start passes and the round is still open.
+    const joker = { userId: USER, season: SEASON, round: 1, now: hoursFromNow(30) };
+    expect(await setJokerRound(joker)).toMatchObject({ ok: true });
+
+    // A tip sheet opened before the move saves what is still in the round.
+    const stale = await saveTips({
+      userId: OTHER,
+      season: SEASON,
+      round: 1,
+      tips: tips.map((tip) => ({ ...tip, margin: tip.margin && 30 })),
+    });
+    expect(stale).toMatchObject({
+      ok: true,
+      saved: [{ matchUid: second }],
+      refused: [{ matchUid: first, reason: 'not-in-round' }],
+    });
+
+    // Fantasy has nothing left to wait for once Carlton v Richmond is over.
+    const fantasy = await getRoundMatchesResult(SEASON, 1);
+    expect(fantasy.ok && fantasy.matches.map((match) => match.match_uid)).toEqual([second]);
+
+    // Carlton win by 12, two out from the margin that came with the round. The first tip is kept.
+    await finalResult(second, ['Carlton', 82], ['Richmond', 70], '1904004');
+    const now = AFTER_ROUND;
+    const played = await loadTippingRound({ userId: USER, season: SEASON, round: 1, now });
+    expect(played).toMatchObject({ correct: 1, marginError: 2 });
+    expect(await prisma.tip.count({ where: { matchUid: first, userId: USER, margin: 10 } })).toBe(
+      1
+    );
+  });
+
+  it('keeps a match with a result or stats where it was played', async () => {
+    const scored = `${SEASON}-R1-GEE-HAW`;
+    const withStats = `${SEASON}-R1-CAR-RIC`;
+    const moves: Listing[] = [
+      [1, 'Geelong', 'Hawthorn', hoursFromNow(24)],
+      [1, 'Carlton', 'Richmond', hoursFromNow(48)],
+      [1, 'Sydney', 'Collingwood', hoursFromNow(50)],
+    ];
+    await refresh(moves);
+    await finalResult(scored, ['Geelong', 90], ['Hawthorn', 70], '1904005');
+    await prisma.playerMatchStat.create({
+      data: {
+        matchUid: withStats,
+        footywirePlayerUid: 'tipping-int-player',
+        season: SEASON,
+        roundNumber: 1,
+        team: 'Carlton',
+        teamAbbr: 'CAR',
+        opposition: 'Richmond',
+        oppositionAbbr: 'RIC',
+        playerName: 'Test Player',
+        statsJson: {},
+        sourceChecksum: 'x',
+        dataSource: 'test',
+      },
+    });
+
+    await refresh(moves.map(([, home, away, start]) => [2, home, away, start]));
+    const stored = await prisma.aflMatch.findMany({
+      where: { season: SEASON, dataSource: UNLISTED_DATA_SOURCE },
+      select: { matchUid: true },
+    });
+    expect(stored).toEqual([{ matchUid: `${SEASON}-R1-SYD-COL` }]);
+    expect(await prisma.playerMatchStat.count({ where: { matchUid: withStats } })).toBe(1);
   });
 });

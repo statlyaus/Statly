@@ -22,6 +22,13 @@ export type FixtureSourceRow = {
 
 export type FixtureMatchStatus = 'scheduled' | 'in_progress' | 'final';
 
+/**
+ * `dataSource` of a stored match the source no longer lists because the game is now in another round,
+ * or has home and away swapped (`leftoverMatches`). The row stays, with its tips; readers leave it
+ * out (src/server/etl/listedAflMatches.ts), and it counts again if the source lists it again.
+ */
+export const UNLISTED_DATA_SOURCE = 'footywire_fitzroy_unlisted';
+
 export type FixtureMatch = {
   match_uid: string;
   season: number;
@@ -33,7 +40,7 @@ export type FixtureMatch = {
   start_time_utc: string;
   status: FixtureMatchStatus;
   confirmed_bye_teams: string[];
-  data_source: 'footywire_fitzroy';
+  data_source: 'footywire_fitzroy' | typeof UNLISTED_DATA_SOURCE;
 };
 
 const CLUBS: Record<string, { name: string; abbr: string }> = {
@@ -113,13 +120,15 @@ export const FINALS_WEEK: Readonly<Record<string, number>> = {
   'Grand Final': 4,
 };
 
+function homeAndAwayRound(label: string): number | null {
+  const match = /^Round (\d+)$/.exec(String(label ?? '').trim());
+  return match ? Number(match[1]) : null;
+}
+
 /** Numbers every round label, or throws on one it cannot number. */
 function roundNumbers(labels: readonly string[]): number[] {
   const trimmed = labels.map((label) => String(label ?? '').trim());
-  const numbered = trimmed.map((label) => {
-    const match = /^Round (\d+)$/.exec(label);
-    return match ? Number(match[1]) : null;
-  });
+  const numbered = trimmed.map(homeAndAwayRound);
   const homeAndAway = numbered.filter((round): round is number => round !== null);
   return trimmed.map((label, index) => {
     const round = numbered[index];
@@ -381,6 +390,49 @@ export function holdStartedMatches(
   });
 }
 
+const clubPair = (match: Pick<FixtureMatch, 'home_team' | 'away_team'>) =>
+  [match.home_team, match.away_team].sort().join('|');
+
+/**
+ * Stored matches that a whole-season page has replaced: the same two clubs are newly listed in
+ * another home and away round, or in the same round with home and away swapped. They come back
+ * marked `UNLISTED_DATA_SOURCE`, never deleted.
+ *
+ * A short page must not take a match away, so this marks nothing unless the page accounts for every
+ * stored match still to be played or already final. Two clubs' other meeting is no evidence, because
+ * it was stored before, and nor is a final between them. A match that has started stays as it is.
+ */
+export function leftoverMatches(
+  matches: readonly FixtureMatch[],
+  stored: ReadonlyMap<string, Record<string, unknown>>,
+  lastHomeAndAwayRound: number,
+  now: Date
+): FixtureMatch[] {
+  const current = [...(stored as ReadonlyMap<string, FixtureMatch>).values()].filter(
+    (match) => match.data_source !== UNLISTED_DATA_SOURCE
+  );
+  const known = new Set(current.map((match) => match.match_uid));
+  const listed = new Set(matches.map((match) => match.match_uid));
+  const arrivals = matches.filter(
+    (match) => !known.has(match.match_uid) && match.round <= lastHomeAndAwayRound
+  );
+  const toPlay = (match: FixtureMatch) => Date.parse(match.start_time_utc) > now.getTime();
+  const missing = current.filter(
+    (match) => !listed.has(match.match_uid) && (match.status === 'final' || toPlay(match))
+  );
+  const accountedFor = missing.every((match) => {
+    const samePair = (other: FixtureMatch) => clubPair(other) === clubPair(match);
+    const arrived = arrivals.filter(samePair);
+    const swapped = (other: FixtureMatch) => arrived.some(({ round }) => round === other.round);
+    const moved = missing.filter((other) => samePair(other) && !swapped(other));
+    return moved.length <= arrived.length;
+  });
+  if (!accountedFor) return [];
+  return missing
+    .filter((match) => match.status === 'scheduled' && toPlay(match))
+    .map((match) => ({ ...match, data_source: UNLISTED_DATA_SOURCE }));
+}
+
 export async function ingestFixtureRows(
   rows: readonly FixtureSourceRow[],
   deps: {
@@ -393,6 +445,11 @@ export async function ingestFixtureRows(
   const matches = buildFixtureMatches(rows, deps.now, { round: deps.round });
   const stored = await deps.readStored(matches[0].season);
   const changed = changedFixtureMatches(holdStartedMatches(matches, stored, deps.now), stored);
+  // Only a whole-season page can show that a match has left its round.
+  if (deps.round === undefined) {
+    const lastRound = Math.max(...rows.map((row) => homeAndAwayRound(row.round_label) ?? 0));
+    changed.push(...leftoverMatches(matches, stored, lastRound, deps.now));
+  }
   if (changed.length > 0) await deps.write(changed);
   return { matches: matches.length, written: changed.length };
 }

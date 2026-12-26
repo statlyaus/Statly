@@ -18,6 +18,7 @@ import {
 import { loadRoundMatchIntel, type MatchIntel } from './matchIntel';
 import {
   buildLadder,
+  carryMargins,
   marginMatchFor,
   resultIndex,
   scoreTipster,
@@ -191,7 +192,7 @@ export async function loadTippingRound(
   const lockedUids = scored?.picks.filter((pick) => pick.locked).map((pick) => pick.matchUid) ?? [];
   const splits = await tipSplits(client, season, round, lockedUids);
   const venues = new Map(roundFixture.map((match) => [match.matchUid, match.venue]));
-  const tipOn = tipLookup(seasonTips);
+  const tipOn = tipLookup(carryMargins(seasonTips, fixture));
 
   const matches = (scored?.picks ?? []).map((pick): TippingRoundMatch => {
     const clubs = splits.get(gameKey(pick.matchUid));

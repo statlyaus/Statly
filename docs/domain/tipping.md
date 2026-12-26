@@ -35,6 +35,10 @@ instruction on 2026-12-16 where a choice was needed.
   changed but not removed, because removing it would fall back on a margin error already known.
   `saveTips` also takes a margin on the match that now starts first (the tip sheet does not offer
   it); when both carry one, the earlier match's counts.
+- If the match a margin was saved on moves to another round, the margin follows to the first match of
+  the round it was given for (`carryMargins`), as long as the tipster has tipped that match and has no
+  margin on another match of the round. The tip sheet shows it there, and it can be changed until that
+  match starts. Clearing it brings it back; enter 0 to tip no margin.
 
 ## Scoring
 
@@ -105,13 +109,32 @@ each club (the tip split) only after the bounce, so the split cannot steer anyon
 ## Fixture rows the AFL no longer lists
 
 The fixture ETL only inserts and updates `AflMatch` (`etl/fixtureStore.ts`), so a match moved to
-another round, or with home and away swapped, leaves its old row behind. Every refresh moves a started match from
-`scheduled` to `in_progress`, so tipping ignores a row still `scheduled` after a later refresh of its
-season, and of two rows for the same clubs in the same round keeps the one written last
-(`liveFixture`). A tip on a row for the same clubs in the same round still counts on the row that
+another round, or with home and away swapped, leaves its old row behind. The refresh that sees the
+move marks the old row (`leftoverMatches` in `etl/fixtureIngest.ts`, `dataSource`
+`footywire_fitzroy_unlisted`) and no fixture reader returns it again (`LISTED_AFL_MATCHES`): the round's
+lock, rules, Joker, margin match and Gauntlet entry go by the matches still in it, and the fantasy
+round no longer waits for a match that will not be played there. The row is never deleted, because
+tips and Gauntlet picks point at it, and if the AFL moves the match back the next refresh takes the
+row back with its tips. A row is marked only when all of this holds:
+
+- the refresh read the whole season, and the page accounts for every stored match still to be played
+  or already final, so a short page marks nothing;
+- the same two clubs are newly listed in another home and away round, or in the same round with home
+  and away swapped (their other meeting, or a final between them, does not count);
+- the match has not started, and has no result and no player stats.
+
+For a row the ETL could not mark, because its old start had passed before a refresh saw the move, there
+is a second check. Every refresh moves a started match from `scheduled` to `in_progress`, so tipping
+ignores a row still `scheduled` after a later refresh of its season, and of two rows for the same clubs
+in the same round keeps the one written last (`liveFixture`). Fantasy does not have that check; its round
+finishes once the old match is
+[recorded as abandoned](../runbooks/monitoring-and-alerts.md#missing-afl-match-result).
+
+A tip on a row for the same clubs in the same round still counts on the row that
 replaced it, so a home and away swap keeps the tip, its margin and its place in the tip split
 (`tipLookup`). If the tipster has a tip on both rows, the one on the current row counts. A tip on a
-match moved to another round no longer counts; the tipster tips the moved match again.
+match moved to another round no longer counts; the tipster tips the moved match again. A Joker stays on
+its round. A Gauntlet pick on it is treated as in "How a round goes" below.
 
 ## The Gauntlet
 
@@ -186,9 +209,8 @@ it then stay in and get their club back, as in the table above.
 
 - The fixture does not say when a match moved to another round, so a player whose match moved early
   and who never picked again stays in.
-- The row a moved match leaves behind can still be picked until its old start time, because tipping
-  only finds out then that the AFL no longer lists it ("Fixture rows the AFL no longer lists"). A
-  pick on it has no match to lose, so that player stays in.
+- The row a moved match leaves behind can be picked until the next fixture refresh. A pick on it has no
+  match to lose, so that player stays in.
 - If a result is corrected after the next round has started, a player it brings back may have no pick
   for that round, and goes out for missing it.
 - A match put back for weeks holds up the winner until it is played, if a player still in has picked

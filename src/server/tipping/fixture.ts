@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 
 import { prisma } from '@/lib/prisma';
+import { LISTED_AFL_MATCHES } from '@/server/etl/listedAflMatches';
 
 import { liveFixture, type StoredFixtureMatch, type TippingResult } from './scoring';
 
@@ -16,7 +17,7 @@ export async function loadSeasonFixture(
   client: Pick<PrismaClient, 'aflMatch'> = prisma
 ): Promise<TippingFixtureRow[]> {
   const rows = await client.aflMatch.findMany({
-    where: { season },
+    where: { season, ...LISTED_AFL_MATCHES },
     orderBy: [{ startTimeUtc: 'asc' }, { matchUid: 'asc' }],
     select: {
       matchUid: true,
