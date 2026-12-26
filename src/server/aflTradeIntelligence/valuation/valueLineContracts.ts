@@ -59,6 +59,8 @@ export const AFL_TRADE_VALUE_LINE_RULES = {
    * before any game shows that he left. Trades of the same year he arrived are not read.
    */
   tradedOnStint: 'closed_at_season_end_of_trade_year',
+  /** Owner, 2026-12-27: so does a reviewed delisting (`reviewedDelistings.ts`), which no game shows. */
+  delistedStint: 'closed_at_season_end_of_reviewed_delisting_year',
   /** A closed stint is worth exactly what it produced; values are signed, never floored. */
   closedValue: 'produced_signed_no_floor',
   /**

@@ -236,7 +236,7 @@ variable "afl_trade_story_public_enabled" {
 variable "afl_trade_story_public_bundle_id" {
   description = "Owner-approved immutable trade-story-bundle:<sha256> identifier served on statly.com.au. Change the default when a new bundle is approved."
   type        = string
-  default     = "trade-story-bundle:0d1a0967ce3df5a7bdd07633a6c5fa02e77203d682cce45559a1bed0a3bb9c34"
+  default     = "trade-story-bundle:f550939b41cdc8c3b4a10b279a17002a88426586a6f4d1329ccb1d920c14e1c8"
 
   validation {
     condition = (
