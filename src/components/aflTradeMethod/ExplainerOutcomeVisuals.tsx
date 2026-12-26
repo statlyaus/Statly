@@ -225,10 +225,7 @@ export function PicksView() {
     <div className="grid gap-4">
       <div className="grid gap-2 md:grid-cols-3">
         {cards.map(([head, value, body]) => (
-          <div
-            key={head}
-            className="grid content-start gap-1 border-2 border-foreground bg-card p-3"
-          >
+          <div key={head} className="grid content-start gap-1 border border-border bg-card p-3">
             <span className="text-[0.8125rem] text-muted-foreground">{head}</span>
             <span className="font-display text-[1.5rem] font-bold leading-none">{value}</span>
             <span className="text-[0.8125rem] leading-snug">{body}</span>

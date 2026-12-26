@@ -118,7 +118,7 @@ export function TradeLadder({
         </button>
         {/* On a phone the years take their own row, four to a line, so each is a 44px target and
             none scrolls out of sight (UI audit, 2026-12-03). */}
-        <div className="grid min-w-0 flex-[1_1_14rem] auto-cols-fr grid-flow-col overflow-hidden rounded-cut border-[2.5px] border-foreground max-sm:basis-full max-sm:grid-flow-row max-sm:grid-cols-4">
+        <div className="grid min-w-0 flex-[1_1_14rem] auto-cols-fr grid-flow-col overflow-hidden rounded-cut border border-input max-sm:basis-full max-sm:grid-flow-row max-sm:grid-cols-4">
           {everyYear.map((year) => {
             const on = !all && picked.has(year);
             return (
@@ -127,7 +127,7 @@ export function TradeLadder({
                 type="button"
                 aria-pressed={on}
                 onClick={() => toggle(year)}
-                className={`min-h-11 min-w-11 border-l-[1.5px] border-foreground font-display text-xs font-bold tabular-nums first:border-l-0 max-sm:[&:nth-child(4n+1)]:border-l-0 max-sm:[&:nth-child(n+5)]:border-t-[1.5px] sm:text-sm focus-visible:outline-2 focus-visible:outline-offset-[-5px] focus-visible:outline-ring focus-visible:outline-solid ${
+                className={`min-h-11 min-w-11 border-l border-border font-display text-xs font-bold tabular-nums first:border-l-0 max-sm:[&:nth-child(4n+1)]:border-l-0 max-sm:[&:nth-child(n+5)]:border-t sm:text-sm focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-ring focus-visible:outline-solid ${
                   on
                     ? 'bg-warning text-warning-foreground'
                     : 'bg-card text-foreground hover:bg-muted'

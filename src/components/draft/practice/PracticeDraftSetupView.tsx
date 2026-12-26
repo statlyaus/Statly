@@ -104,7 +104,7 @@ export function PracticeDraftSetupView({
         </div>
 
         {savedActiveDraft && (
-          <section className="flex flex-wrap items-center justify-between gap-3 rounded-cut border-2 border-foreground bg-card px-5 py-4">
+          <section className="flex flex-wrap items-center justify-between gap-3 rounded-cut border border-border bg-card px-5 py-4">
             <div className="text-sm">
               <span className="font-semibold">Resume draft in progress.</span>{' '}
               <span className="text-muted-foreground">
@@ -189,7 +189,7 @@ export function PracticeDraftSetupView({
           </section>
         )}
 
-        <section className="rounded-cut border-2 border-foreground bg-card p-6">
+        <section className="rounded-cut border border-border bg-card p-6">
           <div className="grid gap-6 md:grid-cols-2">
             <fieldset className="md:col-span-2">
               <legend className="text-sm font-semibold">Draft length &amp; roster spots</legend>

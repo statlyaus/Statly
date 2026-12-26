@@ -359,7 +359,7 @@ export function CompsHub({
 
         <section
           aria-labelledby="create-heading"
-          className="space-y-4 rounded-cut border-2 border-foreground bg-card p-6"
+          className="space-y-4 rounded-cut border border-border bg-card p-6"
         >
           <h2 id="create-heading" className="heading-card text-foreground">
             Start a comp

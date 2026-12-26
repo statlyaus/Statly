@@ -83,7 +83,7 @@ export function GeneralManagersTable({ rows }: { rows: readonly GeneralManagerLa
                 scope="row"
                 className={cn(
                   tableStyles.td,
-                  'whitespace-nowrap px-1 font-display font-bold sm:px-2'
+                  'min-[380px]:whitespace-nowrap px-1 font-display font-bold sm:px-2'
                 )}
               >
                 {row.person}

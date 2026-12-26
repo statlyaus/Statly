@@ -372,7 +372,7 @@ export function TipSheet({
               className={cn(
                 'flex flex-wrap items-center justify-between gap-4',
                 hasPendingSave &&
-                  'sticky bottom-4 z-20 rounded-cut border-2 border-foreground bg-card px-4 py-3 shadow-hard'
+                  'sticky bottom-4 z-20 rounded-cut-float border border-border bg-card px-4 py-3 shadow-hard'
               )}
             >
               <div className="flex flex-wrap items-center gap-3">

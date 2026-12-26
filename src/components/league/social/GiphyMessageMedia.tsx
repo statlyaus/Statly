@@ -137,7 +137,7 @@ export default function GiphyMessageMedia({ gif }: GiphyMessageMediaProps): Reac
               setExpanded(false);
               expandButtonRef.current?.focus();
             }}
-            className="ground-white m-auto max-h-[90dvh] w-[min(44rem,calc(100vw-2rem))] max-w-none rounded-cut-float border-[2.5px] border-foreground bg-card p-0 text-foreground shadow-hard backdrop:bg-overlay"
+            className="ground-white m-auto max-h-[90dvh] w-[min(44rem,calc(100vw-2rem))] max-w-none rounded-cut-float border border-border bg-card p-0 text-foreground shadow-hard backdrop:bg-overlay"
           >
             <div className="flex min-h-14 items-center justify-between gap-3 border-b border-border px-4">
               <h2 id={`giphy-preview-${gif.id}`} className="text-sm font-semibold">
