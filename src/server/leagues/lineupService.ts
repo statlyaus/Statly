@@ -254,7 +254,8 @@ function currentFixtureOf(
   };
 }
 
-function resolveRoundLockAt(
+/** When the whole round locks (its deadline, else the Thursday lock), or null when it does not. */
+export function resolveRoundLockAt(
   rules: CompetitionRules,
   competitionRound: { startsAt: Date | null; fallbackLockAt: Date | null }
 ) {

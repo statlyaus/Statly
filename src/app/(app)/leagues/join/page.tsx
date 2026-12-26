@@ -8,6 +8,7 @@ import {
   alertStyles,
   badgeStyles,
   buttonStyles,
+  chipStyles,
   fieldStyles,
   noTilt,
 } from '@/components/ui/controlStyles';
@@ -16,8 +17,33 @@ import { cn } from '@/lib/utils';
 
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchApi } from '@/lib/api';
+import { LEAGUE_FORMAT_OPTIONS } from '@/lib/leagueFormatOptions';
 import { draftCalendarFile } from '@/lib/draftCalendarFile';
-import { LEAGUE_CONSTRAINTS } from '@/types/leagues';
+import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
+import {
+  LEAGUE_CONSTRAINTS,
+  type CategoryDirection,
+  type LeagueFormat,
+  type LeagueScoringMode,
+  type MigrationSlotSummary,
+} from '@/types/leagues';
+
+interface InvitePreviewData {
+  leagueName: string;
+  inviteCode: string;
+  maxTeams: number;
+  memberCount: number;
+  openSpots: number;
+  joinStatus: 'open' | 'full' | 'draft_started' | 'competition_published';
+  scoringMode: LeagueScoringMode;
+  leagueFormat: LeagueFormat;
+  categories: FantasyCategoryKey[];
+  categoryDirections: Record<FantasyCategoryKey, CategoryDirection>;
+  presetName: string | null;
+  draftDate: string | null;
+  timeZone: string;
+  slots: MigrationSlotSummary[];
+}
 
 // A pasted invite link (/leagues/join?code=...) gives its code; anything else is the code itself.
 function normalizeInviteCode(value: string): string {
@@ -32,25 +58,202 @@ function trimInviteTeamName(value: string): string {
   return value.slice(0, LEAGUE_CONSTRAINTS.teamName.maxLength);
 }
 
-function buildJoinReturnPath(code: string, teamName: string): string {
+function buildJoinReturnPath(code: string, teamName: string, slotId?: string): string {
   const params = new URLSearchParams();
   if (code) params.set('code', code);
   if (teamName) params.set('team', teamName);
+  if (slotId) params.set('slot', slotId);
   const query = params.toString();
   return query ? `/leagues/join?${query}` : '/leagues/join';
 }
 
 /** The league to open when the join was refused because this person is already in it. */
-function alreadyMemberLeagueId(err: unknown): string | null {
+function alreadyMemberLeagueId(err: unknown): string {
   const body = (err as { body?: { code?: unknown; leagueId?: unknown } | null } | null)?.body;
-  return body?.code === 'already-member' && typeof body.leagueId === 'string'
-    ? body.leagueId
-    : null;
+  return body?.code === 'already-member' && typeof body.leagueId === 'string' ? body.leagueId : '';
+}
+
+function legacyBadgeLabel(badge: MigrationSlotSummary['legacyBadge']): string | null {
+  if (badge === 'REIGNING_PREMIER') return 'Reigning premier';
+  if (badge === 'WOODEN_SPOON') return 'Wooden spoon';
+  return null;
+}
+
+function closedStatusMessage(status: InvitePreviewData['joinStatus']): string | null {
+  if (status === 'full') return 'All team spots in this league have been claimed.';
+  if (status === 'draft_started') return 'This league has already started its draft.';
+  if (status === 'competition_published') {
+    return "This league's season fixtures are already set, so it isn't taking new teams.";
+  }
+  return null;
+}
+
+function LeagueInvitePreviewSection({
+  preview,
+  selectedSlotId,
+  disabled,
+  onSelectSlot,
+}: {
+  preview: InvitePreviewData;
+  selectedSlotId: string;
+  disabled?: boolean;
+  onSelectSlot: (slot: MigrationSlotSummary) => void;
+}): ReactElement {
+  const closedReason = closedStatusMessage(preview.joinStatus);
+  const categoryList = preview.categories
+    .map((key) => {
+      const { label } = FANTASY_CATEGORIES[key];
+      return preview.categoryDirections[key] === 'LOW_WINS' ? `${label} (fewest wins)` : label;
+    })
+    .join(', ');
+  const formatLabel =
+    preview.leagueFormat === 'STANDARD'
+      ? null
+      : LEAGUE_FORMAT_OPTIONS.find(({ value }) => value === preview.leagueFormat)?.label;
+
+  return (
+    <div className="space-y-5 border-b border-border pb-6 text-left">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold text-muted-foreground">You&apos;re invited to</p>
+          <h2 className="heading-section mt-1 text-foreground">{preview.leagueName}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {[
+              `${preview.memberCount} of ${preview.maxTeams} teams joined`,
+              `${preview.categories.length} categories${preview.presetName ? ` (${preview.presetName})` : ''}`,
+              formatLabel && `${formatLabel} format`,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        </div>
+        <span className={badgeStyles({ tone: closedReason ? 'warning' : 'brand', size: 'sm' })}>
+          {closedReason
+            ? 'Closed'
+            : preview.openSpots > 0
+              ? `${preview.openSpots} open`
+              : 'Claim a team'}
+        </span>
+      </div>
+
+      {closedReason && (
+        <div role="note" className={cn(alertStyles({ tone: 'outage' }), 'p-3 text-sm')}>
+          {closedReason}
+        </div>
+      )}
+
+      <dl className="grid gap-3 sm:grid-cols-3">
+        {[
+          {
+            term: 'How you win',
+            detail:
+              preview.scoringMode === 'H2H_MOST_CATEGORIES'
+                ? 'You play one opponent a round. Win more stat categories than they do and you win the round.'
+                : 'You play one opponent a round. Every category you win, lose or draw counts on the ladder.',
+          },
+          { term: 'What counts', detail: categoryList },
+          {
+            term: 'When scores update',
+            detail: 'After each AFL game finishes. There are no live scores during a game.',
+          },
+        ].map(({ term, detail }) => (
+          <div key={term} className="border border-border bg-background p-3">
+            <dt className="text-sm font-semibold text-foreground">{term}</dt>
+            <dd className="mt-1 text-xs leading-5 text-muted-foreground">{detail}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {preview.slots.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-sm font-semibold text-foreground">Which team is yours?</h3>
+            <p className="text-xs text-muted-foreground">
+              It&apos;s yours once you join the league
+            </p>
+          </div>
+
+          <div className="grid gap-2 sm:grid-cols-2">
+            {preview.slots.map((slot) => {
+              const isClaimed = slot.status === 'CLAIMED';
+              const isSelected = selectedSlotId === slot.id && !isClaimed;
+              const badge = legacyBadgeLabel(slot.legacyBadge);
+
+              if (isClaimed) {
+                return (
+                  <div
+                    key={slot.id}
+                    className="flex min-h-11 items-center justify-between gap-2 border border-border bg-muted px-3 py-2 text-sm text-muted-foreground"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold">{slot.teamName}</p>
+                      {slot.placeholderCoach && (
+                        <p className="truncate text-xs">Coach: {slot.placeholderCoach}</p>
+                      )}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {badge && (
+                        <span className={badgeStyles({ tone: 'neutral', size: 'xs' })}>
+                          {badge}
+                        </span>
+                      )}
+                      <span className={badgeStyles({ tone: 'neutral', size: 'xs' })}>Claimed</span>
+                    </div>
+                  </div>
+                );
+              }
+
+              return (
+                <button
+                  key={slot.id}
+                  type="button"
+                  disabled={disabled || Boolean(closedReason)}
+                  aria-pressed={isSelected}
+                  aria-label={`Claim ${slot.teamName}`}
+                  onClick={() => onSelectSlot(slot)}
+                  className={cn(
+                    chipStyles({ picked: isSelected }),
+                    'h-auto w-full justify-between py-2.5 text-left'
+                  )}
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate font-semibold">{slot.teamName}</span>
+                    {slot.placeholderCoach && (
+                      <span className="block truncate text-xs font-normal opacity-80">
+                        Coach: {slot.placeholderCoach}
+                      </span>
+                    )}
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    {badge && (
+                      <span className={badgeStyles({ tone: 'neutral', size: 'xs' })}>{badge}</span>
+                    )}
+                    <span className="text-xs font-bold">{isSelected ? 'Selected' : 'Claim'}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function JoinLeaguePage(): ReactElement {
-  const [code, setCode] = useState('');
-  const [teamName, setTeamName] = useState('');
+  const { user, loading: authLoading } = useAuth();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const [code, setCode] = useState(() => normalizeInviteCode(searchParams?.get('code') || ''));
+  const [teamName, setTeamName] = useState(() =>
+    trimInviteTeamName(searchParams?.get('team') || '')
+  );
+  const [selectedSlotId, setSelectedSlotId] = useState(() =>
+    (searchParams?.get('slot') || '').trim()
+  );
+  const [preview, setPreview] = useState<InvitePreviewData | null>(null);
+  const [previewRequest, setPreviewRequest] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [alreadyIn, setAlreadyIn] = useState<{ leagueId: string; message: string } | null>(null);
@@ -59,26 +262,84 @@ export default function JoinLeaguePage(): ReactElement {
     name: string;
     draftDate?: string;
   } | null>(null);
-  const { user, loading: authLoading } = useAuth();
-  const router = useRouter();
-  const searchParams = useSearchParams();
 
   useEffect(() => {
     const urlCode = searchParams?.get('code');
     const urlTeam = searchParams?.get('team');
-    if (urlCode) {
+    const urlSlot = searchParams?.get('slot');
+    if (urlCode !== null && urlCode !== undefined) {
       setCode(normalizeInviteCode(urlCode));
     }
-    if (urlTeam) {
+    if (urlTeam !== null && urlTeam !== undefined) {
       setTeamName(trimInviteTeamName(urlTeam));
+    }
+    if (urlSlot !== null && urlSlot !== undefined) {
+      setSelectedSlotId(urlSlot.trim());
     }
   }, [searchParams]);
 
-  const searchCode = normalizeInviteCode(searchParams?.get('code') || '');
-  const searchTeamName = trimInviteTeamName(searchParams?.get('team') || '');
-  const returnPath = buildJoinReturnPath(code || searchCode, teamName || searchTeamName);
+  useEffect(() => {
+    if (code.length !== LEAGUE_CONSTRAINTS.code.length) {
+      setPreview(null);
+      return;
+    }
+    let cancelled = false;
+    const controller = new AbortController();
+
+    async function loadPreview() {
+      try {
+        const response = await fetch(`/api/leagues/invite/${encodeURIComponent(code)}`, {
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          if (!cancelled) setPreview(null);
+          return;
+        }
+        const payload = (await response.json().catch(() => null)) as {
+          success?: boolean;
+          data?: InvitePreviewData;
+        } | null;
+        if (!cancelled) {
+          const loaded = payload?.success && payload.data ? payload.data : null;
+          setPreview(loaded);
+          if (loaded) {
+            setSelectedSlotId((current) => {
+              if (!current) return '';
+              const matchingUnclaimed = loaded.slots.some(
+                (slot) => slot.id === current && slot.status === 'UNCLAIMED'
+              );
+              return matchingUnclaimed ? current : '';
+            });
+          }
+        }
+      } catch {
+        if (!cancelled) setPreview(null);
+      }
+    }
+
+    void loadPreview();
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [code, previewRequest]);
+
+  const returnPath = buildJoinReturnPath(code, teamName, selectedSlotId || undefined);
   const loginHref = `/login?next=${encodeURIComponent(returnPath)}`;
   const registerHref = `/register?next=${encodeURIComponent(returnPath)}`;
+
+  const handleSelectSlot = (slot: MigrationSlotSummary) => {
+    if (selectedSlotId === slot.id) {
+      setSelectedSlotId('');
+      // Joining under an imported team's name claims it, so the name goes with the choice.
+      if (teamName === trimInviteTeamName(slot.teamName)) setTeamName('');
+      return;
+    }
+    setSelectedSlotId(slot.id);
+    setTeamName(trimInviteTeamName(slot.teamName));
+    if (error) setError('');
+  };
 
   const handleJoinLeague = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,6 +364,7 @@ export default function JoinLeaguePage(): ReactElement {
         body: JSON.stringify({
           code: normalizeInviteCode(code),
           teamName: teamName.trim() || undefined,
+          ...(selectedSlotId ? { migrationSlotId: selectedSlotId } : {}),
         }),
         headers: {
           'Content-Type': 'application/json',
@@ -115,6 +377,8 @@ export default function JoinLeaguePage(): ReactElement {
       const leagueId = alreadyMemberLeagueId(err);
       if (leagueId) setAlreadyIn({ leagueId, message });
       else setError(message);
+      // Someone else may have just taken the team or the last spot, so show what is left.
+      setPreviewRequest((request) => request + 1);
     } finally {
       setLoading(false);
     }
@@ -146,33 +410,54 @@ export default function JoinLeaguePage(): ReactElement {
   }
 
   if (!user) {
-    const activeInviteCode = code || searchCode;
     return (
       <div className="min-h-screen bg-muted px-4 py-10 text-foreground">
-        <section className="mx-auto max-w-md rounded-cut border border-border bg-card p-6 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-cut bg-accent text-brand-bar">
-            <UserPlus className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <h1 className="heading-page mt-4">Join league</h1>
-          {activeInviteCode ? (
-            <p className={cn(badgeStyles({ tone: 'neutral', size: 'md', caps: false }), 'mt-3')}>
-              <span>Invite code</span>
-              <span className="font-mono tracking-[0.15em]">{activeInviteCode}</span>
-            </p>
+        <section
+          className={cn(
+            'mx-auto rounded-cut border border-border bg-card p-6',
+            preview ? 'max-w-2xl' : 'max-w-md text-center'
+          )}
+        >
+          {preview ? (
+            <LeagueInvitePreviewSection
+              preview={preview}
+              selectedSlotId={selectedSlotId}
+              onSelectSlot={handleSelectSlot}
+            />
           ) : null}
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Sign in or create an account to accept an invite code and attach your team to a league.
-          </p>
-          <div className="mt-5 flex flex-col gap-3">
-            <Link
-              href={loginHref}
-              className={cn(buttonStyles({ variant: 'primary', className: 'w-full' }), noTilt)}
-            >
-              Log in
-            </Link>
-            <Link href={registerHref} className={cn(buttonStyles({ className: 'w-full' }), noTilt)}>
-              Create account
-            </Link>
+
+          <div className={cn(preview && 'mt-6 text-center')}>
+            {!preview && (
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-cut bg-accent text-brand-bar">
+                <UserPlus className="h-5 w-5" aria-hidden="true" />
+              </div>
+            )}
+            <h1 className="heading-page mt-4">Join league</h1>
+            {code ? (
+              <p className={cn(badgeStyles({ tone: 'neutral', size: 'md', caps: false }), 'mt-3')}>
+                <span>Invite code</span>
+                <span className="tracking-[0.15em]">{code}</span>
+              </p>
+            ) : null}
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              {selectedSlotId && teamName
+                ? `Sign in or create an account to claim ${teamName}.`
+                : 'Sign in or create an account to accept an invite code and attach your team to a league.'}
+            </p>
+            <div className="mx-auto mt-5 flex max-w-md flex-col gap-3">
+              <Link
+                href={loginHref}
+                className={cn(buttonStyles({ variant: 'primary', className: 'w-full' }), noTilt)}
+              >
+                Log in
+              </Link>
+              <Link
+                href={registerHref}
+                className={cn(buttonStyles({ className: 'w-full' }), noTilt)}
+              >
+                Create account
+              </Link>
+            </div>
           </div>
         </section>
       </div>
@@ -232,6 +517,17 @@ export default function JoinLeaguePage(): ReactElement {
             </p>
           </header>
 
+          {preview ? (
+            <div className="mt-6 border border-border bg-card p-5">
+              <LeagueInvitePreviewSection
+                preview={preview}
+                selectedSlotId={selectedSlotId}
+                disabled={loading}
+                onSelectSlot={handleSelectSlot}
+              />
+            </div>
+          ) : null}
+
           <form onSubmit={handleJoinLeague} className="mt-8 space-y-6">
             <div>
               <label htmlFor="code" className="text-sm font-semibold text-foreground">
@@ -243,6 +539,7 @@ export default function JoinLeaguePage(): ReactElement {
                 value={code}
                 onChange={(e) => {
                   setCode(normalizeInviteCode(e.target.value));
+                  setSelectedSlotId('');
                   if (error) setError('');
                   if (alreadyIn) setAlreadyIn(null);
                 }}
@@ -255,7 +552,7 @@ export default function JoinLeaguePage(): ReactElement {
                 aria-describedby={error ? 'code-hint join-league-error' : 'code-hint'}
                 className={cn(
                   fieldStyles(),
-                  'mt-2 h-12 text-center font-mono text-lg font-semibold tracking-[0.2em] placeholder:tracking-normal',
+                  'mt-2 h-12 text-center text-lg font-semibold tracking-[0.2em] placeholder:tracking-normal',
                   error && 'border-destructive'
                 )}
                 disabled={loading}
@@ -284,7 +581,9 @@ export default function JoinLeaguePage(): ReactElement {
                 disabled={loading}
               />
               <p id="teamName-hint" className="mt-2 text-sm text-muted-foreground">
-                Leave blank to use an automatically generated team name.
+                {selectedSlotId
+                  ? 'You can rename the team here. To pick a different one, choose it from the list.'
+                  : 'Leave blank to use an automatically generated team name.'}
               </p>
             </div>
 

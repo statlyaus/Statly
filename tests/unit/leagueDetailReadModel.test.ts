@@ -14,6 +14,7 @@ vi.mock('@/lib/prisma', () => ({
   prisma: {
     league: { findUnique: mocks.leagueFindUnique },
     waiverPriority: { findMany: mocks.waiverPriorityFindMany },
+    leagueMigrationSlot: { count: async () => 0 },
   },
 }));
 vi.mock('@/lib/firebaseAdmin', () => ({

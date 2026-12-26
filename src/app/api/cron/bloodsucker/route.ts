@@ -29,7 +29,8 @@ async function runSweep(): Promise<NextResponse> {
   try {
     const now = new Date();
     const windows = await sweepBloodsuckerWindows(now);
-    const bites = await sweepDueBloodsuckerBites(now);
+    // Takes its own time: closing windows can outlast a first bounce.
+    const bites = await sweepDueBloodsuckerBites();
     const failedLeagueIds = [...new Set([...windows.failedLeagueIds, ...bites.failedLeagueIds])];
     if (
       bites.autoExecutedBiteIds.length > 0 ||

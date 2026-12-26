@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const prismaMocks = vi.hoisted(() => ({
   league: { findUnique: vi.fn() },
@@ -20,6 +20,7 @@ import {
   findPlayersLockedForMove,
   findRoundInProgress,
 } from '@/server/leagues/playerMoveLock';
+import { hasMoveTimingExpired } from '@/server/leagues/moveTimingGuard';
 
 const NOW = new Date('2026-07-18T06:00:00.000Z');
 const round = (
@@ -68,7 +69,9 @@ describe('round in progress', () => {
 });
 
 describe('findPlayersLockedForMove', () => {
+  afterEach(() => vi.useRealTimers());
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW });
     vi.clearAllMocks();
     prismaMocks.league.findUnique.mockResolvedValue({ activeSeasonId: 'season-1' });
     prismaMocks.leagueSettings.findFirst.mockResolvedValue({ competitionRulesVersion: 1 });
@@ -102,6 +105,7 @@ describe('findPlayersLockedForMove', () => {
       ok: true,
       lockedPlayers: [{ playerId: 'started', name: 'Started Player' }],
       earlierRounds: [],
+      validUntil: new Date('2026-07-19T04:00:00.000Z'),
     });
     expect(getRoundMatchesResult).toHaveBeenCalledWith(2026, 2);
     expect(prismaMocks.leagueCompetitionRound.findMany).toHaveBeenCalledWith(
@@ -116,7 +120,12 @@ describe('findPlayersLockedForMove', () => {
 
     await expect(
       findPlayersLockedForMove({ leagueId: 'league-1', playerIds: ['started'], now: NOW })
-    ).resolves.toEqual({ ok: true, lockedPlayers: [], earlierRounds: [] });
+    ).resolves.toEqual({
+      ok: true,
+      lockedPlayers: [],
+      earlierRounds: [],
+      validUntil: roundThree.startsAt,
+    });
     expect(getRoundMatchesResult).not.toHaveBeenCalled();
   });
 
@@ -125,8 +134,72 @@ describe('findPlayersLockedForMove', () => {
 
     await expect(
       findPlayersLockedForMove({ leagueId: 'league-1', playerIds: ['started'], now: NOW })
-    ).resolves.toEqual({ ok: true, lockedPlayers: [], earlierRounds: [] });
+    ).resolves.toEqual({ ok: true, lockedPlayers: [], earlierRounds: [], validUntil: null });
     expect(prismaMocks.leagueCompetitionRound.findMany).not.toHaveBeenCalled();
+  });
+
+  it('stands until the next game of a moved player, with an injected now', async () => {
+    // The process clock is a year behind the injected `now`; only the time that passes counts.
+    vi.setSystemTime(new Date('2025-01-01T00:00:00.000Z'));
+    const lock = await findPlayersLockedForMove({
+      leagueId: 'league-1',
+      playerIds: ['later'],
+      now: new Date('2026-07-19T03:59:58.000Z'),
+    });
+    if (!lock.ok) throw new Error(lock.error);
+    vi.setSystemTime(new Date('2025-01-01T00:00:01.999Z'));
+    expect(hasMoveTimingExpired(lock)).toBe(false);
+    vi.setSystemTime(new Date('2025-01-01T00:00:02.000Z'));
+    expect(hasMoveTimingExpired(lock)).toBe(true);
+  });
+
+  it.each([
+    // Thursday 23 July 2026: the lock is 7 pm in Sydney, an hour before round three starts.
+    ['one by one', {}, {}, '2026-07-23T10:00:00.000Z'],
+    ['on Thursday', { lockPolicy: 'THURSDAY_7PM_AEST' }, {}, '2026-07-23T09:00:00.000Z'],
+    [
+      'at a deadline that overrides Thursday',
+      { lockPolicy: 'THURSDAY_7PM_AEST' },
+      { fallbackLockAt: new Date('2026-07-22T00:00:00.000Z') },
+      '2026-07-22T00:00:00.000Z',
+    ],
+    [
+      'at the stored lock time before any other',
+      { lockPolicy: 'THURSDAY_7PM_AEST' },
+      { lockedAt: new Date('2026-07-21T00:00:00.000Z') },
+      '2026-07-21T00:00:00.000Z',
+    ],
+  ])('stands until the next round locks %s', async (_, rules, times, expected) => {
+    prismaMocks.leagueSettings.findFirst.mockResolvedValue({
+      competitionRulesVersion: 1,
+      competitionRulesJson: rules,
+    });
+    prismaMocks.leagueCompetitionRound.findMany.mockResolvedValue([
+      roundOne,
+      {
+        ...roundThree,
+        startsAt: new Date('2026-07-23T10:00:00.000Z'),
+        lockedAt: null,
+        fallbackLockAt: null,
+        ...times,
+      },
+    ]);
+    await expect(
+      findPlayersLockedForMove({ leagueId: 'league-1', playerIds: ['later'], now: NOW })
+    ).resolves.toMatchObject({ lockedPlayers: [], validUntil: new Date(expected) });
+    expect(prismaMocks.leagueSettings.findFirst).toHaveBeenCalledOnce();
+    expect(prismaMocks.leagueCompetitionRound.findMany).toHaveBeenCalledOnce();
+  });
+
+  it('counts the time since `now` was taken, when a long sweep reads it late', async () => {
+    const lock = await findPlayersLockedForMove({
+      leagueId: 'league-1',
+      playerIds: ['later'],
+      now: new Date('2026-07-19T03:59:58.000Z'),
+      nowTakenAt: Date.now() - 3000,
+    });
+    if (!lock.ok) throw new Error(lock.error);
+    expect(hasMoveTimingExpired(lock)).toBe(true);
   });
 
   it('holds a player whose game start is unknown once the round has started', async () => {
@@ -140,6 +213,7 @@ describe('findPlayersLockedForMove', () => {
       ok: true,
       lockedPlayers: [{ playerId: 'unknown', name: 'Unknown Club' }],
       earlierRounds: [],
+      validUntil: roundThree.startsAt,
     });
   });
 
@@ -192,6 +266,22 @@ describe('an earlier round a postponed match has kept open', () => {
     await expect(lockedAt('2026-07-21T09:00:00.000Z', start)).resolves.toEqual(['postponed']);
     await expect(lockedAt('2026-07-21T11:59:00.000Z', start)).resolves.toEqual(['postponed']);
     await expect(lockedAt('2026-07-21T12:00:00.000Z', start)).resolves.toEqual([]);
+  });
+
+  it('stands until the postponed match starts', async () => {
+    const now = new Date('2026-07-21T08:59:00.000Z');
+    vi.useFakeTimers({ toFake: ['Date'], now });
+    try {
+      getRoundMatchesResult.mockResolvedValue({
+        ok: true,
+        matches: [match('Geelong', 'Hawthorn', '2026-07-21T09:00:00.000Z')],
+      });
+      await expect(
+        findPlayersLockedForMove({ leagueId: 'league-1', playerIds: ['postponed'], now })
+      ).resolves.toMatchObject({ validUntil: new Date('2026-07-21T09:00:00.000Z') });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("holds a match that the next round's start overlaps for a game's length", async () => {

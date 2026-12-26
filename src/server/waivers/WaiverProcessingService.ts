@@ -11,12 +11,14 @@ import {
 } from '@/server/leagues/leagueRowLock';
 import { inActiveSeason, requireActiveSeasonId } from '@/server/leagues/activeSeason';
 import { activeSeasonDraftWhere } from '@/server/draft/activeSeasonDraft';
+import { hasMoveTimingExpired } from '@/server/leagues/moveTimingGuard';
 import { invalidatePendingTradesForPlayers } from '@/server/leagues/pendingTradeInvalidation';
 import {
   describeLockedPlayers,
   findPlayersLockedForMove,
   removePlayersFromOpenLineups,
-  type EarlierRoundGames,
+  type LockedPlayer,
+  type MoveTiming,
 } from '@/server/leagues/playerMoveLock';
 import { getTransactionWindow, TransactionsClosedError } from '@/server/leagues/transactionWindow';
 import { sendPushesNow } from '@/server/notifications/pushDispatcher';
@@ -121,6 +123,8 @@ type ClaimSettlement =
   | { status: 'SKIPPED' }
   /** BR-30, E12: the claimant is frozen by the Bloodsucker, so the claim stays PENDING. */
   | { status: 'HELD' }
+  /** A round locked or a match started as this claim waited for the League row: nothing written. */
+  | { status: 'TIMING_EXPIRED' }
   | { status: 'SUCCESSFUL'; processedAt: Date }
   | { status: 'FAILED'; processedAt: Date; reason: string };
 
@@ -339,10 +343,10 @@ async function enqueueWaiverPush(
   });
 }
 
-/** The run's game-lock check, for the lineup cleanup of each claim it settles. */
-interface MoveTiming {
-  earlierRounds: readonly EarlierRoundGames[];
+/** The run's latest game-lock check, with the `now` it was read for. */
+interface ClaimTiming extends MoveTiming {
   now: Date;
+  lockedById: ReadonlyMap<string, LockedPlayer>;
 }
 
 export class WaiverProcessingService {
@@ -413,26 +417,17 @@ export class WaiverProcessingService {
 
     // Read once per run, not once per claim inside the League row lock: the active players'
     // identity groups (how an alias finds its roster row) and which claimed or dropped players are
-    // locked because their game has started this round (owner decision 2026-11-15). Match timing is
-    // read before any settling transaction, so none waits on Firestore. Unreadable timing ends the
-    // run before any claim settles; every claim stays PENDING for the next run.
-    const now = new Date();
-    const [activePlayers, moveLock] = await Promise.all([
+    // locked because their game has started this round (owner decision 2026-11-15). The locks are
+    // read again only when a round has locked or a match has started since.
+    const [activePlayers, loadedTiming] = await Promise.all([
       this.db.player.findMany({
         where: { active: true },
         select: { id: true, name: true, club: true, position: true },
       }),
-      findPlayersLockedForMove({
-        leagueId: input.leagueId,
-        playerIds: remainingClaims.flatMap((claim) =>
-          claim.dropPlayerId ? [claim.playerId, claim.dropPlayerId] : [claim.playerId]
-        ),
-        now,
-      }),
+      this.loadClaimTiming(input.leagueId, remainingClaims),
     ]);
-    if (!moveLock.ok) throw new Error(moveLock.error);
+    let timing = loadedTiming;
     const aliasIndex = buildWaiverAliasIndex(activePlayers);
-    const lockedById = new Map(moveLock.lockedPlayers.map((player) => [player.playerId, player]));
 
     while (remainingClaims.length > 0) {
       const priorityByUserId = new Map(
@@ -456,14 +451,14 @@ export class WaiverProcessingService {
       // A rethrown error leaves this claim PENDING and ends the run: a later claim must not be
       // settled ahead of one whose outcome is unknown.
       // A claimed player whose game has started this round stays a pending claim until it ends.
-      if (lockedById.has(claim.playerId)) {
+      if (timing.lockedById.has(claim.playerId)) {
         logger.info("Held a waiver claim: the player's game has started this round", {
           leagueId: input.leagueId,
           claimId: claim.id,
         });
         continue;
       }
-      const lockedDrop = claim.dropPlayerId ? lockedById.get(claim.dropPlayerId) : undefined;
+      const lockedDrop = claim.dropPlayerId ? timing.lockedById.get(claim.dropPlayerId) : undefined;
       const dropLockedReason = lockedDrop ? describeLockedPlayers([lockedDrop]) : undefined;
       const settlement = await this.settleClaim(
         input.leagueId,
@@ -471,9 +466,16 @@ export class WaiverProcessingService {
         input.waiverSettings,
         isFAAB,
         aliasIndex,
-        { earlierRounds: moveLock.earlierRounds, now },
+        timing,
         dropLockedReason
       );
+      if (settlement.status === 'TIMING_EXPIRED') {
+        // The claim keeps its turn: it goes back, still PENDING, and is judged on fresh timing
+        // before any later claim. Each pass moves on to a later time, so this ends.
+        remainingClaims.splice(Math.max(remainingIndex, 0), 0, claim);
+        timing = await this.loadClaimTiming(input.leagueId, remainingClaims);
+        continue;
+      }
       if (settlement.status === 'HELD') {
         logger.info('Held a waiver claim while the Bloodsucker freeze is on its team', {
           leagueId: input.leagueId,
@@ -520,6 +522,31 @@ export class WaiverProcessingService {
   }
 
   /**
+   * Which players of these claims are locked now. Read before a settling transaction, never in one.
+   * Unreadable timing ends the run; every claim not yet settled stays PENDING for the next run.
+   */
+  private async loadClaimTiming(
+    leagueId: string,
+    claims: readonly WaiverClaim[]
+  ): Promise<ClaimTiming> {
+    const now = new Date();
+    const lock = await findPlayersLockedForMove({
+      leagueId,
+      playerIds: claims.flatMap((claim) =>
+        claim.dropPlayerId ? [claim.playerId, claim.dropPlayerId] : [claim.playerId]
+      ),
+      now,
+    });
+    if (!lock.ok) throw new Error(lock.error);
+    return {
+      now,
+      earlierRounds: lock.earlierRounds,
+      validUntil: lock.validUntil,
+      lockedById: new Map(lock.lockedPlayers.map((player) => [player.playerId, player])),
+    };
+  }
+
+  /**
    * Settles one claim in one transaction: the claim's status, the roster check, the FAAB debit, the
    * roster change, the pending-bid release and the priority advance commit together or not at all,
    * so a run that dies part way leaves the claim PENDING for the next run to settle once.
@@ -530,7 +557,7 @@ export class WaiverProcessingService {
     waiverSettings: WaiverSettings,
     isFAAB: boolean,
     aliasIndex: WaiverAliasIndex,
-    timing: MoveTiming,
+    timing: ClaimTiming,
     dropLockedReason?: string
   ): Promise<ClaimSettlement> {
     return this.db.$transaction(async (tx: PrismaTransactionClient): Promise<ClaimSettlement> => {
@@ -539,6 +566,7 @@ export class WaiverProcessingService {
       // Round scoring can hold the row for 30 seconds, so the wait is bounded and the transaction
       // outlasts it; a league still busy throws LeagueBusyError and the claim stays PENDING.
       await lockLeagueRowOrBusy(tx, leagueId, SCHEDULED_LEAGUE_LOCK.waitMs);
+      if (hasMoveTimingExpired(timing)) return { status: 'TIMING_EXPIRED' };
       // BR-30, E12: a frozen team neither adds nor drops, so every claim of its waits.
       if (await findBiteFreeze(tx, leagueId, claim.teamId)) return { status: 'HELD' };
       const processedAt = await this.claimStore.claimPending(tx, claim);
@@ -575,7 +603,7 @@ export class WaiverProcessingService {
     claim: WaiverClaim,
     plan: Extract<CanonicalRosterPlan, { status: 'READY' }>,
     waiverSettings: WaiverSettings,
-    timing: MoveTiming
+    timing: ClaimTiming
   ): Promise<void> {
     if (plan.dropPlayerId) {
       const dropped = await tx.leagueRosterPlayer.deleteMany({
@@ -590,7 +618,8 @@ export class WaiverProcessingService {
         leagueId,
         memberId: plan.memberId,
         playerIds: [plan.dropPlayerId],
-        ...timing,
+        earlierRounds: timing.earlierRounds,
+        now: timing.now,
       });
       const seasonId = await requireActiveSeasonId(tx, leagueId);
       // An offer holding the dropped player can no longer complete.

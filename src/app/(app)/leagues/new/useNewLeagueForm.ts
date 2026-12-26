@@ -9,7 +9,12 @@ import { resolveDraftSchedule, type DraftScheduleValue } from '@/lib/draftSchedu
 import { normalizeCreateLeagueResponse } from '@/lib/leagues/createLeagueResponse';
 import { getBrowserTimeZone, isValidTimeZone } from '@/lib/timezone';
 import { REAL_DATA_NINE_CATEGORY_PRESET, type FantasyCategoryKey } from '@/types/fantasyCategories';
-import { LEAGUE_CONSTRAINTS, type CategoryDirection, type LeagueFormat } from '@/types/leagues';
+import {
+  LEAGUE_CONSTRAINTS,
+  type CategoryDirection,
+  type LeagueFormat,
+  type MigrationSlotInput,
+} from '@/types/leagues';
 
 export const NEW_LEAGUE_TEAM_COUNTS = [8, 10, 12, 14, 16, 18] as const;
 export const NEW_LEAGUE_SCORING_FORMAT = 'nine-category';
@@ -57,6 +62,8 @@ export function useNewLeagueForm() {
   const [categoryDirections, setCategoryDirections] = useState<
     Partial<Record<FantasyCategoryKey, CategoryDirection>>
   >({});
+  const [ownerTeamName, setOwnerTeamName] = useState<string | undefined>(undefined);
+  const [migrationSlots, setMigrationSlots] = useState<MigrationSlotInput[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasTouchedLeagueName, setHasTouchedLeagueName] = useState(false);
@@ -107,6 +114,23 @@ export function useNewLeagueForm() {
     setCategoryDirections(next.categoryDirections);
   };
 
+  const handleMigrationImportChange = (next: {
+    ownerTeamName?: string;
+    migrationSlots: MigrationSlotInput[];
+  }) => {
+    setOwnerTeamName(next.ownerTeamName);
+    setMigrationSlots(next.migrationSlots);
+  };
+
+  const handleSuggestedTeamCount = (suggestedCount: number) => {
+    const nextOption =
+      NEW_LEAGUE_TEAM_COUNTS.find((option) => option >= suggestedCount) ??
+      Math.max(...NEW_LEAGUE_TEAM_COUNTS);
+    if (nextOption > teamCount) {
+      setTeamCount(nextOption);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (submittingRef.current) return;
@@ -147,6 +171,8 @@ export function useNewLeagueForm() {
           scoringFormat: NEW_LEAGUE_SCORING_FORMAT,
           categories,
           categoryDirections,
+          ...(ownerTeamName ? { ownerTeamName } : {}),
+          ...(migrationSlots.length > 0 ? { migrationSlots } : {}),
           draftDate:
             scheduleResolution.status === 'valid'
               ? scheduleResolution.instant.toISOString()
@@ -185,6 +211,9 @@ export function useNewLeagueForm() {
     categories,
     categoryDirections,
     handleScoringCategoriesChange,
+    migrationSlots,
+    handleMigrationImportChange,
+    handleSuggestedTeamCount,
     isLoading,
     error,
     validationIssue,

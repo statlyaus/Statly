@@ -174,6 +174,7 @@ describe('clearing the Bloodsucker when they leave (BR-07)', () => {
         update: vi.fn(async () => ({})),
       },
       leagueMember: { update: vi.fn(async () => ({})) },
+      leagueMigrationSlot: { updateMany: vi.fn(async () => ({ count: 0 })) },
     };
     const client = {
       $transaction: vi.fn(async (callback: (t: typeof tx) => unknown) => callback(tx)),

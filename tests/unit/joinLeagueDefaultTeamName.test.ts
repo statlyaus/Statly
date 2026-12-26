@@ -33,6 +33,7 @@ function clientWithMembers(members: ReturnType<typeof member>[]) {
           competitionPublishedAt: null,
         },
         members,
+        migrationSlots: [],
         drafts: [],
       }),
     },

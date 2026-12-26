@@ -40,7 +40,9 @@ export type JoinLeagueFailureCode =
   | 'league-full'
   | 'already-member'
   | 'team-name-taken'
-  | 'team-name-not-allowed';
+  | 'team-name-not-allowed'
+  | 'slot-already-claimed'
+  | 'slot-selection-required';
 
 export type MemberCommandResult<T, Code extends string = MemberCommandFailureCode> =
   { ok: true; data: T } | { ok: false; code: Code; message: string };
@@ -174,6 +176,13 @@ async function endMembership(
     where: { id: target.id },
     data: { isActive: false, status: 'REMOVED', leftAt, ...(beforeDraft && { draftSlot: null }) },
   });
+  if (beforeDraft) {
+    // An imported team goes back to being unclaimed, so someone else can take it.
+    await tx.leagueMigrationSlot.updateMany({
+      where: { leagueId: league.id, claimedByMemberId: target.id, status: 'CLAIMED' },
+      data: { status: 'UNCLAIMED', claimedByMemberId: null, claimedAt: null },
+    });
+  }
   const fixtureWithdrawn = beforeDraft && (await withdrawPublishedFixture(tx, league.id));
   await tx.leagueCompetitionAudit.create({
     data: {
@@ -317,6 +326,10 @@ export async function updateLeagueMember(
             isCoCommissioner: true,
           },
         },
+        migrationSlots: {
+          where: { status: 'UNCLAIMED' },
+          select: { teamName: true },
+        },
       },
     });
     if (!league) return fail('league-not-found', 'League not found.');
@@ -342,6 +355,12 @@ export async function updateLeagueMember(
           member.id !== target.id && member.teamName.trim().toLowerCase() === teamName.toLowerCase()
       );
       if (taken) return fail('team-name-taken', 'Team name already taken');
+      const reservedByUnclaimedSlot = league.migrationSlots.some(
+        (slot) => slot.teamName.trim().toLowerCase() === teamName.toLowerCase()
+      );
+      if (reservedByUnclaimedSlot) {
+        return fail('team-name-taken', 'That team name is reserved for an unclaimed imported team');
+      }
       data.teamName = teamName;
     }
 
@@ -514,6 +533,8 @@ export interface JoinLeagueInput {
   teamName?: string;
   /** The code the joiner used, checked again under the league lock in case it was just changed. */
   inviteCode?: string;
+  /** Optional imported team slot being claimed by the joining manager. */
+  migrationSlotId?: string;
 }
 
 export interface JoinedLeagueMember {
@@ -600,6 +621,14 @@ export async function joinLeague(
             draftSlot: true,
           },
         },
+        migrationSlots: {
+          where: { status: { not: 'REMOVED' } },
+          select: {
+            id: true,
+            teamName: true,
+            status: true,
+          },
+        },
         drafts: {
           ...ACTIVE_SEASON_DRAFT,
           select: {
@@ -638,18 +667,47 @@ export async function joinLeague(
       );
     }
 
+    const maxTeams = league.settings?.maxTeams ?? DEFAULT_MAX_TEAMS;
     if (
       isLeagueAtCapacity({
         activeMemberCount: activeMembers.length,
-        maxTeams: league.settings?.maxTeams ?? DEFAULT_MAX_TEAMS,
+        maxTeams,
       })
     ) {
       return fail('league-full', 'League is full');
     }
 
+    const unclaimedSlots = league.migrationSlots.filter((slot) => slot.status === 'UNCLAIMED');
+
+    let targetSlot: (typeof unclaimedSlots)[number] | null = null;
+    if (input.migrationSlotId) {
+      targetSlot = unclaimedSlots.find((slot) => slot.id === input.migrationSlotId) ?? null;
+      if (!targetSlot) {
+        return fail(
+          'slot-already-claimed',
+          'That team has already been claimed. Pick another open team or ask your commissioner.'
+        );
+      }
+    } else {
+      const requestedClean = input.teamName?.trim().toLowerCase();
+      if (requestedClean) {
+        targetSlot =
+          unclaimedSlots.find((slot) => slot.teamName.trim().toLowerCase() === requestedClean) ??
+          null;
+      }
+      if (!targetSlot && activeMembers.length + unclaimedSlots.length >= maxTeams) {
+        return fail(
+          'slot-selection-required',
+          'All remaining spots in this league are reserved for imported teams. Pick your team from the list.'
+        );
+      }
+    }
+
     const draftSlot = activeMembers.length + 1;
     const teamName =
-      input.teamName?.trim() || nextDefaultTeamName(league.name, activeMembers, draftSlot);
+      input.teamName?.trim() ||
+      targetSlot?.teamName.trim() ||
+      nextDefaultTeamName(league.name, activeMembers, draftSlot);
     if (containsObjectionableWord(teamName)) {
       return fail('team-name-not-allowed', TEAM_NAME_NOT_ALLOWED);
     }
@@ -658,6 +716,14 @@ export async function joinLeague(
       activeMembers.some((member) => member.teamName.trim().toLowerCase() === normalizedTeamName)
     ) {
       return fail('team-name-taken', 'Team name already taken');
+    }
+    if (
+      unclaimedSlots.some(
+        (slot) =>
+          slot.id !== targetSlot?.id && slot.teamName.trim().toLowerCase() === normalizedTeamName
+      )
+    ) {
+      return fail('team-name-taken', 'That team name is reserved for an unclaimed imported team');
     }
 
     await tx.user.upsert({
@@ -696,6 +762,14 @@ export async function joinLeague(
           },
         });
 
+    if (targetSlot) {
+      // Read as unclaimed under the League row lock, which every slot writer takes.
+      await tx.leagueMigrationSlot.update({
+        where: { id: targetSlot.id },
+        data: { status: 'CLAIMED', claimedByMemberId: member.id, claimedAt: joinedAt },
+      });
+    }
+
     // The new member takes a random place in a random draft order and drafts last in a manual one.
     // With no draft yet they go last: creating a random draft shuffles everyone. BR-09: a Bloodsucker
     // stays out of the order, after the drafters.
@@ -733,5 +807,71 @@ export async function joinLeague(
         },
       },
     };
+  });
+}
+
+export type RemoveMigrationSlotFailureCode =
+  | 'league-not-found'
+  | 'forbidden'
+  | 'draft-started'
+  | 'competition-published'
+  | 'slot-not-found'
+  | 'slot-already-claimed';
+
+export async function removeLeagueMigrationSlot(
+  input: { leagueId: string; actorUserId: string; slotId: string },
+  client: CommandClient = defaultPrisma
+): Promise<MemberCommandResult<{ slotId: string }, RemoveMigrationSlotFailureCode>> {
+  return client.$transaction(async (tx) => {
+    if (!(await lockLeagueRow(tx, input.leagueId))) {
+      return fail('league-not-found', 'League not found.');
+    }
+    const league = await tx.league.findUnique({
+      where: { id: input.leagueId },
+      select: {
+        id: true,
+        ownerId: true,
+        settings: { select: { competitionPublishedAt: true } },
+        drafts: {
+          ...ACTIVE_SEASON_DRAFT,
+          select: {
+            id: true,
+            status: true,
+            startedAt: true,
+            lobbyStatus: true,
+            _count: { select: { picks: true } },
+          },
+        },
+      },
+    });
+    if (!league) return fail('league-not-found', 'League not found.');
+    if (league.ownerId !== input.actorUserId) {
+      return fail('forbidden', 'Only the league owner can remove unclaimed imported teams.');
+    }
+
+    const draft = activeSeasonDraftOf(league);
+    const block = memberRemovalBlock(draft, league.settings?.competitionPublishedAt);
+    if (block) return fail(block.code, block.message);
+
+    const slot = await tx.leagueMigrationSlot.findFirst({
+      where: { id: input.slotId, leagueId: league.id },
+      select: { id: true, status: true },
+    });
+    if (!slot || slot.status === 'REMOVED') {
+      return fail('slot-not-found', 'That imported team slot no longer exists.');
+    }
+    if (slot.status === 'CLAIMED') {
+      return fail(
+        'slot-already-claimed',
+        'That team has already been claimed. Remove its manager instead.'
+      );
+    }
+
+    await tx.leagueMigrationSlot.update({
+      where: { id: slot.id },
+      data: { status: 'REMOVED' },
+    });
+
+    return { ok: true, data: { slotId: slot.id } };
   });
 }

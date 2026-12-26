@@ -106,6 +106,12 @@ async function deleteFromPrisma(userId: string): Promise<PrismaDeletion> {
       return { outcome: 'deleted', withdrawnFixtures };
     }
 
+    // An imported team keeps the coach's nickname after it is claimed, and the invite page shows it.
+    await tx.leagueMigrationSlot.updateMany({
+      where: { claimedByMember: { userId } },
+      data: { teamName: 'Deleted team', placeholderCoach: null },
+    });
+
     // Active memberships were ended above; this anonymises every team the account ever had.
     await tx.leagueMember.updateMany({
       where: { userId },

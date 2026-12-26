@@ -133,6 +133,11 @@ export async function startNextSeason(input: StartNextSeasonInput): Promise<Star
       // Rosters and pre-draft queues name no season: they are always the current one's.
       await tx.leagueRosterPlayer.deleteMany({ where: { leagueId } });
       await tx.queueItem.deleteMany({ where: { member: { leagueId } } });
+      // An imported team nobody claimed last season no longer holds a spot.
+      await tx.leagueMigrationSlot.updateMany({
+        where: { leagueId, status: 'UNCLAIMED' },
+        data: { status: 'REMOVED' },
+      });
       await carryActiveMutes(tx, {
         leagueId,
         fromSeasonId,
