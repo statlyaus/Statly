@@ -1,9 +1,10 @@
 import { ArrowRight } from 'lucide-react';
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 
 import { resultStyle, type CategoryResult } from '@/components/scores/MatchupScore';
 import { FANTASY_CATEGORIES, formatStatValue } from '@/types/fantasyCategories';
 
+import type { TradeCategoryComparison } from './tradeComparison';
 import type { SquadPositionChange, TradeVerdict, TradeVerdictTone } from './tradeVerdict';
 
 // Ink for both directions: the W, L or D mark and the words carry the verdict, never good and bad
@@ -50,130 +51,142 @@ export function TradeVerdictHeadline({
 }
 
 /**
- * The trade category by category: one row per category with a bar that grows from a shared centre
- * line toward whoever it favours, the other team on the left and you on the right.
+ * The trade category by category, laid out like match stats: the category in the middle with each
+ * side's average beside it, over two bars that meet at the centre line. Both bars in a row share one
+ * scale, so their lengths compare with each other and never with another category's.
  */
 export function TradeVerdictStrip({
   verdict,
-  otherSide,
+  sendingLabel,
+  receivingLabel,
   youLabel = 'you',
-  season,
-  headingLevel = 4,
-  compact = false,
+  children,
 }: {
   verdict: TradeVerdict;
-  /** Who the right side favours; "you" unless a commissioner is looking at someone else's trade. */
+  /** The left side: "You send", or the team that sends when a commissioner is looking. */
+  sendingLabel: string;
+  /** The right side: "You receive". */
+  receivingLabel: string;
+  /** Who the verdict is written for; "you" unless a commissioner is looking at someone's trade. */
   youLabel?: string;
-  /** Who the left side of each bar favours. */
-  otherSide: string;
-  season: number;
-  headingLevel?: 4 | 5;
-  /** Borderless version for the trade panel, which prints the season basis once at its foot. */
-  compact?: boolean;
+  /** Shown beside the result, or under it when there is no room. */
+  children?: ReactNode;
 }): React.JSX.Element {
   const headingId = useId();
-  const grid = compact
-    ? 'grid-cols-[8.75rem_minmax(0,1fr)_2.75rem]'
-    : 'grid-cols-[minmax(0,9.5rem)_minmax(0,1fr)_3.5rem] sm:grid-cols-[11rem_minmax(0,1fr)_3.5rem]';
-  const inset = compact ? '' : 'px-4';
-  const Heading = headingLevel === 5 ? 'h5' : 'h4';
   const rows = verdict.comparisons.filter((comparison) => comparison.outcome !== 'unavailable');
-  const rightLabel = youLabel === 'you' ? 'You' : youLabel;
 
   return (
-    <section
-      aria-labelledby={headingId}
-      className={compact ? 'min-w-0' : 'overflow-hidden border border-border bg-card'}
-    >
-      <div
-        className={
-          compact
-            ? 'space-y-1'
-            : 'flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border px-4 py-3'
-        }
-      >
-        <Heading id={headingId} className="text-sm font-semibold text-foreground">
-          Verdict
-        </Heading>
-        <TradeVerdictHeadline verdict={verdict} />
+    <section aria-labelledby={headingId} className="grid min-w-0 gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-x-10 gap-y-4">
+        <div className="min-w-0">
+          <h4 id={headingId} className="text-sm font-semibold text-foreground">
+            Verdict
+          </h4>
+          <TradeVerdictHeadline verdict={verdict} className="mt-1" />
+        </div>
+        {children}
       </div>
       {rows.length > 0 ? (
-        <>
+        <div className="min-w-0">
           <div
             aria-hidden="true"
-            className={`grid ${grid} ${inset} gap-x-2 pb-1 pt-3 text-[0.6875rem] font-medium text-muted-foreground`}
+            className="flex justify-between gap-4 text-xs font-semibold text-foreground sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:gap-x-42"
           >
-            <span />
-            <span className="flex min-w-0 justify-between gap-2">
-              <span className="truncate">{otherSide}</span>
-              <span className="truncate text-right">{rightLabel}</span>
+            <span className="inline-flex min-w-0 items-center gap-1.5 sm:justify-end">
+              <span className="size-2 shrink-0 bg-foreground" />
+              <span className="truncate">{sendingLabel}</span>
             </span>
-            <span />
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <span className="truncate">{receivingLabel}</span>
+              <span className="size-2 shrink-0 bg-primary" />
+            </span>
           </div>
-          <ul className={`${inset} ${compact ? '' : 'pb-3'}`}>
-            {rows.map((comparison) => {
-              const difference = comparison.favourableDifference ?? 0;
-              const scale = Math.max(
-                Math.abs(comparison.sendingAverage ?? 0),
-                Math.abs(comparison.receivingAverage ?? 0),
-                0.000001
-              );
-              const width = `${Math.max(4, Math.min(1, Math.abs(difference) / scale) * 100)}%`;
-              const category = FANTASY_CATEGORIES[comparison.column.key];
-              const magnitude = category
-                ? formatStatValue(Math.abs(difference), category)
-                : Math.abs(difference).toFixed(1);
-              const negligible = Number.parseFloat(magnitude) === 0;
-              const signed =
-                comparison.outcome === 'even'
-                  ? '0'
-                  : negligible
-                    ? '≈0'
-                    : `${comparison.outcome === 'favourable' ? '+' : '−'}${magnitude}`;
-              const meaning =
-                comparison.outcome === 'even'
-                  ? 'level'
-                  : comparison.outcome === 'favourable'
-                    ? `better for ${youLabel}`
-                    : `better for ${otherSide}`;
-              return (
-                <li
-                  key={comparison.column.key}
-                  aria-label={`${comparison.column.label}: ${meaning}${comparison.outcome === 'even' ? '' : ` by ${magnitude} per game`}`}
-                  className={`grid min-h-7 ${grid} items-stretch gap-x-2`}
-                >
-                  <span className="self-center text-xs leading-tight text-foreground">
-                    {comparison.column.label}
-                  </span>
-                  {/* Rows sit flush, so the halves meet at one continuous centre line. The other
-                      side's half is ink, yours cobalt: two sides, not good and bad. */}
-                  <span className="grid grid-cols-2">
-                    <span className="flex items-center justify-end border-r border-muted-foreground">
-                      {comparison.outcome === 'unfavourable' ? (
-                        <span className="h-2 bg-foreground" style={{ width }} />
-                      ) : null}
-                    </span>
-                    <span className="flex items-center">
-                      {comparison.outcome === 'favourable' ? (
-                        <span className="h-2 bg-primary" style={{ width }} />
-                      ) : null}
-                    </span>
-                  </span>
-                  <span className="self-center text-right text-xs font-semibold tabular-nums text-foreground">
-                    {signed}
-                  </span>
-                </li>
-              );
-            })}
+          <ul className="mt-1 divide-y divide-border">
+            {rows.map((comparison) => (
+              <CategoryRow
+                key={comparison.column.key}
+                comparison={comparison}
+                sendingLabel={sendingLabel}
+                receivingLabel={receivingLabel}
+                youLabel={youLabel}
+              />
+            ))}
           </ul>
-          {compact ? null : (
-            <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">
-              Per-game averages, {season} season.
-            </p>
-          )}
-        </>
+        </div>
       ) : null}
     </section>
+  );
+}
+
+/**
+ * Both averages as printed. Two that round to the same text but differ get enough decimals to tell
+ * them apart, so the numbers never look level beside a bar and a verdict that say otherwise.
+ */
+function formatPair(
+  { column, outcome }: TradeCategoryComparison,
+  sending: number,
+  receiving: number
+): [string, string] {
+  const category = FANTASY_CATEGORIES[column.key];
+  const print = (value: number) => (category ? formatStatValue(value, category) : value.toFixed(1));
+  // Level averages can still differ by float error and land either side of a rounding boundary.
+  if (outcome === 'even') return [print(sending), print(sending)];
+  if (print(sending) !== print(receiving)) {
+    return [print(sending), print(receiving)];
+  }
+  const unit = category?.format === 'percentage' ? '%' : '';
+  let decimals = 2;
+  while (decimals < 6 && sending.toFixed(decimals) === receiving.toFixed(decimals)) decimals += 1;
+  return [`${sending.toFixed(decimals)}${unit}`, `${receiving.toFixed(decimals)}${unit}`];
+}
+
+function CategoryRow({
+  comparison,
+  sendingLabel,
+  receivingLabel,
+  youLabel,
+}: {
+  comparison: TradeCategoryComparison;
+  sendingLabel: string;
+  receivingLabel: string;
+  youLabel: string;
+}): React.JSX.Element {
+  const { column, outcome } = comparison;
+  const sending = comparison.sendingAverage ?? 0;
+  const receiving = comparison.receivingAverage ?? 0;
+  const [sendingText, receivingText] = formatPair(comparison, sending, receiving);
+  const longest = Math.max(Math.abs(sending), Math.abs(receiving));
+  const width = (value: number) => (longest === 0 ? '0%' : `${(Math.abs(value) / longest) * 100}%`);
+  const lowWins = column.direction === 'LOW_WINS';
+  const weight = (wins: boolean) => (wins ? 'font-bold text-foreground' : 'text-muted-foreground');
+  const meaning =
+    outcome === 'even'
+      ? 'level'
+      : `${outcome === 'favourable' ? 'better' : 'worse'} for ${youLabel}`;
+
+  return (
+    <li
+      aria-label={`${column.label}: ${sendingLabel} ${sendingText}, ${receivingLabel} ${receivingText}, ${meaning}`}
+      className="py-2"
+    >
+      <div className="grid grid-cols-[minmax(0,1fr)_9.5rem_minmax(0,1fr)] items-baseline gap-x-2 text-sm tabular-nums">
+        <span className={`text-right ${weight(outcome === 'unfavourable')}`}>{sendingText}</span>
+        <span className="text-center text-xs text-foreground">
+          {column.label}
+          {lowWins ? <span className="text-muted-foreground"> (lower is better)</span> : null}
+        </span>
+        <span className={weight(outcome === 'favourable')}>{receivingText}</span>
+      </div>
+      {/* What you send is ink, what you receive cobalt: two sides, not good and bad. */}
+      <div aria-hidden="true" className="mt-1 grid grid-cols-2 gap-x-0.5">
+        <span className="flex justify-end bg-muted">
+          <span className="h-2 bg-foreground" style={{ width: width(sending) }} />
+        </span>
+        <span className="flex bg-muted">
+          <span className="h-2 bg-primary" style={{ width: width(receiving) }} />
+        </span>
+      </div>
+    </li>
   );
 }
 

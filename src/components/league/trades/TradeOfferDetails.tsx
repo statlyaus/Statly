@@ -37,7 +37,7 @@ interface TradeOfferDetailsProps {
   verdict: TradeVerdict;
   /** "you", or the proposing team when a commissioner is reviewing. */
   youLabel: string;
-  /** The perspective team's current squad, for the position impact; null when unknown. */
+  /** The perspective team's current squad, for the position impact; null when unknown or decided. */
   perspectiveSquad: TradePlayerDto[] | null;
   /** League rules are summarised once in the Trade Centre header, not repeated per offer. */
   rules?: TradeRulesDto;
@@ -101,24 +101,25 @@ export function TradeOfferDetails({
         </figure>
       )}
 
-      <div className="mx-4 mt-4 grid min-w-0 gap-x-10 gap-y-5 border-t border-border pt-4 sm:mx-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
+      <div className="mx-4 mt-4 border-t border-border pt-4 sm:mx-5">
         <TradeVerdictStrip
           verdict={verdict}
-          otherSide={opponentTeamName}
+          sendingLabel={sendingHeading}
+          receivingLabel={receivingHeading}
           youLabel={youLabel}
-          season={playerStats.context.season}
-          compact
-        />
-        {perspectiveSquad ? (
-          <TradeSquadImpact
-            changes={squadPositionImpact(perspectiveSquad, sendingPlayers, receivingPlayers)}
-            teamLabel={youLabel === 'you' ? 'Your squad' : `${youLabel}'s squad`}
-            showBasis={false}
-          />
-        ) : null}
+        >
+          {perspectiveSquad ? (
+            <TradeSquadImpact
+              changes={squadPositionImpact(perspectiveSquad, sendingPlayers, receivingPlayers)}
+              teamLabel={youLabel === 'you' ? 'Your squad' : `${youLabel}'s squad`}
+              showBasis={false}
+            />
+          ) : null}
+        </TradeVerdictStrip>
       </div>
       <p className="mx-4 mt-3 text-xs text-muted-foreground sm:mx-5">
-        Per-game averages, {playerStats.context.season} season. Dual-position players count in both.
+        Per-game averages per player, {playerStats.context.season} season.
+        {perspectiveSquad ? ' Dual-position players count in both.' : null}
       </p>
 
       <div className="px-4 pb-4 pt-2 sm:px-5">

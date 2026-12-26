@@ -13,7 +13,6 @@ import { TradeSquadImpact, TradeVerdictStrip } from './TradeVerdictStrip';
 import type { SquadPositionChange, TradeVerdict } from './tradeVerdict';
 
 export interface TradeBuildPanelProps {
-  partnerTeamName: string;
   give: TradePlayerDto[];
   get: TradePlayerDto[];
   playerStats: LeaguePlayerStatDatasetDto;
@@ -37,7 +36,6 @@ export interface TradeBuildPanelProps {
  * inside the card.
  */
 export function TradeBuildPanel({
-  partnerTeamName,
   give,
   get,
   playerStats,
@@ -105,17 +103,16 @@ export function TradeBuildPanel({
               <div className="px-4 py-3">
                 <TradeVerdictStrip
                   verdict={verdict}
-                  otherSide={partnerTeamName}
-                  season={playerStats.context.season}
-                  compact
+                  sendingLabel="You give"
+                  receivingLabel="You get"
                 />
               </div>
               <div className="px-4 py-3">
                 <TradeSquadImpact changes={squadChanges} showBasis={false} />
               </div>
               <p className="px-4 py-2.5 text-xs text-muted-foreground">
-                Per-game averages, {playerStats.context.season} season. Dual-position players count
-                in both.
+                Per-game averages per player, {playerStats.context.season} season. Dual-position
+                players count in both.
               </p>
             </>
           ) : null}
