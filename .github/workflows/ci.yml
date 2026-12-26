@@ -85,8 +85,10 @@ jobs:
           exit "$status"
       # Both need R, and the image has the live version. It has no npm, so the command is read here.
       - name: Lint the R scripts
+        shell: bash
         run: docker run --rm statly-etl:ci bash -c "$(npm pkg get scripts.lint:r | jq -r .)"
       - name: Test
+        shell: bash
         run: >-
           docker run --rm --volume "$PWD/test:/etl/test:ro" statly-etl:ci
           bash -c "$(npm pkg get scripts.test:compiled | jq -r .)"

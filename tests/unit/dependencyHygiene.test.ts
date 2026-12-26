@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -117,6 +118,16 @@ describe('dependency and runtime hygiene', () => {
     for (const match of `${workflow}${install}`.matchAll(/uses:\s+[^@\s]+@([^\s]+)/g)) {
       expect(match[1]).toMatch(/^[a-f0-9]{40}$/);
     }
+  });
+
+  it('keeps every test file where it is typechecked and run', () => {
+    // tsconfig.test.json and the Vitest configs only read these folders; etl/ has its own runner.
+    const strays = execFileSync('git', ['ls-files'], { encoding: 'utf8' })
+      .split('\n')
+      .filter((file) => /\.(test|spec)\.[jt]sx?$|(^|\/)__tests__\//.test(file))
+      .filter((file) => !/^(src|tests|etl)\//.test(file));
+
+    expect(strays).toEqual([]);
   });
 
   it('restores node_modules only for the exact inputs of the install', () => {
