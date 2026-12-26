@@ -4,6 +4,7 @@ import type {
   GeneralManagerLadder,
   GeneralManagerLadderRow,
 } from '@/components/aflGeneralManagers/generalManagerLadder';
+import { PartNotValued } from '@/components/aflGeneralManagers/GeneralManagersTable';
 import { formatSigned } from '@/components/aflTradeStory/tradePageModel';
 import { focusOutline } from '@/components/ui/controlStyles';
 import { clubSquareBackground } from '@/lib/clubGuernseys';
@@ -57,6 +58,7 @@ function Column({
             </span>
             <b className="font-display text-xl font-extrabold">
               {formatSigned(row.net)}
+              <PartNotValued row={row} />
               <span className="sr-only"> PAV</span>
             </b>
           </li>
@@ -91,8 +93,15 @@ export function GeneralManagerBoard({ ladder }: { ladder: GeneralManagerLadder }
         <Column id="general-managers-top" title="Furthest ahead" rows={top} />
         <Column id="general-managers-bottom" title="Furthest behind" rows={bottom} />
       </div>
+      {[...top, ...bottom].some(({ provisional }) => provisional) ? (
+        <p className="mt-3 text-sm text-muted-foreground">
+          * After a number: part of these trades is not valued yet, so it is left out.
+        </p>
+      ) : null}
       {[...top, ...bottom].some(({ unconfirmed }) => unconfirmed) ? (
-        <p className="mt-3 text-sm text-muted-foreground">* Dates in the role not confirmed yet.</p>
+        <p className="mt-3 text-sm text-muted-foreground">
+          * After a name: dates in the role not confirmed yet.
+        </p>
       ) : null}
     </section>
   );

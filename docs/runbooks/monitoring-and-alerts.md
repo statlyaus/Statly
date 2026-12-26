@@ -187,7 +187,10 @@ A stored current result in one of those rounds that no fixture game joins (so no
 either) is logged as `Unjoined AFL result: {matchUid} matches no fixture game …` and also answers 500:
 its round waits on a result that is in fact stored, usually because Footywire's round label differs
 from the fixture's. A missing result keeps alerting every hour until it is stored or the year ends
-(owner decision 2026-11-15); Sentry groups the repeats for one game into one issue. The check writes nothing. It is not a Crons monitor
+(owner decision 2026-11-15); Sentry groups the repeats for one game into one issue. The check itself writes nothing, but
+the same run first stores the result of a Gauntlet that has been decided
+([rules](../domain/tipping.md#the-result-is-final)); a failure there is logged as `Failed to announce the
+{season} Gauntlet result` and answers 500, other seasons are still stored, and the next run tries again. It is not a Crons monitor
 (billing), so a scheduler outage is silent; the waivers and scoring monitors cover the scheduler.
 
 This is the tipping alert too. Tipping and the Gauntlet join results on the same key, so a match that
@@ -243,8 +246,8 @@ correction` and the run answers 500. `FINAL_ROUND_RESULTS_UNJOINED` there means 
 Browsers post Core Web Vitals to `/api/analytics/performance`. The route validates, rate-limits, and
 deduplicates each beacon, strips the query string from its URL, writes a structured JSON log line
 (`Performance metric received`) for Cloud Logging, and answers `204` (`202` for duplicates). No
-BullMQ queue, background worker, or Firestore collection is used; real-user Core Web Vitals
-dashboards come from Cloudflare Web Analytics and Sentry.
+BullMQ queue, background worker, or Firestore collection is used, and no dashboard reads the
+log lines yet. Cloudflare Web Analytics is planned but not installed.
 
 ## Settings only the owner can make
 

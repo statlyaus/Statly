@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto';
 
 import { Prisma, type PrismaClient } from '@prisma/client';
 
-import { buildExternalUserEmail } from '@/lib/externalUserEmail';
 import { prisma } from '@/lib/prisma';
 
 import { loadSeasonFixture } from './fixture';
 import { marginMatchFor, tipLookup, tipsterMarginMatch } from './scoring';
+import { ACCOUNT_DELETED, ensureAccountRow } from '@/server/account/accountRow';
 
 export const MAX_MARGIN = 300;
 
@@ -26,7 +26,7 @@ export type SaveTipsResult =
     }
   | {
       ok: false;
-      code: 'invalid-input' | 'invalid-margin' | 'margin-not-allowed';
+      code: 'invalid-input' | 'invalid-margin' | 'margin-not-allowed' | 'account-deleted';
       message: string;
     };
 
@@ -120,19 +120,9 @@ export async function saveTips(
   }
 
   const eligibleTips = tips.filter((tip) => liveMatchUids.has(tip.matchUid));
-  const { saved, matches } = eligibleTips.length
+  const written = eligibleTips.length
     ? await client.$transaction(async (tx) => {
-        await tx.user.upsert({
-          where: { id: userId },
-          update: {},
-          create: {
-            id: userId,
-            email: buildExternalUserEmail(userId),
-            passwordHash: 'firebase-auth',
-            displayName: 'Tipster',
-            timeZone: 'Australia/Melbourne',
-          },
-        });
+        if (!(await ensureAccountRow(tx, userId, 'Tipster'))) return null;
 
         const ids = eligibleTips.map(() => randomUUID());
         const matchUids = eligibleTips.map((tip) => tip.matchUid);
@@ -193,6 +183,8 @@ export async function saveTips(
         return { saved: landed, matches: unlandedMatches };
       })
     : { saved: [], matches: [] };
+  if (!written) return ACCOUNT_DELETED;
+  const { saved, matches } = written;
 
   const landedUids = new Set(saved.map((tip) => tip.matchUid));
   const missing = tips.filter((tip) => !landedUids.has(tip.matchUid));

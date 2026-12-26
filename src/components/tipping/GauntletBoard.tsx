@@ -26,6 +26,7 @@ import { StillIn } from './gauntlet/StillIn';
 import { WinnerPanel } from './gauntlet/WinnerPanel';
 import { YourPick } from './gauntlet/YourPick';
 
+const LEFT_NOTE = 'How many were still in after each round.';
 const YOUR_NOTE = 'How many were still in after each round, with your pick and margin.';
 
 function Finished({ view }: { readonly view: PlayableGauntlet }): ReactElement | null {
@@ -41,7 +42,9 @@ function Finished({ view }: { readonly view: PlayableGauntlet }): ReactElement |
         note={
           youWon
             ? YOUR_NOTE
-            : `How many were still in after each round, with ${result.winners[0]?.name}’s pick and margin.`
+            : result.winnerHistory.length === 0
+              ? LEFT_NOTE
+              : `How many were still in after each round, with ${result.winners[0]?.name}’s pick and margin.`
         }
       />
       <FinalStandings view={view} />
@@ -66,7 +69,7 @@ function Watching({ view }: { readonly view: PlayableGauntlet }): ReactElement {
       <PlayersLeft
         view={view}
         history={view.history}
-        note={view.phase === 'out' ? YOUR_NOTE : 'How many were still in after each round.'}
+        note={view.phase === 'out' ? YOUR_NOTE : LEFT_NOTE}
       />
       {view.roundUnderWay ? <RoundPicks view={view} /> : <StillIn view={view} showPicks />}
     </>
@@ -126,6 +129,19 @@ export function GauntletBoard({ view }: { readonly view: GauntletView }): ReactE
     return (
       <div className="space-y-6">
         <Finished view={view} />
+        <GauntletRules view={view} />
+      </div>
+    );
+  }
+  if (view.phase === 'deciding') {
+    return (
+      <div className="space-y-6">
+        <GauntletHeader view={view} />
+        <PlayersLeft
+          view={view}
+          history={view.history}
+          note={view.history.length > 0 ? YOUR_NOTE : LEFT_NOTE}
+        />
         <GauntletRules view={view} />
       </div>
     );

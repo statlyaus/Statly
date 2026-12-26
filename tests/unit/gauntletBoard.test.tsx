@@ -545,7 +545,46 @@ describe('GauntletBoard following a round', () => {
   });
 });
 
+describe('GauntletBoard while the result is confirmed', () => {
+  it('says the round decided it, on the page and the card, with nothing left to pick', () => {
+    const deciding = view({ phase: 'deciding', round: 12, players: [], leftAfter: [] });
+    const text =
+      'The Gauntlet finished in Round 12. The result is shown here after the next hourly results check.';
+    const { rerender } = render(<GauntletBoard view={deciding} />);
+    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Still in' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /save|pick/i })).not.toBeInTheDocument();
+    rerender(<GauntletCard card={deciding} />);
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it('still tells a player who is out when they went out', () => {
+    const out = {
+      round: 3,
+      outcome: 'lost',
+      club: 'Brisbane',
+      opponent: 'Melbourne',
+      margin: 2,
+    } as const;
+    const deciding = view({ phase: 'deciding', round: 12, players: [], leftAfter: [], out });
+    const { rerender } = render(<GauntletBoard view={deciding} />);
+    expect(screen.getByText(/You went out in Round 3\./)).toBeInTheDocument();
+    rerender(<GauntletCard card={deciding} />);
+    expect(screen.getByText(/You went out in Round 3\./)).toBeInTheDocument();
+  });
+});
+
 describe('GauntletBoard finished', () => {
+  it('keeps a winner whose account is gone, without promising their picks', () => {
+    render(
+      <GauntletBoard
+        view={finished({ winners: [{ name: 'Deleted user', isYou: false }], winnerHistory: [] })}
+      />
+    );
+    expect(screen.getByText('Deleted user won')).toBeInTheDocument();
+    expect(screen.queryByText(/pick and margin/)).not.toBeInTheDocument();
+  });
+
   const finished = (changes: Partial<GauntletResult>, more: Partial<GauntletView> = {}) =>
     view({ phase: 'finished', round: 13, pickBy: null, result: result(changes), ...more });
   const you = { name: 'Robert A', isYou: true };
@@ -626,7 +665,7 @@ describe('GauntletBoard finished', () => {
         view={finished({ how: 'margin', winners, contenders: 1, lastOut: null }, { entrants: 1 })}
       />
     );
-    expect(text()).toContain('You were the only player in this Gauntlet.');
+    expect(text()).toContain('You were the last player in.');
     expect(text()).not.toContain('all went out');
   });
 

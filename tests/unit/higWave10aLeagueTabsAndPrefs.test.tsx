@@ -104,6 +104,20 @@ describe('Wave 10A HIG: LeagueTabNav consolidation and notification preferences'
         'team-settings',
         'league-settings',
       ]);
+
+      const withPlayers = groupLeagueTabs([
+        ...FULL_LEAGUE_TABS,
+        { id: 'players', name: 'Players' },
+      ]);
+      const preDraftPartition = partitionLeagueTabs(withPlayers, { preDraft: true });
+      expect(preDraftPartition.primaryTabs.map((tab) => tab.id)).toEqual([
+        'overview',
+        'players',
+        'draft',
+        'teams',
+        'lineup',
+        'waivers',
+      ]);
     });
 
     it('renders 6 primary tabs plus a More trigger aggregating secondary unread badges', async () => {

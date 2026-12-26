@@ -1,9 +1,12 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { deletedAccountEmail } from '@/lib/externalUserEmail';
 import { adminAuth, firebaseAdminIsDisabled } from '@/lib/firebaseAdmin';
 import { DEVELOPMENT_AUTH_USER_ID, isServerDevelopmentAuthEnabled } from '@/lib/devAuth';
 import { announceFixtureWithdrawn } from '@/server/leagues/memberActivity';
 import { removeDeletedAccountFromLeague } from '@/server/leagues/memberCommands';
+import { lockCompsOf } from '@/server/tipping/compCommands';
+import { removeGauntletPlayer } from '@/server/tipping/gauntletResult';
 
 export type DeleteAccountResult =
   | {
@@ -27,10 +30,13 @@ class DraftRunningError extends Error {}
 
 /**
  * Takes a deleted account out of tipping: each comp it owns passes to the tipster who joined
- * next (or is deleted when nobody else is in it), then its memberships, tips and Gauntlet picks go. An anonymised account keeps its User row, so
- * picks left behind would keep a deleted player in the Gauntlet.
+ * next (or is deleted when nobody else is in it), then its memberships, tips, Joker rounds and Gauntlet picks go. An anonymised account keeps its User row, so
+ * picks left behind would keep a deleted player in the Gauntlet. Every comp it is in is locked first,
+ * the lock leaving takes, so an heir is still in the comp and this account cannot become one meanwhile.
+ * The locks go comps, then the owner lock, then the Gauntlet result, then this User row.
  */
 async function removeTippingData(tx: Tx, userId: string) {
+  await lockCompsOf(tx, userId);
   const owned = await tx.tippingComp.findMany({ where: { ownerId: userId }, select: { id: true } });
   for (const comp of owned) {
     const heir = await tx.tippingCompMember.findFirst({
@@ -44,9 +50,12 @@ async function removeTippingData(tx: Tx, userId: string) {
       await tx.tippingComp.delete({ where: { id: comp.id } });
     }
   }
+  // First, because it locks the User row, as every tipping save does before it writes (accountRow.ts):
+  // one under way lands before the deletes below, and a later one finds the account deleted.
+  await removeGauntletPlayer(tx, userId);
   await tx.tippingCompMember.deleteMany({ where: { userId } });
   await tx.tip.deleteMany({ where: { userId } });
-  await tx.tippingGauntletPick.deleteMany({ where: { userId } });
+  await tx.tippingJokerRound.deleteMany({ where: { userId } });
 }
 
 /**
@@ -100,6 +109,12 @@ async function deleteFromPrisma(userId: string): Promise<PrismaDeletion> {
       return { outcome: 'deleted', withdrawnFixtures };
     }
 
+    // An imported team keeps the coach's nickname after it is claimed, and the invite page shows it.
+    await tx.leagueMigrationSlot.updateMany({
+      where: { claimedByMember: { userId } },
+      data: { teamName: 'Deleted team', placeholderCoach: null },
+    });
+
     // Active memberships were ended above; this anonymises every team the account ever had.
     await tx.leagueMember.updateMany({
       where: { userId },
@@ -109,7 +124,7 @@ async function deleteFromPrisma(userId: string): Promise<PrismaDeletion> {
     await tx.user.update({
       where: { id: userId },
       data: {
-        email: `deleted+${userId}@deleted.statly.invalid`,
+        email: deletedAccountEmail(userId),
         displayName: 'Deleted user',
         passwordHash: '',
         timeZone: 'UTC',

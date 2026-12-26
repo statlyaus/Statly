@@ -14,6 +14,9 @@ import {
   inSentence,
   isProjection,
   netText,
+  TOO_EARLY,
+  tooEarlyAt,
+  tooEarlyToCall,
   tradeLeader,
   verdictTail,
 } from './tradePageModel';
@@ -61,17 +64,22 @@ function ClubGuernsey({ clubName }: { clubName: string }) {
   );
 }
 
-/** Who was ahead at each checkpoint, left to right, in the leader's colour. */
+/**
+ * Who was ahead at each checkpoint, left to right, in the leader's colour. Not drawn while the trade
+ * is too early to call: no point of it could name a club.
+ */
 function LeadBand({ story }: { story: AflTradeStory }) {
   const nets = story.nets.tradeAlone;
   const points = nets[0]?.line ?? [];
-  if (points.length < 2) return null;
+  if (points.length < 2 || tooEarlyToCall(nets)) return null;
   const stops = points.map(({ checkpoint }, index) => {
     const leader = nets.reduce((top, club) =>
       (club.line[index]?.net ?? -Infinity) > (top.line[index]?.net ?? -Infinity) ? club : top
     );
     const net = leader.line[index]?.net ?? 0;
-    const tied = level(net);
+    const tooEarly = tooEarlyAt(nets, index);
+    const unled = tooEarly || level(net);
+    const verdict = tooEarly ? TOO_EARLY : 'Level';
     return {
       key: `${checkpoint.kind}-${checkpoint.season}`,
       year: checkpoint.season,
@@ -83,10 +91,10 @@ function LeadBand({ story }: { story: AflTradeStory }) {
             : 'Season',
       boxed: checkpoint.kind === 'trade',
       draft: checkpoint.kind === 'draft',
-      text: tied ? 'Level' : `${leader.clubName} ${formatSigned(net)}`,
+      text: unled ? verdict : `${leader.clubName} ${formatSigned(net)}`,
       // Read as when, then who led and by how much: the picture puts the year last and drops PAV.
-      spoken: `${checkpointName(checkpoint)}: ${tied ? 'level' : `${leader.clubName} ahead by ${formatPav(net)} PAV`}`,
-      style: tied ? null : clubStyle(leader.clubName),
+      spoken: `${checkpointName(checkpoint)}: ${unled ? verdict.toLowerCase() : `${leader.clubName} ahead by ${formatPav(net)} PAV`}`,
+      style: unled ? null : clubStyle(leader.clubName),
     };
   });
   return (

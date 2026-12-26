@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
+  useRouter: () => ({ replace: vi.fn() }),
 }));
 
 import { TradeMethodExplainer } from '@/components/aflTradeMethod/TradeMethodExplainer';

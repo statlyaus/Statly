@@ -16,12 +16,17 @@ const mocks = vi.hoisted(() => ({
       update: vi.fn(),
       upsert: vi.fn(),
     },
+    leagueMigrationSlot: { updateMany: vi.fn() },
     leagueMember: { updateMany: vi.fn() },
     league: { findMany: vi.fn(async (): Promise<Array<{ id: string }>> => []) },
     tippingComp: { findMany: vi.fn(async () => []), update: vi.fn(), delete: vi.fn() },
     tippingCompMember: { findFirst: vi.fn(), deleteMany: vi.fn(), updateMany: vi.fn() },
     tip: { deleteMany: vi.fn() },
-    tippingGauntletPick: { deleteMany: vi.fn() },
+    tippingJokerRound: { deleteMany: vi.fn() },
+    tippingGauntletPick: { groupBy: vi.fn(async () => []), deleteMany: vi.fn() },
+    tippingGauntletWinner: { updateMany: vi.fn() },
+    $queryRaw: vi.fn(async (): Promise<Array<{ displayName: string; email: string }>> => []),
+    $executeRaw: vi.fn(async () => 0),
   },
 }));
 
@@ -58,6 +63,7 @@ vi.mock('@/lib/prisma', () => ({
   },
 }));
 
+import { deletedAccountEmail } from '@/lib/externalUserEmail';
 import { DELETE, PATCH } from './route';
 
 describe('DELETE /api/account', () => {
@@ -256,7 +262,10 @@ describe('PATCH /api/account', () => {
     );
     expect(tooShort.status).toBe(400);
 
-    mocks.tx.user.upsert.mockResolvedValue({ displayName: 'Robbo Coach' });
+    mocks.tx.$queryRaw.mockResolvedValueOnce([
+      { displayName: 'Robbo', email: 'user-1@statly.local' },
+    ]);
+    mocks.tx.user.update.mockResolvedValue({ displayName: 'Robbo Coach' });
     const ok = await PATCH(
       new NextRequest('http://localhost/api/account', {
         method: 'PATCH',
@@ -265,13 +274,33 @@ describe('PATCH /api/account', () => {
     );
     expect(ok.status).toBe(200);
     expect(await ok.json()).toEqual({ ok: true, displayName: 'Robbo Coach' });
-    expect(mocks.tx.user.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { id: 'user-1' },
-        update: { displayName: 'Robbo Coach' },
-        select: { displayName: true },
+    expect(mocks.tx.user.update).toHaveBeenCalledWith({
+      where: { id: 'user-1' },
+      data: { displayName: 'Robbo Coach' },
+      select: { displayName: true },
+    });
+  });
+
+  it('refuses a name for a deleted account and writes nothing', async () => {
+    mocks.getAuthenticatedUserId.mockResolvedValue('user-1');
+    mocks.tx.$queryRaw.mockResolvedValueOnce([
+      { displayName: 'Deleted user', email: deletedAccountEmail('user-1') },
+    ]);
+
+    const response = await PATCH(
+      new NextRequest('http://localhost/api/account', {
+        method: 'PATCH',
+        body: JSON.stringify({ displayName: 'Robbo Coach' }),
       })
     );
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      error: 'This account has been deleted.',
+      code: 'account-deleted',
+    });
+    expect(mocks.tx.user.update).not.toHaveBeenCalled();
+    expect(mocks.tx.tippingCompMember.updateMany).not.toHaveBeenCalled();
   });
 
   it('rejects cross-origin requests and cookie-only requests without a same-origin header', async () => {
@@ -304,5 +333,6 @@ describe('PATCH /api/account', () => {
     );
     expect(crossOriginPatch.status).toBe(403);
     expect(mocks.tx.user.upsert).not.toHaveBeenCalled();
+    expect(mocks.tx.user.update).not.toHaveBeenCalled();
   });
 });

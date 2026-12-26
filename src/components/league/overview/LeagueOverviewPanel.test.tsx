@@ -83,6 +83,32 @@ describe('LeagueOverviewPanel first-run checklist', () => {
     Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
   });
 
+  it('does not call a spot held for an imported team open', () => {
+    renderPanel({ league: { ...league, unclaimedMigrationSlotCount: 11 } });
+    expect(screen.getByText('1 of 12 · 11 to be claimed')).toBeInTheDocument();
+  });
+
+  it('copies a group chat message for this league, and shows it when copying fails', async () => {
+    renderPanel();
+    const copy = () =>
+      fireEvent.click(within(checklist()).getByRole('button', { name: 'Copy group chat message' }));
+
+    copy();
+    const failed = await within(checklist()).findByRole('alert');
+    expect(failed).toHaveTextContent('Copy failed. Select the message and copy it.');
+    expect(failed).toHaveTextContent('Each of the 3 categories you win counts on the ladder.');
+    expect(within(checklist()).queryByRole('button', { name: 'Message copied' })).toBeNull();
+
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    copy();
+    expect(
+      await within(checklist()).findByRole('button', { name: 'Message copied' })
+    ).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Join Review League on Statly'));
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+  });
+
   it('shows the draft date and time, and how many teams the draft needs', () => {
     const { onNavigate } = renderPanel({
       draftBlockers: [
@@ -197,10 +223,17 @@ describe('LeagueOverviewPanel first-run checklist', () => {
   });
 
   it('hides the checklist once the league is full and the draft has no blockers', () => {
-    renderPanel({ activeMembers: members(12), draftBlockers: [] });
+    const { onNavigate } = renderPanel({ activeMembers: members(12), draftBlockers: [] });
     expect(
       screen.queryByRole('region', { name: /get your league ready/i })
     ).not.toBeInTheDocument();
+
+    const beforeDraft = screen.getByRole('region', { name: /before the draft/i });
+    expect(within(beforeDraft).getByText(/6 Mar/)).toBeInTheDocument();
+    fireEvent.click(within(beforeDraft).getByRole('button', { name: 'Open draft' }));
+    expect(onNavigate).toHaveBeenCalledWith('draft');
+    fireEvent.click(within(beforeDraft).getByRole('button', { name: 'Research players' }));
+    expect(onNavigate).toHaveBeenCalledWith('players');
   });
 
   it('shows the nine-category preview instead of nothing while there are no fixtures', () => {

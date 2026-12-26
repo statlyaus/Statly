@@ -13,6 +13,7 @@ interface DraftQueueProps {
   availablePlayers: DraftPlayer[];
   onQueueUpdate: (queue: string[]) => Promise<void>;
   isLoading: boolean;
+  showAvailableList?: boolean;
 }
 
 export default function DraftQueue({
@@ -20,6 +21,7 @@ export default function DraftQueue({
   availablePlayers,
   onQueueUpdate,
   isLoading,
+  showAvailableList = true,
 }: DraftQueueProps) {
   const [isEditing, setIsEditing] = useState(false);
   const queueTitleId = useId();
@@ -211,60 +213,62 @@ export default function DraftQueue({
         )}
       </section>
 
-      <section
-        className="flex min-h-0 flex-1 flex-col border-t border-border p-3"
-        aria-labelledby={addTitleId}
-        aria-busy={controlsDisabled}
-      >
-        <div className="min-w-0">
-          <h2 id={addTitleId} className="text-sm font-semibold text-foreground">
-            Add to queue
-          </h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {availableForQueue.length} available players
-          </p>
-        </div>
+      {showAvailableList ? (
+        <section
+          className="flex min-h-0 flex-1 flex-col border-t border-border p-3"
+          aria-labelledby={addTitleId}
+          aria-busy={controlsDisabled}
+        >
+          <div className="min-w-0">
+            <h2 id={addTitleId} className="text-sm font-semibold text-foreground">
+              Add to queue
+            </h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {availableForQueue.length} available players
+            </p>
+          </div>
 
-        {availableForQueue.length === 0 ? (
-          <p className="mt-3 px-3 py-4 text-center text-sm text-muted-foreground">
-            No available players to add.
-          </p>
-        ) : (
-          <ol className="mt-3 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1">
-            {availableForQueue.slice(0, 50).map((player) => (
-              <li
-                key={player.id}
-                className="rounded-md border border-border bg-card px-3 py-2 text-card-foreground"
-              >
-                <div className="flex items-center gap-2">
-                  <div className="min-w-0 flex-1">
-                    <h3 className="break-words text-sm font-semibold text-foreground">
-                      {player.name}
-                    </h3>
-                    <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                      <span className="rounded-md bg-muted px-1.5 py-0.5 font-medium text-muted-foreground">
-                        {player.position}
-                      </span>
-                      <span className="truncate">{player.club}</span>
-                      {player.adp && <span className="shrink-0">ADP {player.adp}</span>}
+          {availableForQueue.length === 0 ? (
+            <p className="mt-3 px-3 py-4 text-center text-sm text-muted-foreground">
+              No available players to add.
+            </p>
+          ) : (
+            <ol className="mt-3 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1">
+              {availableForQueue.slice(0, 50).map((player) => (
+                <li
+                  key={player.id}
+                  className="rounded-md border border-border bg-card px-3 py-2 text-card-foreground"
+                >
+                  <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="break-words text-sm font-semibold text-foreground">
+                        {player.name}
+                      </h3>
+                      <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                        <span className="rounded-md bg-muted px-1.5 py-0.5 font-medium text-muted-foreground">
+                          {player.position}
+                        </span>
+                        <span className="truncate">{player.club}</span>
+                        {player.adp && <span className="shrink-0">ADP {player.adp}</span>}
+                      </div>
                     </div>
-                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleAddToQueue(player)}
-                    disabled={controlsDisabled}
-                    className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 shrink-0 px-3 text-xs')}
-                    aria-label={`Add ${player.name} to queue`}
-                  >
-                    Add
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+                    <button
+                      type="button"
+                      onClick={() => handleAddToQueue(player)}
+                      disabled={controlsDisabled}
+                      className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 shrink-0 px-3 text-xs')}
+                      aria-label={`Add ${player.name} to queue`}
+                    >
+                      Add
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      ) : null}
     </div>
   );
 }

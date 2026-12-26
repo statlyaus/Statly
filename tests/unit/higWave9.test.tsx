@@ -81,11 +81,11 @@ describe('HIG Wave 9 regressions', () => {
     );
   });
 
-  it('states deletion timeframe and discloses first-party Web Vitals', () => {
+  it('states deletion timeframe and discloses our own page speed measurements', () => {
     render(<DataDeletionPage />);
     expect(screen.getByText(/within 30 days/i)).toBeInTheDocument();
 
     render(<PrivacyPolicyPage />);
-    expect(screen.getByText(/Web Vitals/i)).toBeInTheDocument();
+    expect(screen.getByText(/Each measurement records the page address/)).toBeInTheDocument();
   });
 });

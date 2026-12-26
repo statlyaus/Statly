@@ -32,18 +32,19 @@ function clubIdForSlug(stories: StoriesList, slug: string): string | null {
  * What one club page address points at. The address is the club's name as an address word
  * (`/afl/trades/clubs/western-bulldogs`). The pages were first addressed by the bundle's club id
  * (`club:03f9…`); an old address that still names a club moves to its new one for good, so shared
- * links keep working. A word two clubs share names neither.
+ * links keep working, and so does the club's word in any letter case. A word two clubs share names
+ * neither.
  */
 export async function resolvePublicClubRoute(value: string): Promise<PublicClubRoute> {
   const key = parseTradeRouteId(value);
   if (key === null) return { kind: 'missing' };
   const list = await publicTradeStoryReads.listStories();
   if (!list.available) return { kind: list.reason === 'failed' ? 'failed' : 'unavailable' };
-  const clubId = clubIdForSlug(list.value.stories, key);
+  const clubId = clubIdForSlug(list.value.stories, key.toLowerCase());
   const read = await publicTradeStoryReads.loadClubChains(clubId ?? key);
   if (!read.available) return { kind: read.reason === 'failed' ? 'failed' : 'unavailable' };
   if (read.value === null) return { kind: 'missing' };
-  if (clubId !== null) return { kind: 'club', model: read.value };
+  if (clubId !== null && key === key.toLowerCase()) return { kind: 'club', model: read.value };
   const { clubId: resolvedClubId, clubName } = read.value.chains;
   return { kind: 'moved', href: clubChainsHref(resolvedClubId, clubName, 'public') };
 }

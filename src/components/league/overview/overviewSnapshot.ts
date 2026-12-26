@@ -5,6 +5,7 @@ import type { League, LeagueMember } from '@/types/leagues';
 import type { TeamSymbolFraming } from '@/lib/teamSymbol';
 
 export type OverviewTarget =
+  | 'players'
   | 'matchups'
   | 'lineup'
   | 'standings'

@@ -15,6 +15,7 @@ import {
 import { isCommissioner } from './competitionRules';
 import { resolveBloodsuckerMemberId } from './leagueFormat';
 import { INTERACTIVE_LEAGUE_LOCK, LeagueBusyError, lockLeagueRowOrBusy } from './leagueRowLock';
+import { hasMoveTimingExpired, MOVE_TIMING_EXPIRED_MESSAGE } from './moveTimingGuard';
 import {
   findRoundInProgress,
   loadEarlierRoundGames,
@@ -42,6 +43,7 @@ export type BiteErrorCode =
   | 'BITE_SUSPENDED'
   | 'EARLIER_BITE_PENDING'
   | 'ROUND_IN_PROGRESS'
+  | 'MOVE_TIMING_EXPIRED'
   | 'TIMING_UNAVAILABLE'
   | 'ROSTER_CHANGED'
   | 'LEAGUE_BUSY';
@@ -96,7 +98,8 @@ async function loadBite(leagueId: string, biteId: string): Promise<LeagueBite> {
 /**
  * E8: no bite moves a player while a round is in progress, from its first lock until it ends, or
  * while a postponed match of an earlier round is being played. `earlier` is `loadEarlierRoundGames`,
- * read before the transaction with the same `now`; returns the rounds the swap's cleanup needs.
+ * read before the transaction with the same `now`; a round that has locked or a match that has
+ * started since then refuses the bite too. Returns the rounds the swap's cleanup needs.
  */
 export async function assertNoRoundInProgress(
   tx: Transaction,
@@ -133,6 +136,9 @@ export async function assertNoRoundInProgress(
       `A postponed match from round ${playing.round} is being played. Bites can happen after it ends and its result is in.`,
       409
     );
+  }
+  if (hasMoveTimingExpired(earlier)) {
+    throw new BiteError('MOVE_TIMING_EXPIRED', MOVE_TIMING_EXPIRED_MESSAGE, 409);
   }
   return earlier.earlierRounds;
 }
@@ -387,7 +393,6 @@ export async function executeBite(input: {
   body: unknown;
   now?: Date;
 }): Promise<BiteResult> {
-  const now = input.now ?? new Date();
   const pair = readPlayerPair(input.body);
   const actor = await loadActor(input.leagueId, input.userId);
   const bite = await loadBite(input.leagueId, input.biteId);
@@ -395,6 +400,7 @@ export async function executeBite(input: {
     throw new BiteError('FORBIDDEN', 'Only the Bloodsucker can bite.', 403);
   }
 
+  const now = input.now ?? new Date();
   const earlier = await loadEarlierRoundGames(input.leagueId, now);
   const executed = await prisma
     .$transaction(async (tx) => {
@@ -470,7 +476,6 @@ export async function commissionerBiteAction(input: {
   body: unknown;
   now?: Date;
 }): Promise<BiteResult> {
-  const now = input.now ?? new Date();
   const body = (input.body && typeof input.body === 'object' ? input.body : {}) as Record<
     string,
     unknown
@@ -498,6 +503,7 @@ export async function commissionerBiteAction(input: {
     );
   }
 
+  const now = input.now ?? new Date();
   const earlier = await loadEarlierRoundGames(input.leagueId, now);
   const changed = await prisma
     .$transaction(async (tx) => {

@@ -83,6 +83,11 @@ export function outText(out: GauntletHistoryEntry): string {
   }`;
 }
 
+/** Between the round that decides it and the hourly check that stores the result. */
+export function decidingText(round: string): string {
+  return `The Gauntlet finished in ${round}. The result is shown here after the next hourly results check.`;
+}
+
 export function nextGauntletText(view: PlayableGauntlet, subject = 'The next Gauntlet'): string {
   return `${subject} starts in ${roundLabel(view.firstRound)} of ${view.season + 1}.`;
 }
@@ -156,8 +161,9 @@ export function viewerOutRound(view: GauntletView): number | null {
 
 /** How the Gauntlet was won, and when the viewer went out if they did not win it. */
 export function howWonText(view: PlayableGauntlet, result: GauntletResult): string {
+  // They entered alone, or everyone else has deleted their account.
   if (view.entrants === 1) {
-    return `${winnerNames(result.winners)} ${result.winners[0]?.isYou ? 'were' : 'was'} the only player in this Gauntlet.`;
+    return `${winnerNames(result.winners)} ${result.winners[0]?.isYou ? 'were' : 'was'} the last player in.`;
   }
   const how = result.how === 'last-in' ? lastInText(view, result) : onMarginText(result);
   const out = viewerOutRound(view);

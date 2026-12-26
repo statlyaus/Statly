@@ -65,6 +65,20 @@ export function acquiredText(
     : `${taken}, with ${pick} from ${from}.`;
 }
 
+/**
+ * Where the player is now and what that means for his value. A player traded on after the last season
+ * the values cover is at his new club, but his value still counts what he was expected to add.
+ */
+function standingText({ stillAtClub, tradedOn }: AflTradeStoryPlayer, clubName: string) {
+  if (tradedOn)
+    return `Traded to ${tradedOn.clubName} in ${tradedOn.year} · value still includes what he was expected to add`;
+  return stillAtClub
+    ? `Still at ${clubName} · value will move`
+    : `Left ${clubName} · value is final`;
+}
+
+const lowerFirst = (text: string) => `${text[0]!.toLowerCase()}${text.slice(1)}`;
+
 function PlayerCard({
   player,
   tradeYears,
@@ -112,7 +126,7 @@ function PlayerCard({
             )
           ) : outcome.kind === 'pick' ? (
             'PAV at its slot'
-          ) : player.stillAtClub ? (
+          ) : player.stillAtClub || player.tradedOn ? (
             'PAV, produced plus expected'
           ) : (
             'PAV produced'
@@ -125,10 +139,9 @@ function PlayerCard({
             aria-hidden="true"
             className={`inline-block size-2 rounded-full ${player.stillAtClub ? 'bg-foreground' : 'border border-muted-foreground'}`}
           />
-          {outcome.kind === 'bid_share' ? `${holder.playerName} ` : ''}
-          {player.stillAtClub
-            ? `${outcome.kind === 'bid_share' ? 'still at' : 'Still at'} ${holder.clubName} · value will move`
-            : `${outcome.kind === 'bid_share' ? 'left' : 'Left'} ${holder.clubName} · value is final`}
+          {outcome.kind === 'bid_share'
+            ? `${holder.playerName} ${lowerFirst(standingText(player, holder.clubName))}`
+            : standingText(player, holder.clubName)}
         </p>
       ) : null}
       {value === null ? null : (

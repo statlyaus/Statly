@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { clubSlug } from '@/components/aflTradeStory/tradesListQuery';
+import { clubSlug, filterTrades } from '@/components/aflTradeStory/tradesListQuery';
 import {
   clubCounts,
   clubTotals,
@@ -89,6 +89,25 @@ describe('trade list preview', () => {
     expect(sydney.trades).toBe(2);
     expect(sydney.net).toBeCloseTo(33.9);
     expect(clubTotals(stories, 'fitzroy')).toEqual({ trades: 0, net: 0 });
+  });
+
+  it('counts the same trades as the list, a trade no season has followed yet included', () => {
+    const projected = {
+      ...trade('later', 2026, [
+        ['Sydney', 9, ['2026 pick 4']],
+        ['Hawthorn', -9, ['Someone']],
+      ]),
+    };
+    const withProjected = [
+      ...stories,
+      { ...projected, results: projected.results!.map((row) => ({ ...row, projected: true })) },
+    ];
+    const listed = filterTrades(withProjected, { year: null, club: 'sydney', sort: 'newest' });
+    const totals = clubTotals(withProjected, 'sydney');
+    expect(totals.trades).toBe(listed.length);
+    expect(totals.trades).toBe(3);
+    // The result leaves the projection out, as the ladder does.
+    expect(totals.net).toBeCloseTo(33.9);
   });
 
   it("leads a row with the chosen club's side, else the club ahead", () => {

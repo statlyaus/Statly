@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/nextjs';
 
-import { privateSentryDataCollection } from '@/lib/sentry/dataCollection';
+import { dropConsoleBreadcrumb, privateSentryDataCollection } from '@/lib/sentry/dataCollection';
 
 // Sentry for the processes that run outside Next.js: the Socket.IO server and the BullMQ workers
 // (see docs/runbooks/monitoring-and-alerts.md). Errors only, with the same private data collection
@@ -19,6 +19,7 @@ export function initProcessSentry(service: MonitoredService): boolean {
     environment: process.env.SENTRY_ENVIRONMENT || process.env.NODE_ENV || 'development',
     debug: false,
     dataCollection: privateSentryDataCollection,
+    beforeBreadcrumb: dropConsoleBreadcrumb,
     initialScope: { tags: { service } },
   });
   return true;

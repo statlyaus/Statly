@@ -2,6 +2,7 @@ import type React from 'react';
 
 export type TabType =
   | 'overview'
+  | 'players'
   | 'teams'
   | 'roster'
   | 'matchups'
@@ -35,7 +36,7 @@ const LEAGUE_TAB_GROUPS = [
   {
     id: 'play',
     name: 'Play',
-    tabIds: ['overview', 'roster', 'lineup', 'matchups', 'trades', 'waivers', 'draft'],
+    tabIds: ['overview', 'players', 'roster', 'lineup', 'matchups', 'trades', 'waivers', 'draft'],
   },
   { id: 'league', name: 'League', tabIds: ['teams', 'standings'] },
   { id: 'social', name: 'Social', tabIds: ['social', 'posts', 'activity'] },
@@ -64,11 +65,11 @@ export const PRIMARY_LEAGUE_TAB_IDS = [
 
 export const PRE_DRAFT_PRIMARY_LEAGUE_TAB_IDS = [
   'overview',
+  'players',
   'draft',
   'teams',
   'lineup',
   'waivers',
-  'trades',
 ] as const satisfies readonly TabType[];
 
 export interface PartitionedLeagueTabs {

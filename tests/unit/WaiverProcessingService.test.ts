@@ -616,6 +616,57 @@ describe('WaiverProcessingService', () => {
     });
   });
 
+  it('judges the same claim again, before any later one, when a match starts as it waits', async () => {
+    const open = { ok: true, lockedPlayers: [], earlierRounds: [] };
+    moveLock.findPlayersLockedForMove
+      .mockResolvedValueOnce({ ...open, validUntil: new Date(Date.now() - 1) })
+      .mockResolvedValue({ ...open, validUntil: null });
+    const { db } = createDbMock();
+    const claimStore = createClaimStoreMock();
+    const result = await new WaiverProcessingService(db as never, claimStore).processClaims({
+      leagueId: 'league-1',
+      waiverSettings: { system: 'PRIORITY' },
+      claims: [
+        claim({ id: 'claim-1', dropPlayerId: 'old-player', priority: 1 }),
+        claim({ id: 'claim-2', userId: 'user-2', teamId: 'member-2', priority: 2 }),
+      ],
+    });
+
+    expect(moveLock.findPlayersLockedForMove).toHaveBeenCalledTimes(2);
+    expect(result.results.map(({ id }) => id)).toEqual(['claim-1', 'claim-2']);
+    expect(result.results[0]?.status).toBe('SUCCESSFUL');
+    expect(claimStore.claimPending).toHaveBeenCalledTimes(2);
+  });
+
+  it('fails a claim whose drop player started as it waited, at once and uncharged', async () => {
+    const open = { ok: true, earlierRounds: [] };
+    moveLock.findPlayersLockedForMove
+      .mockResolvedValueOnce({ ...open, lockedPlayers: [], validUntil: new Date(Date.now() - 1) })
+      .mockResolvedValue({
+        ...open,
+        lockedPlayers: [{ playerId: 'old-player', name: 'Old Player' }],
+        validUntil: null,
+      });
+    const { db, tx } = createDbMock();
+    const claimStore = createClaimStoreMock();
+    const result = await new WaiverProcessingService(db as never, claimStore).processClaims({
+      leagueId: 'league-1',
+      waiverSettings: { system: 'FAAB', faabBudget: 100 },
+      claims: [claim({ dropPlayerId: 'old-player', bidAmount: 12 })],
+    });
+
+    expect(result.results).toEqual([
+      {
+        id: 'claim-1',
+        status: 'FAILED',
+        reason: "Old Player's game has started; he can be moved after the round ends.",
+      },
+    ]);
+    expect(claimStore.rejectClaim).toHaveBeenCalledOnce();
+    expect(claimStore.debitFaabInTransaction).not.toHaveBeenCalled();
+    expect(tx.leagueRosterPlayer.deleteMany).not.toHaveBeenCalled();
+  });
+
   it('fails a claim whose drop player has started his game this round, without debit or roster change', async () => {
     moveLock.findPlayersLockedForMove.mockImplementation(async ({ playerIds }) =>
       playerIds.includes('old-player')

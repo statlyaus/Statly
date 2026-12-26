@@ -470,7 +470,13 @@ describe('deciding the Gauntlet', () => {
       results: homeWins(1),
       players: { a: picks(null, 'ADE') },
     });
-    expect(pool).toEqual({ players: [], leftAfter: [], decided: null, waitingOn: null });
+    expect(pool).toEqual({
+      players: [],
+      entrants: 0,
+      leftAfter: [],
+      decided: null,
+      waitingOn: null,
+    });
   });
 });
 

@@ -6,6 +6,7 @@ import {
   winsDeckCards,
   winsDeckSummary,
 } from '@/components/aflTradesHome/winsDeckModel';
+import { behindMarks } from '@/components/aflTradesHome/winsDeckDraw';
 import { createAflTradeStoryBundleSource } from '@/server/aflTradeIntelligence/development/tradeStoryBundle';
 import type { AflTradeStoryListResult } from '@/server/aflTradeIntelligence/development/tradeStoryListResults';
 import type { AflTradeStorySampleSummary } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
@@ -233,4 +234,50 @@ describe('the trade list results the deck reads', () => {
       expect(got(one!) - one!.net).toBeCloseTo(got(other!), 6);
     }
   });
+});
+
+it('says neither ahead nor behind at a point where a value was not in yet, on either side', () => {
+  const pending = <T extends object>(point: T) => ({ ...point, pending: true as const });
+  const winner = result(
+    'Geelong',
+    20,
+    [['Someone', 20]],
+    [
+      [null, -4],
+      [2020, -3],
+      [2021, 20],
+    ]
+  );
+  const other = result(
+    'Carlton',
+    -20,
+    [['Pick', 0]],
+    [
+      [null, 4],
+      [2020, 3],
+      [2021, -20],
+    ]
+  );
+  const trade = story('early-once', 2019, [
+    { ...winner, line: [pending(winner.line[0]!), ...winner.line.slice(1)] },
+    { ...other, line: [other.line[0]!, pending(other.line[1]!), other.line[2]!] },
+  ]);
+  const [card] = winsDeckCards(biggestWins([trade], 1));
+  expect(card!.points.map(({ standing }) => standing)).toEqual(['early', 'early', 'ahead']);
+  expect(behindMarks(card!.points, card!.scaleTop)).toEqual([]);
+  expect(winsDeckSummary(card!)).toContain(
+    'Part of the trade had no value yet at the trade and after 2020.'
+  );
+  expect(winsDeckSummary(card!)).not.toContain('behind');
+});
+
+it('carries the missing value from the sealed lines, and only where there is one', () => {
+  const lines = createAflTradeStoryBundleSource(sampleTradeStoryBundle(), { audience: 'public' })
+    .list()
+    .stories.find(({ tradeId }) => tradeId === 'trade:2020-gws-gee')!
+    .results!.map(({ line }) => line);
+  for (const line of lines) {
+    expect(line[0]).toHaveProperty('pending', true);
+    expect(line.at(-1)).not.toHaveProperty('pending');
+  }
 });

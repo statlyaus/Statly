@@ -10,6 +10,8 @@ import { TradesFrontPage } from '@/components/aflTradesHome/TradesFrontPage';
 import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import { publicTradeStoryReads } from '@/server/aflTradeIntelligence/publication/publicTradeStoryReads';
 
+import { tradeBundleLoadFailed } from './trades/tradeBundleLoadFailed';
+
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = publicPageMetadata({
@@ -21,6 +23,7 @@ export const metadata: Metadata = publicPageMetadata({
 
 export default async function AflHubPage(): Promise<ReactElement> {
   const trades = await publicTradeStoryReads.listStories();
+  if (!trades.available && trades.reason === 'failed') tradeBundleLoadFailed();
 
   return (
     <div

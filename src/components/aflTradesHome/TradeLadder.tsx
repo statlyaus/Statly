@@ -226,7 +226,8 @@ export function TradeLadder({
 
       {rows.some(({ provisional }) => provisional) ? (
         <p className="text-sm text-muted-foreground">
-          <span aria-hidden="true">* </span>Part of these trades isn’t valued yet, so it’s left out.
+          <span aria-hidden="true">* </span>Part of these trades is not valued yet, so it is left
+          out.
         </p>
       ) : null}
     </section>

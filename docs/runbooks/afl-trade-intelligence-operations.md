@@ -106,8 +106,12 @@ redirect to `fantasy.statly.com.au`, tipping pages to `tipping.statly.com.au`, a
    the trades are not available.
 
 **A new bundle** (after a grading run): upload is refused until step 1 names the new id, so the order
-is approve, then upload. Between the two the pages say "not available", so have the file ready. Older bundles stay in the store
-under their own ids and are never read again.
+is approve, then upload, then deploy. Between the first two the pages show an error, so have the file ready.
+Then run the "Deploy Fantasy to GCP" workflow by hand with the target `web`: the CDN keeps each trade and
+club page for up to a year, and neither the new id nor the upload clears it, so without a deploy those
+pages can go on showing the old bundle. The deploy empties the CDN. Afterwards, check that a trade page and
+a club page show the new values. Older bundles stay in the store under their own ids and are never read
+again.
 
 **Deploying.** A merge to `main` that changes the website deploys it through
 `.github/workflows/deploy-fantasy-gcp.yml`. The workflow then purges the CDN, checks the public pages and
@@ -120,29 +124,45 @@ page that fails those checks is a warning and does not fail the run.
 (`statly-staging`) still holds the last version deployed there, on 2026-12-21 (`39df78b3b`). To go back
 to it, point the `A` record at `75.2.60.5` and `www` at `statly-staging.netlify.app`; the records are
 cached for an hour, so allow that long. The "Deploy production" workflow is the old Netlify deploy and
-no longer changes the live site.
+no longer changes the live site. If a trades-only deployment ever serves the real site again, a passing
+load failure there counts as switched off, and trade and club pages keep saying so until the next deploy.
 
 **Caching.** The home, `/afl`, `/draft`, legal pages and `/sitemap.xml` are cached at Firebase Hosting's
-CDN for an hour and served stale for up to a day while a fresh copy renders (`config/publicPageCaching.mjs`). Every deploy
-empties the cache. A page cached while the bundle was missing can say "not available" for up to an
-hour after the upload; deploy again to clear it at once. Each trade page and each club page is built on its
-first visit after a deploy and kept until the next deploy (`generateStaticParams` returning `[]`), so a
-click from a club page or the list reuses it. Those two pages never keep a load failure: while the
-trades are switched on but the bundle cannot be loaded they answer with the error page, which Next.js does
-not keep, so a later visit tries again (the CDN may hold that answer for up to an hour). Switched off, they say "not available" until the next deploy. The pages that render on every request
-(`force-dynamic`) send `public, max-age=0, s-maxage=3600, stale-while-revalidate=86400` in place of
-Next.js's `no-store`, so back and forward can restore them from the browser's back/forward cache.
-Pre-rendered pages such as `/afl/trades/method` keep the header Next.js gives them. A unit test fails if a public `page.tsx` gains or drops
-`force-dynamic` without the list in `config/publicPageCaching.mjs` changing too. `public/robots.txt` keeps crawlers off API
-routes and off filtered copies of the lists (`?year=`, `?club=`), and points them at
-`/sitemap.xml` (`src/app/sitemap.ts`): home, the Cameron story and, while the bundle is
-available, the trade list, method, every trade and every club page.
+CDN for an hour and served stale for up to a day while a fresh copy renders
+(`config/publicPageCaching.mjs`). Every deploy empties the cache. Each trade page and each club page is
+built on its first visit after a deploy and kept until the next deploy (`generateStaticParams` returning
+`[]`), so a click from a club page or the list reuses it.
+
+No page keeps a load failure. While the trades are switched on but the bundle cannot be loaded, the trade
+and club pages, the list, `/afl`, the general managers and `/sitemap.xml` answer with an error, and the
+home page and the Cameron story load without their trades. Next.js never keeps a failed trade or club
+page. The others render per request, and their caching rule is a fixed header that Next.js also leaves on
+an error and on the page data behind an in-app click (which answers 200 even when the page failed). So
+`src/proxy.ts` loads the bundle first on those addresses (`TRADE_BUNDLE_PAGE_SOURCES`) and, if it fails,
+replaces the rule with `private, no-cache, no-store`. The next visit tries again. The Cameron
+story is not held for a bundle still loading: its answer is not cached until the bundle is in. The proxy covers a
+bundle that did not load, not an error from any other cause: that one still carries the caching rule.
+
+Switched off, or with no bucket configured, the pages say "not available" and are kept as usual, because
+only a deploy changes that. On a trades-only preview (`STATLY_TRADES_ONLY=true`), which may hold no key to
+the bucket, a bundle that fails to load counts as switched off, so its pages say so instead of erroring.
+
+The pages that render on every request (`force-dynamic`) send
+`public, max-age=0, s-maxage=3600, stale-while-revalidate=86400` in place of Next.js's `no-store`, so back
+and forward can restore them from the browser's back/forward cache. Pre-rendered pages such as
+`/afl/trades/method` keep the header Next.js gives them. A unit test fails if a public `page.tsx` gains or
+drops `force-dynamic`, or starts or stops reading the bundle, without the lists in
+`config/publicPageCaching.mjs` changing too. `public/robots.txt` keeps crawlers off API routes and off
+filtered copies of the lists (`?year=`, `?club=`), and points them at `/sitemap.xml`
+(`src/app/sitemap.ts`): home, the Cameron story and, while the bundle is available, the trade list,
+method, every trade and every club page.
 
 **Share cards.** A shared trade link shows a 1200 × 630 card: `/afl/trades/<id>/share-card`
 (`src/app/(public)/afl/trades/[tradeId]/share-card/route.tsx`), named by the trade page's Open Graph
 and X tags with alt text. It draws the PAV value of what each club got at the trade, the first draft
 and every season end (`shareCardModel.ts`, `TradeShareCard.tsx`, owner-approved design 2026-11-21).
-A trade with more than two clubs, or with a value still to come, gets a card without the chart. It is
+A trade with more than two clubs, or with a value still to come, gets a card without the chart; with a
+value still to come it also says "Too early to call" and names no club as ahead. It is
 cached at the CDN like the pages; while the bundle is unavailable it answers 503.
 The fonts are TTF files in `src/assets/fonts/` (SIL Open Font License, copies beside them), shipped
 with the server function by `outputFileTracingIncludes` in `next.config.mjs`.

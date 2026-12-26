@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { proxy } from '@/proxy';
+import { routeRequest as proxy } from '@/proxy';
 
 const authMocks = vi.hoisted(() => ({
   useAuth: vi.fn(),

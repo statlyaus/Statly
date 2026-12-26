@@ -1,6 +1,10 @@
 import * as Sentry from '@sentry/nextjs';
 
-import { privateSentryDataCollection } from '@/lib/sentry/dataCollection';
+import {
+  dropConsoleBreadcrumb,
+  privateSentryDataCollection,
+  stripSpanQuery,
+} from '@/lib/sentry/dataCollection';
 
 function readSampleRate(value: string | undefined, fallback: number): number {
   const parsed = Number(value);
@@ -17,4 +21,6 @@ Sentry.init({
   environment: process.env.VERCEL_ENV || process.env.NODE_ENV || 'development',
   debug: false,
   dataCollection: privateSentryDataCollection,
+  beforeBreadcrumb: dropConsoleBreadcrumb,
+  beforeSendSpan: stripSpanQuery,
 });

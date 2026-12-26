@@ -1,0 +1,541 @@
+'use client';
+
+import React, { useEffect, useId, useState } from 'react';
+import Link from 'next/link';
+import { ExternalLink, ListPlus, Star, X } from 'lucide-react';
+
+import { ClubSquare } from '@/components/ui/ClubSquare';
+import {
+  alertStyles,
+  badgeStyles,
+  buttonStyles,
+  chipStyles,
+  floatingStyles,
+  tableStyles,
+} from '@/components/ui/controlStyles';
+import { useFocusTrap } from '@/hooks/useAccessibility';
+import { describeClubChange, describePositionChange } from '@/lib/players/positionChange';
+import { getStatlyZPresentation } from '@/lib/statlyZPresentation';
+import { cn } from '@/lib/utils';
+import type { DraftPlayer, DraftPlayerSeasonSummary } from '@/types/draft';
+import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
+
+import {
+  formatSeasonChipSubtitle,
+  type ProjectedResearchPlayer,
+  type StatDisplayBasis,
+} from './playerResearchModel';
+import type { CategoryDirections } from './sortDraftPlayers';
+
+export interface PlayerResearchDrawerProps {
+  player: ProjectedResearchPlayer | null;
+  onClose: () => void;
+  visibleCategories: FantasyCategoryKey[];
+  categoryDirections?: CategoryDirections;
+  puntedCategories?: readonly FantasyCategoryKey[];
+  initialStatBasis?: StatDisplayBasis;
+  referenceYear?: number | null;
+  isWatched: boolean;
+  isQueued: boolean;
+  isWatchlistPending?: boolean;
+  isQueueMutationPending?: boolean;
+  canManageShortlist?: boolean;
+  canManageQueue?: boolean;
+  onToggleWatchlist?: (player: DraftPlayer) => void;
+  onAddToQueue?: (player: DraftPlayer) => void;
+}
+
+function formatCategoryCell(
+  values: Partial<Record<FantasyCategoryKey, number>> | undefined,
+  category: FantasyCategoryKey,
+  basis: StatDisplayBasis
+): string {
+  const categoryData = FANTASY_CATEGORIES[category];
+  const value = values?.[category];
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return '—';
+  }
+  if (categoryData.format === 'percentage') {
+    return `${value.toFixed(1)}%`;
+  }
+  if (basis === 'totals') {
+    return Number.isInteger(value)
+      ? value.toLocaleString('en-AU')
+      : value.toLocaleString('en-AU', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  }
+  return value.toFixed(categoryData.format === 'decimal' ? 2 : 1);
+}
+
+function formatSignedZ(value: number): string {
+  const normalized = Object.is(Math.round(value * 100) / 100, -0) ? 0 : value;
+  const formatted = normalized.toFixed(2);
+  return normalized > 0 ? `+${formatted}` : formatted;
+}
+
+function barFillPercent(zScore: number): number {
+  const clamped = Math.min(Math.abs(zScore), 2.5);
+  return Math.round((clamped / 2.5) * 100);
+}
+
+function buildSeasonColumns(player: ProjectedResearchPlayer): DraftPlayerSeasonSummary[] {
+  if (player.recentSeasons && player.recentSeasons.length > 0) {
+    return [...player.recentSeasons].sort((a, b) => b.season - a.season);
+  }
+  if (typeof player.statsSeason === 'number') {
+    return [
+      {
+        season: player.statsSeason,
+        club: player.seasonClub ?? player.club,
+        gamesPlayed: player.gamesPlayed ?? 0,
+        stats: player.stats ?? {},
+        seasonTotals: player.seasonTotals ?? {},
+        statlyZScore: player.statlyZScore ?? 0,
+        statlyZBreakdown: player.statlyZBreakdown ?? [],
+        statlyZMissingCategories: player.statlyZMissingCategories ?? [],
+      },
+    ];
+  }
+  return [];
+}
+
+function getInjuryBadgeLabel(status: DraftPlayer['injuryStatus']): string | null {
+  if (!status || status === 'healthy') return null;
+  if (status === 'out') return 'Out';
+  if (status === 'injured') return 'Injured';
+  return 'Questionable';
+}
+
+export function PlayerResearchDrawer({
+  player,
+  onClose,
+  visibleCategories,
+  categoryDirections = {},
+  puntedCategories = [],
+  initialStatBasis = 'perGame',
+  referenceYear,
+  isWatched,
+  isQueued,
+  isWatchlistPending = false,
+  isQueueMutationPending = false,
+  canManageShortlist = true,
+  canManageQueue = canManageShortlist,
+  onToggleWatchlist,
+  onAddToQueue,
+}: PlayerResearchDrawerProps): React.JSX.Element | null {
+  const titleId = useId();
+  const [statBasis, setStatBasis] = useState<StatDisplayBasis>(initialStatBasis);
+  const dialogRef = useFocusTrap<HTMLDivElement>(Boolean(player));
+
+  useEffect(() => {
+    setStatBasis(initialStatBasis);
+  }, [initialStatBasis]);
+
+  useEffect(() => {
+    if (!player) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [player]);
+
+  if (!player) return null;
+
+  const positionChange = describePositionChange(player.position, player.previousPosition);
+  const clubChange = describeClubChange(
+    player.club,
+    player.previousClubForTransfer ?? player.seasonClub
+  );
+  const injuryLabel = getInjuryBadgeLabel(player.injuryStatus);
+  const seasonColumns = buildSeasonColumns(player);
+  const anchorYear = referenceYear ?? seasonColumns[0]?.season ?? player.statsSeason ?? null;
+  const puntedSet = new Set<FantasyCategoryKey>(puntedCategories);
+  const activeStatlyZ = getStatlyZPresentation(player);
+  const breakdownByCategory = new Map(
+    (player.statlyZBreakdown ?? []).map((entry) => [entry.category, entry])
+  );
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-overlay p-0 sm:p-4"
+      role="presentation"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') onClose();
+      }}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className={cn(
+          floatingStyles({ tone: 'light' }),
+          'flex h-full w-full max-w-2xl flex-col overflow-hidden bg-card text-foreground'
+        )}
+      >
+        <header className="flex items-start justify-between gap-4 border-b border-border px-4 py-4 sm:px-6">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <ClubSquare club={player.club} />
+              <span className={badgeStyles({ tone: 'neutral', caps: false })}>
+                {player.position}
+              </span>
+              {positionChange.hasChanged && positionChange.transitionLabel ? (
+                <span className={badgeStyles({ tone: 'brand', caps: false })}>
+                  {positionChange.transitionLabel}
+                </span>
+              ) : null}
+              {injuryLabel ? (
+                <span className={badgeStyles({ tone: 'warning', caps: false })}>{injuryLabel}</span>
+              ) : null}
+            </div>
+            <h2 id={titleId} className="heading-section mt-2 break-words text-foreground">
+              {player.name}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Statly Z {activeStatlyZ.value}
+              {typeof player.statsSeason === 'number' ? ` in ${player.statsSeason}` : ''}
+              {typeof player.yoyZDelta === 'number'
+                ? ` (${formatSignedZ(player.yoyZDelta)} Z vs ${(player.statsSeason ?? 0) - 1})`
+                : ''}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={`Close ${player.name} research drawer`}
+            className={cn(buttonStyles({ size: 'sm' }), 'size-11 shrink-0 px-0')}
+          >
+            <X className="size-5" aria-hidden="true" />
+          </button>
+        </header>
+
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-5 sm:px-6">
+          {(positionChange.hasChanged || clubChange) && (
+            <div className={cn(alertStyles({ tone: 'info' }), 'space-y-1 p-3.5 text-sm')}>
+              {positionChange.hasChanged ? (
+                <p className="font-semibold">
+                  Position change: {positionChange.transitionLabel} ({positionChange.detailLabel})
+                </p>
+              ) : null}
+              {clubChange ? <p>{clubChange.detailLabel}</p> : null}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {canManageShortlist && onToggleWatchlist ? (
+                <button
+                  type="button"
+                  onClick={() => onToggleWatchlist(player)}
+                  disabled={isWatchlistPending}
+                  aria-pressed={isWatched}
+                  className={buttonStyles({
+                    variant: 'outline',
+                    size: 'sm',
+                    className: 'min-h-11',
+                  })}
+                >
+                  <Star
+                    className="size-4"
+                    aria-hidden="true"
+                    fill={isWatched ? 'currentColor' : 'none'}
+                  />
+                  Watchlist
+                </button>
+              ) : null}
+              {canManageQueue && onAddToQueue ? (
+                isQueued ? (
+                  <span className={badgeStyles({ tone: 'brand', size: 'md', caps: false })}>
+                    In pre-draft queue
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onAddToQueue(player)}
+                    disabled={isQueueMutationPending}
+                    className={buttonStyles({
+                      variant: 'outline',
+                      size: 'sm',
+                      className: 'min-h-11',
+                    })}
+                  >
+                    <ListPlus className="size-4" aria-hidden="true" />
+                    Add to queue
+                  </button>
+                )
+              ) : null}
+              <Link
+                href={`/players/${encodeURIComponent(player.id)}`}
+                className={buttonStyles({ size: 'sm', className: 'min-h-11' })}
+              >
+                Full player page
+                <ExternalLink className="size-4" aria-hidden="true" />
+              </Link>
+            </div>
+
+            <div className="flex items-center gap-2" role="group" aria-label="Stat display basis">
+              <button
+                type="button"
+                aria-pressed={statBasis === 'perGame'}
+                onClick={() => setStatBasis('perGame')}
+                className={cn(chipStyles({ picked: statBasis === 'perGame' }), 'px-3 text-xs')}
+              >
+                Per game
+              </button>
+              <button
+                type="button"
+                aria-pressed={statBasis === 'totals'}
+                onClick={() => setStatBasis('totals')}
+                className={cn(chipStyles({ picked: statBasis === 'totals' }), 'px-3 text-xs')}
+              >
+                Season totals
+              </button>
+            </div>
+          </div>
+
+          <section aria-labelledby={`${titleId}-multiyear`}>
+            <div className="mb-3 flex items-baseline justify-between gap-3">
+              <h3 id={`${titleId}-multiyear`} className="heading-card text-foreground">
+                Multi-year comparison
+              </h3>
+              <span className="text-xs font-medium text-muted-foreground">
+                {statBasis === 'totals'
+                  ? 'Season totals (percentages stay per-game)'
+                  : 'Per-game averages'}
+              </span>
+            </div>
+
+            {seasonColumns.length === 0 ? (
+              <p className="border border-border bg-muted p-4 text-sm text-muted-foreground">
+                No recorded AFL season stats yet for {player.name}.
+              </p>
+            ) : (
+              <div className={tableStyles.frame}>
+                <table className={cn(tableStyles.table, 'tabular-nums')}>
+                  <caption className="sr-only">
+                    Season-by-season stats for {player.name} across your league categories
+                  </caption>
+                  <thead>
+                    <tr className={cn(tableStyles.headRow, 'bg-muted')}>
+                      <th scope="col" className={tableStyles.th}>
+                        Category
+                      </th>
+                      {seasonColumns.map((col) => {
+                        const subtitle = formatSeasonChipSubtitle(col.season, anchorYear);
+                        return (
+                          <th
+                            key={col.season}
+                            scope="col"
+                            className={cn(tableStyles.th, tableStyles.number)}
+                          >
+                            <span className="block text-foreground">{col.season}</span>
+                            {subtitle ? (
+                              <span className="block text-[0.6875rem] font-normal text-muted-foreground">
+                                {subtitle}
+                              </span>
+                            ) : null}
+                          </th>
+                        );
+                      })}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr className={tableStyles.row}>
+                      <th scope="row" className={cn(tableStyles.td, 'font-medium text-foreground')}>
+                        AFL club
+                      </th>
+                      {seasonColumns.map((col) => (
+                        <td
+                          key={col.season}
+                          className={cn(
+                            tableStyles.td,
+                            tableStyles.number,
+                            'text-muted-foreground'
+                          )}
+                        >
+                          {col.club ?? (col.gamesPlayed > 0 ? player.club : '—')}
+                        </td>
+                      ))}
+                    </tr>
+                    <tr className={tableStyles.row}>
+                      <th scope="row" className={cn(tableStyles.td, 'font-medium text-foreground')}>
+                        Games played
+                      </th>
+                      {seasonColumns.map((col) => (
+                        <td
+                          key={col.season}
+                          className={cn(
+                            tableStyles.td,
+                            tableStyles.number,
+                            'font-semibold text-foreground'
+                          )}
+                        >
+                          {col.gamesPlayed}
+                        </td>
+                      ))}
+                    </tr>
+                    <tr className={tableStyles.row}>
+                      <th
+                        scope="row"
+                        className={cn(tableStyles.td, 'font-semibold text-foreground')}
+                      >
+                        Statly Z
+                      </th>
+                      {seasonColumns.map((col) => {
+                        const hasData = col.gamesPlayed > 0 && col.statlyZBreakdown.length > 0;
+                        const zValue = hasData
+                          ? puntedSet.size > 0
+                            ? col.statlyZBreakdown
+                                .filter((entry) => !puntedSet.has(entry.category))
+                                .reduce((sum, entry) => sum + entry.zScore, 0)
+                            : col.statlyZScore
+                          : null;
+                        return (
+                          <td
+                            key={col.season}
+                            className={cn(
+                              tableStyles.td,
+                              tableStyles.number,
+                              'font-bold text-foreground'
+                            )}
+                          >
+                            {zValue === null ? '—' : formatSignedZ(zValue)}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                    {visibleCategories.map((category) => {
+                      const cat = FANTASY_CATEGORIES[category];
+                      const isPunted = puntedSet.has(category);
+                      const isLowWins = categoryDirections[category] === 'LOW_WINS';
+                      return (
+                        <tr key={category} className={tableStyles.row}>
+                          <th
+                            scope="row"
+                            className={cn(
+                              tableStyles.td,
+                              'font-medium text-foreground',
+                              isPunted && 'line-through text-muted-foreground'
+                            )}
+                          >
+                            <span>{cat.label}</span>
+                            {isLowWins ? (
+                              <span className="ml-1.5 text-xs text-muted-foreground">
+                                (low wins)
+                              </span>
+                            ) : null}
+                          </th>
+                          {seasonColumns.map((col) => {
+                            const source = statBasis === 'totals' ? col.seasonTotals : col.stats;
+                            return (
+                              <td
+                                key={col.season}
+                                className={cn(
+                                  tableStyles.td,
+                                  tableStyles.number,
+                                  isPunted
+                                    ? 'text-muted-foreground line-through'
+                                    : 'text-foreground'
+                                )}
+                              >
+                                {col.gamesPlayed > 0
+                                  ? formatCategoryCell(source, category, statBasis)
+                                  : '—'}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          {visibleCategories.length > 0 && (
+            <section aria-labelledby={`${titleId}-breakdown`}>
+              <h3 id={`${titleId}-breakdown`} className="heading-card text-foreground">
+                Category Z-score breakdown
+                {typeof player.statsSeason === 'number' ? ` (${player.statsSeason})` : ''}
+              </h3>
+              <ul className="mt-3 divide-y divide-border border border-border bg-card px-4">
+                {visibleCategories.map((category) => {
+                  const cat = FANTASY_CATEGORIES[category];
+                  const entry = breakdownByCategory.get(category);
+                  const isPunted = puntedSet.has(category);
+                  const zScore = entry?.zScore ?? null;
+                  const displayStat = formatCategoryCell(
+                    statBasis === 'totals' ? player.seasonTotals : player.stats,
+                    category,
+                    statBasis
+                  );
+                  const toneClass =
+                    zScore === null || isPunted
+                      ? 'text-muted-foreground'
+                      : zScore >= 0.5
+                        ? 'text-success'
+                        : zScore <= -0.5
+                          ? 'text-warning-text'
+                          : 'text-foreground';
+
+                  return (
+                    <li
+                      key={category}
+                      className="grid grid-cols-[minmax(0,1fr)_64px_76px] items-center gap-3 py-2.5 sm:grid-cols-[minmax(0,180px)_minmax(96px,1fr)_64px_76px]"
+                    >
+                      <span
+                        className={cn(
+                          'min-w-0 text-sm font-medium text-foreground',
+                          isPunted && 'line-through text-muted-foreground'
+                        )}
+                      >
+                        {cat.label}
+                      </span>
+
+                      <div className="hidden items-center sm:flex" aria-hidden="true">
+                        <div className="grid h-2 w-full grid-cols-2 bg-muted">
+                          <div className="flex justify-end border-r border-foreground">
+                            {zScore !== null && zScore < 0 ? (
+                              <div
+                                className="h-full bg-warning-text"
+                                style={{ width: `${barFillPercent(zScore)}%` }}
+                              />
+                            ) : null}
+                          </div>
+                          <div className="flex justify-start">
+                            {zScore !== null && zScore > 0 ? (
+                              <div
+                                className="h-full bg-primary"
+                                style={{ width: `${barFillPercent(zScore)}%` }}
+                              />
+                            ) : null}
+                          </div>
+                        </div>
+                      </div>
+
+                      <span className="text-right text-sm font-semibold tabular-nums text-foreground">
+                        {displayStat}
+                      </span>
+
+                      <span
+                        className={cn('text-right text-xs font-semibold tabular-nums', toneClass)}
+                      >
+                        {zScore === null ? '—' : `${formatSignedZ(zScore)} Z`}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

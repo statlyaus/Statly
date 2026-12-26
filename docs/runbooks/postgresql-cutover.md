@@ -165,8 +165,8 @@ Socket.IO refuses to start without Redis and `SOCKET_IO_CORS_ORIGINS`.
 
 The web build refuses to run without the public Firebase web config, so pass
 `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`
-and `NEXT_PUBLIC_FIREBASE_APP_ID` (optionally the storage bucket, messaging sender and measurement
-IDs) as `--build-arg`. They are compiled into the browser bundle and are public by design; never pass
+and `NEXT_PUBLIC_FIREBASE_APP_ID` (optionally the storage bucket and messaging
+sender ID) as `--build-arg`. They are compiled into the browser bundle and are public by design; never pass
 a secret as a build argument. It also refuses to run without `NEXT_PUBLIC_SOCKET_URL`, the draft room
 address: setting it on the running service does not reach the browser. The deploy workflow reads it from
 the live web service, where `socket_origin` in Terraform sets it. The web image is the live website (`statly-fantasy-web`, step 1). The
@@ -242,6 +242,13 @@ season's year, starts a next season or loads past seasons. If the merge comes fi
 stops the deploy and the running version stays up; see
 [When the migration gate fails](#when-the-migration-gate-fails).
 
+### Imported teams
+
+`20261226000000_league_migration_slots` adds the `LeagueMigrationSlot` table and its two enums, and
+changes no rows. Apply it the same way, from the pull request's branch before merging. The release
+before it works with the table there. This release fails without it when it loads a league, saves league
+settings, joins or leaves a league, or previews an invite.
+
 ### Using a Gauntlet club again
 
 `20261224000000_gauntlet_club_reuse` drops the unique index on a player's season and club in
@@ -253,6 +260,25 @@ with the index there when a player picks a club for the second time. To see what
 ```sql
 SELECT count(*) FROM "TippingGauntletPick" p JOIN "User" u ON u."id" = p."userId"
   WHERE u."email" LIKE 'deleted+%@deleted.statly.invalid';
+```
+
+### The final Gauntlet result
+
+`20261226000000_gauntlet_final_result` creates two empty tables, `TippingGauntletResult` and
+`TippingGauntletWinner`, and changes no existing table or row. Apply it the same way, from the pull
+request's branch before merging. The release before it never reads them. This release fails without them
+when it opens the Gauntlet, saves a Gauntlet pick, runs `/api/cron/afl-results` or deletes an account.
+If the merge comes first, the migration gate stops the deploy and the running version stays up; see
+[When the migration gate fails](#when-the-migration-gate-fails). Its foreign key waits for open
+transactions on `User` and blocks writes to that table while it waits, so apply it at a quiet time, and
+cancel it and try again if it is not done within a few seconds. To roll the release back, leave both
+tables in place: the release before ignores them and works the winner out on read again, and stored
+results count again when this release returns. The release before does not clear a deleted winner's id,
+so run this once this release is back:
+
+```sql
+UPDATE "TippingGauntletWinner" w SET "userId" = NULL FROM "User" u
+  WHERE u."id" = w."userId" AND u."email" LIKE 'deleted+%@deleted.statly.invalid';
 ```
 
 ## 7. Watch the first week

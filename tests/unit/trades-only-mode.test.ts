@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { isServedInTradesOnlyMode, isTradesOnlyMode } from '@/lib/tradesOnlyMode';
-import { proxy } from '@/proxy';
+import { routeRequest as proxy } from '@/proxy';
 
 /**
  * Trades-only mode: the AFL trade pages are live before fantasy. Only the home page, AFL and
