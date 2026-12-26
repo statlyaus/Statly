@@ -67,9 +67,12 @@ authority when a document and implementation disagree; fix the document in the s
 - [Player identity consolidation](runbooks/player-identity.md) — reviewed production data operation.
 - [Monitoring and alerts](runbooks/monitoring-and-alerts.md) — Sentry Crons monitors for the scheduled
   jobs, socket server and worker error reporting, and the Sentry settings only the owner can make.
+- [Phone app release](runbooks/mobile-release.md) — store accounts, signing, submission, and the privacy,
+  rating and review answers for the App Store and Google Play.
 
 ## Subsystem guides
 
+- [Phone app](../mobile/README.md) — the Statly Fantasy app for iOS and Android.
 - [AFL ETL](../etl/README.md) — Footywire/fitzRoy ingestion and validation.
 
 ## Documentation policy

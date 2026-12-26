@@ -85,8 +85,8 @@ if (changedFiles.length === 0) {
 }
 
 const scriptFiles = changedFiles.filter((file) => scriptFile.test(file));
-// etl/ is a separate package with its own lint, typecheck and tests.
-const rootScriptFiles = scriptFiles.filter((file) => !/^etl\//.test(file));
+// etl/ and mobile/ are separate packages with their own lint, typecheck and tests.
+const rootScriptFiles = scriptFiles.filter((file) => !/^(?:etl|mobile)\//.test(file));
 const isTestFile = (file) =>
   /^tests\//.test(file) || /\.(test|spec)\.[jt]sx?$/.test(file) || /__tests__\//.test(file);
 const appTypeFiles = rootScriptFiles.filter(
