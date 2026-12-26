@@ -1,11 +1,10 @@
 [build]
   command = "npm run build:production"
   publish = ".next"
-  # Production deploys are rationed: each costs 15 of the plan's monthly credits and main takes dozens
-  # of merges a week. Exit 0 cancels the build a merge to main starts; deploy previews and branch
-  # deploys still build. Production is deployed by .github/workflows/deploy-production.yml through a
-  # build hook, which this command cannot cancel.
-  ignore = 'test "$CONTEXT" = production'
+  # The live sites run on Google Cloud. Exit 0 cancels every build a push or pull request starts. The
+  # old site stays up as a fallback, and .github/workflows/deploy-production.yml can still update it
+  # through a build hook, which this command cannot cancel.
+  ignore = 'exit 0'
 
 [build.environment]
   NODE_VERSION = "22"

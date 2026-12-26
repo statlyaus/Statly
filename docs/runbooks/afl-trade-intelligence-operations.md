@@ -124,7 +124,8 @@ page that fails those checks is a warning and does not fail the run.
 (`statly-staging`) still holds the last version deployed there, on 2026-12-21 (`39df78b3b`). To go back
 to it, point the `A` record at `75.2.60.5` and `www` at `statly-staging.netlify.app`; the records are
 cached for an hour, so allow that long. The "Deploy production" workflow is the old Netlify deploy and
-no longer changes the live site. If a trades-only deployment ever serves the real site again, a passing
+no longer changes the live site. Netlify builds nothing by itself: `netlify.toml` cancels every build that a
+push or pull request starts. If a trades-only deployment ever serves the real site again, a passing
 load failure there counts as switched off, and trade and club pages keep saying so until the next deploy.
 
 **Caching.** The home, `/afl`, `/draft`, legal pages and `/sitemap.xml` are cached at Firebase Hosting's
@@ -155,7 +156,9 @@ drops `force-dynamic`, or starts or stops reading the bundle, without the lists 
 `config/publicPageCaching.mjs` changing too. `public/robots.txt` keeps crawlers off API routes and off
 filtered copies of the lists (`?year=`, `?club=`), and points them at `/sitemap.xml`
 (`src/app/sitemap.ts`): home, the Cameron story and, while the bundle is available, the trade list,
-method, every trade and every club page.
+method, every trade and every club page. The sitemap also lists the Fantasy and Tipping home pages and
+the practice draft. `robots.txt` lets crawlers open league and tipping invite links, so chat apps can
+preview them; those pages carry `noindex`.
 
 **Share cards.** A shared trade link shows a 1200 × 630 card: `/afl/trades/<id>/share-card`
 (`src/app/(public)/afl/trades/[tradeId]/share-card/route.tsx`), named by the trade page's Open Graph

@@ -2,6 +2,7 @@ import type { MetadataRoute } from 'next';
 
 import { clubChainsHref, tradeStoryHref } from '@/components/aflTradeStory/tradePageModel';
 import { tradesListClubs } from '@/components/aflTradeStory/tradesListQuery';
+import { STATLY_FANTASY_ORIGIN, STATLY_TIPPING_ORIGIN } from '@/lib/statlyOrigins';
 import { publicTradeStoryReads } from '@/server/aflTradeIntelligence/publication/publicTradeStoryReads';
 
 import { tradeBundleLoadFailed } from './(public)/afl/trades/tradeBundleLoadFailed';
@@ -30,5 +31,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ...tradesListClubs(stories).map(({ clubId, name }) => clubChainsHref(clubId, name, 'public'))
     );
   }
-  return paths.map((path) => ({ url: `${SITE_ORIGIN}${path}` }));
+  return [
+    ...paths.map((path) => ({ url: `${SITE_ORIGIN}${path}` })),
+    // The other two sites serve the same robots.txt, which is what lets this list speak for them.
+    { url: `${STATLY_FANTASY_ORIGIN}/` },
+    { url: `${STATLY_FANTASY_ORIGIN}/drafts/practice` },
+    { url: `${STATLY_TIPPING_ORIGIN}/` },
+  ];
 }

@@ -81,8 +81,15 @@ describe('fantasy production GCP infrastructure policy', () => {
       .filter((line) => !line.trimStart().startsWith('#'))
       .join('\n');
 
-    expect(variables).toMatch(/variable "enable_schedules"[\s\S]*?default\s*=\s*false/);
+    expect(variables).toMatch(/variable "enable_schedules"[^}]*?default\s*=\s*false/);
     expect(scheduler).toContain('paused           = !var.enable_schedules');
+    // The ETL and the draft worker cost money while they run, so an apply that names neither leaves
+    // both off, and turning the crons on does not start the ETL.
+    expect(variables).toMatch(/variable "enable_etl_schedule"[^}]*?default\s*=\s*false/);
+    expect(scheduler).toMatch(
+      /"google_cloud_scheduler_job" "etl"[\s\S]*?paused\s*=\s*!var\.enable_etl_schedule/
+    );
+    expect(variables).toMatch(/variable "worker_instance_count"[^}]*?default\s*=\s*0\n/);
     expect(scheduler).toContain('oidc_token {');
     expect(schedulerWithoutComments).not.toContain('CRON_SECRET');
     expect(schedulerWithoutComments).not.toMatch(/Authorization/i);
@@ -104,11 +111,18 @@ describe('fantasy production GCP infrastructure policy', () => {
 
   it('runs the ETL on every AFL match day, Monday public holidays included', () => {
     const scheduler = readInfra('scheduler.tf');
-    const etlJob = scheduler.slice(scheduler.indexOf('"etl_match_windows"'));
+    const etlJob = scheduler.slice(scheduler.indexOf('match_windows = {'));
     const schedule = /schedule\s*=\s*"0 [\d,]+ \* \* ([\d,]+)"/.exec(etlJob)?.[1];
 
     // Cron day numbers: 0 Sunday, 1 Monday, 4 Thursday, 5 Friday, 6 Saturday.
     expect(schedule?.split(',').sort()).toEqual(['0', '1', '4', '5', '6']);
+  });
+
+  it('runs the ETL for the Wednesday game that opens the 2027 season', () => {
+    const etlJobs = readInfra('scheduler.tf').split('opening_night = {')[1];
+
+    expect(etlJobs).toMatch(/schedule\s*=\s*"0 18 17 3 \*"/);
+    expect(etlJobs).toMatch(/time_zone\s*=\s*"Australia\/Melbourne"/);
   });
 
   it('keeps etl/deploy.sh aligned with Australian region, 1Gi memory, and Cloud SQL support', () => {

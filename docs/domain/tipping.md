@@ -104,7 +104,8 @@ scored is stored, so a corrected result re-scores every comp the next time it is
 - Leaving, removing a tipster and deleting an account lock the comp row before they read who owns it or
   who is in it. Deleting an account locks every comp it is in, in id order, so an owner's comp never
   passes to someone who is leaving or being deleted at the same moment.
-- A comp is visible only to its members; to anyone else it reads as not found.
+- A comp is visible only to its members; to anyone else it reads as not found. The one exception is
+  its name: anyone holding the current invite code sees it in the link's chat preview, signed in or not.
 
 ## Privacy before the bounce
 

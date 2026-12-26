@@ -41,6 +41,7 @@ import { generateMetadata as tradeMetadata } from '@/app/(public)/afl/trades/[tr
 import { generateMetadata as clubMetadata } from '@/app/(public)/afl/trades/clubs/[clubSlug]/page';
 import { metadata as cameronMetadata } from '@/app/(public)/afl/stories/jeremy-cameron/page';
 import { metadata as privacyMetadata } from '@/app/(public)/privacy/page';
+import { metadata as fantasyMetadata } from '@/app/fantasy/page';
 import { metadata as termsMetadata } from '@/app/(public)/terms/page';
 import { metadata as deletionMetadata } from '@/app/(public)/data-deletion/page';
 import { SITE_ORIGIN } from '@/app/siteMetadata';
@@ -89,6 +90,11 @@ describe('public page metadata', () => {
     for (const [path, metadata] of await everyPage()) {
       expect(metadata.alternates, path).toEqual({ canonical: path });
     }
+  });
+
+  it('names the Fantasy site itself, because /fantasy on the public site redirects there', () => {
+    expect(fantasyMetadata.alternates).toEqual({ canonical: 'https://fantasy.statly.com.au' });
+    expect(fantasyMetadata.openGraph).toMatchObject({ url: 'https://fantasy.statly.com.au' });
   });
 
   it('gives every public page a share card with its title, description and address', async () => {
