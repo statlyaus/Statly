@@ -108,8 +108,8 @@ export async function GET(
             tx.pick.findMany({
               where,
               include: {
-                player: true,
-                member: { include: { user: { select: { id: true, displayName: true } } } },
+                player: { select: { id: true, name: true, position: true, club: true } },
+                member: { select: { id: true, user: { select: { displayName: true } } } },
               },
               orderBy: { overall: 'asc' },
               skip,

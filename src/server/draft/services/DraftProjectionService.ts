@@ -270,44 +270,32 @@ export class DraftProjectionService {
               settings: true,
             },
           },
+          // Narrow on purpose: this runs on every pick, and a member row can hold a large uploaded logo.
           orders: {
             orderBy: { slot: 'asc' },
-            include: {
+            select: {
+              memberId: true,
+              slot: true,
               member: {
-                include: {
-                  user: {
-                    select: {
-                      id: true,
-                      displayName: true,
-                      email: true,
-                    },
-                  },
+                select: {
+                  userId: true,
+                  role: true,
+                  user: { select: { displayName: true, email: true } },
                 },
               },
             },
           },
           picks: {
             orderBy: { overall: 'asc' },
-            include: {
-              player: {
-                select: {
-                  id: true,
-                  name: true,
-                  position: true,
-                  club: true,
-                },
-              },
-              member: {
-                include: {
-                  user: {
-                    select: {
-                      id: true,
-                      displayName: true,
-                      email: true,
-                    },
-                  },
-                },
-              },
+            select: {
+              playerId: true,
+              memberId: true,
+              overall: true,
+              round: true,
+              slot: true,
+              auto: true,
+              madeAt: true,
+              member: { select: { userId: true } },
             },
           },
         },
