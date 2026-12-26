@@ -36,8 +36,8 @@ for the separate public AFL Trades site).
   TLS) via Secret Manager (`statly-fantasy-redis-url`). Set `use_gcp_memorystore = true` to switch to
   VPC-private GCP Memorystore without changing application code.
 - **Cost guardrails** (`budget.tf`, `variables.tf`): Hard `max_instances` ceilings on every Cloud Run
-  workload plus a free GCP Billing Budget Alert at 25% ($10), 62.5% ($25), and 95% ($38) of the
-  monthly credit.
+  workload plus a free GCP Billing Budget Alert at 25%, 62.5% and 95% of `monthly_budget_usd`,
+  which is billed in Australian dollars (A$60 live).
 
 ## Local validation (no cloud resources created)
 
@@ -52,17 +52,32 @@ tofu validate
 
 Applied and live on `statly-4cbed` since 2026-12-14 (#1874). State is in the GCS bucket
 `statly-4cbed-tofu-state`, so every `tofu apply` from here changes production: run `tofu plan` first
-and get the owner's go-ahead for anything that replaces or deletes a resource. Pass
-`-var enable_schedules=true` (the default is `false`); without it an apply pauses every live cron.
+and get the owner's go-ahead for anything that replaces or deletes a resource.
+
+Every plan and apply needs these. Without them it stops with an error or changes something live:
+
+- `-var enable_schedules=true` (the default is `false`); without it an apply pauses every live cron.
+- `-var billing_account_id=<id>`, the last part of
+  `gcloud billing projects describe statly-4cbed --format="value(billingAccountName)"`. Without it the
+  plan stops with "Resource instance cannot be destroyed", because it would delete the spending alert.
+- `web_image`, `socket_image`, `worker_image` and `etl_image` set to the images running now. The deploy
+  workflow changes them outside OpenTofu, and an older tag rolls the site back.
+- `USER_PROJECT_OVERRIDE=true GOOGLE_BILLING_PROJECT=statly-4cbed` in front of the command when you are
+  signed in with your own Google account. The spending alert cannot be read without them.
+
+`socket_origin`, the trade story settings and `monthly_budget_usd` default to their live values. When one
+changes on purpose, change the default in `variables.tf`.
+
 The stats ETL (`enable_etl_schedule`) and the draft worker (`worker_instance_count`) were turned off on
 2026-12-24 to save money, and both default to off. While either is on, pass its variable on every apply or
 it turns off again. The ETL has to be on before 18:00 on 17 March 2027, or the opening game's stats are
-missed: `tofu apply -var enable_schedules=true -var enable_etl_schedule=true`, with
+missed: add `-var enable_etl_schedule=true` to the variables above, with
 `-var worker_instance_count=1` as well if drafts are running. The live resources and the open go-live evidence are in the [PostgreSQL Go-Live Checklist](../../docs/runbooks/postgresql-cutover.md).
 
 ## Bring-up order (as planned)
 
-Evidence for each step is tracked in the go-live checklist; unticked there means unrecorded.
+These steps brought the stack up in December 2026. Do not run step 6 again on the live stack: it would pause
+every cron, then turn on the ETL and draft worker. Evidence for each step is tracked in the go-live checklist; unticked there means unrecorded.
 
 1. Claim Google AI Ultra 5x credits and link billing to `statly-4cbed`.
 2. Delete the 10 legacy Firestore-era Firebase Cloud Functions listed in the go-live checklist.

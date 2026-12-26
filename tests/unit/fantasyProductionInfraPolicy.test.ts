@@ -61,6 +61,7 @@ describe('fantasy production GCP infrastructure policy', () => {
     expect(budget).toContain('threshold_percent = 0.25');
     expect(budget).toContain('threshold_percent = 0.625');
     expect(budget).toContain('threshold_percent = 0.95');
+    expect(budget).toContain('prevent_destroy = true');
   });
 
   it('keeps Redis Memorystore optional with noeviction and TLS when enabled', () => {
