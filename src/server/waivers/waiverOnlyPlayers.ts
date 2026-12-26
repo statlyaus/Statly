@@ -58,6 +58,37 @@ export async function loadWaiverOnlyHolds(
   });
 }
 
+/**
+ * When each player with a pending claim is decided. Every claim on a player settles at the run where
+ * the earliest one is due, so a later claim takes that day too. A player whose run has passed is left
+ * out: his claims are held over (his game started, or the run failed) and no day is promised.
+ */
+export async function loadClaimDecisionTimes(
+  db: Pick<Prisma.TransactionClient, 'teamAction'>,
+  leagueId: string,
+  now = new Date()
+): Promise<Map<string, Date>> {
+  const claims = await db.teamAction.findMany({
+    where: { leagueId, ...IN_ACTIVE_SEASON, actionType: 'WAIVER_CLAIM', status: 'PENDING' },
+    select: { details: true, processingAt: true },
+  });
+
+  const earliest = new Map<string, Date>();
+  for (const { details, processingAt } of claims) {
+    const playerId = readPlayerId(details);
+    if (!playerId) continue;
+    // A claim with no due time is due at once.
+    const dueAt = processingAt ?? new Date(0);
+    const known = earliest.get(playerId);
+    if (!known || dueAt < known) earliest.set(playerId, dueAt);
+  }
+  return new Map(
+    [...earliest]
+      .map(([playerId, dueAt]) => [playerId, nextWaiverRunAt(dueAt)] as const)
+      .filter(([, decidedAt]) => decidedAt > now)
+  );
+}
+
 function readPlayerId(details: Prisma.JsonValue): string | null {
   if (!details || typeof details !== 'object' || Array.isArray(details)) return null;
   const playerId = (details as Record<string, unknown>).playerId;

@@ -52,6 +52,9 @@ export default function WaiverFAABSystem({
     loadingMorePlayers,
     hasMorePlayers,
     initialPlayerId,
+    matchingTotal,
+    poolSize,
+    positions,
     onSearchPlayers,
     searchStatus = 'idle',
     onRetrySearch,
@@ -72,7 +75,7 @@ export default function WaiverFAABSystem({
     dropPlayerId,
     setDropPlayerId,
     bidAmount,
-    setBidAmount,
+    handleBidChange,
     submitting,
     submitError,
     confirmation,
@@ -89,6 +92,7 @@ export default function WaiverFAABSystem({
     rosterDropOptions,
     selectedCategories,
     minimumBid,
+    pendingBids,
     onSubmitClaim,
     onAddFreeAgent,
     onCancelClaim,
@@ -98,7 +102,9 @@ export default function WaiverFAABSystem({
     waiverPriority,
     balanceStatus,
     initialPlayerId,
+    positions,
     onSearchPlayers,
+    timeZone,
   });
 
   const activePendingClaimsCount =
@@ -112,7 +118,7 @@ export default function WaiverFAABSystem({
 
   return (
     <div className="space-y-5">
-      <WaiverOverview isFaab={isFaab} />
+      {balanceStatus === 'loaded' && <WaiverOverview isFaab={isFaab} />}
 
       <section className="border border-border bg-card text-card-foreground">
         <WaiverWireHeader
@@ -123,7 +129,9 @@ export default function WaiverFAABSystem({
           pendingBids={pendingBids}
           pendingClaimsCount={activePendingClaimsCount}
           waiverPriority={waiverPriority}
-          poolSize={availablePlayers.length}
+          poolSize={
+            poolSize ?? (availablePlayers.length || (balanceStatus === 'loaded' ? 0 : null))
+          }
           closed={closed}
         />
 
@@ -145,7 +153,8 @@ export default function WaiverFAABSystem({
           sortBy={sortBy}
           availablePositions={availablePositions}
           filteredCount={filteredPlayers.length}
-          totalCount={availablePlayers.length}
+          totalCount={searchStatus === 'idle' ? (matchingTotal ?? availablePlayers.length) : null}
+          loading={searchStatus === 'searching'}
           onSearchChange={setSearchTerm}
           onPositionFilterChange={setPositionFilter}
           onSortChange={setSortBy}
@@ -167,7 +176,7 @@ export default function WaiverFAABSystem({
             submitError={submitError}
             bidBlockedReason={bidBlockedReason}
             onSelectPlayer={handleSelectPlayer}
-            onBidChange={setBidAmount}
+            onBidChange={handleBidChange}
             onDropChange={setDropPlayerId}
             onSubmitClaim={onSubmitClaim ? (player) => void handleSubmitClaim(player) : undefined}
             onAddFreeAgent={

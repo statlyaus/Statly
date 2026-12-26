@@ -180,6 +180,59 @@ describe('LeagueWaiversContainer', () => {
     });
   });
 
+  it('passes on a cancelled claim as cancelled, the day a pending one is decided, and the pool counts', async () => {
+    const claim = {
+      userId: 'statly-dev-tester',
+      teamId: 'member-1',
+      playerId: 'player-1',
+      priority: 1,
+      createdAt: '2026-12-26T01:30:00.000Z',
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          claims: [
+            { ...claim, id: 'claim-1', status: 'CANCELLED' },
+            {
+              ...claim,
+              id: 'claim-2',
+              status: 'PENDING',
+              settlesAt: '2026-12-27T19:00:00.000Z',
+            },
+          ],
+          activity: [],
+          availablePlayers: [],
+          nextPlayersCursor: null,
+          playerPool: { total: 12, poolSize: 744, positions: ['DEF', 'MID'] },
+        }),
+      })
+    );
+
+    render(<LeagueWaiversContainer leagueId="league-1" membersIndex={{}} />);
+
+    await waitFor(() =>
+      expect(waiverSystemSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          userClaims: [
+            expect.objectContaining({ id: 'claim-1', status: 'cancelled' }),
+            expect.objectContaining({
+              id: 'claim-2',
+              status: 'pending',
+              settlesAt: new Date('2026-12-27T19:00:00.000Z'),
+            }),
+          ],
+          playerPool: expect.objectContaining({
+            matchingTotal: 12,
+            poolSize: 744,
+            positions: ['DEF', 'MID'],
+          }),
+        })
+      )
+    );
+  });
+
   it('loads waiver data with the page-level user id when auth context has not hydrated', async () => {
     authState.user = null;
     const player = {

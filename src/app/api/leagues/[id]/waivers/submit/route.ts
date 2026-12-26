@@ -14,6 +14,7 @@ import {
 } from '@/server/waivers/WaiverProcessingService';
 import { resolveCanonicalPlayerId } from '@/server/players/playerIdentityService';
 import { findWaiverPlayerAliasIds } from '@/server/waivers/waiverPlayerIdentity';
+import { loadClaimDecisionTimes } from '@/server/waivers/waiverOnlyPlayers';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -111,6 +112,14 @@ export const POST = withMetrics(
         playerId: canonicalPlayerId,
         claimId,
       });
+      // The claim is stored: a failed read here only leaves its day out of the answer.
+      const settlesAt = await loadClaimDecisionTimes(prisma, leagueId).then(
+        (times) => times.get(canonicalPlayerId),
+        (error: unknown) => {
+          logger.warn('Waiver decision day unavailable', { leagueId, claimId, error });
+          return undefined;
+        }
+      );
       // Echo the stored claim so the client confirms what persisted, not what it sent.
       return NextResponse.json(
         {
@@ -119,6 +128,7 @@ export const POST = withMetrics(
           ...(storedDropPlayerId ? { dropPlayerId: storedDropPlayerId } : {}),
           ...(typeof validatedBid === 'number' ? { bidAmount: validatedBid } : {}),
           processingAt: submittedClaim.processingAt.toISOString(),
+          ...(settlesAt ? { settlesAt: settlesAt.toISOString() } : {}),
         },
         { status: 201 }
       );

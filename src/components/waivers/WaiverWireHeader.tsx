@@ -6,7 +6,8 @@ interface WaiverWireHeaderProps {
   pendingBids: number;
   pendingClaimsCount: number;
   waiverPriority?: number;
-  poolSize: number;
+  /** Null until the first list arrives. */
+  poolSize: number | null;
   /** Adds and claims are closed: say nothing about claiming. */
   closed?: boolean;
 }
@@ -70,7 +71,7 @@ export function WaiverWireHeader({
         )}
         <div>
           <div className="text-xs font-medium text-muted-foreground">Pool</div>
-          <div className="mt-1 font-semibold text-foreground">{poolSize}</div>
+          <div className="mt-1 font-semibold text-foreground">{poolSize ?? '–'}</div>
         </div>
       </div>
     </div>

@@ -96,7 +96,10 @@ export default function LeagueWaiversContainer(
             loadingMorePlayers: waivers.loadingMorePlayers,
             hasMorePlayers: waivers.hasMorePlayers,
             initialPlayerId: props.initialPlayerId,
-            onSearchPlayers: waivers.setPlayersSearch,
+            matchingTotal: waivers.playerPool?.total,
+            poolSize: waivers.playerPool?.poolSize,
+            positions: waivers.playerPool?.positions,
+            onSearchPlayers: waivers.setPlayersQuery,
             searchStatus:
               nothingToShow && waivers.playersSearchStatus === 'idle'
                 ? 'searching'
