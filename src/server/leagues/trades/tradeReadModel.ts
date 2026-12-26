@@ -271,7 +271,7 @@ export async function loadAuthorizedLeagueTradeDigest({
         memberTwo: { select: { teamName: true } },
         currentOffer: {
           select: {
-            players: { select: { playerNameSnapshot: true } },
+            players: { select: { playerNameSnapshot: true }, orderBy: { createdAt: 'asc' } },
           },
         },
       },

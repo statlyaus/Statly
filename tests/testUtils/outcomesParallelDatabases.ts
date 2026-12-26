@@ -83,6 +83,9 @@ async function prepareSharedOutcomesRoles(sharedUrl: string): Promise<void> {
       IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'afl_trade_nonproduction_spell_metric_policy_reviewer') THEN
         CREATE ROLE afl_trade_nonproduction_spell_metric_policy_reviewer NOLOGIN;
       END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'afl_trade_nonproduction_factual_policy_reviewer') THEN
+        CREATE ROLE afl_trade_nonproduction_factual_policy_reviewer NOLOGIN;
+      END IF;
       GRANT afl_trade_nonproduction_spell_metric_policy_reviewer TO CURRENT_USER;
       GRANT afl_trade_private_evaluation_coordinator TO CURRENT_USER;
       GRANT afl_trade_current_valuation_refresh_owner TO CURRENT_USER;
