@@ -215,7 +215,8 @@ export function ScoringSettingsPanel({
           compact
           categories={value.categories}
           categoryDirections={value.categoryDirections}
-          disabled={disabled || isLocked}
+          disabled={disabled}
+          locked={isLocked}
           onChange={({ categories, categoryDirections }) =>
             onChange({ ...value, categories, categoryDirections })
           }

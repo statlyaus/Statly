@@ -122,6 +122,9 @@ row back with its tips. A row is marked only when all of this holds:
   count, because each week of them is listed only when the week before is done;
 - the match has not started, and has no result and no player stats.
 
+A whole-season refresh that leaves out a match without marking it logs a warning that names the row, for
+example when a cancelled match leaves the clubs' numbers uneven.
+
 For a row the ETL could not mark, because its old start had passed before a refresh saw the move, there
 is a second check. Every refresh moves a started match from `scheduled` to `in_progress`, so tipping
 ignores a row still `scheduled` after a later refresh of its season, and of two rows for the same clubs

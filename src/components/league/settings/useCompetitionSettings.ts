@@ -14,6 +14,11 @@ import {
   type FixtureDraft,
 } from './competitionSettingsModel';
 
+const LOAD_FAILED = 'Competition settings did not load. Try again in a few minutes.';
+/** A failure can come after the write, so it never says that nothing was saved. */
+const CHANGE_UNCONFIRMED =
+  'We cannot confirm your change was saved. Reload the page to check, then try again.';
+
 /** Loads the league's competition and runs the commissioner's rule, deadline and fixture changes. */
 export function useCompetitionSettings({
   leagueId,
@@ -60,9 +65,9 @@ export function useCompetitionSettings({
         { signal: controller.signal },
         currentUserId
       );
-      const payload = await response.json();
-      if (!response.ok || !payload.success)
-        throw new Error(payload.error ?? 'Failed to load competition.');
+      // An outage can answer with no body, which is not JSON.
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !payload?.success) throw new Error(payload?.error ?? LOAD_FAILED);
       if (controller.signal.aborted || generation !== loadGenerationRef.current) return;
 
       const nextSnapshot = payload.data as CompetitionSnapshot;
@@ -98,7 +103,7 @@ export function useCompetitionSettings({
       ) {
         return;
       }
-      setMessage(error instanceof Error ? error.message : 'Failed to load competition.');
+      setMessage(error instanceof Error ? error.message : LOAD_FAILED);
     } finally {
       if (generation === loadGenerationRef.current) {
         if (loadAbortControllerRef.current === controller) loadAbortControllerRef.current = null;
@@ -128,13 +133,11 @@ export function useCompetitionSettings({
   async function mutate({
     method,
     body,
-    fallbackError,
     readError = (payload) => payload.error,
     onSaved,
   }: {
     method: 'PUT' | 'POST' | 'PATCH';
     body: unknown;
-    fallbackError: string;
     readError?: (payload: CompetitionMutationResponse) => string | undefined;
     onSaved: (payload: CompetitionMutationResponse) => void | Promise<void>;
   }) {
@@ -156,9 +159,11 @@ export function useCompetitionSettings({
         },
         currentUserId
       );
-      const payload = (await response.json()) as CompetitionMutationResponse;
-      if (!response.ok || !payload.success) {
-        throw new Error(readError(payload) ?? fallbackError);
+      const payload = (await response
+        .json()
+        .catch(() => null)) as CompetitionMutationResponse | null;
+      if (!response.ok || !payload?.success) {
+        throw new Error((payload && readError(payload)) ?? CHANGE_UNCONFIRMED);
       }
       if (controller.signal.aborted || generation !== mutationGenerationRef.current) return;
       await onSaved(payload);
@@ -170,7 +175,7 @@ export function useCompetitionSettings({
       ) {
         return;
       }
-      setMessage(error instanceof Error ? error.message : fallbackError);
+      setMessage(error instanceof Error ? error.message : CHANGE_UNCONFIRMED);
     } finally {
       if (generation === mutationGenerationRef.current) {
         if (mutationAbortControllerRef.current === controller) {
@@ -188,7 +193,6 @@ export function useCompetitionSettings({
       body: {
         rules: { ...effectiveRules, excludedAflRounds: parseExcludedRounds(excludedRounds) },
       },
-      fallbackError: 'Failed to save competition rules.',
       onSaved: (payload) => {
         const nextRules = payload.data.rules;
         setRules(nextRules);
@@ -205,7 +209,6 @@ export function useCompetitionSettings({
       body: {
         rules: { ...effectiveRules, excludedAflRounds: parseExcludedRounds(excludedRounds) },
       },
-      fallbackError: 'Competition cannot be published.',
       readError: (payload) => payload.details?.join(' ') ?? payload.error,
       onSaved: async (payload) => {
         setMessage(`Competition published as fixture version ${payload.data.fixtureVersion}.`);
@@ -223,7 +226,6 @@ export function useCompetitionSettings({
         round: Number(fallbackRound),
         fallbackLockAt: new Date(fallbackLockAt).toISOString(),
       },
-      fallbackError: 'Failed to set the fallback deadline.',
       onSaved: async () => {
         setMessage('Round-wide fallback deadline saved.');
         setFallbackLockAt('');
@@ -247,7 +249,6 @@ export function useCompetitionSettings({
           byeMemberId: draft.byeMemberId || null,
         },
       },
-      fallbackError: 'Failed to save the fixture.',
       onSaved: async () => {
         setMessage(
           `Round ${round} fixture saved. Any affected matchup score was cleared, and standings were recalculated when required.`
@@ -261,7 +262,6 @@ export function useCompetitionSettings({
     await mutate({
       method: 'PATCH',
       body: { action: 'DELETE_FIXTURE', round, matchupId },
-      fallbackError: 'Failed to delete the fixture.',
       onSaved: async () => {
         setMessage(`Round ${round} fixture deleted.`);
         await loadSnapshot({ preserveMessage: true });

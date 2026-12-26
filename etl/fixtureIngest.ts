@@ -445,12 +445,27 @@ export async function ingestFixtureRows(
   }
 ): Promise<{ matches: number; written: number }> {
   const matches = buildFixtureMatches(rows, deps.now, { round: deps.round });
-  const stored = await deps.readStored(matches[0].season);
+  const stored: ReadonlyMap<string, Record<string, unknown>> = await deps.readStored(
+    matches[0].season
+  );
   const changed = changedFixtureMatches(holdStartedMatches(matches, stored, deps.now), stored);
   // Only a whole-season page can show that a match has left its round.
   if (deps.round === undefined) {
     const lastRound = Math.max(...rows.map((row) => homeAndAwayRound(row.round_label) ?? 0));
-    changed.push(...leftoverMatches(matches, stored, lastRound, deps.now));
+    const leftovers = leftoverMatches(matches, stored, lastRound, deps.now);
+    changed.push(...leftovers);
+    const settled = new Set([...matches, ...leftovers].map((match) => match.match_uid));
+    const unexplained = [...(stored as ReadonlyMap<string, FixtureMatch>).values()].filter(
+      (match) =>
+        match.data_source !== UNLISTED_DATA_SOURCE &&
+        match.round <= lastRound &&
+        match.status === 'scheduled' &&
+        !settled.has(match.match_uid)
+    );
+    if (unexplained.length > 0) {
+      const uids = unexplained.map((match) => match.match_uid).join(', ');
+      console.warn(`Fixture page does not list ${uids}, and they stay in their rounds.`);
+    }
   }
   if (changed.length > 0) await deps.write(changed);
   return { matches: matches.length, written: changed.length };

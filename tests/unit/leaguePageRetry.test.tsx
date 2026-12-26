@@ -5,6 +5,7 @@ import LeaguePageClient from '@/app/(app)/leagues/[id]/LeaguePageClient';
 
 const mocks = vi.hoisted(() => ({ authenticatedFetch: vi.fn() }));
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { uid: 'user-1' } }) }));
 vi.mock('@/lib/authenticatedFetch', () => ({ authenticatedFetch: mocks.authenticatedFetch }));
 vi.mock('@/components/league/LeagueTabs', () => ({ default: () => <p>League tabs</p> }));

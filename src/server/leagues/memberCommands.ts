@@ -14,6 +14,7 @@ import { writeDraftOrder } from '@/server/draft/draftOrderWriter';
 
 import { withdrawPublishedFixture } from './fixtureWithdrawal';
 import { clearBloodsuckerOnDeparture, splitDraftingMembers } from './leagueFormat';
+import { invalidatePendingTradesForMember } from './pendingTradeInvalidation';
 
 /**
  * Prisma owns league membership. These commands authorize against the persisted league owner and
@@ -63,6 +64,7 @@ async function loadLeagueForCommand(tx: Prisma.TransactionClient, leagueId: stri
       id: true,
       name: true,
       ownerId: true,
+      activeSeasonId: true,
       settings: {
         select: { competitionPublishedAt: true, leagueFormat: true, bloodsuckerMemberId: true },
       },
@@ -431,7 +433,7 @@ export interface DeletedAccountDeparture {
  * Takes an account that is being deleted out of one league, inside the deletion's transaction. A
  * draft that has started and not finished refuses before anything is written: the team holds turns
  * nobody would take, and the order cannot change mid-draft. Otherwise the membership ends (see
- * endMembership) and a league the account owned passes to an active co-commissioner, else the
+ * endMembership), the team's open trades close, and a league the account owned passes to an active co-commissioner, else the
  * active manager who joined first (ties by user id), so someone can still run it. A league with
  * nobody else active keeps its owner. A withdrawn fixture is returned, so the caller can tell the
  * league once the deletion has committed.
@@ -461,6 +463,15 @@ export async function removeDeletedAccountFromLeague(
         payload: { left: true, reason: 'ACCOUNT_DELETED' },
       })
     : null;
+  // Trades belong to a season, so a league without one has none; that never stops a deletion.
+  if (target && ended && league.activeSeasonId) {
+    await invalidatePendingTradesForMember(tx, {
+      leagueId: league.id,
+      seasonId: league.activeSeasonId,
+      memberId: target.id,
+      now: ended.leftAt,
+    });
+  }
   const remaining = ended?.remaining ?? activeMembers;
   const departed = {
     ok: true,

@@ -9,13 +9,18 @@ const prismaMocks = vi.hoisted(() => ({
   leagueStanding: { findMany: vi.fn() },
   leagueLineup: { findMany: vi.fn() },
   leagueMember: { findMany: vi.fn(), findFirst: vi.fn() },
+  aflMatchResult: { findMany: vi.fn().mockResolvedValue([]) },
+  playerExternalIdentity: { findMany: vi.fn().mockResolvedValue([]) },
+  player: { findMany: vi.fn().mockResolvedValue([]) },
 }));
 
-vi.mock('@/lib/prisma', () => ({ prisma: prismaMocks }));
-vi.mock('@/server/etl/etlRoundData', () => ({
+const etlMocks = vi.hoisted(() => ({
   getRoundPlayerStatsResult: vi.fn().mockResolvedValue({ ok: true, stats: [] }),
   getRoundMatchesResult: vi.fn().mockResolvedValue({ ok: true, matches: [] }),
 }));
+
+vi.mock('@/lib/prisma', () => ({ prisma: prismaMocks }));
+vi.mock('@/server/etl/etlRoundData', () => etlMocks);
 
 import {
   loadLeagueMatchupReadModel,
@@ -99,6 +104,116 @@ describe('ladder members', () => {
     ]);
     expect((await load('other'))?.matchups.map((card) => card.id)).toEqual(['other']);
     expect((await load('another-league'))?.matchups.map((card) => card.id)).toEqual(['mine']);
+  });
+
+  it("names the viewer's bye, whichever matchup is open", async () => {
+    const team = (id: string) => ({ id, teamName: `Team ${id}`, teamLogoUrl: null });
+    const row = { round: 1, status: 'SCHEDULED', scores: [] };
+    prismaMocks.leagueMatchup.findMany.mockResolvedValue([
+      {
+        ...row,
+        id: 'other',
+        homeMemberId: 'member-2',
+        awayMemberId: 'member-3',
+        homeMember: team('member-2'),
+        awayMember: team('member-3'),
+      },
+      { ...row, id: 'their-bye', byeMemberId: 'member-4', byeMember: team('member-4') },
+      { ...row, id: 'my-bye', byeMemberId: 'member-1', byeMember: team('member-1') },
+    ]);
+    const load = (matchupId?: string) =>
+      loadLeagueMatchupReadModel({
+        leagueId: 'league-1',
+        userId: 'user-1',
+        canManage: false,
+        matchupId,
+      });
+
+    const viewerBye = { id: 'my-bye', teamName: 'Team member-1', teamLogoUrl: null };
+    const own = await load();
+    expect(own?.matchups.map((card) => card.id)).toEqual(['my-bye']);
+    expect(own?.viewerBye).toEqual(viewerBye);
+    const other = await load('other');
+    expect(other?.matchups.map((card) => card.id)).toEqual(['other']);
+    expect(other?.viewerBye).toEqual(viewerBye);
+    prismaMocks.leagueMember.findFirst.mockResolvedValue({ id: 'member-2' });
+    expect((await load())?.viewerBye).toBeUndefined();
+  });
+
+  it("shows a past round's game for the club a player played for then, not his club now", async () => {
+    const team = (id: string) => ({ id, teamName: `Team ${id}`, teamLogoUrl: null });
+    prismaMocks.leagueCompetitionRound.findMany.mockResolvedValue([
+      { id: 'r1', round: 1, aflRound: 1, status: 'FINAL', season: { year: 2026 } },
+    ]);
+    prismaMocks.leagueMatchup.findMany.mockResolvedValue([
+      {
+        id: 'mine',
+        round: 1,
+        status: 'FINAL',
+        homeMemberId: 'member-1',
+        awayMemberId: 'member-2',
+        homeMember: team('member-1'),
+        awayMember: team('member-2'),
+        scores: [],
+      },
+    ]);
+    prismaMocks.leagueLineup.findMany.mockResolvedValue([
+      {
+        memberId: 'member-1',
+        players: ['moved', 'no-row'].map((playerId, slotIndex) => ({
+          playerId,
+          slot: 'MID',
+          slotIndex,
+          player: { name: playerId, position: 'MID', club: 'Carlton' },
+        })),
+      },
+    ]);
+    etlMocks.getRoundMatchesResult.mockResolvedValueOnce({
+      ok: true,
+      matches: [
+        {
+          match_uid: '2026-R1-GEE-HAW',
+          home_team: 'Geelong',
+          away_team: 'Hawthorn',
+          status: 'final',
+        },
+        {
+          match_uid: '2026-R1-CAR-SYD',
+          home_team: 'Carlton',
+          away_team: 'Sydney',
+          status: 'final',
+        },
+      ],
+    });
+    etlMocks.getRoundPlayerStatsResult.mockResolvedValueOnce({
+      ok: true,
+      stats: [
+        {
+          player_uid: 'moved',
+          match_uid: '2026-R1-GEE-HAW',
+          team: 'Geelong',
+          round: 1,
+          stats: { goals: 2 },
+        },
+      ],
+    });
+
+    const model = await loadLeagueMatchupReadModel({
+      leagueId: 'league-1',
+      userId: 'user-1',
+      canManage: false,
+    });
+
+    expect(
+      model?.matchups[0]?.homeMember?.players.map(({ playerId, club, game }) => [
+        playerId,
+        club,
+        game && 'opponent' in game ? game.opponent : null,
+      ])
+    ).toEqual([
+      ['moved', 'Geelong', 'Hawthorn'],
+      ['no-row', 'Carlton', 'Sydney'],
+    ]);
   });
 
   it('builds the Standings ladder from active members only', async () => {

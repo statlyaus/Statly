@@ -226,6 +226,20 @@ describe('describeLockedPlayers', () => {
     );
   });
 
+  it('says a player of a postponed match can move once it ends', () => {
+    const sam = { playerId: 'a', name: 'Sam Walsh', untilGameEnds: true as const };
+    expect(describeLockedPlayers([sam])).toBe(
+      "Sam Walsh's game has started; he can be moved after it ends."
+    );
+    const nick = { playerId: 'b', name: 'Nick Daicos' };
+    expect(describeLockedPlayers([sam, { ...nick, untilGameEnds: true }])).toBe(
+      'Games have started for Sam Walsh and Nick Daicos; they can be moved after those games end.'
+    );
+    expect(describeLockedPlayers([sam, nick])).toBe(
+      'Games have started for Sam Walsh and Nick Daicos; they can be moved after the round ends.'
+    );
+  });
+
   it('says a started free agent can be picked up after the round ends', () => {
     expect(describeLockedPlayers([{ playerId: 'a', name: 'Sam Walsh' }], 'picked up')).toBe(
       "Sam Walsh's game has started; he can be picked up after the round ends."

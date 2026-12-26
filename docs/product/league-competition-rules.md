@@ -168,7 +168,8 @@ current value is accepted, so the commissioner can still save the rest of the fo
   are included (`src/server/leagues/invitePreview.ts`).
 - Deleting a Statly account is refused, with nothing changed, while any of the account's leagues has
   a draft that has started and not finished (409, code `draft-running`, naming the league). Otherwise
-  each league is handled under its League row lock: the membership ends; before the draft, the team
+  each league is handled under its League row lock: the membership ends and every open trade to or
+  from the team closes as `INVALIDATED` (reason `PARTICIPANT_INACTIVE`), in the same transaction; before the draft, the team
   leaves the draft order, a departing Bloodsucker is cleared, as when a manager leaves, and a
   published fixture is withdrawn; after the draft, the order, slots and fixture stay. A league the account owned passes to an active co-commissioner,
   else the active manager who joined first (ties by user id), and keeps its owner only when nobody
@@ -654,6 +655,11 @@ round has ended.
 
 Autosub results must be deterministic and auditable from saved lineup state, fixture/participation
 evidence, slot eligibility, and candidate order.
+
+When two scoring runs of a round overlap, the first to make an autosub scores the round. The other
+stands down: it scores nothing and answers `OVERTAKEN_BY_ANOTHER_RUN` (409 on the commissioner route).
+The scheduled job reports that round as `stoodDownRound`, not as scored or failed, and leaves the
+league's later rounds to the other run or its next one.
 
 ## Standings and finals
 

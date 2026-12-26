@@ -29,6 +29,8 @@ import {
 export interface LockedPlayer {
   playerId: string;
   name: string;
+  /** Held only by a postponed match of an earlier round, so he is free once that match is over. */
+  untilGameEnds?: true;
 }
 
 /** What has happened in one open round behind the newest started one, by club (`clubKey`). */
@@ -196,7 +198,8 @@ export async function findPlayersLockedForMove({
     where: { id: { in: uniquePlayerIds } },
     select: { id: true, name: true, club: true },
   });
-  const lockedPlayerIds = new Set(
+  const lockedPlayerIds = new Set<string>();
+  const playingEarlierIds = new Set(
     players
       .filter(({ club }) =>
         earlierRounds.some((games) => club && games.playingClubs.has(clubKey(club)))
@@ -218,8 +221,12 @@ export async function findPlayersLockedForMove({
     }
   }
   const lockedPlayers = players
-    .filter((player) => lockedPlayerIds.has(player.id))
-    .map((player) => ({ playerId: player.id, name: player.name }));
+    .filter((player) => lockedPlayerIds.has(player.id) || playingEarlierIds.has(player.id))
+    .map((player) => ({
+      playerId: player.id,
+      name: player.name,
+      ...(lockedPlayerIds.has(player.id) ? {} : { untilGameEnds: true as const }),
+    }));
   return { ok: true, lockedPlayers, earlierRounds };
 }
 
@@ -228,11 +235,15 @@ export function describeLockedPlayers(
   move: 'moved' | 'picked up' | 'dropped' = 'moved'
 ): string {
   if (lockedPlayers.length === 1) {
-    return `${lockedPlayers[0]!.name}'s game has started; he can be ${move} after the round ends.`;
+    const [{ name, untilGameEnds }] = lockedPlayers as [LockedPlayer];
+    return `${name}'s game has started; he can be ${move} after ${untilGameEnds ? 'it' : 'the round'} ends.`;
   }
   const names = lockedPlayers.map((player) => player.name);
   const list = `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
-  return `Games have started for ${list}; they can be ${move} after the round ends.`;
+  const until = lockedPlayers.every((player) => player.untilGameEnds)
+    ? 'those games end'
+    : 'the round ends';
+  return `Games have started for ${list}; they can be ${move} after ${until}.`;
 }
 
 type LineupCleanupDb = Pick<
