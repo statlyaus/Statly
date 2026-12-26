@@ -1,7 +1,8 @@
 import type { Prisma } from '@prisma/client';
 
 import { ratioImpacts, type RatioTotals } from '@/lib/players/ratioStats';
-import { readSeasonRatioTotals } from '@/lib/players/readPerGameValue';
+import { readSeasonRatioTotals, readSeasonTotalValue } from '@/lib/players/readPerGameValue';
+import type { DraftPlayerSeasonSummary } from '@/types/draft';
 import {
   categoryAggregation,
   FANTASY_CATEGORY_KEYS,
@@ -23,10 +24,12 @@ type DraftPlayerStatsProjection = {
   avgPoints?: number;
   averagePoints?: number;
   fantasyPoints?: number;
+  seasonClub?: string;
   gamesPlayed: number;
   statsSeason: number;
   availableStatSeasons: number[];
   stats: Partial<PlayerStats>;
+  seasonTotals?: Partial<PlayerStats>;
   ratioTotals: CategoryRatioTotals;
 };
 
@@ -55,7 +58,9 @@ export type AvailableDraftPlayerSource = {
   id: string;
   name: string;
   position: string;
+  previousPosition?: string | null;
   club: string;
+  injuryStatus?: 'healthy' | 'questionable' | 'injured' | 'out';
 };
 
 export type DraftPlayerStatsLookup = ReturnType<typeof buildDraftPlayerStatsLookup>;
@@ -187,10 +192,16 @@ function projectDraftPlayerStats(
 
   const statLine = projectLeaguePlayerStatLine(player, FANTASY_CATEGORY_KEYS, selectedSeason);
   const stats: Partial<PlayerStats> = {};
+  const seasonTotals: Partial<PlayerStats> = {};
 
   for (const key of FANTASY_CATEGORY_KEYS) {
     const value = statLine.values[key];
     if (typeof value === 'number' && Number.isFinite(value)) stats[key] = roundStat(value);
+
+    const totalValue = readSeasonTotalValue(seasonSource, key);
+    if (typeof totalValue === 'number' && Number.isFinite(totalValue)) {
+      seasonTotals[key] = roundStat(totalValue);
+    }
   }
 
   if (Object.keys(stats).length === 0) return null;
@@ -212,10 +223,12 @@ function projectDraftPlayerStats(
           averagePoints: score,
           fantasyPoints: score,
         }),
+    ...(seasonSource.club ? { seasonClub: seasonSource.club } : {}),
     gamesPlayed: statLine.gamesPlayed,
     statsSeason: selectedSeason,
     availableStatSeasons: seasonOptions.availableSeasons,
     stats,
+    seasonTotals,
     ratioTotals,
   };
 }
@@ -303,10 +316,97 @@ export function buildAvailableDraftPlayer(
     id: player.id,
     name: player.name,
     position: player.position,
+    ...(player.previousPosition !== undefined ? { previousPosition: player.previousPosition } : {}),
+    ...(player.injuryStatus ? { injuryStatus: player.injuryStatus } : {}),
     club: player.club,
     isAvailable: true,
     // Kept as an undefined compatibility field until roster and waiver adapters stop reading it.
     statsTotal: undefined,
     ...statsLookup?.byId.get(player.id),
   };
+}
+
+/**
+ * Up to 3 seasons including `selectedSeason` (and `selectedSeason - 1` when stored, for YoY),
+ * reusing the primary lookup so single-season callers make no extra reads.
+ */
+export async function loadRecentDraftSeasonLookups(options: {
+  selectedSeason: number;
+  availableSeasons: readonly number[];
+  primaryLookup: DraftPlayerStatsLookup | null;
+}): Promise<{
+  recentSeasonYears: number[];
+  lookupsBySeason: Map<number, DraftPlayerStatsLookup | null>;
+}> {
+  const priorSeason = options.selectedSeason - 1;
+  const prioritized = [
+    options.selectedSeason,
+    ...(options.availableSeasons.includes(priorSeason) ? [priorSeason] : []),
+    ...options.availableSeasons,
+  ];
+  const recentSeasonYears = Array.from(new Set(prioritized))
+    .filter((season) => Number.isInteger(season) && season > 0)
+    .slice(0, 3)
+    .sort((a, b) => b - a);
+
+  const lookupsBySeason = new Map<number, DraftPlayerStatsLookup | null>();
+  lookupsBySeason.set(options.selectedSeason, options.primaryLookup);
+
+  const extraSeasons = recentSeasonYears.filter((season) => season !== options.selectedSeason);
+  if (extraSeasons.length > 0) {
+    const extraLookups = await Promise.all(
+      extraSeasons.map(async (season) => {
+        try {
+          return [season, await loadDraftPlayerStatsLookup({ season })] as const;
+        } catch {
+          return [season, null] as const;
+        }
+      })
+    );
+    for (const [season, lookup] of extraLookups) {
+      lookupsBySeason.set(season, lookup);
+    }
+  }
+
+  return { recentSeasonYears, lookupsBySeason };
+}
+
+export function buildMultiSeasonPlayerSummaries(input: {
+  cohortPlayers: readonly AvailableDraftPlayerSource[];
+  targetPlayerIds?: ReadonlySet<string>;
+  recentSeasonYears: readonly number[];
+  lookupsBySeason: ReadonlyMap<number, DraftPlayerStatsLookup | null>;
+  selectedCategories: readonly (FantasyCategoryKey | string)[];
+  categoryDirections?: Partial<Record<FantasyCategoryKey, CategoryDirection>> | null;
+}): Map<string, DraftPlayerSeasonSummary[]> {
+  const categories = validSelectedCategories(input.selectedCategories);
+  const summariesByPlayerId = new Map<string, DraftPlayerSeasonSummary[]>();
+
+  for (const season of input.recentSeasonYears) {
+    const lookup = input.lookupsBySeason.get(season) ?? null;
+    const seasonCohort = input.cohortPlayers.map((player) =>
+      buildAvailableDraftPlayer(player, lookup)
+    );
+    const zScores = calculateStatlyZScores(seasonCohort, categories, input.categoryDirections);
+
+    for (const player of input.cohortPlayers) {
+      if (input.targetPlayerIds && !input.targetPlayerIds.has(player.id)) continue;
+      const projection = lookup?.byId.get(player.id);
+      const zScore = zScores.get(player.id);
+      const list = summariesByPlayerId.get(player.id) ?? [];
+      list.push({
+        season,
+        ...(projection?.seasonClub ? { club: projection.seasonClub } : {}),
+        gamesPlayed: projection?.gamesPlayed ?? 0,
+        stats: projection?.stats ?? {},
+        seasonTotals: projection?.seasonTotals ?? {},
+        statlyZScore: zScore?.score ?? 0,
+        statlyZBreakdown: zScore?.breakdown ?? [],
+        statlyZMissingCategories: zScore?.missingCategories ?? categories,
+      });
+      summariesByPlayerId.set(player.id, list);
+    }
+  }
+
+  return summariesByPlayerId;
 }

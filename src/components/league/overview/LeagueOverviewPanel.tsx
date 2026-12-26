@@ -122,6 +122,18 @@ export function LeagueOverviewPanel({
   const freeTeamSlots = Math.max(openTeamSlots - unclaimedTeams, 0);
   // A team can leave after the draft. Its place cannot be refilled, so there is nothing to set up.
   const draftCompleted = league.draftReadiness?.status === 'completed';
+  const showChecklist =
+    isCommissioner &&
+    !draftCompleted &&
+    (openTeamSlots > 0 || draftNeedsCommissioner(league, draftBlockers));
+  const scheduledDraftLabel = league.draftDate
+    ? formatLeagueDateTime(league.draftDate, league.timeZone)
+    : null;
+  const canOpenDraftFromCard =
+    !showChecklist &&
+    (league.draftReadiness?.status === 'live' ||
+      league.draftReadiness?.status === 'scheduled' ||
+      Boolean(league.draftDate));
   const premier = premierOf(standings);
 
   return (
@@ -162,9 +174,7 @@ export function LeagueOverviewPanel({
       ) : null}
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-5">
-          {isCommissioner &&
-          !draftCompleted &&
-          (openTeamSlots > 0 || draftNeedsCommissioner(league, draftBlockers)) ? (
+          {showChecklist ? (
             <SetupChecklist
               league={league}
               memberCount={activeMembers.length}
@@ -174,35 +184,43 @@ export function LeagueOverviewPanel({
             />
           ) : null}
 
-          {!isCommissioner && !hasResults && !draftCompleted ? (
+          {!hasResults && !draftCompleted ? (
             <OverviewCard id="overview-draft-status-heading" title="Before the draft">
               <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0 space-y-0.5">
                   <p className="text-sm font-semibold text-foreground">
-                    {league.draftDate
-                      ? (formatLeagueDateTime(league.draftDate, league.timeZone) ??
-                        draftStatusLabel)
-                      : draftStatusLabel}
+                    {showChecklist
+                      ? 'Prepare your draft board'
+                      : (scheduledDraftLabel ?? 'Prepare your draft board')}
                   </p>
                   <p className="text-sm text-muted-foreground">
                     {league.draftReadiness?.status === 'live'
                       ? 'The draft room is live. Join now to make your picks.'
-                      : league.draftDate || league.draftReadiness?.status === 'scheduled'
-                        ? 'Open the draft room to queue players or star your watchlist targets.'
-                        : 'Your commissioner will set the draft time once teams are ready.'}
+                      : 'Compare this year, last year, and 2 years ago, check position changes, and queue your targets.'}
                   </p>
                 </div>
-                {league.draftReadiness?.status === 'live' ||
-                league.draftReadiness?.status === 'scheduled' ||
-                Boolean(league.draftDate) ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  {canOpenDraftFromCard ? (
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('draft')}
+                      className={buttonStyles({ variant: 'primary', className: 'shrink-0' })}
+                    >
+                      Open draft
+                    </button>
+                  ) : null}
                   <button
                     type="button"
-                    onClick={() => onNavigate('draft')}
-                    className={buttonStyles({ variant: 'primary', className: 'shrink-0' })}
+                    onClick={() => onNavigate('players')}
+                    className={buttonStyles({
+                      variant:
+                        !showChecklist && !canOpenDraftFromCard && !premier ? 'primary' : 'outline',
+                      className: 'shrink-0',
+                    })}
                   >
-                    Open draft
+                    Research players
                   </button>
-                ) : null}
+                </div>
               </div>
             </OverviewCard>
           ) : null}

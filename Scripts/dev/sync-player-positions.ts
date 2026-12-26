@@ -13,6 +13,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { PrismaClient } from '@prisma/client';
+import { describePositionChange } from '../../src/lib/players/positionChange';
 import {
   parseFootywirePositionNdjson,
   planPositionSync,
@@ -91,9 +92,16 @@ async function main() {
     for (let index = 0; index < plan.updates.length; index += chunkSize) {
       const chunk = plan.updates.slice(index, index + chunkSize);
       await prisma.$transaction(
-        chunk.map((update) =>
-          prisma.player.update({ where: { id: update.playerId }, data: { position: update.to } })
-        )
+        chunk.map((update) => {
+          const eligibilityChanged = describePositionChange(update.to, update.from).hasChanged;
+          return prisma.player.update({
+            where: { id: update.playerId },
+            data: {
+              position: update.to,
+              ...(eligibilityChanged ? { previousPosition: update.from } : {}),
+            },
+          });
+        })
       );
     }
     console.log(`Wrote ${plan.updates.length} positions.`);
