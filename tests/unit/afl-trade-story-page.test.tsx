@@ -3,7 +3,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AflTradeStoryPage, headline } from '@/components/aflTradeStory/AflTradeStoryPage';
 import { BidMatchShareCard } from '@/components/aflTradeStory/BidMatchShareCard';
-import { pavBar } from '@/components/aflTradeStory/TradePlayerCards';
+import { pavBar, TradePlayerCards } from '@/components/aflTradeStory/TradePlayerCards';
+import { bidSharesByPickId } from '@/components/aflTradeStory/tradePageModel';
 import { TradeTree } from '@/components/aflTradeStory/TradeTree';
 import { aflTradeStorySamples } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
 import type { AflTradeAssetLedgerBidMatch } from '@/server/aflTradeIntelligence/valuation/assetLedgerContracts';
@@ -495,6 +496,36 @@ describe('private trade page: values not in yet', () => {
     expect(card).toContain('Traded to Fremantle in 2026 · value is final');
     expect(card).toContain('PAV produced');
     expect(card).not.toContain('expected');
+  });
+
+  it('says whose value still moves when a pick carries a second player and the first moved on', () => {
+    const { story } = model(TRADE.cameron);
+    const player = story.players[0]!;
+    const bid = {
+      match: {
+        pricing: { status: 'shared', leftover: { spentNativePickId: 'native-1' } },
+        spentPicks: [{ nativePickId: 'native-1', pickId: player.assetId }],
+      },
+      leftoverPlayers: [{ name: 'Ty Gallop', whole: false }],
+    } as unknown as AflTradePageBidMatch;
+    const outcome = {
+      kind: 'bid_share',
+      playerId: 'player:n',
+      playerName: 'Sam Marshall',
+      clubId: player.clubId,
+      clubName: 'Geelong',
+      stint: 'open',
+    } as unknown as typeof player.outcome;
+    const tradedOn = { clubId: 'club:mel', clubName: 'Melbourne', year: 2026 };
+    const { container } = render(
+      <TradePlayerCards
+        story={{ ...story, players: [{ ...player, outcome, stillAtClub: false, tradedOn }] }}
+        shares={bidSharesByPickId([bid])}
+      />
+    );
+    expect(textOf(container)).toContain(
+      'Sam Marshall traded to Melbourne in 2026 · value will move with Ty Gallop'
+    );
   });
 
   it('gives an at-trade value not in yet its reason, and footnotes an at-trade star', () => {

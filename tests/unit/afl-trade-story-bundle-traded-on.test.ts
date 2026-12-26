@@ -196,6 +196,7 @@ describe('closeAflTradeStoryBundleTradedOnStints', () => {
         pricing: {
           status: 'shared',
           leftover: {
+            spentNativePickId: 'native-p',
             use: {
               status: 'selected',
               selectionNumber: 13,
@@ -205,8 +206,10 @@ describe('closeAflTradeStoryBundleTradedOnStints', () => {
           },
         },
         spentPicks: [
-          ...(nomineeAlone ? [{ pickId: 'q', use: 'full', share: 0.6 }] : []),
-          { pickId: 'p', use: 'partial', share: 0.4 },
+          ...(nomineeAlone
+            ? [{ nativePickId: 'native-q', pickId: 'q', use: 'full', share: 0.6 }]
+            : []),
+          { nativePickId: 'native-p', pickId: 'p', use: 'partial', share: 0.4 },
         ],
       };
       const result = closeAflTradeStoryBundleTradedOnStints(

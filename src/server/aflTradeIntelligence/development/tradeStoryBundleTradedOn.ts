@@ -58,7 +58,10 @@ export function closeAflTradeStoryBundleTradedOnStints(value: unknown): AflTrade
   const matches = bidMatches.map(({ match }) => match);
   for (const match of matches) {
     const parts = aflTradeAssetLedgerLeftoverParts(matches, match);
-    const last = match.spentPicks.find(({ use }) => use === 'partial');
+    const leftover = match.pricing.status === 'shared' ? match.pricing.leftover : null;
+    const last = match.spentPicks.find(
+      ({ nativePickId }) => nativePickId === leftover?.spentNativePickId
+    );
     if (parts.length === 0 || match.nominee === null || match.clubId === null || !last?.pickId)
       continue;
     const nomineeOn = tradedOn(match.nominee.playerId, match.clubId, match.draftYear);
