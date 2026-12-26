@@ -8,6 +8,5 @@ const config = getDefaultConfig(__dirname);
 // nothing outside this folder is installed in a store build.
 config.watchFolders = [...(config.watchFolders ?? []), path.resolve(__dirname, '../src')];
 config.resolver.nodeModulesPaths = [path.resolve(__dirname, 'node_modules')];
-config.resolver.disableHierarchicalLookup = true;
 
 module.exports = config;
