@@ -324,7 +324,7 @@ describe('private trade page: the headline', () => {
       },
     };
     expect(headline(flipped)).toBe('Geelong are ahead so far');
-    expect(headline(model(TRADE.wbdNth))).toBe('North Melbourne are ahead so far');
+    expect(headline(model(TRADE.geeWbd))).toBe('Western Bulldogs are ahead so far');
   });
 
   it('calls a trade level when its nets read 0.0, in neutral ink', () => {
@@ -427,7 +427,8 @@ describe('private trade page: the headline', () => {
       .map(textOf);
     const nets = cameron.story.nets.tradeAlone;
     expect(stops).toHaveLength(nets[0]!.line.length);
-    expect(stops[0]).toMatch(/^At the trade, 2020: (level|.+ ahead by \d+\.\d PAV)$/u);
+    // A pick had no slot yet at the trade, so that stop names no club (owner, 2026-12-26).
+    expect(stops[0]).toBe('At the trade, 2020: too early to call');
     expect(stops.at(-1)).toMatch(/^End of 2026: .+ ahead by \d+\.\d PAV$/u);
     expect(stops.some((stop) => /^2020 draft: /u.test(stop))).toBe(true);
   });
@@ -452,6 +453,23 @@ describe('private trade page: values not in yet', () => {
     const players = section('Who they ended up with');
     const card = within(players).getByRole('heading', { name: /Jeremy Cameron/u }).parentElement!;
     expect(textOf(card)).toContain('From GWS. Estimate not in yet.');
+  });
+
+  it('says where a player traded on went, not that he is still at the club', () => {
+    const cameron = model(TRADE.cameron);
+    const player = cameron.story.players[0]!;
+    const tradedOn = { clubId: 'club:fre', clubName: 'Fremantle', year: 2026 };
+    const moved: AflTradePageModel = {
+      ...cameron,
+      story: { ...cameron.story, players: [{ ...player, stillAtClub: false, tradedOn }] },
+    };
+    render(<AflTradeStoryPage model={moved} />);
+    const card = section('Who they ended up with');
+    expect(textOf(card)).toContain(
+      'Traded to Fremantle in 2026 · value still includes what he was expected to add'
+    );
+    expect(textOf(card)).toContain('PAV, produced plus expected');
+    expect(textOf(card)).not.toMatch(/still at Geelong|value is final/iu);
   });
 
   it('gives an at-trade value not in yet its reason, and footnotes an at-trade star', () => {

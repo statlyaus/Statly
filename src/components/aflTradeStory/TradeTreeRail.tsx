@@ -6,11 +6,12 @@ import {
   ARRIVE,
   INTRO_MS,
   ease,
-  leaderOf,
   linearAt,
   marginAt,
+  marginInk,
   marginText,
   railTop,
+  whoText,
 } from './marginMotion';
 import type { TreeMargin, TreeMarginPoint } from './tradeTreeModel';
 import {
@@ -85,31 +86,30 @@ export function TradeTreeRail({
   const railTopY = mid - half - 40;
   const railBottomY = mid + half + 40;
   const scale = [top, top / 2, 0, -top / 2, -top];
-  const colourOf = (value: number) => (value >= 0 ? colours.upper : colours.lower);
   // A tick the knob passes over steps aside, so the bend never runs through its label.
   const tickHidden = (tick: number, cy: number) => Math.abs(y(tick) - cy) < 30;
 
   const draw = useCallback(
-    (value: number, { label, pendingCount }: TreeMarginPoint) => {
+    (value: number, point: TreeMarginPoint) => {
       const cy = y(value);
-      const leader = leaderOf(value, margin.upper, margin.lower);
+      const ink = marginInk(value, point, colours);
       line.current?.setAttribute('d', railPath(cy, railTopY, railBottomY));
       knob.current?.setAttribute('cy', String(cy));
       dot.current?.setAttribute('cy', String(cy));
-      dot.current?.setAttribute('fill', value >= 0 ? colours.upper : colours.lower);
+      dot.current?.setAttribute('fill', ink);
       if (who.current) {
         who.current.setAttribute('y', String(cy - 16));
-        who.current.setAttribute('fill', value >= 0 ? colours.upper : colours.lower);
-        who.current.textContent = leader ?? '';
+        who.current.setAttribute('fill', ink);
+        who.current.textContent = whoText(value, point, margin);
       }
       if (big.current) {
         big.current.setAttribute('y', String(cy + 6));
-        big.current.setAttribute('fill', value >= 0 ? colours.upper : colours.lower);
-        big.current.textContent = marginText(value, pendingCount);
+        big.current.setAttribute('fill', ink);
+        big.current.textContent = marginText(value, point.pendingCount);
       }
       if (when.current) {
         when.current.setAttribute('y', String(cy + 24));
-        when.current.textContent = label;
+        when.current.textContent = point.label;
       }
       ticks.current.forEach((tick, at) => {
         if (tick) tick.style.opacity = tickHidden(scale[at]!, cy) ? '0' : '1';
@@ -183,6 +183,9 @@ export function TradeTreeRail({
   }, []);
 
   const cy = y(last.value);
+  const ink = marginInk(last.value, last, colours);
+  // The rail's two ends say which way each club is ahead, or only name them when it cannot be called.
+  const end = last.tooEarly ? '' : ' ahead';
   return (
     <div ref={holder} className="tt-rail">
       <svg aria-hidden="true" viewBox={`0 0 ${RAIL_W} ${height}`}>
@@ -194,7 +197,8 @@ export function TradeTreeRail({
           fontWeight="700"
           fill={colours.upper}
         >
-          {margin.upper} ahead
+          {margin.upper}
+          {end}
         </text>
         <text
           x={RAIL_W - 4}
@@ -204,7 +208,8 @@ export function TradeTreeRail({
           fontWeight="700"
           fill={colours.lower}
         >
-          {margin.lower} ahead
+          {margin.lower}
+          {end}
         </text>
         {/* The scale's unit, over its column of values. */}
         <text
@@ -254,7 +259,7 @@ export function TradeTreeRail({
           stroke="var(--foreground)"
           strokeWidth="2"
         />
-        <circle ref={dot} cx={X - 8} cy={cy} r="4" fill={colourOf(last.value)} />
+        <circle ref={dot} cx={X - 8} cy={cy} r="4" fill={ink} />
         <text
           ref={who}
           x={X - 34}
@@ -262,9 +267,9 @@ export function TradeTreeRail({
           textAnchor="end"
           fontSize="14"
           fontWeight="700"
-          fill={colourOf(last.value)}
+          fill={ink}
         >
-          {leaderOf(last.value, margin.upper, margin.lower) ?? ''}
+          {whoText(last.value, last, margin)}
         </text>
         <text
           ref={big}
@@ -273,7 +278,7 @@ export function TradeTreeRail({
           textAnchor="end"
           fontSize="22"
           fontWeight="900"
-          fill={colourOf(last.value)}
+          fill={ink}
           className="tt-svg-num"
         >
           {marginText(last.value, last.pendingCount)}

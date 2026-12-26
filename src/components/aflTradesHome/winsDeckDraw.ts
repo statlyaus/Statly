@@ -207,7 +207,7 @@ export function drawDeal(
   ctx.arc(x, MIDLINE - h, 2.5, 0, Math.PI * 2);
   ctx.arc(x, MIDLINE + h, 2.5, 0, Math.PI * 2);
   ctx.fill();
-  const text = `${point.reading}: ${point.value}`;
+  const text = `${point.reading}: ${point.value}${point.standing === 'early' ? '*' : ''}`;
   ctx.font = `600 12px ${paint.font}`;
   const width = ctx.measureText(text).width + 14;
   const left = Math.max(4, Math.min(CHART_WIDTH - width - 4, x - width / 2));

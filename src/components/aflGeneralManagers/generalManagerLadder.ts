@@ -24,6 +24,8 @@ export interface GeneralManagerLadderRow {
   readonly perDeal: number;
   /** A credited tenure rests on one source or an inferred month. */
   readonly unconfirmed: boolean;
+  /** A value in one of the trades is not in yet, so the net will move: starred, as on the club ladder. */
+  readonly provisional: boolean;
 }
 
 export interface GeneralManagerLadder {
@@ -74,6 +76,7 @@ export function generalManagerLadder(
       deals: number;
       net: number;
       unconfirmed: boolean;
+      provisional: boolean;
     }
   >();
   let uncredited = 0;
@@ -98,11 +101,13 @@ export function generalManagerLadder(
           deals: 0,
           net: 0,
           unconfirmed: false,
+          provisional: false,
         };
         total.years.push(story.year);
         total.deals += 1;
         total.net += result.net / holders.length;
         total.unconfirmed ||= !holder.confirmed;
+        total.provisional ||= result.provisional;
         totals.set(key, total);
       }
     }
@@ -116,6 +121,7 @@ export function generalManagerLadder(
       net: total.net,
       perDeal: total.net / total.deals,
       unconfirmed: total.unconfirmed,
+      provisional: total.provisional,
     }))
     .sort((left, right) => right.net - left.net || left.person.localeCompare(right.person));
   return { rows, uncredited, projected };

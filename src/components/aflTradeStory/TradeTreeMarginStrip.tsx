@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 
-import { ease, leaderOf, marginAt, marginText, railTop } from './marginMotion';
+import { ease, marginAt, marginInk, marginText, railTop, whoText } from './marginMotion';
+import { TOO_EARLY } from './tradePageModel';
 import type { TreeMargin, TreeMarginPoint } from './tradeTreeModel';
 import { canAnimate, type RailColours } from './tradeTreeRailMotion';
 
@@ -55,19 +56,21 @@ export function TradeTreeMarginStrip({
     [mid, top]
   );
   const scale = [top, top / 2, 0, -top / 2, -top];
-  // Room for "End of 2026", or the longer club name (Geist 700 is about 0.58em a letter), either
+  // Room for "End of 2026", "Too early to call" or the longer club name (Geist 700 is about 0.58em a letter), either
   // side of the labels' centre.
   const room = Math.max(
     70,
-    (Math.max(margin.upper.length, margin.lower.length) * 15 * 0.58) / 2 + inset + 4
+    (Math.max(margin.upper.length, margin.lower.length, TOO_EARLY.length) * 15 * 0.58) / 2 +
+      inset +
+      4
   );
   const labelX = (cx: number) => Math.max(room, Math.min(width - room, cx));
   const tickHidden = (tick: number, cx: number) => Math.abs(x(tick) - cx) < 26;
 
   const draw = useCallback(
-    (value: number, { label, pendingCount }: TreeMarginPoint) => {
+    (value: number, point: TreeMarginPoint) => {
       const cx = x(value);
-      const colour = value >= 0 ? colours.upper : colours.lower;
+      const colour = marginInk(value, point, colours);
       line.current?.setAttribute('d', stripPath(cx, width, inset));
       knob.current?.setAttribute('cx', String(cx));
       dot.current?.setAttribute('cx', String(cx));
@@ -75,16 +78,16 @@ export function TradeTreeMarginStrip({
       if (who.current) {
         who.current.setAttribute('x', String(labelX(cx)));
         who.current.setAttribute('fill', colour);
-        who.current.textContent = leaderOf(value, margin.upper, margin.lower) ?? '';
+        who.current.textContent = whoText(value, point, margin);
       }
       if (big.current) {
         big.current.setAttribute('x', String(labelX(cx)));
         big.current.setAttribute('fill', colour);
-        big.current.textContent = marginText(value, pendingCount);
+        big.current.textContent = marginText(value, point.pendingCount);
       }
       if (when.current) {
         when.current.setAttribute('x', String(labelX(cx)));
-        when.current.textContent = label;
+        when.current.textContent = point.label;
       }
       ticks.current.forEach((tick, at) => {
         if (tick) tick.style.opacity = tickHidden(scale[at]!, cx) ? '0' : '1';
@@ -127,7 +130,7 @@ export function TradeTreeMarginStrip({
   }, []);
 
   const cx = x(last.value);
-  const colour = last.value >= 0 ? colours.upper : colours.lower;
+  const colour = marginInk(last.value, last, colours);
   // The checkpoint, then the club ahead, then the margin, as the rail stacks them; the clubs' names
   // also sit at the strip's two ends (owner, 2026-11-28).
   const stripWhen = last.label;
@@ -207,7 +210,7 @@ export function TradeTreeMarginStrip({
         fontWeight="700"
         fill={colour}
       >
-        {leaderOf(last.value, margin.upper, margin.lower) ?? ''}
+        {whoText(last.value, last, margin)}
       </text>
       <text
         ref={big}

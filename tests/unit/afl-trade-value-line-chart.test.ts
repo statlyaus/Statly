@@ -102,8 +102,9 @@ describe('value line chart: words', () => {
     expect(valueLineTakeaway(pair('Geelong', 'GWS', RISING))).toBe(
       'GWS are ahead at the end of 2026, with a net of +55.0 PAV.'
     );
+    // A value not in yet at the latest checkpoint: no club is named (owner, 2026-12-26).
     expect(valueLineTakeaway(pair('Geelong', 'GWS', RISING, [9]))).toBe(
-      'GWS are ahead at the end of 2026, with a net of +55.0* PAV.'
+      'It is too early to call who is ahead, because a value is not in yet.'
     );
     expect(
       valueLineTakeaway([
@@ -314,7 +315,16 @@ describe('value line chart: end labels', () => {
     for (const nets of [RISING, [...RISING.slice(0, -1), -207.8]]) {
       const chart = valueLineChart(pair('Western Bulldogs', 'GWS', nets, [nets.length - 1]), 324);
       for (const label of chart.endLabels)
-        expect(chart.plot.right + 8 + label.text.length * 7, label.text).toBeLessThanOrEqual(324);
+        expect(chart.endLabelX + label.text.length * 7, label.text).toBeLessThanOrEqual(324);
     }
+  });
+
+  it('stands two pixels further off a hollow marker, whose ring is wider than a filled one', () => {
+    const gap = (pendingAt: number[]) => {
+      const chart = valueLineChart(pair('Geelong', 'GWS', RISING, pendingAt), 720);
+      return chart.endLabelX - chart.plot.right;
+    };
+    expect(gap([])).toBe(8);
+    expect(gap([RISING.length - 1])).toBe(10);
   });
 });

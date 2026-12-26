@@ -19,6 +19,11 @@ describe('/sitemap.xml', () => {
     ]);
   });
 
+  it('fails, rather than caching a short list, when the bundle cannot load', async () => {
+    listStories.mockResolvedValue({ available: false, reason: 'failed' });
+    await expect(sitemap()).rejects.toThrow('could not be loaded');
+  });
+
   it('adds the trade list, method, every trade and every club once, by its name, while the trades are available', async () => {
     listStories.mockResolvedValue({
       available: true,

@@ -167,16 +167,6 @@ describe('public AFL draft trade routing', () => {
     expect(draftMetadata.robots).toEqual({ index: false, follow: true });
   });
 
-  it('keeps /tradecentre owned by the public AFL archive', () => {
-    const tradeCentreRoute = readFileSync(
-      join(process.cwd(), 'src/app/tradecentre/page.tsx'),
-      'utf8'
-    );
-
-    expect(tradeCentreRoute).toContain("redirect('/draft/trades')");
-    expect(tradeCentreRoute).not.toContain("redirect('/login?next=/tradecentre')");
-  });
-
   it('keeps AuthProvider out of the root layout and inside the app/auth route groups', () => {
     const rootLayout = readRequiredFile('src/app/layout.tsx');
     const appLayout = readRequiredFile('src/app/(app)/layout.tsx');

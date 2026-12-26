@@ -27,6 +27,8 @@ export interface AflTradeStoryListResult {
 export interface AflTradeStoryListLinePoint {
   readonly season: number | null;
   readonly net: number;
+  /** Set while a value was not in yet at that point, so its net says nothing about who was ahead. */
+  readonly pending?: true;
 }
 
 export interface AflTradeStoryListNames {
@@ -34,6 +36,20 @@ export interface AflTradeStoryListNames {
   readonly players: ReadonlyMap<string, string>;
   readonly labels: ReadonlyMap<string, string>;
 }
+
+/** A line point, marked only when part of its net is missing so the list stays small. */
+const linePoint = (
+  season: number | null,
+  {
+    net,
+    provisional,
+    pending,
+  }: AflTradeValueLines['content']['trades'][number]['clubs'][number]['atTrade']
+): AflTradeStoryListLinePoint => ({
+  season,
+  net,
+  ...(provisional || pending.length > 0 ? { pending: true as const } : {}),
+});
 
 /** Every trade's results by transaction id. A leg with no name anywhere fails, as the story does. */
 export function aflTradeStoryListResults(
@@ -82,10 +98,10 @@ export function aflTradeStoryListResults(
           received: receivedLegs.map((leg) => label(leg.transferId)),
           receivedValues: receivedLegs.map((leg) => legValue(leg.transferId)),
           line: [
-            { season: null, net: club.atTrade.net },
+            linePoint(null, club.atTrade),
             ...club.points
               .filter(({ checkpoint }) => checkpoint.kind === 'season_end')
-              .map(({ checkpoint, net }) => ({ season: checkpoint.season, net })),
+              .map((point) => linePoint(point.checkpoint.season, point)),
           ],
         };
       });

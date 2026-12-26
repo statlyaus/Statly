@@ -132,6 +132,7 @@ export function GeneralManagersTable({ rows }: { rows: readonly GeneralManagerLa
                 )}
               >
                 {formatSigned(row.perDeal)}
+                <PartNotValued row={row} />
                 <span className="hidden max-[420px]:sr-only max-[420px]:inline">
                   {`, from ${row.deals} ${row.deals === 1 ? 'trade' : 'trades'}`}
                 </span>
@@ -145,6 +146,7 @@ export function GeneralManagersTable({ rows }: { rows: readonly GeneralManagerLa
                 )}
               >
                 {formatSigned(row.net)}
+                <PartNotValued row={row} />
               </td>
             </tr>
           ))}
@@ -152,6 +154,21 @@ export function GeneralManagersTable({ rows }: { rows: readonly GeneralManagerLa
       </table>
     </>
   );
+}
+
+/**
+ * Marks a number that part of the trades is missing from. The star hangs beside the number and takes
+ * no width, so the figures of a column stay in line.
+ */
+export function PartNotValued({ row }: { row: GeneralManagerLadderRow }) {
+  return row.provisional ? (
+    <>
+      <span aria-hidden="true" className="absolute">
+        *
+      </span>
+      <span className="sr-only">, part not valued yet</span>
+    </>
+  ) : null;
 }
 
 function SortHeader({

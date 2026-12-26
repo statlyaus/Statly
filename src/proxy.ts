@@ -1,4 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
+
+import { TRADE_BUNDLE_PAGE_SOURCES, UNCACHED_CONTROL } from '../config/publicPageCaching.mjs';
 import { SESSION_COOKIE_NAME } from '@/lib/authConstants';
 import {
   DEVELOPMENT_AUTH_COOKIE,
@@ -12,6 +14,7 @@ import {
   STATLY_TIPPING_ORIGIN,
 } from '@/lib/statlyOrigins';
 import { isServedInTradesOnlyMode, isTradesOnlyMode } from '@/lib/tradesOnlyMode';
+import { publicTradeStoryReads } from '@/server/aflTradeIntelligence/publication/publicTradeStoryReads';
 
 function getBearerToken(request: NextRequest): string | null {
   const authorization = request.headers.get('authorization');
@@ -57,7 +60,6 @@ const FANTASY_ONLY_PREFIXES = [
 
 const PUBLIC_HOST_FANTASY_REDIRECT_PREFIXES = [
   ...FANTASY_ONLY_PREFIXES,
-  '/tradecentre',
   '/account',
   '/help',
   '/login',
@@ -73,7 +75,7 @@ function matchesPrefix(pathname: string, prefixes: readonly string[]): boolean {
  * Perform optimistic routing checks only. Protected server loaders and API handlers remain
  * responsible for verifying the credential before reading or mutating data.
  */
-export function proxy(request: NextRequest): NextResponse {
+export function routeRequest(request: NextRequest): NextResponse {
   const url = request.nextUrl.clone();
   const pathname = url.pathname;
 
@@ -103,6 +105,10 @@ export function proxy(request: NextRequest): NextResponse {
   // tipping.statly.com.au or statly.com.au, Tipping routes never render under fantasy.statly.com.au
   // or statly.com.au, and public AFL Trades routes stay on statly.com.au.
   if (PUBLIC_HOSTS.has(host)) {
+    // The old Trade Centre address: straight to the trades, not by way of the fantasy site.
+    if (pathname === '/tradecentre') {
+      return NextResponse.redirect(new URL('/afl/trades', STATLY_PUBLIC_ORIGIN));
+    }
     if (pathname === '/tipping' || pathname.startsWith('/tipping/')) {
       return NextResponse.redirect(new URL(`${pathname}${url.search}`, STATLY_TIPPING_ORIGIN));
     }
@@ -221,6 +227,33 @@ export function proxy(request: NextRequest): NextResponse {
   }
 
   return NextResponse.next({ request: { headers: requestHeaders } });
+}
+
+const CAMERON_STORY = '/afl/stories/jeremy-cameron';
+
+/** Whether the page about to render will be without the approved trade bundle because it did not load. */
+async function tradeBundleMissing(pathname: string): Promise<boolean> {
+  if (!TRADE_BUNDLE_PAGE_SOURCES.includes(pathname)) return false;
+  const failed = publicTradeStoryReads.status().then((status) => status === 'failed');
+  if (pathname !== CAMERON_STORY) return failed;
+  // The story itself waits up to 3 seconds for the trades, then goes out without their link. A second
+  // wait here would add to that, so unless the bundle is already loaded its answer is not cached.
+  const notLoadedYet = new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 0));
+  return Promise.race([failed, notLoadedYet]);
+}
+
+/**
+ * Routes the request, then keeps an answer built without the trade bundle out of every cache. A page
+ * cannot set its own headers, and the caching rule in `next.config.mjs` is on its errors too, but a
+ * header set here replaces that rule. The bundle this loads is the one the page then reads.
+ */
+export async function proxy(request: NextRequest): Promise<NextResponse> {
+  const response = routeRequest(request);
+  const rendersHere = response.headers.get('x-middleware-next') === '1';
+  if (rendersHere && (await tradeBundleMissing(request.nextUrl.pathname))) {
+    response.headers.set('Cache-Control', UNCACHED_CONTROL);
+  }
+  return response;
 }
 
 export const config = {

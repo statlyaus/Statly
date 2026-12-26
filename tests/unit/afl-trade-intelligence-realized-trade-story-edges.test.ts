@@ -295,4 +295,37 @@ describe('trade story edge cases', () => {
       'The trade story found a cycle at transfer t1-p.'
     );
   });
+
+  it('says where a player went when he was traded on after the last season valued', () => {
+    const { names, selected, player, trade, seal, NOW } = world();
+    const lines = seal([
+      trade('T1', 2020, [
+        player('t1-x', 'player:X', 'AB', 2020, at.stint(NOW, 10)),
+        player('t1-y', 'player:Y', 'AB', 2020, at.stint(NOW, 8)),
+        selected('t1-s', 'S', 'BA', 2020, 7),
+      ]),
+      // After the 2026 season: the value lines end there, so X's stint at B is still open in them.
+      trade('T2', 2026, [
+        {
+          ...player('t2-x', 'player:X', 'BC', 2026, at.stint(NOW, 5)),
+          atTrade: at.stint(at.trade(2026), 5),
+        },
+      ]),
+      trade('T3', 2026, [player('t3-s', 'player:S', 'AD', 2026, at.stint(NOW, 5))]),
+    ]);
+    const players = buildAflTradeStory(lines, 'T1', names).players;
+    const at1 = (assetId: string) => players.find((found) => found.assetId === assetId);
+    expect(at1('player:X')).toMatchObject({
+      stillAtClub: false,
+      tradedOn: { clubId: 'C', clubName: 'Club C', year: 2026 },
+      // The sealed value does not move.
+      value: { kind: 'known', pav: 10 },
+    });
+    expect(at1('player:Y')).toMatchObject({ stillAtClub: true, tradedOn: null });
+    // The player a pick became, traded on by the club that drafted him.
+    expect(at1('S')).toMatchObject({ stillAtClub: false, tradedOn: { clubName: 'Club D' } });
+    // His own later trade: he is at the club that got him.
+    const later = buildAflTradeStory(lines, 'T2', names).players;
+    expect(later[0]).toMatchObject({ clubId: 'C', stillAtClub: true, tradedOn: null });
+  });
 });

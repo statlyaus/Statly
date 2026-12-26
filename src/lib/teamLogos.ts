@@ -27,6 +27,8 @@ type TeamDefinition = {
   logo: string;
   abbreviation: string;
   aliases: readonly string[];
+  /** Other names people search for, which no data source uses: they find a club but never identify one. */
+  searchNames?: readonly string[];
 };
 
 const teams: readonly TeamDefinition[] = [
@@ -65,6 +67,7 @@ const teams: readonly TeamDefinition[] = [
     logo: teamLogos.Fremantle,
     abbreviation: 'FRE',
     aliases: ['Fremantle Dockers', 'Dockers'],
+    searchNames: ['Freo'],
   },
   {
     name: 'Geelong',
@@ -95,6 +98,7 @@ const teams: readonly TeamDefinition[] = [
     logo: teamLogos.Melbourne,
     abbreviation: 'MEL',
     aliases: ['Melbourne Demons', 'Demons', 'MELB'],
+    searchNames: ['Dees'],
   },
   {
     name: 'North Melbourne',
@@ -158,6 +162,14 @@ const getTeamDefinition = (teamName: string): TeamDefinition | undefined => {
 /** Whether a name, alias or abbreviation is one of the 18 clubs. */
 export function isKnownTeam(teamName: string): boolean {
   return getTeamDefinition(teamName) !== undefined;
+}
+
+/** Every name to find a club by: its own, its abbreviation, its aliases and its search names. */
+export function getTeamNames(teamName: string): readonly string[] {
+  const team = getTeamDefinition(teamName);
+  return team
+    ? [team.name, team.abbreviation, ...team.aliases, ...(team.searchNames ?? [])]
+    : [teamName.trim()];
 }
 
 /**
