@@ -718,6 +718,12 @@ export function toCategoryDirections(
   ) as Partial<Record<FantasyCategoryKey, CategoryDirection>>;
 }
 
+// The first request is small so the room can paint quickly.
+const FIRST_PAINT_PAGE_SIZE = 100;
+// The second asks for the whole pool at once (the route's maximum). Reading the rest in small offset
+// pages would lose a player each time a pick shortened the pool between two requests.
+const FULL_POOL_PAGE_SIZE = 1000;
+
 export async function loadAvailablePlayersHydration({
   draftId,
   statSeason,
@@ -727,21 +733,10 @@ export async function loadAvailablePlayersHydration({
   statSeason?: number | null;
   onFirstPage?: (hydration: AvailablePlayersHydration) => void;
 }): Promise<AvailablePlayersHydration> {
-  const pageSize = 100;
   const statSeasonQuery =
     typeof statSeason === 'number' ? `&statSeason=${encodeURIComponent(statSeason)}` : '';
-  const hydration: AvailablePlayersHydration = {
-    players: [],
-    draftedPlayers: [],
-    selectedCategories: [],
-    categoryDirections: {},
-    positionLimits: null,
-    statSeason: statSeason ?? null,
-    statSeasons: [],
-    draftReadiness: null,
-  };
 
-  for (let page = 1, hasMore = true; hasMore; page += 1) {
+  const fetchPage = async (page: number, pageSize: number) => {
     const res = await fetchApi(
       `drafts/${draftId}/players?page=${page}&pageSize=${pageSize}${statSeasonQuery}`,
       {
@@ -750,34 +745,45 @@ export async function loadAvailablePlayersHydration({
       }
     );
     const players = toArray<DraftPlayer>(res?.data?.players ?? res?.players);
+    const draftReadiness =
+      (res?.data?.draftReadiness as DraftOperationalReadiness | null | undefined) ?? null;
+    const hasMore = Boolean(res?.data?.pagination?.hasMore) && players.length > 0;
+    return { res, players, draftReadiness, hasMore };
+  };
 
-    hydration.draftReadiness =
-      (res?.data?.draftReadiness as DraftOperationalReadiness | null | undefined) ??
-      hydration.draftReadiness;
+  const startHydration = ({
+    res,
+    players,
+    draftReadiness,
+  }: Awaited<ReturnType<typeof fetchPage>>): AvailablePlayersHydration => ({
+    players: [...players],
+    draftedPlayers: toArray<DraftPlayer>(res?.data?.draftedPlayers),
+    selectedCategories: toArray<FantasyCategoryKey>(
+      res?.data?.selectedCategories ?? res?.selectedCategories
+    ),
+    categoryDirections: toCategoryDirections(res?.data?.categoryDirections),
+    positionLimits: res?.data?.positionLimits
+      ? normalizeDraftPositionLimits(res.data.positionLimits)
+      : null,
+    statSeason:
+      typeof res?.data?.statSeason === 'number' ? res.data.statSeason : (statSeason ?? null),
+    statSeasons: toArray<number>(res?.data?.statSeasons),
+    draftReadiness,
+  });
 
-    if (page === 1) {
-      hydration.draftedPlayers = toArray<DraftPlayer>(res?.data?.draftedPlayers);
-      hydration.selectedCategories = toArray<FantasyCategoryKey>(
-        res?.data?.selectedCategories ?? res?.selectedCategories
-      );
-      hydration.categoryDirections = toCategoryDirections(res?.data?.categoryDirections);
-      hydration.positionLimits = res?.data?.positionLimits
-        ? normalizeDraftPositionLimits(res.data.positionLimits)
-        : null;
-      hydration.statSeason =
-        typeof res?.data?.statSeason === 'number' ? res.data.statSeason : hydration.statSeason;
-      hydration.statSeasons = toArray<number>(res?.data?.statSeasons);
-    }
+  const firstPage = await fetchPage(1, FIRST_PAINT_PAGE_SIZE);
+  const firstHydration = startHydration(firstPage);
+  if (firstPage.players.length > 0) {
+    onFirstPage?.(firstHydration);
+  }
+  if (!firstPage.hasMore) return firstHydration;
 
-    if (players.length > 0) {
-      hydration.players.push(...players);
-    }
-
-    if (page === 1 && players.length > 0) {
-      onFirstPage?.({ ...hydration, players: [...hydration.players] });
-    }
-
-    hasMore = Boolean(res?.data?.pagination?.hasMore) && players.length > 0;
+  let current = await fetchPage(1, FULL_POOL_PAGE_SIZE);
+  const hydration = startHydration(current);
+  for (let page = 2; current.hasMore; page += 1) {
+    current = await fetchPage(page, FULL_POOL_PAGE_SIZE);
+    hydration.players.push(...current.players);
+    hydration.draftReadiness = current.draftReadiness ?? hydration.draftReadiness;
   }
 
   return hydration;
