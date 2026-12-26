@@ -238,7 +238,16 @@ export function normalizeDraftCore(raw: unknown): DraftCore | null {
         source.settings?.draftType ?? source.draftType ?? 'SNAKE'
       ) as DraftCore['settings']['draftType'],
       timePerPick: Number(source.settings?.timePerPick ?? source.timePerPick ?? 120),
-      timeZone: String(source.settings?.timeZone ?? 'Australia/Melbourne'),
+      timeZone: String(source.settings?.timeZone ?? source.timeZone ?? 'Australia/Melbourne'),
+      overnightPauseStartHour:
+        typeof (source.settings?.overnightPauseStartHour ?? source.overnightPauseStartHour) ===
+        'number'
+          ? (source.settings?.overnightPauseStartHour ?? source.overnightPauseStartHour)
+          : null,
+      overnightPauseEndHour:
+        typeof (source.settings?.overnightPauseEndHour ?? source.overnightPauseEndHour) === 'number'
+          ? (source.settings?.overnightPauseEndHour ?? source.overnightPauseEndHour)
+          : null,
       enableReminders: Boolean(source.settings?.enableReminders ?? true),
       totalRounds: Number(source.settings?.totalRounds ?? 0),
       rosterSize: Number(source.settings?.rosterSize ?? 0),
@@ -280,6 +289,8 @@ export function normalizeSnapshot(raw?: DraftSnapshot | null): {
   includesPicks: boolean;
   includesAvailablePlayers: boolean;
   includesDraftType: boolean;
+  includesTimePerPick: boolean;
+  includesOvernightPause: boolean;
   ts?: number;
   revision?: number;
   throughSequence?: number;
@@ -299,6 +310,8 @@ export function normalizeSnapshot(raw?: DraftSnapshot | null): {
       includesPicks: false,
       includesAvailablePlayers: false,
       includesDraftType: false,
+      includesTimePerPick: false,
+      includesOvernightPause: false,
     };
   }
 
@@ -321,7 +334,11 @@ export function normalizeSnapshot(raw?: DraftSnapshot | null): {
       round: snapshot.state.round,
       direction: snapshot.state.direction,
       draftType: snapshot.state.draftType,
-      settings: { timeZone: snapshot.state.timeZone },
+      settings: {
+        timeZone: snapshot.state.timeZone,
+        overnightPauseStartHour: snapshot.state.overnightPauseStartHour ?? null,
+        overnightPauseEndHour: snapshot.state.overnightPauseEndHour ?? null,
+      },
       schedulingVersion: snapshot.revision,
       serverNow: snapshot.serverNow,
       clock,
@@ -330,7 +347,7 @@ export function normalizeSnapshot(raw?: DraftSnapshot | null): {
       pausedRemainingSeconds: clock.status === 'PAUSED' ? clock.remainingSeconds : null,
       participants: snapshot.state.participants,
       ...(snapshot.state.managerUserIds ? { managerUserIds: snapshot.state.managerUserIds } : {}),
-      timePerPick: clock.durationSeconds,
+      timePerPick: snapshot.state.timePerPick ?? clock.durationSeconds,
     });
 
     return {
@@ -353,6 +370,10 @@ export function normalizeSnapshot(raw?: DraftSnapshot | null): {
       includesPicks: true,
       includesAvailablePlayers: false,
       includesDraftType: snapshot.state.draftType !== undefined,
+      includesTimePerPick: snapshot.state.timePerPick !== undefined,
+      includesOvernightPause:
+        snapshot.state.overnightPauseStartHour !== undefined ||
+        snapshot.state.overnightPauseEndHour !== undefined,
       ts: Date.parse(snapshot.serverNow),
       revision: snapshot.revision,
       throughSequence: snapshot.throughSequence,
@@ -372,6 +393,18 @@ export function normalizeSnapshot(raw?: DraftSnapshot | null): {
     (draftSource.settings &&
       typeof draftSource.settings === 'object' &&
       'draftType' in draftSource.settings);
+  const includesTimePerPick =
+    'timePerPick' in draftSource ||
+    (draftSource.settings &&
+      typeof draftSource.settings === 'object' &&
+      'timePerPick' in draftSource.settings);
+  const includesOvernightPause =
+    'overnightPauseStartHour' in draftSource ||
+    'overnightPauseEndHour' in draftSource ||
+    (draftSource.settings &&
+      typeof draftSource.settings === 'object' &&
+      ('overnightPauseStartHour' in draftSource.settings ||
+        'overnightPauseEndHour' in draftSource.settings));
 
   const picks = toArray<DraftPick>(legacyRaw.picks)
     .slice()
@@ -424,6 +457,8 @@ export function normalizeSnapshot(raw?: DraftSnapshot | null): {
     includesPicks,
     includesAvailablePlayers,
     includesDraftType: Boolean(includesDraftType),
+    includesTimePerPick: Boolean(includesTimePerPick),
+    includesOvernightPause: Boolean(includesOvernightPause),
     ts: legacyRaw.ts ?? (clockResult.success ? Date.parse(clockResult.data.serverNow) : undefined),
     revision: clockResult.success ? clockResult.data.revision : normalizedRevision,
     throughSequence:

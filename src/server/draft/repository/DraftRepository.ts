@@ -142,6 +142,9 @@ function toSettingsSnapshot(settings: {
   rosterSize: number;
   benchSize: number;
   pickSeconds: number;
+  timeZone?: string | null;
+  overnightPauseStartHour?: number | null;
+  overnightPauseEndHour?: number | null;
   positionLimitsJson: PrismaNS.JsonValue;
   draftType: 'SNAKE' | 'LINEAR';
 }): DraftSettingsSnapshot {
@@ -150,6 +153,9 @@ function toSettingsSnapshot(settings: {
     rosterSize: settings.rosterSize,
     benchSize: settings.benchSize,
     pickSeconds: settings.pickSeconds,
+    timeZone: settings.timeZone ?? 'UTC',
+    overnightPauseStartHour: settings.overnightPauseStartHour ?? null,
+    overnightPauseEndHour: settings.overnightPauseEndHour ?? null,
     selectedCategories,
     categoryDirections: normalizeCategoryDirections(
       selectedCategories,
