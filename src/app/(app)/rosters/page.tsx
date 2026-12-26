@@ -24,7 +24,7 @@ export default async function RostersPage({
   const { league: requestedLeagueId } = (await searchParams) ?? {};
 
   const userId = await getAuthenticatedUserIdFromServerContext();
-  if (!userId) redirect(`/login?callbackUrl=${encodeURIComponent('/rosters')}`);
+  if (!userId) redirect(`/login?next=${encodeURIComponent('/rosters')}`);
 
   const [leagues, cookieStore] = await Promise.all([
     loadMemberLeagueOptions(userId),

@@ -8,7 +8,7 @@ import {
   aflTradePublicationManifestSchema,
   type AflTradeProjectionManifest,
   type AflTradePublicationManifest,
-} from '../artifacts/manifestContracts';
+} from '../artifacts/publicationProjectionManifests';
 import type { AflTradeGateDecisionLedger } from '../governance/gateDecisionLedger';
 import { resolveAflTradeGateEligibility } from '../governance/gateDecisionLedger';
 import type {

@@ -2,7 +2,6 @@
 
 import React, { useState, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
-import Badge from '@/components/ui/Badge';
 import {
   badgeStyles,
   chipStyles,
@@ -188,11 +187,7 @@ export default function RealTimeMatchCenter({
             })}
           >
             <span>{tab.label}</span>
-            {tab.count > 0 && (
-              <Badge variant="secondary" size="sm">
-                {tab.count}
-              </Badge>
-            )}
+            {tab.count > 0 && <span className={badgeStyles()}>{tab.count}</span>}
           </button>
         ))}
       </div>
@@ -319,11 +314,7 @@ function LivePlayersTable({ players }: { players: readonly LivePlayerRow[] }) {
                 </Link>
                 <span className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
                   <span>{p.team}</span>
-                  {p.position ? (
-                    <Badge variant="outline" size="sm">
-                      {p.position}
-                    </Badge>
-                  ) : null}
+                  {p.position ? <span className={badgeStyles()}>{p.position}</span> : null}
                 </span>
               </th>
               {REAL_DATA_NINE_CATEGORY_PRESET.map((key) => (

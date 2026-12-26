@@ -308,17 +308,11 @@ async function lockComp(tx: Prisma.TransactionClient, compId: string): Promise<b
   return locked.length > 0;
 }
 
-async function rotateCode(tx: Prisma.TransactionClient, compId: string): Promise<string> {
+async function pickUnusedInviteCode(tx: Prisma.TransactionClient): Promise<string> {
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const inviteCode = generateTippingInviteCode();
     const clash = await tx.tippingComp.findUnique({ where: { inviteCode }, select: { id: true } });
-    if (clash) continue;
-    try {
-      await tx.tippingComp.update({ where: { id: compId }, data: { inviteCode } });
-      return inviteCode;
-    } catch (error) {
-      if (!isUniqueViolation(error)) throw error;
-    }
+    if (!clash) return inviteCode;
   }
   throw new Error('Could not reserve a unique tipping invite code');
 }
@@ -327,13 +321,22 @@ export async function rotateTippingInviteCode(
   input: { userId: string; compId: string },
   client: CompClient = prisma
 ): Promise<CompCommandResult<{ inviteCode: string }>> {
-  return client.$transaction(async (tx) => {
-    const comp = await tx.tippingComp.findUnique({ where: { id: input.compId } });
-    if (!comp) return fail('not-found', 'Comp not found.');
-    if (comp.ownerId !== input.userId)
-      return fail('not-owner', 'Only the comp owner can change the code.');
-    return { ok: true as const, data: { inviteCode: await rotateCode(tx, comp.id) } };
-  });
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      return await client.$transaction(async (tx) => {
+        const comp = await tx.tippingComp.findUnique({ where: { id: input.compId } });
+        if (!comp) return fail('not-found', 'Comp not found.');
+        if (comp.ownerId !== input.userId)
+          return fail('not-owner', 'Only the comp owner can change the code.');
+        const inviteCode = await pickUnusedInviteCode(tx);
+        await tx.tippingComp.update({ where: { id: comp.id }, data: { inviteCode } });
+        return { ok: true as const, data: { inviteCode } };
+      });
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+    }
+  }
+  throw new Error('Could not reserve a unique tipping invite code');
 }
 
 /** Removes a member and rotates the code, so the removed tipster cannot rejoin with the old one. */
@@ -341,24 +344,33 @@ export async function removeTippingMember(
   input: { userId: string; compId: string; memberUserId: string },
   client: CompClient = prisma
 ): Promise<CompCommandResult<{ inviteCode: string }>> {
-  return client.$transaction(async (tx) => {
-    // Same lock as renew, leave and account deletion, so they never interleave, and taken before the
-    // owner is read, who may have just changed. A removal after a renew does not touch the renewal;
-    // the owner removes the tipster there too.
-    await lockComp(tx, input.compId);
-    const comp = await tx.tippingComp.findUnique({ where: { id: input.compId } });
-    if (!comp) return fail('not-found', 'Comp not found.');
-    if (comp.ownerId !== input.userId)
-      return fail('not-owner', 'Only the comp owner can remove tipsters.');
-    if (input.memberUserId === comp.ownerId) {
-      return fail('owner-cannot-leave', 'The owner stays in the comp they run.');
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      return await client.$transaction(async (tx) => {
+        // Same lock as renew, leave and account deletion, so they never interleave, and taken before the
+        // owner is read, who may have just changed. A removal after a renew does not touch the renewal;
+        // the owner removes the tipster there too.
+        await lockComp(tx, input.compId);
+        const comp = await tx.tippingComp.findUnique({ where: { id: input.compId } });
+        if (!comp) return fail('not-found', 'Comp not found.');
+        if (comp.ownerId !== input.userId)
+          return fail('not-owner', 'Only the comp owner can remove tipsters.');
+        if (input.memberUserId === comp.ownerId) {
+          return fail('owner-cannot-leave', 'The owner stays in the comp they run.');
+        }
+        const removed = await tx.tippingCompMember.deleteMany({
+          where: { compId: comp.id, userId: input.memberUserId },
+        });
+        if (removed.count === 0) return fail('not-member', 'That tipster is not in this comp.');
+        const inviteCode = await pickUnusedInviteCode(tx);
+        await tx.tippingComp.update({ where: { id: comp.id }, data: { inviteCode } });
+        return { ok: true as const, data: { inviteCode } };
+      });
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
     }
-    const removed = await tx.tippingCompMember.deleteMany({
-      where: { compId: comp.id, userId: input.memberUserId },
-    });
-    if (removed.count === 0) return fail('not-member', 'That tipster is not in this comp.');
-    return { ok: true as const, data: { inviteCode: await rotateCode(tx, comp.id) } };
-  });
+  }
+  throw new Error('Could not reserve a unique tipping invite code');
 }
 
 /** Leaves a comp. The owner leaves only as its last member, which deletes the comp. */

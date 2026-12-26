@@ -4,6 +4,7 @@ import type {
   ETLRoundMatchesResult,
   ETLRoundPlayerStatsResult,
 } from '@/lib/etlIntegration';
+import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 
 import { aflMatchJoinKey } from './aflMatchJoinKey';
@@ -109,14 +110,19 @@ export async function getRoundMatchesResult(
       }),
     };
   } catch (error) {
-    console.error(`Error fetching matches for ${season} R${round}:`, error);
+    logger.error(`Error fetching matches for ${season} R${round}`, { season, round, error });
     return { ok: false, error };
   }
 }
 
 export async function getRoundMatches(season: number, round: number): Promise<ETLMatch[]> {
   const result = await getRoundMatchesResult(season, round);
-  return result.ok ? result.matches : [];
+  if (!result.ok) {
+    throw result.error instanceof Error
+      ? result.error
+      : new Error(`Failed to fetch AFL matches for ${season} R${round}`);
+  }
+  return result.matches;
 }
 
 export async function getRoundPlayerStatsResult(
@@ -141,7 +147,7 @@ export async function getRoundPlayerStatsResult(
     });
     return { ok: true, stats: rows.map(toEtlPlayerStats) };
   } catch (error) {
-    console.error(`Error fetching player stats for ${season} R${round}:`, error);
+    logger.error(`Error fetching player stats for ${season} R${round}`, { season, round, error });
     return { ok: false, error };
   }
 }
@@ -182,7 +188,7 @@ export async function getLiveMatchDataResult(): Promise<ETLLiveMatchDataResult> 
     });
     return { ok: true, matches, stats: statRows.map(toEtlPlayerStats) };
   } catch (error) {
-    console.error('Error fetching live match data:', error);
+    logger.error('Error fetching live match data', { error });
     return { ok: false, error };
   }
 }

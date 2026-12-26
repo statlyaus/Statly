@@ -1,35 +1,31 @@
 # Runtime and data platform
 
-- Status: accepted ownership model; PostgreSQL production cutover is not complete
-- Last verified against source: 2026-11-11
+- Status: live on managed PostgreSQL 16 (Cloud SQL `statly-fantasy-pg16`)
+- Last verified against source: 2026-12-26
 
 ## Current state
 
 Statly is a modular Next.js application with separate process entry points for web/API, Socket.IO,
-workers, and ETL. The Prisma schema uses PostgreSQL 16 for
-development, tests, and CI.
-
-The managed production PostgreSQL database is not provisioned yet. This document does not claim that
-it has been deployed. Go-live remains blocked until the
-[go-live checklist](../runbooks/postgresql-cutover.md) is satisfied.
+workers, and ETL. Production, development, tests, and CI run on PostgreSQL 16; see the
+[PostgreSQL cutover runbook](../runbooks/postgresql-cutover.md).
 
 ## Ownership map
 
-| Concern                                                                           | Owner                                         | Boundary                                                                   |
-| --------------------------------------------------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------- |
-| User identity and tokens                                                          | Firebase Authentication                       | Server code verifies identity before domain authorization.                 |
-| Leagues, seasons, membership, drafts, rosters, lineups, matchups, trades, waivers | Prisma services                               | Canonical protected state; every operation is league- and season-scoped.   |
-| Live AFL stat evidence                                                            | Footywire/fitzRoy ETL and Firestore ingestion | External data is normalized before fantasy calculations.                   |
-| AFL match results                                                                 | Prisma `AflMatchResult`, written by the ETL   | Season-scoped shared data; supersede, never update; fails closed.          |
-| AFL live scores                                                                   | Prisma `AflLiveScore`, written by the ETL     | Display only; a result, tip or fantasy point never reads it.               |
-| Player season stat totals                                                         | Prisma `PlayerSeasonStat`, filled from ETL    | Canonical `Player.id` by reviewed Footywire link; unlinked rows reported.  |
-| AFL injury list                                                                   | Prisma snapshots of the Footywire list        | Append-only, 48-hour freshness, exact name-and-club identity match only.   |
-| NBA reference data for fantasy basketball                                         | Prisma `Nba*` tables, written by NBA ingest   | Provider-ID identity only; bounded jobs fail closed; licensing guard.      |
-| Compatibility projections                                                         | Firestore, temporarily                        | Rebuild from canonical relational state; never reverse ownership silently. |
-| Queues, locks, caches, rate limits, Pub/Sub                                       | Redis                                         | Ephemeral coordination only, never durable fantasy truth.                  |
-| Bidirectional realtime delivery                                                   | Socket.IO                                     | Transport for server-authoritative events and commands.                    |
-| Delayed/background work                                                           | BullMQ draft worker                           | Idempotent jobs with durable results written through domain services.      |
-| Web-vitals telemetry                                                              | Structured logs                               | Logged by `/api/analytics/performance`; zero Redis queue or Firestore IO.  |
+| Concern                                                                           | Owner                                       | Boundary                                                                   |
+| --------------------------------------------------------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------- |
+| User identity and tokens                                                          | Firebase Authentication                     | Server code verifies identity before domain authorization.                 |
+| Leagues, seasons, membership, drafts, rosters, lineups, matchups, trades, waivers | Prisma services                             | Canonical protected state; every operation is league- and season-scoped.   |
+| Live AFL stat evidence                                                            | Footywire/fitzRoy ETL into PostgreSQL       | Written to `AflMatch` and `PlayerMatchStat`; fails closed.                 |
+| AFL match results                                                                 | Prisma `AflMatchResult`, written by the ETL | Season-scoped shared data; supersede, never update; fails closed.          |
+| AFL live scores                                                                   | Prisma `AflLiveScore`, written by the ETL   | Display only; a result, tip or fantasy point never reads it.               |
+| Player season stat totals                                                         | Prisma `PlayerSeasonStat`, filled from ETL  | Canonical `Player.id` by reviewed Footywire link; unlinked rows reported.  |
+| AFL injury list                                                                   | Prisma snapshots of the Footywire list      | Append-only, 48-hour freshness, exact name-and-club identity match only.   |
+| NBA reference data for fantasy basketball                                         | Prisma `Nba*` tables, written by NBA ingest | Provider-ID identity only; bounded jobs fail closed; licensing guard.      |
+| Compatibility projections                                                         | Firestore, temporarily                      | Rebuild from canonical relational state; never reverse ownership silently. |
+| Queues, locks, caches, rate limits, Pub/Sub                                       | Redis                                       | Ephemeral coordination only, never durable fantasy truth.                  |
+| Bidirectional realtime delivery                                                   | Socket.IO                                   | Transport for server-authoritative events and commands.                    |
+| Delayed/background work                                                           | BullMQ draft worker                         | Idempotent jobs with durable results written through domain services.      |
+| Web-vitals telemetry                                                              | Structured logs                             | Logged by `/api/analytics/performance`; zero Redis queue or Firestore IO.  |
 
 Waiver settings, including the FAAB budget, are part of Prisma's league settings; Firestore holds no
 waiver settings.

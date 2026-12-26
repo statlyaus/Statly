@@ -21,15 +21,15 @@ league (Yahoo, ESPN and others) to rank players, project matchups and plan picku
 
 Statly is a Next.js 16 and React 19 application written in TypeScript.
 
-- Prisma with PostgreSQL 16 owns protected relational state. The managed production database is
-  not provisioned yet; see the [go-live checklist](docs/runbooks/postgresql-cutover.md).
+- Prisma with managed PostgreSQL 16 (Cloud SQL) owns protected relational state; see the
+  [cutover runbook](docs/runbooks/postgresql-cutover.md).
 - Firebase Authentication owns user identity; server services enforce league and season access.
-- Firestore receives live-stat ingestion and temporary compatibility projections. It is not the
-  canonical store for protected league state.
+- Firestore is retained only for temporary compatibility projections and is not the canonical store
+  for protected league state.
 - Redis supports queues, short-lived coordination, and Socket.IO fan-out.
 - Socket.IO provides bidirectional draft and social delivery; BullMQ runs scheduled work.
-- The `etl` package fetches Footywire data through fitzRoy, normalizes it, and writes live-stat
-  evidence to Firestore.
+- The `etl` package fetches Footywire data through fitzRoy, normalizes it, and writes AFL fixtures,
+  results, and player match stats directly to PostgreSQL.
 
 See [runtime and data ownership](docs/architecture/data-platform.md) for the complete boundary map.
 
@@ -97,7 +97,7 @@ or another disposable database. Never point tests at the development database.
 The ingestion path is:
 
 ```text
-Footywire → fitzRoy/R → NDJSON → TypeScript normalization → Firestore live-stat evidence
+Footywire → fitzRoy/R → NDJSON → TypeScript normalization → PostgreSQL (`AflMatch`, `AflMatchResult`, `PlayerMatchStat`)
 ```
 
 The pipeline fails closed when its source, parser, or write boundary fails; there is no mock-data

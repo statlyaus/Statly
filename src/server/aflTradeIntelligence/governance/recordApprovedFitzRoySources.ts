@@ -6,7 +6,7 @@ import {
   createApprovedAflTradeFitzRoySourcePolicies,
   type ApprovedAflTradeFitzRoySourcePolicyInput,
 } from '../source/approvedFitzRoySourcePolicies';
-import type { AflTradeSourceRightsProposal } from '../source/sourceContracts';
+import type { AflTradeSourceRightsProposal } from '../source/sourceRights';
 import type {
   AflTradeGateDecisionLedgerRepository,
   AflTradeStoredGateLedger,

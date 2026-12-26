@@ -11,11 +11,13 @@ import {
 import {
   aflTradeSourceRightsProposalContentSchema,
   aflTradeSourceRightsProposalSchema,
+  type AflTradeSourceRightsProposal,
+} from '@/server/aflTradeIntelligence/source/sourceRights';
+import {
   evaluateAflTradeGate0A,
   evaluateAflTradeGate0AAgainstDecision,
   type AflTradeGate0ARequest,
-  type AflTradeSourceRightsProposal,
-} from '@/server/aflTradeIntelligence/source/sourceContracts';
+} from '@/server/aflTradeIntelligence/source/gate0aEvaluation';
 import {
   aflTradeGate0AReceiptSchema,
   createAflTradeGate0AReceipt,

@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { getTeamName } from '@/lib/teamLogos';
 import { LISTED_AFL_MATCHES } from '@/server/etl/listedAflMatches';
@@ -132,7 +133,8 @@ async function loadConsensusAdp(
       }
     }
     return result;
-  } catch {
+  } catch (error) {
+    logger.warn('Draft pool consensus ADP query failed', { preferredYear, error });
     return new Map();
   }
 }
@@ -184,7 +186,8 @@ async function loadRosteredPercentages(
       }
     }
     return result;
-  } catch {
+  } catch (error) {
+    logger.warn('Draft pool rostered percentage query failed', { targetYear, error });
     return new Map();
   }
 }
@@ -232,7 +235,8 @@ async function loadSeasonByeRounds(
       }
     }
     return result;
-  } catch {
+  } catch (error) {
+    logger.warn('Draft pool bye rounds query failed', { season, error });
     return new Map();
   }
 }

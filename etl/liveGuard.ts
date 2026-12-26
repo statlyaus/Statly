@@ -194,6 +194,8 @@ async function runGuardLoop(): Promise<void> {
   const startedAt = Date.now();
   const maxRunMs = isLastRunOfDay(startedAt) ? LAST_RUN_MAX_MS : RUN_MS;
   let everChecked = false;
+  let liveFetchAttempts = 0;
+  let liveFetchSuccesses = 0;
 
   while (Date.now() - startedAt < maxRunMs) {
     try {
@@ -215,6 +217,11 @@ async function runGuardLoop(): Promise<void> {
           console.error('AFL results sweep failed; nothing was written:', error);
         }
         if (Date.now() - startedAt >= RUN_MS) {
+          if (liveFetchAttempts > 0 && liveFetchSuccesses === 0) {
+            throw new Error(
+              `All ${liveFetchAttempts} live stats fetch cycles failed during this run`
+            );
+          }
           console.log('🏁 Run finished: no game needs stats.');
           return;
         }
@@ -224,8 +231,10 @@ async function runGuardLoop(): Promise<void> {
       }
 
       // Live matches found - run fetch cycle
+      liveFetchAttempts += 1;
       try {
         await runFetchCycle();
+        liveFetchSuccesses += 1;
       } catch (error) {
         console.error('Fetch cycle failed:', error);
       }
@@ -245,6 +254,9 @@ async function runGuardLoop(): Promise<void> {
   }
   if (!everChecked) {
     throw new Error('The run ended without one successful fixture refresh and window check');
+  }
+  if (liveFetchAttempts > 0 && liveFetchSuccesses === 0) {
+    throw new Error(`All ${liveFetchAttempts} live stats fetch cycles failed during this run`);
   }
   console.log('🏁 Run finished: time limit reached.');
 }

@@ -12,7 +12,7 @@ import {
   AFL_TRADE_SOURCE_OPERATIONS,
   aflTradeSourceRightsProposalSchema,
   type AflTradeSourceRightsProposal,
-} from './sourceContracts';
+} from './sourceRights';
 
 export interface RetainedFitzRoyPrivateUseRenewalInput {
   sourceRights: AflTradeSourceRightsProposal;
