@@ -96,7 +96,7 @@ describe('retired routes redirect on the server', () => {
   it('sends a signed-out viewer to login and back', async () => {
     mocks.userId = null;
     await expect(redirectTarget(leaderboard('league-old'))).resolves.toBe(
-      '/login?callbackUrl=%2Fleaderboard'
+      '/login?next=%2Fleaderboard'
     );
   });
 
@@ -132,6 +132,6 @@ describe('retired routes redirect on the server', () => {
     await expect(redirectTarget(rosters())).resolves.toBe('/dashboard');
 
     mocks.userId = null;
-    await expect(redirectTarget(rosters())).resolves.toBe('/login?callbackUrl=%2Frosters');
+    await expect(redirectTarget(rosters())).resolves.toBe('/login?next=%2Frosters');
   });
 });

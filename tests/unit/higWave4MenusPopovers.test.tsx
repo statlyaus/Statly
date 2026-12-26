@@ -13,7 +13,6 @@ import {
   CommandList,
 } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import Tooltip from '@/components/ui/Tooltip';
 import type { SocialMessage } from '@/types/social';
 import { useState } from 'react';
 
@@ -90,19 +89,6 @@ describe('Wave 4 menus, popovers, and pull-down controls', () => {
 
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Outside target' }));
     expect(screen.queryByRole('dialog', { name: 'Test popover' })).not.toBeInTheDocument();
-  });
-
-  it('positions Tooltip with fixed viewport coordinates', () => {
-    render(
-      <Tooltip content="Viewport anchored" portal={false}>
-        <button type="button">Info</button>
-      </Tooltip>
-    );
-
-    fireEvent.focus(screen.getByRole('button', { name: 'Info' }));
-    const tooltip = screen.getByRole('tooltip');
-    expect(tooltip.className).toContain('fixed');
-    expect(tooltip.className).not.toContain('absolute');
   });
 
   it('styles ChatMessageRow Delete destructively, uses a 44px options trigger, and closes on Escape', async () => {

@@ -7,12 +7,12 @@ import {
   createAflTradeCanonicalJsonArtifactRef,
   doesAflTradeArtifactRefMatchCanonicalJson,
 } from '@/server/aflTradeIntelligence/artifacts/artifactReference';
+import { aflTradeCorpusManifestSchema } from '@/server/aflTradeIntelligence/artifacts/corpusManifest';
+import { aflTradeDatasetManifestSchema } from '@/server/aflTradeIntelligence/artifacts/datasetManifest';
 import {
-  aflTradeCorpusManifestSchema,
-  aflTradeDatasetManifestSchema,
   aflTradeEvidenceItemSchema,
   aflTradeEvidenceManifestSchema,
-} from '@/server/aflTradeIntelligence/artifacts/manifestContracts';
+} from '@/server/aflTradeIntelligence/artifacts/evidenceManifest';
 import { createAflTradeContentAddress } from '@/server/aflTradeIntelligence/artifacts/contentAddress';
 
 const digest = (character: string) => character.repeat(64);

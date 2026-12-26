@@ -15,7 +15,7 @@ import {
   APPROVED_AFL_TRADE_EXTERNAL_CAPABILITIES,
   createApprovedAflTradeExternalSourcePolicies,
 } from '@/server/aflTradeIntelligence/source/approvedExternalDraftTradeSourcePolicies';
-import { evaluateAflTradeGate0A } from '@/server/aflTradeIntelligence/source/sourceContracts';
+import { evaluateAflTradeGate0A } from '@/server/aflTradeIntelligence/source/gate0aEvaluation';
 
 const artifact = (letter: string) => `artifact:${letter.repeat(64)}`;
 const field = {

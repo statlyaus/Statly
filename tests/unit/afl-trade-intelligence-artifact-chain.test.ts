@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
+import { aflTradeModelRunManifestSchema } from '@/server/aflTradeIntelligence/artifacts/modelRunManifest';
 import {
-  aflTradeModelRunManifestSchema,
   aflTradePickDistributionModelProtocolSchema,
   aflTradePlayerContributionModelProtocolSchema,
+} from '@/server/aflTradeIntelligence/artifacts/modelProtocol';
+import {
   aflTradeProjectionManifestSchema,
   aflTradePublicationManifestSchema,
-  aflTradeValuationBundleManifestSchema,
+} from '@/server/aflTradeIntelligence/artifacts/publicationProjectionManifests';
+import { aflTradeValuationBundleManifestSchema } from '@/server/aflTradeIntelligence/artifacts/valuationBundleManifest';
+import {
   validateAflTradeManifestProvenance,
   type AflTradeManifestProvenanceInput,
-} from '@/server/aflTradeIntelligence/artifacts/manifestContracts';
+} from '@/server/aflTradeIntelligence/artifacts/manifestProvenance';
 import { createAflTradeContentAddress } from '@/server/aflTradeIntelligence/artifacts/contentAddress';
 import {
   AFL_TRADE_ARCHITECTURE_DESIGN_ASSERTIONS,
@@ -440,7 +444,12 @@ function publicationContent(bundle = valuationBundle()) {
     valuationBundleId: bundle.valuationBundleId,
     gate3DecisionId: `gate-decision:${digest('e')}`,
     sourceRegisterIds: ['fixture-source'],
-    supportedViews: ['at_trade' as const, 'realized' as const, 'remaining' as const, 'current' as const],
+    supportedViews: [
+      'at_trade' as const,
+      'realized' as const,
+      'remaining' as const,
+      'current' as const,
+    ],
     supportedCohorts: ['fixture-supported'],
     excludedCohorts: ['fixture-excluded'],
     valueUnitId: bundle.content.valueUnitId,
@@ -1024,9 +1033,10 @@ describe('AFL trade-intelligence model, publication, and projection artifacts', 
     const bundleDecisionId = input.publication.content.gate3DecisionId;
     input.ledger = {
       proposals: input.ledger.proposals.filter(
-        (proposal) => proposal.content.decisionKey !==
-          input.ledger.decisions.find((decision) => decision.decisionId === bundleDecisionId)?.content
-            .decisionKey
+        (proposal) =>
+          proposal.content.decisionKey !==
+          input.ledger.decisions.find((decision) => decision.decisionId === bundleDecisionId)
+            ?.content.decisionKey
       ),
       decisions: input.ledger.decisions.filter(
         (decision) => decision.decisionId !== bundleDecisionId

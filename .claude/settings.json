@@ -18,16 +18,7 @@
       "mcp__ccd_session_mgmt__list_events",
       "mcp__ccd_session_mgmt__list_sessions",
       "mcp__ccd_session_mgmt__search_session_transcripts",
-      "mcp__ccd_session_mgmt__get_session",
-      "mcp__00023429-d42e-494c-a126-e3eb19e3bf96__read_file",
-      "mcp__00023429-d42e-494c-a126-e3eb19e3bf96__check",
-      "mcp__00023429-d42e-494c-a126-e3eb19e3bf96__list_files",
-      "mcp__00023429-d42e-494c-a126-e3eb19e3bf96__read_os_guide",
-      "mcp__edfd590b-619a-4933-a1e9-bde03a763b2f__netlify-project-services-reader",
-      "mcp__edfd590b-619a-4933-a1e9-bde03a763b2f__netlify-deploy-services-reader",
-      "mcp__edfd590b-619a-4933-a1e9-bde03a763b2f__netlify-observability-services-reader",
-      "mcp__chrome-devtools-ego__list_pages",
-      "mcp__scheduled-tasks__list_task_runs"
+      "mcp__ccd_session_mgmt__get_session"
     ]
   }
 }

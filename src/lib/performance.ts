@@ -34,7 +34,7 @@ class PerformanceMonitor {
     this.config = {
       enableAnalytics: true,
       enableConsoleLogging: process.env.NODE_ENV === 'development',
-      enableLocalStorage: true,
+      enableLocalStorage: false,
       sampleRate: 1.0,
       ...config,
     };
@@ -86,36 +86,15 @@ class PerformanceMonitor {
       console.log(`[Performance] ${metric.name}:`, performanceMetric);
     }
 
-    if (this.config.enableLocalStorage) {
-      this.saveToLocalStorage(performanceMetric);
-    }
-
     if (this.config.enableAnalytics) {
       this.sendToAnalytics(performanceMetric);
-    }
-  }
-
-  private saveToLocalStorage(metric: PerformanceMetric): void {
-    try {
-      const key = `perf_${metric.name}_${this.sessionId}`;
-      localStorage.setItem(
-        key,
-        JSON.stringify({
-          ...metric,
-          timestamp: Date.now(),
-          url: `${window.location.origin}${window.location.pathname}`,
-          userAgent: navigator.userAgent,
-        })
-      );
-    } catch (error) {
-      console.warn('Failed to save performance metric to localStorage:', error);
     }
   }
 
   private sendToAnalytics(metric: PerformanceMetric): void {
     // The custom endpoint persists Web Vitals only. Application timings stay in the browser.
     if (isWebVitalMetricName(metric.name)) {
-      this.sendToCustomEndpoint(metric);
+      void this.sendToCustomEndpoint(metric);
     }
   }
 

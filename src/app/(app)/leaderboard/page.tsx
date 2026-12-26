@@ -23,7 +23,7 @@ export default async function LeaderboardPage({
   const { league: requestedLeagueId } = (await searchParams) ?? {};
 
   const userId = await getAuthenticatedUserIdFromServerContext();
-  if (!userId) redirect(`/login?callbackUrl=${encodeURIComponent('/leaderboard')}`);
+  if (!userId) redirect(`/login?next=${encodeURIComponent('/leaderboard')}`);
 
   const [leagues, cookieStore] = await Promise.all([
     loadMemberLeagueOptions(userId),

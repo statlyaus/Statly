@@ -14,7 +14,7 @@ import {
   type LocalGenuinePlayerDraftguruAuthorityEvidenceContent,
 } from '@/server/aflTradeIntelligence/development/localGenuinePlayerDraftguruAuthority';
 import { validateAflTradeExternalCaptureScope } from '@/server/aflTradeIntelligence/source/externalDraftTradeProviderIngestion';
-import { evaluateAflTradeGate0A } from '@/server/aflTradeIntelligence/source/sourceContracts';
+import { evaluateAflTradeGate0A } from '@/server/aflTradeIntelligence/source/gate0aEvaluation';
 
 const recordedAt = '2026-09-03T00:00:00.000Z';
 const evidenceContent = (
