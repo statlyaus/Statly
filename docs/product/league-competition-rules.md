@@ -590,21 +590,21 @@ started. The round in progress is always the newest one that has started; an old
 takes its place. In every round a player scores for one team at most, and points from a match he has
 played stay with the team he played it for:
 
-- An earlier open round holds only the players of a match being played, from its start until the
-  round is final or the next round starts, and for three hours in any case. Players who have
+- An earlier open round holds only the players of a match being played, for three hours from its
+  start. Players who have
   finished their match there, or are still waiting for it, can be moved.
 - A move takes the player out of his old team's lineup there only if his match in that round has not
   started. The fixture decides that, not the row's `lockedAt`, which can hold the time the match was
   first set down for. Whole-locked rounds stay as they are. Without a readable fixture the move is
   refused (503).
 - A lineup save refuses a player who is in another team's lineup for the round.
-- A player who has played and then left the squad keeps his spot in that round's lineup. A save
+- A player who was locked in a round's lineup when he left the squad keeps his spot in it. A save
   never removes him, need not name him, and cannot use his spot; My Team shows him there as locked,
-  marked "Left squad".
+  marked "Left squad", with a line that says why.
 
 A default lineup stands in for the one the coach could have had. It leaves out a player who is in
 another team's lineup for the round, and one who joined the squad (by trade, waiver, free agency or a
-bite, not the draft) after the round locked or, when players lock one by one, after his own match
+bite, not the draft or the Bloodsucker's auto-fill) after the round locked or, when players lock one by one, after his own match
 started. Each default is written under the League row lock against the roster of that moment; if the
 league is busy it waits for the next run. Owned by `src/server/leagues/defaultLineups.ts`.
 

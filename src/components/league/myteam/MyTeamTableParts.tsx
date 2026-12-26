@@ -89,7 +89,7 @@ export function PlayerCell({
             <Tag
               tone="warn"
               label="Left squad"
-              title="He played for your team this round before he left, so he keeps this spot"
+              title="He was locked in when he left your team, so he keeps this spot for the round"
             />
           ) : null}
           {player.bye ? <Tag tone="warn" label="BYE" title="Club has a bye this round" /> : null}

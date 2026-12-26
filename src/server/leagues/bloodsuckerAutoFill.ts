@@ -9,7 +9,11 @@ import { getLeagueRosterCapacity } from '@/server/rosters/rosterCapacity';
 import { ACTIVE_SEASON_DRAFT } from '@/server/draft/activeSeasonDraft';
 
 import { currentFixtureRoundWhere } from './activeSeason';
-import { hasBloodsuckerAutoFillRun, loadLeagueDraftWindowState } from './bloodsuckerWindow';
+import {
+  BLOODSUCKER_AUTO_FILL_ACQUIRED_BY,
+  hasBloodsuckerAutoFillRun,
+  loadLeagueDraftWindowState,
+} from './bloodsuckerWindow';
 import { normalizeCategoryDirections } from './categoryDirections';
 import { ensureDefaultLineups, parseLeagueCategories } from './defaultLineups';
 import { lockLeagueRow } from './leagueRowLock';
@@ -26,7 +30,6 @@ import { publishLeagueSystemMessage } from './social/socialSystemEvents';
 
 /** Bump when the ranking or tie-break changes, so a stored fill can be reproduced (NFR-2). */
 export const BLOODSUCKER_AUTO_FILL_RULE_VERSION = 1;
-export const BLOODSUCKER_AUTO_FILL_ACQUIRED_BY = 'BLOODSUCKER_AUTO_FILL';
 
 export type BloodsuckerWindowCloseResult =
   | { closed: true; filledPlayerIds: string[] }

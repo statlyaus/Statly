@@ -390,65 +390,49 @@ export function holdStartedMatches(
   });
 }
 
-/** Tips open well before this, and a match must never be missing when its round is played. */
-const HOLD_BACK_LIMIT_MS = 7 * 24 * 3_600_000;
-
-const clubPair = (match: Pick<FixtureMatch, 'home_team' | 'away_team'>) =>
-  [match.home_team, match.away_team].sort().join('|');
-
 /**
- * Stored matches that a whole-season page has replaced: the same two clubs are newly listed in
- * another home and away round, or in the same round with home and away swapped. They come back
- * marked `UNLISTED_DATA_SOURCE`, never deleted.
+ * Stored home and away matches that a whole-season page no longer lists: the game is now in another
+ * round, or has home and away swapped. They come back marked `UNLISTED_DATA_SOURCE`, never deleted,
+ * and one marked by mistake counts again on the next page that lists it.
  *
- * A short page must not take a match away, so this marks nothing unless the page accounts for every
- * stored match still to be played or already final. Two clubs' other meeting is no evidence, because
- * it was stored before, and nor is a final between them. A match that has started stays as it is.
- *
- * Being newly listed is the only evidence of a move, and storing the new row uses it up. So when the
- * page is short, the new rows of pairs with a missing match come back in `heldBack`, to be stored by the
- * next page that accounts for everything. A match due within `HOLD_BACK_LIMIT_MS` is never held back.
+ * A short page must not take a match away. In a home and away season every club plays the same
+ * number of matches, and a move changes nobody's number, so this marks nothing unless the page has
+ * every stored club and round, level numbers, and every match already final. A match that has started
+ * stays as it is.
  */
 export function leftoverMatches(
   matches: readonly FixtureMatch[],
   stored: ReadonlyMap<string, Record<string, unknown>>,
   lastHomeAndAwayRound: number,
   now: Date
-): { leftovers: FixtureMatch[]; heldBack: ReadonlySet<string> } {
-  const current = [...(stored as ReadonlyMap<string, FixtureMatch>).values()].filter(
-    (match) => match.data_source !== UNLISTED_DATA_SOURCE
-  );
-  const known = new Set(current.map((match) => match.match_uid));
-  const listed = new Set(matches.map((match) => match.match_uid));
-  const arrivals = matches.filter(
-    (match) => !known.has(match.match_uid) && match.round <= lastHomeAndAwayRound
-  );
-  const toPlay = (match: FixtureMatch) => Date.parse(match.start_time_utc) > now.getTime();
-  const missing = current.filter(
-    (match) => !listed.has(match.match_uid) && (match.status === 'final' || toPlay(match))
-  );
-  const accountedFor = missing.every((match) => {
-    const samePair = (other: FixtureMatch) => clubPair(other) === clubPair(match);
-    const arrived = arrivals.filter(samePair);
-    const swapped = (other: FixtureMatch) => arrived.some(({ round }) => round === other.round);
-    const moved = missing.filter((other) => samePair(other) && !swapped(other));
-    return moved.length <= arrived.length;
-  });
-  if (!accountedFor) {
-    const missingPairs = new Set(missing.map(clubPair));
-    const held = arrivals.filter(
-      (match) =>
-        missingPairs.has(clubPair(match)) &&
-        Date.parse(match.start_time_utc) - now.getTime() > HOLD_BACK_LIMIT_MS
-    );
-    return { leftovers: [], heldBack: new Set(held.map((match) => match.match_uid)) };
+): FixtureMatch[] {
+  const inSeason = (match: FixtureMatch) => match.round <= lastHomeAndAwayRound;
+  const played = new Map<string, number>();
+  const rounds = new Set<number>();
+  for (const match of matches.filter(inSeason)) {
+    rounds.add(match.round);
+    for (const club of [match.home_team, match.away_team]) {
+      played.set(club, (played.get(club) ?? 0) + 1);
+    }
   }
-  return {
-    leftovers: missing
-      .filter((match) => match.status === 'scheduled' && toPlay(match))
-      .map((match) => ({ ...match, data_source: UNLISTED_DATA_SOURCE })),
-    heldBack: new Set(),
-  };
+  const listed = new Set(matches.map((match) => match.match_uid));
+  const current = [...(stored as ReadonlyMap<string, FixtureMatch>).values()].filter(
+    (match) => match.data_source !== UNLISTED_DATA_SOURCE && inSeason(match)
+  );
+  const missing = current.filter((match) => !listed.has(match.match_uid));
+  const wholePage =
+    new Set(played.values()).size === 1 &&
+    current.every(
+      (match) =>
+        rounds.has(match.round) && played.has(match.home_team) && played.has(match.away_team)
+    ) &&
+    !missing.some((match) => match.status === 'final');
+  if (!wholePage) return [];
+  return missing
+    .filter(
+      (match) => match.status === 'scheduled' && Date.parse(match.start_time_utc) > now.getTime()
+    )
+    .map((match) => ({ ...match, data_source: UNLISTED_DATA_SOURCE }));
 }
 
 export async function ingestFixtureRows(
@@ -462,12 +446,11 @@ export async function ingestFixtureRows(
 ): Promise<{ matches: number; written: number }> {
   const matches = buildFixtureMatches(rows, deps.now, { round: deps.round });
   const stored = await deps.readStored(matches[0].season);
-  let changed = changedFixtureMatches(holdStartedMatches(matches, stored, deps.now), stored);
+  const changed = changedFixtureMatches(holdStartedMatches(matches, stored, deps.now), stored);
   // Only a whole-season page can show that a match has left its round.
   if (deps.round === undefined) {
     const lastRound = Math.max(...rows.map((row) => homeAndAwayRound(row.round_label) ?? 0));
-    const { leftovers, heldBack } = leftoverMatches(matches, stored, lastRound, deps.now);
-    changed = [...changed.filter((match) => !heldBack.has(match.match_uid)), ...leftovers];
+    changed.push(...leftoverMatches(matches, stored, lastRound, deps.now));
   }
   if (changed.length > 0) await deps.write(changed);
   return { matches: matches.length, written: changed.length };

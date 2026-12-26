@@ -314,6 +314,7 @@ describe('ensureDefaultLineups', () => {
       interchangeSlots: 0,
       roster: [
         { playerId: 'drafted-late', acquiredBy: 'DRAFT', acquiredAt: after },
+        { playerId: 'auto-filled', acquiredBy: 'BLOODSUCKER_AUTO_FILL', acquiredAt: after },
         { playerId: 'elsewhere', acquiredBy: 'DRAFT', acquiredAt: after },
         { playerId: 'traded-before', acquiredBy: 'TRADE', acquiredAt: lockAt },
         { playerId: 'traded-after', acquiredBy: 'TRADE', acquiredAt: after },
@@ -328,8 +329,9 @@ describe('ensureDefaultLineups', () => {
     });
 
     expect(createdPlayers(client).players.create).toEqual([
-      { playerId: 'drafted-late', slot: 'MID', slotIndex: 0 },
-      { playerId: 'traded-before', slot: 'MID', slotIndex: 1 },
+      { playerId: 'auto-filled', slot: 'MID', slotIndex: 0 },
+      { playerId: 'drafted-late', slot: 'MID', slotIndex: 1 },
+      { playerId: 'traded-before', slot: 'MID', slotIndex: 2 },
     ]);
   });
 

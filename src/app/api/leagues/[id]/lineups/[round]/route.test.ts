@@ -379,6 +379,42 @@ describe('players who left the squad', () => {
       'in-squad',
     ]);
   });
+
+  it('describes one who left after the whole lineup locked, even before his game', async () => {
+    const player = { id: 'left', name: 'Name left', club: 'GWS', position: 'MID' };
+    mocks.loadMemberLineupRoundContext.mockResolvedValue({
+      source: 'PUBLISHED',
+      round: 2,
+      aflRound: 17,
+      phase: 'REGULAR',
+      roundStatus: 'LOCKED',
+      startsAt: new Date('2026-01-01T09:00:00.000Z'),
+      fallbackLockAt: null,
+      lockAt: null,
+      lockState: 'LOCKED',
+      opponent: null,
+    });
+    mocks.loadMemberLineup.mockResolvedValue({
+      id: 'lineup-2',
+      round: 2,
+      lockedAt: null,
+      players: [
+        { id: 'row-left', playerId: 'left', slot: 'MID', slotIndex: 0, lockedAt: null, player },
+      ],
+    });
+    mocks.rosterFindMany.mockResolvedValue([]);
+    mocks.synchronizeLineupPlayerLocks.mockResolvedValue(new Map());
+
+    const response = await GET(
+      new NextRequest('http://localhost/api/leagues/league-1/lineups/2'),
+      params
+    );
+    const body = await response.json();
+
+    expect(body.data.departedPlayers).toEqual([
+      expect.objectContaining({ playerId: 'left', name: 'Name left' }),
+    ]);
+  });
 });
 
 describe('carried lineup normalization', () => {

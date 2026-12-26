@@ -134,15 +134,14 @@ async function loadFixtureRounds(leagueId: string): Promise<FixtureRound[]> {
 }
 
 /**
- * A match of an earlier round is being played from its start until that round is final or the next
- * round starts, and for a game's length in any case, so one that finished weeks ago holds nobody
- * while another match of its round is still to come. A club with no known start has not started.
+ * A match of an earlier round is being played for a game's length from its start, so one that has
+ * finished holds nobody while another match of its round is still to come. A club with no known
+ * start has not started.
  */
 async function readEarlierRoundGames(
   rounds: readonly FixtureRound[],
   now: Date
 ): Promise<EarlierRoundGamesResult> {
-  const newestStartsAt = findNewestStartedRound(rounds, now)?.startsAt;
   const earlierRounds: EarlierRoundGames[] = [];
   for (const round of findEarlierOpenRounds(rounds, now)) {
     const timing = await loadRoundClubStarts({
@@ -152,7 +151,6 @@ async function readEarlierRoundGames(
     if (!timing.ok) return timing;
     const started = [...timing.startsByClub].filter(([, startsAt]) => startsAt <= now);
     const isPlaying = (startsAt: Date) =>
-      (newestStartsAt && startsAt >= newestStartsAt) ||
       now.getTime() - startsAt.getTime() < SCHEDULED_GAME_LENGTH_MS;
     earlierRounds.push({
       round: round.round,

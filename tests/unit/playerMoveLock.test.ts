@@ -186,11 +186,12 @@ describe('an earlier round a postponed match has kept open', () => {
     ]);
   });
 
-  it('holds only the players of the postponed match, from its start until the round is final', async () => {
+  it("holds only the players of the postponed match, for a game's length from its start", async () => {
     const start = '2026-07-21T09:00:00.000Z';
     await expect(lockedAt('2026-07-21T08:59:00.000Z', start)).resolves.toEqual([]);
     await expect(lockedAt('2026-07-21T09:00:00.000Z', start)).resolves.toEqual(['postponed']);
-    await expect(lockedAt('2026-07-22T09:00:00.000Z', start)).resolves.toEqual(['postponed']);
+    await expect(lockedAt('2026-07-21T11:59:00.000Z', start)).resolves.toEqual(['postponed']);
+    await expect(lockedAt('2026-07-21T12:00:00.000Z', start)).resolves.toEqual([]);
   });
 
   it("holds a match that the next round's start overlaps for a game's length", async () => {

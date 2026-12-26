@@ -374,10 +374,12 @@ export async function GET(
     carriedFromRound: carriedLineup?.round ?? null,
     timingStatus: timingUnavailable ? ('UNAVAILABLE' as const) : timingResult.timingStatus,
     rosterPlayers: rosterPlayers.map(describePlayer),
-    // Played for this team in the round, then left the squad: they keep their spot in it.
+    // Locked in this round's lineup, then left the squad: they keep their spot in it.
     departedPlayers: normalizedPlayers
       .filter(
-        (player) => effectiveLocksByPlayerId.has(player.playerId) && !rosterIds.has(player.playerId)
+        (player) =>
+          ((lineup && lockState === 'LOCKED') || effectiveLocksByPlayerId.has(player.playerId)) &&
+          !rosterIds.has(player.playerId)
       )
       .map(describePlayer),
     team: describeTeam(memberId),

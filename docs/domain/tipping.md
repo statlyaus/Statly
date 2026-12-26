@@ -108,19 +108,18 @@ each club (the tip split) only after the bounce, so the split cannot steer anyon
 ## Fixture rows the AFL no longer lists
 
 The fixture ETL only inserts and updates `AflMatch` (`etl/fixtureStore.ts`), so a match moved to
-another round, or with home and away swapped, leaves its old row behind. The refresh that sees the
-move marks the old row (`leftoverMatches` in `etl/fixtureIngest.ts`, `dataSource`
+another round, or with home and away swapped, leaves its old row behind. The next
+refresh marks the old row (`leftoverMatches` in `etl/fixtureIngest.ts`, `dataSource`
 `footywire_fitzroy_unlisted`) and no fixture reader returns it again (`LISTED_AFL_MATCHES`): the round's
 lock, rules, Joker, margin match and Gauntlet entry go by the matches still in it, and the fantasy
 round no longer waits for a match that will not be played there. The row is never deleted, because
 tips and Gauntlet picks point at it, and if the AFL moves the match back the next refresh takes the
 row back with its tips. A row is marked only when all of this holds:
 
-- the refresh read the whole season, and the page accounts for every stored match still to be played
-  or already final, so a short page marks nothing. The moved match's new row then waits for the next
-  whole page too, unless it is played within seven days, so that page still sees the move;
-- the same two clubs are newly listed in another home and away round, or in the same round with home
-  and away swapped (their other meeting, or a final between them, does not count);
+- the refresh read the whole season, and the page is whole: every club plays the same number of home
+  and away matches on it, every stored club and round is there, and so is every match already final;
+- the page no longer lists the match in its round, which includes a home and away swap. Finals never
+  count, because each week of them is listed only when the week before is done;
 - the match has not started, and has no result and no player stats.
 
 For a row the ETL could not mark, because its old start had passed before a refresh saw the move, there

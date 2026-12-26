@@ -7,6 +7,7 @@ import {
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { activeSeasonIdOf } from '@/server/leagues/activeSeason';
+import { BLOODSUCKER_AUTO_FILL_ACQUIRED_BY } from './bloodsuckerWindow';
 import { normalizeCategoryDirections } from '@/server/leagues/categoryDirections';
 import { loadInjuryLookup, type InjuryListing } from '@/server/injuries/injuryListReadModel';
 import { normalizeCompetitionRules } from '@/server/leagues/competitionRules';
@@ -125,6 +126,9 @@ export function scoreRosterPlayers({
   return scorePlayersByStats(dataset.columns, dataset.playersById);
 }
 
+/** How a squad is first filled. A draft that ends late still gives the team its players that round. */
+const SQUAD_BUILDING: readonly string[] = ['DRAFT', BLOODSUCKER_AUTO_FILL_ACQUIRED_BY];
+
 /**
  * The last moment a coach could have picked a player for the round: the round lock, or his own game
  * when players lock one by one (the round's start while his game time is unknown). Null when nothing
@@ -150,8 +154,8 @@ function lastPickAt(
  * team never set a lineup. Members who already have a lineup for the round are left untouched.
  *
  * The default stands in for the lineup the coach could have had, so it leaves out a player who is in
- * another member's lineup for the round, and one who joined the squad (other than by the draft)
- * after he could last have been picked. Each lineup is written under the League row lock against the
+ * another member's lineup for the round, and one who joined the squad (other than by the draft
+ * or the Bloodsucker's auto-fill) after he could last have been picked. Each lineup is written under the League row lock against the
  * roster of that moment; when the league is busy the rest wait for the next run.
  *
  * Returns the number of lineups created, and adds to `nobodyEligible` each member whose whole squad was
@@ -269,7 +273,7 @@ export async function ensureDefaultLineups({
         currentRows
           .filter((row) => {
             if (takenIds.has(row.playerId)) return false;
-            if (row.acquiredBy === 'DRAFT') return true;
+            if (SQUAD_BUILDING.includes(row.acquiredBy)) return true;
             const pickBy = lastPickAt(
               roundSummary,
               locksByGame,

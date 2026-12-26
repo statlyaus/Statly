@@ -397,6 +397,7 @@ describe('LeagueMyTeamPanel', () => {
     render(<LeagueMyTeamPanel leagueId="league-1" currentUserId="user-1" />);
     const row = await screen.findByRole('row', { name: 'DEF 1: Dee Fender' });
     expect(within(row).getByText('Left squad')).toBeInTheDocument();
+    expect(screen.getByText(/so they keep their spot for this round/)).toBeInTheDocument();
     expect(within(row).getAllByText('Locked').length).toBeGreaterThan(0);
     expect(within(row).queryByRole('button')).toBeNull();
     expect(
