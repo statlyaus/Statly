@@ -33,7 +33,7 @@ locals {
       path        = "/api/cron/afl-results"
       schedule    = "35 * * * *"
       time_zone   = "UTC"
-      description = "Hourly check alerting Sentry when an AFL match result is missing 6h after full time."
+      description = "Hourly check alerting Sentry when an AFL match result is missing 6h after full time; also stores a decided Gauntlet's result."
     }
     injuries = {
       path        = "/api/cron/injuries"

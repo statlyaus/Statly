@@ -11,6 +11,7 @@ import {
   canPickNow,
   count,
   countOf,
+  decidingText,
   nextGauntletText,
   outText,
   sentenceCase,
@@ -106,6 +107,14 @@ function headerParts(view: PlayableGauntlet): {
       status:
         'Everyone on Statly Tipping plays in one Gauntlet. Pick a club to win each round, and be the last player in.',
       facts: beforeStart,
+    };
+  }
+  if (view.phase === 'deciding') {
+    return {
+      badge: 'Finished',
+      status: decidingText(roundLabel(view.round)),
+      detail: view.out ? outText(view.out) : undefined,
+      facts: [],
     };
   }
   if (view.phase === 'closed') {

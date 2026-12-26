@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const readMissingAflResultsMock = vi.fn();
+const announceGauntletResultsMock = vi.fn();
 const loggerMock = vi.hoisted(() => ({ info: vi.fn(), error: vi.fn() }));
 
 vi.mock('@/lib/logger', () => ({ logger: loggerMock }));
@@ -10,6 +11,10 @@ vi.mock('@/lib/prisma', () => ({ prisma: {} }));
 vi.mock('@/server/etl/missingAflResults', () => ({
   readFixtureGamesStartedBetween: vi.fn(),
   readMissingAflResults: (...args: unknown[]) => readMissingAflResultsMock(...args),
+}));
+
+vi.mock('@/server/tipping/gauntletResult', () => ({
+  announceGauntletResults: () => announceGauntletResultsMock(),
 }));
 
 const { GET, POST } = await import('./route');
@@ -32,6 +37,7 @@ function authorized() {
 
 describe('/api/cron/afl-results', () => {
   beforeEach(() => {
+    announceGauntletResultsMock.mockResolvedValue({ announced: [], failed: [] });
     readMissingAflResultsMock.mockResolvedValue({ checked: 9, missing: [], unjoined: [] });
   });
 
@@ -46,6 +52,7 @@ describe('/api/cron/afl-results', () => {
     const response = await GET(new NextRequest(URL_BASE));
     expect(response.status).toBe(401);
     expect(readMissingAflResultsMock).not.toHaveBeenCalled();
+    expect(announceGauntletResultsMock).not.toHaveBeenCalled();
   });
 
   it('answers 200 when every due game has a result', async () => {
@@ -85,6 +92,31 @@ describe('/api/cron/afl-results', () => {
       'Unjoined AFL result: 2025-R29-GEE-BRL matches no fixture game, so No Losers scoring cannot use it',
       unjoined
     );
+  });
+
+  it('logs each season whose result cannot be stored, still checks the results and answers 500', async () => {
+    const error = new Error('bad season');
+    announceGauntletResultsMock.mockResolvedValue({
+      announced: [2027],
+      failed: [{ season: 2026, error }],
+    });
+    const response = await GET(authorized());
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({ ok: false, checked: 9 });
+    expect(loggerMock.error).toHaveBeenCalledWith(
+      'Failed to announce the 2026 Gauntlet result',
+      error
+    );
+    expect(loggerMock.info).toHaveBeenCalledWith('Gauntlet result announced', { seasons: [2027] });
+  });
+
+  it('still checks the results, and answers 500, when Gauntlets cannot be read', async () => {
+    const failure = new Error('database unavailable');
+    announceGauntletResultsMock.mockRejectedValue(failure);
+    const response = await GET(authorized());
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({ ok: false, checked: 9 });
+    expect(loggerMock.error).toHaveBeenCalledWith('Failed to check for Gauntlet results', failure);
   });
 
   it('answers 500 when the check itself fails', async () => {

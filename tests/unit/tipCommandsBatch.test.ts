@@ -4,10 +4,14 @@ import { saveTips } from '@/server/tipping/tipCommands';
 
 describe('saveTips batched upsert', () => {
   it('writes multiple eligible tips in a single UNNEST query and preserves input order', async () => {
-    const queryRaw = vi.fn().mockResolvedValue([
+    const insertTips = vi.fn().mockResolvedValue([
       { matchUid: '2026-R1-GEE-HAW', pickedClub: 'Geelong', margin: null },
       { matchUid: '2026-R1-CAR-COL', pickedClub: 'Carlton', margin: 14 },
     ]);
+    const queryRaw = vi.fn(async (query: unknown) =>
+      // A tagged call is the account lock; the tips go in as one Prisma.sql value.
+      Array.isArray(query) ? [{ displayName: 'Ann', email: 'ann@statly.local' }] : insertTips(query)
+    );
     const userUpsert = vi.fn().mockResolvedValue({ id: 'user-1' });
     const txAflMatchFindMany = vi.fn().mockResolvedValue([]);
 
@@ -63,7 +67,7 @@ describe('saveTips batched upsert', () => {
       fakeClient as never
     );
 
-    expect(queryRaw).toHaveBeenCalledTimes(1);
+    expect(insertTips).toHaveBeenCalledTimes(1);
     expect(txAflMatchFindMany).not.toHaveBeenCalled();
     expect(result).toEqual({
       ok: true,

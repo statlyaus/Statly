@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import type { GauntletCard as GauntletCardData } from '@/server/tipping/gauntletView';
 
 import { formatDeadline, roundLabel } from '../tippingFormat';
-import { count, gauntletHref, outText, winnerNames } from './gauntletCopy';
+import { count, decidingText, gauntletHref, outText, winnerNames } from './gauntletCopy';
 
 function inText(card: GauntletCardData, round: string): string {
   const { pick, pickBy } = card;
@@ -62,6 +62,11 @@ function cardParts(card: GauntletCardData, round: string): { badge: string; text
       };
     case 'closed':
       return { badge: 'Entries closed', text: `Entries for ${card.season} have closed. ${left}` };
+    case 'deciding':
+      return {
+        badge: 'Finished',
+        text: `${card.out ? `${outText(card.out)} ` : ''}${decidingText(round)}`,
+      };
     case 'finished':
       return {
         badge: 'Finished',

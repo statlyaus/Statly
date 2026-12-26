@@ -4,6 +4,7 @@
  * ladder that scores from the current official result, applies the comp's missed-tip rule, and never
  * shows another member's tip before that match locks.
  */
+import type { Prisma } from '@prisma/client';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { prisma } from '@/lib/prisma';
@@ -104,6 +105,51 @@ async function playFirstMatch(homePoints: number, awayPoints: number) {
     },
   });
 }
+
+/** Holds the comp row while `during` runs, and commits once another query is waiting on a lock. */
+async function whileCompIsLocked<T>(
+  compId: string,
+  start: () => Promise<T>,
+  during: (tx: Prisma.TransactionClient) => Promise<unknown>
+): Promise<T> {
+  let started!: Promise<T>;
+  await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "TippingComp" WHERE "id" = ${compId} FOR UPDATE`;
+    await during(tx);
+    started = start();
+    started.catch(() => undefined);
+    await vi.waitFor(
+      async () => {
+        const [{ waiting }] = await prisma.$queryRaw<{ waiting: number }[]>`
+          SELECT count(*)::int AS waiting FROM pg_stat_activity
+           WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+        expect(waiting).toBeGreaterThan(0);
+      },
+      { timeout: 4_000, interval: 20 }
+    );
+  });
+  return started;
+}
+
+async function compWith(members: readonly string[]) {
+  const created = await createTippingComp({
+    userId: OWNER,
+    name: 'Race comp',
+    displayName: 'Robbo',
+    season: SEASON,
+  });
+  if (!created.ok) throw new Error(created.message);
+  for (const userId of members) {
+    await joinTippingComp({ userId, code: created.data.inviteCode, displayName: userId });
+  }
+  return created.data.id;
+}
+
+const ownership = (compId: string) =>
+  prisma.tippingComp.findUnique({
+    where: { id: compId },
+    select: { ownerId: true, members: { select: { userId: true }, orderBy: { joinedAt: 'asc' } } },
+  });
 
 describe('tipping comps', () => {
   beforeEach(async () => {
@@ -372,6 +418,48 @@ describe('tipping comps', () => {
 
     await deleteAccountForUser(MEMBER);
     expect(await prisma.tippingComp.count({ where: { id: created.data.id } })).toBe(0);
+  });
+
+  it('passes over an heir who is leaving as the owner deletes their account', async () => {
+    const compId = await compWith([MEMBER, THIRD]);
+    await whileCompIsLocked(
+      compId,
+      () => deleteAccountForUser(OWNER),
+      (tx) => tx.tippingCompMember.deleteMany({ where: { compId, userId: MEMBER } })
+    );
+    expect(await ownership(compId)).toEqual({ ownerId: THIRD, members: [{ userId: THIRD }] });
+  });
+
+  it('judges a leave or a removal by who owns the comp once it has the lock', async () => {
+    const compId = await compWith([MEMBER, THIRD]);
+    const passOn = (tx: Prisma.TransactionClient) =>
+      tx.tippingComp.update({ where: { id: compId }, data: { ownerId: MEMBER } });
+    await expect(
+      whileCompIsLocked(compId, () => leaveTippingComp({ userId: MEMBER, compId }), passOn)
+    ).resolves.toMatchObject({ ok: false, code: 'owner-cannot-leave' });
+    await prisma.tippingComp.update({ where: { id: compId }, data: { ownerId: OWNER } });
+    await expect(
+      whileCompIsLocked(
+        compId,
+        () => removeTippingMember({ userId: OWNER, compId, memberUserId: MEMBER }),
+        passOn
+      )
+    ).resolves.toMatchObject({ ok: false, code: 'not-owner' });
+    expect((await ownership(compId))?.members.map((member) => member.userId)).toContain(MEMBER);
+  });
+
+  it('never leaves a comp to someone outside it, whoever goes at the same moment', async () => {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await cleanup();
+      const compId = await compWith([MEMBER, THIRD]);
+      const gone = await Promise.allSettled([
+        deleteAccountForUser(OWNER),
+        attempt % 2 ? leaveTippingComp({ userId: MEMBER, compId }) : deleteAccountForUser(MEMBER),
+      ]);
+      expect(gone.map((result) => result.status)).toEqual(['fulfilled', 'fulfilled']);
+      const comp = await ownership(compId);
+      expect(comp?.members.map((member) => member.userId)).toContain(comp?.ownerId);
+    }
   });
 
   it('gives no ladder rank until the season has a result', async () => {

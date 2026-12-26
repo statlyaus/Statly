@@ -4,6 +4,7 @@ import { SESSION_COOKIE_NAME } from '@/lib/authConstants';
 import { DEVELOPMENT_AUTH_COOKIE } from '@/lib/devAuth';
 import { isSameOriginRequest } from '@/lib/requestOrigin';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
+import { ACCOUNT_DELETED } from '@/server/account/accountRow';
 import { deleteAccountForUser } from '@/server/account/deleteAccount';
 import { saveAccountDisplayName } from '@/server/account/saveDisplayName';
 
@@ -53,6 +54,12 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
     }
 
     const displayName = await saveAccountDisplayName(userId, rawName);
+    if (displayName === null) {
+      return NextResponse.json(
+        { error: ACCOUNT_DELETED.message, code: ACCOUNT_DELETED.code },
+        { status: 403, headers: PRIVATE_NO_STORE_HEADERS }
+      );
+    }
 
     return NextResponse.json(
       { ok: true, displayName },

@@ -7,21 +7,24 @@ import type { PrismaClient } from '@prisma/client';
 
 import { prisma } from '@/lib/prisma';
 
-import { loadSeasonFixture, loadSeasonResults, tipSheetSeason } from './fixture';
+import { tipSheetSeason } from './fixture';
+import {
+  loadGauntletState,
+  lockForGauntletPick,
+  type GauntletPoolClient,
+  type GauntletState,
+} from './gauntletResult';
 import {
   clubConflict,
   clubsLeft,
-  gauntletSeason,
+  decidingRound,
+  isDeletedWinner,
   isResultLate,
   pickedMatch,
-  playGauntlet,
   roundInPlay,
   type GauntletPlayer,
-  type GauntletPool,
   type GauntletRound,
-  type GauntletSeason,
   type PlayedRound,
-  type StoredGauntletPick,
 } from './gauntletRules';
 import type {
   GauntletCard,
@@ -35,6 +38,7 @@ import type {
   GauntletWinner,
 } from './gauntletView';
 import { loadRoundMatchIntel, type MatchIntel, type TeamLadderStanding } from './matchIntel';
+import { ACCOUNT_DELETED } from '@/server/account/accountRow';
 
 export type {
   GauntletCard,
@@ -48,6 +52,7 @@ export type {
 export type GauntletCommandCode =
   | 'invalid-input'
   | 'name-required'
+  | 'account-deleted'
   | 'entries-closed'
   | 'enter-first'
   | 'finished'
@@ -59,8 +64,7 @@ export type GauntletCommandCode =
 export type GauntletCommandResult<T> =
   { ok: true; data: T } | { ok: false; code: GauntletCommandCode; message: string };
 
-type PoolClient = Pick<PrismaClient, 'aflMatch' | 'aflMatchResult' | 'tippingGauntletPick'>;
-type ReadClient = PoolClient & Pick<PrismaClient, 'user'>;
+type ReadClient = GauntletPoolClient & Pick<PrismaClient, 'user'>;
 
 const MAX_ROWS = 200;
 
@@ -70,30 +74,6 @@ const PLACEHOLDER_NAME = 'Tipster';
 function ownName(displayName: string | undefined): string | null {
   const name = displayName?.trim();
   return name && name !== PLACEHOLDER_NAME ? name : null;
-}
-
-interface GauntletState {
-  readonly season: GauntletSeason;
-  readonly pool: GauntletPool;
-  readonly picksByUser: ReadonlyMap<string, readonly StoredGauntletPick[]>;
-}
-
-async function loadState(year: number, now: Date, client: PoolClient): Promise<GauntletState> {
-  const [fixture, results, rows] = await Promise.all([
-    loadSeasonFixture(year, client),
-    loadSeasonResults(year, client),
-    client.tippingGauntletPick.findMany({
-      where: { season: year },
-      select: { userId: true, round: true, matchUid: true, pickedClub: true },
-    }),
-  ]);
-  const picksByUser = new Map<string, StoredGauntletPick[]>();
-  for (const { userId, ...pick } of rows) {
-    picksByUser.set(userId, [...(picksByUser.get(userId) ?? []), pick]);
-  }
-  const season = gauntletSeason(fixture, results, now);
-  const entries = [...picksByUser].map(([userId, picks]) => ({ userId, picks }));
-  return { season, pool: playGauntlet(season, entries), picksByUser };
 }
 
 function opponentOf(entry: PlayedRound): string | null {
@@ -115,13 +95,15 @@ interface Viewer {
   readonly current: PlayedRound | undefined;
 }
 
-function viewerOf({ season, pool }: GauntletState, userId: string): Viewer {
+function viewerOf({ season, pool, announced }: GauntletState, userId: string): Viewer {
   const me = pool.players.find((player) => player.userId === userId);
   const first = season.rounds[0];
   const phase: GauntletPhase = !first
     ? 'no-fixture'
     : pool.decided
-      ? 'finished'
+      ? announced
+        ? 'finished'
+        : 'deciding'
       : me
         ? me.outRound === null
           ? 'in'
@@ -144,12 +126,19 @@ function buildCard(
   const pickBy =
     phase === 'entry' ? season.rounds[0].firstStart : phase === 'in' ? current?.pickBy : null;
   const knockout = me?.history.find((entry) => entry.round === me.outRound);
+  // Until the winner is announced, the count is from before the round that decided it.
+  const { before, left } = decidingRound(pool);
   return {
     season: year,
     phase,
     round: round?.round ?? null,
-    entrants: pool.players.length,
-    stillIn: pool.players.filter((player) => player.outRound === null).length,
+    entrants: pool.entrants,
+    stillIn:
+      phase === 'deciding'
+        ? before
+        : phase === 'finished'
+          ? left
+          : pool.players.filter((player) => player.outRound === null).length,
     roundsSurvived: me?.roundsSurvived ?? 0,
     pick: current?.club
       ? {
@@ -161,20 +150,28 @@ function buildCard(
         }
       : null,
     pickBy: pickBy?.toISOString() ?? null,
-    out: phase === 'out' && knockout ? toHistory(knockout) : null,
+    out: (phase === 'out' || phase === 'deciding') && knockout ? toHistory(knockout) : null,
     winners,
   };
 }
 
 type NameOf = (userId: string) => string;
 
+/** The name account deletion gives an account it has to keep (`deleteAccountForUser`). */
+const DELETED_NAME = 'Deleted user';
+
 function namesFrom(users: readonly { id: string; displayName: string }[]): NameOf {
   const names = new Map(users.map((user) => [user.id, user.displayName]));
-  return (userId) => ownName(names.get(userId)) ?? 'Player';
+  return (userId) =>
+    isDeletedWinner(userId) ? DELETED_NAME : (ownName(names.get(userId)) ?? 'Player');
 }
 
-function winnersOf(pool: GauntletPool, userId: string, nameOf: NameOf): GauntletWinner[] {
-  return (pool.decided?.winnerIds ?? [])
+/** Nobody until the result is announced, so a name shown here never changes hands. */
+const announcedWinnerIds = ({ pool, announced }: GauntletState): readonly string[] =>
+  announced && pool.decided ? pool.decided.winnerIds : [];
+
+function winnersOf(state: GauntletState, userId: string, nameOf: NameOf): GauntletWinner[] {
+  return announcedWinnerIds(state)
     .map((id) => ({ name: nameOf(id), isYou: id === userId }))
     .sort((a, b) => a.name.localeCompare(b.name, 'en-AU'));
 }
@@ -186,15 +183,15 @@ export async function loadGauntletCard(
 ): Promise<GauntletCard> {
   const now = input.now ?? new Date();
   const year = input.season ?? (await tipSheetSeason(now, client));
-  const state = await loadState(year, now, client);
-  const winnerIds = state.pool.decided?.winnerIds ?? [];
+  const state = await loadGauntletState(year, now, client);
+  const winnerIds = announcedWinnerIds(state);
   const users = winnerIds.length
     ? await client.user.findMany({
         where: { id: { in: [...winnerIds] } },
         select: { id: true, displayName: true },
       })
     : [];
-  const winners = winnersOf(state.pool, input.userId, namesFrom(users));
+  const winners = winnersOf(state, input.userId, namesFrom(users));
   return buildCard(year, state, viewerOf(state, input.userId), winners);
 }
 
@@ -264,13 +261,15 @@ function capRows(rows: readonly GauntletPlayerRow[]): readonly GauntletPlayerRow
 }
 
 function buildResult(
-  pool: GauntletPool,
+  { pool, announced }: GauntletState,
   winners: readonly GauntletWinner[],
   userId: string,
   nameOf: NameOf
 ): GauntletResult | null {
-  if (!pool.decided) return null;
+  if (!announced || !pool.decided) return null;
   const { how, round, winnerIds, contenderIds } = pool.decided;
+  const { before, left } = decidingRound(pool);
+  const contenders = left || before;
   const byName = (a: GauntletPlayer, b: GauntletPlayer) =>
     nameOf(a.userId).localeCompare(nameOf(b.userId), 'en-AU');
   const won = pool.players.filter((player) => winnerIds.includes(player.userId)).sort(byName);
@@ -279,7 +278,9 @@ function buildResult(
     .filter(({ userId: id }) => contenderIds.includes(id) && !winnerIds.includes(id))
     .sort((a, b) => b.margin - a.margin || byName(a, b))[0];
   const wentOut = pool.players.filter((player) => player.outRound === round);
-  const last = how === 'last-in' && wentOut.length === 1 ? wentOut[0] : null;
+  // With an account gone, whoever is next in the list may not be who the win was over.
+  const allContendersHere = contenderIds.length === contenders;
+  const last = how === 'last-in' && before - left === 1 && wentOut.length === 1 ? wentOut[0] : null;
   const knockout = last?.history.at(-1);
   return {
     how,
@@ -294,9 +295,9 @@ function buildResult(
         ? own
         : { ...own, club: null, opponent: null };
     }),
-    contenders: contenderIds.length,
+    contenders,
     runnerUp:
-      winnerIds.length === 1 && next
+      winnerIds.length === 1 && next && allContendersHere
         ? {
             name: nameOf(next.userId),
             isYou: next.userId === userId,
@@ -357,7 +358,7 @@ export async function loadGauntletView(
   const now = input.now ?? new Date();
   const year = input.season ?? (await tipSheetSeason(now, client));
   const [state, users] = await Promise.all([
-    loadState(year, now, client),
+    loadGauntletState(year, now, client),
     client.user.findMany({
       where: { OR: [{ id: userId }, { tippingGauntletPicks: { some: { season: year } } }] },
       select: { id: true, displayName: true },
@@ -367,13 +368,12 @@ export async function loadGauntletView(
   const viewer = viewerOf(state, userId);
   const { phase, round, me } = viewer;
   const nameOf = namesFrom(users);
-  const winners = winnersOf(pool, userId, nameOf);
+  const winners = winnersOf(state, userId, nameOf);
 
-  // Nothing is left to pick once the Gauntlet has a winner.
+  // Nothing is left to pick once the Gauntlet is decided.
+  const over = pool.decided !== null;
   const roundsAfter = (from: GauntletRound | null) =>
-    from && phase !== 'finished'
-      ? season.rounds.filter((counted) => counted.round > from.round)
-      : [];
+    from && !over ? season.rounds.filter((counted) => counted.round > from.round) : [];
   const picker = roundsAfter(round).find((counted) => counted.round === input.round) ?? round;
   const ahead =
     phase === 'in' && picker !== round
@@ -397,16 +397,19 @@ export async function loadGauntletView(
     return last === 'hidden' ? null : last;
   };
   const context = { userId, nameOf, pickOf };
+  // Who is left would give the winner away before the announcement.
   const rows =
     phase === 'finished'
       ? toRows(pool.players, byFinish, context)
-      : toRows(
-          pool.players.filter((player) => player.outRound === null),
-          byMargin,
-          context
-        );
+      : phase === 'deciding'
+        ? []
+        : toRows(
+            pool.players.filter((player) => player.outRound === null),
+            byMargin,
+            context
+          );
   const outRows =
-    phase === 'finished' || !round
+    over || !round
       ? []
       : toRows(
           pool.players.filter((player) => player.outRound === round.round),
@@ -425,7 +428,7 @@ export async function loadGauntletView(
     entriesClose: season.rounds[0]?.firstStart.toISOString() ?? null,
     firstRound: season.rounds[0]?.round ?? null,
     lastRound: season.rounds.at(-1)?.round ?? null,
-    roundUnderWay: phase !== 'finished' && round !== null && round.started,
+    roundUnderWay: !over && round !== null && round.started,
     aheadPick: ahead?.club
       ? { club: ahead.club, startTimeUtc: ahead.match?.startTimeUtc.toISOString() ?? null }
       : null,
@@ -440,7 +443,7 @@ export async function loadGauntletView(
     history: (me?.history ?? [])
       .filter((entry) => entry.round === round?.round || started.includes(entry.round))
       .map(toHistory),
-    leftAfter: pool.leftAfter,
+    leftAfter: phase === 'deciding' ? pool.leftAfter.slice(0, -1) : pool.leftAfter,
     shownRound,
     players: capRows(rows),
     playersTotal: rows.length,
@@ -455,7 +458,7 @@ export async function loadGauntletView(
       })),
     },
     matches: picker ? toOptions(state, picker, userId, intel) : [],
-    result: buildResult(pool, winners, userId, nameOf),
+    result: buildResult(state, winners, userId, nameOf),
   };
 }
 
@@ -464,9 +467,10 @@ function refuse(code: GauntletCommandCode, message: string) {
 }
 
 /**
- * Saves a player's pick for one round. The account's row is locked first and everything is read
- * after that, so two saves at once cannot both use one club, and a save that waited is judged by
- * the time it got through. Nothing is written on a refusal.
+ * Saves a player's pick for one round. The result and the account's row are locked first and
+ * everything is read after that, so two saves at once cannot both use one club, no pick lands after
+ * the announcement or for a deleted account, and a save that waited is judged by the time it got
+ * through. Nothing is written on a refusal.
  */
 export async function saveGauntletPick(
   input: {
@@ -481,16 +485,23 @@ export async function saveGauntletPick(
 ): Promise<GauntletCommandResult<{ matchUid: string; pickedClub: string; round: number }>> {
   const { userId, matchUid, pickedClub } = input;
   return client.$transaction(async (tx) => {
-    const [account] = await tx.$queryRaw<{ displayName: string }[]>`
-      SELECT "displayName" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
-    const state = await loadState(input.season, input.now ?? new Date(), tx);
+    const account = await lockForGauntletPick(tx, userId);
+    if (account?.deleted) return ACCOUNT_DELETED;
+    const state = await loadGauntletState(input.season, input.now ?? new Date(), tx);
     const { season, pool } = state;
 
     const round = season.rounds.find((counted) => counted.round === input.round);
     if (!round) {
       return refuse('invalid-input', 'That round does not count in the Gauntlet.');
     }
-    if (pool.decided) return refuse('finished', 'This season’s Gauntlet is over.');
+    if (pool.decided) {
+      return refuse(
+        'finished',
+        state.announced
+          ? 'This season’s Gauntlet is over.'
+          : 'The Gauntlet’s result is being checked, so picks are closed.'
+      );
+    }
     const me = pool.players.find((player) => player.userId === userId);
     if (me && me.outRound !== null) {
       return refuse('eliminated', `You went out in Round ${me.outRound}, so you can’t pick again.`);

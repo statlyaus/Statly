@@ -187,7 +187,10 @@ A stored current result in one of those rounds that no fixture game joins (so no
 either) is logged as `Unjoined AFL result: {matchUid} matches no fixture game …` and also answers 500:
 its round waits on a result that is in fact stored, usually because Footywire's round label differs
 from the fixture's. A missing result keeps alerting every hour until it is stored or the year ends
-(owner decision 2026-11-15); Sentry groups the repeats for one game into one issue. The check writes nothing. It is not a Crons monitor
+(owner decision 2026-11-15); Sentry groups the repeats for one game into one issue. The check itself writes nothing, but
+the same run first stores the result of a Gauntlet that has been decided
+([rules](../domain/tipping.md#the-result-is-final)); a failure there is logged as `Failed to announce the
+{season} Gauntlet result` and answers 500, other seasons are still stored, and the next run tries again. It is not a Crons monitor
 (billing), so a scheduler outage is silent; the waivers and scoring monitors cover the scheduler.
 
 This is the tipping alert too. Tipping and the Gauntlet join results on the same key, so a match that
