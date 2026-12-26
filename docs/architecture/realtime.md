@@ -123,7 +123,7 @@ author whose league membership is inactive shows as "Former member".
 
 The league's managers (owner and co-commissioners) review open reports at
 `/leagues/<id>/social/reports`, served by `GET /social/reports` and `POST /social/reports/resolve`
-(`socialReports`). All open reports on one message, post or reply make one case. It shows the text
+(`socialReports`). All open reports on one message, post, reply or coach make one case. It shows the text
 each report retained, never the conversation id or any other message; a report with no retained copy
 falls back to that one live item. A manager never sees a case about something they wrote, and
 resolving one answers `NOT_FOUND`; if no other manager exists the case stays open and the server logs
@@ -180,6 +180,45 @@ one call (`loadGiphyGif`). Opening the picker, each search, each "Load more GIFs
 arrives while the chat is open cost one more. Past the limit a GIF shows as a link to GIPHY. Raising
 the limit needs a GIPHY-approved key, which GIPHY prices on application. The production build takes
 the key from the GitHub repository variable of the same name.
+
+### Reports, blocks and refused words
+
+Each new report also queues one email to Statly's moderators (`moderationReportEmail`), so someone
+outside the league sees it. It goes to `MODERATION_EMAIL`, or the published contact address when that
+is unset. `NotificationDelivery.userId` must name a user, so the row hangs off the reporter with event
+type `MODERATION_REPORT`, and `emailDispatcher` sends that type to the moderation address: never to the
+reporter, never with an unsubscribe link, and never skipped for being old. The email holds the reason,
+the reporter's note, up to 1,000 characters of the reported text, the author's team and account id, and
+the league and report ids. It leaves out the reporter's name and the rest of a private conversation. It
+is queued after the report commits, and a failure is logged and never fails the report.
+
+A coach can be reported as well as what they wrote (`contentType` `member`, `contentId` the league
+member id). The report keeps their team name as it was. The commissioners' page can only close such a
+report: removing a coach stays in league settings.
+
+A block (`SocialBlock`) is between two accounts and holds in every league. `POST /social/blocks` with
+`{ memberId }` makes one, `GET /api/account/blocks` lists the caller's own and
+`DELETE /api/account/blocks/<blockId>` lifts one. The rules live in `socialBlocks`:
+
+- The blocker stops seeing the blocked coach's league and group messages, posts and replies, and they
+  leave the blocker's unread counts, reply counts and conversation previews. The DM between them leaves
+  the blocker's list and returns when the block is lifted.
+- The blocker gets no bell notice, email or phone notification for what the blocked coach writes.
+  `listUsersBlocking(authorUserId, recipientUserIds)` is the check every sender uses. Blocking also
+  deletes the bell notices the blocked coach had already caused.
+- Social events carry the message, post or reply itself, so `broadcastLeagueSocialEvent` drops an event
+  for each socket whose user has blocked its author.
+- Neither coach can open, send to or edit in their DM. Both get "You cannot message this coach.", which
+  does not say that a block is the reason.
+- The blocked coach still sees what the blocker writes in the league. Activity, trades, rosters and
+  matchups are unchanged, except that the blocker does not see the note on the blocked coach's trade
+  offers.
+- The reports page ignores blocks, so a commissioner still sees every reported word.
+
+Messages, posts, replies, DMs, trade notes, team names, league names and display names are refused when
+they contain a slur (`src/server/moderation/objectionableWords.ts`). Ordinary swearing is allowed. The
+check runs on the server, sees through spacing, look-alike characters and repeated letters, and leaves
+surnames and suburbs that merely contain a listed word alone. The list is stored encoded so that the words do not sit in the source.
 
 ### Room names
 

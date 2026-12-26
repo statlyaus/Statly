@@ -71,6 +71,30 @@ describe('SocialReportsPanel', () => {
     expect(card).toHaveTextContent('Second time');
   });
 
+  it('closes a report about a coach, with nothing to take down', async () => {
+    const user = userEvent.setup();
+    serve([
+      [
+        reportCase({
+          contentType: 'member',
+          contentId: 'member-2',
+          place: 'coach',
+          copies: [{ text: 'Magpies' }],
+        }),
+      ],
+    ]);
+    renderPanel();
+
+    const card = await screen.findByRole('article', { name: 'Coach: Magpies' });
+    expect(within(card).queryByRole('button', { name: /^Remove/ })).not.toBeInTheDocument();
+    await user.click(within(card).getByRole('button', { name: /^Close report/ }));
+
+    expect(await screen.findByText('Report closed.')).toBeInTheDocument();
+    expect(decisions()).toEqual([
+      { contentType: 'member', contentId: 'member-2', action: 'dismiss' },
+    ]);
+  });
+
   it('leaves the reporter out when the server does', async () => {
     const [report] = reportCase().reports;
     serve([[reportCase({ reports: [{ ...report, reporterName: null }] })]]);

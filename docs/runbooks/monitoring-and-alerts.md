@@ -86,6 +86,53 @@ was off, or a backlog, never ends in a burst of old emails.
 To see one arrive, use two accounts you own in a test league. Verify the receiving account's address,
 send it a trade offer from the other one, and wait five minutes.
 
+## Phone notifications
+
+Coaches with the Statly Fantasy app get phone notifications through Expo's push service, which passes
+them to Apple and Google. The app registers its phone with `POST /api/account/push-devices` and removes
+it with `DELETE` when the coach signs out. A phone belongs to the coach who signed in on it last, a coach
+keeps their ten most recently used phones, and deleting an account deletes its phones.
+
+They share the `NotificationDelivery` table with the emails, with `channel = 'PUSH'` and one row per
+coach. `path` is the page of the app that a tap opens. A coach with no phone gets no row.
+
+| Notification                                | Switched off by                                  |
+| ------------------------------------------- | ------------------------------------------------ |
+| Trade offers and trade results              | "Trade offers" in Team settings                  |
+| Waiver claim won or missed                  | "Waiver updates" in Team settings                |
+| Your turn at the draft                      | "Draft reminders" in Team settings               |
+| Direct message                              | "League chat" in chat settings, or muting the DM |
+| Mention, reply to your post or announcement | Its own switch in chat settings                  |
+
+On Android each kind goes to one of the channels the app creates, which the coach can silence in the
+phone's settings: `drafts`, `trades` (trades and waivers) or `chat` (everything from chat and boards).
+
+A coach is never told about anything written by somebody they have blocked. The words name the other
+team and the league, never what was written, because a phone shows them on its lock screen.
+
+Social, draft and waiver rows are written in the transaction that saves the event. Trade rows are
+written just after it, like the trade emails, so a process that stops in between loses the notice and
+keeps the trade. A draft pick or a waiver claim is saved even if its row cannot be written.
+
+The request that caused the event tries the send at once and waits at most two seconds for it (one
+second for a draft pick). `/api/cron/notifications/email` finishes the rest every five minutes. Its answer
+has the counts under `push` and `pushReceipts`, and it is 500 if any of the three steps failed.
+
+| Row status | Meaning                                                                                                                                        |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PENDING`  | Queued, or tried by a request that stopped before it finished.                                                                                 |
+| `SENT`     | Expo accepted it for at least one of the coach's phones. A `lastError` here came from another phone or from the receipt.                       |
+| `FAILED`   | Expo refused it or could not be reached. Tried three times in all, at least a minute apart.                                                    |
+| `SKIPPED`  | Never sent and never retried: no phone is left, the turn at the draft is more than two minutes old, or anything else is more than an hour old. |
+
+Each send counts its attempt first, so two runs at once never both send a row. If Expo's answer is lost,
+the retry carries the same id and replaces the first notification on the phone.
+
+Fifteen minutes after a send, the scheduled run reads Expo's receipts. A phone that no longer has the app
+is deleted, from the first answer or the receipt. Any other failed receipt is logged as
+`A phone notification was not delivered` with Expo's code; `InvalidCredentials` means that the Apple or
+Google key held by Expo needs replacing.
+
 ## Stalled scoring round
 
 `/api/cron/scoring` reports a league round that is still not FINAL 12 hours

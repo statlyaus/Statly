@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server';
 import { isCronOrSchedulerAuthorized } from '@/lib/cronAuth';
 import { logger } from '@/lib/logger';
 import { processDueLeagueTrades } from '@/server/leagues/trades/tradeService';
-import { notifyTradeOutcomeEmail } from '@/server/notifications/fantasyEmailEvents';
+import { notifyTradeOutcome } from '@/server/notifications/fantasyEmailEvents';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
   try {
     const processed = await processDueLeagueTrades(new Date(), undefined, {
       onSettled: ({ leagueId, threadId, status, version }) =>
-        notifyTradeOutcomeEmail({
+        notifyTradeOutcome({
           leagueId,
           tradeId: threadId,
           status,

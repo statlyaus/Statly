@@ -6,11 +6,17 @@ import { useLayoutEffect, useRef, useState } from 'react';
 
 import { alertStyles, buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
-import type { SocialPost, SocialReply, SocialReportReason } from '@/types/social';
+import type {
+  SocialAuthor as SocialMemberAuthor,
+  SocialPost,
+  SocialReply,
+  SocialReportReason,
+} from '@/types/social';
 
 import type { SocialMemberPermissions } from './LeagueChatPanel';
 import SafeSocialText from './SafeSocialText';
 import SocialAuthor from './SocialAuthor';
+import SocialBlockButton from './SocialBlockButton';
 import SocialComposer from './SocialComposer';
 import SocialReportButton from './SocialReportButton';
 import SocialRemoveButton from './SocialRemoveButton';
@@ -37,6 +43,8 @@ export interface PostThreadActions {
     reason: SocialReportReason,
     details?: string
   ) => Promise<void>;
+  /** Blocks the coach who wrote the post or reply. */
+  onBlock: (author: SocialMemberAuthor) => Promise<void>;
   onLatestVisibleChange?: (visible: boolean) => void;
 }
 
@@ -77,6 +85,7 @@ export default function PostThread({
     onRemovePost,
     onRemoveReply,
     onReport,
+    onBlock,
     onLatestVisibleChange,
   } = actions;
   const [replying, setReplying] = useState(false);
@@ -228,6 +237,7 @@ export default function PostThread({
                 label="post"
                 onReport={(reason, details) => onReport('post', post.id, reason, details)}
               />
+              <SocialBlockButton coach={post.author} onBlock={onBlock} />
             </div>
           ) : null}
         </article>
@@ -286,6 +296,7 @@ export default function PostThread({
                                 onReport('reply', reply.id, reason, details)
                               }
                             />
+                            <SocialBlockButton coach={reply.author} onBlock={onBlock} />
                           </div>
                         ) : null}
                         {canManage ? (

@@ -5,7 +5,7 @@ import { logger } from '@/lib/logger';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { TradeServiceError } from '@/server/leagues/trades/tradeContracts';
 import { executeLeagueTradeAction } from '@/server/leagues/trades/tradeService';
-import { notifyTradeOutcomeEmail } from '@/server/notifications/fantasyEmailEvents';
+import { notifyTradeOutcome } from '@/server/notifications/fantasyEmailEvents';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -25,7 +25,7 @@ export async function POST(
     const result = await executeLeagueTradeAction(leagueId, userId, tradeId, input);
 
     // Awaited: Cloud Run throttles work still running after the response. It never throws.
-    await notifyTradeOutcomeEmail({
+    await notifyTradeOutcome({
       leagueId,
       tradeId: result.threadId,
       status: result.status,

@@ -3,6 +3,7 @@
 import type { ReactElement } from 'react';
 
 import { Spinner } from '@/components/ui/Spinner';
+import { AccountBlockedCoachesSection } from './AccountBlockedCoachesSection';
 import { AccountDetailsSection } from './AccountDetailsSection';
 import {
   AccountAppleSection,
@@ -75,6 +76,8 @@ export default function AccountSettingsClient(): ReactElement {
         onCopySecret={() => void settings.handleCopySecret()}
         onCancelTotpSetup={settings.handleCancelTotpSetup}
       />
+
+      <AccountBlockedCoachesSection />
 
       <AccountDeleteSection
         deleteBusy={settings.deleteBusy}

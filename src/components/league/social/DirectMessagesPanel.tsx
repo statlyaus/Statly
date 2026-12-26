@@ -5,13 +5,20 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { alertStyles, buttonStyles, fieldStyles, focusInset } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
-import type { SocialMention, SocialMessage, SocialReportReason } from '@/types/social';
+import type {
+  SocialAuthor,
+  SocialMention,
+  SocialMessage,
+  SocialReportReason,
+} from '@/types/social';
 
 import ChatMessageRow from './ChatMessageRow';
+import SocialBlockButton from './SocialBlockButton';
 import { assignMemberColours, formatSocialTime, memberColourIndex } from './SocialAuthor';
 import { GIPHY_WEB_SDK_KEY } from './giphyClient';
 import GiphyPicker from './GiphyPicker';
 import SocialComposer from './SocialComposer';
+import SocialReportButton from './SocialReportButton';
 import { useDirectMessages, type DirectConversationSummary } from './useDirectMessages';
 
 const MESSAGE_GROUP_WINDOW_MS = 5 * 60 * 1000;
@@ -67,6 +74,8 @@ export interface DirectMessagesPanelProps {
     reason: SocialReportReason,
     details?: string
   ) => Promise<void>;
+  onReportCoach: (memberId: string, reason: SocialReportReason, details?: string) => Promise<void>;
+  onBlockCoach: (coach: SocialAuthor) => Promise<void>;
   compact?: boolean;
   active?: boolean;
 }
@@ -79,6 +88,8 @@ export default function DirectMessagesPanel({
   mutedUntil,
   mentionableMembers,
   onReportMessage,
+  onReportCoach,
+  onBlockCoach,
   compact = false,
   active = true,
 }: DirectMessagesPanelProps): React.JSX.Element {
@@ -92,6 +103,8 @@ export default function DirectMessagesPanel({
   const isFormerMember = dm.activeConversation?.isFormerMember ?? false;
   const muted = Boolean(mutedUntil && new Date(mutedUntil).getTime() > Date.now());
   const canSendInThread = canPublish && !muted && !isFormerMember;
+
+  const otherCoach = dm.activeConversation?.otherCoach;
 
   const threadTitle = dm.activeConversation
     ? dm.activeConversation.otherCoach.teamName || dm.activeConversation.otherCoach.displayName
@@ -134,8 +147,9 @@ export default function DirectMessagesPanel({
         aria-label={`Direct message with ${threadTitle}`}
         className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card text-foreground"
       >
-        <div className="flex items-center justify-between gap-2 border-b border-border bg-card px-3 py-2">
-          <div className="flex min-w-0 items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-2 border-b border-border bg-card px-3 py-2">
+          {/* The buttons drop to a line of their own when the coach's name would be squeezed. */}
+          <div className="flex min-w-0 flex-1 basis-64 items-center gap-2">
             <button
               type="button"
               onClick={() => dm.closeThread()}
@@ -151,20 +165,31 @@ export default function DirectMessagesPanel({
             </div>
           </div>
           {dm.activeConversationId ? (
-            <button
-              type="button"
-              disabled={dm.hidingConversationId === dm.activeConversationId}
-              onClick={() => {
-                if (dm.activeConversationId) {
-                  void dm.hideConversation(dm.activeConversationId);
-                }
-              }}
-              className={cn(buttonStyles({ variant: 'ghost', size: 'sm' }), 'shrink-0')}
-              aria-label={`Hide conversation with ${threadTitle}`}
-            >
-              <EyeOff className="size-4" aria-hidden="true" />
-              <span>Hide</span>
-            </button>
+            <div className="ml-auto flex shrink-0 items-center gap-1">
+              {otherCoach?.memberId ? (
+                <SocialReportButton
+                  label={threadTitle}
+                  onReport={(reason, details) =>
+                    onReportCoach(otherCoach.memberId ?? '', reason, details)
+                  }
+                />
+              ) : null}
+              <SocialBlockButton coach={otherCoach ?? null} onBlock={onBlockCoach} />
+              <button
+                type="button"
+                disabled={dm.hidingConversationId === dm.activeConversationId}
+                onClick={() => {
+                  if (dm.activeConversationId) {
+                    void dm.hideConversation(dm.activeConversationId);
+                  }
+                }}
+                className={cn(buttonStyles({ variant: 'ghost', size: 'sm' }), 'shrink-0')}
+                aria-label={`Hide conversation with ${threadTitle}`}
+              >
+                <EyeOff className="size-4" aria-hidden="true" />
+                <span>Hide</span>
+              </button>
+            </div>
           ) : null}
         </div>
 
@@ -250,6 +275,7 @@ export default function DirectMessagesPanel({
                     canManage={canManage}
                     canEdit={canSendInThread}
                     onReport={onReportMessage}
+                    onBlock={onBlockCoach}
                     onRemove={dm.removeMessage}
                     onEdit={dm.editMessage}
                     onDelete={dm.deleteMessage}

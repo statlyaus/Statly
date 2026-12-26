@@ -18,6 +18,8 @@ import {
   removePlayersFromOpenLineups,
 } from '@/server/leagues/playerMoveLock';
 import { getTransactionWindow, TransactionsClosedError } from '@/server/leagues/transactionWindow';
+import { sendPushesNow } from '@/server/notifications/pushDispatcher';
+import { enqueuePushOrSkip, waiverPushKey } from '@/server/notifications/pushOutbox';
 import { resolveCanonicalPlayerId } from '@/server/players/playerIdentityService';
 import {
   evaluateRosterExchangeCapacity,
@@ -308,6 +310,34 @@ export function buildAdvancedWaiverPriorityUpdates(
     .sort((a, b) => a.priority - b.priority);
 }
 
+/** Tells the coach how their claim ended, on their phone. It never fails the settlement. */
+async function enqueueWaiverPush(
+  tx: PrismaTransactionClient,
+  claim: WaiverClaim,
+  eventType: 'WAIVER_SUCCESSFUL' | 'WAIVER_FAILED'
+): Promise<void> {
+  const won = eventType === 'WAIVER_SUCCESSFUL';
+  await enqueuePushOrSkip(tx, {
+    leagueId: claim.leagueId,
+    userIds: [claim.userId],
+    preferenceKey: 'waiverPush',
+    eventKey: waiverPushKey(claim.id),
+    eventType,
+    title: won ? 'Waiver claim won' : 'Waiver claim missed',
+    body: async ({ league }) => {
+      const player = await tx.player.findUnique({
+        where: { id: claim.playerId },
+        select: { name: true },
+      });
+      const name = player?.name ?? 'a player';
+      return won
+        ? `You won ${name} on waivers in ${league}.`
+        : `Your waiver claim for ${name} in ${league} did not go through.`;
+    },
+    path: '/waivers',
+  });
+}
+
 export class WaiverProcessingService {
   constructor(
     private readonly db: PrismaLike = prisma,
@@ -337,6 +367,7 @@ export class WaiverProcessingService {
         claims,
       });
       await this.settleEndedDropHolds(input.leagueId);
+      await sendPushesNow(result.results.map(({ id }) => waiverPushKey(id)));
       return result;
     } finally {
       if (lease) await this.claimStore.releaseProcessingLease?.(input.leagueId, lease);
@@ -504,6 +535,7 @@ export class WaiverProcessingService {
 
       const reject = async (reason: string): Promise<ClaimSettlement> => {
         await this.claimStore.rejectClaim(tx, claim, isFAAB);
+        await enqueueWaiverPush(tx, claim, 'WAIVER_FAILED');
         return { status: 'FAILED', processedAt, reason };
       };
 
@@ -521,6 +553,7 @@ export class WaiverProcessingService {
 
       await this.applyCanonicalRosterPlan(tx, leagueId, claim, plan, waiverSettings);
       await this.claimStore.completeClaim(tx, claim, isFAAB);
+      await enqueueWaiverPush(tx, claim, 'WAIVER_SUCCESSFUL');
       return { status: 'SUCCESSFUL', processedAt };
     }, SCHEDULED_LEAGUE_LOCK.transaction);
   }

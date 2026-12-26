@@ -58,6 +58,12 @@ async function removeTippingData(tx: Tx, userId: string) {
 async function deleteFromPrisma(userId: string): Promise<PrismaDeletion> {
   return prisma.$transaction(async (tx) => {
     await tx.session.deleteMany({ where: { userId } });
+    // Neither table has a foreign key to User, so both go here, with or without a User row. Blocks go
+    // both ways.
+    await tx.socialBlock.deleteMany({
+      where: { OR: [{ blockerUserId: userId }, { blockedUserId: userId }] },
+    });
+    await tx.pushDevice.deleteMany({ where: { userId } });
 
     const existingUser = await tx.user.findUnique({
       where: { id: userId },

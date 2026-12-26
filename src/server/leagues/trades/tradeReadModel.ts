@@ -10,6 +10,7 @@ import {
 import { prisma } from '@/lib/prisma';
 import { type BiteFreezeCode, listBiteFrozenMembers } from '@/server/leagues/bitePending';
 import { normalizeCategoryDirections } from '@/server/leagues/categoryDirections';
+import { listBlockedMemberIds } from '@/server/leagues/social/socialBlocks';
 import { getTransactionWindow } from '@/server/leagues/transactionWindow';
 import { listLatestSeasonStatPlayers } from '@/server/players/playerPoolReadModel';
 import { buildLeaguePlayerStatDatasetForTargets } from '@/server/players/readModels/leaguePlayerStatReadModel';
@@ -104,45 +105,47 @@ export async function loadAuthorizedLeagueTradeCentre({
   // Before the snapshot reads: see LeagueTradeCentreSnapshot.revision.
   const revision = await loadTradeRevision(access);
 
-  const [members, records, counts, frozenMemberIds, transactionWindow] = await Promise.all([
-    prisma.leagueMember.findMany({
-      where: { leagueId, isActive: true, status: 'ACTIVE' },
-      select: {
-        id: true,
-        userId: true,
-        isCoCommissioner: true,
-        teamName: true,
-        teamLogoUrl: true,
-        ...TEAM_SYMBOL_FRAMING_SELECT,
-        rosterPlayers: {
-          select: { player: { select: { id: true, name: true, club: true, position: true } } },
-          orderBy: [{ acquiredAt: 'asc' }, { createdAt: 'asc' }],
+  const [members, records, counts, frozenMemberIds, transactionWindow, blockedMemberIds] =
+    await Promise.all([
+      prisma.leagueMember.findMany({
+        where: { leagueId, isActive: true, status: 'ACTIVE' },
+        select: {
+          id: true,
+          userId: true,
+          isCoCommissioner: true,
+          teamName: true,
+          teamLogoUrl: true,
+          ...TEAM_SYMBOL_FRAMING_SELECT,
+          rosterPlayers: {
+            select: { player: { select: { id: true, name: true, club: true, position: true } } },
+            orderBy: [{ acquiredAt: 'asc' }, { createdAt: 'asc' }],
+          },
         },
-      },
-      orderBy: [{ draftSlot: 'asc' }, { joinedAt: 'asc' }],
-    }),
-    prisma.leagueTradeThread.findMany({
-      where: decodedCursor
-        ? {
-            AND: [
-              where,
-              {
-                OR: [
-                  { updatedAt: { lt: decodedCursor.updatedAt } },
-                  { updatedAt: decodedCursor.updatedAt, id: { lt: decodedCursor.id } },
-                ],
-              },
-            ],
-          }
-        : where,
-      include: threadInclude,
-      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
-      take: take + 1,
-    }),
-    loadViewCounts(access),
-    listBiteFrozenMembers(prisma, leagueId),
-    getTransactionWindow(leagueId, prisma, { memberId: access.memberId }),
-  ]);
+        orderBy: [{ draftSlot: 'asc' }, { joinedAt: 'asc' }],
+      }),
+      prisma.leagueTradeThread.findMany({
+        where: decodedCursor
+          ? {
+              AND: [
+                where,
+                {
+                  OR: [
+                    { updatedAt: { lt: decodedCursor.updatedAt } },
+                    { updatedAt: decodedCursor.updatedAt, id: { lt: decodedCursor.id } },
+                  ],
+                },
+              ],
+            }
+          : where,
+        include: threadInclude,
+        orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+        take: take + 1,
+      }),
+      loadViewCounts(access),
+      listBiteFrozenMembers(prisma, leagueId),
+      getTransactionWindow(leagueId, prisma, { memberId: access.memberId }),
+      listBlockedMemberIds(leagueId, userId),
+    ]);
   // BR-30, E12: teams the Bloodsucker has a bite waiting on, or that have just played it and wait
   // for the result. A trade with one of them is held.
 
@@ -195,7 +198,7 @@ export async function loadAuthorizedLeagueTradeCentre({
       const eligibleVoters = members.filter(
         (member) => member.id !== record.memberOneId && member.id !== record.memberTwoId
       ).length;
-      const trade = toTradeDto(record, access, eligibleVoters, frozenMemberIds);
+      const trade = toTradeDto(record, access, eligibleVoters, frozenMemberIds, blockedMemberIds);
       return trade ? [trade] : [];
     }),
     counts,
@@ -398,7 +401,8 @@ function toTradeDto(
   record: TradeThreadRecord,
   access: ReadAccess,
   eligibleVoters: number,
-  frozenMemberIds: ReadonlyMap<string, BiteFreezeCode>
+  frozenMemberIds: ReadonlyMap<string, BiteFreezeCode>,
+  blockedMemberIds: ReadonlySet<string>
 ): LeagueTradeDto | null {
   if (!record.currentOffer) return null;
   const participantIds = [record.memberOneId, record.memberTwoId];
@@ -438,12 +442,18 @@ function toTradeDto(
       teamName: record.memberTwo.teamName,
       teamLogoUrl: record.memberTwo.teamLogoUrl,
     },
-    currentOffer: toOfferDto(record.currentOffer, record.reviewEndsAt, eligibleVoters),
+    currentOffer: toOfferDto(
+      record.currentOffer,
+      record.reviewEndsAt,
+      eligibleVoters,
+      blockedMemberIds
+    ),
     offerHistory: record.offers.map((offer) =>
       toOfferDto(
         offer,
         offer.id === record.currentOffer?.id ? record.reviewEndsAt : null,
-        eligibleVoters
+        eligibleVoters,
+        blockedMemberIds
       )
     ),
     events: record.events.map((event) => ({
@@ -470,7 +480,8 @@ function toTradeDto(
 function toOfferDto(
   offer: TradeThreadRecord['offers'][number],
   reviewEndsAt: Date | null,
-  eligibleVoters: number
+  eligibleVoters: number,
+  blockedMemberIds: ReadonlySet<string>
 ): TradeOfferDto {
   return {
     id: offer.id,
@@ -478,7 +489,8 @@ function toOfferDto(
     proposerMemberId: offer.proposerMemberId,
     recipientMemberId: offer.recipientMemberId,
     status: toOfferStatusDto(offer.status),
-    message: offer.message,
+    // The offer still stands, but not what a coach the viewer has blocked wrote with it.
+    message: blockedMemberIds.has(offer.proposerMemberId) ? null : offer.message,
     expiresAt: offer.expiresAt.toISOString(),
     reviewMode: toReviewModeDto(offer.reviewMode),
     reviewEndsAt: reviewEndsAt?.toISOString() ?? null,

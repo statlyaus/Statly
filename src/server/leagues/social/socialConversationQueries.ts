@@ -11,6 +11,7 @@ import type {
 } from '@/types/social';
 
 import { requireLeagueSocialAccess, type LeagueSocialAccess } from './socialAccess';
+import { listBlockedUserIds, chatNotWrittenBy } from './socialBlocks';
 import {
   LEAGUE_CHAT_EVENTS,
   LEAGUE_CHAT_MESSAGES,
@@ -82,7 +83,8 @@ export async function requireConversationAccess(
 }
 
 /**
- * League chat, then the coach's DMs this season (hidden ones left out), newest activity first. Each
+ * League chat, then the coach's DMs this season, newest activity first. DMs the coach hid, and DMs
+ * with a coach they have blocked, are left out; unblocking brings the DM back. Each
  * carries its last message, its unread count from the coach's own read position and its newest
  * outbox sequence, so a 10-second poll knows when to reload. A read: it never creates league chat.
  */
@@ -92,11 +94,19 @@ export async function listSocialConversations(
 ): Promise<SocialConversationList> {
   const access = await requireLeagueSocialAccess(leagueId, userId);
   const scope = { leagueId, seasonId: access.seasonId };
+  const blockedUserIds = await listBlockedUserIds(userId);
 
   const [memberships, leagueConversation, leagueReadState, leagueLastMessage, leagueLatest] =
     await Promise.all([
       prisma.socialConversationMember.findMany({
-        where: { ...scope, userId, leftAt: null, conversation: { is: { ...scope, kind: 'DM' } } },
+        where: {
+          ...scope,
+          userId,
+          leftAt: null,
+          conversation: {
+            is: { ...scope, kind: 'DM', members: { none: { userId: { in: blockedUserIds } } } },
+          },
+        },
         select: {
           conversationId: true,
           lastReadSequence: true,
@@ -127,7 +137,11 @@ export async function listSocialConversations(
         select: { lastReadSequence: true },
       }),
       prisma.socialMessage.findFirst({
-        where: { ...scope, type: 'MEMBER', ...LEAGUE_CHAT_MESSAGES },
+        where: {
+          ...scope,
+          type: 'MEMBER',
+          AND: [LEAGUE_CHAT_MESSAGES, chatNotWrittenBy(blockedUserIds)],
+        },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         include: socialMessageInclude,
       }),
@@ -141,6 +155,7 @@ export async function listSocialConversations(
     countUnreadEvents({
       ...scope,
       userId,
+      blockedUserIds,
       channel: 'CHAT',
       lastReadSequence: leagueReadState?.lastReadSequence ?? 0,
     }),
@@ -271,6 +286,7 @@ export async function listConversationMessages(
       seasonId: access.seasonId,
       conversationId: conversation.id,
       type: 'MEMBER',
+      AND: [chatNotWrittenBy(await listBlockedUserIds(userId))],
       ...(cursor
         ? {
             OR: [

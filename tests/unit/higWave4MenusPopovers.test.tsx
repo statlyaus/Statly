@@ -116,6 +116,7 @@ describe('Wave 4 menus, popovers, and pull-down controls', () => {
           colourIndex={0}
           canManage={false}
           canEdit
+          onBlock={vi.fn()}
           onReport={vi.fn()}
           onRemove={vi.fn()}
           onEdit={vi.fn()}

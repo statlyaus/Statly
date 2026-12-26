@@ -5,6 +5,13 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { mentionsToText } from '@/lib/socialMentions';
 import {
+  announcementPushKey,
+  directMessagePushKey,
+  enqueuePush,
+  mentionPushKey,
+  replyPushKey,
+} from '@/server/notifications/pushOutbox';
+import {
   DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES,
   type LeagueNotificationItem,
   type LeagueNotificationKind,
@@ -15,6 +22,7 @@ import {
 import { isActivePrismaMembership } from '../activeMembership';
 
 import { requireLeagueSocialAccess, type LeagueSocialAccess } from './socialAccess';
+import { listUsersBlocking } from './socialBlocks';
 import { loadMentionNames } from './socialDto';
 import { SocialError } from './socialErrors';
 import { countReviewableCases } from './socialReportState';
@@ -61,7 +69,7 @@ export function postNotificationKind(post: {
 
 /**
  * Writes one notice per active member whose switch for this kind (or for all board posts) is on,
- * never the author. Runs in the post's transaction, so a notice exists only for a post that does.
+ * never the author or a member who has blocked them. Runs in the post's transaction, so a notice exists only for a post that does.
  */
 export async function notifyMembersOfPost(
   tx: Prisma.TransactionClient,
@@ -70,12 +78,23 @@ export async function notifyMembersOfPost(
 ): Promise<void> {
   const members = await tx.leagueMember.findMany({
     where: { leagueId: access.leagueId, isActive: true, id: { not: access.memberId } },
-    select: { id: true, isActive: true, status: true, notificationSettingsJson: true },
+    select: {
+      id: true,
+      userId: true,
+      isActive: true,
+      status: true,
+      notificationSettingsJson: true,
+    },
   });
   const switchKey = KIND_SWITCH[post.kind];
+  const blockers = await listUsersBlocking(
+    access.userId,
+    members.map((member) => member.userId),
+    tx
+  );
   // "All message-board posts" covers every category, so it adds to the kind's own switch.
   const recipients = members.filter((member) => {
-    if (!isActivePrismaMembership(member)) return false;
+    if (!isActivePrismaMembership(member) || blockers.has(member.userId)) return false;
     const preferences = parseSocialPreferences(member.notificationSettingsJson);
     return preferences[switchKey] || preferences.boardPosts;
   });
@@ -90,24 +109,43 @@ export async function notifyMembersOfPost(
     })),
     skipDuplicates: true,
   });
+  // Only announcements reach phones; the bell is enough for the rest of the boards.
+  if (post.kind !== 'ANNOUNCEMENT') return;
+  await enqueuePush(tx, {
+    leagueId: access.leagueId,
+    userIds: recipients.map((member) => member.userId),
+    eventKey: announcementPushKey(post.id),
+    eventType: 'ANNOUNCEMENT',
+    title: 'New announcement',
+    body: ({ league, actor }) => `${actor} posted an announcement in ${league}.`,
+    actorMemberId: access.memberId,
+    path: boardPostPushPath(post.id),
+  });
 }
 
 /**
  * Tells a post's author about a reply when their "Replies to my posts" switch is on, never for
- * their own reply. Runs in the reply's transaction.
+ * their own reply or for one by a coach they have blocked. Runs in the reply's transaction.
  */
 export async function notifyPostAuthorOfReply(
   tx: Prisma.TransactionClient,
   access: LeagueSocialAccess,
-  reply: { id: string; postAuthorMemberId: string | null }
+  reply: { id: string; postId: string; postAuthorMemberId: string | null }
 ): Promise<void> {
   if (!reply.postAuthorMemberId || reply.postAuthorMemberId === access.memberId) return;
   const author = await tx.leagueMember.findFirst({
     where: { id: reply.postAuthorMemberId, leagueId: access.leagueId },
-    select: { id: true, isActive: true, status: true, notificationSettingsJson: true },
+    select: {
+      id: true,
+      userId: true,
+      isActive: true,
+      status: true,
+      notificationSettingsJson: true,
+    },
   });
   if (!author || !isActivePrismaMembership(author)) return;
   if (!parseSocialPreferences(author.notificationSettingsJson).ownPostReplies) return;
+  if ((await listUsersBlocking(access.userId, [author.userId], tx)).size > 0) return;
   await tx.leagueNotification.createMany({
     data: [
       {
@@ -120,11 +158,21 @@ export async function notifyPostAuthorOfReply(
     ],
     skipDuplicates: true,
   });
+  await enqueuePush(tx, {
+    leagueId: access.leagueId,
+    userIds: [author.userId],
+    eventKey: replyPushKey(reply.id),
+    eventType: 'REPLY',
+    title: 'New reply',
+    body: ({ league, actor }) => `${actor} replied to your post in ${league}.`,
+    actorMemberId: access.memberId,
+    path: boardPostPushPath(reply.postId),
+  });
 }
 
 /**
  * Tells each active member a new league chat message mentions, when their "Mentions" switch is on,
- * never the author. Runs in the message's transaction. Edits and restores never call this, so they
+ * never the author or a member who has blocked them. Runs in the message's transaction. Edits and restores never call this, so they
  * never notify.
  */
 export async function notifyMentionedMembers(
@@ -136,11 +184,23 @@ export async function notifyMentionedMembers(
   if (ids.length === 0) return;
   const members = await tx.leagueMember.findMany({
     where: { leagueId: access.leagueId, id: { in: ids }, isActive: true },
-    select: { id: true, isActive: true, status: true, notificationSettingsJson: true },
+    select: {
+      id: true,
+      userId: true,
+      isActive: true,
+      status: true,
+      notificationSettingsJson: true,
+    },
   });
+  const blockers = await listUsersBlocking(
+    access.userId,
+    members.map((member) => member.userId),
+    tx
+  );
   const recipients = members.filter(
     (member) =>
       isActivePrismaMembership(member) &&
+      !blockers.has(member.userId) &&
       parseSocialPreferences(member.notificationSettingsJson).mentions
   );
   if (recipients.length === 0) return;
@@ -154,6 +214,63 @@ export async function notifyMentionedMembers(
     })),
     skipDuplicates: true,
   });
+  await enqueuePush(tx, {
+    leagueId: access.leagueId,
+    userIds: recipients.map((member) => member.userId),
+    eventKey: mentionPushKey(message.id),
+    eventType: 'MENTION',
+    title: 'You were mentioned',
+    body: ({ league, actor }) => `${actor} mentioned you in ${league} chat.`,
+    actorMemberId: access.memberId,
+    path: '/chat/league',
+  });
+}
+
+/**
+ * Tells the other coaches in a DM or group on their phones, never the author, anyone who has muted
+ * or left the conversation, or anyone who has blocked the author. What was written stays out: a
+ * phone shows this on its lock screen. Runs in the message's transaction.
+ */
+export async function pushConversationMessage(
+  tx: Prisma.TransactionClient,
+  access: LeagueSocialAccess,
+  message: { id: string; conversationId: string }
+): Promise<void> {
+  const coaches = await tx.socialConversationMember.findMany({
+    where: {
+      conversationId: message.conversationId,
+      userId: { not: access.userId },
+      leftAt: null,
+      mutedAt: null,
+    },
+    select: {
+      userId: true,
+      member: { select: { isActive: true, status: true, notificationSettingsJson: true } },
+    },
+  });
+  const userIds = coaches
+    .filter(
+      ({ member }) =>
+        isActivePrismaMembership(member) &&
+        parseSocialPreferences(member.notificationSettingsJson).chatInApp
+    )
+    .map(({ userId }) => userId);
+  const blockers = await listUsersBlocking(access.userId, userIds, tx);
+  await enqueuePush(tx, {
+    leagueId: access.leagueId,
+    userIds: userIds.filter((userId) => !blockers.has(userId)),
+    eventKey: directMessagePushKey(message.id),
+    eventType: 'DIRECT_MESSAGE',
+    title: 'New message',
+    body: ({ league, actor }) => `${actor} sent you a message in ${league}.`,
+    actorMemberId: access.memberId,
+    path: `/chat/${encodeURIComponent(message.conversationId)}`,
+  });
+}
+
+/** A post's page in the app; `boardPostHref` is the same post on the site. */
+function boardPostPushPath(postId: string): string {
+  return `/chat/posts/${encodeURIComponent(postId)}`;
 }
 
 /** The start of a message as plain text, mentions shown as `@Team Name`. */
