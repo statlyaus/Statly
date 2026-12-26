@@ -572,6 +572,11 @@ resource "google_cloud_run_v2_job" "etl" {
           name  = "GOOGLE_CLOUD_PROJECT"
           value = var.gcp_project_id
         }
+        # Squiggle asks for a contact email with every request. Empty keeps live scores off.
+        env {
+          name  = "SQUIGGLE_CONTACT_EMAIL"
+          value = var.squiggle_contact_email
+        }
 
         env {
           name = "DATABASE_URL"

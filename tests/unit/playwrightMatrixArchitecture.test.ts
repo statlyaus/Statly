@@ -72,6 +72,7 @@ describe('Playwright browser matrix', () => {
     const projects = [
       { name: 'chromium', testMatch: /\.test\.ts$/ },
       { name: 'firefox-smoke', testMatch: /\.smoke\.test\.ts$/ },
+      { name: 'webkit-smoke', testMatch: /\.smoke\.test\.ts$/ },
     ];
     const split = (count: number) =>
       Array.from({ length: count }, (_, index) =>
@@ -85,9 +86,12 @@ describe('Playwright browser matrix', () => {
     );
 
     expect(everything.filter((unit) => unit.startsWith('chromium '))).toHaveLength(e2eFiles.length);
-    expect(split(4).flat().sort()).toEqual(everything);
-    expect(split(4).every((shard) => shard.length > 0)).toBe(true);
-    for (const shard of ['', '0/4', '5/4', '1/0', '1', '999/999']) {
+    expect(split(5).flat().sort()).toEqual(everything);
+    expect(split(5).every((shard) => shard.length > 0)).toBe(true);
+    // Only the last shard installs WebKit.
+    const hasWebkit = (shard: string[]) => shard.some((unit) => unit.startsWith('webkit-smoke '));
+    expect(split(5).map(hasWebkit)).toEqual([false, false, false, false, true]);
+    for (const shard of ['', '0/4', '5/4', '1/0', '1', '998/999']) {
       expect(() => browserShard(projects, shard)).toThrow('PLAYWRIGHT_SHARD');
     }
   });
@@ -126,14 +130,17 @@ describe('Playwright browser matrix', () => {
     expect(read('package.json')).toContain(
       '"test:e2e": "playwright test --grep-invert @draft-worker"'
     );
-    expect(testsJob).toContain('npx playwright install --with-deps chromium firefox webkit');
+    expect(testsJob).toContain('shard: [1, 2, 3, 4, 5]');
+    expect(testsJob).toContain(
+      "matrix.shard == 5 && '--with-deps chromium firefox webkit' || 'chromium firefox'"
+    );
 
     expect(workerJob).toContain('image: postgres:16-alpine');
     expect(workerJob).toContain(
       'DATABASE_URL_TEST: postgresql://statly_test:statly_test@localhost:5432/statly_fantasy_test'
     );
     expect(workerJob).toContain("PLAYWRIGHT_WITH_DRAFT_WORKER: 'true'");
-    expect(workerJob).toContain('npx playwright install --with-deps chromium');
+    expect(workerJob).toContain('npx playwright install --only-shell chromium');
     expect(workerJob).toContain('npm run test:e2e:draft-worker');
     expect(workerJob).toContain('name: draft-worker-test-artifacts');
     expect(gateJob).toContain('- draft-worker-e2e');

@@ -74,7 +74,9 @@ changes on purpose, change the default in `variables.tf`.
 The stats ETL (`enable_etl_schedule`) and the always-on draft worker pool (`worker_instance_count`) were
 turned off on 2026-12-24 to save money, and both default to off. While either is on, pass its variable on
 every apply or it turns off again. The draft worker job needs neither: it runs only during drafts. The ETL has to be on before 18:00 on 17 March 2027, or the opening game's stats are
-missed: add `-var enable_etl_schedule=true` to the variables above. The live resources and the open go-live evidence are in the [PostgreSQL Go-Live Checklist](../../docs/runbooks/postgresql-cutover.md).
+missed: add `-var enable_etl_schedule=true` to the variables above, and
+`-var squiggle_contact_email=<address>` for live scores. Those stay off while it is empty; apply the
+`AflLiveScore` migration first. The live resources and the open go-live evidence are in the [PostgreSQL Go-Live Checklist](../../docs/runbooks/postgresql-cutover.md).
 
 ## Bring-up order (as planned)
 

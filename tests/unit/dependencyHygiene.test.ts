@@ -81,7 +81,6 @@ describe('dependency and runtime hygiene', () => {
     expect(gate).toContain(`all(.[]; .result == "success")`);
 
     for (const job of [
-      'documentation',
       'lint',
       'typecheck',
       'etl',
@@ -95,9 +94,28 @@ describe('dependency and runtime hygiene', () => {
       expect(gate).toContain(`      - ${job}`);
     }
 
-    for (const match of workflow.matchAll(/uses:\s+[^@\s]+@([^\s]+)/g)) {
+    const typecheck = workflow.slice(workflow.indexOf('  typecheck:'), workflow.indexOf('  etl:'));
+    for (const check of ['skills:check', 'docs:check', 'spell', 'typecheck', 'typecheck:tests']) {
+      expect(typecheck).toContain(`run: npm run ${check}\n`);
+    }
+    expect(typecheck).toContain('node Scripts/ci/quarantine.mjs check --issues');
+
+    const install = read('.github/actions/install/action.yml');
+    for (const match of `${workflow}${install}`.matchAll(/uses:\s+[^@\s]+@([^\s]+)/g)) {
       expect(match[1]).toMatch(/^[a-f0-9]{40}$/);
     }
+  });
+
+  it('restores node_modules only for the exact inputs of the install', () => {
+    const install = read('.github/actions/install/action.yml');
+
+    // The install generates the Prisma client, so a schema change must miss the cache.
+    expect(install).toContain(
+      "hashFiles('package.json', 'package-lock.json', 'prisma/schema.prisma')"
+    );
+    expect(install).not.toContain('restore-keys:');
+    // Saved straight after the install, before a job can write into the tree.
+    expect(install.indexOf('run: npm ci')).toBeLessThan(install.indexOf('actions/cache/save@'));
   });
 
   it('keeps the dead API placeholder absent and override policy documented', () => {

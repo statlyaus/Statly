@@ -414,7 +414,7 @@ const INFLATE_STATEMENTS = [
   `INSERT INTO outcome_factual_reconciliation_match_input
    SELECT input.factual_run_id,scale.synthetic_fact_id,
           (SELECT max(ordinal) FROM outcome_factual_reconciliation_match_input
-            WHERE factual_run_id=input.factual_run_id)
+            WHERE factual_run_id=(SELECT scale_factual_run_id FROM scale_source))
             +row_number() OVER (ORDER BY scale.game,scale.synthetic_fact_id),
           input.membership_sha256,input.membership_json
      FROM scale_match_fact scale CROSS JOIN scale_source
@@ -424,7 +424,7 @@ const INFLATE_STATEMENTS = [
   `INSERT INTO outcome_factual_reconciliation_appearance_input
    SELECT input.factual_run_id,scale.synthetic_fact_id,
           (SELECT max(ordinal) FROM outcome_factual_reconciliation_appearance_input
-            WHERE factual_run_id=input.factual_run_id)
+            WHERE factual_run_id=(SELECT scale_factual_run_id FROM scale_source))
             +row_number() OVER (ORDER BY scale.game,scale.synthetic_fact_id),
           input.membership_sha256,input.membership_json
      FROM scale_appearance_fact scale CROSS JOIN scale_source

@@ -34,12 +34,15 @@ export function BrandMasthead({
   ariaLabel,
   ariaLabelledBy,
   compact = false,
+  lowered = false,
   variant = 'cobalt',
   children,
 }: {
   readonly ariaLabel?: string;
   readonly ariaLabelledBy?: string;
   readonly compact?: boolean;
+  /** More room above the wordmark, for a page with something between the bar and the masthead. */
+  readonly lowered?: boolean;
   readonly variant?: BrandMastheadVariant;
   readonly children: ReactNode;
 }): ReactElement {
@@ -62,7 +65,8 @@ export function BrandMasthead({
       <div
         className={cn(
           'relative mx-auto max-w-6xl px-4 sm:px-6 lg:px-10',
-          compact ? 'grid gap-4 py-8' : 'pb-12 pt-8 sm:pb-16 sm:pt-10 lg:pb-20'
+          compact ? 'grid gap-4 py-8' : 'pb-12 pt-8 sm:pb-16 sm:pt-10 lg:pb-20',
+          lowered && 'pt-16 sm:pt-24'
         )}
       >
         <div className="relative">

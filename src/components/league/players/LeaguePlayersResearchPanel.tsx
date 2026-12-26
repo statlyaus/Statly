@@ -15,6 +15,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import { alertStyles, badgeStyles, buttonStyles } from '@/components/ui/controlStyles';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { cn } from '@/lib/utils';
+import type { DraftPositionLimits } from '@/lib/draftSettings';
 import type { DraftPlayer } from '@/types/draft';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { League } from '@/types/leagues';
@@ -22,6 +23,8 @@ import type { League } from '@/types/leagues';
 interface LeaguePlayersApiPayload {
   leagueId: string;
   seasonYear: number | null;
+  teamCount?: number;
+  positionLimits?: DraftPositionLimits;
   selectedCategories: FantasyCategoryKey[];
   categoryDirections: CategoryDirections;
   statSeason: number;
@@ -266,6 +269,15 @@ export function LeaguePlayersResearchPanel({
     () => snapshot?.categoryDirections ?? {},
     [snapshot?.categoryDirections]
   );
+  const snapshotTeamCount = snapshot?.teamCount;
+  const snapshotPositionLimits = snapshot?.positionLimits;
+  const vorpConfig = useMemo(
+    () => ({
+      teamCount: snapshotTeamCount ?? league.maxTeams,
+      positionLimits: snapshotPositionLimits,
+    }),
+    [league.maxTeams, snapshotPositionLimits, snapshotTeamCount]
+  );
 
   const filteredAndSortedPlayers = useMemo(
     () =>
@@ -416,6 +428,7 @@ export function LeaguePlayersResearchPanel({
           totalPlayers={allPlayers.length}
           selectedCategories={selectedCategories}
           categoryDirections={categoryDirections}
+          vorpConfig={vorpConfig}
           selection={{
             canMakePick: false,
             queuedPlayerIds: queuePlayerIds,

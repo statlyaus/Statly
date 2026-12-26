@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { useState } from 'react';
 import type React from 'react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -754,5 +755,172 @@ describe('PlayerGrid accessibility', () => {
     expect(
       within(researchDrawer).getByRole('button', { name: /close nick daicos research drawer/i })
     ).toHaveFocus();
+  });
+
+  it('sorts by positional VORP, filters out mid-season bye clashes, and toggles <50% TOG sub-affected games in the research drawer', () => {
+    const midStar: DraftPlayer = {
+      ...players[0],
+      id: 'mid-star',
+      name: 'Nick Daicos',
+      club: 'Collingwood',
+      position: 'MID',
+      adp: 2.0,
+      rosteredPct: 99,
+      byeRounds: [13],
+      timeOnGroundPct: 88.4,
+      statsSeason: 2026,
+      gamesPlayed: 22,
+      stats: { goals: 1.0, tackles: 4.5 },
+      seasonTotals: { goals: 22, tackles: 99 },
+      statlyZScore: 4.2,
+      statlyZBreakdown: [
+        { category: 'goals', value: 1.0, zScore: 1.2 },
+        { category: 'tackles', value: 4.5, zScore: 3.0 },
+      ],
+      statlyZMissingCategories: [],
+    };
+    const midReplacement: DraftPlayer = {
+      ...players[0],
+      id: 'mid-rep',
+      name: 'Solid Midfielder',
+      club: 'Carlton',
+      position: 'MID',
+      adp: 20.0,
+      byeRounds: [14],
+      timeOnGroundPct: 81.0,
+      statsSeason: 2026,
+      gamesPlayed: 20,
+      stats: { goals: 0.8, tackles: 4.0 },
+      seasonTotals: { goals: 16, tackles: 80 },
+      statlyZScore: 2.6,
+      statlyZBreakdown: [
+        { category: 'goals', value: 0.8, zScore: 0.8 },
+        { category: 'tackles', value: 4.0, zScore: 1.8 },
+      ],
+      statlyZMissingCategories: [],
+    };
+    const scarceRuck: DraftPlayer = {
+      ...players[0],
+      id: 'ruc-star',
+      name: 'Max Gawn',
+      club: 'Melbourne',
+      position: 'RUC',
+      adp: 15.5,
+      rosteredPct: 94,
+      byeRounds: [14],
+      timeOnGroundPct: 85.2,
+      injuryStatus: 'injured',
+      injuryDetail: 'Hamstring',
+      injuryReturn: '2-3 weeks',
+      statsSeason: 2026,
+      gamesPlayed: 19,
+      stats: { goals: 0.6, tackles: 3.8 },
+      seasonTotals: { goals: 11, tackles: 72 },
+      statlyZScore: 3.5,
+      statlyZBreakdown: [
+        { category: 'goals', value: 0.6, zScore: 0.7 },
+        { category: 'tackles', value: 3.8, zScore: 2.8 },
+      ],
+      statlyZMissingCategories: [],
+    };
+    const ruckReplacement: DraftPlayer = {
+      ...players[0],
+      id: 'ruc-rep',
+      name: 'Backup Ruck',
+      club: 'Hawthorn',
+      position: 'RUC',
+      adp: 75.0,
+      byeRounds: [15],
+      timeOnGroundPct: 72.0,
+      statsSeason: 2026,
+      gamesPlayed: 12,
+      stats: { goals: 0.2, tackles: 1.8 },
+      seasonTotals: { goals: 2, tackles: 22 },
+      statlyZScore: -0.7,
+      statlyZBreakdown: [
+        { category: 'goals', value: 0.2, zScore: -0.4 },
+        { category: 'tackles', value: 1.8, zScore: -0.3 },
+      ],
+      statlyZMissingCategories: [],
+    };
+
+    function Harness() {
+      const [sortBy, setSortBy] = useState<'statlyZ' | 'vorp'>('statlyZ');
+      return (
+        <PlayerGrid
+          {...defaultProps}
+          players={[midStar, scarceRuck, midReplacement, ruckReplacement]}
+          allPlayers={[midStar, scarceRuck, midReplacement, ruckReplacement]}
+          totalPlayers={4}
+          selectedCategories={['goals', 'tackles']}
+          vorpConfig={{
+            teamCount: 1,
+            positionLimits: { DEF: 1, MID: 1, RUC: 1, FWD: 1 },
+          }}
+          filters={{
+            ...defaultProps.filters,
+            sortBy,
+            onSortChange: (next) => setSortBy(next as 'statlyZ' | 'vorp'),
+          }}
+          matchLogsByPlayerId={{
+            'ruc-star': [
+              {
+                season: 2026,
+                round: 1,
+                opponent: 'Sydney',
+                statlyZScore: -1.2,
+                stats: { goals: 0, tackles: 1, time_on_ground_percentage: 31 },
+              },
+              {
+                season: 2026,
+                round: 2,
+                opponent: 'Geelong',
+                statlyZScore: 1.6,
+                stats: { goals: 1, tackles: 5, time_on_ground_percentage: 86 },
+              },
+              {
+                season: 2026,
+                round: 3,
+                opponent: 'Brisbane',
+                statlyZScore: 1.8,
+                stats: { goals: 1, tackles: 6, time_on_ground_percentage: 88 },
+              },
+            ],
+          }}
+        />
+      );
+    }
+
+    // Need React imported as value for useState in Harness -> use screen/fireEvent via controlled wrapper
+    render(<Harness />);
+
+    const table = screen.getByRole('table', { name: /available draft players/i });
+    const gawnRow = within(table).getByRole('row', { name: /max gawn/i });
+    expect(within(gawnRow).getByText('Bye R14')).toBeInTheDocument();
+    expect(within(gawnRow).getByText('Injured: Hamstring (2-3 weeks)')).toBeInTheDocument();
+    expect(within(gawnRow).getByText('85% TOG')).toBeInTheDocument();
+    expect(within(gawnRow).getByText(/VORP \+4\.20/i)).toBeInTheDocument();
+
+    // Sort by VORP puts Max Gawn (+4.20 VORP) ahead of Nick Daicos (+1.60 VORP)
+    fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'vorp' } });
+    const dataRows = within(table).getAllByRole('row').slice(2);
+    expect(dataRows[0]).toHaveTextContent('Max Gawn');
+
+    // Filter out R13 bye removes Nick Daicos
+    fireEvent.change(screen.getByLabelText('Bye round'), { target: { value: 'AVOID_R13' } });
+    expect(within(table).queryByText('Nick Daicos')).not.toBeInTheDocument();
+    expect(within(table).getByText('Max Gawn')).toBeInTheDocument();
+
+    // Open Max Gawn's research drawer and toggle <50% TOG sub-affected match exclusion
+    fireEvent.click(screen.getByRole('button', { name: 'Max Gawn, view multi-year stats' }));
+    const drawer = screen.getByRole('dialog', { name: 'Max Gawn' });
+    expect(within(drawer).getByText(/Full games >=50% TOG \(2 GP\)/i)).toBeInTheDocument();
+
+    const excludeSubBtn = within(drawer).getByRole('button', {
+      name: /Exclude <50% TOG \(1\)/i,
+    });
+    fireEvent.click(excludeSubBtn);
+    expect(excludeSubBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(within(drawer).getByText('2 of 2')).toBeInTheDocument();
   });
 });

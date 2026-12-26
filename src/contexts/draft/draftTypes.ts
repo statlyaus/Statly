@@ -2,6 +2,7 @@ import type {
   DraftClockPayload,
   DraftRoomSnapshotPayload,
 } from '@/services/realtime/draftStateWire';
+import type { DraftPositionLimits } from '@/lib/draftSettings';
 import type { DraftOperationalReadiness } from '@/types/draftReadiness';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { CategoryDirection } from '@/types/leagues';
@@ -76,6 +77,8 @@ export interface DraftState {
   selectedCategories: FantasyCategoryKey[];
   /** The league's direction per selected category, from the player pool response. */
   categoryDirections: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
+  /** The league's starter counts per line, from the player pool response; null until loaded. */
+  positionLimits?: DraftPositionLimits | null;
   statSeason: number | null;
   statSeasons: number[];
   watchlistItems: DraftWatchlistItem[];

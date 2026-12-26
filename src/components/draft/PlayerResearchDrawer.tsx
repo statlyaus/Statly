@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/controlStyles';
 import { useFocusTrap } from '@/hooks/useAccessibility';
 import { describeClubChange, describePositionChange } from '@/lib/players/positionChange';
+import { formatByeRoundsBadge, formatInjurySummary } from '@/lib/players/positionalVorp';
 import { getStatlyZPresentation } from '@/lib/statlyZPresentation';
 import { cn } from '@/lib/utils';
 import type { DraftPlayer, DraftPlayerSeasonSummary } from '@/types/draft';
@@ -96,6 +97,9 @@ function buildSeasonColumns(player: ProjectedResearchPlayer): DraftPlayerSeasonS
         season: player.statsSeason,
         club: player.seasonClub ?? player.club,
         gamesPlayed: player.gamesPlayed ?? 0,
+        ...(typeof player.timeOnGroundPct === 'number'
+          ? { timeOnGroundPct: player.timeOnGroundPct }
+          : {}),
         stats: player.stats ?? {},
         seasonTotals: player.seasonTotals ?? {},
         statlyZScore: player.statlyZScore ?? 0,
@@ -105,13 +109,6 @@ function buildSeasonColumns(player: ProjectedResearchPlayer): DraftPlayerSeasonS
     ];
   }
   return [];
-}
-
-function getInjuryBadgeLabel(status: DraftPlayer['injuryStatus']): string | null {
-  if (!status || status === 'healthy') return null;
-  if (status === 'out') return 'Out';
-  if (status === 'injured') return 'Injured';
-  return 'Questionable';
 }
 
 export function PlayerResearchDrawer({
@@ -158,7 +155,8 @@ export function PlayerResearchDrawer({
 
   const positionChange = describePositionChange(player.position, player.previousPosition);
   const clubChange = describeClubChange(player.club, resolveTransferSourceClub(player));
-  const injuryLabel = getInjuryBadgeLabel(player.injuryStatus);
+  const injuryLabel = formatInjurySummary(player);
+  const byeBadge = formatByeRoundsBadge(player.byeRounds);
   const seasonColumns = buildSeasonColumns(player);
   const anchorYear = referenceYear ?? seasonColumns[0]?.season ?? player.statsSeason ?? null;
   const puntedSet = new Set<FantasyCategoryKey>(puntedCategories);
@@ -201,6 +199,9 @@ export function PlayerResearchDrawer({
                   {positionChange.transitionLabel}
                 </span>
               ) : null}
+              {byeBadge ? (
+                <span className={badgeStyles({ tone: 'neutral', caps: false })}>{byeBadge}</span>
+              ) : null}
               {injuryLabel ? (
                 <span className={badgeStyles({ tone: 'warning', caps: false })}>{injuryLabel}</span>
               ) : null}
@@ -211,9 +212,14 @@ export function PlayerResearchDrawer({
             <p className="mt-1 text-sm text-muted-foreground">
               Statly Z {activeStatlyZ.value}
               {typeof player.statsSeason === 'number' ? ` in ${player.statsSeason}` : ''}
-              {typeof player.yoyZDelta === 'number'
-                ? ` (${formatSignedZ(player.yoyZDelta)} Z vs ${(player.statsSeason ?? 0) - 1})`
+              {typeof player.vorpScore === 'number' && (player.gamesPlayed ?? 0) > 0
+                ? ` · VORP ${formatSignedZ(player.vorpScore)}${player.vorpPosition ? ` (${player.vorpPosition})` : ''}`
                 : ''}
+              {typeof player.yoyZDelta === 'number'
+                ? ` · ${formatSignedZ(player.yoyZDelta)} Z vs ${(player.statsSeason ?? 0) - 1}`
+                : ''}
+              {typeof player.adp === 'number' ? ` · ADP ${player.adp}` : ''}
+              {typeof player.rosteredPct === 'number' ? ` · ${player.rosteredPct}% owned` : ''}
             </p>
           </div>
           <button
@@ -421,6 +427,25 @@ export function PlayerResearchDrawer({
                           )}
                         >
                           {col.gamesPlayed}
+                        </td>
+                      ))}
+                    </tr>
+                    <tr className={tableStyles.row}>
+                      <th scope="row" className={cn(tableStyles.td, 'font-medium text-foreground')}>
+                        Time on ground (TOG%)
+                      </th>
+                      {seasonColumns.map((col) => (
+                        <td
+                          key={col.season}
+                          className={cn(
+                            tableStyles.td,
+                            tableStyles.number,
+                            'text-muted-foreground'
+                          )}
+                        >
+                          {col.gamesPlayed > 0 && typeof col.timeOnGroundPct === 'number'
+                            ? `${col.timeOnGroundPct.toFixed(1)}%`
+                            : '—'}
                         </td>
                       ))}
                     </tr>

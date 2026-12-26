@@ -1,5 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
+import { finishAnimations } from './animations';
+
 /**
  * Brand conformance (docs/product/style-guide.md), checked element by element in the browser: no
  * pills, crisp card corners (<= 8px), flat static cards (soft elevation only on floating overlays),
@@ -271,5 +273,6 @@ export async function auditPage(
   await expect(main.locator('.animate-pulse')).toHaveCount(0);
   // Fonts change line boxes and measured sizes.
   await page.evaluate(() => document.fonts.ready);
+  await finishAnimations(page);
   return page.evaluate(audit, exclusions);
 }
