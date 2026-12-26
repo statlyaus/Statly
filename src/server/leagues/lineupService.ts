@@ -266,6 +266,41 @@ export function resolveRoundLockAt(
   return null;
 }
 
+export interface NextLineupLock {
+  round: number;
+  /** When the whole round locks, or when its first game starts if players lock one by one. */
+  at: Date;
+  wholeRound: boolean;
+}
+
+/** The next lineup lock still to come, or null when there is none or its time is not known yet. */
+export function resolveNextLineupLock(
+  rules: CompetitionRules,
+  rounds: readonly {
+    round: number;
+    status: string;
+    lockedAt: Date | null;
+    startsAt: Date | null;
+    fallbackLockAt: Date | null;
+  }[],
+  now = new Date()
+): NextLineupLock | null {
+  for (const round of rounds) {
+    if (round.status !== 'SCHEDULED' && round.status !== 'PENDING') continue;
+    const roundLockAt = round.lockedAt ?? resolveRoundLockAt(rules, round);
+    // A round deadline can fall after the first game, whose players have locked by then.
+    const firstGameLocks =
+      rules.lockPolicy === 'INDIVIDUAL_GAME_START' &&
+      round.startsAt !== null &&
+      (!roundLockAt || round.startsAt < roundLockAt);
+    const at = firstGameLocks ? round.startsAt : roundLockAt;
+    // A later round's lock must not stand in for this one's.
+    if (!at) return null;
+    if (at > now) return { round: round.round, at, wholeRound: !firstGameLocks };
+  }
+  return null;
+}
+
 /**
  * True once a round's lineup is locked as a whole: the round is closed, or its round lock time (the
  * Thursday lock or a round deadline) has passed. A lineup save refuses such a round, so a roster

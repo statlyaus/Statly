@@ -163,6 +163,10 @@ current value is accepted, so the commissioner can still save the rest of the fo
   lock: the first to join gets it and the other is told it has gone.
 - When the manager of an imported team leaves or is removed before the draft, the team can be claimed
   again. Unclaimed teams lapse when the league starts its next season.
+- Commissioners get a group chat reminder to copy on the league overview: draft night while a draft time
+  is still to come and the league has enough teams to draft, then, once the draft is done, the next
+  lineup lock in the seven days before it. The lock comes from the server (`resolveNextLineupLock` in `src/server/leagues/lineupService.ts`),
+  and times are in the league's timezone. Statly sends nothing itself.
 - Anyone holding the invite link sees the league before signing in: its name, categories, scoring mode,
   spots, draft time, and the imported teams with their coach names. No member names or account details
   are included (`src/server/leagues/invitePreview.ts`).
