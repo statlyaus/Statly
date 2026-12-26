@@ -302,9 +302,10 @@ describe('direct messages', () => {
         content: 'later',
         idempotencyKey: key(),
       });
-    for (const attempt of [direct(ANN, BEN), direct(BEN, ANN), later(ANN), later(BEN)]) {
-      await expect(attempt).rejects.toMatchObject(REFUSED);
-    }
+    await expect(direct(ANN, BEN)).rejects.toMatchObject(REFUSED);
+    await expect(direct(BEN, ANN)).rejects.toMatchObject(REFUSED);
+    await expect(later(ANN)).rejects.toMatchObject(REFUSED);
+    await expect(later(BEN)).rejects.toMatchObject(REFUSED);
     await expect(
       editSocialMessage(LEAGUE, BEN, message.id, { content: 'edited' })
     ).rejects.toMatchObject(REFUSED);
