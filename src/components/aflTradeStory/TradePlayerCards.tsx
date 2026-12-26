@@ -65,13 +65,18 @@ export function acquiredText(
     : `${taken}, with ${pick} from ${from}.`;
 }
 
+const isOpenStint = (outcome: AflTradeStoryPlayer['outcome']) =>
+  (outcome.kind === 'player' || outcome.kind === 'bid_share') && outcome.stint === 'open';
+
 /**
- * Where the player is now and what that means for his value. A player traded on after the last season
- * the values cover is at his new club, but his value still counts what he was expected to add.
+ * Where the player is now and what that means for his value. Values computed before a trade could end
+ * a stint still count what a player traded on was expected to add, so his card says so.
  */
-function standingText({ stillAtClub, tradedOn }: AflTradeStoryPlayer, clubName: string) {
+function standingText({ stillAtClub, tradedOn, outcome }: AflTradeStoryPlayer, clubName: string) {
   if (tradedOn)
-    return `Traded to ${tradedOn.clubName} in ${tradedOn.year} · value still includes what he was expected to add`;
+    return `Traded to ${tradedOn.clubName} in ${tradedOn.year} · ${
+      isOpenStint(outcome) ? 'value still includes what he was expected to add' : 'value is final'
+    }`;
   return stillAtClub
     ? `Still at ${clubName} · value will move`
     : `Left ${clubName} · value is final`;
@@ -126,7 +131,7 @@ function PlayerCard({
             )
           ) : outcome.kind === 'pick' ? (
             'PAV at its slot'
-          ) : player.stillAtClub || player.tradedOn ? (
+          ) : isOpenStint(outcome) ? (
             'PAV, produced plus expected'
           ) : (
             'PAV produced'

@@ -231,6 +231,8 @@ interface Options {
    * bid at 30 for M (a 25% share), `untied` the evidence does not say.
    */
   leftover?: { use: 'selected' | 'spent' | 'untied'; share: number };
+  /** Later trades of one player each, in which `from` trades him on to `to`. */
+  tradedOn?: { playerId: string; from: string; to: string; year: number }[];
 }
 /** Rule R2: p4 (C to A, "#40", 2021) by its fate; lapsed at a 48-selection draft, unknown at 65. */
 const notUsedP4 = (fate: Options['notUsedFate']) => ({
@@ -518,6 +520,7 @@ function inputs(options: Options = {}): AflTradeValueLineInputs {
       transaction('t3', 2021),
       ...(options.retradedFuturePick ? [transaction('t4', 2025), transaction('t5', 2026)] : []),
       ...relay.transactions,
+      ...(options.tradedOn ?? []).map(({ year }, index) => transaction(`on${index}`, year)),
     ],
     transfers: [
       pickTransfer('l1', 't1', 'a', 'b', 'p1', 2019, 5),
@@ -538,6 +541,9 @@ function inputs(options: Options = {}): AflTradeValueLineInputs {
           ]
         : []),
       ...relay.transfers,
+      ...(options.tradedOn ?? []).map(({ playerId, from, to }, index) =>
+        player(`o${index}`, `on${index}`, from, to, playerId)
+      ),
     ],
     pickOutcomes: [
       ...relay.pickOutcomes,
@@ -808,6 +814,67 @@ describe('computeAflTradeValueLines', () => {
       value: 15,
       produced: 15,
       expectedRemaining: 0,
+    });
+  });
+
+  describe('a player traded on (owner, 2026-12-26: the stint ends at that trade)', () => {
+    const on = (playerId: string, from: string, year: number) =>
+      computeAflTradeValueLines({
+        ...inputs({ tradedOn: [{ playerId, from, to: 'd', year }] }),
+        tradedPlayers: stubEvaluator([], {
+          playerTradeSeasons: new Map([
+            ['x', [2019, year]],
+            ['y', [2020]],
+            ['d2', [year]],
+            ['n', [year]],
+          ]),
+        }),
+      });
+
+    it('closes a traded player at what he produced, before any game shows he left', () => {
+      const moved = on('x', 'a', LAST);
+      expect(pointOf(moved, PLAYER_X, at('season_end', LAST - 1))).toEqual(
+        pointOf(withFit, PLAYER_X, at('season_end', LAST - 1))
+      );
+      expect(pointOf(withFit, PLAYER_X, at('season_end', LAST))).toMatchObject({ state: 'open' });
+      expect(pointOf(moved, PLAYER_X, at('season_end', LAST))).toMatchObject({
+        state: 'closed',
+        value: 70,
+        produced: 70,
+        expectedRemaining: 0,
+        tenure: LAST - 2019,
+      });
+      // The trade that got him counts the same points, and stays zero-sum.
+      const t1 = trade(moved, 't1');
+      expect(t1.legs.find(({ assetKey }) => assetKey === PLAYER_X)!.points.at(-1)!.value).toBe(70);
+      expect(t1.clubs.reduce((sum, club) => sum + club.points.at(-1)!.net, 0)).toBeCloseTo(0, 6);
+    });
+
+    it('closes the player a pick became, and a matched-bid share of the nominee', () => {
+      const drafted = pointOf(on('d2', 'c', LAST), P('p2'), at('season_end', LAST));
+      expect(drafted).toMatchObject({ state: 'closed', expectedRemaining: 0 });
+      expect(drafted.value).toBe(drafted.produced);
+      const share = pointOf(on('n', 'c', LAST), P('p3'), at('season_end', LAST));
+      expect(share).toMatchObject({ state: 'closed', expectedRemaining: 0 });
+      expect(share.value).toBeCloseTo(0.6 * 12 * (LAST - 2021), 6);
+    });
+
+    it('reads neither another club’s trade of him nor the trade that got him', () => {
+      expect(pointOf(on('x', 'b', LAST), PLAYER_X, at('season_end', LAST)).state).toBe('open');
+      const first = pointOf(on('x', 'a', LAST), `player|x|d|${LAST + 1}`, at('season_end', LAST));
+      expect(first).toBeUndefined();
+    });
+
+    it('closes a pending stint whose production is known, so its net is no longer provisional', () => {
+      const blind = computeAflTradeValueLines(
+        inputs({ tradedOn: [{ playerId: 'x', from: 'a', to: 'd', year: LAST }] })
+      );
+      expect(pointOf(blind, PLAYER_X, at('season_end', LAST - 1)).state).toBe('pending');
+      expect(pointOf(blind, PLAYER_X, at('season_end', LAST))).toMatchObject({
+        state: 'closed',
+        value: 70,
+        pending: null,
+      });
     });
   });
 

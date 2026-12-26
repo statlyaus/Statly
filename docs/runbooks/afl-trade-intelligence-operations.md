@@ -4006,6 +4006,25 @@ AFL_OUTCOMES_DATABASE_URL=postgresql://<user>:<password>@127.0.0.1:<port>/<datab
   `AFL_TRADE_STORY_READER_ENABLED` on, and the development user only. The bundle is
   `publicationProhibited`.
 
+## Closing traded-on stints in an exported bundle
+
+A bundle whose value lines were computed before 2026-12-26 still credits a club with what a player was
+expected to add after it traded him on. Each point already stores what he produced and what he was expected
+to add, so `outcomes:grading:close-traded-on` corrects the exported file itself. It needs no database and no
+grading machine, and gives the lines the calculator now computes.
+
+```sh
+npm run outcomes:grading:close-traded-on -- --in <absolute-path.json> --out <absolute-path.json>
+```
+
+- It checks the input bundle's content addresses, never overwrites `--out`, and prints the new bundle id
+  and each player whose latest value moved, old and new.
+- It refuses a matched bid whose leftover pick shares its value with a player traded on. Compute the value
+  lines again for that bundle.
+- The corrected bundle has no evidence record in the registered store. The next grading run's bundle
+  replaces it and is stored as usual, so keep the input file until then.
+- Publish it as any new bundle ("Public trade pages: go live"), after the owner has seen the pages.
+
 ## Fitting the traded-player value line
 
 `outcomes:grading:traded-player-value-line-fit` fits and back-tests the traded-player value line

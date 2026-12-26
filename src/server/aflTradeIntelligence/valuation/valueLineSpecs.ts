@@ -1,6 +1,6 @@
 import type { AflTradeAssetLedgerReadModel } from './assetLedger';
 import { aflTradeAssetLedgerLeftoverParts } from './assetLedgerBidLeftovers';
-import type { AflTradeAssetLedgerPick } from './assetLedgerContracts';
+import type { AflTradeAssetLedgerPick, AflTradeAssetLedgerStint } from './assetLedgerContracts';
 import { aflTradePickLatestOrderNumber, type AflTradePickCustody } from './pickSlots';
 import type { AflTradeStructureLeg, AflTradeStructureTrade } from './tradeStructureContracts';
 import {
@@ -19,6 +19,12 @@ import {
   type AflTradeValueLineCandidate,
   type AflTradeValueLineSlot,
 } from './valueLineSlots';
+import {
+  aflTradeTradedOnPoint,
+  aflTradeTradedOnYears,
+  type AflTradePlayerMove,
+  type AflTradeTradedOnYear,
+} from './valueLineTradedOn';
 
 /** One asset's line: what it is, and its point at any checkpoint from its first trade. */
 export interface AflTradeValueLineSpec {
@@ -99,6 +105,7 @@ const BASE = { pickId: null, playerId: null, clubId: null, draftYear: null, shar
  */
 function pickSpec(
   sources: Sources,
+  tradedOn: AflTradeTradedOnYear,
   pickId: string,
   pick: AflTradeAssetLedgerPick | undefined,
   hops: readonly Hop[],
@@ -110,6 +117,20 @@ function pickSpec(
     return { ...base, basis: 'pick_pending', draftHeld: false, at: () => pending('unavailable') };
   const { reader } = sources;
   const { outcome, draftYear } = pick;
+  /** A drafted player's point, closed once the club that drafted him traded him on. */
+  const drafted = (
+    slot: Parameters<AflTradeValueLineReader['drafted']>[0],
+    year: number,
+    playerId: string,
+    stint: AflTradeAssetLedgerStint,
+    checkpoint: AflTradeValueLineCheckpoint
+  ) =>
+    aflTradeTradedOnPoint(
+      reader.drafted(slot, year, playerId, stint, checkpoint),
+      checkpoint.season,
+      year,
+      tradedOn(playerId, stint.clubId, year)
+    );
   const draft = orderOf({ kind: 'draft', season: draftYear });
   const preDraft = (checkpoint: AflTradeValueLineCheckpoint) => {
     // Hops are in trade order, so the last one at or before the checkpoint is the latest.
@@ -144,7 +165,7 @@ function pickSpec(
       return line(
         'pick_selected',
         (checkpoint) =>
-          reader.drafted(
+          drafted(
             { selectionNumber, source: 'used_selection' },
             draftYear,
             playerId,
@@ -196,7 +217,7 @@ function pickSpec(
         (checkpoint) =>
           summed([
             scaled(
-              reader.drafted(
+              drafted(
                 { selectionNumber: match.selectionNumber, source: 'bid_selection' },
                 draftYear,
                 nominee.playerId,
@@ -207,7 +228,7 @@ function pickSpec(
             ),
             ...leftover.map((part) =>
               scaled(
-                reader.drafted(
+                drafted(
                   { selectionNumber: part.selectionNumber, source: part.source },
                   part.draftYear,
                   part.playerId,
@@ -313,6 +334,16 @@ export function aflTradeValueLineSpecs(sources: Sources) {
   const structureLegs = new Map(
     trades.flatMap(({ legs }) => legs.map((leg) => [leg.transferId, leg] as const))
   );
+  const tradedOn = aflTradeTradedOnYears(
+    trades.flatMap(({ tradeYear, legs }) =>
+      legs.flatMap(({ transferId, sendingClubId }): AflTradePlayerMove[] => {
+        const asset = transfers.get(transferId)?.asset;
+        return asset?.kind === 'player' && asset.playerId !== null
+          ? [{ playerId: asset.playerId, fromClubId: sendingClubId, tradeYear }]
+          : [];
+      })
+    )
+  );
   const picks = new Map(ledger.ledger.content.picks.map((pick) => [pick.pickId, pick]));
   const specs = new Map<string, AflTradeValueLineSpec>();
   const hops = new Map<string, { list: Hop[]; firstTradeYear: number; pickId: string }>();
@@ -368,7 +399,13 @@ export function aflTradeValueLineSpecs(sources: Sources) {
             clubId: leg.receivingClubId,
             draftHeld: false,
             firstTradeYear: tradeYear,
-            at: (checkpoint) => reader.traded(playerId, tradeYear, stint, checkpoint),
+            at: (checkpoint) =>
+              aflTradeTradedOnPoint(
+                reader.traded(playerId, tradeYear, stint, checkpoint),
+                checkpoint.season,
+                tradeYear,
+                tradedOn(playerId, leg.receivingClubId, tradeYear)
+              ),
           });
         }
         legs.push({ key, assetKey, tradeYear: trade.tradeYear, slot: null, pick: false });
@@ -398,7 +435,10 @@ export function aflTradeValueLineSpecs(sources: Sources) {
       legs.push({ key, assetKey, tradeYear: trade.tradeYear, slot, pick: true });
     }
   for (const [assetKey, { list, firstTradeYear, pickId }] of hops)
-    specs.set(assetKey, pickSpec(sources, pickId, picks.get(pickId), list, firstTradeYear));
+    specs.set(
+      assetKey,
+      pickSpec(sources, tradedOn, pickId, picks.get(pickId), list, firstTradeYear)
+    );
 
   const legKeys = new Map<string, { assetKey: string; atTrade: AflTradeValueLineRawPoint }>();
   for (const { key, assetKey, tradeYear, slot, pick } of legs) {

@@ -472,6 +472,31 @@ describe('private trade page: values not in yet', () => {
     expect(textOf(card)).not.toMatch(/still at Geelong|value is final/iu);
   });
 
+  it('says a player traded on is final once his value counts only what he produced', () => {
+    const cameron = model(TRADE.cameron);
+    const player = cameron.story.players[0]!;
+    if (player.outcome.kind !== 'player') throw new Error('Cameron is a player.');
+    const moved: AflTradePageModel = {
+      ...cameron,
+      story: {
+        ...cameron.story,
+        players: [
+          {
+            ...player,
+            outcome: { ...player.outcome, stint: 'closed' },
+            stillAtClub: false,
+            tradedOn: { clubId: 'club:fre', clubName: 'Fremantle', year: 2026 },
+          },
+        ],
+      },
+    };
+    render(<AflTradeStoryPage model={moved} />);
+    const card = textOf(section('Who they ended up with'));
+    expect(card).toContain('Traded to Fremantle in 2026 · value is final');
+    expect(card).toContain('PAV produced');
+    expect(card).not.toContain('expected');
+  });
+
   it('gives an at-trade value not in yet its reason, and footnotes an at-trade star', () => {
     renderPage(TRADE.cameron);
     const details = section('Trade details');
