@@ -236,15 +236,6 @@ describe('LeagueMatchupsPanel before any fixtures exist', () => {
   });
 });
 
-// The table appears at commit, but polling and its visibility listener start in a passive effect that
-// React runs on a later real task (RTL turns the act environment off inside findBy/waitFor). Advancing
-// the clock or firing the event before that effect runs would be missed, so wait until it has run.
-async function livePollingStarted(setIntervalSpy: ReturnType<typeof vi.spyOn>) {
-  await waitFor(() =>
-    expect(setIntervalSpy).toHaveBeenCalledWith(expect.any(Function), LIVE_SCORING_REFRESH_MS)
-  );
-}
-
 describe('LeagueMatchupsPanel live refresh', () => {
   let visibility: DocumentVisibilityState = 'visible';
 
