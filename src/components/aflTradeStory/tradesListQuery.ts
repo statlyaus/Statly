@@ -1,3 +1,4 @@
+import { getTeamNames } from '@/lib/teamLogos';
 import type { AflTradeStoryListResult } from '@/server/aflTradeIntelligence/development/tradeStoryListResults';
 import type { AflTradeStorySampleSummary } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
 
@@ -20,15 +21,13 @@ export interface TradesListQuery {
   readonly sort: TradesListSort;
   /** The trade open in the preview, or null for the list's first row. */
   readonly trade: string | null;
+  /** The words in the list's search box (`q` in the address), so a row opened from a search keeps it. */
+  readonly search?: string;
 }
 
-/**
- * A query without a preview: what filtering and every link from outside the list need. `search` is
- * the words in the list's search box (`q` in the address), so a row opened from a search keeps it.
- */
+/** A query without a preview: what filtering and every link from outside the list need. */
 type TradesListFilter = Omit<TradesListQuery, 'trade'> & {
   readonly trade?: string | null;
-  readonly search?: string;
 };
 
 interface TradesListClub {
@@ -78,12 +77,16 @@ function readYears(params: Readonly<Record<string, Param>>, known: readonly numb
 }
 
 const readClub = (params: Readonly<Record<string, Param>>) => first(params.club).toLowerCase();
+
+/** What the search box and the address's `q` search for: at most 100 characters, without outer spaces. */
+export const tradeSearchText = (raw: string) => raw.trim().slice(0, 100).trim();
+
 const SORTS: readonly string[] = ['newest', 'biggest'];
 
 /**
  * Reads the address. With no year named the list shows the latest year, or every year once a club is
- * chosen (a club's trades are few enough to read together). An unknown year, club, sort or trade is
- * left out; `tradesListUnrecognised` names them so the page can say so.
+ * chosen (a club's trades are few enough to read together) or a search is made. An unknown year,
+ * club, sort or trade is left out; `tradesListUnrecognised` names them so the page can say so.
  */
 export function parseTradesListQuery(
   params: Readonly<Record<string, Param>>,
@@ -96,10 +99,11 @@ export function parseTradesListQuery(
   const tradeId = first(params.trade);
   const trade = stories.some((story) => story.tradeId === tradeId) ? tradeId : null;
   const sort = first(params.sort) === 'biggest' ? 'biggest' : 'newest';
-  if (!named.all && named.years.length > 1)
-    return { year: null, years: named.years, club, sort, trade };
-  const year = named.all ? null : (named.years[0] ?? (club === null ? (known[0] ?? null) : null));
-  return { year, club, sort, trade };
+  const search = tradeSearchText(first(params.q));
+  const rest = { club, sort, trade, ...(search ? { search } : {}) } as const;
+  if (!named.all && named.years.length > 1) return { year: null, years: named.years, ...rest };
+  const latest = club === null && !search ? (known[0] ?? null) : null;
+  return { year: named.all ? null : (named.years[0] ?? latest), ...rest };
 }
 
 /** Longer values are cut, so an address cannot fill the page. */
@@ -148,7 +152,36 @@ export function tradesListHref(query: TradesListFilter): string {
 const tradeSwing = (story: AflTradeStorySampleSummary) =>
   Math.max(0, ...(story.results ?? []).map(({ net }) => Math.abs(net)));
 
-/** The trades a query shows, in its order. "Newest" keeps the list's own order within a year. */
+/**
+ * Text as a search compares it: lower case, without full stops or apostrophes ("O'Brien",
+ * "St. Kilda"). Greater Western Sydney becomes GWS, also while it is being typed, so that "sydney"
+ * finds the Swans and "west" finds West Coast and the Western Bulldogs, not every GWS trade.
+ */
+const searchable = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[.'’]/gu, '')
+    .replace(/\bwestern sy[a-z]*|(?<=\bgreater )western(?: s\b)?/gu, 'gws');
+
+/**
+ * Whether a trade matches the search box: every word is found in its year, its clubs (by name,
+ * nickname or abbreviation) or what they received, or the words together are in one received asset
+ * ("2020 pick 13"). A year on its own is the year of the trade, never of a pick in it.
+ */
+export function matchesTradeSearch(story: AflTradeStorySampleSummary, rawSearch: string): boolean {
+  const words = searchable(rawSearch).split(/\s+/u).filter(Boolean);
+  const received = (story.results ?? []).flatMap((result) => result.received).map(searchable);
+  const isYear = (word: string) => /^(?:19|20)\d{2}$/u.test(word);
+  if (!words.every(isYear) && received.some((asset) => asset.includes(words.join(' '))))
+    return true;
+  const text = [...story.clubNames.flatMap(getTeamNames).map(searchable), ...received].join('\n');
+  return words.every((word) => (isYear(word) ? word === String(story.year) : text.includes(word)));
+}
+
+/**
+ * The trades a query shows, in its order. "Newest" keeps the list's own order within a year;
+ * "biggest" puts the trades too early to call last, because their results are not in yet.
+ */
 export function filterTrades(
   stories: readonly AflTradeStorySampleSummary[],
   query: TradesListFilter
@@ -158,10 +191,14 @@ export function filterTrades(
       (query.years !== undefined && query.years.length > 1
         ? query.years.includes(story.year)
         : query.year === null || story.year === query.year) &&
-      (query.club === null || story.clubNames.some((name) => clubSlug(name) === query.club))
+      (query.club === null || story.clubNames.some((name) => clubSlug(name) === query.club)) &&
+      (!query.search || matchesTradeSearch(story, query.search))
   );
   return query.sort === 'biggest'
-    ? [...shown].sort((left, right) => tradeSwing(right) - tradeSwing(left))
+    ? [...shown].sort(
+        (left, right) =>
+          Number(tooEarly(left)) - Number(tooEarly(right)) || tradeSwing(right) - tradeSwing(left)
+      )
     : [...shown].sort((left, right) => right.year - left.year);
 }
 
@@ -182,6 +219,13 @@ const projected = (story: AflTradeStorySampleSummary) =>
   (story.results ?? []).some((result) => result.projected);
 
 /**
+ * Part of the trade has no value yet, so it is too early to call: it counts in a club's total but is
+ * no club's win or loss (owner, 2026-12-26).
+ */
+export const tooEarly = (story: AflTradeStorySampleSummary) =>
+  (story.results ?? []).some(({ provisional }) => provisional);
+
+/**
  * The largest settled-so-far wins: one per trade, its best club, provisional and projected results
  * left out.
  */
@@ -192,12 +236,7 @@ export function biggestWins(
   return stories
     .flatMap((story) => {
       const results = story.results ?? [];
-      if (
-        results.length === 0 ||
-        projected(story) ||
-        results.some(({ provisional }) => provisional)
-      )
-        return [];
+      if (results.length === 0 || projected(story) || tooEarly(story)) return [];
       const best = results.reduce((top, result) => (result.net > top.net ? result : top));
       return [
         { story, clubName: best.clubName, net: best.net, received: best.received, result: best },
@@ -210,7 +249,7 @@ export function biggestWins(
 export interface TradeLadderRow extends TradesListClub {
   /** The club's combined result over every trade in the list. */
   readonly net: number;
-  /** Trades the club is ahead on, and behind on, so far. */
+  /** Trades the club is ahead on, and behind on, so far; one too early to call is neither. */
   readonly ahead: number;
   readonly behind: number;
   /** A value in one of its trades is not in yet, so the total will move. */
@@ -235,12 +274,12 @@ export function tradeLadder(stories: readonly AflTradeStorySampleSummary[]): Tra
         behind: 0,
         provisional: false,
       };
-      const settled = Number(Math.abs(result.net).toFixed(1)) === 0;
+      const undecided = tooEarly(story) || Number(Math.abs(result.net).toFixed(1)) === 0;
       rows.set(result.clubId, {
         ...row,
         net: row.net + result.net,
-        ahead: row.ahead + (!settled && result.net > 0 ? 1 : 0),
-        behind: row.behind + (!settled && result.net < 0 ? 1 : 0),
+        ahead: row.ahead + (!undecided && result.net > 0 ? 1 : 0),
+        behind: row.behind + (!undecided && result.net < 0 ? 1 : 0),
         provisional: row.provisional || result.provisional,
       });
     }
@@ -290,10 +329,10 @@ interface TradeYearSummary {
   readonly projectedBiggest: TradeWin | null;
 }
 
-/** The biggest projected win among some trades: one per trade, its best club. */
+/** The biggest projected win among some trades: one per trade, its best club, if it can be called. */
 const biggestProjectedWin = (stories: readonly AflTradeStorySampleSummary[]): TradeWin | null =>
   stories
-    .filter(projected)
+    .filter((story) => projected(story) && !tooEarly(story))
     .map((story) => {
       const best = (story.results ?? []).reduce((top, result) =>
         result.net > top.net ? result : top

@@ -24,7 +24,7 @@ export interface LeaguePlayerRow {
   status: LeaguePlayerStatus;
 }
 
-/** GET /api/leagues/[id]/players */
+/** GET /api/leagues/[id]/player-pool */
 export interface LeaguePlayersPage {
   season: number | null;
   columns: StatColumn[];

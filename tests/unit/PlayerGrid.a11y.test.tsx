@@ -108,6 +108,7 @@ describe('PlayerGrid accessibility', () => {
     ).toEqual([
       'Player',
       'Statly Z',
+      'GP',
       'League stats',
       'Actions',
       'G',
@@ -504,5 +505,126 @@ describe('PlayerGrid accessibility', () => {
     expect(source).not.toMatch(/\bbg-(gray|blue|slate|white|black|red|orange|yellow)-/);
     expect(source).not.toMatch(/\btext-(gray|blue|slate|white|black|red|orange|yellow)-/);
     expect(source).not.toMatch(/\bborder-(gray|blue|slate|red|orange|yellow)-/);
+  });
+
+  it('keeps search and filters mounted when no players match, reverses sort on second click, and opens the 3-year research drawer', () => {
+    const multiYearPlayer: DraftPlayer = {
+      ...players[0],
+      id: 'daicos',
+      name: 'Nick Daicos',
+      club: 'Collingwood',
+      position: 'DEF/MID',
+      previousPosition: 'MID',
+      statsSeason: 2026,
+      seasonTotals: {
+        goals: 22,
+        tackles: 99,
+      },
+      recentSeasons: [
+        {
+          season: 2026,
+          club: 'Collingwood',
+          gamesPlayed: 22,
+          stats: { goals: 1.0, tackles: 4.5 },
+          seasonTotals: { goals: 22, tackles: 99 },
+          statlyZScore: 4.2,
+          statlyZBreakdown: [
+            { category: 'goals', value: 1.0, zScore: 1.2 },
+            { category: 'tackles', value: 4.5, zScore: 3.0 },
+          ],
+          statlyZMissingCategories: [],
+        },
+        {
+          season: 2025,
+          club: 'Collingwood',
+          gamesPlayed: 23,
+          stats: { goals: 0.9, tackles: 4.0 },
+          seasonTotals: { goals: 21, tackles: 92 },
+          statlyZScore: 3.1,
+          statlyZBreakdown: [
+            { category: 'goals', value: 0.9, zScore: 0.9 },
+            { category: 'tackles', value: 4.0, zScore: 2.2 },
+          ],
+          statlyZMissingCategories: [],
+        },
+        {
+          season: 2024,
+          club: 'Collingwood',
+          gamesPlayed: 23,
+          stats: { goals: 0.8, tackles: 3.8 },
+          seasonTotals: { goals: 18, tackles: 87 },
+          statlyZScore: 2.4,
+          statlyZBreakdown: [
+            { category: 'goals', value: 0.8, zScore: 0.6 },
+            { category: 'tackles', value: 3.8, zScore: 1.8 },
+          ],
+          statlyZMissingCategories: [],
+        },
+      ],
+    };
+
+    const { rerender } = render(
+      <PlayerGrid
+        {...defaultProps}
+        players={[multiYearPlayer]}
+        allPlayers={[multiYearPlayer]}
+        totalPlayers={1}
+        selectedCategories={['goals', 'tackles']}
+        filters={{
+          ...defaultProps.filters,
+          sortBy: 'statlyZ',
+          statSeason: 2026,
+          statSeasons: [2026, 2025, 2024],
+          onStatSeasonChange: vi.fn(),
+        }}
+      />
+    );
+
+    //Position change badge, YoY trend, and WCAG 2.5.3 Label-in-Name punt controls appear
+    expect(screen.getByText('Was MID')).toBeInTheDocument();
+    expect(screen.getByText('+1.10 YoY')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'G, punt goals' })).toHaveTextContent('G');
+
+    // Second press on the active Statly Z column reverses aria-sort
+    const statlyZHeader = screen.getByRole('columnheader', { name: /statly z/i });
+    expect(statlyZHeader).toHaveAttribute('aria-sort', 'descending');
+    fireEvent.click(screen.getByRole('button', { name: 'Statly Z, sort by Statly Z' }));
+    expect(statlyZHeader).toHaveAttribute('aria-sort', 'ascending');
+
+    // Toggle to Season totals
+    fireEvent.click(screen.getByRole('button', { name: 'Season totals' }));
+    expect(screen.getByRole('cell', { name: 'Goals: 22' })).toBeInTheDocument();
+
+    // Switch season chip to last year (2025) and verify instant projection
+    fireEvent.click(screen.getByRole('button', { name: /2025/i }));
+    expect(screen.getByRole('cell', { name: 'Goals: 21' })).toBeInTheDocument();
+
+    // Open the 3-year player research drawer
+    fireEvent.click(screen.getByRole('button', { name: 'Nick Daicos, view multi-year stats' }));
+    const drawer = screen.getByRole('dialog', { name: 'Nick Daicos' });
+    expect(within(drawer).getByText('Multi-year comparison')).toBeInTheDocument();
+    expect(within(drawer).getByText(/Position change: MID → DEF\/MID/)).toBeInTheDocument();
+    expect(within(drawer).getByText('2024')).toBeInTheDocument();
+    fireEvent.click(
+      within(drawer).getByRole('button', { name: /close nick daicos research drawer/i })
+    );
+    expect(screen.queryByRole('dialog', { name: 'Nick Daicos' })).not.toBeInTheDocument();
+
+    // Filter down to 0 matches (Changed AFL club) and confirm search input remains mounted!
+    fireEvent.change(screen.getByLabelText('Role changes'), { target: { value: 'CLUB_CHANGE' } });
+    expect(screen.getByText('No players match your filters')).toBeInTheDocument();
+    expect(screen.getByLabelText('Search players')).toBeInTheDocument();
+
+    // Also confirm external search filtering down to 0 rows keeps controls mounted while totalPlayers > 0
+    rerender(
+      <PlayerGrid
+        {...defaultProps}
+        players={[]}
+        allPlayers={[multiYearPlayer]}
+        totalPlayers={1}
+        filters={{ ...defaultProps.filters, searchQuery: 'zzz' }}
+      />
+    );
+    expect(screen.getByLabelText('Search players')).toHaveValue('zzz');
   });
 });

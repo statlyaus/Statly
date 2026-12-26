@@ -1,4 +1,5 @@
-import type { TreeMarginPoint } from './tradeTreeModel';
+import { TOO_EARLY } from './tradePageModel';
+import type { TreeMargin, TreeMarginPoint } from './tradeTreeModel';
 
 /**
  * The maths behind the margin rail's intro (owner, 2026-11-28): one eased clock, a smooth curve
@@ -56,10 +57,24 @@ export const railTop = (points: readonly TreeMarginPoint[]) =>
  * does), or "Level". The club ahead is a separate line, so no club name is ever cut short.
  */
 export function marginText(value: number, pendingCount = 0): string {
-  if (Math.abs(value) < 0.05) return 'Level';
+  if (Math.abs(value) < 0.05) return pendingCount > 0 ? '0.0*' : 'Level';
   return `+${Math.abs(value).toFixed(1)}${pendingCount > 0 ? '*' : ''}`;
 }
 
 /** The club ahead at this value, or null when level. */
 export const leaderOf = (value: number, upper: string, lower: string) =>
   Math.abs(value) < 0.05 ? null : value > 0 ? upper : lower;
+
+/** The line over the margin: the club ahead, nothing when level, or that it is too early to call. */
+export const whoText = (
+  value: number,
+  { tooEarly }: Pick<TreeMarginPoint, 'tooEarly'>,
+  { upper, lower }: Pick<TreeMargin, 'upper' | 'lower'>
+) => (tooEarly ? TOO_EARLY : (leaderOf(value, upper, lower) ?? ''));
+
+/** The margin's ink: the side it favours, or the page ink while it is too early to call. */
+export const marginInk = (
+  value: number,
+  { tooEarly }: Pick<TreeMarginPoint, 'tooEarly'>,
+  colours: { readonly upper: string; readonly lower: string }
+) => (tooEarly ? 'var(--foreground)' : value >= 0 ? colours.upper : colours.lower);

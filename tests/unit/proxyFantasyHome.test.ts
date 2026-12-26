@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { SESSION_COOKIE_NAME } from '@/lib/authConstants';
-import { proxy } from '@/proxy';
+import { routeRequest as proxy } from '@/proxy';
 
 const originalTradesOnly = process.env.STATLY_TRADES_ONLY;
 
@@ -95,7 +95,6 @@ describe('proxy fantasy hostname root routing', () => {
     '/login',
     '/register',
     '/account',
-    '/tradecentre',
   ])('redirects statly.com.au%s to fantasy.statly.com.au when sharing Cloud Run', (path) => {
     delete process.env.STATLY_TRADES_ONLY;
     const request = new NextRequest(`https://statly.com.au${path}`, {
@@ -104,6 +103,17 @@ describe('proxy fantasy hostname root routing', () => {
     const response = proxy(request);
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toBe(`https://fantasy.statly.com.au${path}`);
+  });
+
+  it('sends the old Trade Centre address on statly.com.au straight to the trades', () => {
+    delete process.env.STATLY_TRADES_ONLY;
+    const response = proxy(
+      new NextRequest('https://statly.com.au/tradecentre', {
+        headers: { 'x-forwarded-host': 'statly.com.au' },
+      })
+    );
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe('https://statly.com.au/afl/trades');
   });
 
   it('redirects statly.com.au/tipping routes to tipping.statly.com.au when sharing Cloud Run', () => {

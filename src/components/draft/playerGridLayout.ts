@@ -3,6 +3,7 @@ import type { PlayerGridSortKey } from './PlayerGridControls';
 
 export const PLAYER_COLUMN_WIDTH = 340;
 export const Z_SCORE_COLUMN_WIDTH = 144;
+export const GAMES_COLUMN_WIDTH = 68;
 export const STAT_COLUMN_WIDTH = 88;
 export const ACTIONS_COLUMN_WIDTH = 236;
 // Below `sm` the identity and actions columns both stay pinned, so they must fit a 390px phone

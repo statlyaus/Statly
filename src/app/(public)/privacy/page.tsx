@@ -55,14 +55,40 @@ export default function PrivacyPolicyPage() {
         </ul>
 
         <h2>Third-party services</h2>
+        <p>These companies handle some of your information so Statly can work:</p>
+        <ul>
+          <li>
+            Google runs our account sign-in through Firebase Authentication, and hosts the website
+            and its database on Google Cloud.
+          </li>
+          <li>Redis Cloud passes live draft and chat updates between our servers.</li>
+          <li>
+            Sentry receives a report when something breaks, and timings for a sample of page
+            requests. A report includes the page address and technical details of the fault. We
+            leave out your name, email address, cookies and searches, but a page address can include
+            your account ID, and an error message can quote text you entered.
+          </li>
+          <li>
+            Resend delivers our league emails. It receives your email address and the text of the
+            email.
+          </li>
+          <li>
+            GIPHY supplies the GIFs in league chat and direct messages. When you open the GIF picker
+            or see a GIF, your browser contacts GIPHY. It receives your IP address, your browser
+            type, a random ID for that visit, what you searched for, and which GIFs you saw and
+            sent.
+          </li>
+        </ul>
+        <p>Each company handles that information under its own privacy policy.</p>
         <p>
-          We use Firebase Authentication (Google) to manage user accounts and sign-in, and Sentry to
-          report errors so we can fix them. An error report includes the page address and your
-          browser and device type; it does not include your name, email address, cookies or anything
-          you typed. We also record first-party page load performance metrics (Web Vitals, page path
-          without query parameters, and browser type) to keep the site responsive. We do not use a
-          third-party analytics or advertising service. These services process your information in
-          accordance with their own privacy policies.
+          A coach can use an image from another website as their team symbol. When you see it, your
+          browser contacts that website, which receives your IP address and browser type.
+        </p>
+        <p>We do not use a third-party analytics or advertising service.</p>
+        <p>
+          We measure how quickly pages load ourselves. Each measurement records the page address
+          without your searches, the load times, the time, your browser type and a random ID for
+          that visit.
         </p>
 
         <h2>Mobile apps</h2>

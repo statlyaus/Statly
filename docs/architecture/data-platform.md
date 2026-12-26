@@ -28,7 +28,7 @@ it has been deployed. Go-live remains blocked until the
 | Queues, locks, caches, rate limits, Pub/Sub                                       | Redis                                         | Ephemeral coordination only, never durable fantasy truth.                  |
 | Bidirectional realtime delivery                                                   | Socket.IO                                     | Transport for server-authoritative events and commands.                    |
 | Delayed/background work                                                           | BullMQ draft worker                           | Idempotent jobs with durable results written through domain services.      |
-| Web-vitals telemetry                                                              | Structured logs + Cloudflare / Sentry         | Logged by `/api/analytics/performance`; zero Redis queue or Firestore IO.  |
+| Web-vitals telemetry                                                              | Structured logs                               | Logged by `/api/analytics/performance`; zero Redis queue or Firestore IO.  |
 
 Waiver settings, including the FAAB budget, are part of Prisma's league settings; Firestore holds no
 waiver settings.
@@ -123,9 +123,11 @@ Browser Firebase code is split by capability instead of passing through a combin
 - the app boundary owns configuration validation and the single default Firebase app;
 - the authentication boundary initializes Auth synchronously so session restoration can subscribe
   immediately, preferring IndexedDB persistence before browser-local persistence and preserving the
-  popup/redirect resolver;
-- the analytics boundary initializes asynchronously after hydration, only when supported and when a
-  measurement ID is configured, and never while emulators are active.
+  popup/redirect resolver.
+
+No page loads Google Analytics or Firebase Analytics, because the
+[privacy policy](../../src/app/%28public%29/privacy/page.tsx) says Statly uses no third-party
+analytics. Change the policy in the same pull request as any analytics tag.
 
 Authentication emulator setup must finish before auth listeners or sign-in commands run. The
 authentication service worker is a separate JavaScript realm and intentionally performs its own Auth
@@ -153,8 +155,7 @@ must not become a second authoritative draft clock.
 
 The draft worker (`src/server/workers/enhancedDraftWorker.ts`) runs as a separate BullMQ process
 owning draft timers. Core Web Vitals posted to `/api/analytics/performance` are validated,
-rate-limited, deduplicated, and emitted as structured JSON logs (alongside Cloudflare Web Analytics
-and Sentry) with no background worker or Firestore writes. See the
+rate-limited, deduplicated, and emitted as structured JSON logs with no background worker or Firestore writes. See the
 [monitoring runbook](../runbooks/monitoring-and-alerts.md#web-vitals-telemetry) for details.
 
 See [realtime delivery](realtime.md) for command and catch-up invariants.

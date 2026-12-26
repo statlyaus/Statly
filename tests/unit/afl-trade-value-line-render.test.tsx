@@ -89,7 +89,8 @@ describe('value line chart markup', () => {
 
 describe('value line chart scrub slider', () => {
   it('points the slider at the takeaway and the description', () => {
-    const markup = renderToStaticMarkup(<TradeValueLine story={story(FIXTURES.pending!)} />);
+    const valued = [net('Geelong', [20, 24, 30]), net('GWS', [-20, -24, -30])];
+    const markup = renderToStaticMarkup(<TradeValueLine story={story(valued)} />);
     const page = new DOMParser().parseFromString(markup, 'text/html');
     const slider = page.querySelector('[role="slider"]')!;
     const described = slider

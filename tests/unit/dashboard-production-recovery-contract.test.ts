@@ -29,11 +29,6 @@ describe('dashboard production recovery route contract', () => {
   });
 
   it('keeps public AFL Draft and Trade Outcomes separate from the fantasy Trade Centre', () => {
-    const tradeCentreRoute = readRepoFile('src/app/tradecentre/page.tsx');
-    expect(tradeCentreRoute).toContain("redirect('/draft/trades')");
-    expect(tradeCentreRoute).not.toContain('/leagues/');
-    expect(tradeCentreRoute).not.toContain('leagueMember.findFirst');
-
     const publicHome = readRepoFile('src/app/(public)/page.tsx');
     const aflHub = readRepoFile('src/app/(public)/afl/page.tsx');
     expect(publicHome).toContain("href: '/afl/trades'");

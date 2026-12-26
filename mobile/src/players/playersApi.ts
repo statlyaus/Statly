@@ -40,7 +40,7 @@ export function fetchPlayers(
   if (filters.search) query.set('search', filters.search);
   if (filters.position) query.set('position', filters.position);
   if (filters.availability !== 'all') query.set('availability', filters.availability);
-  return api<LeaguePlayersPage>(`${league(leagueId)}/players?${query}`, { signal });
+  return api<LeaguePlayersPage>(`${league(leagueId)}/player-pool?${query}`, { signal });
 }
 
 export function fetchPlayer(leagueId: string, playerId: string, signal: AbortSignal) {

@@ -8,12 +8,25 @@ export type DraftDirection = 'FORWARD' | 'REVERSE';
 export type DraftType = 'SNAKE' | 'LINEAR';
 export type ConnectionStatus = 'connected' | 'connecting' | 'disconnected' | 'reconnecting';
 
+export interface DraftPlayerSeasonSummary {
+  season: number;
+  club?: string;
+  gamesPlayed: number;
+  stats: Partial<import('@/types/fantasyCategories').PlayerStats>;
+  seasonTotals: Partial<import('@/types/fantasyCategories').PlayerStats>;
+  statlyZScore: number;
+  statlyZBreakdown: Array<{ category: FantasyCategoryKey; value: number; zScore: number }>;
+  statlyZMissingCategories: FantasyCategoryKey[];
+}
+
 // Core draft entities
 export interface DraftPlayer {
   id: string;
   name: string;
   position: string;
+  previousPosition?: string | null;
   club: string;
+  seasonClub?: string;
   fantasyPoints?: number;
   avgPoints?: number;
   averagePoints?: number;
@@ -24,10 +37,12 @@ export interface DraftPlayer {
   draftedBy?: string;
   pickNumber?: number;
   stats?: Partial<import('@/types/fantasyCategories').PlayerStats>;
+  seasonTotals?: Partial<import('@/types/fantasyCategories').PlayerStats>;
   statsTotal?: Partial<import('@/types/fantasyCategories').PlayerStats>;
   gamesPlayed?: number;
   statsSeason?: number;
   availableStatSeasons?: number[];
+  recentSeasons?: DraftPlayerSeasonSummary[];
   statlyZScore?: number;
   statlyZBreakdown?: Array<{ category: FantasyCategoryKey; value: number; zScore: number }>;
   statlyZMissingCategories?: FantasyCategoryKey[];

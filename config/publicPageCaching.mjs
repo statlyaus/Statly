@@ -29,6 +29,23 @@ const DYNAMIC_PUBLIC_PAGE_SOURCES = [
   '/sitemap.xml',
 ];
 
+/**
+ * The pages above that read the approved trade bundle. The rule cannot see whether a page failed: it
+ * is added to every answer from the address, an error or a page without its trades included, and Next.js
+ * keeps it. So `src/proxy.ts` replaces it with `UNCACHED_CONTROL` on these addresses while the bundle
+ * cannot be loaded.
+ */
+export const TRADE_BUNDLE_PAGE_SOURCES = [
+  '/',
+  '/afl',
+  '/afl/trades',
+  '/afl/trades/general-managers',
+  '/afl/stories/jeremy-cameron',
+  '/sitemap.xml',
+];
+
+export const UNCACHED_CONTROL = 'private, no-cache, no-store, max-age=0, must-revalidate';
+
 // Browsers see `max-age=0` (without `no-store`, so back/forward cache still restores instantly,
 // while new visits revalidate with the edge). Shared CDN caches (Firebase Hosting / Fastly) see
 // `s-maxage=3600, stale-while-revalidate=86400`: one hour fresh at the edge, then served stale up

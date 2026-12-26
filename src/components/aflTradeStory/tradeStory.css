@@ -75,6 +75,11 @@
   text-decoration-line: none;
 }
 
+/* A search the server has not counted yet: the counts beside each filter would not match the list. */
+.afl-trade-story:has([data-search-uncounted]) .rail-count {
+  visibility: hidden;
+}
+
 .afl-trade-story .trade-row:has([data-filter-pending]) {
   background: var(--muted);
 }

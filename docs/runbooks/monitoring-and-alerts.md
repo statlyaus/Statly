@@ -293,8 +293,8 @@ correction` and the run answers 500. `FINAL_ROUND_RESULTS_UNJOINED` there means 
 Browsers post Core Web Vitals to `/api/analytics/performance`. The route validates, rate-limits, and
 deduplicates each beacon, strips the query string from its URL, writes a structured JSON log line
 (`Performance metric received`) for Cloud Logging, and answers `204` (`202` for duplicates). No
-BullMQ queue, background worker, or Firestore collection is used; real-user Core Web Vitals
-dashboards come from Cloudflare Web Analytics and Sentry.
+BullMQ queue, background worker, or Firestore collection is used, and no dashboard reads the
+log lines yet. Cloudflare Web Analytics is planned but not installed.
 
 ## Settings only the owner can make
 

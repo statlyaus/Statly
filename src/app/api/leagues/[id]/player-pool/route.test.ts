@@ -17,11 +17,11 @@ vi.mock('@/server/players/leaguePlayers', async (importOriginal) => ({
 
 import { LeaguePlayersError } from '@/server/players/leaguePlayers';
 
-import { GET as getPlayer } from './[playerId]/route';
+import { GET as getPlayer } from '../players/[playerId]/route';
 import { GET as getPlayers } from './route';
 
 const list = (query = '') =>
-  getPlayers(new NextRequest(`http://localhost/api/leagues/league-1/players${query}`), {
+  getPlayers(new NextRequest(`http://localhost/api/leagues/league-1/player-pool${query}`), {
     params: Promise.resolve({ id: 'league-1' }),
   });
 const one = () =>
@@ -29,7 +29,7 @@ const one = () =>
     params: Promise.resolve({ id: 'league-1', playerId: 'player-1' }),
   });
 
-describe('GET /api/leagues/[id]/players', () => {
+describe('GET /api/leagues/[id]/player-pool', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.getAuthenticatedUserId.mockResolvedValue('user-1');

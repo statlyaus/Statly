@@ -1,12 +1,7 @@
 // Content-Security-Policy for every response, built from the public env at build/start.
 // Sent as Report-Only until the Sentry reports are clean; see next.config.mjs.
 
-const FIREBASE_AND_GOOGLE = [
-  'https://*.googleapis.com',
-  'https://*.google-analytics.com',
-  'https://*.analytics.google.com',
-  'https://www.googletagmanager.com',
-];
+const FIREBASE_CONNECT = ['https://*.googleapis.com'];
 const GIPHY_CONNECT = ['https://api.giphy.com', 'https://pingback.giphy.com'];
 
 /** @param {string | undefined} value */
@@ -59,7 +54,6 @@ export function buildContentSecurityPolicy(env) {
       "'unsafe-inline'",
       ...(isDevelopment ? ["'unsafe-eval'"] : []),
       'https://apis.google.com',
-      'https://www.googletagmanager.com',
     ],
     'style-src': ["'self'", "'unsafe-inline'"],
     // Team logos and avatars are user-supplied https URLs.
@@ -67,7 +61,7 @@ export function buildContentSecurityPolicy(env) {
     'font-src': ["'self'", 'data:'],
     'connect-src': [
       "'self'",
-      ...FIREBASE_AND_GOOGLE,
+      ...FIREBASE_CONNECT,
       ...GIPHY_CONNECT,
       ...socketOrigins(socketOrigin),
       ...(apiOrigin ? [apiOrigin] : []),

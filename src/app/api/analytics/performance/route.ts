@@ -276,8 +276,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   const sanitizedUrl = cleanUrl(metric.url);
 
-  // Structured JSON log captured by Cloud Logging; real-user Core Web Vitals dashboards come from
-  // Cloudflare Web Analytics and Sentry rather than an extra Redis queue or Firestore collection.
+  // Structured JSON log captured by Cloud Logging.
   logger.info('Performance metric received', {
     metric: metric.name,
     value: metric.value,

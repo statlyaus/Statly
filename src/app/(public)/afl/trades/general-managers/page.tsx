@@ -5,6 +5,7 @@ import { GeneralManagersPage } from '@/components/aflGeneralManagers/GeneralMana
 import { generalManagerLadder } from '@/components/aflGeneralManagers/generalManagerLadder';
 import { publicTradeStoryReads } from '@/server/aflTradeIntelligence/publication/publicTradeStoryReads';
 
+import { tradeBundleLoadFailed } from '../tradeBundleLoadFailed';
 import { TradesUnavailable } from '../TradesUnavailable';
 
 export const dynamic = 'force-dynamic';
@@ -25,6 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** The general managers ladder, from the same owner-approved bundle as every trade page. */
 export default async function PublicGeneralManagersPage() {
   const read = await publicTradeStoryReads.listStories();
+  if (!read.available && read.reason === 'failed') tradeBundleLoadFailed();
   if (!read.available) return <TradesUnavailable />;
   return <GeneralManagersPage ladder={generalManagerLadder(read.value.stories)} />;
 }

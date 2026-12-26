@@ -223,10 +223,17 @@ describe('LeagueOverviewPanel first-run checklist', () => {
   });
 
   it('hides the checklist once the league is full and the draft has no blockers', () => {
-    renderPanel({ activeMembers: members(12), draftBlockers: [] });
+    const { onNavigate } = renderPanel({ activeMembers: members(12), draftBlockers: [] });
     expect(
       screen.queryByRole('region', { name: /get your league ready/i })
     ).not.toBeInTheDocument();
+
+    const beforeDraft = screen.getByRole('region', { name: /before the draft/i });
+    expect(within(beforeDraft).getByText(/6 Mar/)).toBeInTheDocument();
+    fireEvent.click(within(beforeDraft).getByRole('button', { name: 'Open draft' }));
+    expect(onNavigate).toHaveBeenCalledWith('draft');
+    fireEvent.click(within(beforeDraft).getByRole('button', { name: 'Research players' }));
+    expect(onNavigate).toHaveBeenCalledWith('players');
   });
 
   it('shows the nine-category preview instead of nothing while there are no fixtures', () => {

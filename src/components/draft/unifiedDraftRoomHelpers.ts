@@ -1,5 +1,7 @@
+import { parseAflPositions } from '@/lib/players/positionChange';
 import type { DraftPlayer, DraftPick, DraftSettings } from '@/types/draft';
 import type { DraftLeftRailRosterSlot } from './DraftLeftRail';
+import { filterResearchPlayers } from './playerResearchModel';
 
 export interface UnifiedDraftRoomProps {
   draftId: string;
@@ -14,12 +16,7 @@ export function getPositiveInteger(value: unknown): number {
 }
 
 function playerEligiblePositions(position: string | null | undefined): string[] {
-  if (!position) return [];
-  return position
-    .toUpperCase()
-    .split(/[^A-Z]+/)
-    .map((part) => part.trim())
-    .filter(Boolean);
+  return parseAflPositions(position);
 }
 
 export function filterDraftPlayers(
@@ -27,21 +24,7 @@ export function filterDraftPlayers(
   query: string,
   positionFilter: string
 ): DraftPlayer[] {
-  const normalizedQuery = query.toLowerCase();
-  const normalizedFilter = positionFilter.toUpperCase();
-
-  return players.filter((player) => {
-    const matchesQuery =
-      !normalizedQuery ||
-      player.name.toLowerCase().includes(normalizedQuery) ||
-      player.club.toLowerCase().includes(normalizedQuery) ||
-      player.position.toLowerCase().includes(normalizedQuery);
-    const matchesPosition =
-      normalizedFilter === 'ALL' ||
-      playerEligiblePositions(player.position).includes(normalizedFilter);
-
-    return matchesQuery && matchesPosition;
-  });
+  return filterResearchPlayers(players, { query, positionFilter });
 }
 
 export function buildRosterSlots({

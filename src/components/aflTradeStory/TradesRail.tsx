@@ -9,7 +9,9 @@ import { cn } from '@/lib/utils';
 import { ClubSquare } from './ClubBadge';
 import { ApplyOnChangeForm } from './ApplyOnChangeForm';
 import { FilterPending } from './FilterPending';
+import { OptionCount } from './SearchCounted';
 import {
+  matchesTradeSearch,
   tradesListClubs,
   tradesListHref,
   tradesListYears,
@@ -30,7 +32,7 @@ const item =
 // The current place is heavier type and a 3px cobalt underline (style guide, "Navigation"); sun is
 // kept for the previewed trade, the one "yours and now" on the screen.
 const marked = 'underline decoration-primary decoration-[3px] underline-offset-4';
-const count = 'font-sans text-muted-foreground tabular-nums';
+const count = 'rail-count font-sans text-muted-foreground tabular-nums';
 
 function RailLink({
   href,
@@ -74,16 +76,18 @@ type FilterProps = {
   choices?: TradesFilterChoices;
 };
 
-/** Each filter's choices, with its count under the other filter. */
+/** Each filter's choices, with its count under the other filter and the search. */
 export function buildTradesFilterChoices(
   stories: readonly AflTradeStorySampleSummary[],
   query: TradesListQuery
 ): TradesFilterChoices {
+  const { search } = query;
+  const found = search ? stories.filter((story) => matchesTradeSearch(story, search)) : stories;
   return {
     years: tradesListYears(stories),
     clubs: tradesListClubs(stories),
-    perYear: yearCounts(stories, query.club),
-    perClub: clubCounts(stories, query.years ?? query.year),
+    perYear: yearCounts(found, query.club),
+    perClub: clubCounts(found, query.years ?? query.year),
   };
 }
 
@@ -210,10 +214,14 @@ export function TradesFilterForm({ stories, query, choices }: FilterProps) {
           {query.years ? (
             <option value={query.years.join(',')}>{query.years.join(', ')}</option>
           ) : null}
-          <option value="all">All years ({perYear.all})</option>
+          <option value="all">
+            All years
+            <OptionCount n={perYear.all} />
+          </option>
           {years.map((year) => (
             <option key={year} value={year}>
-              {year} ({perYear.byYear.get(year) ?? 0})
+              {year}
+              <OptionCount n={perYear.byYear.get(year) ?? 0} />
             </option>
           ))}
         </select>
@@ -221,10 +229,14 @@ export function TradesFilterForm({ stories, query, choices }: FilterProps) {
       <label className="grid gap-1">
         <span className={label}>Club</span>
         <select name="club" defaultValue={club} className={fieldStyles()}>
-          <option value="">All clubs ({perClub.all})</option>
+          <option value="">
+            All clubs
+            <OptionCount n={perClub.all} />
+          </option>
           {clubs.map(({ slug, name }) => (
             <option key={slug} value={slug}>
-              {name} ({perClub.bySlug.get(slug) ?? 0})
+              {name}
+              <OptionCount n={perClub.bySlug.get(slug) ?? 0} />
             </option>
           ))}
         </select>
@@ -236,6 +248,8 @@ export function TradesFilterForm({ stories, query, choices }: FilterProps) {
           <option value="biggest">Biggest result first</option>
         </select>
       </label>
+      {/* The form sends only its own fields, so the search goes with them. */}
+      {query.search ? <input type="hidden" name="q" value={query.search} /> : null}
       <noscript>
         <button type="submit" className={buttonStyles({ variant: 'outline', size: 'md' })}>
           Show trades

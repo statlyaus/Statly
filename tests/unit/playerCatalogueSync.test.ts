@@ -416,4 +416,43 @@ describe('planPlayerCatalogueOperations', () => {
     expect(allowedPlan.blockers).toEqual([]);
     expect(allowedPlan.deactivate).toHaveLength(2);
   });
+
+  it('records previousPosition only when an update changes fantasy lineup eligibility', () => {
+    const manifest = validateReviewedPlayerCatalogueManifest({
+      schemaVersion: 1,
+      source: PLAYER_CATALOGUE_SOURCE,
+      sourceFingerprint: fingerprint,
+      reviewed: true,
+      reviewedBy: 'robert',
+      reviewedAt: '2026-12-13T12:00:00.000Z',
+      creates: [],
+      updates: [
+        // Gained DEF eligibility: records previousPosition
+        { playerId: 'p-1', club: 'Carlton', position: 'DEF/MID', active: true },
+        // Club transfer only (DEF -> DEF): does not overwrite previousPosition
+        { playerId: 'p-2', club: 'Sydney', position: 'DEF', active: true },
+      ],
+      deactivations: [],
+    });
+
+    const plan = planPlayerCatalogueOperations({ manifest, existingPlayers });
+    expect(plan.blockers).toEqual([]);
+    expect(plan.update).toEqual([
+      {
+        playerId: 'p-1',
+        name: 'Player One',
+        club: 'Carlton',
+        position: 'DEF/MID',
+        previousPosition: 'MID',
+        active: true,
+      },
+      {
+        playerId: 'p-2',
+        name: 'Player Two',
+        club: 'Sydney',
+        position: 'DEF',
+        active: true,
+      },
+    ]);
+  });
 });

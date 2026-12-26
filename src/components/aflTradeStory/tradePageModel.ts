@@ -318,19 +318,39 @@ export const isProjection = (story: Pick<AflTradeStory, 'nets'>) =>
 export const verdictTail = (story: Pick<AflTradeStory, 'nets'>) =>
   isProjection(story) ? 'on projection' : 'so far';
 
+/** What a trade says in place of a verdict while part of it has no value yet. */
+export const TOO_EARLY = 'Too early to call';
+
 /**
- * The club ahead on this trade alone (owner, 2026-10-21), or null when the top two nets read the
- * same to one decimal, as the chips show them. The chain's nets are secondary and never lead.
+ * Part of the trade has no value yet (owner, 2026-12-26). A value not in yet counts as 0 in the nets,
+ * so they would favour whoever gave it: no club is named as ahead until every value is in.
+ */
+export const tooEarlyToCall = (nets: readonly { readonly pendingCount: number }[]) =>
+  nets.some(({ pendingCount }) => pendingCount > 0);
+
+/** The same for one point of the nets' lines: a value is missing there, or still missing now. */
+export const tooEarlyAt = (nets: AflTradeStory['nets']['tradeAlone'], at: number) =>
+  tooEarlyToCall(nets) || nets.some(({ line }) => (line[at]?.pendingCount ?? 0) > 0);
+
+/**
+ * The club ahead on this trade alone (owner, 2026-10-21), or null when it is too early to call or the
+ * top two nets read the same to one decimal, as the chips show them. The chain's nets are secondary
+ * and never lead.
  */
 export function tradeLeader(story: Pick<AflTradeStory, 'nets'>): AflTradeStoryNet | null {
+  if (tooEarlyToCall(story.nets.tradeAlone)) return null;
   const [first, second] = [...story.nets.tradeAlone].sort((left, right) => right.net - left.net);
   const shown = (net: number) => Number(net.toFixed(1));
   if (!first || (second && shown(first.net) === shown(second.net))) return null;
   return first;
 }
 
-/** "Geelong are ahead so far", "Level so far", or "… on projection" before a season is played. */
+/**
+ * "Geelong are ahead so far", "Level so far", or "… on projection" before a season is played; "Too
+ * early to call" while part of the trade has no value yet.
+ */
 export function headline(model: AflTradePageModel): string {
+  if (tooEarlyToCall(model.story.nets.tradeAlone)) return TOO_EARLY;
   const leader = tradeLeader(model.story);
   const tail = verdictTail(model.story);
   return leader ? `${leader.clubName} are ahead ${tail}` : `Level ${tail}`;

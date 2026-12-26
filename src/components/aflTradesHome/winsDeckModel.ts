@@ -19,9 +19,10 @@ export interface WinsDeckPoint {
   /**
    * Where the winner stood at that point, judged on the shown value so the chart never disagrees with
    * the table: a net that rounds to 0.0 is level. The ribbon has no height below zero, so the chart
-   * gives a season behind a mark of its own instead of drawing it like a level one.
+   * gives a season behind a mark of its own instead of drawing it like a level one. A point where
+   * part of the trade had no value yet is neither: it was too early to call.
    */
-  readonly standing: 'ahead' | 'level' | 'behind';
+  readonly standing: 'ahead' | 'level' | 'behind' | 'early';
 }
 
 export interface WinsDeckRow {
@@ -112,10 +113,15 @@ export function winsDeckSummary({ clubName, year, points }: WinsDeckCard): strin
     behind === 0
       ? ''
       : ` ${clubName} were behind at the end of ${behind === 1 ? 'one season' : `${behind} seasons`}.`;
+  const early = points
+    .filter(({ standing }) => standing === 'early')
+    .map(({ reading }) => reading.toLowerCase());
+  const earlyText =
+    early.length === 0 ? '' : ` Part of the trade had no value yet ${names(early)}.`;
   const values = points.map(({ reading, value }, at) =>
     at === 0 ? `${reading} ${value}` : `${reading.toLowerCase()} ${value}`
   );
-  return `${shows}, ${way} ${last.value} ${last.reading.toLowerCase()}.${behindText} ${values.join(', ')}.`;
+  return `${shows}, ${way} ${last.value} ${last.reading.toLowerCase()}.${behindText}${earlyText} ${values.join(', ')}.`;
 }
 
 export function winsDeckCards(wins: readonly TradeWin[]): WinsDeckCard[] {
@@ -161,12 +167,18 @@ export function winsDeckCards(wins: readonly TradeWin[]): WinsDeckCard[] {
     const roundedSumDiffers = Math.abs(displayedRowSum - roundTenths(net)) >= 0.05;
     const otherDetail =
       others.length === 1 ? summariseOtherReceived(others[0]?.received ?? [], clubName) : undefined;
-    const points = result.line.map(({ season, net: value }) => ({
+    // A value missing on any side leaves the whole trade too early to call at that point.
+    const early = new Set(
+      (story.results ?? []).flatMap(({ line }) =>
+        line.filter(({ pending }) => pending).map(({ season }) => season)
+      )
+    );
+    const points = result.line.map(({ season, net: value }): WinsDeckPoint => ({
       mark: season === null ? 'Trade' : String(season),
       reading: season === null ? 'At the trade' : `After ${season}`,
       net: value,
       value: signed(value),
-      standing: standing(value),
+      standing: early.has(season) ? 'early' : standing(value),
     }));
     return {
       tradeId: story.tradeId,

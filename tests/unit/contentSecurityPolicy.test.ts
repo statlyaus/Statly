@@ -62,7 +62,8 @@ describe('buildContentSecurityPolicy', () => {
       buildContentSecurityPolicy({ ...productionEnv, NODE_ENV: 'development' })
     ).get('script-src');
 
-    expect(production).not.toContain("'unsafe-eval'");
+    // Every outside script host is listed here, so a new one, such as an analytics tag, is noticed.
+    expect(production).toEqual(["'self'", "'unsafe-inline'", 'https://apis.google.com']);
     expect(development).toContain("'unsafe-eval'");
   });
 

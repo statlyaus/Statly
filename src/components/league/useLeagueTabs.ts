@@ -117,6 +117,7 @@ export function useLeagueTabs({
 
   const baseTabs: Tab[] = [
     { id: 'overview', name: 'Overview' },
+    { id: 'players', name: 'Players' },
     { id: 'teams', name: 'Teams' },
     { id: 'lineup', name: 'My Team' },
     { id: 'matchups', name: 'Matchups' },

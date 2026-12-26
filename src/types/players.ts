@@ -8,9 +8,12 @@ export type Numeric = number | null | undefined;
 export type PlayerSeasonStatBasis = 'TOTAL' | 'PER_GAME';
 
 export interface PlayerSeasonStatSource {
+  club?: string | null;
   games: number;
   dataThrough: string | null;
   stats: Record<string, Numeric | string>;
+  /** Unscaled count totals as reported, before partial-game scaling for per-game averages. */
+  rawTotals?: Record<string, Numeric | string>;
   basisByStat: Record<string, PlayerSeasonStatBasis>;
 }
 
@@ -23,6 +26,7 @@ export type PlayerBase = {
   name: string;
   team?: string;
   position?: 'DEF' | 'MID' | 'FWD' | 'RUC' | string;
+  previousPosition?: string | null;
   games?: number;
   stats: Record<string, Numeric>;
 };

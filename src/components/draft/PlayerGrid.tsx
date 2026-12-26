@@ -1,25 +1,36 @@
 'use client';
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import type { PlayerMovementFilter } from '@/lib/players/positionChange';
+import { getTeamName } from '@/lib/teamLogos';
 import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { DraftPlayer } from '@/types/draft';
 
-import type { CategoryDirections } from './sortDraftPlayers';
 import {
   PlayerGridControls,
   PlayerGridEmptyState,
   type PlayerGridSortKey,
 } from './PlayerGridControls';
+import type { PlayerGridMode } from './PlayerGridRow';
 import { PlayerGridTable } from './PlayerGridTable';
+import { PlayerResearchDrawer } from './PlayerResearchDrawer';
 import {
   ACTIONS_COLUMN_WIDTH,
+  GAMES_COLUMN_WIDTH,
   MOBILE_ACTIONS_COLUMN_WIDTH,
   MOBILE_PLAYER_COLUMN_WIDTH,
   PLAYER_COLUMN_WIDTH,
   STAT_COLUMN_WIDTH,
   Z_SCORE_COLUMN_WIDTH,
 } from './playerGridLayout';
+import {
+  filterResearchPlayers,
+  projectPlayersForResearch,
+  type ShortlistFilter,
+  type StatDisplayBasis,
+} from './playerResearchModel';
+import { sortDraftPlayers, type CategoryDirections } from './sortDraftPlayers';
 import { usePlayerGridKeyboard } from './usePlayerGridKeyboard';
 import { usePlayerGridWindow } from './usePlayerGridWindow';
 import { usePlayerPickSelection } from './usePlayerPickSelection';
@@ -54,10 +65,16 @@ export interface PlayerGridActions {
 
 export interface PlayerGridProps {
   players: DraftPlayer[];
+  /** Full unfiltered player pool so club choices stay complete while filters are active. */
+  allPlayers?: DraftPlayer[];
   totalPlayers: number;
   selectedCategories: FantasyCategoryKey[];
   /** The league's direction per category; a LOW_WINS category sorts lowest first. */
   categoryDirections?: CategoryDirections;
+  mode?: PlayerGridMode;
+  canManageShortlist?: boolean;
+  canManageQueue?: boolean;
+  referenceYear?: number | null;
   selection: PlayerGridSelection;
   filters: PlayerGridFilters;
   actions: PlayerGridActions;
@@ -67,9 +84,14 @@ export interface PlayerGridProps {
 
 export default function PlayerGrid({
   players,
+  allPlayers,
   totalPlayers,
   selectedCategories,
   categoryDirections = {},
+  mode = 'draft',
+  canManageShortlist = true,
+  canManageQueue = canManageShortlist,
+  referenceYear,
   selection,
   filters,
   actions,
@@ -98,22 +120,182 @@ export default function PlayerGrid({
   } = filters;
   const { onPlayerSelect, onAddToQueue, onToggleWatchlist } = actions;
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const [clubFilter, setClubFilter] = useState<string>('ALL');
+  const [movementFilter, setMovementFilter] = useState<PlayerMovementFilter>('ALL');
+  const [minGames, setMinGames] = useState<number>(0);
+  const [shortlistFilter, setShortlistFilter] = useState<ShortlistFilter>('ALL');
+  const [statBasis, setStatBasis] = useState<StatDisplayBasis>('perGame');
+  const [puntedCategories, setPuntedCategories] = useState<FantasyCategoryKey[]>([]);
+  const [sortReversed, setSortReversed] = useState<boolean>(false);
+  const [localSeasonOverride, setLocalSeasonOverride] = useState<number | null>(null);
+  const [inspectedPlayerId, setInspectedPlayerId] = useState<string | null>(null);
+  const lastSortKeyRef = useRef<PlayerGridSortKey>(sortBy);
+
+  useEffect(() => {
+    if (lastSortKeyRef.current !== sortBy) {
+      lastSortKeyRef.current = sortBy;
+      setSortReversed(false);
+    }
+  }, [sortBy]);
+
+  useEffect(() => {
+    if (localSeasonOverride !== null && statSeason === localSeasonOverride) {
+      setLocalSeasonOverride(null);
+    }
+  }, [localSeasonOverride, statSeason]);
+
+  const handleSortChange = useCallback(
+    (nextSort: PlayerGridSortKey) => {
+      if (nextSort === sortBy) {
+        setSortReversed((current) => !current);
+      } else {
+        lastSortKeyRef.current = nextSort;
+        setSortReversed(false);
+      }
+      onSortChange(nextSort);
+    },
+    [onSortChange, sortBy]
+  );
+
+  const handleSeasonChange = useCallback(
+    (nextSeason: number) => {
+      const sourcePool = allPlayers ?? players;
+      const isCachedLocally = sourcePool.some((player) =>
+        player.recentSeasons?.some((entry) => entry.season === nextSeason)
+      );
+      setLocalSeasonOverride(isCachedLocally ? nextSeason : null);
+      onStatSeasonChange?.(nextSeason);
+    },
+    [allPlayers, onStatSeasonChange, players]
+  );
+
+  const handleTogglePuntCategory = useCallback((category: FantasyCategoryKey) => {
+    setPuntedCategories((current) =>
+      current.includes(category)
+        ? current.filter((item) => item !== category)
+        : [...current, category]
+    );
+  }, []);
+
   const queuedIds = useMemo(() => new Set(queuedPlayerIds), [queuedPlayerIds]);
   const watchedIds = useMemo(() => new Set(watchedPlayerIds), [watchedPlayerIds]);
   const pendingWatchlistIds = useMemo(
     () => new Set(pendingWatchlistPlayerIds),
     [pendingWatchlistPlayerIds]
   );
+  const puntedSet = useMemo(() => new Set(puntedCategories), [puntedCategories]);
   const visibleCategories = useMemo(
     () => selectedCategories.filter((category) => FANTASY_CATEGORIES[category]),
     [selectedCategories]
   );
-  const filteredPlayers = players;
+
+  const clubSourcePlayers = allPlayers ?? players;
+  const availableClubs = useMemo(() => {
+    const clubs = new Set<string>();
+    for (const player of clubSourcePlayers) {
+      const trimmed = player.club?.trim();
+      if (trimmed) clubs.add(getTeamName(trimmed));
+    }
+    return Array.from(clubs).sort((a, b) => a.localeCompare(b));
+  }, [clubSourcePlayers]);
+
+  const effectiveSeason = localSeasonOverride ?? statSeason ?? null;
+
+  const projectedPlayers = useMemo(
+    () =>
+      projectPlayersForResearch(players, {
+        statSeason: effectiveSeason,
+        puntedCategories,
+      }),
+    [effectiveSeason, players, puntedCategories]
+  );
+
+  const fullPoolProjected = useMemo(
+    () =>
+      allPlayers
+        ? projectPlayersForResearch(allPlayers, {
+            statSeason: effectiveSeason,
+            puntedCategories,
+          })
+        : projectedPlayers,
+    [allPlayers, effectiveSeason, projectedPlayers, puntedCategories]
+  );
+
+  const filteredPlayers = useMemo(() => {
+    const narrowed = filterResearchPlayers(projectedPlayers, {
+      clubFilter,
+      movementFilter,
+      minGames,
+      shortlistFilter,
+      watchedIds,
+      queuedIds,
+    });
+    const needsGridSort =
+      sortReversed ||
+      statBasis === 'totals' ||
+      puntedCategories.length > 0 ||
+      localSeasonOverride !== null ||
+      sortBy === 'games' ||
+      sortBy === 'yoy';
+
+    return needsGridSort
+      ? sortDraftPlayers(narrowed, sortBy, categoryDirections, {
+          reverse: sortReversed,
+          statBasis,
+        })
+      : narrowed;
+  }, [
+    categoryDirections,
+    clubFilter,
+    localSeasonOverride,
+    minGames,
+    movementFilter,
+    projectedPlayers,
+    puntedCategories.length,
+    queuedIds,
+    shortlistFilter,
+    sortBy,
+    sortReversed,
+    statBasis,
+    watchedIds,
+  ]);
+
+  const inspectedPlayer = useMemo(() => {
+    if (!inspectedPlayerId) return null;
+    return (
+      filteredPlayers.find((player) => player.id === inspectedPlayerId) ??
+      fullPoolProjected.find((player) => player.id === inspectedPlayerId) ??
+      null
+    );
+  }, [filteredPlayers, fullPoolProjected, inspectedPlayerId]);
 
   const hasActiveFilters =
-    searchQuery.trim().length > 0 || positionFilter !== 'ALL' || sortBy !== 'statlyZ';
+    searchQuery.trim().length > 0 ||
+    positionFilter !== 'ALL' ||
+    clubFilter !== 'ALL' ||
+    movementFilter !== 'ALL' ||
+    minGames > 0 ||
+    shortlistFilter !== 'ALL' ||
+    puntedCategories.length > 0 ||
+    sortBy !== 'statlyZ' ||
+    sortReversed;
+
+  const clearAllFilters = useCallback(() => {
+    onSearchChange('');
+    onPositionFilterChange('ALL');
+    setClubFilter('ALL');
+    setMovementFilter('ALL');
+    setMinGames(0);
+    setShortlistFilter('ALL');
+    setPuntedCategories([]);
+    setSortReversed(false);
+    onSortChange('statlyZ');
+  }, [onPositionFilterChange, onSearchChange, onSortChange]);
+
   const statColumnCount = Math.max(visibleCategories.length, 1);
-  const scrollingColumnsWidth = Z_SCORE_COLUMN_WIDTH + statColumnCount * STAT_COLUMN_WIDTH;
+  const scrollingColumnsWidth =
+    Z_SCORE_COLUMN_WIDTH + GAMES_COLUMN_WIDTH + statColumnCount * STAT_COLUMN_WIDTH;
   const tableMinWidth = {
     mobile: MOBILE_PLAYER_COLUMN_WIDTH + scrollingColumnsWidth + MOBILE_ACTIONS_COLUMN_WIDTH,
     desktop: PLAYER_COLUMN_WIDTH + scrollingColumnsWidth + ACTIONS_COLUMN_WIDTH,
@@ -131,7 +313,7 @@ export default function PlayerGrid({
     resetScroll,
   } = usePlayerGridWindow(filteredPlayers, visibleCategories.length);
   const { selectedPlayerId, pendingSelectionId, selectionInFlight, pickControls, disarm } =
-    usePlayerPickSelection(players, canMakePick, onPlayerSelect);
+    usePlayerPickSelection(filteredPlayers, canMakePick, onPlayerSelect);
   const { focusedRow, setFocusedRow, handleKeyDown } = usePlayerGridKeyboard({
     players: filteredPlayers,
     rowRefs,
@@ -145,20 +327,27 @@ export default function PlayerGrid({
   useEffect(() => {
     resetScroll();
     setFocusedRow(null);
-  }, [resetScroll, setFocusedRow, searchQuery, positionFilter, sortBy]);
+  }, [
+    resetScroll,
+    setFocusedRow,
+    searchQuery,
+    positionFilter,
+    clubFilter,
+    movementFilter,
+    minGames,
+    shortlistFilter,
+    statBasis,
+    sortBy,
+    sortReversed,
+  ]);
 
-  // Empty state
-  if (filteredPlayers.length === 0) {
+  if (totalPlayers === 0 && filteredPlayers.length === 0 && !hasActiveFilters) {
     return (
       <PlayerGridEmptyState
-        hasActiveFilters={hasActiveFilters}
+        hasActiveFilters={false}
         emptyStateMessage={emptyStateMessage}
         className={className}
-        onClearFilters={() => {
-          onSearchChange('');
-          onPositionFilterChange('ALL');
-          onSortChange('statlyZ');
-        }}
+        onClearFilters={clearAllFilters}
       />
     );
   }
@@ -177,53 +366,108 @@ export default function PlayerGrid({
         positionFilter={positionFilter}
         onPositionFilterChange={onPositionFilterChange}
         availablePositions={availablePositions}
+        availableClubs={availableClubs}
+        clubFilter={clubFilter}
+        onClubFilterChange={setClubFilter}
+        movementFilter={movementFilter}
+        onMovementFilterChange={setMovementFilter}
+        minGames={minGames}
+        onMinGamesChange={setMinGames}
+        shortlistFilter={shortlistFilter}
+        onShortlistFilterChange={setShortlistFilter}
+        statBasis={statBasis}
+        onStatBasisChange={setStatBasis}
+        visibleCategories={visibleCategories}
+        puntedCategories={puntedCategories}
+        onTogglePuntCategory={handleTogglePuntCategory}
+        onResetPunts={() => setPuntedCategories([])}
         sortBy={sortBy}
-        onSortChange={onSortChange}
-        statSeason={statSeason}
+        onSortChange={handleSortChange}
+        statSeason={effectiveSeason}
         statSeasons={statSeasons}
-        onStatSeasonChange={onStatSeasonChange}
+        referenceYear={referenceYear}
+        onStatSeasonChange={onStatSeasonChange ? handleSeasonChange : undefined}
         filteredPlayerCount={filteredPlayers.length}
         totalPlayers={totalPlayers}
         hasActiveFilters={hasActiveFilters}
+        onClearAllFilters={clearAllFilters}
+        canManageShortlist={canManageShortlist}
+        canManageQueue={canManageQueue}
       />
 
-      <PlayerGridTable
-        rows={{
-          filteredPlayers,
-          visiblePlayers,
-          visibleRange,
-          shouldWindowRows,
-          scrollContainerRef,
-          registerRow,
-          setScrollTop: handleScrollTopChange,
-        }}
-        columns={{
-          visibleCategories,
-          tableMinWidth,
-          statColumnCount,
-          sortBy,
-          onSortChange,
-          categoryDirections,
-        }}
-        selection={{
-          focusedRow,
-          selectedPlayerId,
-          queuedIds,
-          watchedIds,
-          pendingWatchlistIds,
-          isLoading,
-          isQueueMutationPending,
-          selectionInFlight,
-          canMakePick,
-          pendingSelectionId,
-        }}
-        interactions={{
-          onKeyDown: handleKeyDown,
-          onFocusChange: setFocusedRow,
-          pickControls,
-          onAddToQueue,
-          onToggleWatchlist,
-        }}
+      {filteredPlayers.length === 0 ? (
+        <div className="min-h-0 flex-1 overflow-auto">
+          <PlayerGridEmptyState
+            hasActiveFilters={hasActiveFilters}
+            emptyStateMessage={emptyStateMessage}
+            className="border-0"
+            onClearFilters={clearAllFilters}
+          />
+        </div>
+      ) : (
+        <PlayerGridTable
+          rows={{
+            filteredPlayers,
+            visiblePlayers,
+            visibleRange,
+            shouldWindowRows,
+            scrollContainerRef,
+            registerRow,
+            setScrollTop: handleScrollTopChange,
+          }}
+          columns={{
+            visibleCategories,
+            tableMinWidth,
+            statColumnCount,
+            sortBy,
+            sortReversed,
+            statBasis,
+            puntedSet,
+            onSortChange: handleSortChange,
+            categoryDirections,
+          }}
+          selection={{
+            mode,
+            canManageShortlist,
+            canManageQueue,
+            focusedRow,
+            selectedPlayerId,
+            queuedIds,
+            watchedIds,
+            pendingWatchlistIds,
+            isLoading,
+            isQueueMutationPending,
+            selectionInFlight,
+            canMakePick,
+            pendingSelectionId,
+          }}
+          interactions={{
+            onKeyDown: handleKeyDown,
+            onFocusChange: setFocusedRow,
+            pickControls,
+            onAddToQueue,
+            onToggleWatchlist,
+            onInspectPlayer: (player) => setInspectedPlayerId(player.id),
+          }}
+        />
+      )}
+
+      <PlayerResearchDrawer
+        player={inspectedPlayer}
+        onClose={() => setInspectedPlayerId(null)}
+        visibleCategories={visibleCategories}
+        categoryDirections={categoryDirections}
+        puntedCategories={puntedCategories}
+        initialStatBasis={statBasis}
+        referenceYear={referenceYear ?? statSeasons?.[0] ?? null}
+        isWatched={inspectedPlayer ? watchedIds.has(inspectedPlayer.id) : false}
+        isQueued={inspectedPlayer ? queuedIds.has(inspectedPlayer.id) : false}
+        isWatchlistPending={inspectedPlayer ? pendingWatchlistIds.has(inspectedPlayer.id) : false}
+        isQueueMutationPending={isQueueMutationPending}
+        canManageShortlist={canManageShortlist}
+        canManageQueue={canManageQueue}
+        onToggleWatchlist={onToggleWatchlist}
+        onAddToQueue={onAddToQueue}
       />
     </div>
   );
