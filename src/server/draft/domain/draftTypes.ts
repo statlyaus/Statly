@@ -17,6 +17,9 @@ export interface DraftSettingsSnapshot {
   rosterSize: number;
   benchSize: number;
   pickSeconds: number;
+  timeZone?: string;
+  overnightPauseStartHour?: number | null;
+  overnightPauseEndHour?: number | null;
   selectedCategories: string[];
   /** The league's HIGH_WINS or LOW_WINS direction for each selected category. */
   categoryDirections?: Partial<Record<FantasyCategoryKey, CategoryDirection>>;

@@ -1,8 +1,10 @@
 import type { Prisma } from '@prisma/client';
 
+import { validateOvernightPauseInput } from '@/lib/draftQuietHours';
 import {
   getBenchSizeFromPositionLimits,
   getRosterSizeFromPositionLimits,
+  isSlowDraftPickSeconds,
   isValidPickSeconds,
   MAX_PICK_SECONDS,
   MIN_PICK_SECONDS,
@@ -90,6 +92,8 @@ export function toSettingsResponse(
       rosterSize: number;
       benchSize: number;
       pickSeconds: number;
+      overnightPauseStartHour?: number | null;
+      overnightPauseEndHour?: number | null;
       positionLimitsJson: Prisma.JsonValue;
       draftType: string;
       pickOrder: string;
@@ -163,6 +167,8 @@ export function toSettingsResponse(
       draftDate: league.settings.startAt?.toISOString() ?? null,
       draftType: league.settings.draftType.toLowerCase(),
       timePerPick: league.settings.pickSeconds,
+      overnightPauseStartHour: league.settings.overnightPauseStartHour ?? null,
+      overnightPauseEndHour: league.settings.overnightPauseEndHour ?? null,
       pickOrder: league.settings.pickOrder.toLowerCase(),
       timeZone: league.settings.timeZone,
     },
@@ -429,6 +435,29 @@ export async function updateLeagueSettings(input: {
     };
   }
 
+  const effectivePickSeconds = timePerPick ?? prismaLeague.settings.pickSeconds;
+  const hasOvernightPauseInput =
+    'overnightPauseStartHour' in draftInput ||
+    'overnightPauseEndHour' in draftInput ||
+    'overnightPauseStartHour' in body ||
+    'overnightPauseEndHour' in body;
+  let nextOvernightPauseStartHour: number | null | undefined;
+  let nextOvernightPauseEndHour: number | null | undefined;
+  if (!isSlowDraftPickSeconds(effectivePickSeconds)) {
+    nextOvernightPauseStartHour = null;
+    nextOvernightPauseEndHour = null;
+  } else if (hasOvernightPauseInput) {
+    const validatedQuietHours = validateOvernightPauseInput(
+      draftInput.overnightPauseStartHour ?? body.overnightPauseStartHour,
+      draftInput.overnightPauseEndHour ?? body.overnightPauseEndHour
+    );
+    if (!validatedQuietHours.ok) {
+      return { ok: false, status: 400, body: { error: validatedQuietHours.error } };
+    }
+    nextOvernightPauseStartHour = validatedQuietHours.value?.startHour ?? null;
+    nextOvernightPauseEndHour = validatedQuietHours.value?.endHour ?? null;
+  }
+
   const maxTeamsInput = leagueInput.maxTeams ?? body.maxTeams;
   const maxTeams = parseOptionalInteger(maxTeamsInput);
   if (
@@ -632,7 +661,13 @@ export async function updateLeagueSettings(input: {
       data: {
         maxTeams: maxTeams ?? prismaLeague.settings.maxTeams,
         ...(draftDate !== undefined ? { startAt: draftDate } : {}),
-        pickSeconds: timePerPick ?? prismaLeague.settings.pickSeconds,
+        pickSeconds: effectivePickSeconds,
+        ...(nextOvernightPauseStartHour !== undefined
+          ? { overnightPauseStartHour: nextOvernightPauseStartHour }
+          : {}),
+        ...(nextOvernightPauseEndHour !== undefined
+          ? { overnightPauseEndHour: nextOvernightPauseEndHour }
+          : {}),
         draftType,
         // Setting the order on the Draft tab writes this too, so an unchanged value is left alone.
         ...(pickOrderChanged ? { pickOrder: pickOrder === 'manual' ? 'MANUAL' : 'RANDOM' } : {}),

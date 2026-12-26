@@ -102,6 +102,8 @@ export interface DraftSettings {
   draftType: DraftType;
   timePerPick: number;
   timeZone: string;
+  overnightPauseStartHour?: number | null;
+  overnightPauseEndHour?: number | null;
   enableReminders: boolean;
   totalRounds: number;
   rosterSize: number;

@@ -29,6 +29,8 @@ export interface DraftSettings {
   scheduledTime: string;
   draftType: 'snake' | 'linear';
   timePerPick: number;
+  overnightPauseStartHour?: number | null;
+  overnightPauseEndHour?: number | null;
   timeZone: string;
   enableReminders: boolean;
   pickOrder: DraftPickOrderMode;
@@ -165,6 +167,8 @@ export function buildDraftCreatePayload(input: {
     leagueSize: input.members.length,
     draftType: input.draftSettings.draftType,
     timePerPick: input.draftSettings.timePerPick,
+    overnightPauseStartHour: input.draftSettings.overnightPauseStartHour ?? null,
+    overnightPauseEndHour: input.draftSettings.overnightPauseEndHour ?? null,
     scheduledTime: input.draftSettings.scheduledTime,
     timeZone: input.draftSettings.timeZone,
     enableReminders: input.draftSettings.enableReminders,
