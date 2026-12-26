@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 
+import { CategoryLegend, phoneRow } from '@/components/players/phonePlayerRow';
 import { ClubSquare } from '@/components/ui/ClubSquare';
 import {
   badgeStyles,
@@ -81,26 +82,22 @@ export function WaiverPlayerTable({
         tabIndex={0}
         role="region"
         aria-label="Available waiver players"
-        className="overflow-x-auto [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2 lg:max-h-[680px] lg:overflow-auto print:max-h-none print:overflow-visible"
+        className="overflow-x-auto max-md:overflow-visible [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2 lg:max-h-[680px] lg:overflow-auto print:max-h-none print:overflow-visible"
       >
         <table
-          className={cn(tableStyles.table, 'table-fixed')}
-          style={{ minWidth: tableMinWidth }}
+          className={cn(
+            tableStyles.table,
+            'table-fixed md:min-w-[var(--waiver-table-min)]',
+            phoneRow.table
+          )}
+          style={{ '--waiver-table-min': `${tableMinWidth}px` } as React.CSSProperties}
           aria-label="Available waiver players"
         >
           <caption className="sr-only">
             Available waiver players with Statly Z, league stats, and waiver claim actions.
           </caption>
           <colgroup>
-            <col
-              className="w-[var(--waiver-player-col)] sm:w-[var(--waiver-player-col-sm)]"
-              style={
-                {
-                  '--waiver-player-col': `${MOBILE_PLAYER_COLUMN_WIDTH}px`,
-                  '--waiver-player-col-sm': `${PLAYER_COLUMN_WIDTH}px`,
-                } as React.CSSProperties
-              }
-            />
+            <col style={{ width: PLAYER_COLUMN_WIDTH }} />
             <col style={{ width: PROFILE_COLUMN_WIDTH }} />
             {visibleCategories.length > 0 ? (
               visibleCategories.map((category) => (
@@ -111,12 +108,17 @@ export function WaiverPlayerTable({
             )}
             <col style={{ width: ACTIONS_COLUMN_WIDTH }} />
           </colgroup>
-          <thead className="sticky top-0 z-10 border-b border-border bg-muted text-sm font-medium text-muted-foreground print:static">
+          <thead
+            className={cn(
+              'sticky top-0 z-10 border-b border-border bg-muted text-sm font-medium text-muted-foreground print:static',
+              phoneRow.head
+            )}
+          >
             <tr className={cn(tableStyles.headRow, 'bg-transparent')}>
               <th
                 scope="col"
                 rowSpan={visibleCategories.length > 0 ? 2 : 1}
-                className={cn(tableStyles.th, 'sticky left-0 z-20 bg-muted sm:px-5')}
+                className={cn(tableStyles.th, 'sticky left-0 z-20 bg-muted md:px-5')}
               >
                 Player
               </th>
@@ -140,7 +142,7 @@ export function WaiverPlayerTable({
               <th
                 scope="col"
                 rowSpan={visibleCategories.length > 0 ? 2 : 1}
-                className={cn(tableStyles.th, 'sm:px-5')}
+                className={cn(tableStyles.th, 'md:px-5')}
               >
                 Actions
               </th>
@@ -169,7 +171,7 @@ export function WaiverPlayerTable({
               </tr>
             )}
           </thead>
-          <tbody>
+          <tbody className={phoneRow.body}>
             {players.map((player) => {
               const team = readPlayerTeam(player);
               const isSelected = selectedPlayerId === player.id;
@@ -181,6 +183,7 @@ export function WaiverPlayerTable({
                   className={cn(
                     tableStyles.row,
                     'group transition-colors hover:bg-muted/50',
+                    phoneRow.row,
                     isSelected && 'bg-primary/5'
                   )}
                 >
@@ -189,10 +192,12 @@ export function WaiverPlayerTable({
                     className={cn(
                       tableStyles.td,
                       // Pinned, so it must stay opaque: mix the row's selected and hover tints into the card.
-                      'sticky left-0 z-[1] font-normal shadow-[1px_0_0_0_var(--border)] transition-colors group-hover:bg-[color-mix(in_srgb,var(--muted)_50%,var(--card))] sm:px-5',
+                      'sticky left-0 z-[1] font-normal shadow-[1px_0_0_0_var(--border)] transition-colors group-hover:bg-[color-mix(in_srgb,var(--muted)_50%,var(--card))] md:px-5',
                       isSelected
                         ? 'bg-[color-mix(in_srgb,var(--primary)_5%,var(--card))]'
-                        : 'bg-card'
+                        : 'bg-card',
+                      phoneRow.player,
+                      !isSelected && phoneRow.playerWithAction
                     )}
                   >
                     <div className="flex min-w-0 items-center gap-3">
@@ -200,12 +205,12 @@ export function WaiverPlayerTable({
                         <div className="break-words text-base font-semibold leading-snug text-foreground">
                           <Link
                             href={`/players/${encodeURIComponent(player.id)}`}
-                            className={`rounded-cut underline-offset-2 hover:underline ${focusOutline}`}
+                            className={`rounded-cut underline-offset-2 hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center ${focusOutline}`}
                           >
                             {player.name}
                           </Link>
                         </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground max-md:mt-0">
                           <span className={badgeStyles({ tone: 'neutral', size: 'xs' })}>
                             {player.position || 'UNK'}
                           </span>
@@ -230,24 +235,35 @@ export function WaiverPlayerTable({
                       </div>
                     </div>
                   </th>
-                  <td className={cn(tableStyles.td, tableStyles.number, 'font-semibold')}>
+                  <td
+                    data-label="Statly Z"
+                    className={cn(
+                      tableStyles.td,
+                      tableStyles.number,
+                      'font-semibold',
+                      phoneRow.stat,
+                      phoneRow.ranked
+                    )}
+                  >
                     {statlyZ.state === 'no-data' ? 'No stats' : statlyZ.value}
                   </td>
                   {visibleCategories.length > 0 ? (
                     visibleCategories.map((category) => (
                       <td
                         key={category}
+                        data-label={FANTASY_CATEGORIES[category].abbrev}
                         className={cn(
                           tableStyles.td,
                           tableStyles.number,
-                          'border-l border-border/60 px-3 font-semibold text-foreground'
+                          'border-l border-border/60 px-3 font-semibold text-foreground',
+                          phoneRow.stat
                         )}
                         aria-label={`${FANTASY_CATEGORIES[category].label}: ${formatCategoryAverage(
                           readCategoryAverage(player, category),
                           category
                         )}`}
                       >
-                        <span className="inline-flex min-w-12 justify-end tabular-nums">
+                        <span className="inline-flex min-w-12 justify-end tabular-nums max-md:min-w-0">
                           {formatCategoryAverage(readCategoryAverage(player, category), category)}
                         </span>
                       </td>
@@ -256,13 +272,20 @@ export function WaiverPlayerTable({
                     <td
                       className={cn(
                         tableStyles.td,
-                        'border-l border-border/60 text-muted-foreground'
+                        'border-l border-border/60 text-muted-foreground',
+                        phoneRow.stat
                       )}
                     >
                       League categories pending.
                     </td>
                   )}
-                  <td className={cn(tableStyles.td, 'border-l border-border/60 px-3')}>
+                  <td
+                    className={cn(
+                      tableStyles.td,
+                      'border-l border-border/60 px-3',
+                      isSelected && !closed ? phoneRow.form : phoneRow.action
+                    )}
+                  >
                     {closed ? (
                       <span className="text-xs text-muted-foreground">Closed</span>
                     ) : isSelected ? (
@@ -303,6 +326,10 @@ export function WaiverPlayerTable({
           </tbody>
         </table>
       </div>
+      <CategoryLegend
+        categories={visibleCategories}
+        className="border-t border-border px-3 py-3 md:hidden"
+      />
     </div>
   );
 }

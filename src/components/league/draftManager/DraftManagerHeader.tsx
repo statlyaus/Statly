@@ -8,7 +8,7 @@ export function DraftManagerHeader({ manager }: { manager: DraftManagerState }) 
   const { members, draftRounds, totalDraftPicks } = manager;
 
   return (
-    <div className="border-b border-border p-6">
+    <div className="border-b border-border p-6 max-md:p-4">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-2xl">
           <div className="mb-3 inline-flex items-center gap-2 text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-muted-foreground">

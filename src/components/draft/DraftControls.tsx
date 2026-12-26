@@ -6,6 +6,7 @@ import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { Spinner } from '@/components/ui/Spinner';
 import { fetchApi } from '@/lib/api';
+import { cn } from '@/lib/utils';
 import type { DraftStatus } from '@/types/draft';
 
 interface DraftControlsProps {
@@ -169,9 +170,11 @@ const DraftControls = memo(function DraftControls({
     <>
       {confirmDialog}
       {(draftStatus === 'LIVE' || isPaused) && (
-        <section className="w-full px-4 pt-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col gap-4 border border-border bg-card px-5 py-4 text-foreground sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-start gap-3">
+        <section className="w-full px-4 pt-4 max-md:pt-3 sm:px-6 lg:px-8">
+          <div className="flex flex-col gap-4 border border-border bg-card px-5 py-4 text-foreground max-md:border-0 max-md:bg-transparent max-md:p-0 sm:flex-row sm:items-center sm:justify-between">
+            {/* On a phone the button is enough: the room's strip shows the status, and the button asks
+                before it acts. */}
+            <div className="flex min-w-0 items-start gap-3 max-md:hidden">
               <div
                 className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center border ${controlTone.icon}`}
               >
@@ -214,7 +217,11 @@ const DraftControls = memo(function DraftControls({
                 type="button"
                 onClick={isPaused ? handleResumeDraft : handlePauseDraft}
                 disabled={isLoading}
-                className={buttonStyles({ variant: 'primary' })}
+                className={cn(
+                  buttonStyles({ variant: 'primary' }),
+                  'max-md:w-full',
+                  !isPaused && 'max-md:border-input max-md:bg-card max-md:text-foreground'
+                )}
                 aria-label={actionLabel}
               >
                 {isLoading ? (

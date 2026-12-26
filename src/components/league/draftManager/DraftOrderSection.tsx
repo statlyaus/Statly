@@ -39,7 +39,10 @@ export function DraftOrderSection({
   } = manager;
 
   return (
-    <section className="border border-border bg-background p-5" aria-labelledby={titleId}>
+    <section
+      className="border border-border bg-background p-5 max-md:border-x-0 max-md:border-b-0 max-md:bg-transparent max-md:px-0 max-md:pb-0"
+      aria-labelledby={titleId}
+    >
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h4 id={titleId} className="heading-card text-foreground">
@@ -90,7 +93,7 @@ export function DraftOrderSection({
         onMove={reorderDraftOrder}
         busy={busy}
         label="Draft order"
-        className="mt-3 max-h-64 overflow-y-auto border border-border [scrollbar-gutter:stable]"
+        className="mt-3 max-h-64 overflow-y-auto border max-md:max-h-none border-border [scrollbar-gutter:stable]"
         rowClassName="flex items-center justify-between gap-3 border-b border-border bg-card pl-3 pr-4 py-3 last:border-b-0"
         renderRow={(member, index, handle) => (
           <>

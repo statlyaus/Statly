@@ -23,6 +23,7 @@ import {
   getLeagueMemberRoleLabel,
   isRecord,
 } from './leagueTabPanelUtils';
+import { LeagueTeamsPhoneList } from './LeagueTeamsPhoneList';
 
 type TeamActionMessage = {
   type: 'success' | 'error';
@@ -50,6 +51,8 @@ export function LeagueTeamsPanel({
   const [removingSlotId, setRemovingSlotId] = useState<string | null>(null);
 
   const canRemoveTeams = Boolean(currentUserId) && currentUserId === league.ownerId;
+  const canRemoveMember = (member: LeagueMember) =>
+    canRemoveTeams && member.userId !== league.ownerId;
   const isPreseason = !league.status || league.status === 'preseason';
 
   useEffect(() => {
@@ -124,7 +127,7 @@ export function LeagueTeamsPanel({
   };
 
   const handleRemoveMember = async (member: LeagueMember) => {
-    if (!canRemoveTeams || member.userId === league.ownerId) return;
+    if (!canRemoveMember(member)) return;
     const teamLabel = member.teamName || 'this team';
     const confirmed = await confirm({
       title: `Remove ${teamLabel}?`,
@@ -183,36 +186,42 @@ export function LeagueTeamsPanel({
   };
 
   return (
-    <section className="space-y-5">
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+    <section className="space-y-5 max-md:space-y-3">
+      <div className="flex flex-col gap-4 max-md:gap-1 xl:flex-row xl:items-end xl:justify-between">
         <div>
-          <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+          <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground max-md:hidden">
             Team registry
           </p>
-          <h2 className="heading-section mt-1 text-foreground">League Teams</h2>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+          <h2 id="league-teams-heading" className="heading-section text-foreground md:mt-1">
+            League Teams
+          </h2>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground max-md:hidden">
             Active ownership and team access for {league.name}. Commissioner actions are available
             only where the team can be managed.
           </p>
         </div>
-        <div className="grid grid-cols-3 overflow-hidden rounded-lg border border-border bg-muted">
-          <div className="border-r border-border px-4 py-3">
-            <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        <div className="grid grid-cols-3 overflow-hidden rounded-lg border border-border bg-muted max-md:flex max-md:flex-wrap max-md:gap-x-4 max-md:rounded-none max-md:border-0 max-md:bg-transparent">
+          <div className="border-r border-border px-4 py-3 max-md:flex max-md:items-baseline max-md:gap-1 max-md:border-r-0 max-md:p-0">
+            <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground max-md:text-sm max-md:font-normal max-md:normal-case max-md:tracking-normal">
               Active
             </p>
-            <p className="mt-1 text-xl font-semibold text-foreground">{members.length}</p>
+            <p className="mt-1 text-xl font-semibold text-foreground max-md:mt-0 max-md:text-sm">
+              {members.length}
+            </p>
           </div>
-          <div className="border-r border-border px-4 py-3">
-            <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          <div className="border-r border-border px-4 py-3 max-md:flex max-md:items-baseline max-md:gap-1 max-md:border-r-0 max-md:p-0">
+            <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground max-md:text-sm max-md:font-normal max-md:normal-case max-md:tracking-normal">
               Capacity
             </p>
-            <p className="mt-1 text-xl font-semibold text-foreground">{league.maxTeams}</p>
+            <p className="mt-1 text-xl font-semibold text-foreground max-md:mt-0 max-md:text-sm">
+              {league.maxTeams}
+            </p>
           </div>
-          <div className="px-4 py-3">
-            <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          <div className="px-4 py-3 max-md:flex max-md:items-baseline max-md:gap-1 max-md:p-0">
+            <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground max-md:text-sm max-md:font-normal max-md:normal-case max-md:tracking-normal">
               Open
             </p>
-            <p className="mt-1 text-xl font-semibold text-foreground">
+            <p className="mt-1 text-xl font-semibold text-foreground max-md:mt-0 max-md:text-sm">
               {Math.max(league.maxTeams - members.length - unclaimedSlots.length, 0)}
             </p>
           </div>
@@ -230,12 +239,21 @@ export function LeagueTeamsPanel({
           {teamActionMessage.text}
         </div>
       )}
+      <LeagueTeamsPhoneList
+        league={league}
+        members={members}
+        currentUserId={currentUserId}
+        labelledBy="league-teams-heading"
+        canRemove={canRemoveMember}
+        removingUserId={removingUserId}
+        onRemove={(member) => void handleRemoveMember(member)}
+      />
       <div
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- A wide table needs a keyboard-scroll target.
         tabIndex={0}
         role="region"
         aria-label="League teams"
-        className={cn(tableStyles.frame, focusOutline)}
+        className={cn(tableStyles.frame, focusOutline, 'max-md:hidden')}
       >
         {/* Actions is wide enough for "Removing…" and its spinner, so it never runs into Joined. */}
         <table className={cn(tableStyles.table, 'min-w-[48rem] table-fixed')}>
@@ -270,7 +288,6 @@ export function LeagueTeamsPanel({
               const roleLabel = getLeagueMemberRoleLabel(member, league);
               const isYou = Boolean(currentUserId) && member.userId === currentUserId;
               const rowBg = isYou ? 'ground-sun' : 'bg-card';
-              const canRemoveMember = canRemoveTeams && member.userId !== league.ownerId;
 
               return (
                 <tr key={member.id} className={cn(tableStyles.row, rowBg)}>
@@ -327,7 +344,7 @@ export function LeagueTeamsPanel({
                   </td>
                   <td className={tableStyles.td}>
                     <div className="flex justify-end">
-                      {canRemoveMember ? (
+                      {canRemoveMember(member) ? (
                         <button
                           type="button"
                           onClick={() => void handleRemoveMember(member)}
@@ -398,7 +415,7 @@ export function LeagueTeamsPanel({
                       disabled={removingSlotId === slot.id}
                       aria-label={`Remove ${slot.teamName}`}
                       onClick={() => void handleRemoveSlot(slot)}
-                      className={buttonStyles({ variant: 'outline', size: 'sm' })}
+                      className={cn(buttonStyles({ variant: 'outline', size: 'sm' }))}
                     >
                       {removingSlotId === slot.id ? 'Removing' : 'Remove team'}
                     </button>

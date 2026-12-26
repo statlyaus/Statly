@@ -9,6 +9,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 
 import { useAuth } from '@/contexts/AuthContext';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
+import { LeagueChatLauncherSlot } from '@/components/league/social/LeagueSocialWidgetProvider';
 import PlayerSearch from '@/components/players/PlayerSearch';
 import { AlertContainer, useAlert } from '@/components/ui/Alert';
 import { buttonStyles, focusInset, noTilt } from '@/components/ui/controlStyles';
@@ -149,6 +150,8 @@ export default function MainNavigation({
                 <LeagueSwitcher />
               </div>
             ) : null}
+
+            {user ? <LeagueChatLauncherSlot /> : null}
 
             {/* The menu has no notifications, so the bell stays in the bar at every width. */}
             {user ? <GlobalNotificationBell currentUserId={user.uid} /> : null}

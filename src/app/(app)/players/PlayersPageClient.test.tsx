@@ -31,6 +31,12 @@ function makePlayers(count: number): Player[] {
   return Array.from({ length: count }, (_, index) => makePlayer(index + 1));
 }
 
+const phoneMatchMedia = () => ({
+  matches: true,
+  addEventListener: () => {},
+  removeEventListener: () => {},
+});
+
 const goalsHeader = () => screen.getByRole('button', { name: 'G, Goals' }).closest('th');
 
 const bodyRows = () => within(screen.getByRole('table')).getAllByRole('row').slice(1);
@@ -163,6 +169,36 @@ describe('PlayersPageClient', () => {
 
     fireEvent.change(picker, { target: { value: '2025' } });
     expect(push).toHaveBeenCalledWith('/players?season=2025');
+  });
+
+  it('on a phone lists 25 at a time and says how many filters are set behind the button', () => {
+    vi.stubGlobal('matchMedia', phoneMatchMedia);
+    replace.mockReset();
+    render(<PlayersPageClient players={makePlayers(60)} seasons={[2025]} season={2025} />);
+
+    expect(bodyRows()).toHaveLength(25);
+    fireEvent.click(screen.getByRole('button', { name: 'Show 25 more players' }));
+    expect(bodyRows()).toHaveLength(50);
+
+    const filters = screen.getByRole('button', { name: 'Filters' });
+    expect(filters).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(filters);
+    expect(filters).toHaveAttribute('aria-expanded', 'true');
+
+    fireEvent.change(screen.getByLabelText('Filter by club'), { target: { value: 'Geelong' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort by' }), {
+      target: { value: 'goals' },
+    });
+    expect(screen.getByRole('button', { name: 'Filters (2)' })).toBeInTheDocument();
+    expect(bodyRows()).toHaveLength(25);
+    expect(bodyRows()[0]).toHaveTextContent('Player 59');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reverse order' }));
+    expect(bodyRows()[0]).toHaveTextContent('Player 01');
+    expect(replace).toHaveBeenLastCalledWith('/players?club=Geelong&sort=goals&dir=asc', {
+      scroll: false,
+    });
+    vi.unstubAllGlobals();
   });
 
   it('shows no season picker when no season has stats yet', () => {

@@ -68,7 +68,7 @@ export function TeamSymbolWell({
           setPendingTeamSymbolUploadDataUrl(null);
           setTeamSymbolUrl('');
         }}
-        className={`relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-cut border bg-muted shadow-sm ${focusOutline} ${
+        className={`relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-cut border bg-muted ${focusOutline} ${
           dropping ? 'border-product-ring outline-2 outline-solid outline-ring' : 'border-border'
         }`}
       >

@@ -1,9 +1,10 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import { Spinner } from '@/components/ui/Spinner';
 import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
+import { useIsPhone } from '@/hooks/useIsPhone';
 import { REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
 import type {
   WaiverClaimSubmitResult,
@@ -23,6 +24,9 @@ import { WaiverWireHeader } from './WaiverWireHeader';
 import { useWaiverClaimForm } from './useWaiverClaimForm';
 
 export type { WaiverClaimSubmitResult, WaiverNoLosersClub };
+
+/** Rows a phone shows at a time; wider screens scroll every loaded row in the table. */
+const PHONE_PAGE_SIZE = 25;
 
 export default function WaiverFAABSystem({
   budget,
@@ -107,6 +111,23 @@ export default function WaiverFAABSystem({
     timeZone,
   });
 
+  const isPhone = useIsPhone();
+  const [phoneRows, setPhoneRows] = useState(PHONE_PAGE_SIZE);
+  useEffect(() => setPhoneRows(PHONE_PAGE_SIZE), [searchTerm, positionFilter, sortBy]);
+  const showMorePhoneRows = () => setPhoneRows((rows) => rows + PHONE_PAGE_SIZE);
+  const shownPlayers = isPhone
+    ? filteredPlayers.filter(
+        (player, index) => index < phoneRows || player.id === selectedPlayer?.id
+      )
+    : filteredPlayers;
+  const nextPhoneRows = Math.min(PHONE_PAGE_SIZE, filteredPlayers.length - shownPlayers.length);
+
+  // The claim form can be many rows below the line that says what happened.
+  const confirmationRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (isPhone && confirmation) confirmationRef.current?.scrollIntoView({ block: 'center' });
+  }, [confirmation, isPhone]);
+
   const activePendingClaimsCount =
     pendingClaimsCount ?? userClaims.filter((claim) => claim.status === 'pending').length;
 
@@ -137,10 +158,11 @@ export default function WaiverFAABSystem({
 
         {confirmation && (
           <p
+            ref={confirmationRef}
             role="status"
             className={alertStyles({
               tone: 'success',
-              className: 'border-x-0 border-t-0 px-4 py-3 text-sm font-medium sm:px-5',
+              className: 'border-x-0 border-t-0 px-4 py-3 text-sm font-medium max-md:px-3 md:px-5',
             })}
           >
             {confirmation}
@@ -152,7 +174,7 @@ export default function WaiverFAABSystem({
           positionFilter={positionFilter}
           sortBy={sortBy}
           availablePositions={availablePositions}
-          filteredCount={filteredPlayers.length}
+          filteredCount={shownPlayers.length}
           totalCount={searchStatus === 'idle' ? (matchingTotal ?? availablePlayers.length) : null}
           loading={searchStatus === 'searching'}
           onSearchChange={setSearchTerm}
@@ -164,7 +186,7 @@ export default function WaiverFAABSystem({
 
         {filteredPlayers.length > 0 ? (
           <WaiverPlayerTable
-            players={filteredPlayers}
+            players={shownPlayers}
             visibleCategories={visibleCategories}
             selectedPlayerId={selectedPlayer?.id ?? null}
             isFaab={isFaab}
@@ -197,18 +219,31 @@ export default function WaiverFAABSystem({
           </div>
         )}
 
-        {hasMorePlayers && (
-          <div className="border-t border-border px-4 py-4 sm:px-5">
+        {nextPhoneRows > 0 ? (
+          <div className="border-t border-border p-3">
             <button
               type="button"
-              onClick={onLoadMorePlayers}
+              onClick={showMorePhoneRows}
+              className={buttonStyles({ className: 'w-full' })}
+            >
+              Show {nextPhoneRows} more {nextPhoneRows === 1 ? 'player' : 'players'}
+            </button>
+          </div>
+        ) : hasMorePlayers ? (
+          <div className="border-t border-border px-4 py-4 max-md:p-3 md:px-5">
+            <button
+              type="button"
+              onClick={() => {
+                showMorePhoneRows();
+                onLoadMorePlayers?.();
+              }}
               disabled={loadingMorePlayers}
-              className={buttonStyles()}
+              className={buttonStyles({ className: 'max-md:w-full' })}
             >
               {loadingMorePlayers ? 'Loading more...' : 'Load more free agents'}
             </button>
           </div>
-        )}
+        ) : null}
       </section>
 
       <div className="grid gap-4 xl:grid-cols-2">

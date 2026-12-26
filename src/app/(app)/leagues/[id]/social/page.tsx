@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { NotLeagueMember } from '@/components/league/NotLeagueMember';
+import { isLeaguePreDraft } from '@/components/league/leagueTabModel';
 import { loadAuthorizedLeagueDetail } from '@/server/leagues/leagueDetail';
 import { loadMemberLeagueOptions } from '@/server/leagues/memberLeagueOptions';
 
@@ -49,6 +50,7 @@ export default async function LeagueSocialPage({
     <SocialPageClient
       leagueId={id}
       leagueName={result.league.name}
+      preDraft={isLeaguePreDraft(result.league)}
       userId={userId}
       initialView={query.view === 'board' || query.view === 'activity' ? query.view : 'chat'}
       initialPostId={query.post}

@@ -34,7 +34,7 @@ export function TradeSelectionTray({
   return (
     <div
       data-trade-selection-tray
-      className="z-10 shrink-0 border-t border-border bg-card pl-4 pr-20 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3"
+      className="z-10 shrink-0 border-t border-border bg-card px-4 md:pr-20 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:pb-3 pt-3"
     >
       <div className="flex flex-col gap-2.5">
         <div role="status" aria-live="polite" aria-atomic="true" className="min-w-0">

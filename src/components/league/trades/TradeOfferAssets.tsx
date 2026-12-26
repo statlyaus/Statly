@@ -22,7 +22,9 @@ export function TradeOfferAssets({
     <section aria-label={`${heading} package from ${teamName}`} className="min-w-0">
       <div className="flex items-baseline gap-2 border-b border-border pb-2">
         <h4 className="text-sm font-semibold text-foreground">{heading}</h4>
-        <p className="truncate text-xs text-muted-foreground">{teamName}</p>
+        <p className="truncate text-xs text-muted-foreground max-md:whitespace-normal max-md:break-words">
+          {teamName}
+        </p>
       </div>
       {players.length === 0 ? (
         <p className="py-3 text-sm text-muted-foreground">No players</p>

@@ -24,16 +24,20 @@ export function ExistingDraftCard({
     isCommissioner && existingDraft.status === 'SCHEDULED' && existingDraft.order.length > 0;
 
   return (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="p-6">
-      <div className="flex items-center justify-between">
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="p-6 max-md:p-4"
+    >
+      <div className="flex items-center justify-between max-md:flex-col max-md:items-stretch max-md:gap-4">
         <div>
-          <div className="mb-2 flex items-center space-x-3">
+          <div className="mb-2 flex items-center space-x-3 max-md:flex-wrap">
             <CheckCircle2 aria-hidden="true" className="h-5 w-5 text-primary" />
             <h3 className="font-semibold text-foreground">Draft created</h3>
             {getStatusBadge(existingDraft.status)}
           </div>
           <p className="mb-1 text-sm text-muted-foreground">
-            Draft ID: <span className="font-mono text-xs">{existingDraft.id}</span>
+            Draft ID: <span className="text-xs max-md:break-all">{existingDraft.id}</span>
           </p>
           <p className="text-sm text-muted-foreground">
             Scheduled: {formatLeagueTime(existingDraft.startAt, draftSettings.timeZone)}
