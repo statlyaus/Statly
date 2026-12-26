@@ -1,14 +1,16 @@
 import type { Prisma } from '@prisma/client';
 
+import { ratioImpacts, type RatioTotals } from '@/lib/players/ratioStats';
+import { readSeasonRatioTotals, readSeasonTotalValue } from '@/lib/players/readPerGameValue';
 import type { DraftPlayerSeasonSummary } from '@/types/draft';
 import {
+  categoryAggregation,
   FANTASY_CATEGORY_KEYS,
   normalizeFantasyCategoryKeys,
   type FantasyCategoryKey,
   type PlayerStats,
 } from '@/types/fantasyCategories';
 import type { Player } from '@/types/players';
-import { readSeasonTotalValue } from '@/lib/players/readPerGameValue';
 import { normalizeCategoryDirections } from '@/server/leagues/categoryDirections';
 import type { CategoryDirection } from '@/server/leagues/scoringTypes';
 import { listSeasonStatPlayers, listStatSeasons } from '@/server/players/playerPoolReadModel';
@@ -27,12 +29,17 @@ type DraftPlayerStatsProjection = {
   statsSeason: number;
   availableStatSeasons: number[];
   stats: Partial<PlayerStats>;
-  seasonTotals: Partial<PlayerStats>;
+  seasonTotals?: Partial<PlayerStats>;
+  ratioTotals: CategoryRatioTotals;
 };
+
+/** What a ratio category (DE%) is scored from; its percentage alone hides how many disposals. */
+type CategoryRatioTotals = Partial<Record<FantasyCategoryKey, RatioTotals>>;
 
 export type StatlyZPlayerInput = {
   id: string;
   stats?: Partial<PlayerStats> | null;
+  ratioTotals?: CategoryRatioTotals;
 };
 
 type StatlyZBreakdownEntry = {
@@ -89,6 +96,25 @@ function readFinitePlayerStat(
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
+/**
+ * How each player's figure in a category is measured against the pool: a counting category by its
+ * per-game value, a ratio category by volume, as Rankings scores it.
+ */
+function readScoredValues(
+  players: readonly StatlyZPlayerInput[],
+  category: FantasyCategoryKey
+): (player: StatlyZPlayerInput) => number | null {
+  if (categoryAggregation(category).kind !== 'ratio') {
+    return (player) => readFinitePlayerStat(player, category);
+  }
+  const totalsOf = (player: StatlyZPlayerInput) => player.ratioTotals?.[category];
+  const impacts = ratioImpacts(players.flatMap((player) => totalsOf(player) ?? []));
+  return (player) => {
+    const totals = totalsOf(player);
+    return totals && impacts ? impacts.impactOf(totals) : null;
+  };
+}
+
 export function calculateStatlyZScores(
   players: readonly StatlyZPlayerInput[],
   selectedCategories: readonly (FantasyCategoryKey | string)[],
@@ -98,10 +124,13 @@ export function calculateStatlyZScores(
   // The league's direction decides the sign: a high value in a LOW_WINS category lowers the score.
   const directions = normalizeCategoryDirections(categories, categoryDirections);
   const categoryStats = new Map<FantasyCategoryKey, { mean: number; stdDev: number }>();
+  const scoredValues = new Map(
+    categories.map((category) => [category, readScoredValues(players, category)] as const)
+  );
 
   for (const category of categories) {
     const values = players
-      .map((player) => readFinitePlayerStat(player, category))
+      .map((player) => scoredValues.get(category)?.(player) ?? null)
       .filter((value): value is number => value !== null);
 
     if (values.length === 0) {
@@ -124,14 +153,15 @@ export function calculateStatlyZScores(
 
       for (const category of categories) {
         const value = readFinitePlayerStat(player, category);
+        const scored = scoredValues.get(category)?.(player) ?? null;
 
-        if (value === null) {
+        if (value === null || scored === null) {
           missingCategories.push(category);
           continue;
         }
 
         const stats = categoryStats.get(category);
-        const rawZScore = stats && stats.stdDev !== 0 ? (value - stats.mean) / stats.stdDev : 0;
+        const rawZScore = stats && stats.stdDev !== 0 ? (scored - stats.mean) / stats.stdDev : 0;
         const zScore = directions[category] === 'LOW_WINS' ? -rawZScore : rawZScore;
         const roundedZScore = roundStatlyZ(zScore);
 
@@ -176,6 +206,12 @@ function projectDraftPlayerStats(
 
   if (Object.keys(stats).length === 0) return null;
 
+  const ratioTotals: CategoryRatioTotals = {};
+  for (const key of FANTASY_CATEGORY_KEYS) {
+    const totals = readSeasonRatioTotals(seasonSource, key);
+    if (totals) ratioTotals[key] = totals;
+  }
+
   const averageFantasyPoints = readPlayerSeasonStatAverage(seasonSource, ['aflFantasy']);
   const score = averageFantasyPoints === null ? null : roundStat(averageFantasyPoints);
 
@@ -193,6 +229,7 @@ function projectDraftPlayerStats(
     availableStatSeasons: seasonOptions.availableSeasons,
     stats,
     seasonTotals,
+    ratioTotals,
   };
 }
 

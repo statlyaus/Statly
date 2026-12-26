@@ -13,6 +13,7 @@ import { Server, type Socket as SocketIOSocket } from 'socket.io';
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { redisClient } from '@/lib/redis';
+import { withRedisTimeout } from '@/lib/redisTimeout';
 import { validateAuthToken } from '@/lib/serverAuth';
 import { socketIOConfig, validateSocketIOConfig } from '@/lib/socketioConfig';
 import {
@@ -204,7 +205,7 @@ const getActiveConnectionsCount = (): number =>
 
 app.get('/health', async (_req, res) => {
   try {
-    const draftRoomCount = await draftRoomStore.getRoomsCount();
+    const draftRoomCount = await withRedisTimeout(draftRoomStore.getRoomsCount(), 2_000);
     res.json({
       status: 'healthy',
       timestamp: new Date().toISOString(),

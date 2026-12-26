@@ -45,7 +45,7 @@ import {
 } from './finalRoundRescoreAudit';
 import type { FinalsTeamCount } from './finalsProgression';
 import { resolveBloodsuckerMemberId } from './leagueFormat';
-import { resolveAndPersistLineupAutosubs } from './lineupAutosubService';
+import { AutosubStaleStateError, resolveAndPersistLineupAutosubs } from './lineupAutosubService';
 import {
   normalizeLiveStatRows,
   normalizeRoundMatchStatus,
@@ -230,6 +230,8 @@ export interface LeagueMatchupReadModel {
   matchups: LeagueMatchupCard[];
   /** Every two-team matchup of the round, the viewer's first. */
   leagueMatchups: LeagueMatchupSummary[];
+  /** The viewer's own bye this round, whichever matchup is open, so they can go back to it. */
+  viewerBye?: Pick<LeagueMatchupTeamSummary, 'id' | 'teamName' | 'teamLogoUrl' | 'teamLogoFraming'>;
   /** No Losers leagues only: the round's games and stored results (BR-41). */
   noLosersRound?: { games: NoLosersStripGame[] };
   standings: LeagueStandingReadRow[];
@@ -1220,7 +1222,24 @@ export async function loadLeagueMatchupReadModel({
           },
         })
       : [];
-  const lineupsByMemberId = new Map(lineups.map((lineup) => [lineup.memberId, lineup]));
+  // `Player.club` is his club today. A round he has a stat row for is shown at the club on that row.
+  const clubInRound = new Map(
+    liveTotals.statRows.flatMap((row: NormalizedLiveStatRow) =>
+      row.team ? [[row.playerId, row.team] as const] : []
+    )
+  );
+  const lineupsByMemberId = new Map(
+    lineups.map((lineup) => [
+      lineup.memberId,
+      {
+        ...lineup,
+        players: lineup.players.map((row) => ({
+          ...row,
+          player: { ...row.player, club: clubInRound.get(row.playerId) ?? row.player.club },
+        })),
+      },
+    ])
+  );
   const roundSeason = activeCompetitionRound?.season?.year ?? new Date().getFullYear();
   const aflRound = activeCompetitionRound?.aflRound ?? null;
   const [noLosersReadModel, aflResults] = await Promise.all([
@@ -1267,6 +1286,7 @@ export async function loadLeagueMatchupReadModel({
     finalizedScores,
     settings.competitionRules.standingsTieBreakCategory
   );
+  const viewerBye = roundMatchups.find((matchup) => matchup.byeMemberId === viewerMember.id);
 
   return {
     leagueId,
@@ -1293,6 +1313,16 @@ export async function loadLeagueMatchupReadModel({
     leagueMatchups: roundMatchups
       .flatMap((matchup) => summarizeMatchup(cardOf(matchup), isViewerMatchup(matchup)))
       .sort((a, b) => Number(b.isViewer) - Number(a.isViewer)),
+    ...(viewerBye?.byeMember
+      ? {
+          viewerBye: {
+            id: viewerBye.id,
+            teamName: viewerBye.byeMember.teamName,
+            teamLogoUrl: viewerBye.byeMember.teamLogoUrl,
+            ...teamLogoFramingFields(viewerBye.byeMember),
+          },
+        }
+      : {}),
     ...noLosersReadModel.roundFields,
     standings: buildLeagueStandings({
       members,
@@ -1546,6 +1576,8 @@ export type RecalculateLeagueRoundBlockedReason =
   | 'AFL_MATCHES_NOT_FINAL'
   | 'AFL_RESULTS_MISSING'
   | 'FINAL_ROUND_RESULTS_UNJOINED'
+  /** An overlapping run made this round's autosubs first. It scores the round; this one scored nothing. */
+  | 'OVERTAKEN_BY_ANOTHER_RUN'
   | 'COMPETITION_NOT_PUBLISHED';
 
 export type RecalculateLeagueRoundMatchupsResult =
@@ -1724,9 +1756,11 @@ export async function recalculateLeagueRoundMatchups({
   // Managers only confirm changes: anyone without a saved lineup for this round gets their
   // default (last round's team, gaps filled by position, or a team picked by position). A FINAL
   // matchup is left alone: a team that forfeited it and has since added players gets no lineup for it.
+  const nobodyEligible = new Set<string>();
   const carriedCount = await ensureDefaultLineups({
     leagueId,
     round,
+    nobodyEligible,
     memberIds: twoTeamMatchups.flatMap((matchup) =>
       matchup.status === 'FINAL' ? [] : [matchup.homeMemberId, matchup.awayMemberId]
     ),
@@ -1747,6 +1781,7 @@ export async function recalculateLeagueRoundMatchups({
     matchups: twoTeamMatchups,
     hasLineupPlayers,
     isInLeague: (memberId) => memberIdsInLeague.has(memberId),
+    nobodyEligible,
   });
   /** The matchup's teams that are scored on their players: both, or a forfeit's opponent. */
   const playingMemberIds = (matchup: (typeof twoTeamMatchups)[number]) => {
@@ -1816,23 +1851,37 @@ export async function recalculateLeagueRoundMatchups({
     unresolvedMatchups: unresolvedMatchupIds.length,
     roundStatus,
   });
-  const resolvedLineups =
-    roundStatus.allFinal && nonPlayingReasonByPlayerId.size > 0
-      ? await Promise.all(
-          scorableLineups.map(async (lineup) => ({
-            ...lineup,
-            players: await resolveAndPersistLineupAutosubs({
-              leagueId,
-              lineupId: lineup.id,
-              players: lineup.players,
-              nonPlayingReasonByPlayerId,
-            }),
-          }))
-        )
-      : scorableLineups;
-  const resolvedLineupsByMemberId = new Map(
-    resolvedLineups.map((lineup) => [lineup.memberId, lineup])
-  );
+  const resolvedLineupsByMemberId = new Map<
+    string,
+    { players: Array<{ playerId: string; slot: LeagueLineupSlot }> }
+  >(scorableLineups.map((lineup) => [lineup.memberId, lineup]));
+  if (roundStatus.allFinal && nonPlayingReasonByPlayerId.size > 0) {
+    try {
+      // One at a time and in one order for every run, so of two overlapping runs exactly one stands
+      // down: they meet at the first lineup that needs an autosub, not each at a different one.
+      const inOrder = [...scorableLineups].sort((a, b) => (a.id < b.id ? -1 : 1));
+      for (const lineup of inOrder) {
+        resolvedLineupsByMemberId.set(lineup.memberId, {
+          players: await resolveAndPersistLineupAutosubs({
+            leagueId,
+            lineupId: lineup.id,
+            players: lineup.players,
+            nonPlayingReasonByPlayerId,
+          }),
+        });
+      }
+    } catch (error) {
+      if (!(error instanceof AutosubStaleStateError)) throw error;
+      return {
+        round,
+        status: matchups.some((matchup) => matchup.status === 'FINAL') ? 'FINAL' : 'LIVE',
+        recalculated: 0,
+        scores: [],
+        blocked: 'OVERTAKEN_BY_ANOTHER_RUN' as const,
+        roundStatus,
+      };
+    }
+  }
   // No Losers (#1294): each side is scored on counted totals (autosubs above are unchanged, BR-18).
   const noLosers =
     settings.leagueFormat === 'NO_LOSERS'

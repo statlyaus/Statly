@@ -228,7 +228,11 @@ league when a team's counted players are all zeroed. The player totals therefore
 category.
 
 A season DE% follows the same rule: season effective disposals / season disposals x 100, never a
-sum or mean of round percentages. Each round's stored category row for a ratio category
+sum or mean of round percentages. One player's season DE% is pooled the same way, by
+`src/lib/players/ratioStats.ts`, for Rankings, the draft list, auto-pick, free agents, lineup and
+trade stats and the player page. A Statly Z scores it by volume: how many more effective disposals a
+game he has than the pool's rate would give him from the same disposals, so a good percentage from
+few disposals counts for little. Each round's stored category row for a ratio category
 (`LeagueMatchupScore.categoriesJson`) keeps both sides' numerator and denominator as `homeRatio` and
 `awayRatio` (`{ numerator, denominator }`), so no schema change is needed. The standings tie-break
 total and the team category profile pool these (`aggregateFinalizedCategoryTotals` in
@@ -352,7 +356,7 @@ FINAL, the Bloodsucker's opponent is frozen the same way with code `BLOODSUCKER_
 is done: acceptance and approval answer `BITE_PENDING`, and the veto-review cron holds it. The trade centre
 marks such a trade as on hold and does not offer accept or approve. A bite not made by its deadline is made by the system: the 5-minute
 `cron-bloodsucker` sweep (`src/server/leagues/bloodsuckerAutoBite.ts`) takes the victim's
-highest-Statly-Z player for the Bloodsucker's lowest, never while a round is in progress. A bite with no
+highest-Statly-Z player for the Bloodsucker's lowest, never while a round is in progress or a postponed match of an earlier round is being played. A bite with no
 pair (a roster is empty) ends cancelled as `NO_PAIR`, and a Bloodsucker holding a bite cannot drop its
 last player (`LAST_PLAYER_BITE_HELD`). A bite itself is a roster swap through `src/server/leagues/rosterSwap.ts`
 under the League row lock (see

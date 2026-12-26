@@ -22,6 +22,13 @@ export type FixtureSourceRow = {
 
 export type FixtureMatchStatus = 'scheduled' | 'in_progress' | 'final';
 
+/**
+ * `dataSource` of a stored match the source no longer lists because the game is now in another round,
+ * or has home and away swapped (`leftoverMatches`). The row stays, with its tips; readers leave it
+ * out (src/server/etl/listedAflMatches.ts), and it counts again if the source lists it again.
+ */
+export const UNLISTED_DATA_SOURCE = 'footywire_fitzroy_unlisted';
+
 export type FixtureMatch = {
   match_uid: string;
   season: number;
@@ -33,7 +40,7 @@ export type FixtureMatch = {
   start_time_utc: string;
   status: FixtureMatchStatus;
   confirmed_bye_teams: string[];
-  data_source: 'footywire_fitzroy';
+  data_source: 'footywire_fitzroy' | typeof UNLISTED_DATA_SOURCE;
 };
 
 const CLUBS: Record<string, { name: string; abbr: string }> = {
@@ -113,13 +120,15 @@ export const FINALS_WEEK: Readonly<Record<string, number>> = {
   'Grand Final': 4,
 };
 
+function homeAndAwayRound(label: string): number | null {
+  const match = /^Round (\d+)$/.exec(String(label ?? '').trim());
+  return match ? Number(match[1]) : null;
+}
+
 /** Numbers every round label, or throws on one it cannot number. */
 function roundNumbers(labels: readonly string[]): number[] {
   const trimmed = labels.map((label) => String(label ?? '').trim());
-  const numbered = trimmed.map((label) => {
-    const match = /^Round (\d+)$/.exec(label);
-    return match ? Number(match[1]) : null;
-  });
+  const numbered = trimmed.map(homeAndAwayRound);
   const homeAndAway = numbered.filter((round): round is number => round !== null);
   return trimmed.map((label, index) => {
     const round = numbered[index];
@@ -381,6 +390,51 @@ export function holdStartedMatches(
   });
 }
 
+/**
+ * Stored home and away matches that a whole-season page no longer lists: the game is now in another
+ * round, or has home and away swapped. They come back marked `UNLISTED_DATA_SOURCE`, never deleted,
+ * and one marked by mistake counts again on the next page that lists it.
+ *
+ * A short page must not take a match away. In a home and away season every club plays the same
+ * number of matches, and a move changes nobody's number, so this marks nothing unless the page has
+ * every stored club and round, level numbers, and every match already final. A match that has started
+ * stays as it is.
+ */
+export function leftoverMatches(
+  matches: readonly FixtureMatch[],
+  stored: ReadonlyMap<string, Record<string, unknown>>,
+  lastHomeAndAwayRound: number,
+  now: Date
+): FixtureMatch[] {
+  const inSeason = (match: FixtureMatch) => match.round <= lastHomeAndAwayRound;
+  const played = new Map<string, number>();
+  const rounds = new Set<number>();
+  for (const match of matches.filter(inSeason)) {
+    rounds.add(match.round);
+    for (const club of [match.home_team, match.away_team]) {
+      played.set(club, (played.get(club) ?? 0) + 1);
+    }
+  }
+  const listed = new Set(matches.map((match) => match.match_uid));
+  const current = [...(stored as ReadonlyMap<string, FixtureMatch>).values()].filter(
+    (match) => match.data_source !== UNLISTED_DATA_SOURCE && inSeason(match)
+  );
+  const missing = current.filter((match) => !listed.has(match.match_uid));
+  const wholePage =
+    new Set(played.values()).size === 1 &&
+    current.every(
+      (match) =>
+        rounds.has(match.round) && played.has(match.home_team) && played.has(match.away_team)
+    ) &&
+    !missing.some((match) => match.status === 'final');
+  if (!wholePage) return [];
+  return missing
+    .filter(
+      (match) => match.status === 'scheduled' && Date.parse(match.start_time_utc) > now.getTime()
+    )
+    .map((match) => ({ ...match, data_source: UNLISTED_DATA_SOURCE }));
+}
+
 export async function ingestFixtureRows(
   rows: readonly FixtureSourceRow[],
   deps: {
@@ -391,8 +445,28 @@ export async function ingestFixtureRows(
   }
 ): Promise<{ matches: number; written: number }> {
   const matches = buildFixtureMatches(rows, deps.now, { round: deps.round });
-  const stored = await deps.readStored(matches[0].season);
+  const stored: ReadonlyMap<string, Record<string, unknown>> = await deps.readStored(
+    matches[0].season
+  );
   const changed = changedFixtureMatches(holdStartedMatches(matches, stored, deps.now), stored);
+  // Only a whole-season page can show that a match has left its round.
+  if (deps.round === undefined) {
+    const lastRound = Math.max(...rows.map((row) => homeAndAwayRound(row.round_label) ?? 0));
+    const leftovers = leftoverMatches(matches, stored, lastRound, deps.now);
+    changed.push(...leftovers);
+    const settled = new Set([...matches, ...leftovers].map((match) => match.match_uid));
+    const unexplained = [...(stored as ReadonlyMap<string, FixtureMatch>).values()].filter(
+      (match) =>
+        match.data_source !== UNLISTED_DATA_SOURCE &&
+        match.round <= lastRound &&
+        match.status === 'scheduled' &&
+        !settled.has(match.match_uid)
+    );
+    if (unexplained.length > 0) {
+      const uids = unexplained.map((match) => match.match_uid).join(', ');
+      console.warn(`Fixture page does not list ${uids}, and they stay in their rounds.`);
+    }
+  }
   if (changed.length > 0) await deps.write(changed);
   return { matches: matches.length, written: changed.length };
 }

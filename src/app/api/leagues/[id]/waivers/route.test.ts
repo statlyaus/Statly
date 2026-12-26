@@ -59,6 +59,8 @@ vi.mock('@/server/leagues/transactionWindow', () => ({
   getTransactionWindow: mocks.getTransactionWindow,
 }));
 
+import { loadDraftPlayerStatsLookup } from '@/server/draft/readModels/draftPlayerReadModel';
+
 import { GET } from './route';
 
 const HOLD_ENDS = new Date(Date.now() + 12 * 60 * 60 * 1000);
@@ -104,6 +106,43 @@ describe('GET /api/leagues/[id]/waivers available players', () => {
     expect(mocks.leagueRosterPlayerFindMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { leagueId: 'league-1' } })
     );
+  });
+
+  it('lists a player with no stats last and gives him no score, not an average one', async () => {
+    mocks.playerFindMany.mockResolvedValue([
+      { id: 'no-stats', name: 'No Stats', club: 'SYD', position: 'MID' },
+      { id: 'low', name: 'Low Scorer', club: 'CARL', position: 'FWD' },
+      { id: 'high', name: 'High Scorer', club: 'GEEL', position: 'DEF' },
+    ]);
+    const line = (goals: number) => ({
+      gamesPlayed: 10,
+      statsSeason: 2026,
+      availableStatSeasons: [2026],
+      stats: { goals },
+      ratioTotals: {},
+    });
+    vi.mocked(loadDraftPlayerStatsLookup).mockResolvedValueOnce({
+      byId: new Map([
+        ['low', line(0)],
+        ['high', line(4)],
+      ]),
+    });
+
+    const response = await GET(new NextRequest('http://localhost/api/leagues/league-1/waivers'), {
+      params: Promise.resolve({ id: 'league-1' }),
+    });
+    const { availablePlayers } = await response.json();
+
+    expect(
+      availablePlayers.map((player: { id: string; statlyZScore?: number }) => [
+        player.id,
+        player.statlyZScore,
+      ])
+    ).toEqual([
+      ['high', 1],
+      ['low', -1],
+      ['no-stats', undefined],
+    ]);
   });
 
   it('applies the position and order asked for, and counts the whole pool', async () => {

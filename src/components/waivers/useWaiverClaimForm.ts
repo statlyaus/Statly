@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { formatLeagueTime } from '@/lib/leagueTime';
@@ -130,7 +130,12 @@ export function useWaiverClaimForm({
     setSubmitError(null);
   };
 
+  // The player page's link fills the form once. After that, or once the coach has chosen for
+  // themselves, the link is spent: it never overrides a choice, Cancel or a finished claim.
+  const spentLink = useRef<string | null>(null);
+
   const handleSelectPlayer = (playerId: string | null) => {
+    spentLink.current = initialPlayerId ?? null;
     setSelectedPlayerId(playerId);
     setDropPlayerId('');
     setBidAmount(minimumBid);
@@ -138,15 +143,16 @@ export function useWaiverClaimForm({
   };
 
   useEffect(() => {
-    if (!initialPlayerId || selectedPlayerId === initialPlayerId) return;
+    if (!initialPlayerId || spentLink.current === initialPlayerId) return;
     const player = availablePlayers.find((candidate) => candidate.id === initialPlayerId);
     if (!player) return;
 
+    spentLink.current = initialPlayerId;
     setSelectedPlayerId(initialPlayerId);
     setSearchTerm(player.name);
     setDropPlayerId('');
     setBidAmount(minimumBid);
-  }, [availablePlayers, initialPlayerId, minimumBid, selectedPlayerId]);
+  }, [availablePlayers, initialPlayerId, minimumBid]);
 
   const handleSubmitClaim = async (player: PlayerOption) => {
     const dropPlayerName = rosterDropOptions.find((option) => option.id === dropPlayerId)?.name;

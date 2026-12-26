@@ -11,6 +11,11 @@ import {
   RosterSwapError,
   swapRosterPlayers,
 } from '@/server/leagues/rosterSwap';
+import {
+  hasMoveTimingExpired,
+  MOVE_TIMING_EXPIRED_MESSAGE,
+} from '@/server/leagues/moveTimingGuard';
+import type { MoveTiming } from '@/server/leagues/playerMoveLock';
 import { requireActiveSeasonId } from '@/server/leagues/activeSeason';
 import { findBiteFreeze } from '@/server/leagues/bitePending';
 import { resolveBloodsuckerMemberId } from '@/server/leagues/leagueFormat';
@@ -136,6 +141,7 @@ export async function executeLeagueTradeAction(
   input: unknown,
   now = new Date()
 ): Promise<TradeCommandResult> {
+  const nowTakenAt = Date.now();
   const parsed = tradeActionSchema.safeParse(input);
   if (!parsed.success) {
     throw new TradeServiceError('INVALID_INPUT', 'Trade action is invalid.');
@@ -155,6 +161,7 @@ export async function executeLeagueTradeAction(
   if (canonicalInput.action === 'accept' || canonicalInput.action === 'counter') {
     await enforceTransactionWindow(leagueId, access.memberId, now);
   }
+  let timing: MoveTiming = { earlierRounds: [], validUntil: null };
   if (canonicalInput.action === 'counter') {
     await enforcePlayersMovable(
       leagueId,
@@ -162,7 +169,12 @@ export async function executeLeagueTradeAction(
       now
     );
   } else if (canonicalInput.action === 'accept' || canonicalInput.action === 'approve') {
-    await enforcePlayersMovable(leagueId, await loadOfferedPlayerIds(leagueId, threadId), now);
+    timing = await enforcePlayersMovable(
+      leagueId,
+      await loadOfferedPlayerIds(leagueId, threadId),
+      now,
+      nowTakenAt
+    );
   }
 
   const result = await executeIdempotentTradeCommand(
@@ -170,7 +182,7 @@ export async function executeLeagueTradeAction(
     canonicalInput.idempotencyKey,
     `TRADE_${canonicalInput.action.toUpperCase()}`,
     { threadId, ...canonicalInput },
-    async (tx) => executeActionInTransaction(tx, access, threadId, canonicalInput, now)
+    async (tx) => executeActionInTransaction(tx, access, threadId, canonicalInput, timing, now)
   );
   return result;
 }
@@ -207,14 +219,16 @@ async function resolveTradePlayerSelection(
 /**
  * A player whose AFL game has started this round cannot be traded until the round ends. Match
  * timing is read before the trade transaction so the write transaction stays short and self-contained.
+ * Returns what the completing trade needs once it holds the League row.
  */
 async function enforcePlayersMovable(
   leagueId: string,
   playerIds: readonly string[],
-  now: Date
-): Promise<void> {
+  now: Date,
+  nowTakenAt?: number
+): Promise<MoveTiming> {
   try {
-    await assertRosterPlayersMovable({ leagueId, playerIds, now });
+    return await assertRosterPlayersMovable({ leagueId, playerIds, now, nowTakenAt });
   } catch (error) {
     if (error instanceof RosterSwapError) {
       throw new TradeServiceError(error.code, error.message, error.status);
@@ -260,6 +274,7 @@ export async function processDueLeagueTrades(
   limit = 50,
   { budgetMs = TRADE_SWEEP_BUDGET_MS, clock = Date.now, onSettled }: DueTradeSweepOptions = {}
 ): Promise<number> {
+  const nowTakenAt = Date.now();
   const take = Math.min(Math.max(limit, 1), 100);
   const deadline = clock() + budgetMs;
   const outOfTime = () => clock() >= deadline;
@@ -293,14 +308,16 @@ export async function processDueLeagueTrades(
       try {
         // A trade whose review ends mid-round waits for a later run once a traded player's game
         // has started (or match timing is unreadable); it completes after the round ends.
+        let timing: MoveTiming = { earlierRounds: [], validUntil: null };
         if (
           candidate.status === 'PENDING_VETO_REVIEW' ||
           candidate.status === 'PENDING_ADMIN_REVIEW'
         ) {
-          await enforcePlayersMovable(
+          timing = await enforcePlayersMovable(
             candidate.leagueId,
             await loadOfferedPlayerIds(candidate.leagueId, candidate.id),
-            now
+            now,
+            nowTakenAt
           );
         }
 
@@ -349,7 +366,7 @@ export async function processDueLeagueTrades(
                 { vetoCount }
               );
             }
-            return finalizeTrade(tx, thread, null, now);
+            return finalizeTrade(tx, thread, null, timing, now);
           }
 
           // A commissioner review the commissioner has not decided is approved when it ends.
@@ -358,7 +375,7 @@ export async function processDueLeagueTrades(
             thread.reviewEndsAt &&
             thread.reviewEndsAt <= now
           ) {
-            return finalizeTrade(tx, thread, null, now);
+            return finalizeTrade(tx, thread, null, timing, now);
           }
           return null;
         }, SCHEDULED_LEAGUE_LOCK.transaction);
@@ -385,6 +402,7 @@ export async function processDueLeagueTrades(
 
   if (!outOfTime()) {
     processed += await moveStrandedAdminReviews(now, take, failures, {
+      nowTakenAt,
       busyLeagueIds,
       outOfTime,
       onSettled,
@@ -411,6 +429,7 @@ async function moveStrandedAdminReviews(
   take: number,
   failures: unknown[],
   run: Pick<DueTradeSweepOptions, 'onSettled'> & {
+    nowTakenAt: number;
     busyLeagueIds: Set<string>;
     outOfTime: () => boolean;
   }
@@ -445,12 +464,13 @@ async function moveStrandedAdminReviews(
           // Completing now moves players, so a traded player whose game has started holds it
           // until the round ends, as the due-review sweep does.
           const { firstPlayerIds, secondPlayerIds } = offeredExchange(thread);
-          await enforcePlayersMovable(
+          const timing = await enforcePlayersMovable(
             thread.leagueId,
             [...firstPlayerIds, ...secondPlayerIds],
-            now
+            now,
+            run.nowTakenAt
           );
-          return { settled: await finalizeTrade(tx, thread, null, now) };
+          return { settled: await finalizeTrade(tx, thread, null, timing, now) };
         }
         const transition = determineAcceptanceTransition(
           reviewMode,
@@ -585,6 +605,7 @@ async function executeActionInTransaction(
   access: TradeAccess,
   threadId: string,
   input: TradeActionInput,
+  timing: MoveTiming,
   now: Date
 ): Promise<TradeCommandResult> {
   const thread = await loadTradeForMutation(tx, threadId, access.leagueId);
@@ -655,7 +676,7 @@ async function executeActionInTransaction(
         now,
         thread.currentOffer.reviewHours
       );
-      if (transition.shouldFinalize) return finalizeTrade(tx, thread, access.memberId, now);
+      if (transition.shouldFinalize) return finalizeTrade(tx, thread, access.memberId, timing, now);
       // A trade that could never complete does not go to a review that can only end invalidated.
       const unplayable = await findUnplayableTradeReason(tx, access, thread);
       if (unplayable) {
@@ -702,7 +723,7 @@ async function executeActionInTransaction(
     }
     case 'approve':
       enforceTradeDeadline(access, now);
-      return finalizeTrade(tx, thread, access.memberId, now);
+      return finalizeTrade(tx, thread, access.memberId, timing, now);
     case 'veto':
       return castVeto(tx, access, thread, now);
   }
@@ -901,6 +922,7 @@ async function finalizeTrade(
   tx: Transaction,
   thread: LoadedTrade,
   actorMemberId: string | null,
+  timing: MoveTiming,
   now: Date
 ): Promise<TradeCommandResult> {
   const invalidationReason = await getTradeLifecycleInvalidationReason(tx, thread);
@@ -931,6 +953,10 @@ async function finalizeTrade(
   if (unplayable) {
     return resolveThread(tx, thread, 'INVALIDATED', 'INVALIDATED', actorMemberId, now, unplayable);
   }
+  // The wait for the League row can outlast a lock or first bounce; the cron tries again next run.
+  if (hasMoveTimingExpired(timing)) {
+    throw new TradeServiceError('PLAYER_LOCKED', MOVE_TIMING_EXPIRED_MESSAGE, 409);
+  }
   const { firstPlayerIds, secondPlayerIds } = offeredExchange(thread);
 
   await claimThreadVersion(tx, thread.id, thread.version, thread.status, {
@@ -950,6 +976,7 @@ async function finalizeTrade(
       acquiredBy: 'TRADE',
       invalidationReason: 'PLAYER_TRADED_ELSEWHERE',
       excludeThreadId: thread.id,
+      earlierRounds: timing.earlierRounds,
       now,
     });
   } catch (error) {

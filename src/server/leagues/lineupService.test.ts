@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => {
     leagueLineupPlayer: {
       createMany: vi.fn(),
       deleteMany: vi.fn(),
+      findMany: vi.fn(),
       update: vi.fn(),
       updateMany: vi.fn(),
     },
@@ -67,6 +68,7 @@ beforeEach(() => {
   mocks.prisma.player.findMany.mockResolvedValue([{ id: 'player-1' }]);
   mocks.prisma.playerExternalIdentity.findMany.mockResolvedValue([]);
   mocks.prisma.$queryRaw.mockResolvedValue([]);
+  mocks.prisma.leagueLineupPlayer.findMany.mockResolvedValue([]);
   mocks.prisma.$transaction.mockImplementation(async (work: (tx: typeof mocks.prisma) => unknown) =>
     work(mocks.prisma)
   );

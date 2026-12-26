@@ -52,12 +52,16 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
           error?: string;
         } | null;
         if (!response.ok || !payload?.success || !payload.data) {
-          throw new Error(payload?.error ?? 'Failed to load standings.');
+          throw new Error(payload?.error ?? 'Standings did not load. Try again in a few minutes.');
         }
         if (mounted) setData(payload.data);
       } catch (error) {
         if (mounted) {
-          setMessage(error instanceof Error ? error.message : 'Failed to load standings.');
+          setMessage(
+            error instanceof Error
+              ? error.message
+              : 'Standings did not load. Try again in a few minutes.'
+          );
         }
       }
     }

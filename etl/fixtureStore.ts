@@ -4,9 +4,9 @@
  * Prisma client, so these statements use `pg` directly and `tests/integration/aflEtlPostgresIngest.test.ts`
  * verifies them against the migrated schema.
  */
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 
-import type { FixtureMatch, FixtureMatchStatus } from './fixtureIngest';
+import { type FixtureMatch, type FixtureMatchStatus, UNLISTED_DATA_SOURCE } from './fixtureIngest';
 
 // Advisory lock class shared by every writer of AflMatch; season is the second key.
 const FIXTURE_LOCK_CLASS = 1293;
@@ -51,6 +51,23 @@ function toStoredRecord(row: StoredAflMatchRow): Record<string, unknown> {
   };
 }
 
+/** The matches among these that have a current result or any player stats, so were played or called off. */
+async function matchesWithRecords(client: PoolClient, matchUids: string[]): Promise<Set<string>> {
+  const { rows } = await client.query<{ matchUid: string }>(
+    `SELECT m."matchUid"
+       FROM "AflMatch" m
+      WHERE m."matchUid" = ANY($1::text[])
+        AND (EXISTS (SELECT 1 FROM "PlayerMatchStat" s WHERE s."matchUid" = m."matchUid")
+             OR EXISTS (SELECT 1 FROM "AflMatchResult" r
+                         WHERE r."season" = m."season" AND r."round" = m."roundNumber"
+                           AND r."supersededById" IS NULL
+                           AND r."homeClub" IN (m."homeTeam", m."awayTeam")
+                           AND r."awayClub" IN (m."homeTeam", m."awayTeam")))`,
+    [matchUids]
+  );
+  return new Set(rows.map((row) => row.matchUid));
+}
+
 export function pgFixtureStore(pool: Pool): FixtureStore {
   return {
     async readStored(season: number) {
@@ -74,7 +91,7 @@ export function pgFixtureStore(pool: Pool): FixtureStore {
       for (const match of matches) {
         dedupedByUid.set(match.match_uid, match);
       }
-      const uniqueMatches = [...dedupedByUid.values()];
+      let uniqueMatches = [...dedupedByUid.values()];
       const seasons = [...new Set(uniqueMatches.map((match) => match.season))].sort(
         (a, b) => a - b
       );
@@ -86,6 +103,20 @@ export function pgFixtureStore(pool: Pool): FixtureStore {
           await client.query('SELECT pg_advisory_xact_lock($1, $2)', [FIXTURE_LOCK_CLASS, season]);
         }
         const nowIso = new Date().toISOString();
+
+        // A row with a result or stats is never taken out of the fixture (`leftoverMatches`).
+        const leftovers = uniqueMatches.filter(
+          (match) => match.data_source === UNLISTED_DATA_SOURCE
+        );
+        if (leftovers.length > 0) {
+          const kept = await matchesWithRecords(
+            client,
+            leftovers.map((match) => match.match_uid)
+          );
+          uniqueMatches = uniqueMatches.filter(
+            (match) => match.data_source !== UNLISTED_DATA_SOURCE || !kept.has(match.match_uid)
+          );
+        }
 
         for (let offset = 0; offset < uniqueMatches.length; offset += UPSERT_BATCH_SIZE) {
           const batch = uniqueMatches.slice(offset, offset + UPSERT_BATCH_SIZE);

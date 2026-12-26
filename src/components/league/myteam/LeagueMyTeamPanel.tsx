@@ -160,6 +160,12 @@ export function LeagueMyTeamPanel(props: {
                 </div>
                 <div className="min-w-0 space-y-4">
                   <MyTeamLineupTable team={team} />
+                  {data.departedPlayers?.length ? (
+                    <p className="text-sm text-muted-foreground">
+                      Players marked “Left squad” were locked in when they left your team, so they
+                      keep their spot for this round.
+                    </p>
+                  ) : null}
 
                   <MyTeamBenchTable team={team} data={data} />
                 </div>

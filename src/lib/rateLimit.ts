@@ -2,6 +2,7 @@ import { isIP } from 'node:net';
 import type { NextRequest } from 'next/server';
 import { logger } from './logger';
 import { redisClient } from './redis';
+import { withRedisTimeout } from './redisTimeout';
 
 /**
  * Fixed-window rate limiting with the counters in Redis, so every web instance shares one budget and
@@ -16,14 +17,6 @@ const fallbackCounters = new Map<string, { count: number; expiresAt: number }>()
 const lastUnavailableLogAt = new Map<RedisUnavailableBehaviour, number>();
 
 class RateLimitStoreUnavailableError extends Error {}
-
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`Redis did not answer within ${ms} ms`)), ms);
-  });
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
-}
 
 const MAX_FALLBACK_COUNTERS = 10_000;
 
@@ -76,7 +69,7 @@ export async function countRateLimitHit({
     failure = `Redis client is ${redis.status}`;
   } else if (redis) {
     try {
-      const results = await withTimeout(
+      const results = await withRedisTimeout(
         redis
           .multi()
           .incr(bucketKey)

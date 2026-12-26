@@ -320,7 +320,8 @@ export function withMetrics<TArgs extends any[], TResult>(
       throw error;
     } finally {
       const responseTime = Date.now() - startTime;
-      await metricsCollector.recordRequest(responseTime, isError);
+      // Never awaited: a slow Redis must not hold back a finished reply. It handles its own errors.
+      void metricsCollector.recordRequest(responseTime, isError);
 
       if (name) {
         logger.debug(`${name} completed`, { responseTime, isError });

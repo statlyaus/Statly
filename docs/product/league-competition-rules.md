@@ -82,7 +82,8 @@ values are draws. Screens follow the stored direction: the draft
 room's category sort puts the best value first (lowest for `LOW_WINS`), and the matchup totals mark
 each `LOW_WINS` category as "lower wins". Statly Z, the default draft and waiver ranking and the
 auto-pick choice, sums each selected category's z-score against the available pool, negated for a
-`LOW_WINS` category, so a higher value there lowers the score. Its breakdown shows the raw stat and
+`LOW_WINS` category, so a higher value there lowers the score. Disposal efficiency is scored by volume,
+as on Rankings (see [fantasy model](../domain/fantasy-model.md#matchup-calculation)). Its breakdown shows the raw stat and
 the signed z-score, so the entries add up to the total.
 
 A `LOW_WINS` counting category is summed like any other: an empty lineup slot or a starter who did not
@@ -103,7 +104,9 @@ because a missing finalist gives the opponent a walkover (owner decision, 2026-1
 - A team forfeits only when the active season's draft is `COMPLETED`, every AFL match in the round is
   final with its stats loaded, and the team has no lineup players and no roster rows after default
   lineups were made. Until then the matchup stays unscored, because the team may still add players.
-- A team that has roster rows but no lineup does not forfeit. That is a data error, so its matchup, and
+- A team whose whole squad joined too late to play the round (see [default lineups](#lineups-and-locks)) had
+  nobody to field, so it forfeits the same way.
+- Any other team that has roster rows but no lineup does not forfeit. That is a data error, so its matchup, and
   the round, stay open. The same goes for a matchup where one team is empty and the other has players
   but no lineup.
 - In a finals round, a team that has left the league forfeits even if it still holds players, whenever
@@ -152,9 +155,21 @@ current value is accepted, so the commissioner can still save the rest of the fo
 - A removed manager can rejoin before publication with the current invite code. They come back as a plain
   manager: co-commissioner powers end with the old membership. Active teams in a league never share a
   name, whether it is set on joining, by the owner or by the manager.
+- A commissioner moving a league can paste its teams, or last season's ladder, when creating it. Each
+  imported team (`LeagueMigrationSlot`) keeps a spot in the league until its manager joins with the
+  invite link and picks it, or the owner removes it. Once every other spot is
+  taken, a new manager has to pick an imported team, and the league cannot be made smaller than its
+  members plus its unclaimed teams. Two people picking the same team are settled under the League row
+  lock: the first to join gets it and the other is told it has gone.
+- When the manager of an imported team leaves or is removed before the draft, the team can be claimed
+  again. Unclaimed teams lapse when the league starts its next season.
+- Anyone holding the invite link sees the league before signing in: its name, categories, scoring mode,
+  spots, draft time, and the imported teams with their coach names. No member names or account details
+  are included (`src/server/leagues/invitePreview.ts`).
 - Deleting a Statly account is refused, with nothing changed, while any of the account's leagues has
   a draft that has started and not finished (409, code `draft-running`, naming the league). Otherwise
-  each league is handled under its League row lock: the membership ends; before the draft, the team
+  each league is handled under its League row lock: the membership ends and every open trade to or
+  from the team closes as `INVALIDATED` (reason `PARTICIPANT_INACTIVE`), in the same transaction; before the draft, the team
   leaves the draft order, a departing Bloodsucker is cleared, as when a manager leaves, and a
   published fixture is withdrawn; after the draft, the order, slots and fixture stay. A league the account owned passes to an active co-commissioner,
   else the active manager who joined first (ties by user id), and keeps its owner only when nobody
@@ -297,8 +312,12 @@ one `LeagueBite` row, unique per `(roundId, matchupId)`.
   - `BITE_NOT_OPEN`: the bite is done, or changed since it was read.
   - `EARLIER_BITE_PENDING`: an older open bite comes first (E7, oldest grant first).
   - `BITE_SUSPENDED`: its matchup is not FINAL (E5).
-  - `ROUND_IN_PROGRESS`: any round is between its first lock and its end (E8, no bites during lock
-    periods; this replaces the per-player lock check for bites).
+  - `ROUND_IN_PROGRESS`: the newest started round is between its first lock and its end (E8, no
+    bites during lock periods; this replaces the per-player lock check for bites), or a postponed
+    match of an earlier round is being played.
+  - `MOVE_TIMING_EXPIRED`: a round locked or a match started while the bite waited for the League
+    row. Nothing changed; the same command can be sent again.
+  - `TIMING_UNAVAILABLE` (503): an earlier round is still open and its match times cannot be read.
   - `ROSTER_CHANGED`: a player is no longer where the bite expects him.
   - `LEAGUE_BUSY` (503): round scoring or another move still held the League row after 8 seconds.
     Nothing changed; the same command can be sent again. Bite commands, the auto-bite and waiver
@@ -312,7 +331,8 @@ one `LeagueBite` row, unique per `(roundId, matchupId)`.
   player takes the outgoing player's slot when he is listed for it (UTIL and interchange take
   anyone); if he is not listed for a DEF, MID, RUC or FWD slot, that slot is left empty and he is
   on the bench for the manager to place, the same position rule a lineup save enforces. Scored and
-  locked lineups never change. Pending trades
+  locked lineups never change. In an
+  [earlier round still open](#earlier-rounds-still-open) a bite only takes players out. Pending trades
   with either player are invalidated and pending waiver claims that would drop either player are
   rejected, both with reason `PLAYER_BITTEN`. The bite records the taken player's slot in the
   victim's lineup for that round, a `BLOODSUCKER_BITE` team action is written, and after commit one
@@ -388,8 +408,8 @@ one `LeagueBite` row, unique per `(roundId, matchupId)`.
     failing (see the [monitoring runbook](../runbooks/monitoring-and-alerts.md#bloodsucker-sweep)).
     Other leagues' bites run regardless.
   - A bite whose matchup is not FINAL (E5), or behind an older unexecuted bite (E7), waits for a
-    later sweep. Lock periods come from the stored round windows, so no live match timing is read;
-    any other failure stops that league's sweep at that bite, as described above. A sweep that
+    later sweep. Lock periods come from the stored round windows; match times are read only while an
+    earlier round is still open, and a bite waits for a later sweep when they cannot be read. Any other failure stops that league's sweep at that bite, as described above. A sweep that
     cannot get the League row within 20 seconds skips the bite without failing; the next run
     takes it.
 
@@ -577,10 +597,49 @@ a round whose whole lineup has locked (the Thursday lock or a round deadline has
 the manager can no longer fill his slot there; he leaves the later rounds. Owned by
 `src/server/leagues/playerMoveLock.ts`.
 
+Match timing is read before the move takes the League row lock, and the wait for that lock can last
+many seconds. The check therefore also returns the next round lock (the Thursday lock or a round
+deadline) or start, and the move compares it with the clock once it holds the lock, without reading
+match timing again (`src/server/leagues/moveTimingGuard.ts`). If that time has passed, nobody moves:
+
+- A drop, add, bite, trade acceptance or commissioner approval answers 409, "Nobody moved: the round
+  just locked or a match just started. Try again." The next try judges the move afresh: it is
+  refused for the usual reason if one of its own players has started, and otherwise goes ahead and
+  leaves a locked lineup as it is.
+- The trade cron and the auto-bite leave the move for their next run.
+- A waiver run reads the timing again and judges the same claim before any later one, so waiver
+  order holds.
+
+### Earlier rounds still open
+
+A postponed AFL match keeps its round, so a fantasy round can still be open after a later one has
+started. The round in progress is always the newest one that has started; an older open round never
+takes its place. In every round a player scores for one team at most, and points from a match he has
+played stay with the team he played it for:
+
+- An earlier open round holds only the players of a match being played, for three hours from its
+  start. Players who have
+  finished their match there, or are still waiting for it, can be moved.
+- A move takes the player out of his old team's lineup there only if his match in that round has not
+  started. The fixture decides that, not the row's `lockedAt`, which can hold the time the match was
+  first set down for. Whole-locked rounds stay as they are. Without a readable fixture the move is
+  refused (503).
+- A lineup save refuses a player who is in another team's lineup for the round.
+- A player who was locked in a round's lineup when he left the squad keeps his spot in it. A save
+  never removes him, need not name him, and cannot use his spot; My Team shows him there as locked,
+  marked "Left squad", with a line that says why.
+
+A default lineup stands in for the one the coach could have had. It leaves out a player who is in
+another team's lineup for the round, and one who joined the squad (by trade, waiver, free agency or a
+bite, not the draft or the Bloodsucker's auto-fill) after the round locked or, when players lock one by one, after his own match
+started. Each default is written under the League row lock against the roster of that moment; if the
+league is busy it waits for the next run. Owned by `src/server/leagues/defaultLineups.ts`.
+
 A lineup save takes the League row lock that drops, trades, waiver awards and add-and-drops take,
 then re-reads the roster before it writes. A roster move therefore either commits first, and the save
 answers 409 asking the manager to try again, or waits until the lineup is stored and then removes the
-departed player from it, so a saved open-round lineup never names a player who has left the roster.
+departed player from it, so a saved open-round lineup names a player who has left the roster only
+if he had already played.
 A save that cannot get the row within 8 seconds (round scoring holds it) answers 409 with a "try
 again" message and stores nothing. Owned by `saveMemberLineup` in
 `src/server/leagues/lineupService.ts`.
@@ -611,6 +670,11 @@ round has ended.
 
 Autosub results must be deterministic and auditable from saved lineup state, fixture/participation
 evidence, slot eligibility, and candidate order.
+
+When two scoring runs of a round overlap, the first to make an autosub scores the round. The other
+stands down: it scores nothing and answers `OVERTAKEN_BY_ANOTHER_RUN` (409 on the commissioner route).
+The scheduled job reports that round as `stoodDownRound`, not as scored or failed, and leaves the
+league's later rounds to the other run or its next one.
 
 ## Standings and finals
 

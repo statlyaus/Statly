@@ -1,7 +1,10 @@
 import type { Prisma } from '@prisma/client';
 
 import { requireActiveSeasonId } from '@/server/leagues/activeSeason';
-import { removePlayersFromOpenLineups } from '@/server/leagues/playerMoveLock';
+import {
+  removePlayersFromOpenLineups,
+  type EarlierRoundGames,
+} from '@/server/leagues/playerMoveLock';
 import { invalidatePendingTradesForPlayers } from '@/server/leagues/pendingTradeInvalidation';
 
 /** A dropped player stays on waivers this long before free agency. */
@@ -16,12 +19,14 @@ export interface RosterDropInput {
   rowPlayerId?: string;
   /** Stored on the DROP_PLAYER action; `playerId` is always set to the canonical id. */
   details?: Record<string, unknown>;
+  /** From the game-lock check (`findPlayersLockedForMove`), run with the same `now`. */
+  earlierRounds: readonly EarlierRoundGames[];
   now?: Date;
 }
 
 /**
  * Removes one player from a member's roster inside the caller's transaction: the roster row, his
- * unlocked lineup rows from the round in progress onward, the pending trades that hold him, and a
+ * lineup rows for games still to start (`removePlayersFromOpenLineups`), the pending trades that hold him, and a
  * DROP_PLAYER action that is his waiver hold. All of it commits together, so a reported drop always has its hold. Returns null when
  * the player is not on that member's roster in that league. The caller holds the League row lock
  * and has already run the freeze, window and game-lock checks.
@@ -41,7 +46,13 @@ export async function dropRosterPlayerInTransaction(
   if (removed.count === 0) return null;
 
   const playerIds = [...new Set([rowPlayerId, playerId])];
-  await removePlayersFromOpenLineups(tx, { leagueId, memberId, playerIds, now });
+  await removePlayersFromOpenLineups(tx, {
+    leagueId,
+    memberId,
+    playerIds,
+    earlierRounds: input.earlierRounds,
+    now,
+  });
 
   const seasonId = await requireActiveSeasonId(tx, leagueId);
   // An offer holding him can no longer complete, so it leaves every inbox now, not at accept.

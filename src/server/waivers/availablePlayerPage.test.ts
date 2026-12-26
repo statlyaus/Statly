@@ -57,6 +57,26 @@ describe('waiver available-player page', () => {
     expect(ids(pageAvailablePlayers(players, { limit: 5, cursor: 'p1' }))).toHaveLength(5);
   });
 
+  it('puts players with no stats after everyone with stats, however low they rank', () => {
+    const pool = [
+      { ...player('n1', 'Aaron Newlisted', 'Carlton', 'MID', 0), statlyZScore: null },
+      player('p6', 'Below Average', 'Carlton', 'MID', -3),
+      ...players,
+      { ...player('n2', 'Adam Newlisted', 'Carlton', 'MID', 0), statlyZScore: undefined },
+    ];
+
+    expect(ids(pageAvailablePlayers(pool, { limit: 10 }))).toEqual([
+      'p5',
+      'p3',
+      'p1',
+      'p2',
+      'p4',
+      'p6',
+      'n1',
+      'n2',
+    ]);
+  });
+
   it('sorts the whole pool by name, position or club before paging', () => {
     const first = (sort: string) => ids(pageAvailablePlayers(players, { limit: 1, sort }))[0];
 

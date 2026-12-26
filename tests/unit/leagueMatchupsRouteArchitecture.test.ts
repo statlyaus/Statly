@@ -40,7 +40,17 @@ vi.mock('@/server/leagues/competitionService', () => ({
   deleteCompetitionFixture: mocks.deleteCompetitionFixture,
 }));
 
-import { PATCH, POST, PUT } from '@/app/api/leagues/[id]/competition/route';
+vi.mock('@/server/leagues/membership', () => ({
+  getLeagueMembershipAccess: mocks.getLeagueMembership,
+}));
+
+vi.mock('@/server/leagues/matchupReadModel', () => ({ loadLeagueMatchupReadModel: vi.fn() }));
+
+import { GET, PATCH, POST, PUT } from '@/app/api/leagues/[id]/competition/route';
+import { GET as GET_MATCHUPS, POST as POST_MATCHUPS } from '@/app/api/leagues/[id]/matchups/route';
+
+const UNCONFIRMED_CHANGE =
+  'We cannot confirm your change was saved. Reload the page to check, then try again.';
 
 function readRepoFile(path: string): string {
   return readFileSync(join(process.cwd(), path), 'utf8');
@@ -115,6 +125,30 @@ describe('league matchup API route architecture', () => {
     expect(lineupRoute).toContain('export async function PATCH');
 
     expect(competitionRoute).toContain('export async function PATCH');
+  });
+
+  it.each([
+    ['matchups GET', GET_MATCHUPS, 'Matchups did not load. Try again in a few minutes.'],
+    [
+      'matchups POST',
+      POST_MATCHUPS,
+      'Your request did not go through. Nothing was saved. Try again in a few minutes.',
+    ],
+    ['competition GET', GET, 'Competition settings did not load. Try again in a few minutes.'],
+    ['competition PUT', PUT, UNCONFIRMED_CHANGE],
+    ['competition POST', POST, UNCONFIRMED_CHANGE],
+    ['competition PATCH', PATCH, UNCONFIRMED_CHANGE],
+  ])('answers %s with a JSON error when the database is down', async (_name, handler, error) => {
+    mocks.getLeagueMembership.mockRejectedValue(new Error("Can't reach database server"));
+
+    const response = requireResponse(
+      await handler(new NextRequest('http://localhost/api/leagues/league-1/any'), {
+        params: Promise.resolve({ id: 'league-1' }),
+      })
+    );
+
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toEqual({ error });
   });
 
   it('returns 400 for malformed competition mutation JSON without invoking a service', async () => {

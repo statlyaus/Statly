@@ -379,6 +379,33 @@ describe('LeagueMyTeamPanel', () => {
     expect(screen.getByRole('row', { name: 'MID 1: empty' })).toBeInTheDocument();
   });
 
+  it('shows the spot of a player who played and then left the squad as taken', async () => {
+    const base = payload();
+    const [player, ...squad] = base.data.rosterPlayers;
+    authenticatedFetchMock.mockImplementation(() =>
+      respond(
+        payload({
+          players: [
+            { playerId: 'def-1', slot: 'DEF', slotIndex: 0, lockedAt: '2026-10-01T09:30:00.000Z' },
+          ],
+          rosterPlayers: squad,
+          departedPlayers: [player],
+        })
+      )
+    );
+
+    render(<LeagueMyTeamPanel leagueId="league-1" currentUserId="user-1" />);
+    const row = await screen.findByRole('row', { name: 'DEF 1: Dee Fender' });
+    expect(within(row).getByText('Left squad')).toBeInTheDocument();
+    expect(screen.getByText(/so they keep their spot for this round/)).toBeInTheDocument();
+    expect(within(row).getAllByText('Locked').length).toBeGreaterThan(0);
+    expect(within(row).queryByRole('button')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'DEF 1: Dee Fender, locked, left your squad' })
+    ).toBeDisabled();
+    expect(screen.queryByRole('row', { name: 'Bench: Dee Fender' })).toBeNull();
+  });
+
   it('presents an unsaved default team as ready, and flags players out of position', async () => {
     authenticatedFetchMock.mockImplementation(() =>
       respond(

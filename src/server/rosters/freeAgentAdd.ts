@@ -3,6 +3,10 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 import { findBiteFreeze } from '@/server/leagues/bitePending';
 import { INTERACTIVE_LEAGUE_LOCK, lockLeagueRowOrBusy } from '@/server/leagues/leagueRowLock';
+import {
+  hasMoveTimingExpired,
+  MOVE_TIMING_EXPIRED_MESSAGE,
+} from '@/server/leagues/moveTimingGuard';
 import { describeLockedPlayers, findPlayersLockedForMove } from '@/server/leagues/playerMoveLock';
 import { getTransactionWindow } from '@/server/leagues/transactionWindow';
 import {
@@ -226,6 +230,7 @@ export async function addFreeAgentToRoster(
           memberId: member.id,
           playerId: drop.playerId,
           rowPlayerId: dropRowPlayerId,
+          earlierRounds: lock.earlierRounds,
           now: input.now,
         })
       : null;
@@ -238,9 +243,19 @@ export async function addFreeAgentToRoster(
     }
 
     const rosterPlayer = await tx.leagueRosterPlayer.create({
-      data: { leagueId, memberId: member.id, playerId, acquiredBy: 'FREE_AGENT' },
+      data: {
+        leagueId,
+        memberId: member.id,
+        playerId,
+        acquiredBy: 'FREE_AGENT',
+        acquiredAt: input.now,
+      },
       select: { id: true },
     });
+    // Checked here for both kinds of add: a plain one waits for the League row at the insert above.
+    if (hasMoveTimingExpired(lock)) {
+      throw new FreeAgentAddError('PLAYER_LOCKED', MOVE_TIMING_EXPIRED_MESSAGE, 409);
+    }
     if (!drop) {
       // A plain add holds no League lock until this insert, whose foreign key takes one until commit.
       // If it waited there while the owner started the next season, that season's roster stays empty.

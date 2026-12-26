@@ -19,11 +19,21 @@ interface LineupPlayerAssignment {
 }
 
 const ACTIVE_SLOTS = new Set<LeagueLineupSlot>(AUTOSUB_ACTIVE_SLOT_ORDER);
-const AUTOSUB_STALE_STATE_ERROR = 'Autosub assignments changed before they could be persisted.';
+
+/**
+ * The lineup changed between the caller reading it and this write, usually because an overlapping
+ * scoring run made the same autosubs. The write is rolled back, so the caller can stand down.
+ */
+export class AutosubStaleStateError extends Error {
+  constructor() {
+    super('Autosub assignments changed before they could be persisted.');
+    this.name = 'AutosubStaleStateError';
+  }
+}
 
 function assertSingleAutosubWrite(count: number): void {
   if (count !== 1) {
-    throw new Error(AUTOSUB_STALE_STATE_ERROR);
+    throw new AutosubStaleStateError();
   }
 }
 
@@ -74,7 +84,7 @@ export async function resolveAndPersistLineupAutosubs({
       select: { id: true },
     });
     if (!lineup) {
-      throw new Error(AUTOSUB_STALE_STATE_ERROR);
+      throw new AutosubStaleStateError();
     }
 
     const assignmentIds = [
@@ -102,7 +112,7 @@ export async function resolveAndPersistLineupAutosubs({
       const outgoing = playersById.get(decision.outgoingPlayerId);
       const replacement = playersById.get(decision.replacementPlayerId);
       if (!outgoing || !replacement) {
-        throw new Error(AUTOSUB_STALE_STATE_ERROR);
+        throw new AutosubStaleStateError();
       }
 
       const persistedOutgoing = persistedAssignmentById.get(outgoing.id);
@@ -117,7 +127,7 @@ export async function resolveAndPersistLineupAutosubs({
         persistedReplacement.slot !== 'INTERCHANGE' ||
         persistedReplacement.slotIndex !== decision.interchangeIndex
       ) {
-        throw new Error(AUTOSUB_STALE_STATE_ERROR);
+        throw new AutosubStaleStateError();
       }
 
       const outgoingTemporaryMove = await tx.leagueLineupPlayer.updateMany({

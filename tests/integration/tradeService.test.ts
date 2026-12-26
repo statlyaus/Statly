@@ -479,6 +479,7 @@ describe.sequential('league trade service transactions', () => {
         leagueId: ids.league,
         memberId: ids.firstMember,
         playerId: ids.firstPlayer,
+        earlierRounds: [],
         now,
       })
     );

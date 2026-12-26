@@ -62,6 +62,7 @@ const EARLIER = `${P}-a-league`;
 async function removeFixture() {
   await prisma.$transaction(async (tx) => {
     const leagueIds = [LEAGUE, EARLIER];
+    await tx.leagueTradeThread.deleteMany({ where: { leagueId: { in: leagueIds } } });
     await tx.leagueCompetitionAudit.deleteMany({ where: { leagueId: { in: leagueIds } } });
     await tx.draftOrder.deleteMany({ where: { draft: { leagueId: { in: leagueIds } } } });
     await tx.draft.deleteMany({ where: { leagueId: { in: leagueIds } } });
@@ -151,6 +152,45 @@ async function seed(status: DraftStatus, options: { bloodsucker?: string } = {})
   });
 }
 
+/** A second league the second and third coaches are in, owned by the second. */
+async function seedEarlierLeague() {
+  await prisma.leagueSettings.create({
+    data: {
+      id: `${EARLIER}-settings`,
+      rosterSize: 2,
+      benchSize: 0,
+      maxTeams: 3,
+      pickSeconds: 60,
+      positionLimitsJson: {},
+      draftType: DraftType.SNAKE,
+      pickOrder: PickOrder.MANUAL,
+      waiverRule: WaiverRule.ROLLING,
+      startAt: new Date(),
+      timeZone: 'Australia/Melbourne',
+    },
+  });
+  await prisma.league.create({
+    data: {
+      id: EARLIER,
+      name: 'Earlier league',
+      inviteCode: 'INTACCT2',
+      ownerId: users[1],
+      settingsId: `${EARLIER}-settings`,
+      categoriesJson: [],
+    },
+  });
+  await prisma.leagueMember.createMany({
+    data: [1, 2].map((i) => ({
+      id: `${EARLIER}-member-${i}`,
+      leagueId: EARLIER,
+      userId: users[i],
+      role: i === 1 ? LeagueRole.OWNER : LeagueRole.MANAGER,
+      teamName: `Earlier team ${i}`,
+      draftSlot: i,
+    })),
+  });
+}
+
 const order = async () =>
   (
     await prisma.draftOrder.findMany({
@@ -176,6 +216,26 @@ beforeEach(async () => {
 afterAll(removeFixture);
 
 describe('deleting an account that is in a fantasy league', () => {
+  it("clears the coach's nickname from the imported team they claimed", async () => {
+    await seed(DraftStatus.COMPLETED);
+    await prisma.leagueMigrationSlot.create({
+      data: {
+        leagueId: LEAGUE,
+        teamName: 'Bontempelli FC',
+        placeholderCoach: 'Bazza',
+        status: 'CLAIMED',
+        claimedByMemberId: members[1],
+        claimedAt: new Date(),
+      },
+    });
+
+    await deleteAccountForUser(users[1]);
+
+    expect(
+      await prisma.leagueMigrationSlot.findFirstOrThrow({ where: { leagueId: LEAGUE } })
+    ).toMatchObject({ teamName: 'Deleted team', placeholderCoach: null, status: 'CLAIMED' });
+  });
+
   it.each([
     ['a manager', DraftStatus.LIVE, 1],
     ['the owner', DraftStatus.PAUSED, 0],
@@ -196,41 +256,7 @@ describe('deleting an account that is in a fantasy league', () => {
 
   it('rolls back a league it already handled when a later league refuses', async () => {
     await seed(DraftStatus.LIVE);
-    await prisma.leagueSettings.create({
-      data: {
-        id: `${EARLIER}-settings`,
-        rosterSize: 2,
-        benchSize: 0,
-        maxTeams: 3,
-        pickSeconds: 60,
-        positionLimitsJson: {},
-        draftType: DraftType.SNAKE,
-        pickOrder: PickOrder.MANUAL,
-        waiverRule: WaiverRule.ROLLING,
-        startAt: new Date(),
-        timeZone: 'Australia/Melbourne',
-      },
-    });
-    await prisma.league.create({
-      data: {
-        id: EARLIER,
-        name: 'Earlier league',
-        inviteCode: 'INTACCT2',
-        ownerId: users[1],
-        settingsId: `${EARLIER}-settings`,
-        categoriesJson: [],
-      },
-    });
-    await prisma.leagueMember.createMany({
-      data: [1, 2].map((i) => ({
-        id: `${EARLIER}-member-${i}`,
-        leagueId: EARLIER,
-        userId: users[i],
-        role: i === 1 ? LeagueRole.OWNER : LeagueRole.MANAGER,
-        teamName: `Earlier team ${i}`,
-        draftSlot: i,
-      })),
-    });
+    await seedEarlierLeague();
     await prisma.session.create({
       data: { userId: users[1], jwtId: `${P}-jwt`, expiresAt: new Date(Date.now() + 86_400_000) },
     });
@@ -245,6 +271,76 @@ describe('deleting an account that is in a fantasy league', () => {
     expect(earlier.ownerId).toBe(users[1]);
     expect(earlier.members.every((member) => member.isActive)).toBe(true);
     expect(await prisma.session.count({ where: { userId: users[1] } })).toBe(1);
+  });
+
+  it('closes every open trade with the coach, in each of their leagues, and no other', async () => {
+    await seed(DraftStatus.COMPLETED);
+    await seedEarlierLeague();
+    await activateLeagueSeason(prisma, EARLIER);
+    const openTrade = async (
+      leagueId: string,
+      [proposerMemberId, recipientMemberId]: [string, string],
+      status: 'OPEN' | 'PENDING_VETO_REVIEW' = 'OPEN'
+    ) => {
+      const { activeSeasonId } = await prisma.league.findUniqueOrThrow({
+        where: { id: leagueId },
+        select: { activeSeasonId: true },
+      });
+      const thread = await prisma.leagueTradeThread.create({
+        data: {
+          leagueId,
+          seasonId: activeSeasonId!,
+          memberOneId: proposerMemberId,
+          memberTwoId: recipientMemberId,
+          status,
+        },
+      });
+      const offer = await prisma.leagueTradeOffer.create({
+        data: {
+          threadId: thread.id,
+          sequence: 1,
+          proposerMemberId,
+          recipientMemberId,
+          status: status === 'OPEN' ? 'PROPOSED' : 'ACCEPTED',
+          expiresAt: new Date(Date.now() + 72 * 3_600_000),
+          reviewMode: 'VETO',
+          reviewHours: 24,
+          vetoThreshold: 1,
+        },
+      });
+      await prisma.leagueTradeThread.update({
+        where: { id: thread.id },
+        data: { currentOfferId: offer.id },
+      });
+      return thread.id;
+    };
+    const closing = [
+      await openTrade(LEAGUE, [members[0], members[1]]),
+      await openTrade(LEAGUE, [members[1], members[2]]),
+      await openTrade(LEAGUE, [members[2], members[1]], 'PENDING_VETO_REVIEW'),
+      await openTrade(EARLIER, [`${EARLIER}-member-2`, `${EARLIER}-member-1`]),
+    ];
+    const between = await openTrade(LEAGUE, [members[0], members[2]]);
+
+    await deleteAccountForUser(users[1]);
+
+    const threads = await prisma.leagueTradeThread.findMany({
+      where: { id: { in: closing } },
+      include: { currentOffer: true, events: true, outboxEvents: true },
+    });
+    expect(threads).toHaveLength(4);
+    for (const thread of threads) {
+      expect(thread).toMatchObject({
+        status: 'INVALIDATED',
+        currentOffer: { status: 'INVALIDATED' },
+        events: [{ eventType: 'INVALIDATED', reasonCode: 'PARTICIPANT_INACTIVE' }],
+        outboxEvents: [{ eventType: 'trade:invalidated', leagueId: thread.leagueId }],
+      });
+      expect(thread.resolvedAt).not.toBeNull();
+    }
+    await expect(
+      prisma.leagueTradeThread.findUniqueOrThrow({ where: { id: between } })
+    ).resolves.toMatchObject({ status: 'OPEN' });
   });
 
   it('takes a manager out of a draft order that has not started', async () => {

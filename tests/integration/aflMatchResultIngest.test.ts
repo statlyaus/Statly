@@ -259,4 +259,41 @@ describe('AflMatchResult ingest on PostgreSQL', () => {
       'Operator recorded the game as abandoned: Geelong 83 v Gold Coast 77 is now Geelong v Gold Coast abandoned'
     );
   });
+
+  it('a score posted after the game was recorded as abandoned replaces that record', async () => {
+    // Footywire's id differs from the operator's, and it may list the clubs the other way round.
+    for (const [homeTeam, awayTeam] of [
+      ['Geelong', 'Gold Coast'],
+      ['Gold Coast', 'Geelong'],
+    ]) {
+      await cleanup();
+      await recordAbandonedResult(
+        { season: SEASON, round: 5, homeTeam, awayTeam },
+        { store, fetchedAt: FETCHED_AT }
+      );
+      await expect(
+        ingestResultRows(roundRows(), { store, fetchedAt: FETCHED_AT })
+      ).resolves.toMatchObject({ inserted: 8, superseded: 1 });
+      const rows = await prisma.aflMatchResult.findMany({
+        where: { season: SEASON, matchUid: { contains: 'GEE' } },
+        orderBy: { matchId: 'asc' },
+      });
+      expect(rows).toMatchObject([
+        { matchId: '90004', status: 'FINAL', homePoints: 83, supersededById: null },
+        { status: 'ABANDONED', supersededById: rows[0].id },
+      ]);
+      await expect(
+        ingestResultRows(roundRows(), { store, fetchedAt: FETCHED_AT })
+      ).resolves.toMatchObject({ inserted: 0, superseded: 0, unchanged: 9 });
+    }
+  });
+
+  it('records an abandoned Opening Round game', async () => {
+    await expect(
+      recordAbandonedResult(
+        { season: SEASON, round: 0, homeTeam: 'Geelong', awayTeam: 'Gold Coast' },
+        { store, fetchedAt: FETCHED_AT }
+      )
+    ).resolves.toMatchObject({ inserted: 1 });
+  });
 });

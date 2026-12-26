@@ -7,6 +7,7 @@ import type {
 import { prisma } from '@/lib/prisma';
 
 import { aflMatchJoinKey } from './aflMatchJoinKey';
+import { LISTED_AFL_MATCHES } from './listedAflMatches';
 
 /**
  * Server-side reads of the ETL round data (AFL fixtures and player match stats) from PostgreSQL
@@ -84,7 +85,9 @@ export async function getRoundMatchesResult(
   try {
     const [rows, abandoned] = await Promise.all([
       prisma.aflMatch.findMany({
-        where: { season, roundNumber: round },
+        // A match moved to another round leaves a row here that will never be played: counting it
+        // would hold the fantasy round open.
+        where: { season, roundNumber: round, ...LISTED_AFL_MATCHES },
         orderBy: [{ startTimeUtc: 'asc' }, { matchUid: 'asc' }],
       }),
       prisma.aflMatchResult.findMany({

@@ -1,6 +1,12 @@
 import 'server-only';
 
 import { getPlayerPosition } from '@/lib/playerPositionMapping';
+import {
+  addRatioGame,
+  pooledRatio,
+  ratioImpacts,
+  type RatioTotals,
+} from '@/lib/players/ratioStats';
 import { prisma } from '@/lib/prisma';
 import { normalizeCategoryDirections } from '@/server/leagues/categoryDirections';
 import type { CategoryDirection } from '@/server/leagues/scoringTypes';
@@ -190,8 +196,7 @@ export async function getCategoryRankings({
       position: string;
       games: number;
       totals: Record<RankingCategory, number>;
-      ratioNumerators: Record<RankingCategory, number>;
-      ratioDenominators: Record<RankingCategory, number>;
+      ratios: Record<RankingCategory, RatioTotals>;
       gamesReported: Record<RankingCategory, number>;
     }
   >();
@@ -217,8 +222,7 @@ export async function getCategoryRankings({
       position: canonicalPosition || getPlayerPosition(rawPosition),
       games: 0,
       totals: perCategory(activeCategories, () => 0),
-      ratioNumerators: perCategory(activeCategories, () => 0),
-      ratioDenominators: perCategory(activeCategories, () => 0),
+      ratios: perCategory(activeCategories, () => ({ numerator: 0, denominator: 0, games: 0 })),
       gamesReported: perCategory(activeCategories, () => 0),
     };
 
@@ -230,12 +234,9 @@ export async function getCategoryRankings({
     for (const category of activeCategories) {
       const aggregation = categoryAggregation(category);
       if (aggregation.kind === 'ratio') {
-        const num = readStat(statValues, aggregation.numerator);
-        const den = readStat(statValues, aggregation.denominator);
-        if (num === null || den === null || den <= 0) continue;
-        aggregate.ratioNumerators[category] += num;
-        aggregate.ratioDenominators[category] += den;
-        aggregate.gamesReported[category] += 1;
+        const ratio = aggregate.ratios[category];
+        addRatioGame(ratio, aggregation, (stat) => readStat(statValues, stat));
+        aggregate.gamesReported[category] = ratio.games;
         continue;
       }
 
@@ -254,8 +255,7 @@ export async function getCategoryRankings({
       perGameStats: perCategory(activeCategories, (category) => {
         const aggregation = categoryAggregation(category);
         if (aggregation.kind === 'ratio') {
-          const den = data.ratioDenominators[category];
-          return den > 0 ? (data.ratioNumerators[category] / den) * aggregation.scale : null;
+          return pooledRatio(data.ratios[category], aggregation.scale);
         }
         return data.gamesReported[category] > 0
           ? data.totals[category] / data.gamesReported[category]
@@ -265,7 +265,11 @@ export async function getCategoryRankings({
 
   const leagueAverages = perCategory<number | null>(activeCategories, () => null);
   const stdDevs = perCategory<number | null>(activeCategories, () => null);
-  const ratioLeagueRates = perCategory<number | null>(activeCategories, () => null);
+  const categoryImpacts = perCategory(activeCategories, (category) =>
+    categoryAggregation(category).kind === 'ratio'
+      ? ratioImpacts(allPlayers.map((player) => player.ratios[category]))
+      : null
+  );
   const ratioImpactMeans = perCategory<number | null>(activeCategories, () => null);
 
   // Compute league-wide means and standard deviations on the full player pool before any position
@@ -273,21 +277,13 @@ export async function getCategoryRankings({
   activeCategories.forEach((cat) => {
     const aggregation = categoryAggregation(cat);
     if (aggregation.kind === 'ratio') {
-      const totalNum = allPlayers.reduce((sum, p) => sum + p.ratioNumerators[cat], 0);
-      const totalDen = allPlayers.reduce((sum, p) => sum + p.ratioDenominators[cat], 0);
-      if (totalDen <= 0) return;
-
-      const leagueRate = totalNum / totalDen;
-      ratioLeagueRates[cat] = leagueRate;
-      leagueAverages[cat] = leagueRate * aggregation.scale;
+      const pool = categoryImpacts[cat];
+      if (!pool) return;
+      leagueAverages[cat] = pool.leagueRate * aggregation.scale;
 
       const impacts = allPlayers
-        .filter((p) => p.gamesReported[cat] > 0 && p.ratioDenominators[cat] > 0)
-        .map(
-          (p) =>
-            (p.ratioNumerators[cat] - leagueRate * p.ratioDenominators[cat]) / p.gamesReported[cat]
-        );
-      if (impacts.length === 0) return;
+        .map((p) => pool.impactOf(p.ratios[cat]))
+        .filter((impact): impact is number => impact !== null);
       const mean = impacts.reduce((sum, val) => sum + val, 0) / impacts.length;
       const variance =
         impacts.reduce((sum, val) => sum + Math.pow(val - mean, 2), 0) / impacts.length;
@@ -319,14 +315,9 @@ export async function getCategoryRankings({
       const aggregation = categoryAggregation(cat);
 
       if (aggregation.kind === 'ratio') {
-        const leagueRate = ratioLeagueRates[cat];
+        const rawImpact = categoryImpacts[cat]?.impactOf(player.ratios[cat]) ?? null;
         const impactMean = ratioImpactMeans[cat];
-        if (leagueRate === null || impactMean === null || player.gamesReported[cat] <= 0) {
-          return { perGame: null, zScore: null };
-        }
-        const rawImpact =
-          (player.ratioNumerators[cat] - leagueRate * player.ratioDenominators[cat]) /
-          player.gamesReported[cat];
+        if (rawImpact === null || impactMean === null) return { perGame: null, zScore: null };
         const adjustedImpact = shrinkToLeagueAverage(
           rawImpact,
           player.gamesReported[cat],

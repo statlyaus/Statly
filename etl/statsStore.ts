@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 
-import type { FixtureMatch } from './fixtureIngest';
+import { type FixtureMatch, UNLISTED_DATA_SOURCE } from './fixtureIngest';
 import type { PlayerRow, ProcessedStats } from './normalizePlayerRow';
 
 const STATS_LOCK_CLASS = 1294;
@@ -54,8 +54,8 @@ export function pgStatsStore(pool: Pool): StatsStore {
       }>(
         `SELECT "matchUid", "homeTeam", "awayTeam", "status"
            FROM "AflMatch"
-          WHERE "season" = $1 AND "roundNumber" = $2`,
-        [season, round]
+          WHERE "season" = $1 AND "roundNumber" = $2 AND "dataSource" <> $3`,
+        [season, round, UNLISTED_DATA_SOURCE]
       );
       return rows.map((row) => ({
         match_uid: row.matchUid,

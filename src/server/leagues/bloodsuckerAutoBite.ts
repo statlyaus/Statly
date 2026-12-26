@@ -25,6 +25,7 @@ import {
 import { normalizeCategoryDirections } from './categoryDirections';
 import { parseLeagueCategories } from './defaultLineups';
 import { LeagueBusyError, SCHEDULED_LEAGUE_LOCK } from './leagueRowLock';
+import { loadEarlierRoundGames, type EarlierRoundGamesResult } from './playerMoveLock';
 import { publishLeagueSystemMessage } from './social/socialSystemEvents';
 
 /**
@@ -151,7 +152,12 @@ export type AutoBiteOutcome =
   | { kind: 'SKIPPED'; reason: string };
 
 /** Codes that mean "not this sweep": the next sweep looks again. Anything else fails the league. */
-const WAIT_CODES = new Set(['BITE_NOT_OPEN', 'EARLIER_BITE_PENDING', 'BITE_SUSPENDED']);
+const WAIT_CODES = new Set([
+  'BITE_NOT_OPEN',
+  'EARLIER_BITE_PENDING',
+  'BITE_SUSPENDED',
+  'MOVE_TIMING_EXPIRED',
+]);
 
 export const BITE_CANCELLED_NO_PAIR = 'NO_PAIR';
 /**
@@ -168,9 +174,14 @@ async function rosterIds(tx: Transaction, leagueId: string, memberId: string) {
   return rows.map((row) => row.playerId);
 }
 
-/** E8: from a round's first lock until it ends, no bite runs. */
-function roundInProgress(tx: Transaction, bite: LeagueBite, now: Date): Promise<boolean> {
-  return assertNoRoundInProgress(tx, bite.leagueId, now).then(
+/** E8: from a round's first lock until it ends, or during a postponed match, no bite runs. */
+function roundInProgress(
+  tx: Transaction,
+  bite: LeagueBite,
+  now: Date,
+  earlier: EarlierRoundGamesResult
+): Promise<boolean> {
+  return assertNoRoundInProgress(tx, bite.leagueId, now, earlier).then(
     () => false,
     (error: unknown) => {
       if (error instanceof BiteError && error.code === 'ROUND_IN_PROGRESS') return true;
@@ -183,15 +194,24 @@ function roundInProgress(tx: Transaction, bite: LeagueBite, now: Date): Promise<
 export async function autoBite(
   candidate: LeagueBite,
   scores: () => Promise<LeagueScores>,
-  now: Date
+  now: Date,
+  nowTakenAt = Date.now()
 ): Promise<AutoBiteOutcome> {
-  // A bite already waiting skips the stats read while its round is still in progress.
-  if (candidate.status === 'WAITING_LOCK' && (await roundInProgress(prisma, candidate, now))) {
-    return { kind: 'SKIPPED', reason: 'ROUND_IN_PROGRESS' };
+  const earlier = await loadEarlierRoundGames(candidate.leagueId, now, nowTakenAt);
+  if (!earlier.ok) {
+    logger.warn('Bloodsucker auto-bite waits for match timing', { biteId: candidate.id });
+    return { kind: 'SKIPPED', reason: 'TIMING_UNAVAILABLE' };
   }
-  // Loaded before the transaction so the League lock is never held across the stats read.
-  const leagueScores = await scores();
   try {
+    // A bite already waiting skips the stats read while its round is still in progress.
+    if (
+      candidate.status === 'WAITING_LOCK' &&
+      (await roundInProgress(prisma, candidate, now, earlier))
+    ) {
+      return { kind: 'SKIPPED', reason: 'ROUND_IN_PROGRESS' };
+    }
+    // Loaded before the transaction so the League lock is never held across the stats read.
+    const leagueScores = await scores();
     return await prisma.$transaction(async (tx) => {
       const bite = await lockBite(tx, candidate, SCHEDULED_LEAGUE_LOCK.waitMs);
       const due =
@@ -200,7 +220,7 @@ export async function autoBite(
       await assertOldestOpenBite(tx, bite);
       await assertMatchupFinal(tx, bite);
 
-      if (await roundInProgress(tx, bite, now)) {
+      if (await roundInProgress(tx, bite, now, earlier)) {
         if (bite.status === 'WAITING_LOCK') {
           return { kind: 'SKIPPED', reason: 'ROUND_IN_PROGRESS' } as const;
         }
@@ -273,7 +293,11 @@ export async function autoBite(
       const reason = bite.status === 'WAITING_LOCK' ? 'LOCK_RELEASED' : 'DEADLINE';
 
       const takenSlot = await takenSlotOf(tx, bite, pair.takenPlayerId);
-      const swap = await swapBitePlayers(tx, bite, { ...pair, now });
+      const swap = await swapBitePlayers(tx, bite, {
+        ...pair,
+        earlierRounds: earlier.earlierRounds,
+        now,
+      });
       const updated = await tx.leagueBite.update({
         where: { id: bite.id },
         data: {
@@ -407,6 +431,7 @@ export async function sweepDueBloodsuckerBites(
   now = new Date(),
   run: typeof autoBite = autoBite
 ): Promise<BloodsuckerBiteSweepResult> {
+  const nowTakenAt = Date.now();
   const candidates = await prisma.leagueBite.findMany({
     where: {
       OR: [{ status: 'OPEN', deadlineAt: { lte: now } }, { status: 'WAITING_LOCK' }],
@@ -452,7 +477,7 @@ export async function sweepDueBloodsuckerBites(
     };
     for (const bite of bites) {
       try {
-        const outcome = await run(bite, scores, now);
+        const outcome = await run(bite, scores, now, nowTakenAt);
         if (outcome.kind === 'AUTO_EXECUTED') {
           result.autoExecutedBiteIds.push(bite.id);
           await afterBiteCommitted(outcome.bite, 'executed', { auto: true });

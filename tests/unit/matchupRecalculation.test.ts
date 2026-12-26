@@ -424,6 +424,7 @@ describe('recalculateLeagueRoundMatchups AFL round mapping', () => {
       leagueId: 'league-1',
       round: 4,
       memberIds: ['member-1', 'member-2'],
+      nobodyEligible: new Set(),
     });
   });
 
@@ -648,6 +649,7 @@ describe('recalculateLeagueRoundMatchups AFL round mapping', () => {
         leagueId: 'league-1',
         round: 4,
         memberIds: [],
+        nobodyEligible: new Set(),
       });
     });
   });

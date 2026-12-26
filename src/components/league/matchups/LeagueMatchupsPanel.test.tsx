@@ -8,7 +8,7 @@ import { LeagueMatchupsPanel, LIVE_SCORING_REFRESH_MS } from './LeagueMatchupsPa
 
 type Status = 'SCHEDULED' | 'LIVE' | 'FINAL';
 
-function respond(status: Status) {
+function respond(status: Status, roundStartsAt?: string) {
   return () =>
     Promise.resolve({
       ok: true,
@@ -17,6 +17,7 @@ function respond(status: Status) {
         data: {
           round: 3,
           availableRounds: [3],
+          roundContext: roundStartsAt ? { startsAt: roundStartsAt } : null,
           matchups: [
             {
               id: 'm1',
@@ -55,6 +56,17 @@ function row(
 async function totalsTable() {
   return within(await screen.findByRole('table', { name: /totals by scoring category/i }));
 }
+
+describe('LeagueMatchupsPanel failed load', () => {
+  it('says so in plain words when the reply has no body', async () => {
+    authenticatedFetchMock.mockReset().mockResolvedValue(new Response(null, { status: 500 }));
+    render(<LeagueMatchupsPanel leagueId="league-1" currentUserId="user-1" />);
+
+    expect(
+      await screen.findByText('Matchups did not load. Try again in a few minutes.')
+    ).toBeInTheDocument();
+  });
+});
 
 describe('LeagueMatchupsPanel category totals', () => {
   beforeEach(() => {
@@ -304,6 +316,33 @@ describe('LeagueMatchupsPanel live refresh', () => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     await waitFor(() => expect(authenticatedFetchMock).toHaveBeenCalledTimes(2));
+  });
+
+  it('starts refreshing by itself once the round starts, and asks for nothing before', async () => {
+    const setIntervalSpy = vi.spyOn(window, 'setInterval');
+    const startsAt = new Date(Date.now() + LIVE_SCORING_REFRESH_MS * 2.5).toISOString();
+    authenticatedFetchMock.mockImplementation(respond('SCHEDULED', startsAt));
+    render(<LeagueMatchupsPanel leagueId="league-1" currentUserId="user-1" />);
+    await waitFor(() => expect(authenticatedFetchMock).toHaveBeenCalledTimes(1));
+    await livePollingStarted(setIntervalSpy);
+
+    await act(async () => {
+      vi.advanceTimersByTime(LIVE_SCORING_REFRESH_MS * 2);
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(authenticatedFetchMock).toHaveBeenCalledTimes(1);
+
+    authenticatedFetchMock.mockImplementation(respond('LIVE', startsAt));
+    await act(async () => {
+      vi.advanceTimersByTime(LIVE_SCORING_REFRESH_MS);
+    });
+    expect(authenticatedFetchMock).toHaveBeenCalledTimes(2);
+    expect(await totalsTable()).toBeTruthy();
+
+    await act(async () => {
+      vi.advanceTimersByTime(LIVE_SCORING_REFRESH_MS);
+    });
+    expect(authenticatedFetchMock).toHaveBeenCalledTimes(3);
   });
 
   it('does not poll when no matchup is live', async () => {
@@ -572,6 +611,70 @@ describe('LeagueMatchupsPanel player rows and the league scoreboard', () => {
 
     expect(await screen.findByText(/You have no matchup this round/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Pie Night/ })).toBeInTheDocument();
+  });
+
+  it('does not refresh a finished round for a coach who had a bye in it', async () => {
+    authenticatedFetchMock.mockImplementation(
+      answer(
+        payload({
+          roundContext: { startsAt: '2026-04-01T09:00:00.000Z' },
+          leagueMatchups: [{ ...summary('m2', 'Pie Night', 'Seagull FC', false), status: 'FINAL' }],
+          matchups: [
+            {
+              id: 'b1',
+              round: 3,
+              status: 'SCHEDULED',
+              byeMember: { id: 'h', teamName: 'Ball Magnets' },
+            },
+          ],
+        })
+      )
+    );
+    render(<LeagueMatchupsPanel leagueId="l" currentUserId="u" />);
+    expect(await screen.findByText('Ball Magnets has a bye')).toBeInTheDocument();
+    const loads = authenticatedFetchMock.mock.calls.length;
+
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(authenticatedFetchMock).toHaveBeenCalledTimes(loads);
+  });
+
+  it('gives a coach with a bye a way back to it after opening another matchup', async () => {
+    const other = summary('m2', 'Pie Night', 'Seagull FC', false);
+    const viewerBye = { id: 'b1', teamName: 'Ball Magnets', teamLogoUrl: null };
+    const bye = payload({
+      leagueMatchups: [other],
+      viewerBye,
+      matchups: [{ id: 'b1', round: 3, byeMember: { id: 'h', teamName: 'Ball Magnets' } }],
+    });
+    authenticatedFetchMock.mockImplementation(answer(bye));
+    render(<LeagueMatchupsPanel leagueId="l" currentUserId="u" />);
+    expect(await screen.findByText('Ball Magnets has a bye')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Your bye/ })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    authenticatedFetchMock.mockImplementation(
+      answer({ ...payload(), leagueMatchups: [other], viewerBye, matchups: [{ id: 'm2' }] })
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Pie Night/ }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Your bye/ })).toHaveAttribute(
+        'aria-pressed',
+        'false'
+      )
+    );
+
+    authenticatedFetchMock.mockImplementation(answer(bye));
+    fireEvent.click(screen.getByRole('button', { name: /Your bye/ }));
+    expect(await screen.findByText('Ball Magnets has a bye')).toBeInTheDocument();
+    expect(authenticatedFetchMock).toHaveBeenLastCalledWith(
+      '/api/leagues/l/matchups?round=3',
+      {},
+      'u'
+    );
   });
 
   it('marks the numbers a refresh changed, and only those', async () => {
