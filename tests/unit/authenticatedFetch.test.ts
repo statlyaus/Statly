@@ -11,6 +11,7 @@ vi.mock('@/lib/firebase/clientAuth', () => ({
     get currentUser() {
       return firebaseMocks.hasCurrentUser ? { getIdToken: firebaseMocks.getIdToken } : null;
     },
+    authStateReady: () => Promise.resolve(),
   },
 }));
 

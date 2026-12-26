@@ -12,6 +12,7 @@ import { clearSignInExpired, isSignInExpired } from '@/lib/signInExpiry';
 
 const firebaseMocks = vi.hoisted(() => ({
   currentUser: null as null | { getIdToken: (force?: boolean) => Promise<string> },
+  restoreSignIn: async () => undefined as void,
 }));
 
 vi.mock('@/lib/firebase/clientAuth', () => ({
@@ -19,6 +20,7 @@ vi.mock('@/lib/firebase/clientAuth', () => ({
     get currentUser() {
       return firebaseMocks.currentUser;
     },
+    authStateReady: () => firebaseMocks.restoreSignIn(),
   },
 }));
 
@@ -218,6 +220,28 @@ describe('fetchApi', () => {
     const [, init] = fetchMock.mock.calls[1];
     expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer fresh-token');
     expect(isSignInExpired()).toBe(false);
+  });
+
+  it('waits for the saved sign-in before calling a refused request expired', async () => {
+    firebaseMocks.restoreSignIn = async () => {
+      firebaseMocks.currentUser = { getIdToken: async () => 'restored-token' };
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('{"error":"Unauthorized"}', { status: 401 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ success: true }), {
+          headers: { 'content-type': 'application/json' },
+        })
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(fetchApi('leagues/league-1/draft')).resolves.toEqual({ success: true });
+
+    const [, init] = fetchMock.mock.calls[1];
+    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer restored-token');
+    expect(isSignInExpired()).toBe(false);
+    firebaseMocks.restoreSignIn = async () => undefined;
   });
 
   it('reports an expired sign-in and keeps the 401 status when the retry is refused too', async () => {

@@ -127,6 +127,7 @@ describe('Wave 10A HIG: LeagueTabNav consolidation and notification preferences'
 
       render(<LeagueTabNav activeTab="overview" tabGroups={grouped} onTabChange={onTabChange} />);
 
+      const moreButton = await screen.findByRole('button', { name: /More/i });
       const nav = screen.getByRole('navigation', { name: 'League sections' });
       const topLevelButtons = nav.querySelectorAll('button');
       // 6 primary tabs + 1 More menu button
@@ -137,7 +138,6 @@ describe('Wave 10A HIG: LeagueTabNav consolidation and notification preferences'
         'page'
       );
 
-      const moreButton = screen.getByRole('button', { name: /More/i });
       expect(moreButton).toHaveTextContent('4 unread');
       expect(moreButton).not.toHaveAttribute('aria-current');
 
@@ -155,7 +155,7 @@ describe('Wave 10A HIG: LeagueTabNav consolidation and notification preferences'
 
       render(<LeagueTabNav activeTab="draft" tabGroups={grouped} onTabChange={vi.fn()} />);
 
-      const moreButton = screen.getByRole('button', { name: /More: Draft/i });
+      const moreButton = await screen.findByRole('button', { name: /More: Draft/i });
       expect(moreButton).toHaveAttribute('aria-current', 'page');
 
       await user.click(moreButton);

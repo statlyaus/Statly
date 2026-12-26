@@ -65,12 +65,12 @@ describe('app shell landmarks', () => {
     );
   });
 
-  it('exposes the primary navigation as a navigation landmark', () => {
+  it('exposes the primary navigation as a navigation landmark', async () => {
     renderShell();
 
     const nav = screen.getByRole('navigation', { name: 'Main' });
     expect(within(nav).getByRole('link', { name: 'Dashboard' })).toBeInTheDocument();
-    expect(within(nav).getByRole('button', { name: /Tools/ })).toBeInTheDocument();
+    expect(await within(nav).findByRole('button', { name: /Tools/ })).toBeInTheDocument();
   });
 });
 
@@ -98,10 +98,10 @@ describe('Tools menu', () => {
     expect(screen.getByRole('navigation', { name: 'Menu' })).toBeInTheDocument();
   });
 
-  it('reports its expanded state and controls the menu it opens', () => {
+  it('reports its expanded state and controls the menu it opens', async () => {
     renderShell();
 
-    const trigger = screen.getByRole('button', { name: /Tools/ });
+    const trigger = await screen.findByRole('button', { name: /Tools/ });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
     fireEvent.click(trigger);
@@ -119,7 +119,7 @@ describe('Tools menu', () => {
     const user = userEvent.setup();
     renderShell();
 
-    const trigger = screen.getByRole('button', { name: /Tools/ });
+    const trigger = await screen.findByRole('button', { name: /Tools/ });
     await user.click(trigger);
     const menuId = trigger.getAttribute('aria-controls') as string;
     const firstItem = document.getElementById(menuId)?.querySelector('a');
@@ -135,7 +135,7 @@ describe('Tools menu', () => {
     const user = userEvent.setup();
     renderShell();
 
-    const trigger = screen.getByRole('button', { name: /Tools/ });
+    const trigger = await screen.findByRole('button', { name: /Tools/ });
     await user.click(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
 

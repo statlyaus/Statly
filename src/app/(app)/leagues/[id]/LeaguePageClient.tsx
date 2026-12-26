@@ -8,6 +8,7 @@ import Alert from '@/components/ui/Alert';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { Spinner } from '@/components/ui/Spinner';
 import LeagueTabs from '@/components/league/LeagueTabs';
+import type { LeagueOverviewSnapshot } from '@/components/league/overview/overviewSnapshot';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type {
   LeagueTradeCentreSnapshot,
@@ -26,6 +27,7 @@ interface Props {
   initialTradeCentre?: LeagueTradeCentreSnapshot | null;
   initialTradeCentreError?: string | null;
   initialTradeDigest?: LeagueTradeDigest | null;
+  initialOverview?: LeagueOverviewSnapshot | null;
   initialTab?: string;
 }
 
@@ -38,6 +40,7 @@ export default function LeaguePageClient({
   initialTradeCentre,
   initialTradeCentreError,
   initialTradeDigest,
+  initialOverview,
   initialTab,
 }: Props) {
   const { user, loading: authLoading } = useAuth();
@@ -209,6 +212,7 @@ export default function LeaguePageClient({
           initialTradeCentre={initialTradeCentre}
           initialTradeCentreError={initialTradeCentreError}
           initialTradeDigest={initialTradeDigest}
+          initialOverview={initialOverview}
           initialTab={initialTab}
         />
       </div>

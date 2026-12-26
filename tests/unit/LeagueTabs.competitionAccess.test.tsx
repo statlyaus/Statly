@@ -104,7 +104,7 @@ describe('LeagueTabs co-commissioner competition access', () => {
     render(<LeagueTabs league={league} members={[coCommissioner]} currentUserId="co-user" />);
 
     expect(await screen.findByTestId('competition-settings-panel')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'More: Competition rules' })).toHaveAttribute(
+    expect(await screen.findByRole('button', { name: 'More: Competition rules' })).toHaveAttribute(
       'aria-current',
       'page'
     );

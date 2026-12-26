@@ -15,7 +15,8 @@ function hasStoredJsonArray(value: unknown): boolean {
 }
 
 async function main() {
-  const { adminAuth, adminDb } = await import('../../src/lib/firebaseAdmin');
+  const { adminAuth } = await import('../../src/lib/firebaseAdmin');
+  const { adminDb } = await import('../../src/lib/firebaseAdminFirestore');
   const { prisma } = await import('../../src/lib/prisma');
   const {
     DEVELOPMENT_AUTH_DISPLAY_NAME,

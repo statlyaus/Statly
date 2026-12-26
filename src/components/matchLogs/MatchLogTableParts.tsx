@@ -1,6 +1,5 @@
 'use client';
 
-import { motion } from 'framer-motion';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { focusOutline } from '@/components/ui/controlStyles';
 import type { SortDirection, SortField } from './matchLogTableTypes';
@@ -36,13 +35,13 @@ export const SortButton = ({
     {children}
     <span className="sr-only">, sort by {label ?? field}</span>
     {sortField === field && (
-      <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ duration: 0.2 }}>
+      <span>
         {sortDirection === 'asc' ? (
           <ChevronUp aria-hidden="true" className="w-4 h-4" />
         ) : (
           <ChevronDown aria-hidden="true" className="w-4 h-4" />
         )}
-      </motion.div>
+      </span>
     )}
   </button>
 );

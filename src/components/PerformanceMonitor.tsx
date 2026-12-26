@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect } from 'react';
-import { initializePerformanceMonitoring } from '@/lib/performance';
 
 interface PerformanceMonitorProps {
   enableAnalytics?: boolean;
@@ -24,13 +23,18 @@ export function PerformanceMonitor({
   sampleRate = 1.0,
 }: PerformanceMonitorProps) {
   useEffect(() => {
-    // Initialize performance monitoring on the client side
-    initializePerformanceMonitoring({
-      enableAnalytics,
-      enableConsoleLogging,
-      enableLocalStorage: false,
-      sampleRate,
-    });
+    // Loaded after the page is interactive. The browser keeps the earlier paint and shift entries,
+    // so starting late loses no measurement.
+    void import('@/lib/performance')
+      .then(({ initializePerformanceMonitoring }) =>
+        initializePerformanceMonitoring({
+          enableAnalytics,
+          enableConsoleLogging,
+          enableLocalStorage: false,
+          sampleRate,
+        })
+      )
+      .catch(() => undefined);
   }, [enableAnalytics, enableConsoleLogging, sampleRate]);
 
   // This component doesn't render anything

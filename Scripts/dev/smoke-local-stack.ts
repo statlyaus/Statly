@@ -57,12 +57,9 @@ async function assertAuthLogin(email: string, password: string): Promise<void> {
 }
 
 async function main() {
-  const { adminDb } = await import('../../src/lib/firebaseAdmin');
-  const {
-    DEVELOPMENT_AUTH_EMAIL,
-    DEVELOPMENT_AUTH_USER_ID,
-    resolveLocalDevelopmentAuthPhrase,
-  } = await import('../../src/lib/devAuth');
+  const { adminDb } = await import('../../src/lib/firebaseAdminFirestore');
+  const { DEVELOPMENT_AUTH_EMAIL, DEVELOPMENT_AUTH_USER_ID, resolveLocalDevelopmentAuthPhrase } =
+    await import('../../src/lib/devAuth');
   const localAuthPhrase = resolveLocalDevelopmentAuthPhrase();
 
   await assertFetchOk('Next app', `${BASE_URL}/`);
@@ -81,11 +78,15 @@ async function main() {
   }
   console.log(`[local-smoke] Firestore seeded user: ${DEVELOPMENT_AUTH_USER_ID}`);
 
-  const draftResponse = await assertFetchOk('Create full local test draft', `${BASE_URL}/api/create-test-draft`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({}),
-  });
+  const draftResponse = await assertFetchOk(
+    'Create full local test draft',
+    `${BASE_URL}/api/create-test-draft`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    }
+  );
   const draftPayload = asRecord(await draftResponse.json());
   const data = asRecord(draftPayload.data);
   const draft = asRecord(data.draft);

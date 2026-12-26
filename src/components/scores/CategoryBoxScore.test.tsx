@@ -15,6 +15,12 @@ const lostGoals: BoxScoreCategory = {
 const opponentRow = () => within(screen.getByRole('table')).getByRole('row', { name: /^Opp/ });
 
 describe('CategoryBoxScore', () => {
+  it('can be reached and scrolled from the keyboard', () => {
+    render(<CategoryBoxScore caption="Round 1" categories={[lostGoals]} />);
+
+    expect(screen.getByRole('group', { name: 'Round 1' })).toHaveAttribute('tabindex', '0');
+  });
+
   it('names the opponent as the winner of a category you lost', () => {
     render(<CategoryBoxScore caption="Round 1" categories={[lostGoals]} />);
 

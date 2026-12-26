@@ -9,6 +9,8 @@ const migratedFiles = [
   'src/components/draft/DraftTradesExplorer.tsx',
   'src/components/draft/DraftTradesExplorerHero.tsx',
   'src/components/draft/DraftTradesExplorerFilters.tsx',
+  'src/components/draft/DraftTradesClubFilter.tsx',
+  'src/components/draft/DraftTradesClubFilterFace.tsx',
   'src/components/draft/DraftTradesMobileList.tsx',
   'src/components/draft/DraftTradesDesktopList.tsx',
   'src/components/draft/DraftTradesDetailRail.tsx',

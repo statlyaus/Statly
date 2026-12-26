@@ -8,7 +8,6 @@ import { TippingAppShell } from '@/components/tipping/TippingAppShell';
 import { PageErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
-import MotionPreferenceProvider from '@/providers/MotionPreferenceProvider';
 
 export const metadata: Metadata = {
   title: {
@@ -32,12 +31,10 @@ export default async function TippingRouteLayout({
 
   return (
     <PageErrorBoundary name="TippingRouteLayout">
-      <MotionPreferenceProvider>
-        <PerformanceMonitor />
-        <AuthProvider initialUserId={userId}>
-          <TippingAppShell>{children}</TippingAppShell>
-        </AuthProvider>
-      </MotionPreferenceProvider>
+      <PerformanceMonitor />
+      <AuthProvider initialUserId={userId}>
+        <TippingAppShell>{children}</TippingAppShell>
+      </AuthProvider>
     </PageErrorBoundary>
   );
 }

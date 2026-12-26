@@ -5,6 +5,9 @@ import type { MultiFactorResolver } from 'firebase/auth';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import { useNotification } from '@/hooks/useNotification';
+// Downloads Firebase Auth with the sign-in page, so a sign-in pop-up opens on the tap itself. Safari
+// blocks one that opens after a wait.
+import '@/lib/firebase/clientAuthSdk';
 import { toSafeRedirect } from '@/lib/safeRedirect';
 import { isEndedSessionError } from '@/lib/signInExpiry';
 import {

@@ -40,7 +40,7 @@ describe('MainNavigation accessibility', () => {
     const user = userEvent.setup();
     render(<MainNavigation />);
 
-    const accountButton = screen.getByRole('button', {
+    const accountButton = await screen.findByRole('button', {
       name: 'Account menu (manager@example.com)',
     });
     expect(accountButton).toHaveAttribute('aria-haspopup', 'menu');

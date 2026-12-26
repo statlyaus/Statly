@@ -3,7 +3,6 @@
 import React from 'react';
 import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
-import { motion } from 'framer-motion';
 
 import { focusOutline } from '@/components/ui/controlStyles';
 
@@ -29,7 +28,6 @@ interface BadgeProps {
   onRemove?: () => void;
   removeLabel?: string;
   className?: string;
-  animate?: boolean;
   href?: string;
   onClick?: () => void;
   disabled?: boolean;
@@ -138,7 +136,6 @@ export default function Badge({
   onRemove,
   removeLabel,
   className = '',
-  animate = false,
   href,
   onClick,
   disabled = false,
@@ -214,29 +211,15 @@ export default function Badge({
 
   // Render as link
   if (href && !disabled) {
-    const BadgeElement = (
+    return (
       <a href={href} className={baseClasses} style={style}>
         {content}
       </a>
     );
-
-    return animate ? (
-      <motion.div
-        initial={{ opacity: 0, scale: 0.8 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.8 }}
-        whileHover={{ scale: 1.05 }}
-        whileTap={{ scale: 0.95 }}
-      >
-        {BadgeElement}
-      </motion.div>
-    ) : (
-      BadgeElement
-    );
   }
 
   // Render as button or div
-  const BadgeElement = isClickable ? (
+  return isClickable ? (
     <button type="button" onClick={handleClick} className={baseClasses} style={style}>
       {content}
     </button>
@@ -244,20 +227,6 @@ export default function Badge({
     <span className={baseClasses} style={style}>
       {content}
     </span>
-  );
-
-  return animate ? (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.8 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.8 }}
-      whileHover={isClickable ? { scale: 1.05 } : undefined}
-      whileTap={isClickable ? { scale: 0.95 } : undefined}
-    >
-      {BadgeElement}
-    </motion.div>
-  ) : (
-    BadgeElement
   );
 }
 

@@ -3,7 +3,6 @@
 import React from 'react';
 import type { ReactNode } from 'react';
 import { CheckCircle2, AlertTriangle, Info, XCircle, X } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
 
 import { alertStyles, buttonStyles } from './controlStyles';
 
@@ -52,9 +51,7 @@ export default function Alert({
 
   const handleDismiss = React.useCallback(() => {
     setIsVisible(false);
-    setTimeout(() => {
-      onDismiss?.();
-    }, 150); // Wait for animation to complete
+    onDismiss?.();
   }, [onDismiss]);
 
   React.useEffect(() => {
@@ -70,47 +67,41 @@ export default function Alert({
   const tone = ALERT_TONES[type];
   const Icon = tone.icon;
 
+  if (!isVisible) return null;
+
   return (
-    <AnimatePresence>
-      {isVisible && (
-        <motion.div
-          initial={{ opacity: 0, y: -10, scale: 0.95 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -10, scale: 0.95 }}
-          transition={{ duration: 0.15, ease: 'easeOut' }}
-          className={`relative flex items-start gap-3 p-4 text-sm ${alertStyles({ tone: tone.tone })} ${
-            floating ? 'rounded-cut-float shadow-hard' : ''
-          } ${className}`}
-          role={type === 'error' ? 'alert' : 'status'}
-          aria-live={type === 'error' ? undefined : 'polite'}
-        >
-          <div className="flex-shrink-0">
-            <Icon aria-hidden="true" className={`w-5 h-5 ${tone.iconClasses}`} />
-          </div>
+    <div
+      className={`animate-in fade-in-0 relative flex items-start gap-3 p-4 text-sm ${alertStyles({ tone: tone.tone })} ${
+        floating ? 'rounded-cut-float shadow-hard' : ''
+      } ${className}`}
+      role={type === 'error' ? 'alert' : 'status'}
+      aria-live={type === 'error' ? undefined : 'polite'}
+    >
+      <div className="flex-shrink-0">
+        <Icon aria-hidden="true" className={`w-5 h-5 ${tone.iconClasses}`} />
+      </div>
 
-          <div className="flex-1 min-w-0">
-            {title && <h3 className="text-sm font-semibold mb-1">{title}</h3>}
+      <div className="flex-1 min-w-0">
+        {title && <h3 className="text-sm font-semibold mb-1">{title}</h3>}
 
-            {children && <div className="text-sm">{children}</div>}
+        {children && <div className="text-sm">{children}</div>}
 
-            {actions && <div className="mt-4">{actions}</div>}
-          </div>
+        {actions && <div className="mt-4">{actions}</div>}
+      </div>
 
-          {dismissible && (
-            <div className="flex-shrink-0">
-              <button
-                type="button"
-                onClick={handleDismiss}
-                className={buttonStyles({ variant: 'ghost', size: 'xs' })}
-                aria-label="Dismiss alert"
-              >
-                <X aria-hidden="true" className="w-4 h-4" />
-              </button>
-            </div>
-          )}
-        </motion.div>
+      {dismissible && (
+        <div className="flex-shrink-0">
+          <button
+            type="button"
+            onClick={handleDismiss}
+            className={buttonStyles({ variant: 'ghost', size: 'xs' })}
+            aria-label="Dismiss alert"
+          >
+            <X aria-hidden="true" className="w-4 h-4" />
+          </button>
+        </div>
       )}
-    </AnimatePresence>
+    </div>
   );
 }
 
@@ -197,29 +188,19 @@ interface AlertContainerProps {
 export function AlertContainer({ alerts, onRemove }: AlertContainerProps) {
   return (
     <div className="fixed top-28 right-4 z-50 w-full max-w-[min(24rem,calc(100vw-2rem))] space-y-2 print:hidden">
-      <AnimatePresence>
-        {alerts.map((alert) => (
-          <motion.div
-            key={alert.id}
-            layout
-            initial={{ opacity: 0, x: 50, y: -20 }}
-            animate={{ opacity: 1, x: 0, y: 0 }}
-            exit={{ opacity: 0, x: 50, y: -20 }}
-            transition={{ duration: 0.2, ease: 'easeOut' }}
-          >
-            <Alert
-              type={alert.type}
-              title={alert.title}
-              dismissible={alert.dismissible}
-              autoHideDuration={alert.autoHideDuration}
-              floating
-              onDismiss={() => onRemove(alert.id)}
-            >
-              {alert.message}
-            </Alert>
-          </motion.div>
-        ))}
-      </AnimatePresence>
+      {alerts.map((alert) => (
+        <Alert
+          key={alert.id}
+          type={alert.type}
+          title={alert.title}
+          dismissible={alert.dismissible}
+          autoHideDuration={alert.autoHideDuration}
+          floating
+          onDismiss={() => onRemove(alert.id)}
+        >
+          {alert.message}
+        </Alert>
+      ))}
     </div>
   );
 }

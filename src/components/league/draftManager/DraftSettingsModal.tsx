@@ -2,7 +2,6 @@
 
 import { useEffect, useId, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { motion } from 'framer-motion';
 import { Play, X } from 'lucide-react';
 import { DraftScheduleField } from '@/components/draft/DraftScheduleField';
 import { buttonStyles, floatingStyles } from '@/components/ui/controlStyles';
@@ -53,19 +52,13 @@ export function DraftSettingsModal({ manager }: { manager: DraftManagerState }) 
   }, []);
 
   const modalContent = (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
-    >
-      <motion.div
+    <div className="animate-in fade-in-0 fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4">
+      <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
-        initial={{ scale: 0.95, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
         style={
           visualViewport.height !== null
             ? ({
@@ -168,8 +161,8 @@ export function DraftSettingsModal({ manager }: { manager: DraftManagerState }) 
             )}
           </button>
         </div>
-      </motion.div>
-    </motion.div>
+      </div>
+    </div>
   );
 
   if (typeof document !== 'undefined') {

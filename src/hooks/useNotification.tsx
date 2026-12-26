@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 
 import { buttonStyles, floatingStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
@@ -88,56 +87,49 @@ export function NotificationToast({
     'top-left': 'top-4 left-4',
   };
 
+  if (!notification.show) return null;
+
   return (
-    <AnimatePresence>
-      {notification.show && (
-        <motion.div
-          initial={{ opacity: 0, y: -50, scale: 0.9 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -50, scale: 0.9 }}
-          className={cn('fixed z-50', positionClasses[position], className)}
-        >
-          <div
-            // An ink toast with a cobalt shadow; the icon is sun on ink, and the role and words carry
-            // the type.
-            className={cn(
-              floatingStyles({ tone: 'ink' }),
-              'max-w-sm px-4 py-3 [&_svg]:text-primary'
-            )}
+    <div className={cn('fixed z-50', positionClasses[position], className)}>
+      <div
+        // An ink toast with a cobalt shadow; the icon is sun on ink, and the role and words carry
+        // the type.
+        className={cn(
+          floatingStyles({ tone: 'ink' }),
+          'animate-in fade-in-0 slide-in-from-top-12 max-w-sm px-4 py-3 [&_svg]:text-primary'
+        )}
+      >
+        <div className="flex items-center gap-2">
+          {notification.type === 'success' && (
+            <CheckCircle2 aria-hidden="true" className="w-5 h-5" />
+          )}
+          {notification.type === 'error' && (
+            <AlertTriangle aria-hidden="true" className="w-5 h-5" />
+          )}
+          {notification.type === 'info' && <Info aria-hidden="true" className="w-5 h-5" />}
+          {/* The live region holds only the words, so Dismiss is not read out with them. */}
+          <span
+            role={notification.type === 'error' ? 'alert' : 'status'}
+            aria-live={notification.type === 'error' ? 'assertive' : 'polite'}
+            aria-atomic="true"
+            className="min-w-0 break-words text-sm font-medium"
           >
-            <div className="flex items-center gap-2">
-              {notification.type === 'success' && (
-                <CheckCircle2 aria-hidden="true" className="w-5 h-5" />
-              )}
-              {notification.type === 'error' && (
-                <AlertTriangle aria-hidden="true" className="w-5 h-5" />
-              )}
-              {notification.type === 'info' && <Info aria-hidden="true" className="w-5 h-5" />}
-              {/* The live region holds only the words, so Dismiss is not read out with them. */}
-              <span
-                role={notification.type === 'error' ? 'alert' : 'status'}
-                aria-live={notification.type === 'error' ? 'assertive' : 'polite'}
-                aria-atomic="true"
-                className="min-w-0 break-words text-sm font-medium"
-              >
-                {notification.message}
-              </span>
-              <button
-                type="button"
-                onClick={onDismiss}
-                aria-label="Dismiss"
-                className={buttonStyles({
-                  variant: 'ghost',
-                  // The ghost hover fill is stone, so the sun icon turns ink to stay legible on it.
-                  className: '-my-2 -mr-2 ml-auto shrink-0 hover:[&_svg]:text-primary-foreground',
-                })}
-              >
-                <X aria-hidden="true" className="size-5" />
-              </button>
-            </div>
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+            {notification.message}
+          </span>
+          <button
+            type="button"
+            onClick={onDismiss}
+            aria-label="Dismiss"
+            className={buttonStyles({
+              variant: 'ghost',
+              // The ghost hover fill is stone, so the sun icon turns ink to stay legible on it.
+              className: '-my-2 -mr-2 ml-auto shrink-0 hover:[&_svg]:text-primary-foreground',
+            })}
+          >
+            <X aria-hidden="true" className="size-5" />
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }

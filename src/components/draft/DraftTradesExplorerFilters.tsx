@@ -1,20 +1,52 @@
 'use client';
 
-import { useId } from 'react';
-import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headlessui/react';
-import { DraftTeamLogo } from '@/components/draft/DraftHubState';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { draftHubSubtlePanelClass } from '@/components/draft/draftHubChrome';
 import { SearchField } from '@/components/ui/SearchField';
-import {
-  buttonStyles,
-  fieldLabelStyles,
-  fieldStyles,
-  floatingStyles,
-  menuItemStyles,
-  noTilt,
-} from '@/components/ui/controlStyles';
+import { buttonStyles, fieldLabelStyles, fieldStyles, noTilt } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
+import { ClubFilterFace, clubFilterButtonProps } from './DraftTradesClubFilterFace';
 import type { DraftTradesExplorerState } from './useDraftTradesExplorerState';
+
+type ClubFilterMenu = typeof import('./DraftTradesClubFilter').DraftTradesClubFilter;
+
+/** The club filter looks finished at once; its menu loads after the page works, not before. */
+function ClubFilter({ explorer }: { explorer: DraftTradesExplorerState }) {
+  const [menu, setMenu] = useState<{ Menu: ClubFilterMenu; focused: boolean } | null>(null);
+  const container = useRef<HTMLDivElement>(null);
+  // A failed download leaves the button, and a tap tries again.
+  const loadMenu = useCallback(() => {
+    import('./DraftTradesClubFilter').then(
+      (module) =>
+        setMenu({
+          Menu: module.DraftTradesClubFilter,
+          focused: Boolean(container.current?.contains(document.activeElement)),
+        }),
+      () => undefined
+    );
+  }, []);
+  useEffect(loadMenu, [loadMenu]);
+  // The menu brings its own button, so keyboard focus moves over to it.
+  useEffect(() => {
+    if (menu?.focused) container.current?.querySelector('button')?.focus();
+  }, [menu]);
+
+  return (
+    <div ref={container} className="contents">
+      {menu ? (
+        <menu.Menu explorer={explorer} />
+      ) : (
+        <button
+          type="button"
+          {...clubFilterButtonProps(explorer.selectedClubLabel)}
+          onClick={loadMenu}
+        >
+          <ClubFilterFace selectedClub={explorer.selectedClub} label={explorer.selectedClubLabel} />
+        </button>
+      )}
+    </div>
+  );
+}
 
 /** Season, club, asset-type and search filters for the trade explorer. */
 export function DraftTradesExplorerFilters({ explorer }: { explorer: DraftTradesExplorerState }) {
@@ -26,14 +58,11 @@ export function DraftTradesExplorerFilters({ explorer }: { explorer: DraftTrades
     selectedClub,
     q,
     selectedType,
-    clubOptions,
     hasClearableFilters,
     newerYear,
     olderYear,
-    selectedClubLabel,
     clearFilters,
     setYear,
-    setClub,
     setType,
   } = explorer;
   const yearSelectId = useId();
@@ -97,99 +126,8 @@ export function DraftTradesExplorerFilters({ explorer }: { explorer: DraftTrades
         </div>
 
         <div className={fieldLabelStyles}>
-          <span className="text-sm font-medium" id="draft-trades-club-filter-label">
-            Club
-          </span>
-          <Listbox value={selectedClub} onChange={setClub}>
-            <div className="relative">
-              <ListboxButton
-                aria-labelledby="draft-trades-club-filter-label draft-trades-club-filter-value"
-                className={cn(fieldStyles(), 'flex items-center justify-between gap-2 text-left')}
-              >
-                <span
-                  id="draft-trades-club-filter-value"
-                  className="flex min-w-0 flex-1 items-center gap-2"
-                >
-                  {selectedClub ? (
-                    <>
-                      <DraftTeamLogo
-                        team={selectedClubLabel}
-                        size={20}
-                        withCircle
-                        decorative
-                        className="shrink-0 bg-background"
-                      />
-                      <span className="truncate">{selectedClubLabel}</span>
-                    </>
-                  ) : (
-                    <span className="truncate text-field-foreground/80">All clubs</span>
-                  )}
-                </span>
-                <span className="shrink-0 text-xs text-muted-foreground" aria-hidden>
-                  ▾
-                </span>
-              </ListboxButton>
-              <ListboxOptions
-                portal
-                anchor="bottom start"
-                transition
-                className={cn(
-                  floatingStyles(),
-                  'z-[120] mt-2 max-h-72 w-[var(--button-width)] min-w-[16rem] origin-top overflow-auto p-2 transition duration-150 ease-out [--anchor-gap:0.5rem] focus:outline-none data-closed:scale-95 data-closed:opacity-0'
-                )}
-              >
-                <ListboxOption value="" className={cn(menuItemStyles(), 'cursor-pointer gap-2')}>
-                  {({ selected }) => (
-                    <>
-                      <span
-                        className="inline-flex size-5 shrink-0 items-center justify-center border border-dashed border-border bg-muted/50 text-xs font-semibold text-muted-foreground"
-                        aria-hidden
-                      >
-                        —
-                      </span>
-                      <span className="truncate">All clubs</span>
-                      <span
-                        className={`ml-auto text-xs font-semibold ${
-                          selected ? '' : 'text-transparent'
-                        }`}
-                        aria-hidden
-                      >
-                        Selected
-                      </span>
-                    </>
-                  )}
-                </ListboxOption>
-                {clubOptions.map((club) => (
-                  <ListboxOption
-                    key={club.slug}
-                    value={club.slug}
-                    className={cn(menuItemStyles(), 'cursor-pointer gap-2')}
-                  >
-                    {({ selected }) => (
-                      <>
-                        <DraftTeamLogo
-                          team={club.name}
-                          size={20}
-                          withCircle
-                          decorative
-                          className="shrink-0 bg-background"
-                        />
-                        <span className="truncate">{club.name}</span>
-                        <span
-                          className={`ml-auto text-xs font-semibold ${
-                            selected ? '' : 'text-transparent'
-                          }`}
-                          aria-hidden
-                        >
-                          Selected
-                        </span>
-                      </>
-                    )}
-                  </ListboxOption>
-                ))}
-              </ListboxOptions>
-            </div>
-          </Listbox>
+          <span className="text-sm font-medium">Club</span>
+          <ClubFilter explorer={explorer} />
         </div>
 
         <label className={fieldLabelStyles}>

@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { getLeagueMembership } from '@/lib/leagueMembership';
-import { adminDb } from '@/lib/firebaseAdmin';
 import { getLeagueMembershipAccess } from '@/server/leagues/membership';
 
 const scheduleDraftStart = vi.fn();
@@ -22,12 +21,6 @@ vi.mock('@/lib/serverAuth', () => ({
   getAuthenticatedUserId: vi.fn(),
 }));
 
-vi.mock('@/lib/firebaseAdmin', () => ({
-  adminDb: {
-    collection: vi.fn(),
-  },
-}));
-
 vi.mock('@/lib/leagueMembership', () => ({
   getLeagueMembership: vi.fn(),
 }));
@@ -39,14 +32,6 @@ vi.mock('@/server/queue/draftQueue', () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   vi.unstubAllEnvs();
-  vi.mocked(adminDb.collection).mockReturnValue({
-    doc: vi.fn().mockReturnValue({
-      get: vi.fn().mockResolvedValue({
-        exists: false,
-        data: () => undefined,
-      }),
-    }),
-  } as never);
 });
 
 describe('draft create authorization architecture', () => {
@@ -97,14 +82,6 @@ describe('draft create authorization architecture', () => {
 
   it('does not grant access from Firestore league ownership when the league has no Prisma row', async () => {
     vi.mocked(prisma.league.findUnique).mockResolvedValue(null);
-    vi.mocked(adminDb.collection).mockReturnValue({
-      doc: vi.fn().mockReturnValue({
-        get: vi.fn().mockResolvedValue({
-          exists: true,
-          data: () => ({ ownerId: 'user-1' }),
-        }),
-      }),
-    } as never);
 
     const access = await getLeagueMembershipAccess('league-1', 'user-1');
 
@@ -114,7 +91,6 @@ describe('draft create authorization architecture', () => {
       isMember: false,
       canManage: false,
     });
-    expect(adminDb.collection).not.toHaveBeenCalled();
     expect(getLeagueMembership).not.toHaveBeenCalled();
   });
 
@@ -135,14 +111,6 @@ describe('draft create authorization architecture', () => {
       isMember: false,
       source: 'none',
     });
-    vi.mocked(adminDb.collection).mockReturnValue({
-      doc: vi.fn().mockReturnValue({
-        get: vi.fn().mockResolvedValue({
-          exists: true,
-          data: () => ({ ownerId: 'user-1' }),
-        }),
-      }),
-    } as never);
 
     const access = await getLeagueMembershipAccess('league-1', 'user-1');
 
@@ -154,7 +122,6 @@ describe('draft create authorization architecture', () => {
       isMember: true,
       canManage: false,
     });
-    expect(adminDb.collection).not.toHaveBeenCalled();
   });
 
   it('returns 401 before parsing or draft side effects when the request is unauthenticated', async () => {

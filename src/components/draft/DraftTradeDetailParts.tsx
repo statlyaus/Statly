@@ -1,6 +1,6 @@
 import { badgeStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
-import type { AflTradeStatlyClubGrade } from '@/server/aflTradeIntelligence/valuation/statlyGradePolicy';
+import type { AflTradeStatlyClubGrade } from '@/lib/aflTradeIntelligence/statlyGrade';
 
 export function StatlyGradeValue({ grade }: { grade: AflTradeStatlyClubGrade | null }) {
   if (!grade?.grade) {

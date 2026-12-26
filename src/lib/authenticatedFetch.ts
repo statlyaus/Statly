@@ -1,4 +1,4 @@
-import { auth } from '@/lib/firebase/clientAuth';
+import { loadClientAuth } from '@/lib/firebase/loadClientAuth';
 import { isDevelopmentAuthEnabled } from '@/lib/devAuth';
 import {
   clearSignInExpired,
@@ -19,6 +19,9 @@ function isInternalApiRequest(input: RequestInfo | URL): boolean {
   }
 }
 
+// If Firebase Auth cannot download, a request still goes out with the session cookie.
+const loadAuthIfReachable = () => loadClientAuth().catch(() => null);
+
 /**
  * Resolve the credential to send with an outgoing request.
  *
@@ -26,7 +29,7 @@ function isInternalApiRequest(input: RequestInfo | URL): boolean {
  * user falls back to the development credential. Returns null when neither is available.
  */
 export async function getAuthHeader(userId?: string): Promise<string | null> {
-  const currentUser = auth?.currentUser;
+  const currentUser = (await loadAuthIfReachable())?.auth?.currentUser;
   if (currentUser) {
     const token = await currentUser.getIdToken();
     return `Bearer ${token}`;
@@ -83,7 +86,12 @@ export async function fetchWithSignInRecovery(
   if (response.ok && credential) clearSignInExpired();
   if (response.status !== 401) return response;
 
-  const user = auth?.currentUser;
+  // Firebase restores the saved sign-in a moment after it loads. Until then nobody looks signed in,
+  // so wait for it before calling the sign-in expired.
+  const sdk = await loadAuthIfReachable();
+  if (!sdk) return response;
+  await sdk.auth?.authStateReady();
+  const user = sdk.auth?.currentUser;
   if (!user || isSignInExpired()) {
     reportSignInExpired();
     return response;

@@ -118,9 +118,16 @@ against the expected project.
 Browser Firebase code is split by capability instead of passing through a combined SDK entry point:
 
 - the app boundary owns configuration validation and the single default Firebase app;
-- the authentication boundary initializes Auth synchronously so session restoration can subscribe
-  immediately, preferring IndexedDB persistence before browser-local persistence and preserving the
-  popup/redirect resolver.
+- the authentication boundary (`src/lib/firebase/clientAuth.ts`) initializes Auth as soon as it
+  loads so session restoration can subscribe immediately, preferring IndexedDB persistence before
+  browser-local persistence and preserving the popup/redirect resolver.
+
+Signed-in pages load that boundary through `loadClientAuth()`, after the page is usable. The sign-in
+form imports it directly, because Safari blocks a sign-in pop-up that opens after a download. Code
+that must know nobody is signed in waits for `auth.authStateReady()` first.
+
+On the server, `src/lib/firebaseAdmin.ts` holds Auth only. Scripts that still use Firestore import
+`adminDb` from `src/lib/firebaseAdminFirestore.ts`, so web requests never load the Firestore SDK.
 
 No page loads Google Analytics or Firebase Analytics, because the
 [privacy policy](../../src/app/%28public%29/privacy/page.tsx) says Statly uses no third-party
