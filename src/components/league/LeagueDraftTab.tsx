@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { League, LeagueMember } from '@/types/leagues';
 import { buttonStyles } from '@/components/ui/controlStyles';
@@ -62,6 +63,14 @@ export function LeagueDraftTab({
                 <button type="button" onClick={onOpenPlayersResearch} className={buttonStyles()}>
                   Research players
                 </button>
+              )}
+              {!isDraftComplete && (
+                <Link
+                  href={`/drafts/practice?leagueId=${encodeURIComponent(league.id)}`}
+                  className={buttonStyles()}
+                >
+                  Practice mock draft
+                </Link>
               )}
             </div>
           </div>

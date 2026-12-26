@@ -17,6 +17,7 @@ import { useDraft } from '@/contexts/DraftContext';
 import { useFocusTrap } from '@/hooks/useAccessibility';
 import { useIsPhone } from '@/hooks/useIsPhone';
 import { countDraftedByLine } from '@/lib/players/positionalVorp';
+import { isAvoidWatchlistNote } from '@/lib/players/watchlistNotes';
 import { cn } from '@/lib/utils';
 import {
   toDraftPickTrainStateFromHeaderData,
@@ -25,6 +26,7 @@ import {
   toFeedParticipants,
 } from '@/lib/mappers/draftUiMappers';
 import type { DraftPlayer, DraftParticipant, DraftPick } from '@/types/draft';
+import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 
 import { BloodsuckerDrawPanel } from '@/components/league/bloodsucker/BloodsuckerDrawPanel';
 
@@ -36,6 +38,7 @@ import { DraftPhoneHeader, type DraftPhoneView } from './DraftPhoneHeader';
 import DraftQueue from './DraftQueue';
 import DraftStatusBanner from './DraftStatusBanner';
 import PlayerGrid, { type PlayerGridProps } from './PlayerGrid';
+import { SquadBuildAnalyzerPanel } from './SquadBuildAnalyzerPanel';
 import { toggleComparisonPlayerId } from './playerComparisonModel';
 import { isSeasonCachedLocally } from './playerResearchModel';
 import { sortDraftPlayers, type PlayerSortKey } from './sortDraftPlayers';
@@ -75,6 +78,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
   const phonePanelRef = useRef<HTMLDivElement>(null);
   const [inspectedPlayerId, setInspectedPlayerId] = useState<string | null>(null);
   const [comparedPlayerIds, setComparedPlayerIds] = useState<string[]>([]);
+  const [puntedCategories, setPuntedCategories] = useState<FantasyCategoryKey[]>([]);
 
   const handleToggleComparedPlayer = useCallback((playerId: string) => {
     setComparedPlayerIds((current) => toggleComparisonPlayerId(current, playerId));
@@ -227,6 +231,66 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
     }),
     [draftPositionLimits, participants.length, picks]
   );
+
+  const notesByPlayerId = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of watchlistItems) {
+      if (item.notes) map.set(String(item.playerId), item.notes);
+    }
+    return map;
+  }, [watchlistItems]);
+
+  const playersById = useMemo(
+    () => new Map(playersList.map((player) => [player.id, player])),
+    [playersList]
+  );
+
+  const playerDirectory = draft.playerDirectory;
+
+  const myDraftedPlayers = useMemo(
+    () =>
+      picks
+        .filter(
+          (pick) =>
+            (userMemberId && String(pick.member?.id ?? '') === String(userMemberId)) ||
+            (userId && String(pick.member?.userId ?? '') === String(userId))
+        )
+        .map((pick) => {
+          const raw = pick.player;
+          if (!raw) return null;
+          const hydrated = playerDirectory?.[String(raw.id)] ?? playersById.get(String(raw.id));
+          return hydrated
+            ? {
+                ...hydrated,
+                ...raw,
+                statlyZScore: hydrated.statlyZScore ?? raw.statlyZScore,
+                statlyZBreakdown: hydrated.statlyZBreakdown ?? raw.statlyZBreakdown,
+                statlyZMissingCategories:
+                  hydrated.statlyZMissingCategories ?? raw.statlyZMissingCategories,
+                byeRounds: hydrated.byeRounds ?? raw.byeRounds,
+              }
+            : raw;
+        })
+        .filter((player): player is DraftPlayer => Boolean(player)),
+    [picks, playerDirectory, playersById, userId, userMemberId]
+  );
+
+  const myQueuedPlayers = useMemo(
+    () =>
+      queuePlayerIds
+        .map((id) => playersById.get(id))
+        .filter((player): player is DraftPlayer => Boolean(player)),
+    [playersById, queuePlayerIds]
+  );
+
+  const myWatchedPlayers = useMemo(
+    () =>
+      watchlistItems
+        .filter((item) => !isAvoidWatchlistNote(item.notes))
+        .map((item) => playersById.get(String(item.playerId)))
+        .filter((player): player is DraftPlayer => Boolean(player)),
+    [playersById, watchlistItems]
+  );
   const statusTone =
     {
       SCHEDULED: 'bg-warning text-warning-foreground ring-1 ring-warning',
@@ -355,6 +419,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
       canMakePick,
       queuedPlayerIds: me?.queue || [],
       watchedPlayerIds: watchlistItems.map((item) => item.playerId),
+      notesByPlayerId,
       pendingWatchlistPlayerIds: draft.pendingWatchlistPlayerIds,
       isLoading: draft.isSaving,
       isQueueMutationPending,
@@ -379,7 +444,9 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
       onPlayerSelect: handlePlayerSelect,
       onAddToQueue: handleAddToQueue,
       onToggleWatchlist: handleToggleWatchlist,
+      onSaveWatchlistNote: draft.saveWatchlistNote,
     },
+    onPuntedCategoriesChange: setPuntedCategories,
     emptyStateMessage: emptyPlayerMessage,
     inspectedPlayerId,
     onInspectedPlayerIdChange: setInspectedPlayerId,
@@ -604,6 +671,14 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                 </div>
 
                 <div className="flex flex-wrap gap-3">
+                  {activeDraft.leagueId && activeDraft.status !== 'LIVE' ? (
+                    <Link
+                      href={`/drafts/practice?leagueId=${encodeURIComponent(String(activeDraft.leagueId))}`}
+                      className={buttonStyles()}
+                    >
+                      Practice mock draft
+                    </Link>
+                  ) : null}
                   {activeDraft.leagueId ? (
                     <button
                       type="button"
@@ -631,7 +706,16 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                   {phoneView === 'queue' ? queuePanel : null}
                   {phoneView === 'watchlist' ? watchlistPanel : null}
                   {phoneView === 'roster' ? (
-                    <div className="p-3">
+                    <div className="space-y-3 p-3">
+                      <SquadBuildAnalyzerPanel
+                        draftedPlayers={myDraftedPlayers}
+                        queuedPlayers={myQueuedPlayers}
+                        watchlistPlayers={myWatchedPlayers}
+                        categories={selectedCategories}
+                        puntedCategories={puntedCategories}
+                        positionLimits={draftPositionLimits}
+                        className="ground-white"
+                      />
                       <RosterPanel rosterSlots={rosterSlots} />
                     </div>
                   ) : null}
@@ -664,6 +748,17 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
               className={isCompletedDraft ? 'pointer-events-none select-none' : undefined}
               inert={isCompletedDraft ? true : undefined}
             >
+              {!isCompletedDraft ? (
+                <SquadBuildAnalyzerPanel
+                  draftedPlayers={myDraftedPlayers}
+                  queuedPlayers={myQueuedPlayers}
+                  watchlistPlayers={myWatchedPlayers}
+                  categories={selectedCategories}
+                  puntedCategories={puntedCategories}
+                  positionLimits={draftPositionLimits}
+                  className="ground-white mt-4"
+                />
+              ) : null}
               <section
                 aria-label="Draft board"
                 className="mt-6 grid min-h-[calc(100vh-24rem)] items-stretch gap-4 lg:grid-cols-[minmax(17rem,19rem)_minmax(0,1fr)] xl:min-h-[calc(100vh-20rem)] xl:grid-cols-[minmax(18rem,20rem)_minmax(0,1fr)_minmax(20rem,22rem)] 2xl:grid-cols-[20rem_minmax(0,1fr)_22rem]"

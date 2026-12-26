@@ -242,6 +242,8 @@ export function ResearchPhoneList(props: ResearchPhoneListProps): React.JSX.Elem
         isWatched={list.watchedIds.has(inspected?.id ?? '')}
         isQueued={list.queuedIds.has(inspected?.id ?? '')}
         isWatchlistPending={pendingWatchlistIds.has(inspected?.id ?? '')}
+        watchlistNote={inspected ? selection.notesByPlayerId?.get(inspected.id) : undefined}
+        onSaveWatchlistNote={props.actions.onSaveWatchlistNote}
         isCompared={comparedPlayerIds.includes(inspected?.id ?? '')}
         isCompareFull={compared.length >= MAX_COMPARISON_PLAYERS}
         comparedCount={compared.length}

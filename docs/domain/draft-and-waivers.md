@@ -171,7 +171,15 @@ positional `VORP` across either per-game averages or season totals), expand roun
 (`Full season`, vest-free `Full games >=50% TOG`, `From R13`, and `Last 5 games` with an interactive
 `Exclude <50% TOG` toggle, volume-pooled `DE%`, and match `Statly Z` consistency from
 `GET /api/players/[id]/matches`) inside `PlayerResearchDrawer`, and open player research directly from
-their `DraftWatchlist` or `DraftQueue` rows. Before a commissioner creates the active season's draft, the league
+their `DraftWatchlist` or `DraftQueue` rows. Coaches can tag targets privately with tier/fade labels
+(`[Tier 1]`–`[Tier 3]`, `[Sleeper]`, `[Avoid]`) and free-text scouting notes stored in
+`DraftWatchlist.notes` (preserving sequential `DraftWatchlist.priority` order), filter the grid to
+hide or isolate `Avoid` players, export the active filtered/punted board to CSV, bulk-import a custom
+ranked player list into `DraftQueue`, inspect a live 9-category squad build analyser (`SquadBuildAnalyzerPanel`)
+across their drafted squad, pre-draft queue, or watchlist (showing positional fill, category strength/weakness,
+mid-season bye distribution, and next-pick focus), and launch a league-matched practice mock draft
+(`/drafts/practice?leagueId=<id>`) directly from the league `Players` tab, `Draft` tab, or pre-draft lobby.
+Before a commissioner creates the active season's draft, the league
 `Players` tab still serves the full multi-year research board; once the active season's draft exists
 and is not `COMPLETED`, its Watchlist and Queue actions write to the same authenticated
 `/api/drafts/[id]/watchlist` and `/api/drafts/[id]/pre-queue` endpoints as the draft room.
