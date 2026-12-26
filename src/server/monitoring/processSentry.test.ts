@@ -12,7 +12,8 @@ const sentry = vi.hoisted(() => {
 vi.mock('@sentry/nextjs', () => sentry);
 
 const { initProcessSentry, reportJobFailure } = await import('./processSentry');
-const { privateSentryDataCollection } = await import('@/lib/sentry/dataCollection');
+const { dropConsoleBreadcrumb, privateSentryDataCollection } =
+  await import('@/lib/sentry/dataCollection');
 
 describe('initProcessSentry', () => {
   beforeEach(() => {
@@ -36,6 +37,7 @@ describe('initProcessSentry', () => {
       enabled: true,
       environment: 'production',
       dataCollection: privateSentryDataCollection,
+      beforeBreadcrumb: dropConsoleBreadcrumb,
       initialScope: { tags: { service: 'socket-server' } },
     });
     // Errors only: no tracing, so no spans carrying queue or query data.

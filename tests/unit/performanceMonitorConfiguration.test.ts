@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -8,7 +8,6 @@ const performanceMonitorSource = readFileSync(
   join(process.cwd(), 'src/components/PerformanceMonitor.tsx'),
   'utf8'
 );
-const rootLayoutSource = readFileSync(join(process.cwd(), 'src/app/layout.tsx'), 'utf8');
 
 describe('performance monitoring environment boundary', () => {
   afterEach(() => {
@@ -46,9 +45,14 @@ describe('performance monitoring environment boundary', () => {
     expect(performanceMonitorSource).not.toContain('enableLocalStorage: true');
   });
 
-  it('loads no Firebase Analytics: the privacy policy names no analytics provider', () => {
-    expect(rootLayoutSource).not.toContain('FirebaseAnalytics');
-    expect(performanceMonitorSource).not.toContain('firebase/analytics');
-    expect(existsSync(join(process.cwd(), 'src/lib/firebase/clientAnalytics.ts'))).toBe(false);
+  it('loads no third-party analytics: the privacy policy says there is none', () => {
+    const analyticsTag =
+      /google-?tag-?manager|google-?analytics|\bgtag\b|firebase\/?analytics|@next\/third-parties|@vercel\/analytics|cloudflareinsights|plausible\.io|posthog|hotjar|clarity\.ms|connect\.facebook\.net/i;
+    const loaders = globSync(['src/**/*.{ts,tsx}', 'config/*.mjs'], {
+      cwd: process.cwd(),
+      exclude: ['**/*.test.*'],
+    }).filter((file) => analyticsTag.test(readFileSync(join(process.cwd(), file), 'utf8')));
+
+    expect(loaders).toEqual([]);
   });
 });

@@ -2,7 +2,7 @@ import {
   captureRouterTransitionStart,
   initializeSentryClient,
 } from '@/lib/sentry/clientInstrumentation';
-import { privateSentryDataCollection } from '@/lib/sentry/dataCollection';
+import { dropConsoleBreadcrumb, privateSentryDataCollection } from '@/lib/sentry/dataCollection';
 
 function readSampleRate(value: string | undefined, fallback: number): number {
   const parsed = Number(value);
@@ -21,6 +21,7 @@ if (sentryDsn) {
     dsn: sentryDsn,
     enabled: true,
     dataCollection: sendPersonalData ? undefined : privateSentryDataCollection,
+    beforeBreadcrumb: dropConsoleBreadcrumb,
     tracesSampleRate: readSampleRate(
       process.env.NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE,
       isProduction ? 0.1 : 1
