@@ -14,10 +14,13 @@ import { disclosureSummary } from '@/components/ui/Disclosure';
 import { Spinner } from '@/components/ui/Spinner';
 import { alertStyles, badgeStyles, buttonStyles } from '@/components/ui/controlStyles';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
+import { useIsPhone } from '@/hooks/useIsPhone';
 import { cn } from '@/lib/utils';
 import type { DraftPlayer } from '@/types/draft';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { League } from '@/types/leagues';
+
+import { ResearchPhoneList, type ResearchPhoneListProps } from './ResearchPhoneList';
 
 interface LeaguePlayersApiPayload {
   leagueId: string;
@@ -50,6 +53,7 @@ export function LeaguePlayersResearchPanel({
   currentUserId,
   onOpenDraft,
 }: LeaguePlayersResearchPanelProps): React.JSX.Element {
+  const isPhone = useIsPhone();
   const [snapshot, setSnapshot] = useState<LeaguePlayersApiPayload | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -301,7 +305,11 @@ export function LeaguePlayersResearchPanel({
         <button
           type="button"
           onClick={() => void loadResearchPool()}
-          className={buttonStyles({ variant: 'primary', size: 'sm', className: 'mt-4' })}
+          className={buttonStyles({
+            variant: 'primary',
+            size: 'sm',
+            className: 'mt-4 max-md:min-h-11',
+          })}
         >
           Try again
         </button>
@@ -314,13 +322,56 @@ export function LeaguePlayersResearchPanel({
       ? `/drafts/${encodeURIComponent(draft.id)}`
       : null;
 
+  const gridProps: ResearchPhoneListProps = {
+    mode: 'research' as const,
+    canManageShortlist: canManageShortlist,
+    canManageQueue: canManageQueue,
+    referenceYear: snapshot?.seasonYear ?? snapshot?.statSeasons[0] ?? null,
+    players: filteredAndSortedPlayers,
+    allPlayers: allPlayers,
+    totalPlayers: allPlayers.length,
+    selectedCategories: selectedCategories,
+    categoryDirections: categoryDirections,
+    selection: {
+      canMakePick: false,
+      queuedPlayerIds: queuePlayerIds,
+      watchedPlayerIds,
+      pendingWatchlistPlayerIds: pendingWatchlistIds,
+      isLoading: loading,
+      isQueueMutationPending: isQueuePending,
+    },
+    filters: {
+      searchQuery,
+      onSearchChange: setSearchQuery,
+      positionFilter,
+      onPositionFilterChange: setPositionFilter,
+      availablePositions: AVAILABLE_POSITIONS,
+      sortBy,
+      onSortChange: setSortBy,
+      statSeason: snapshot?.statSeason ?? null,
+      statSeasons: snapshot?.statSeasons ?? [],
+      onStatSeasonChange: handleStatSeasonChange,
+    },
+    actions: {
+      onPlayerSelect: () => {},
+      onAddToQueue: handleAddToQueue,
+      onToggleWatchlist: (player) => {
+        void handleToggleWatchlist(player);
+      },
+    },
+    inspectedPlayerId: inspectedPlayerId,
+    onInspectedPlayerIdChange: setInspectedPlayerId,
+    comparedPlayerIds: comparedPlayerIds,
+    onComparedPlayerIdsChange: setComparedPlayerIds,
+  };
+
   return (
-    <div className="space-y-4">
-      <section className="border border-border bg-card px-4 py-4 sm:px-6">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+    <div className="space-y-4 max-md:space-y-3">
+      <section className="border border-border bg-card px-4 py-4 max-md:p-3 md:px-6">
+        <div className="flex flex-col gap-3 max-md:flex-row max-md:flex-wrap max-md:items-center max-md:justify-between lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <h2 className="heading-section text-foreground">Player research</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-1 text-sm text-muted-foreground max-md:hidden">
               Every AFL player scored against {league.name}&apos;s categories across this year, last
               year, and 2 years ago, including position and club changes.
             </p>
@@ -339,12 +390,20 @@ export function LeaguePlayersResearchPanel({
             {draftRoomHref ? (
               <Link
                 href={draftRoomHref}
-                className={buttonStyles({ variant: 'primary', size: 'sm' })}
+                className={buttonStyles({
+                  variant: 'primary',
+                  size: 'sm',
+                  className: 'max-md:min-h-11',
+                })}
               >
                 Open draft lobby
               </Link>
             ) : onOpenDraft ? (
-              <button type="button" onClick={onOpenDraft} className={buttonStyles({ size: 'sm' })}>
+              <button
+                type="button"
+                onClick={onOpenDraft}
+                className={buttonStyles({ size: 'sm', className: 'max-md:min-h-11' })}
+              >
                 Draft setup
               </button>
             ) : null}
@@ -391,7 +450,11 @@ export function LeaguePlayersResearchPanel({
           <button
             type="button"
             onClick={() => void loadResearchPool(lastRequestedSeasonRef.current)}
-            className={buttonStyles({ variant: 'outline', size: 'sm' })}
+            className={buttonStyles({
+              variant: 'outline',
+              size: 'sm',
+              className: 'max-md:min-h-11',
+            })}
           >
             Try again
           </button>
@@ -404,51 +467,17 @@ export function LeaguePlayersResearchPanel({
         </div>
       ) : null}
 
-      <div className="min-h-[38rem]">
-        <PlayerGrid
-          className="ground-white h-[75vh] min-h-[36rem] border-border bg-card text-foreground"
-          mode="research"
-          canManageShortlist={canManageShortlist}
-          canManageQueue={canManageQueue}
-          referenceYear={snapshot?.seasonYear ?? snapshot?.statSeasons[0] ?? null}
-          players={filteredAndSortedPlayers}
-          allPlayers={allPlayers}
-          totalPlayers={allPlayers.length}
-          selectedCategories={selectedCategories}
-          categoryDirections={categoryDirections}
-          selection={{
-            canMakePick: false,
-            queuedPlayerIds: queuePlayerIds,
-            watchedPlayerIds,
-            pendingWatchlistPlayerIds: pendingWatchlistIds,
-            isLoading: loading,
-            isQueueMutationPending: isQueuePending,
-          }}
-          filters={{
-            searchQuery,
-            onSearchChange: setSearchQuery,
-            positionFilter,
-            onPositionFilterChange: setPositionFilter,
-            availablePositions: AVAILABLE_POSITIONS,
-            sortBy,
-            onSortChange: setSortBy,
-            statSeason: snapshot?.statSeason ?? null,
-            statSeasons: snapshot?.statSeasons ?? [],
-            onStatSeasonChange: handleStatSeasonChange,
-          }}
-          actions={{
-            onPlayerSelect: () => {},
-            onAddToQueue: handleAddToQueue,
-            onToggleWatchlist: (player) => {
-              void handleToggleWatchlist(player);
-            },
-          }}
-          inspectedPlayerId={inspectedPlayerId}
-          onInspectedPlayerIdChange={setInspectedPlayerId}
-          comparedPlayerIds={comparedPlayerIds}
-          onComparedPlayerIdsChange={setComparedPlayerIds}
-        />
-      </div>
+      {/* The players arrive after the page is up, so choosing here never swaps a painted layout. */}
+      {isPhone ? (
+        <ResearchPhoneList {...gridProps} />
+      ) : (
+        <div className="min-h-[38rem]">
+          <PlayerGrid
+            {...gridProps}
+            className="ground-white h-[75vh] min-h-[36rem] border-border bg-card text-foreground"
+          />
+        </div>
+      )}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -6,7 +6,7 @@ import LeagueSocialWidget, {
   getDraftIdFromPathname,
   UNREAD_POLL_INTERVAL_MS,
 } from './LeagueSocialWidget';
-import { LeagueSocialWidgetProvider } from './LeagueSocialWidgetProvider';
+import { LeagueChatLauncherSlot, LeagueSocialWidgetProvider } from './LeagueSocialWidgetProvider';
 
 const mocks = vi.hoisted(() => ({
   authenticatedFetch: vi.fn(),
@@ -121,14 +121,14 @@ describe('LeagueSocialWidget', () => {
     expect(panel).toHaveClass(
       'bg-card',
       // Above the sticky app header (z-50), which would otherwise cover the chat tabs on a phone.
-      'max-sm:z-[60]',
+      'max-md:z-[60]',
       'inset-0',
       'h-[100dvh]',
       'w-full',
       'sm:w-[clamp(26.25rem,32vw,30rem)]',
       'sm:h-[clamp(36.25rem,76dvh,45rem)]',
       'sm:max-w-[calc(100vw-3rem)]',
-      'sm:max-h-[calc(100dvh-3rem)]'
+      'sm:max-h-[calc(100dvh-3rem-var(--phone-tab-bar))]'
     );
     expect(shellControl).toHaveAttribute('data-visible', 'true');
     expect(shellControl).toHaveAttribute('data-show-header', 'false');
@@ -249,6 +249,37 @@ describe('LeagueSocialWidget', () => {
       ([url]) => url === '/api/leagues/league-a/social/summary'
     );
     expect((leagueASummaryCall?.[1] as RequestInit).signal).toMatchObject({ aborted: true });
+  });
+
+  it('moves the chat button into the app header on phones and returns focus to it', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('width <'),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    try {
+      render(
+        <LeagueSocialWidgetProvider>
+          <div role="banner">
+            <LeagueChatLauncherSlot />
+          </div>
+          <LeagueSocialWidget currentUserId="user-1" />
+        </LeagueSocialWidgetProvider>
+      );
+      const header = screen.getByRole('banner');
+      const launcher = await within(header).findByRole('button', { name: /open league chat/i });
+      expect(launcher).not.toHaveClass('fixed');
+
+      await user.click(launcher);
+      await user.click(screen.getByRole('button', { name: 'Close league chat' }));
+      await waitFor(() =>
+        expect(within(header).getByRole('button', { name: /open league chat/i })).toHaveFocus()
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('scopes the shared composer to the active draft-room route', async () => {

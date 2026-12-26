@@ -249,7 +249,8 @@ One primitive per job, in `src/components/ui/`.
 ### Controls
 
 - **Buttons:** `buttonStyles`. Start with a verb and name the object ("Save lineup"). One primary per
-  view, first in its row and left-aligned. 44px tall, with the smaller sizes only in dense rows.
+  view, first in its row and left-aligned. 44px tall, with the smaller sizes only in dense rows from
+  768px; `sm` is 44px on a phone.
   Destructive is red and always confirmed in a dialog. A disabled button is dashed and sits beside its
   reason, and a link styled as a button is disabled with `aria-disabled`. Icon-only buttons need an
   accessible name.
@@ -317,6 +318,12 @@ front pages, the bar's logo stays away until the masthead's large wordmark has s
 bar (`useMastheadBrand`), so it never shows twice, and its arrival never moves the page. A header
 never cuts a link off: when they do not all fit, all of them move into the menu, which for signed-in
 Fantasy is below 1280px. Links to other products NEVER sit only inside a dropdown.
+
+On a phone, a league's sections sit in a white bar along the bottom edge (`LeaguePhoneTabBar`): four
+sections and More, each a 24px icon over its name, with a 3px cobalt line on the current one. More opens
+a sheet with the rest. The league name shrinks to `heading-card` above the section's own title, chat
+moves from the corner into the header, and anything else fixed to the bottom sits above
+`--bottom-edge`.
 
 ### Cards
 

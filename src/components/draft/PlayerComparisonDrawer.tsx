@@ -3,6 +3,7 @@
 import React, { useEffect, useId, useMemo, useState } from 'react';
 import { Columns2, ListPlus, Star, X } from 'lucide-react';
 
+import { PhoneComparisonTable, phonePlayerName } from '@/components/players/PhoneComparisonTable';
 import { ClubSquare } from '@/components/ui/ClubSquare';
 import {
   badgeStyles,
@@ -13,11 +14,16 @@ import {
   textLinkStyles,
 } from '@/components/ui/controlStyles';
 import { useFocusTrap } from '@/hooks/useAccessibility';
+import { useIsPhone } from '@/hooks/useIsPhone';
 import { cn } from '@/lib/utils';
 import type { DraftPlayer } from '@/types/draft';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 
-import { buildHeadToHeadComparison, MAX_COMPARISON_PLAYERS } from './playerComparisonModel';
+import {
+  buildHeadToHeadComparison,
+  MAX_COMPARISON_PLAYERS,
+  type ComparisonPlayerSummary,
+} from './playerComparisonModel';
 import {
   formatSeasonChipSubtitle,
   projectPlayersForResearch,
@@ -53,62 +59,97 @@ export function PlayerComparisonBar({
   onRemovePlayer,
   onClearAll,
 }: PlayerComparisonBarProps): React.JSX.Element | null {
+  const isPhone = useIsPhone();
   if (players.length === 0) return null;
 
+  const names = players.map((player) => player.name);
   return (
-    <section
-      aria-label="Pinned players for comparison"
-      className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-foreground bg-muted px-4 py-2.5"
-    >
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold text-foreground">
-          Compare ({players.length}/{MAX_COMPARISON_PLAYERS}):
-        </span>
-        {players.map((player) => (
-          <button
-            key={player.id}
-            type="button"
-            onClick={() => onRemovePlayer(player.id)}
-            aria-label={`${player.name}, remove from comparison`}
-            className={cn(
-              buttonStyles({ variant: 'outline', size: 'sm' }),
-              'min-h-9 max-sm:min-h-11 gap-1.5 px-2.5 text-xs'
-            )}
-          >
-            <span className="truncate">{player.name}</span>
-            <X className="size-3.5 shrink-0" aria-hidden="true" />
-          </button>
-        ))}
-        {players.length < 2 ? (
-          <span className="text-xs text-muted-foreground">
-            Pin at least one more player to compare head to head.
+    <>
+      <section
+        aria-label="Pinned players for comparison"
+        // On a phone it stays on screen in two lines, the players then the buttons. The
+        // draft room has no tab bar beneath it, so there the bar fills the safe area itself.
+        className={cn(
+          'flex flex-wrap items-center justify-between gap-2 border-t-2 border-foreground bg-muted px-4 py-2.5',
+          'max-md:fixed max-md:inset-x-0 max-md:bottom-[var(--bottom-edge)] max-md:z-30 max-md:py-2',
+          '[html:has([data-draft-room-bar])_&]:max-md:bottom-0',
+          '[html:has([data-draft-room-bar])_&]:max-md:pb-[calc(0.5rem+var(--bottom-edge))]'
+        )}
+      >
+        <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:contents">
+          <span className="text-xs font-semibold text-foreground max-md:order-2">
+            {isPhone
+              ? `${players.length} of ${MAX_COMPARISON_PLAYERS} pinned`
+              : `Compare (${players.length}/${MAX_COMPARISON_PLAYERS}):`}
           </span>
-        ) : null}
-      </div>
+          <div className="contents max-md:order-1 max-md:flex max-md:w-full max-md:items-center max-md:gap-1.5">
+            {players.map((player) => (
+              <button
+                key={player.id}
+                type="button"
+                onClick={() => onRemovePlayer(player.id)}
+                aria-label={`${player.name}, remove from comparison`}
+                className={cn(
+                  buttonStyles({ variant: 'outline', size: 'sm' }),
+                  'min-h-9 max-md:min-h-11 gap-1.5 px-2.5 text-xs',
+                  players.length > 2 ? 'max-md:gap-0.5 max-md:px-1' : 'max-md:gap-1 max-md:px-2',
+                  players.length > 1 && 'max-md:min-w-0 max-md:flex-1'
+                )}
+              >
+                <span className="truncate">
+                  {isPhone && players.length > 2
+                    ? phonePlayerName(player.name, names)
+                    : player.name}
+                </span>
+                <X className="size-3.5 shrink-0" aria-hidden="true" />
+              </button>
+            ))}
+            {players.length < 2 ? (
+              <span className="text-xs text-muted-foreground max-md:shrink-0">
+                {isPhone
+                  ? 'Pin one more to compare.'
+                  : 'Pin at least one more player to compare head to head.'}
+              </span>
+            ) : null}
+          </div>
+        </div>
 
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={onClearAll}
-          className={buttonStyles({ variant: 'ghost', size: 'sm', className: 'max-sm:min-h-11' })}
-        >
-          Clear
-        </button>
-        <button
-          type="button"
-          disabled={players.length < 2}
-          onClick={onOpenComparison}
-          className={buttonStyles({
-            variant: 'outline',
-            size: 'sm',
-            className: 'max-sm:min-h-11',
-          })}
-        >
-          <Columns2 className="size-4" aria-hidden="true" />
-          {players.length < 2 ? 'Compare players' : `Compare ${players.length} players`}
-        </button>
-      </div>
-    </section>
+        <div className="flex items-center gap-2 max-md:order-3">
+          <button
+            type="button"
+            onClick={onClearAll}
+            className={buttonStyles({
+              variant: 'ghost',
+              size: 'sm',
+              className: 'max-md:min-h-11 max-md:px-2',
+            })}
+          >
+            Clear
+          </button>
+          <button
+            type="button"
+            disabled={players.length < 2}
+            onClick={onOpenComparison}
+            className={buttonStyles({
+              variant: 'outline',
+              size: 'sm',
+              className: 'max-md:min-h-11 max-md:px-2.5',
+            })}
+          >
+            <Columns2 className="size-4 max-md:hidden" aria-hidden="true" />
+            <span>
+              Compare{players.length < 2 ? '' : ` ${players.length}`}
+              <span className="max-[359px]:sr-only"> players</span>
+            </span>
+          </button>
+        </div>
+      </section>
+      {/* The fixed bar's height, so the last player can be scrolled clear of it. */}
+      <div
+        aria-hidden="true"
+        className="h-29 shrink-0 md:hidden [html:has([data-draft-room-bar])_&]:h-[calc(7.25rem+var(--bottom-edge))]"
+      />
+    </>
   );
 }
 
@@ -158,6 +199,7 @@ export function PlayerComparisonDrawer({
   onAddToQueue,
 }: PlayerComparisonDrawerProps): React.JSX.Element | null {
   const titleId = useId();
+  const isPhone = useIsPhone();
   const dialogRef = useFocusTrap<HTMLDivElement>(isOpen && players.length > 0);
   const [statBasis, setStatBasis] = useState<StatDisplayBasis>(initialStatBasis);
   const [selectedSeason, setSelectedSeason] = useState<number | null>(activeSeason ?? null);
@@ -219,6 +261,139 @@ export function PlayerComparisonDrawer({
 
   const anchorYear = referenceYear ?? seasonChoices[0] ?? effectiveSeason;
 
+  const renderPlayer = (entry: ComparisonPlayerSummary) => {
+    const { player, positionChange, clubChange } = entry;
+    const injuryLabel = getInjuryBadgeLabel(player.injuryStatus);
+    const isWatched = watchedIds.has(player.id);
+    const isQueued = queuedIds.has(player.id);
+    const isWatchPending = pendingWatchlistIds.has(player.id);
+
+    return (
+      <div className="space-y-2">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            {onInspectPlayer ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onInspectPlayer(player.id);
+                }}
+                className={cn(
+                  textLinkStyles,
+                  'inline-flex min-h-6 max-sm:min-h-11 cursor-pointer items-center break-words text-left text-sm'
+                )}
+              >
+                {player.name}
+              </button>
+            ) : (
+              <span className="block break-words text-sm font-semibold text-foreground">
+                {player.name}
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => onRemovePlayer(player.id)}
+            aria-label={`Remove ${player.name} from comparison`}
+            className={cn(
+              buttonStyles({ variant: 'ghost', size: 'sm' }),
+              'size-8 max-sm:size-11 shrink-0 px-0'
+            )}
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <ClubSquare club={player.club} />
+          <span className={badgeStyles({ tone: 'neutral', size: 'xs', caps: false })}>
+            {player.position}
+          </span>
+          {positionChange.hasChanged && positionChange.badgeLabel ? (
+            <span className={badgeStyles({ tone: 'brand', size: 'xs', caps: false })}>
+              {positionChange.badgeLabel}
+            </span>
+          ) : null}
+          {clubChange ? (
+            <span
+              className={badgeStyles({
+                tone: 'neutral',
+                size: 'xs',
+                caps: false,
+              })}
+            >
+              {clubChange.badgeLabel}
+            </span>
+          ) : null}
+          {injuryLabel ? (
+            <span
+              className={badgeStyles({
+                tone: 'warning',
+                size: 'xs',
+                caps: false,
+              })}
+            >
+              {injuryLabel}
+            </span>
+          ) : null}
+        </div>
+
+        {(canManageShortlist || canManageQueue) && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            {canManageShortlist && onToggleWatchlist ? (
+              <button
+                type="button"
+                aria-pressed={isWatched}
+                disabled={isWatchPending}
+                onClick={() => onToggleWatchlist(player)}
+                aria-label={`Watch ${player.name}`}
+                className={cn(
+                  buttonStyles({ variant: 'outline', size: 'sm' }),
+                  'min-h-9 max-sm:min-h-11 gap-1 px-2 text-xs'
+                )}
+              >
+                <Star
+                  className="size-3.5"
+                  aria-hidden="true"
+                  fill={isWatched ? 'currentColor' : 'none'}
+                />
+                Watch
+              </button>
+            ) : null}
+            {canManageQueue && onAddToQueue ? (
+              isQueued ? (
+                <span
+                  className={badgeStyles({
+                    tone: 'brand',
+                    size: 'xs',
+                    caps: false,
+                  })}
+                >
+                  Queued
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isQueueMutationPending}
+                  onClick={() => onAddToQueue(player)}
+                  aria-label={`Queue ${player.name}`}
+                  className={cn(
+                    buttonStyles({ variant: 'outline', size: 'sm' }),
+                    'min-h-9 max-sm:min-h-11 gap-1 px-2 text-xs'
+                  )}
+                >
+                  <ListPlus className="size-3.5" aria-hidden="true" />
+                  Queue
+                </button>
+              )
+            ) : null}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-0 sm:p-4"
@@ -241,12 +416,12 @@ export function PlayerComparisonDrawer({
           'flex h-full max-h-full w-full max-w-5xl flex-col overflow-hidden bg-card text-foreground sm:h-auto sm:max-h-[90vh]'
         )}
       >
-        <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border px-4 py-4 sm:px-6">
+        <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border px-4 py-4 max-md:flex-nowrap max-md:items-center max-md:gap-2 max-md:py-2 sm:px-6">
           <div className="min-w-0">
-            <h2 id={titleId} className="heading-section text-foreground">
+            <h2 id={titleId} className="heading-card text-foreground md:heading-section">
               Head-to-head player comparison
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-1 text-sm text-muted-foreground max-md:hidden">
               Comparing {comparison.players.length}{' '}
               {comparison.players.length === 1 ? 'player' : 'players'} across{' '}
               {comparison.activeCategoryCount} active{' '}
@@ -265,7 +440,7 @@ export function PlayerComparisonDrawer({
               className={buttonStyles({
                 variant: 'ghost',
                 size: 'sm',
-                className: 'max-sm:min-h-11',
+                className: 'max-sm:min-h-11 max-md:whitespace-nowrap max-md:px-2',
               })}
             >
               Clear all
@@ -281,7 +456,7 @@ export function PlayerComparisonDrawer({
           </div>
         </header>
 
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5 max-md:space-y-3 max-md:pt-3 max-md:pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             {seasonChoices.length > 1 ? (
               <div
@@ -343,80 +518,136 @@ export function PlayerComparisonDrawer({
             </div>
           </div>
 
-          <div className={tableStyles.frame}>
-            <table className={cn(tableStyles.table, 'tabular-nums')}>
-              <caption className="sr-only">
-                Side-by-side category comparison across pinned draft targets
-              </caption>
-              <thead>
-                <tr className={cn(tableStyles.headRow, 'bg-muted align-top')}>
-                  <th scope="col" className={cn(tableStyles.th, 'min-w-[10rem]')}>
-                    Category
-                  </th>
-                  {comparison.players.map((entry) => {
-                    const { player, positionChange, clubChange } = entry;
-                    const injuryLabel = getInjuryBadgeLabel(player.injuryStatus);
-                    const isWatched = watchedIds.has(player.id);
-                    const isQueued = queuedIds.has(player.id);
-                    const isWatchPending = pendingWatchlistIds.has(player.id);
-
-                    return (
+          {isPhone ? (
+            <>
+              <ul
+                aria-label="Compared players"
+                className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border pt-3"
+              >
+                {comparison.players.map((entry) => (
+                  <li key={entry.player.id} className="min-w-0 text-xs">
+                    {renderPlayer(entry)}
+                  </li>
+                ))}
+              </ul>
+              <PhoneComparisonTable comparison={comparison} formatZ={formatSignedZ} />
+            </>
+          ) : (
+            <div className={tableStyles.frame}>
+              <table className={cn(tableStyles.table, 'tabular-nums')}>
+                <caption className="sr-only">
+                  Side-by-side category comparison across pinned draft targets
+                </caption>
+                <thead>
+                  <tr className={cn(tableStyles.headRow, 'bg-muted align-top')}>
+                    <th scope="col" className={cn(tableStyles.th, 'min-w-[10rem]')}>
+                      Category
+                    </th>
+                    {comparison.players.map((entry) => (
                       <th
-                        key={player.id}
+                        key={entry.player.id}
                         scope="col"
                         className={cn(tableStyles.th, 'min-w-[12rem] text-left normal-case')}
                       >
-                        <div className="space-y-2">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              {onInspectPlayer ? (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    onClose();
-                                    onInspectPlayer(player.id);
-                                  }}
-                                  className={cn(
-                                    textLinkStyles,
-                                    'inline-flex min-h-6 max-sm:min-h-11 cursor-pointer items-center break-words text-left text-sm'
-                                  )}
-                                >
-                                  {player.name}
-                                </button>
-                              ) : (
-                                <span className="block break-words text-sm font-semibold text-foreground">
-                                  {player.name}
-                                </span>
-                              )}
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => onRemovePlayer(player.id)}
-                              aria-label={`Remove ${player.name} from comparison`}
-                              className={cn(
-                                buttonStyles({ variant: 'ghost', size: 'sm' }),
-                                'size-8 max-sm:size-11 shrink-0 px-0'
-                              )}
-                            >
-                              <X className="size-4" aria-hidden="true" />
-                            </button>
-                          </div>
+                        {renderPlayer(entry)}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr className={tableStyles.row}>
+                    <th scope="row" className={cn(tableStyles.td, 'font-semibold text-foreground')}>
+                      Category wins
+                    </th>
+                    {comparison.players.map((entry) => (
+                      <td key={entry.player.id} className={cn(tableStyles.td, 'font-semibold')}>
+                        <span>
+                          {entry.categoryWins} of {comparison.activeCategoryCount} won
+                        </span>
+                        {entry.categoryTies > 0 ? (
+                          <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                            ({entry.categoryTies} tied)
+                          </span>
+                        ) : null}
+                      </td>
+                    ))}
+                  </tr>
 
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <ClubSquare club={player.club} />
-                            <span
-                              className={badgeStyles({ tone: 'neutral', size: 'xs', caps: false })}
-                            >
-                              {player.position}
-                            </span>
-                            {positionChange.hasChanged && positionChange.badgeLabel ? (
-                              <span
-                                className={badgeStyles({ tone: 'brand', size: 'xs', caps: false })}
-                              >
-                                {positionChange.badgeLabel}
-                              </span>
-                            ) : null}
-                            {clubChange ? (
+                  <tr className={tableStyles.row}>
+                    <th scope="row" className={cn(tableStyles.td, 'font-semibold text-foreground')}>
+                      Statly Z
+                    </th>
+                    {comparison.players.map((entry) => (
+                      <td
+                        key={entry.player.id}
+                        className={cn(
+                          tableStyles.td,
+                          entry.isOverallLeader && 'ground-tint text-foreground'
+                        )}
+                      >
+                        <span className="font-semibold text-foreground">
+                          {formatSignedZ(entry.statlyZScore)}
+                        </span>
+                        {entry.isOverallLeader ? (
+                          <span
+                            className={cn(
+                              badgeStyles({ tone: 'neutral', size: 'xs', caps: false }),
+                              'ml-2'
+                            )}
+                          >
+                            Top Z
+                          </span>
+                        ) : null}
+                        {entry.yoyZDelta !== null ? (
+                          <span className="ml-2 text-xs font-medium text-muted-foreground">
+                            ({formatSignedZ(entry.yoyZDelta)} YoY)
+                          </span>
+                        ) : null}
+                      </td>
+                    ))}
+                  </tr>
+
+                  <tr className={tableStyles.row}>
+                    <th scope="row" className={cn(tableStyles.td, 'font-medium text-foreground')}>
+                      Games played
+                    </th>
+                    {comparison.players.map((entry) => (
+                      <td key={entry.player.id} className={cn(tableStyles.td, 'text-foreground')}>
+                        {entry.gamesPlayed}
+                      </td>
+                    ))}
+                  </tr>
+
+                  {comparison.rows.map((row) => (
+                    <tr key={row.category} className={tableStyles.row}>
+                      <th
+                        scope="row"
+                        className={cn(
+                          tableStyles.td,
+                          'font-medium text-foreground',
+                          row.isPunted && 'text-muted-foreground line-through'
+                        )}
+                      >
+                        <span>{row.label}</span>
+                        {row.direction === 'LOW_WINS' ? (
+                          <span className="ml-1.5 text-xs text-muted-foreground">(low wins)</span>
+                        ) : null}
+                      </th>
+                      {row.cells.map((cell) => (
+                        <td
+                          key={cell.playerId}
+                          className={cn(
+                            tableStyles.td,
+                            row.isPunted
+                              ? 'text-muted-foreground line-through'
+                              : cell.isWinner
+                                ? 'ground-tint text-foreground'
+                                : 'text-foreground'
+                          )}
+                        >
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span>{cell.formattedValue}</span>
+                            {cell.isWinner ? (
                               <span
                                 className={badgeStyles({
                                   tone: 'neutral',
@@ -424,202 +655,33 @@ export function PlayerComparisonDrawer({
                                   caps: false,
                                 })}
                               >
-                                {clubChange.badgeLabel}
+                                Lead
                               </span>
-                            ) : null}
-                            {injuryLabel ? (
+                            ) : cell.isTiedTop ? (
                               <span
                                 className={badgeStyles({
-                                  tone: 'warning',
+                                  tone: 'neutral',
                                   size: 'xs',
                                   caps: false,
                                 })}
                               >
-                                {injuryLabel}
+                                Tied
+                              </span>
+                            ) : null}
+                            {cell.zScore !== null && !row.isPunted ? (
+                              <span className="text-xs font-normal text-muted-foreground">
+                                ({formatSignedZ(cell.zScore)} Z)
                               </span>
                             ) : null}
                           </div>
-
-                          {(canManageShortlist || canManageQueue) && (
-                            <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                              {canManageShortlist && onToggleWatchlist ? (
-                                <button
-                                  type="button"
-                                  aria-pressed={isWatched}
-                                  disabled={isWatchPending}
-                                  onClick={() => onToggleWatchlist(player)}
-                                  aria-label={`Watch ${player.name}`}
-                                  className={cn(
-                                    buttonStyles({ variant: 'outline', size: 'sm' }),
-                                    'min-h-9 max-sm:min-h-11 gap-1 px-2 text-xs'
-                                  )}
-                                >
-                                  <Star
-                                    className="size-3.5"
-                                    aria-hidden="true"
-                                    fill={isWatched ? 'currentColor' : 'none'}
-                                  />
-                                  Watch
-                                </button>
-                              ) : null}
-                              {canManageQueue && onAddToQueue ? (
-                                isQueued ? (
-                                  <span
-                                    className={badgeStyles({
-                                      tone: 'brand',
-                                      size: 'xs',
-                                      caps: false,
-                                    })}
-                                  >
-                                    Queued
-                                  </span>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    disabled={isQueueMutationPending}
-                                    onClick={() => onAddToQueue(player)}
-                                    aria-label={`Queue ${player.name}`}
-                                    className={cn(
-                                      buttonStyles({ variant: 'outline', size: 'sm' }),
-                                      'min-h-9 max-sm:min-h-11 gap-1 px-2 text-xs'
-                                    )}
-                                  >
-                                    <ListPlus className="size-3.5" aria-hidden="true" />
-                                    Queue
-                                  </button>
-                                )
-                              ) : null}
-                            </div>
-                          )}
-                        </div>
-                      </th>
-                    );
-                  })}
-                </tr>
-              </thead>
-              <tbody>
-                <tr className={tableStyles.row}>
-                  <th scope="row" className={cn(tableStyles.td, 'font-semibold text-foreground')}>
-                    Category wins
-                  </th>
-                  {comparison.players.map((entry) => (
-                    <td key={entry.player.id} className={cn(tableStyles.td, 'font-semibold')}>
-                      <span>
-                        {entry.categoryWins} of {comparison.activeCategoryCount} won
-                      </span>
-                      {entry.categoryTies > 0 ? (
-                        <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                          ({entry.categoryTies} tied)
-                        </span>
-                      ) : null}
-                    </td>
+                        </td>
+                      ))}
+                    </tr>
                   ))}
-                </tr>
-
-                <tr className={tableStyles.row}>
-                  <th scope="row" className={cn(tableStyles.td, 'font-semibold text-foreground')}>
-                    Statly Z
-                  </th>
-                  {comparison.players.map((entry) => (
-                    <td
-                      key={entry.player.id}
-                      className={cn(
-                        tableStyles.td,
-                        entry.isOverallLeader && 'ground-tint text-foreground'
-                      )}
-                    >
-                      <span className="font-semibold text-foreground">
-                        {formatSignedZ(entry.statlyZScore)}
-                      </span>
-                      {entry.isOverallLeader ? (
-                        <span
-                          className={cn(
-                            badgeStyles({ tone: 'neutral', size: 'xs', caps: false }),
-                            'ml-2'
-                          )}
-                        >
-                          Top Z
-                        </span>
-                      ) : null}
-                      {entry.yoyZDelta !== null ? (
-                        <span className="ml-2 text-xs font-medium text-muted-foreground">
-                          ({formatSignedZ(entry.yoyZDelta)} YoY)
-                        </span>
-                      ) : null}
-                    </td>
-                  ))}
-                </tr>
-
-                <tr className={tableStyles.row}>
-                  <th scope="row" className={cn(tableStyles.td, 'font-medium text-foreground')}>
-                    Games played
-                  </th>
-                  {comparison.players.map((entry) => (
-                    <td key={entry.player.id} className={cn(tableStyles.td, 'text-foreground')}>
-                      {entry.gamesPlayed}
-                    </td>
-                  ))}
-                </tr>
-
-                {comparison.rows.map((row) => (
-                  <tr key={row.category} className={tableStyles.row}>
-                    <th
-                      scope="row"
-                      className={cn(
-                        tableStyles.td,
-                        'font-medium text-foreground',
-                        row.isPunted && 'text-muted-foreground line-through'
-                      )}
-                    >
-                      <span>{row.label}</span>
-                      {row.direction === 'LOW_WINS' ? (
-                        <span className="ml-1.5 text-xs text-muted-foreground">(low wins)</span>
-                      ) : null}
-                    </th>
-                    {row.cells.map((cell) => (
-                      <td
-                        key={cell.playerId}
-                        className={cn(
-                          tableStyles.td,
-                          row.isPunted
-                            ? 'text-muted-foreground line-through'
-                            : cell.isWinner
-                              ? 'ground-tint text-foreground'
-                              : 'text-foreground'
-                        )}
-                      >
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span>{cell.formattedValue}</span>
-                          {cell.isWinner ? (
-                            <span
-                              className={badgeStyles({
-                                tone: 'neutral',
-                                size: 'xs',
-                                caps: false,
-                              })}
-                            >
-                              Lead
-                            </span>
-                          ) : cell.isTiedTop ? (
-                            <span
-                              className={badgeStyles({ tone: 'neutral', size: 'xs', caps: false })}
-                            >
-                              Tied
-                            </span>
-                          ) : null}
-                          {cell.zScore !== null && !row.isPunted ? (
-                            <span className="text-xs font-normal text-muted-foreground">
-                              ({formatSignedZ(cell.zScore)} Z)
-                            </span>
-                          ) : null}
-                        </div>
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </div>
     </div>

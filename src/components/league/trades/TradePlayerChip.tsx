@@ -42,10 +42,10 @@ export function TradePlayerChip({
         className={compact ? 'h-7 w-6 shrink-0' : 'h-9 w-8 shrink-0'}
       />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold text-foreground">
+        <span className="block truncate text-sm font-semibold text-foreground max-md:whitespace-normal max-md:break-words">
           {compact ? (player.name.trim().split(/\s+/).at(-1) ?? player.name) : player.name}
         </span>
-        <span className="block truncate text-xs text-muted-foreground">
+        <span className="block truncate text-xs text-muted-foreground max-md:whitespace-normal max-md:break-words">
           {[player.position, club].filter(Boolean).join(' · ')}
         </span>
       </span>

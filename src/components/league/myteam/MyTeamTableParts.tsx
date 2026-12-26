@@ -75,10 +75,12 @@ export function PlayerCell({
   return (
     <span className="flex min-w-0 items-center gap-2.5">
       <span className="flex min-w-0 flex-col">
-        <span className="flex min-w-0 items-center gap-1.5">
+        <span className="flex min-w-0 items-center gap-1.5 max-md:flex-wrap max-md:gap-y-0">
           <Link
             href={`/players/${encodeURIComponent(player.playerId)}`}
-            className={`truncate rounded-cut font-semibold text-foreground hover:underline ${focusOutline}`}
+            // The phone padding reaches over the position line below, a full-size target in the same
+            // row height.
+            className={`truncate rounded-cut font-semibold text-foreground hover:underline max-md:relative max-md:-mb-[1.125rem] max-md:-mt-1.5 max-md:whitespace-normal max-md:break-words max-md:pb-[1.125rem] max-md:pt-1.5 ${focusOutline}`}
           >
             {player.name}
           </Link>

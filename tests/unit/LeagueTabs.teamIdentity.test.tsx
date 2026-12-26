@@ -138,7 +138,7 @@ describe('LeagueTabs team identity settings', () => {
 
     render(<LeagueTabs league={league} members={members} currentUserId="member-user" />);
 
-    expect(await screen.findByText('Team identity')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Team identity' })).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Team symbol URL'), {
       target: { value: 'https://cdn.example.com/member-team.png' },

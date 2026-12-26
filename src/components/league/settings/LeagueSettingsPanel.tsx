@@ -4,13 +4,24 @@ import Link from 'next/link';
 import type { League } from '@/types/leagues';
 import { alertStyles, buttonStyles, textLinkStyles } from '@/components/ui/controlStyles';
 import { Spinner } from '@/components/ui/Spinner';
+import { useFieldErrors } from '@/components/ui/WholeNumberField';
+import { cn } from '@/lib/utils';
 import { CompetitionSettingsPanel } from './CompetitionSettingsPanel';
 import { ScoringSettingsPanel } from './ScoringSettingsPanel';
 import { LeagueBasicsSection } from './LeagueBasicsSection';
 import { LeagueDraftSettingsSection } from './LeagueDraftSettingsSection';
 import { LeagueRosterSettingsSection } from './LeagueRosterSettingsSection';
 import { LeagueAutoPickWaiverSection } from './LeagueAutoPickWaiverSection';
+import { SettingsSectionNav } from './SettingsSectionNav';
 import { useLeagueSettings } from './useLeagueSettings';
+import { useSettingsSection, type SettingsSectionLink } from './useSettingsSection';
+
+const SECTIONS: readonly SettingsSectionLink[] = [
+  { id: 'settings-general', label: 'General' },
+  { id: 'settings-scoring', label: 'Scoring' },
+  { id: 'settings-draft-roster', label: 'Draft & Roster' },
+  { id: 'settings-competition', label: 'Competition' },
+];
 
 export function LeagueSettingsPanel({
   league,
@@ -39,10 +50,20 @@ export function LeagueSettingsPanel({
     updateFixtureGenerationMode,
     handleSaveSettings,
     formDisabled,
-    hasFieldErrors,
-    reportFieldError,
     draftStructureLock,
   } = form;
+  const { current, onSelect, sectionClass } = useSettingsSection(SECTIONS);
+  // Number boxes showing an error, by section; Save waits until they are fixed.
+  const generalErrors = useFieldErrors();
+  const scoringErrors = useFieldErrors();
+  const draftRosterErrors = useFieldErrors();
+  const sectionsWithErrors = [
+    generalErrors.hasFieldErrors ? SECTIONS[0] : null,
+    scoringErrors.hasFieldErrors ? SECTIONS[1] : null,
+    draftRosterErrors.hasFieldErrors ? SECTIONS[2] : null,
+  ].filter((section) => section !== null);
+  const hiddenError = sectionsWithErrors.find(({ id }) => id !== current);
+  const draftRosterForm = { ...form, reportFieldError: draftRosterErrors.reportFieldError };
 
   if (!isAdmin && canAccessCompetitionRules) {
     return (
@@ -61,6 +82,11 @@ export function LeagueSettingsPanel({
     );
   }
 
+  const onCompetition = current === 'settings-competition';
+  const fieldsClass = cn(
+    'flex flex-col gap-6 disabled:opacity-75',
+    onCompetition && 'max-md:hidden'
+  );
   const isOwner = Boolean(currentUserId) && currentUserId === league.ownerId;
 
   const settingsHeader = (
@@ -78,32 +104,24 @@ export function LeagueSettingsPanel({
           {isOwner && (
             <Link
               href={`/commissioner?league=${encodeURIComponent(league.id)}`}
-              className={`${textLinkStyles} text-sm`}
+              className={`${textLinkStyles} text-sm max-md:inline-flex max-md:min-h-11 max-md:items-center`}
             >
               Manage managers and transfer ownership
             </Link>
           )}
           {isLoading && (
-            <span className="rounded-full border border-border px-3 py-1 text-sm text-muted-foreground">
+            <span className="rounded-sm border border-border px-3 py-1 text-sm text-muted-foreground">
               Loading
             </span>
           )}
         </div>
       </div>
-      <nav aria-label="League settings sections" className="flex flex-wrap gap-2">
-        <a href="#settings-general" className={buttonStyles({ variant: 'ghost', size: 'sm' })}>
-          General
-        </a>
-        <a href="#settings-scoring" className={buttonStyles({ variant: 'ghost', size: 'sm' })}>
-          Scoring
-        </a>
-        <a href="#settings-draft-roster" className={buttonStyles({ variant: 'ghost', size: 'sm' })}>
-          Draft &amp; Roster
-        </a>
-        <a href="#settings-competition" className={buttonStyles({ variant: 'ghost', size: 'sm' })}>
-          Competition
-        </a>
-      </nav>
+      <SettingsSectionNav
+        label="League settings sections"
+        sections={SECTIONS}
+        current={current}
+        onSelect={onSelect}
+      />
     </div>
   );
 
@@ -134,25 +152,25 @@ export function LeagueSettingsPanel({
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 max-md:gap-4">
       {settingsHeader}
 
-      <fieldset disabled={formDisabled} className="flex flex-col gap-6 disabled:opacity-75">
-        <div id="settings-general" className="scroll-mt-24">
+      <fieldset disabled={formDisabled} className={fieldsClass}>
+        <div id="settings-general" className={cn('scroll-mt-24', sectionClass('settings-general'))}>
           <LeagueBasicsSection
-            form={form}
+            form={{ ...form, reportFieldError: generalErrors.reportFieldError }}
             league={league}
             memberCount={memberCount}
             currentUserId={currentUserId}
           />
         </div>
 
-        <div id="settings-scoring" className="scroll-mt-24">
+        <div id="settings-scoring" className={cn('scroll-mt-24', sectionClass('settings-scoring'))}>
           <ScoringSettingsPanel
             value={settings.scoring}
             lockReason={settings.locks.scoring}
             disabled={formDisabled}
-            onFieldError={reportFieldError}
+            onFieldError={scoringErrors.reportFieldError}
             onChange={(scoring) => setSettings((current) => ({ ...current, scoring }))}
             format={settings.format}
             formatLockReason={draftStructureLock}
@@ -169,19 +187,35 @@ export function LeagueSettingsPanel({
           />
         </div>
 
-        <div id="settings-draft-roster" className="flex scroll-mt-24 flex-col gap-6">
-          <LeagueDraftSettingsSection form={form} />
+        <div
+          id="settings-draft-roster"
+          className={cn(
+            'flex scroll-mt-24 flex-col gap-6 max-md:gap-4',
+            sectionClass('settings-draft-roster')
+          )}
+        >
+          <LeagueDraftSettingsSection form={draftRosterForm} />
 
-          <LeagueRosterSettingsSection form={form} />
+          <LeagueRosterSettingsSection form={draftRosterForm} />
 
-          <LeagueAutoPickWaiverSection form={form} />
+          <LeagueAutoPickWaiverSection form={draftRosterForm} />
         </div>
       </fieldset>
 
       {isAdmin && (
         // The save result sits beside the button, so it is seen after saving a long form. A failure
         // stays until the next save; the polite status region is always mounted so it is announced.
-        <div className="flex flex-col items-end gap-2 sm:flex-row sm:items-center sm:justify-end">
+        <div
+          className={cn(
+            'flex flex-col items-end gap-2 max-md:items-start sm:flex-row sm:items-center sm:justify-end',
+            onCompetition && 'max-md:hidden'
+          )}
+        >
+          {hiddenError ? (
+            <p className="text-sm text-destructive-text md:hidden">
+              Fix the number in {hiddenError.label} before you save.
+            </p>
+          ) : null}
           {message?.type === 'error' && (
             <div role="alert" className="max-w-md text-sm text-destructive-text sm:text-right">
               <p className="font-semibold">{"Your changes weren't saved."}</p>
@@ -194,7 +228,7 @@ export function LeagueSettingsPanel({
           <button
             type="button"
             onClick={() => void handleSaveSettings()}
-            disabled={formDisabled || hasFieldErrors}
+            disabled={formDisabled || sectionsWithErrors.length > 0}
             className={buttonStyles({ variant: 'primary' })}
           >
             {isSaving ? (
@@ -209,7 +243,10 @@ export function LeagueSettingsPanel({
         </div>
       )}
 
-      <div id="settings-competition" className="scroll-mt-24">
+      <div
+        id="settings-competition"
+        className={cn('scroll-mt-24', sectionClass('settings-competition'))}
+      >
         <CompetitionSettingsPanel
           leagueId={league.id}
           currentUserId={currentUserId}

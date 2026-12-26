@@ -59,6 +59,8 @@ const ICON_NAMES: Record<StatlyIconName, true> = {
   ladder: true,
   team: true,
   commissioner: true,
+  claim: true,
+  more: true,
   help: true,
 };
 const ICONS = Object.keys(ICON_NAMES) as StatlyIconName[];

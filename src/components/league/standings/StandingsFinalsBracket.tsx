@@ -50,13 +50,15 @@ export function StandingsFinalsBracket({
             The finals bracket locks after round {data.regularSeasonRounds}. Based on the current
             ladder, these teams are in finals contention:
           </p>
-          <ol className="mt-4 grid gap-2 sm:grid-cols-2">
+          <ol className="mt-4 grid gap-2 max-md:-mx-4 max-md:gap-0 max-md:border-t max-md:border-border sm:grid-cols-2">
             {qualifiers.map((team) => (
               <li
                 key={team.memberId}
                 className={cn(
-                  'flex items-center justify-between border border-border px-3 py-2 text-sm',
-                  team.memberId === data.viewerMemberId ? 'ground-sun' : 'bg-muted'
+                  'flex items-center justify-between gap-3 border border-border px-3 py-2 text-sm max-md:min-h-11 max-md:border-x-0 max-md:border-t-0 max-md:px-4',
+                  team.memberId === data.viewerMemberId
+                    ? 'ground-sun'
+                    : 'bg-muted max-md:bg-transparent'
                 )}
               >
                 <span className="font-semibold text-foreground">
@@ -103,12 +105,12 @@ export function StandingsFinalsBracket({
                 </h3>
                 <Link
                   href={matchCentreHref(leagueId, roundNumber)}
-                  className={buttonStyles({ variant: 'ghost', size: 'sm' })}
+                  className={cn(buttonStyles({ variant: 'ghost', size: 'sm' }))}
                 >
                   Open round
                 </Link>
               </div>
-              <ul className="space-y-3">
+              <ul className="space-y-3 max-md:space-y-0">
                 {roundMatchups.map((matchup) => (
                   <FinalsMatchupCard key={matchup.id} matchup={matchup} />
                 ))}
@@ -132,7 +134,7 @@ function FinalsMatchupCard({ matchup }: { matchup: StandingsFinalsMatchup }) {
   );
 
   return (
-    <li className="border border-border bg-muted p-3 text-sm">
+    <li className="border border-border bg-muted p-3 text-sm max-md:border-x-0 max-md:border-t-0 max-md:last:border-b-0 max-md:bg-transparent max-md:px-0">
       <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <span className="font-semibold uppercase tracking-wide text-foreground">
           {bracketLabel}

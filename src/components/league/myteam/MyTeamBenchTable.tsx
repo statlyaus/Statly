@@ -104,7 +104,7 @@ export function MyTeamBenchTable({
                     >
                       <PlayerCell player={player} locked={locked} />
                     </td>
-                    <td className={cn(tableStyles.td, 'whitespace-nowrap px-2 py-0')}>
+                    <td className={cn(tableStyles.td, 'whitespace-nowrap px-2 py-0 max-sm:px-1')}>
                       <span className="flex items-center gap-1">
                         {benchAction(player, locked)}
                         {!selection && editable && !locked ? (

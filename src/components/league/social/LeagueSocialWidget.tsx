@@ -3,9 +3,11 @@
 import { MessageCircle, WifiOff, X } from 'lucide-react';
 import { useCallback, type CSSProperties } from 'react';
 import dynamic from 'next/dynamic';
+import { createPortal } from 'react-dom';
 import { usePathname, useSearchParams } from 'next/navigation';
 
 import { buttonStyles } from '@/components/ui/controlStyles';
+import { useIsPhone } from '@/hooks/useIsPhone';
 import { useVisualViewport } from '@/hooks/useVisualViewport';
 import { cn } from '@/lib/utils';
 import type { SocialMessage } from '@/types/social';
@@ -64,11 +66,13 @@ export default function LeagueSocialWidget({
     mode,
     hasOpened,
     composerContext,
+    launcherSlot,
     open,
     minimize,
     clearComposerContext,
   } = useLeagueSocialWidget();
 
+  const isPhone = useIsPhone();
   const isOpen = mode === 'open';
   const visualViewport = useVisualViewport(isOpen);
   const socialPageView = searchParams?.get('view');
@@ -95,32 +99,45 @@ export default function LeagueSocialWidget({
   // The league comes from a cookie away from its pages, so it can be one the coach has left.
   if (!leagueId || !hasAccess || isDedicatedSocialPage) return null;
 
-  return (
-    <>
-      {!isOpen ? (
-        <button
-          ref={launcherRef}
-          type="button"
-          onClick={() => open()}
-          aria-label={
-            totalUnread > 0 ? `Open league chat, ${totalUnread} unread` : 'Open league chat'
-          }
-          aria-expanded="false"
-          title={totalUnread > 0 ? `Open league chat (${totalUnread} unread)` : 'Open league chat'}
+  // On a phone the button would cover the page and the league's tab bar, so it sits in the header.
+  const headerSlot = isPhone ? launcherSlot : null;
+  const launcher = isOpen ? null : (
+    <button
+      ref={launcherRef}
+      type="button"
+      onClick={() => open()}
+      aria-label={totalUnread > 0 ? `Open league chat, ${totalUnread} unread` : 'Open league chat'}
+      aria-expanded="false"
+      title={totalUnread > 0 ? `Open league chat (${totalUnread} unread)` : 'Open league chat'}
+      className={
+        headerSlot
+          ? buttonStyles({ variant: 'ghost', className: 'relative size-11 px-0' })
+          : cn(
+              buttonStyles({ variant: 'primary' }),
+              'fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-[calc(1.5rem+env(safe-area-inset-right))] z-40 size-14 rounded-cut-float px-0 shadow-hard print:hidden'
+            )
+      }
+    >
+      <MessageCircle className={headerSlot ? 'size-5' : 'size-7'} aria-hidden="true" />
+      {totalUnread > 0 ? (
+        <span
           className={cn(
-            buttonStyles({ variant: 'primary' }),
-            'fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-[calc(1.5rem+env(safe-area-inset-right))] z-40 size-14 rounded-cut-float px-0 shadow-hard print:hidden'
+            'absolute inline-flex min-h-5 min-w-5 items-center justify-center bg-product-accent text-xs font-bold text-product-accent-foreground',
+            headerSlot
+              ? 'right-0.5 top-0.5 rounded-sm px-1'
+              : '-right-1 -top-1 px-1.5 ring-2 ring-card'
           )}
         >
-          <MessageCircle className="size-7" aria-hidden="true" />
-          {totalUnread > 0 ? (
-            <span className="absolute -right-1 -top-1 inline-flex min-h-5 min-w-5 items-center justify-center bg-product-accent px-1.5 text-xs font-bold text-product-accent-foreground ring-2 ring-card">
-              <span className="sr-only">{totalUnread} unread</span>
-              <span aria-hidden="true">{formatUnread(totalUnread)}</span>
-            </span>
-          ) : null}
-        </button>
+          <span className="sr-only">{totalUnread} unread</span>
+          <span aria-hidden="true">{formatUnread(totalUnread)}</span>
+        </span>
       ) : null}
+    </button>
+  );
+
+  return (
+    <>
+      {headerSlot ? createPortal(launcher, headerSlot) : launcher}
 
       {hasOpened ? (
         <aside
@@ -138,7 +155,7 @@ export default function LeagueSocialWidget({
                 } as CSSProperties)
               : undefined
           }
-          className={`fixed inset-0 max-sm:top-[var(--vv-top,0px)] max-sm:h-[var(--vv-height,100dvh)] z-[45] max-sm:z-[60] flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden border-0 bg-card text-foreground sm:shadow-hard transition-[translate,scale,opacity] duration-200 motion-reduce:transition-none sm:inset-auto sm:bottom-6 sm:right-6 sm:origin-bottom-right sm:h-[clamp(36.25rem,76dvh,45rem)] sm:max-h-[calc(100dvh-3rem)] sm:w-[clamp(26.25rem,32vw,30rem)] sm:max-w-[calc(100vw-3rem)] sm:rounded-cut-float sm:border sm:border-border print:hidden ${
+          className={`fixed inset-0 max-sm:top-[var(--vv-top,0px)] max-sm:h-[var(--vv-height,100dvh)] z-[45] max-md:z-[60] flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden border-0 bg-card text-foreground sm:shadow-hard transition-[translate,scale,opacity] duration-200 motion-reduce:transition-none sm:inset-auto sm:bottom-[calc(1.5rem+var(--phone-tab-bar))] sm:right-6 sm:origin-bottom-right sm:h-[clamp(36.25rem,76dvh,45rem)] sm:max-h-[calc(100dvh-3rem-var(--phone-tab-bar))] sm:w-[clamp(26.25rem,32vw,30rem)] sm:max-w-[calc(100vw-3rem)] sm:rounded-cut-float sm:border sm:border-border print:hidden ${
             isOpen
               ? 'translate-y-0 opacity-100 sm:scale-100'
               : 'pointer-events-none translate-y-full opacity-0 sm:translate-y-4 sm:scale-95'

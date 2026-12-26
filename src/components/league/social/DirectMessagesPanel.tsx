@@ -4,6 +4,7 @@ import { ArrowLeft, EyeOff, Mail, Plus, Search, UserX } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { alertStyles, buttonStyles, fieldStyles, focusInset } from '@/components/ui/controlStyles';
+import { useIsPhone } from '@/hooks/useIsPhone';
 import { cn } from '@/lib/utils';
 import type {
   SocialAuthor,
@@ -93,6 +94,7 @@ export default function DirectMessagesPanel({
   compact = false,
   active = true,
 }: DirectMessagesPanelProps): React.JSX.Element {
+  const isPhone = useIsPhone();
   const dm = useDirectMessages({ leagueId, currentUserId, active });
   const [pickerOpen, setPickerOpen] = useState(false);
   const [coachQuery, setCoachQuery] = useState('');
@@ -160,12 +162,14 @@ export default function DirectMessagesPanel({
               <span>Inbox</span>
             </button>
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-foreground">{threadTitle}</p>
+              <p className="truncate text-sm font-semibold text-foreground max-md:whitespace-normal max-md:break-words">
+                {threadTitle}
+              </p>
               <p className="truncate text-xs text-muted-foreground">{threadSubtitle}</p>
             </div>
           </div>
           {dm.activeConversationId ? (
-            <div className="ml-auto flex shrink-0 items-center gap-1">
+            <div className="ml-auto flex shrink-0 items-center gap-1 max-md:[&_button]:min-h-11">
               {otherCoach?.memberId ? (
                 <SocialReportButton
                   label={threadTitle}
@@ -208,7 +212,7 @@ export default function DirectMessagesPanel({
 
         <div
           ref={scrollRef}
-          className={`flex-1 overflow-y-auto px-4 py-4 ${compact ? 'min-h-0' : 'min-h-64'}`}
+          className={`flex-1 overflow-y-auto px-4 py-4 ${compact ? 'min-h-0' : 'min-h-64 max-md:min-h-0'}`}
           aria-busy={dm.loadingMessages || dm.loadingEarlier}
         >
           {dm.messagesCursor ? (
@@ -246,7 +250,11 @@ export default function DirectMessagesPanel({
                       void dm.openConversation(dm.activeConversationId);
                     }
                   }}
-                  className={buttonStyles({ variant: 'outline', size: 'sm', className: 'mt-3' })}
+                  className={buttonStyles({
+                    variant: 'outline',
+                    size: 'sm',
+                    className: 'mt-3',
+                  })}
                 >
                   Try again
                 </button>
@@ -287,7 +295,12 @@ export default function DirectMessagesPanel({
         </div>
 
         {!isFormerMember ? (
-          <div className="px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1">
+          <div
+            className={cn(
+              'px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1',
+              !compact && 'max-md:pb-2'
+            )}
+          >
             <SocialComposer
               label={`Message ${threadTitle}`}
               placeholder={
@@ -300,7 +313,7 @@ export default function DirectMessagesPanel({
               submitLabel="Send"
               maxLength={MAX_DM_LENGTH}
               submitOnEnter
-              compact={compact}
+              compact={compact || isPhone}
               disabled={!canSendInThread}
               pending={dm.sending}
               error={dm.submitError}
@@ -308,7 +321,7 @@ export default function DirectMessagesPanel({
               leadingAction={
                 GIPHY_WEB_SDK_KEY ? (
                   <GiphyPicker
-                    compact={compact}
+                    compact={compact || isPhone}
                     disabled={!canSendInThread || dm.sending}
                     onSelect={async (gif, idempotencyKey) => {
                       try {
@@ -355,7 +368,7 @@ export default function DirectMessagesPanel({
       </div>
 
       {pickerOpen ? (
-        <div className="border-b border-border bg-secondary/50 p-3">
+        <div className="border-b border-border bg-secondary/50 p-3 max-md:flex max-md:min-h-0 max-md:flex-col">
           <div className="flex items-center justify-between gap-2">
             <label
               htmlFor={`dm-coach-search-${leagueId}`}
@@ -369,7 +382,10 @@ export default function DirectMessagesPanel({
                 setPickerOpen(false);
                 setCoachQuery('');
               }}
-              className={buttonStyles({ variant: 'ghost', size: 'sm' })}
+              className={buttonStyles({
+                variant: 'ghost',
+                size: 'sm',
+              })}
             >
               Cancel
             </button>
@@ -392,7 +408,7 @@ export default function DirectMessagesPanel({
           {filteredCoaches.length === 0 ? (
             <p className="mt-2 text-xs text-muted-foreground">No matching coaches found.</p>
           ) : (
-            <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto">
+            <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto max-md:max-h-none max-md:min-h-0">
               {filteredCoaches.map((coach) => (
                 <li key={coach.memberId}>
                   <button
@@ -412,7 +428,9 @@ export default function DirectMessagesPanel({
                       className: 'w-full justify-between bg-card px-3 text-left font-medium',
                     })}
                   >
-                    <span className="truncate">{coach.teamName}</span>
+                    <span className="min-w-0 truncate max-md:flex-1 max-md:whitespace-normal max-md:break-words">
+                      {coach.teamName}
+                    </span>
                     <span className="text-xs text-muted-foreground">Message</span>
                   </button>
                 </li>
@@ -422,7 +440,7 @@ export default function DirectMessagesPanel({
         </div>
       ) : null}
 
-      <div className="flex-1 overflow-y-auto px-1 py-2" aria-busy={dm.loadingList}>
+      <div className="flex-1 overflow-y-auto px-1 py-2 max-md:min-h-0" aria-busy={dm.loadingList}>
         {dm.listError ? (
           <div className={alertStyles({ tone: 'error', className: 'mb-3 p-3 text-sm' })}>
             <p role="alert" className="font-medium text-destructive-text">
@@ -431,7 +449,11 @@ export default function DirectMessagesPanel({
             <button
               type="button"
               onClick={() => void dm.refreshConversations()}
-              className={buttonStyles({ variant: 'outline', size: 'sm', className: 'mt-2' })}
+              className={buttonStyles({
+                variant: 'outline',
+                size: 'sm',
+                className: 'mt-2',
+              })}
             >
               Retry
             </button>
@@ -473,7 +495,7 @@ export default function DirectMessagesPanel({
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <span className="truncate text-sm font-semibold text-foreground">
+                        <span className="truncate text-sm font-semibold text-foreground max-md:whitespace-normal max-md:break-words">
                           {name}
                         </span>
                         {conversation.isFormerMember ? (

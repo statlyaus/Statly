@@ -7,6 +7,7 @@ import { CheckCircle2, Clock, AlertTriangle, X, XCircle } from 'lucide-react';
 import { clubRecordSrText, formatClubRecord } from '@/components/league/noLosers/noLosersDisplay';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SearchField } from '@/components/ui/SearchField';
+import { StatlyZInfoPopover } from '@/components/ui/StatlyZInfoPopover';
 import {
   alertStyles,
   badgeStyles,
@@ -15,6 +16,7 @@ import {
   fieldStyles,
   textLinkStyles,
 } from '@/components/ui/controlStyles';
+import { useIsPhone } from '@/hooks/useIsPhone';
 import { cn } from '@/lib/utils';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
@@ -84,7 +86,7 @@ export function WaiverOverview({ isFaab = false }: { isFaab?: boolean }): React.
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+    <div className="flex flex-wrap items-center justify-between gap-3 border border-border bg-card px-4 py-3 text-sm text-muted-foreground max-md:hidden">
       <p className="min-w-0 flex-1">
         {isFaab
           ? 'FAAB bidding league: place a private bid on available players. The highest bid wins when waivers run, with waiver priority as tiebreaker.'
@@ -130,10 +132,12 @@ export function WaiverToolbar({
   onPositionFilterChange: (value: string) => void;
   onSortChange: (value: WaiverSortKey) => void;
 }): React.JSX.Element {
+  // Half a phone has no room for "Sort by" twice; the label above already says it.
+  const isPhone = useIsPhone();
   return (
-    <div className="border-b border-border bg-muted/50 px-4 py-4 sm:px-5">
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-end">
-        <div className="flex-1">
+    <div className="border-b border-border bg-muted/50 px-4 py-4 max-md:px-3 max-md:py-3 md:px-5">
+      <div className="grid grid-cols-2 gap-3 md:flex md:flex-col md:gap-4 xl:flex-row xl:items-end">
+        <div className="col-span-2 flex-1">
           <label htmlFor="waiver-player-search" className={fieldLabelStyles}>
             Search players
           </label>
@@ -141,7 +145,9 @@ export function WaiverToolbar({
             id="waiver-player-search"
             value={searchTerm}
             onChange={(event) => onSearchChange(event.target.value)}
-            placeholder="Search players by name, position, or club..."
+            placeholder={
+              isPhone ? 'Name, position or club' : 'Search players by name, position, or club...'
+            }
           />
         </div>
 
@@ -153,7 +159,7 @@ export function WaiverToolbar({
             id="waiver-position-filter"
             value={positionFilter}
             onChange={(event) => onPositionFilterChange(event.target.value)}
-            className={cn(fieldStyles(), 'mt-1 block')}
+            className={cn(fieldStyles(), 'mt-1 block max-md:px-2')}
           >
             {availablePositions.map((position) => (
               <option key={position} value={position}>
@@ -171,22 +177,26 @@ export function WaiverToolbar({
             id="waiver-sort-by"
             value={sortBy}
             onChange={(event) => onSortChange(event.target.value as WaiverSortKey)}
-            className={cn(fieldStyles(), 'mt-1 block')}
+            className={cn(fieldStyles(), 'mt-1 block max-md:px-2')}
           >
-            <option value="statlyZ">Sort by Statly Z</option>
-            <option value="name">Sort by name</option>
-            <option value="position">Sort by position</option>
-            <option value="club">Sort by club</option>
+            <option value="statlyZ">{isPhone ? 'Statly Z' : 'Sort by Statly Z'}</option>
+            <option value="name">{isPhone ? 'Name' : 'Sort by name'}</option>
+            <option value="position">{isPhone ? 'Position' : 'Sort by position'}</option>
+            <option value="club">{isPhone ? 'Club' : 'Sort by club'}</option>
           </select>
         </div>
       </div>
 
-      <div className="mt-3 text-sm text-muted-foreground">
-        {loading && filteredCount === 0
-          ? 'Loading free agents…'
-          : totalCount === null
-            ? `Showing ${filteredCount} free agents so far`
-            : `Showing ${filteredCount} of ${totalCount} free agents`}
+      <div className="mt-3 flex items-center justify-between gap-2 max-md:-mb-2 max-md:mt-1">
+        <div className="text-sm text-muted-foreground">
+          {loading && filteredCount === 0
+            ? 'Loading free agents…'
+            : totalCount === null
+              ? `Showing ${filteredCount} free agents so far`
+              : `Showing ${filteredCount} of ${totalCount} free agents`}
+        </div>
+        {/* The table explains Statly Z in its header, which a phone does not show. */}
+        <StatlyZInfoPopover className="-mr-3 md:hidden" />
       </div>
     </div>
   );
@@ -203,11 +213,7 @@ export function WaiverSearchFailure({ onRetry }: { onRetry?: () => void }): Reac
       })}
     >
       <span>The list did not finish updating, so some free agents may be missing here.</span>
-      <button
-        type="button"
-        onClick={onRetry}
-        className={buttonStyles({ size: 'sm', className: 'max-sm:min-h-11' })}
-      >
+      <button type="button" onClick={onRetry} className={buttonStyles({ size: 'sm' })}>
         Try again
       </button>
     </div>
@@ -282,8 +288,8 @@ export function MyClaimsPanel({
         <ul className="mt-4 divide-y divide-border">
           {claims.map((claim) => (
             <li key={claim.id} className="py-3">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 items-start gap-3">
+              <div className="flex items-start justify-between gap-3 max-md:flex-wrap">
+                <div className="flex min-w-0 items-start gap-3 max-md:w-full">
                   <ClaimStatusIcon status={claim.status} />
                   <div className="min-w-0">
                     <div className="break-words text-sm font-semibold text-foreground">
@@ -305,7 +311,7 @@ export function MyClaimsPanel({
                     ) : null}
                   </div>
                 </div>
-                <div className="flex flex-shrink-0 items-center gap-2">
+                <div className="flex flex-shrink-0 items-center gap-2 max-md:pl-8">
                   <span
                     className={badgeStyles({
                       tone: getClaimStatusTone(claim.status),
@@ -320,7 +326,7 @@ export function MyClaimsPanel({
                       type="button"
                       onClick={() => onCancelClaim(claim.id)}
                       aria-label={`Cancel claim for ${claim.playerName}`}
-                      className={buttonStyles({ size: 'xs', className: 'max-sm:min-h-11' })}
+                      className={buttonStyles({ size: 'xs', className: 'max-md:min-h-11' })}
                     >
                       Cancel claim
                     </button>

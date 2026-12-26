@@ -196,6 +196,10 @@
   --ring: var(--product-ring);
   --app-shell-max-width: 2100px;
   --draft-room-bar: 3.75rem; /* The draft room's own bar: a 44px button plus 6px above and below */
+  /* The league's phone tab bar, safe area included: 0 unless it is on the page. --bottom-edge is
+     whatever covers the bottom of the screen; anything fixed or stuck there sits above it. */
+  --phone-tab-bar: 0px;
+  --bottom-edge: max(env(safe-area-inset-bottom, 0px), var(--phone-tab-bar));
 }
 
 /* Unified editorial utility chrome (style guide, "Product chrome", owner 2026-12-25). All three
@@ -378,6 +382,17 @@
   }
 }
 
+/* Outside the layers, so it wins over the 0px set on :root above. */
+@media (width < 48rem) {
+  html:has([data-phone-tab-bar]) {
+    --phone-tab-bar: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px));
+    scroll-padding-bottom: calc(var(--phone-tab-bar) + 1rem);
+  }
+  html:has([data-phone-tab-bar]) [data-app-shell] {
+    padding-bottom: var(--phone-tab-bar);
+  }
+}
+
 @layer base {
   /* Sticky headers set scroll padding so keyboard focus and #anchor links never land behind them. */
   html {
@@ -397,6 +412,12 @@
   /* Sticky bars set scroll padding, so focus never lands behind the draft room bar. */
   html:has([data-draft-room-bar]) {
     scroll-padding-top: calc(var(--draft-room-bar) + 1rem);
+  }
+  /* The pick, the clock and the list buttons stay under that bar, except on a short window. */
+  @media (min-height: 501px) {
+    html:has([data-draft-phone-strip]) {
+      scroll-padding-top: calc(var(--draft-room-bar) + 9.5rem);
+    }
   }
   * {
     /* Raw roles, not the --color-* aliases, so a ground's redefinition reaches bare borders and

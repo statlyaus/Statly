@@ -181,25 +181,29 @@ export default function PickFeed({
       )}
       aria-label="Pick feed"
     >
-      <div className="shrink-0 border-b border-border bg-muted px-4 py-4">
+      <div className="shrink-0 border-b border-border bg-muted px-4 py-4 max-md:bg-transparent max-md:py-3">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2 text-[0.6875rem] font-semibold uppercase tracking-normal text-muted-foreground">
+            <div className="flex items-center gap-2 max-md:hidden text-[0.6875rem] font-semibold uppercase tracking-normal text-muted-foreground">
               <Clock3 aria-hidden="true" className="size-3.5" />
               Draft Flow
             </div>
-            <h3 className="heading-card mt-2 text-foreground">Pick feed</h3>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <h3 className="heading-card mt-2 text-foreground max-md:mt-0">Pick feed</h3>
+            <p className="mt-1 text-sm text-muted-foreground max-md:hidden">
               Latest selections, auto-picks, and your watchlist hits.
             </p>
           </div>
-          <div className="bg-primary px-3 py-2 text-right text-primary-foreground">
+          <div className="bg-primary px-3 py-2 text-right text-primary-foreground max-md:hidden">
             <div className="text-[0.6875rem] uppercase tracking-normal">Visible</div>
             <div className="text-lg font-semibold leading-none">{filteredPicks.length}</div>
           </div>
         </div>
 
-        <div role="group" aria-label="Filter picks" className="mt-4 grid grid-cols-3 gap-2">
+        <div
+          role="group"
+          aria-label="Filter picks"
+          className="mt-4 grid grid-cols-3 gap-2 max-md:mt-2 max-md:flex"
+        >
           {filterOptions.map(({ key, label, count }) => {
             const selected = filter === key;
             return (
@@ -212,12 +216,14 @@ export default function PickFeed({
                 }}
                 className={cn(
                   chipStyles({ picked: selected }),
-                  'flex-col items-start gap-0 px-3 py-2 text-left'
+                  'flex-col items-start gap-0 px-3 py-2 text-left max-md:flex-1 max-md:flex-row max-md:items-center max-md:justify-center max-md:gap-1.5 max-md:px-1'
                 )}
                 aria-pressed={selected}
               >
                 <div className="text-xs font-medium">{label}</div>
-                <div className="mt-1 text-lg font-semibold leading-none">{count}</div>
+                <div className="mt-1 text-lg font-semibold leading-none max-md:mt-0 max-md:text-xs">
+                  {count}
+                </div>
               </button>
             );
           })}
@@ -229,7 +235,7 @@ export default function PickFeed({
           id={contentId}
           ref={scrollRef}
           tabIndex={-1}
-          className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]"
+          className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none] max-md:overflow-visible max-md:[overflow-anchor:auto]"
           onScroll={(event) => {
             if (isNearTop(event.currentTarget)) setNewPickCount(0);
           }}
@@ -256,7 +262,10 @@ export default function PickFeed({
                   data-pick-state={
                     isMyPick(pick) ? 'mine' : isWatchlistPick(pick) ? 'watchlist' : 'standard'
                   }
-                  className={cn(' border p-4 transition-colors', getPickCardClasses(pick))}
+                  className={cn(
+                    ' border p-4 transition-colors max-md:p-3',
+                    getPickCardClasses(pick)
+                  )}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-start gap-3">
@@ -300,16 +309,16 @@ export default function PickFeed({
                             {getTeamName(pick.slot)}
                           </span>
                           <span>Round {pick.round}</span>
-                          <span>Slot {pick.slot}</span>
-                          <span>{pick.player.club}</span>
+                          <span className="max-md:hidden">Slot {pick.slot}</span>
+                          <span className="max-md:hidden">{pick.player.club}</span>
                         </div>
                       </div>
                     </div>
-                    <div className="text-right">
+                    <div className="text-right max-md:shrink-0">
                       <div className="text-xs font-medium text-muted-foreground">
                         {formatTimeAgo(pick.madeAt)}
                       </div>
-                      <div className="mt-1 text-[0.6875rem] text-muted-foreground">
+                      <div className="mt-1 text-[0.6875rem] text-muted-foreground max-md:hidden">
                         {formatLeagueTime(pick.madeAt, timeZone, 'time')}
                       </div>
                     </div>

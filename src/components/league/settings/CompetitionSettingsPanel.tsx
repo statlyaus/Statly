@@ -27,7 +27,7 @@ export function CompetitionSettingsPanel(props: CompetitionSettingsPanelProps): 
     <section
       id="competition-rules"
       aria-labelledby="competition-rules-title"
-      className="scroll-mt-6 border border-border bg-card p-5"
+      className="scroll-mt-6 border border-border bg-card p-5 max-md:p-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -38,7 +38,7 @@ export function CompetitionSettingsPanel(props: CompetitionSettingsPanelProps): 
         </div>
         <span
           aria-label={`Competition status: ${snapshot.status}`}
-          className="rounded-full border border-border bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground"
+          className="rounded-sm border border-border bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground"
         >
           {snapshot.status === 'PENDING' ? 'Published but pending' : snapshot.status}
         </span>

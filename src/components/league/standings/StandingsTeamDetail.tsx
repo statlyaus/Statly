@@ -25,7 +25,7 @@ export function StandingsTeamDetail({
 }) {
   const isYou = team.memberId === data.viewerMemberId;
   return (
-    <div className="sticky left-0 w-[min(100%,calc(100vw-4rem))] px-4 py-3">
+    <div className="sticky left-0 w-[min(100%,calc(100vw-4rem))] px-4 py-3 max-md:w-full">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-xs text-muted-foreground">
           {team.bestRank !== null
@@ -34,14 +34,14 @@ export function StandingsTeamDetail({
         </p>
         <Link
           href={`/leagues/${encodeURIComponent(leagueId)}/teams/${encodeURIComponent(team.memberId)}`}
-          className="text-xs font-semibold text-foreground underline underline-offset-4 hover:no-underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
+          className="text-xs font-semibold text-foreground underline underline-offset-4 max-md:inline-flex max-md:min-h-11 max-md:items-center max-md:text-sm hover:no-underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
         >
           View {team.teamName} roster
         </Link>
       </div>
       {/* Rounds run down each column, not across, so the season reads in order (Apple,
           Collections: text belongs in a list). */}
-      <ol className="mt-2 gap-x-1.5 sm:columns-2 lg:columns-3">
+      <ol className="mt-2 gap-x-1.5 max-md:divide-y max-md:divide-border md:columns-2 lg:columns-3">
         {team.results.map((result) => {
           const opponent = result.opponentId ? teamsById.get(result.opponentId) : null;
           const text = describeResult(result, opponent?.teamName ?? null);
@@ -63,18 +63,21 @@ export function StandingsTeamDetail({
             </>
           );
           return (
-            <li key={`${result.round}-${result.phase}`} className="mb-1.5 break-inside-avoid">
+            <li
+              key={`${result.round}-${result.phase}`}
+              className="mb-1.5 break-inside-avoid max-md:mb-0"
+            >
               {involvesYou && result.status !== 'BYE' && result.status !== 'SCHEDULED' ? (
                 <Link
                   href={matchCentreHref(leagueId, result.round)}
-                  className="flex min-h-9 items-center gap-2 rounded-md border border-border bg-card px-2 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
+                  className="flex min-h-9 items-center gap-2 rounded-md border border-border bg-card px-2 max-md:min-h-11 max-md:rounded-none max-md:border-0 max-md:bg-transparent max-md:px-0 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-product-ring"
                 >
                   {body}
                   <span className="sr-only">, open in Match Centre</span>
                   <RowChevron className="ml-auto" />
                 </Link>
               ) : (
-                <span className="flex min-h-9 items-center gap-2 rounded-md border border-border bg-card px-2">
+                <span className="flex min-h-9 items-center gap-2 rounded-md border border-border bg-card px-2 max-md:rounded-none max-md:border-0 max-md:bg-transparent max-md:px-0">
                   {body}
                 </span>
               )}

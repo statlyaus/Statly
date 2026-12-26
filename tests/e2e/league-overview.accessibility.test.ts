@@ -15,6 +15,7 @@ for (const viewport of [
   { width: 768, height: 900 },
 ]) {
   test(`league overview navigation remains accessible at ${viewport.width}px`, async ({ page }) => {
+    const isPhone = viewport.width < 768;
     const runtimeErrors = collectRuntimeErrors(page);
     await page.setViewportSize(viewport);
     await authenticateAsDevelopmentUser(page);
@@ -26,28 +27,35 @@ for (const viewport of [
     ).toBeVisible();
     await expect(page.getByText('Draft completed', { exact: true })).toBeVisible();
     // The league header names your team and role on one line.
-    await expect(page.getByText('Your team · Commissioner', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText(isPhone ? 'Robbo Rockers · Commissioner' : 'Your team · Commissioner', {
+        exact: true,
+      })
+    ).toBeVisible();
 
     const teams = page.getByRole('list', { name: 'League teams' });
     const currentTeam = teams.getByRole('listitem').filter({ hasText: 'Robbo Rockers' });
     await expect(currentTeam.getByText('Your team', { exact: true })).toBeVisible();
 
-    const leagueNavigation = page.getByRole('navigation', { name: 'League sections' });
-    const sectionSelect = leagueNavigation.getByRole('combobox', { name: 'League section' });
+    // A bar along the bottom on phones, a tab strip under the league name from 768px.
+    const leagueNavigation = page.getByRole('navigation', {
+      name: isPhone ? 'League tabs' : 'League sections',
+    });
     const overview = leagueNavigation.getByRole('button', { name: 'Overview' });
     const moreButton = leagueNavigation.getByRole('button', { name: /^More/ });
 
     await expect(leagueNavigation).toBeVisible();
     await expectNoPageLevelHorizontalOverflow(page);
 
-    if (viewport.width < 768) {
-      await expect(sectionSelect).toBeVisible();
-      await expect(sectionSelect).toHaveValue('overview');
-      await expect(overview).toBeHidden();
+    if (isPhone) {
+      await expect(overview).toHaveAttribute('aria-current', 'page');
+      await expect(leagueNavigation.getByRole('button')).toHaveCount(5);
 
-      await sectionSelect.selectOption('league-settings');
+      await moreButton.click();
+      const sheet = page.getByRole('dialog', { name: 'More' });
+      await sheet.getByRole('button', { name: 'League settings' }).click();
+      await expect(sheet).toBeHidden();
     } else {
-      await expect(sectionSelect).toBeHidden();
       await expect(overview).toBeVisible();
       await expect(overview).toHaveAttribute('aria-current', 'page');
 
@@ -94,8 +102,8 @@ for (const viewport of [
     }
 
     await expect(page).toHaveURL(new RegExp(`/leagues/${leagueId}\\?tab=league-settings$`));
-    if (viewport.width < 768) {
-      await expect(sectionSelect).toHaveValue('league-settings');
+    if (isPhone) {
+      await expect(moreButton).toHaveAttribute('aria-current', 'page');
     } else {
       await expect(
         leagueNavigation.getByRole('button', { name: /More: League settings/ })

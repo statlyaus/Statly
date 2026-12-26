@@ -41,8 +41,11 @@ export function TradeOffersSection({
         >
           Offers
         </h3>
-        <nav aria-label="Trade offer views" className="-mb-px max-w-full overflow-x-auto">
-          <div className="flex">
+        <nav
+          aria-label="Trade offer views"
+          className="-mb-px max-w-full overflow-x-auto max-md:w-full"
+        >
+          <div className="flex max-md:min-w-max max-md:justify-between">
             {TRADE_VIEWS.map((view) => {
               const isActive = snapshot.activeView === view;
               const count = snapshot.counts[view];
@@ -53,7 +56,7 @@ export function TradeOffersSection({
                   aria-current={isActive ? 'page' : undefined}
                   disabled={isNavigating}
                   onClick={() => navigateToView(view)}
-                  className={`inline-flex h-11 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-sm font-semibold transition-colors ${focusInset} disabled:cursor-wait disabled:opacity-60 ${
+                  className={`inline-flex h-11 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-sm max-md:gap-1 max-md:px-0.5 max-md:border-b-[3px] font-semibold transition-colors ${focusInset} disabled:cursor-wait disabled:opacity-60 ${
                     isActive
                       ? 'border-product-ring text-foreground'
                       : 'border-transparent text-muted-foreground hover:border-muted-foreground hover:text-foreground'
