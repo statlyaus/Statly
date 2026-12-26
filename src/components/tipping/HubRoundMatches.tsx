@@ -2,13 +2,41 @@
 
 import { useMemo, type ReactElement } from 'react';
 
-import { MatchStatus } from '@/components/aflFixture/matchStatus';
+import { ClubGuernsey } from '@/components/aflFixture/ClubGuernsey';
+import { isBehind, MatchStatus } from '@/components/aflFixture/matchStatus';
 import { useLiveScores } from '@/components/aflFixture/useLiveScores';
-import { ClubSquare } from '@/components/ui/ClubSquare';
 import { badgeStyles } from '@/components/ui/controlStyles';
+import { venueLabel } from '@/lib/aflFixtureView';
+import { getTeamAbbreviation } from '@/lib/teamLogos';
+import { cn } from '@/lib/utils';
 import type { TippingRoundMatch } from '@/server/tipping/readModels';
 
 import { formatBounce } from './tippingFormat';
+
+function Side({
+  club,
+  points,
+  opponentPoints,
+}: {
+  readonly club: string;
+  readonly points: number | null;
+  readonly opponentPoints: number | null;
+}): ReactElement {
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5',
+        isBehind(points, opponentPoints) && 'font-medium text-muted-foreground'
+      )}
+    >
+      <ClubGuernsey club={club} className="w-5" />
+      <abbr title={club} className="no-underline">
+        {getTeamAbbreviation(club)}
+      </abbr>
+      {points !== null ? <span className="tabular-nums">{points}</span> : null}
+    </span>
+  );
+}
 
 /** The hub's round: each match with your tip, and its score once it starts. */
 export function HubRoundMatches({
@@ -52,15 +80,17 @@ export function HubRoundMatches({
           >
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2 font-display text-sm font-bold text-foreground">
-                <ClubSquare club={match.homeTeam} />
-                {score?.homePoints != null ? (
-                  <span className="tabular-nums">{score.homePoints}</span>
-                ) : null}
+                <Side
+                  club={match.homeTeam}
+                  points={score?.homePoints ?? null}
+                  opponentPoints={score?.awayPoints ?? null}
+                />
                 <span className="font-sans text-xs font-normal text-muted-foreground">v</span>
-                <ClubSquare club={match.awayTeam} />
-                {score?.awayPoints != null ? (
-                  <span className="tabular-nums">{score.awayPoints}</span>
-                ) : null}
+                <Side
+                  club={match.awayTeam}
+                  points={score?.awayPoints ?? null}
+                  opponentPoints={score?.homePoints ?? null}
+                />
                 {match.isMarginMatch ? (
                   <span className={badgeStyles({ tone: 'muted', size: 'sm' })}>Margin</span>
                 ) : null}
@@ -71,7 +101,7 @@ export function HubRoundMatches({
                 ) : (
                   formatBounce(match.startTimeUtc)
                 )}
-                {match.venue ? ` · ${match.venue}` : ''}
+                {match.venue ? ` · ${venueLabel(match.venue)}` : ''}
               </p>
             </div>
 

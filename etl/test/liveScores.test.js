@@ -42,6 +42,8 @@ test('follows a match from its first listing to full time', () => {
       matchUid: MATCH.matchUid,
       homePoints: 64,
       awayPoints: 76,
+      homeGoals: null,
+      awayGoals: null,
       clock: '3/4 Time',
       percentComplete: 75,
       checkedAt: AT,
@@ -71,6 +73,23 @@ test('follows a match from its first listing to full time', () => {
   });
   assert.equal(take(board)[0].percentComplete, 100);
   assert.equal(board.isFinished(MATCH), true);
+});
+
+test('keeps goals only while they make up the points', () => {
+  const board = createScoreBoard();
+  const goals = () => {
+    const [row] = take(board, true);
+    return [row.homeGoals, row.awayGoals];
+  };
+  board.apply({
+    event: 'game',
+    data: { ...GAME, hgoals: 9, hbehinds: 10, agoals: 11, abehinds: 9 },
+  });
+  assert.deepEqual(goals(), [9, null], '11.9 is not 76');
+  board.apply({ event: 'score', data: { gameid: 8706, score: { hscore: 64, ascore: 77 } } });
+  assert.deepEqual(goals(), [9, null], 'an unchanged side keeps its goals');
+  board.apply({ event: 'score', data: { gameid: 8706, score: { hscore: 70, ascore: 77 } } });
+  assert.deepEqual(goals(), [null, null], 'old goals do not describe a new score');
 });
 
 test('stops standing by a game that ended while the feed was down', () => {

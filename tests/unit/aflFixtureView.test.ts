@@ -13,6 +13,8 @@ const after = (minutes: number) => new Date(START.getTime() + minutes * 60_000);
 const live = (over: Partial<StoredLiveScore> = {}): StoredLiveScore => ({
   homePoints: 40,
   awayPoints: 38,
+  homeGoals: 6,
+  awayGoals: 5,
   clock: 'Q3 17:49',
   percentComplete: 64,
   checkedAt: after(90),
@@ -26,7 +28,11 @@ describe('matchScore', () => {
       homePoints: 40,
       awayPoints: 38,
       clock: 'Q3 17:49',
+      goals: { home: 6, away: 5 },
     });
+    expect(matchScore(START, null, live({ awayGoals: null }), after(91))).not.toHaveProperty(
+      'goals'
+    );
     expect(matchScore(START, null, live(), after(94))?.state).toBe('delayed');
   });
 

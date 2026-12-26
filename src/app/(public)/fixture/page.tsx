@@ -39,25 +39,30 @@ export default async function FixturePage({
   return (
     <div className="ground-white bg-background text-foreground">
       <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
-        <h1 className="heading-page">
-          {view && selected ? `AFL fixture ${view.season}` : 'AFL fixture'}
-        </h1>
+        <div className="flex items-end justify-between gap-4">
+          <h1 className="heading-page">
+            {view && selected ? (
+              <>
+                {roundLabel(selected.round)}
+                <span className="sr-only">, AFL fixture {view.season}</span>
+              </>
+            ) : (
+              'AFL fixture'
+            )}
+          </h1>
+          {selected?.timesSet ? (
+            <p className="font-sans text-sm text-muted-foreground">Melbourne time</p>
+          ) : null}
+        </div>
         {view && selected ? (
           <>
             <RoundPicker rounds={view.rounds} selected={selected.round} />
-            <section aria-labelledby="fixture-round-heading" className="space-y-6">
-              <div>
-                <h2 id="fixture-round-heading" className="heading-section">
-                  {roundLabel(selected.round)}
-                </h2>
-                {selected.byes.length > 0 ? (
-                  <p className="mt-1 font-sans text-sm text-muted-foreground">
-                    Bye: {selected.byes.join(', ')}
-                  </p>
-                ) : null}
-              </div>
-              <FixtureRoundList round={selected} />
-            </section>
+            {selected.byes.length > 0 ? (
+              <p className="font-sans text-sm text-muted-foreground">
+                Bye: {selected.byes.join(', ')}
+              </p>
+            ) : null}
+            <FixtureRoundList round={selected} />
           </>
         ) : view ? (
           <EmptyState

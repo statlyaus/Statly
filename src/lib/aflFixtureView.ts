@@ -12,6 +12,8 @@ export interface MatchScore {
   readonly awayPoints: number | null;
   /** The match clock, such as "Q3 17:49". Only while the match is played. */
   readonly clock: string | null;
+  /** Goals so far, where the live feed gives them. Behinds are the points left over. */
+  readonly goals?: { readonly home: number; readonly away: number };
 }
 
 export interface FixtureMatchView {
@@ -34,6 +36,8 @@ export interface FixtureRoundView {
 export interface StoredLiveScore {
   readonly homePoints: number;
   readonly awayPoints: number;
+  readonly homeGoals: number | null;
+  readonly awayGoals: number | null;
   readonly clock: string | null;
   readonly percentComplete: number;
   readonly checkedAt: Date;
@@ -68,7 +72,15 @@ export function matchScore(
     return { state: 'full-time', homePoints, awayPoints, clock: null };
   }
   const stale = now.getTime() - live.checkedAt.getTime() > LIVE_SCORE_STALE_MS;
-  return { state: stale ? 'delayed' : 'live', homePoints, awayPoints, clock: live.clock };
+  return {
+    state: stale ? 'delayed' : 'live',
+    homePoints,
+    awayPoints,
+    clock: live.clock,
+    ...(live.homeGoals !== null && live.awayGoals !== null
+      ? { goals: { home: live.homeGoals, away: live.awayGoals } }
+      : {}),
+  };
 }
 
 /** Finals weeks have at most four matches, which can share a day; a full round never does. */
@@ -104,6 +116,9 @@ export function roundByes(
     .sort((a, b) => a.localeCompare(b, 'en-AU'));
 }
 
+/** "M.C.G." as fans write it, "MCG". */
+export const venueLabel = (venue: string) => venue.replace(/\b([A-Z])\./g, '$1');
+
 /** Longer than any match, so a match this old has finished. */
 export const MATCH_OVER_AFTER_MS = 4 * 3_600_000;
 
@@ -123,4 +138,36 @@ export function roundInFocus(
     .sort((a, b) => a.startTimeUtc.getTime() - b.startTimeUtc.getTime())[0];
   if (open) return open.round;
   return matches.length > 0 ? Math.max(...matches.map((match) => match.round)) : null;
+}
+
+export type MatchPhase = 'playing' | 'to-come' | 'over';
+
+/**
+ * Where a match is up to. One that must have finished by now is over, even if its last score is a
+ * delayed one or there is none.
+ */
+export function matchPhase(
+  match: { readonly startTimeUtc: string },
+  score: MatchScore | null,
+  nowMs: number | null
+): MatchPhase {
+  if (score?.state === 'live') return 'playing';
+  if (score && score.state !== 'delayed') return 'over';
+  const mustBeOver =
+    nowMs !== null && nowMs >= Date.parse(match.startTimeUtc) + MATCH_OVER_AFTER_MS;
+  if (mustBeOver) return 'over';
+  return score ? 'playing' : 'to-come';
+}
+
+/** Matches being played, then those to come, then the finished ones with the latest first. */
+export function byPhase<Match extends { readonly startTimeUtc: string }>(
+  matches: readonly Match[],
+  phaseOf: (match: Match) => MatchPhase
+): Match[] {
+  const rank: Record<MatchPhase, number> = { playing: 0, 'to-come': 1, over: 2 };
+  return [...matches].sort((a, b) => {
+    const phase = phaseOf(a);
+    const inTime = Date.parse(a.startTimeUtc) - Date.parse(b.startTimeUtc);
+    return rank[phase] - rank[phaseOf(b)] || (phase === 'over' ? -inTime : inTime);
+  });
 }

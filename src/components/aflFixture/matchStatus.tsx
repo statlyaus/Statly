@@ -38,7 +38,7 @@ export function MatchStatus({
   }
 }
 
-/** Whether to draw a club's score heavier: it is ahead, or level. */
-export function isAhead(own: number | null, other: number | null): boolean {
-  return own !== null && other !== null && own >= other;
+/** Whether to draw a club fainter: the other one has more points. */
+export function isBehind(own: number | null, other: number | null): boolean {
+  return own !== null && other !== null && own < other;
 }

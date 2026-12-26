@@ -3,6 +3,8 @@ CREATE TABLE "AflLiveScore" (
     "matchUid" TEXT NOT NULL,
     "homePoints" INTEGER NOT NULL,
     "awayPoints" INTEGER NOT NULL,
+    "homeGoals" INTEGER,
+    "awayGoals" INTEGER,
     "clock" TEXT,
     "percentComplete" INTEGER NOT NULL,
     "checkedAt" TIMESTAMP(3) NOT NULL,

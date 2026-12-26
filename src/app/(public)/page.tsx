@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 
 import { publicPageMetadata } from '@/app/siteMetadata';
-import { UpcomingFixtureStrip } from '@/components/aflFixture/UpcomingFixtureStrip';
+import { ScoreStrip } from '@/components/aflFixture/ScoreStrip';
 import { FeaturedTradesStrip } from '@/components/aflTradesHome/FeaturedTradesStrip';
 import { selectFeaturedTrades } from '@/components/aflTradesHome/featuredTrades';
 import { BrandMasthead } from '@/components/brand/BrandMasthead';
@@ -141,7 +141,8 @@ export default async function HomePage(): Promise<ReactElement> {
 
   return (
     <div className="bg-muted text-foreground">
-      <BrandMasthead ariaLabelledBy="statly-home-heading">
+      {fixture ? <ScoreStrip fixture={fixture} /> : null}
+      <BrandMasthead ariaLabelledBy="statly-home-heading" lowered={fixture !== null}>
         <div className="mt-4 max-w-2xl space-y-4">
           <h1 id="statly-home-heading" className="heading-hub text-balance">
             afl trades, fantasy and tipping.
@@ -167,8 +168,6 @@ export default async function HomePage(): Promise<ReactElement> {
           ))}
         </div>
       </BrandMasthead>
-
-      {fixture ? <UpcomingFixtureStrip fixture={fixture} /> : null}
 
       <section
         aria-labelledby="statly-hubs-heading"

@@ -3,11 +3,11 @@
 import Link from 'next/link';
 import { useEffect, useRef, type ReactElement } from 'react';
 
-import { chipStyles } from '@/components/ui/controlStyles';
+import { focusInset } from '@/components/ui/controlStyles';
 import { roundLabel } from '@/components/tipping/tippingFormat';
 import { cn } from '@/lib/utils';
 
-/** Every round of the season. One sideways row on phones, opened at the round being shown. */
+/** Every round of the season in one row, which scrolls sideways where it does not fit. */
 export function RoundPicker({
   rounds,
   selected,
@@ -27,18 +27,21 @@ export function RoundPicker({
     <nav aria-label="Rounds">
       <ul
         ref={list}
-        className="relative -mx-4 flex gap-2 overflow-x-auto px-4 py-2 [scrollbar-width:thin] sm:mx-0 sm:grid sm:grid-cols-12 sm:overflow-visible sm:px-0"
+        className="relative flex overflow-x-auto border-b border-foreground [scrollbar-width:none]"
       >
         {rounds.map((round) => (
-          <li key={round} className="flex-none">
+          <li key={round} className="min-w-11 flex-1 md:min-w-6">
             <Link
               href={`/fixture?round=${round}`}
               scroll={false}
               aria-label={roundLabel(round)}
               aria-current={round === selected ? 'page' : undefined}
               className={cn(
-                chipStyles({ picked: round === selected }),
-                'w-full min-w-11 justify-center px-2 tabular-nums'
+                'flex h-11 items-center justify-center font-display text-sm tabular-nums',
+                focusInset,
+                round === selected
+                  ? 'ground-sun bg-background font-extrabold text-foreground'
+                  : 'font-medium text-muted-foreground hover:bg-muted hover:text-foreground'
               )}
             >
               {round === 0 ? 'OR' : round}

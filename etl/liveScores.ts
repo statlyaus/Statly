@@ -88,6 +88,8 @@ type Game = {
   startMs: number;
   homePoints: number;
   awayPoints: number;
+  homeGoals: number | null;
+  awayGoals: number | null;
   clock: string | null;
   percentComplete: number;
 };
@@ -106,6 +108,13 @@ function wholeNumber(value: unknown, max: number): number | null {
 
 /** No AFL side has scored 300 points. */
 const points = (value: unknown) => wholeNumber(value, 300);
+/** A side's goals, only if they and its behinds make up its points. */
+const goalsFor = (total: number, goals: unknown, behinds: unknown): number | null =>
+  typeof goals === 'number' && typeof behinds === 'number' && behinds >= 0 && goals >= 0
+    ? Number.isInteger(goals) && goals * 6 + behinds === total
+      ? goals
+      : null
+    : null;
 const percent = (value: unknown) => wholeNumber(value, 100);
 const clockText = (value: unknown) =>
   typeof value === 'string' && value.trim() !== ''
@@ -140,6 +149,8 @@ function readGame(value: unknown): { id: number; game: Game } | null {
       startMs,
       homePoints,
       awayPoints,
+      homeGoals: goalsFor(homePoints, value.hgoals, value.hbehinds),
+      awayGoals: goalsFor(awayPoints, value.agoals, value.abehinds),
       clock: clockText(value.timestr),
       percentComplete,
     },
@@ -196,10 +207,19 @@ export function createScoreBoard(): ScoreBoard {
       const game = games.get(data.gameid);
       if (!game) return;
       const score = isFields(data.score) ? data.score : null;
+      const homePoints = points(score?.hscore) ?? game.homePoints;
+      const awayPoints = points(score?.ascore) ?? game.awayPoints;
       games.set(data.gameid, {
         ...game,
-        homePoints: points(score?.hscore) ?? game.homePoints,
-        awayPoints: points(score?.ascore) ?? game.awayPoints,
+        homePoints,
+        awayPoints,
+        // Goals counted for an earlier score do not describe a new one.
+        homeGoals:
+          goalsFor(homePoints, score?.hgoals, score?.hbehinds) ??
+          (homePoints === game.homePoints ? game.homeGoals : null),
+        awayGoals:
+          goalsFor(awayPoints, score?.agoals, score?.abehinds) ??
+          (awayPoints === game.awayPoints ? game.awayGoals : null),
         clock: clockText(data.timestr) ?? game.clock,
         percentComplete: percent(data.complete) ?? game.percentComplete,
       });
@@ -214,11 +234,13 @@ export function createScoreBoard(): ScoreBoard {
         // Listed hours ahead at nil-all: there is no score to show until play starts.
         if (game.percentComplete === 0) continue;
         if (!changed.has(id) && !all) continue;
-        const { homePoints, awayPoints, clock, percentComplete } = game;
+        const { homePoints, awayPoints, homeGoals, awayGoals, clock, percentComplete } = game;
         writes.push({
           matchUid: match.matchUid,
           homePoints,
           awayPoints,
+          homeGoals,
+          awayGoals,
           clock,
           percentComplete,
           checkedAt: at,

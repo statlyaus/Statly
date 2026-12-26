@@ -69,17 +69,25 @@ describe('AFL live scores', () => {
       matchUid: uid,
       homePoints: 20,
       awayPoints: 14,
+      homeGoals: 3,
+      awayGoals: 2,
       clock: 'Q2 1:02',
       percentComplete: 27,
       checkedAt: during,
     };
     await store.write([score]);
-    await store.write([{ ...score, homePoints: 26, clock: null }]);
+    await store.write([{ ...score, homePoints: 26, homeGoals: 4, clock: null }]);
     // A slower run of the job saves an older score last.
     await store.write([{ ...score, checkedAt: new Date(during.getTime() - 60_000) }]);
 
     expect(await loadRecentScores(during)).toEqual({
-      [uid]: { state: 'live', homePoints: 26, awayPoints: 14, clock: null },
+      [uid]: {
+        state: 'live',
+        homePoints: 26,
+        awayPoints: 14,
+        clock: null,
+        goals: { home: 4, away: 2 },
+      },
     });
     const later = new Date(during.getTime() + 10 * 60_000);
     expect((await loadRecentScores(later))[uid].state).toBe('delayed');
@@ -93,6 +101,8 @@ describe('AFL live scores', () => {
         matchUid: uid,
         homePoints: 26,
         awayPoints: 14,
+        homeGoals: null,
+        awayGoals: null,
         clock: null,
         percentComplete: 100,
         checkedAt: during,
