@@ -14,12 +14,23 @@ appId: au.com.statly.fantasy
     id: password
 - inputText: statly-dev-tester-local-only
 - pressKey: Enter
-# iOS offers to keep the password.
 - runFlow:
     when:
-      visible: Not Now
+      visible:
+        id: sign-in
     commands:
-      - tapOn: Not Now
+      - tapOn:
+          id: sign-in
+          optional: true
+# Both systems may offer to keep the password, at any moment after the sign-in, over the page.
+- repeat:
+    times: 10
+    while:
+      notVisible: Thursday Night Footy League
+    commands:
+      - tapOn:
+          text: Not now|No thanks|Never
+          optional: true
 - extendedWaitUntil:
     visible: Thursday Night Footy League
     timeout: 90000
