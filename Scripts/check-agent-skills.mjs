@@ -31,6 +31,7 @@ const approvedSkillPaths = {
 const explicitInvocationSkills = ['to-spec', 'to-tickets'];
 
 const requiredWorkflowSkills = [
+  'catch-up',
   'codebase-design',
   'council',
   'diagnosing-bugs',
