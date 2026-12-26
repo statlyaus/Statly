@@ -1,13 +1,20 @@
 #!/usr/bin/env bash
-# Walks through the installed app with Maestro. When that fails, prints what the phone shows, what the
-# app logged and what the test server was asked, so the build log alone says why.
+# Walks through the installed app with Maestro and prints a small copy of each picture as a data URL.
+# When it fails, also prints what the phone shows, what the app logged and what the test server was
+# asked, so the build log alone says why.
 # Usage: walk-through.sh <device id> <name for the pictures>
 set -uo pipefail
 cd "$(dirname "$0")/.."
 device=$1
 name=$2
 
-maestro --device "$device" test --test-output-dir="walk-through/$name" .maestro && exit 0
+maestro --device "$device" test --test-output-dir="walk-through/$name" .maestro
+result=$?
+
+echo "::group::Pictures"
+node scripts/print-pictures.cjs "walk-through/$name"
+echo "::endgroup::"
+[[ $result == 0 ]] && exit 0
 
 echo "== Maestro log"
 log=$(find "$HOME/.maestro" "walk-through/$name" -name 'maestro*.log' -exec ls -t {} + 2>/dev/null | head -1)

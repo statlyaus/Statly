@@ -44,6 +44,11 @@ npm run --silent dev:seed:in-season
 npx next dev --turbopack -p 3000 >"$logs/site.log" 2>&1 &
 npx tsx src/server/socketioServer.ts >"$logs/socket.log" 2>&1 &
 wait_for http://localhost:3000/api/ping
-# Compile the first page's route now, so the app's own request does not time out waiting for it.
-curl --silent --output /dev/null http://localhost:3000/api/dashboard/home
+# The development server compiles a route when it is first asked for, which can take longer than the
+# app waits. Asking for them here, signed out, gets that done before the walk-through.
+league=http://localhost:3000/api/leagues/local-in-season-league
+for route in http://localhost:3000/api/{dashboard/home,account,notifications} \
+  "$league"/{lineups/next,matchups,players,standings,social/{summary,conversations}}; do
+  curl --silent --output /dev/null "$route"
+done
 echo "test-backend: ready, logs in $logs"
