@@ -79,7 +79,27 @@ provider change later is a configuration change, not a code change.
       Socket.IO (max 2 × 5 = 10), draft worker (1 × 5 = 5), ETL (1 × 3 = 3), migrations/admin (5),
       leaving 17 connections of headroom.
 - [ ] One backup restored into a scratch instance, and the application smoke checks below passed
-      against it. Delete the scratch instance afterwards.
+      against it. Delete the scratch instance afterwards. The restore half was done on 2026-12-26: that
+      morning's automated backup became a new `db-f1-micro` instance in 5 minutes 40 seconds, and
+      `statly_app` could sign in and read every table. Compared row by row with the live database, 61 of
+      75 tables (12,900 rows) were identical. The other 14 differed only by changes made after the
+      backup. The scratch instance was deleted. The application was not run against it, so the smoke
+      checks are still open, and point-in-time recovery was not tried.
+
+To restore a backup into a new instance, find its name and give a target that does not exist yet:
+
+```bash
+gcloud sql backups list --project statly-4cbed --filter='instance:statly-fantasy-pg16'
+gcloud sql backups restore <backup name> --project statly-4cbed \
+  --restore-instance=<new instance name> --region=australia-southeast2 \
+  --edition=enterprise --tier=db-f1-micro --availability-type=zonal \
+  --storage-size=10 --storage-type=SSD --no-backup --ssl-mode=ENCRYPTED_ONLY
+```
+
+Naming an instance that exists overwrites its data, so check `gcloud sql instances list` first. The
+restored instance keeps the same database users and passwords. The applications find their database by
+instance name, so using a restored one also means changing the instance name in the database secrets and
+in each Cloud Run service's Cloud SQL connection. That switch has not been rehearsed.
 
 ## 2. Database connectivity
 
