@@ -2,7 +2,8 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { prisma } from '@/lib/prisma';
 import { startLeagueSeason } from '@/server/leagues/activeSeason';
-import { addTestBots, deleteTestLeague } from '@/server/workers/leagueTestBots';
+import { createLeagueTrade } from '@/server/leagues/trades/tradeService';
+import { acceptBotTrade, addTestBots, deleteTestLeague } from '@/server/workers/leagueTestBots';
 
 vi.mock('server-only', () => ({}));
 
@@ -11,6 +12,7 @@ const settingsId = 'integration-test-bots-settings';
 const ownerId = 'integrationTestBotsOwner';
 const coachId = 'integrationTestBotsCoach';
 const playerId = 'integration-test-bots-player';
+const ownPlayerId = 'integration-test-bots-own-player';
 
 const members = () =>
   prisma.leagueMember.findMany({
@@ -25,7 +27,7 @@ async function removeFixture(): Promise<void> {
   await prisma.leagueTradeThread.deleteMany({ where: { leagueId } });
   await prisma.league.deleteMany({ where: { id: leagueId } });
   await prisma.leagueSettings.deleteMany({ where: { id: settingsId } });
-  await prisma.player.deleteMany({ where: { id: playerId } });
+  await prisma.player.deleteMany({ where: { id: { in: [playerId, ownPlayerId] } } });
   await prisma.user.deleteMany({
     where: { OR: [{ id: { in: [ownerId, coachId] } }, { id: { startsWith: 'test-bot-' } }] },
   });
@@ -192,6 +194,68 @@ describe('test bots', () => {
     expect(await prisma.waiverPriority.count({ where: { leagueId } })).toBe(0);
     expect(await prisma.socialPost.count({ where: { leagueId } })).toBe(0);
     expect(await prisma.player.count({ where: { id: playerId } })).toBe(1);
+  });
+
+  describe('answering a trade', () => {
+    async function offerTradeToBot() {
+      await addTestBots(leagueId, 1);
+      const [owner, bot] = await prisma.leagueMember.findMany({
+        where: { leagueId },
+        orderBy: { draftSlot: 'asc' },
+      });
+      await prisma.draft.updateMany({ where: { leagueId }, data: { status: 'COMPLETED' } });
+      await prisma.player.createMany({
+        data: [
+          { id: ownPlayerId, name: 'Own Pick', club: 'Statly Test', position: 'MID' },
+          { id: playerId, name: 'Bot Pick', club: 'Statly Test', position: 'MID' },
+        ],
+      });
+      await prisma.leagueRosterPlayer.createMany({
+        data: [
+          { leagueId, memberId: owner.id, playerId: ownPlayerId },
+          { leagueId, memberId: bot.id, playerId },
+        ],
+      });
+      await createLeagueTrade(leagueId, ownerId, {
+        recipientMemberId: bot.id,
+        sendingPlayerIds: [ownPlayerId],
+        receivingPlayerIds: [playerId],
+        idempotencyKey: 'integration-test-bots-offer',
+      });
+      return { owner, bot };
+    }
+    const holders = async () =>
+      Object.fromEntries(
+        (await prisma.leagueRosterPlayer.findMany({ where: { leagueId } })).map((row) => [
+          row.playerId,
+          row.memberId,
+        ])
+      );
+
+    it('accepts the offer as the bot, swaps the players once, and has nothing left to accept', async () => {
+      const { owner, bot } = await offerTradeToBot();
+
+      expect(await acceptBotTrade(leagueId)).toMatchObject({ status: 'COMPLETED' });
+
+      expect(await holders()).toEqual({ [ownPlayerId]: bot.id, [playerId]: owner.id });
+      await expect(acceptBotTrade(leagueId)).rejects.toThrow('found 0');
+    });
+
+    it('refuses a league that is not named as a test', async () => {
+      const { owner, bot } = await offerTradeToBot();
+      await rename('Statly League 01');
+
+      await expect(acceptBotTrade(leagueId)).rejects.toThrow('Refused');
+
+      expect(await holders()).toEqual({ [ownPlayerId]: owner.id, [playerId]: bot.id });
+    });
+
+    it('reports a trade that can no longer go ahead instead of calling it accepted', async () => {
+      const { bot } = await offerTradeToBot();
+      await prisma.leagueRosterPlayer.deleteMany({ where: { leagueId, memberId: bot.id } });
+
+      expect(await acceptBotTrade(leagueId)).toMatchObject({ status: 'INVALIDATED' });
+    });
   });
 
   it('keeps a test league that never had a bot', async () => {
