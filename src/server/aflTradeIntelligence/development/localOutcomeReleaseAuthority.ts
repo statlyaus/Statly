@@ -17,7 +17,7 @@ import {
   AFL_DRAFT_TRADE_PUBLIC_OUTCOME_SCOPE,
 } from '../outcomes/outcomeReadService';
 import { aflTradeGate0AReceiptSchema } from '../source/gate0aReceipt';
-import { aflTradeSourceRightsProposalSchema } from '../source/sourceContracts';
+import { aflTradeSourceRightsProposalSchema } from '../source/sourceRights';
 import { createLocalAflTradeFactualOutcomePublication } from './localFactualOutcomePublication';
 
 const hash = (character: string) => character.repeat(64);

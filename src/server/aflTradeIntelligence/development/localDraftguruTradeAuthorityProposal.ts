@@ -7,7 +7,7 @@ import {
 import {
   aflTradeSourceRightsProposalSchema,
   type AflTradeSourceRightsProposal,
-} from '../source/sourceContracts';
+} from '../source/sourceRights';
 
 /**
  * Operations the owner's acquisition decision permits, and the operations it excludes. Draftguru trade

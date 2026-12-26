@@ -1,5 +1,5 @@
 /* eslint-disable jsx-a11y/no-noninteractive-tabindex -- The sideways year band needs a named keyboard-scroll target. */
-import type { CSSProperties } from 'react';
+import { useId, type CSSProperties } from 'react';
 import { preload } from 'react-dom';
 
 import { STORY_COLLAGE_CLASS } from '@/components/aflStories/CameronMasthead';
@@ -49,8 +49,22 @@ function assetText(asset: Asset): string {
 
 const SHOWN = 4;
 const level = (net: number) => Number(Math.abs(net).toFixed(1)) === 0;
+const DEFS_END = '</defs>';
 
-function ClubGuernsey({ clubName }: { clubName: string }) {
+function buildScopedGuernseySprite(scopeId: string, symbolId: string): string {
+  const scoped = GUERNSEY_SKETCH.replace(/id="(rough|jc|h1)"/g, `id="${scopeId}-$1"`).replace(
+    /url\(#(rough|jc|h1)\)/g,
+    `url(#${scopeId}-$1)`
+  );
+  const splitAt = scoped.indexOf(DEFS_END);
+  if (splitAt === -1)
+    return `<symbol id="${symbolId}" viewBox="${GUERNSEY_VIEW_BOX}">${scoped}</symbol>`;
+  const defs = scoped.slice(0, splitAt + DEFS_END.length);
+  const body = scoped.slice(splitAt + DEFS_END.length);
+  return `${defs}<symbol id="${symbolId}" viewBox="${GUERNSEY_VIEW_BOX}">${body}</symbol>`;
+}
+
+function ClubGuernsey({ clubName, symbolId }: { clubName: string; symbolId: string }) {
   const style = clubStyle(clubName);
   return (
     <svg
@@ -58,9 +72,9 @@ function ClubGuernsey({ clubName }: { clubName: string }) {
       className="tc-guernsey"
       viewBox={GUERNSEY_VIEW_BOX}
       style={{ '--g-fill': style.fill, '--g-trim': style.trim } as CSSProperties}
-      // The owner's own sketch, shipped with the site: static markup, no user input.
-      dangerouslySetInnerHTML={{ __html: GUERNSEY_SKETCH }}
-    />
+    >
+      <use href={`#${symbolId}`} />
+    </svg>
   );
 }
 
@@ -144,6 +158,8 @@ export function TradeCollage({ story, headline }: { story: AflTradeStory; headli
   // On a phone this header, painted with the paper grain, is the page's largest paint. The browser
   // only finds the grain inside the stylesheet, so it is asked for up front.
   preload(PAPER_GRAIN, { as: 'image', fetchPriority: 'high' });
+  const scopeId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const guernseySymbolId = `${scopeId}-guernsey`;
   const nets = story.nets.tradeAlone;
   const leader = tradeLeader(story);
   const leaderStyle = leader ? clubStyle(leader.clubName) : null;
@@ -151,6 +167,14 @@ export function TradeCollage({ story, headline }: { story: AflTradeStory; headli
     // data-collage: the head is a story collage the owner is redesigning (ticket 06h); the brand
     // conformance check in tests/e2e/public-trades-brand.test.ts skips it.
     <header className={`${STORY_COLLAGE_CLASS} tc`} data-collage>
+      <svg
+        aria-hidden="true"
+        width="0"
+        height="0"
+        className="pointer-events-none absolute overflow-hidden"
+        // The owner's own sketch, shipped with the site: static markup, no user input.
+        dangerouslySetInnerHTML={{ __html: buildScopedGuernseySprite(scopeId, guernseySymbolId) }}
+      />
       <div className="sc-bar sc-label" style={{ fontSize: '0.9375rem' }}>
         <span>AFL trades · {story.trade.year}</span>
         <span>
@@ -180,7 +204,7 @@ export function TradeCollage({ story, headline }: { story: AflTradeStory; headli
             <li key={side.clubId} className="tc-club">
               <span className="tc-hang" style={{ transform: `rotate(${index % 2 ? 5 : -5}deg)` }}>
                 <span aria-hidden="true" className="sc-tape tc-tape" />
-                <ClubGuernsey clubName={side.clubName} />
+                <ClubGuernsey clubName={side.clubName} symbolId={guernseySymbolId} />
               </span>
               <div className="tc-club-words">
                 <p className="sc-hand sc-hand-xl">{side.clubName}</p>

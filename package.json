@@ -205,7 +205,6 @@
     "@types/react-dom": "19.3.0",
     "@typescript-eslint/eslint-plugin": "^8.77.0",
     "@typescript-eslint/parser": "^8.74.0",
-    "@vitest/coverage-v8": "^4.1.12",
     "concurrently": "^9.2.5",
     "cross-env": "^10.1.0",
     "cspell": "10.7.0",
