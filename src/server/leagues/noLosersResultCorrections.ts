@@ -140,7 +140,10 @@ export async function rescoreCorrectedResultRounds(
           resultCorrections,
         });
         if (!result) continue; // The league was deleted after the rounds were read.
-        if ('blocked' in result) throw new Error(result.blocked);
+        // An overlapping run is scoring the round. This one wrote nothing, so it is pending below.
+        if ('blocked' in result && result.blocked !== 'OVERTAKEN_BY_ANOTHER_RUN') {
+          throw new Error(result.blocked);
+        }
         const correctedResultIds = resultCorrections.map(
           (correction) => correction.supersededResultId
         );

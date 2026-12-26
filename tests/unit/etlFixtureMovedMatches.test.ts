@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   type FixtureMatch,
@@ -118,7 +118,10 @@ describe('a match the fixture now lists in another round', () => {
   it('still marks the old row when the page that first showed the move was short', async () => {
     const { stored, refresh, unlisted } = store();
     await refresh(SEASON);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     await refresh(MOVED_SEASON.filter(([, home]) => home !== 'Sydney'));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('2026-R11-CAR-MEL'));
+    warn.mockRestore();
     expect(stored.has('2026-R24-CAR-MEL')).toBe(true);
     expect(unlisted()).toEqual([]);
     await refresh(MOVED_SEASON);

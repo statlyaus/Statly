@@ -1,9 +1,12 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
+import { withJsonError } from '@/lib/apiResponse';
 import { getLeagueMembershipAccess } from '@/server/leagues/membership';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { loadLeagueMatchupReadModel } from '@/server/leagues/matchupReadModel';
+
+type RouteContext = { params: Promise<{ id: string }> };
 
 function parseRound(request: NextRequest): number | undefined {
   const value = request.nextUrl.searchParams.get('round');
@@ -12,7 +15,7 @@ function parseRound(request: NextRequest): number | undefined {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
 }
 
-export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function loadMatchups(request: NextRequest, { params }: RouteContext) {
   const userId = await getAuthenticatedUserId(request);
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
@@ -35,7 +38,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   );
 }
 
-export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function refusePublish(request: NextRequest, { params }: RouteContext) {
   const userId = await getAuthenticatedUserId(request);
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
@@ -51,5 +54,18 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         'Fixtures are published from Competition rules. To change a published fixture, edit it under Fixtures in Competition rules in League settings.',
     },
     { status: 409 }
+  );
+}
+
+export async function GET(request: NextRequest, context: RouteContext) {
+  return withJsonError('Matchups did not load. Try again in a few minutes.', () =>
+    loadMatchups(request, context)
+  );
+}
+
+export async function POST(request: NextRequest, context: RouteContext) {
+  return withJsonError(
+    'Your request did not go through. Nothing was saved. Try again in a few minutes.',
+    () => refusePublish(request, context)
   );
 }

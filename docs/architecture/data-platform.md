@@ -186,6 +186,15 @@ per limiter:
 Either fallback logs one warning per minute while it lasts. League and comp joins fail closed too, and
 their 503 says the problem is at our end instead of blaming the person for too many tries.
 
+### When Redis stalls
+
+A stalled Redis accepts connections and never answers. The shared client (`src/lib/redis.ts`) gives
+up on a connection or a command after 5 seconds. It must never carry a blocking or subscribe command:
+BullMQ, Pub/Sub and the Socket.IO adapter use `ScalableRedisConnection`, whose blocking roles have no
+command limit. Request metrics (`withMetrics`) are written after the reply without waiting for them.
+`/api/health` and the Socket.IO server's `/health` allow each Redis check 2 seconds, then answer 503
+`unhealthy`.
+
 ## ETL and player identity
 
 The supported source is Footywire through fitzRoy. The pipeline streams source rows through TypeScript

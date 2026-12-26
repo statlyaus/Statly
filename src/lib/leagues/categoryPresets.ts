@@ -184,15 +184,20 @@ export interface PresetRecommenderAnswers {
   ruckRole: 'around_ground' | 'hitouts';
 }
 
+/**
+ * Asking for hitouts is asking for one category, so it decides first: every other preset leaves
+ * hitouts out. No preset scores both hitouts and an error category; the two with hitouts score
+ * disposal efficiency, and the higher total wins every category in them.
+ */
 export function recommendCategoryPreset(answers: PresetRecommenderAnswers): CategoryPresetId {
+  if (answers.ruckRole === 'hitouts') {
+    return answers.experience === 'categories' ? 'full_field_ruck' : 'classic_box_score';
+  }
   if (answers.riskStyle === 'counting') {
     return 'attack_and_territory';
   }
   if (answers.riskStyle === 'punish_errors') {
     return answers.experience === 'categories' ? 'trench_warfare' : 'two_way_chess';
-  }
-  if (answers.ruckRole === 'hitouts') {
-    return answers.experience === 'categories' ? 'full_field_ruck' : 'classic_box_score';
   }
   return 'statly_standard';
 }

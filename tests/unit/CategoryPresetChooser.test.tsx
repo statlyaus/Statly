@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import { CategoryPresetChooser } from '@/components/league/setup/CategoryPresetChooser';
 import { getCategoryPreset } from '@/lib/leagues/categoryPresets';
@@ -83,6 +83,37 @@ describe('CategoryPresetChooser', () => {
     const ruckButton = screen.getByRole('button', { name: /Full-Field Ruck/i });
     expect(ruckButton).toBeDisabled();
     fireEvent.click(ruckButton);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('opens the category list as text when locked, with nothing in it to change', () => {
+    const onChange = vi.fn();
+    const trench = getCategoryPreset('trench_warfare');
+
+    render(
+      <CategoryPresetChooser
+        categories={[...trench.categories]}
+        categoryDirections={trench.categoryDirections}
+        locked
+        onChange={onChange}
+      />
+    );
+
+    const toggle = screen.getByRole('button', { name: 'Show all categories' });
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveAccessibleName('Hide all categories');
+
+    const list = within(screen.getByRole('list', { name: 'Scoring categories' }));
+    expect(list.getAllByRole('listitem')).toHaveLength(trench.categories.length);
+    expect(list.getByText('Goals').closest('li')).toHaveTextContent('Goals: higher wins');
+    expect(list.getByText('Turnovers').closest('li')).toHaveTextContent('Turnovers: lower wins');
+    expect(screen.getByText(/^Not scored:/)).toHaveTextContent('Kicks');
+
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    for (const button of screen.getAllByRole('button')) {
+      if (button !== toggle) expect(button).toBeDisabled();
+    }
     expect(onChange).not.toHaveBeenCalled();
   });
 });

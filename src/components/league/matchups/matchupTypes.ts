@@ -97,6 +97,13 @@ export interface LeagueMatchupSummaryTeam {
   categoryWins: number;
 }
 
+export interface LeagueByeSummary {
+  id: string;
+  teamName: string;
+  teamLogoUrl: string | null;
+  teamLogoFraming?: TeamSymbolFraming;
+}
+
 export interface MatchupPlayerContribution {
   playerId: string;
   name: string;
@@ -128,9 +135,15 @@ export interface MatchupReadModel {
   matchups: MatchupModel[];
   /** Every two-team matchup of the round, the viewer's first. */
   leagueMatchups?: LeagueMatchupSummary[];
+  /** The viewer's own bye this round, whichever matchup is open. */
+  viewerBye?: LeagueByeSummary;
   /** No Losers leagues: the round's AFL games and stored results. */
   noLosersRound?: { games: ClubStripGame[] };
-  roundContext?: { phase?: 'REGULAR' | 'FINALS'; status?: string } | null;
+  roundContext?: {
+    phase?: 'REGULAR' | 'FINALS';
+    status?: string;
+    startsAt?: string | null;
+  } | null;
   permissions?: { canManage?: boolean };
 }
 

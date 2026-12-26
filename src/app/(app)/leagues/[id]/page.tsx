@@ -48,6 +48,7 @@ export default async function LeaguePage({
   if (!result.ok) {
     return (
       <LeaguePageClient
+        key={userId ?? 'signed-out'}
         league={null}
         members={[]}
         leagueId={id}
@@ -67,6 +68,7 @@ export default async function LeaguePage({
 
   return (
     <LeaguePageClient
+      key={userId ?? 'signed-out'}
       league={result.league}
       members={result.members}
       leagueId={id}

@@ -40,6 +40,17 @@ describe('GET /api/leagues/[id]/standings', () => {
     expect((await GET(request(), params)).status).toBe(404);
   });
 
+  it('answers with a JSON error when the database is down', async () => {
+    mocks.getLeagueMembership.mockRejectedValue(new Error("Can't reach database server"));
+
+    const response = await GET(request(), params);
+
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toEqual({
+      error: 'Standings did not load. Try again in a few minutes.',
+    });
+  });
+
   it('returns the history with the viewer member id', async () => {
     mocks.loadLeagueStandingsHistory.mockResolvedValue({
       teams: [],

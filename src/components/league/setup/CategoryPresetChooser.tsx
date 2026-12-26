@@ -40,6 +40,8 @@ interface CategoryPresetChooserProps {
   categories: FantasyCategoryKey[];
   categoryDirections: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
   disabled?: boolean;
+  /** The league's scoring is locked: nothing can be changed, and the category list opens as text. */
+  locked?: boolean;
   /** Compact mode hides the 3-question recommender inside a disclosure for Settings. */
   compact?: boolean;
   onChange: (next: CategorySelectionChange) => void;
@@ -66,10 +68,12 @@ function formatCategoryChipLabel(
 export function CategoryPresetChooser({
   categories,
   categoryDirections,
-  disabled = false,
+  disabled: formDisabled = false,
+  locked = false,
   compact = false,
   onChange,
 }: CategoryPresetChooserProps): ReactElement {
+  const disabled = formDisabled || locked;
   const headingId = useId();
   const [answers, setAnswers] = useState<PresetRecommenderAnswers>({
     experience: 'points',
@@ -362,15 +366,39 @@ export function CategoryPresetChooser({
       <div className="border-t border-border pt-4">
         <button
           type="button"
-          disabled={disabled}
           aria-expanded={showCustomPicker}
           onClick={() => setShowCustomPicker((prev) => !prev)}
           className={buttonStyles({ variant: 'ghost', size: 'sm' })}
         >
-          {showCustomPicker ? 'Hide custom category picker' : 'Customise from this preset'}
+          {locked
+            ? `${showCustomPicker ? 'Hide' : 'Show'} all categories`
+            : showCustomPicker
+              ? 'Hide custom category picker'
+              : 'Customise from this preset'}
         </button>
 
-        {showCustomPicker && (
+        {showCustomPicker && locked && (
+          <div className="mt-4 space-y-3 text-sm text-foreground">
+            <ul
+              aria-label="Scoring categories"
+              className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3"
+            >
+              {categories.map((key) => (
+                <li key={key}>
+                  <span className="font-semibold">{FANTASY_CATEGORIES[key].label}</span>:{' '}
+                  {categoryDirections[key] === 'LOW_WINS' ? 'lower wins' : 'higher wins'}
+                </li>
+              ))}
+            </ul>
+            <p className="text-muted-foreground">
+              Not scored:{' '}
+              {SELECTABLE_CATEGORIES.filter((key) => !categories.includes(key))
+                .map((key) => FANTASY_CATEGORIES[key].label)
+                .join(', ')}
+            </p>
+          </div>
+        )}
+        {showCustomPicker && !locked && (
           <div className="mt-4 space-y-4">
             <p className="text-xs leading-5 text-muted-foreground">
               Choose {LEAGUE_CONSTRAINTS.categories.min} to {LEAGUE_CONSTRAINTS.categories.max}{' '}
