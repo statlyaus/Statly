@@ -19,13 +19,14 @@ const INSERT_BATCH_SIZE = 500;
 
 function transactionOn(client: PoolClient): ResultStoreTransaction {
   return {
-    async read(season, matchIds) {
+    async read(season, matchIds, matchUids) {
       const { rows } = await client.query<StoredMatchResult>(
-        `SELECT "id", "matchId", "contentHash", "homeClub", "awayClub", "homePoints", "awayPoints",
+        `SELECT "id", "matchId", "matchUid", "contentHash", "homeClub", "awayClub", "homePoints", "awayPoints",
                 "status", "supersededById"
            FROM "AflMatchResult"
-          WHERE "season" = $1 AND "matchId" = ANY($2::text[]) AND "supersededById" IS NULL`,
-        [season, matchIds]
+          WHERE "season" = $1 AND "supersededById" IS NULL
+            AND ("matchId" = ANY($2::text[]) OR "matchUid" = ANY($3::text[]))`,
+        [season, matchIds, matchUids]
       );
       return rows;
     },

@@ -66,7 +66,14 @@ export type MatchResult = {
 /** A stored `AflMatchResult` row, current or superseded. */
 export type StoredMatchResult = Pick<
   MatchResult,
-  'matchId' | 'contentHash' | 'homePoints' | 'awayPoints' | 'status' | 'homeClub' | 'awayClub'
+  | 'matchId'
+  | 'matchUid'
+  | 'contentHash'
+  | 'homePoints'
+  | 'awayPoints'
+  | 'status'
+  | 'homeClub'
+  | 'awayClub'
 > & { id: string; supersededById: string | null };
 
 export type ResultSupersede = { previous: StoredMatchResult; next: MatchResult; reason: string };
@@ -78,8 +85,12 @@ export type ResultWritePlan = {
 };
 
 export type ResultStoreTransaction = {
-  /** The current (not superseded) stored rows of these matches. */
-  read(season: number, matchIds: readonly string[]): Promise<StoredMatchResult[]>;
+  /** The current (not superseded) stored rows with any of these match ids or matchUids. */
+  read(
+    season: number,
+    matchIds: readonly string[],
+    matchUids: readonly string[]
+  ): Promise<StoredMatchResult[]>;
   insert(id: string, result: MatchResult, fetchedAt: Date): Promise<void>;
   /** Optional batched insert used by PostgreSQL stores to avoid per-row round trips. */
   insertMany?(
@@ -220,7 +231,7 @@ export function buildAbandonedResult(input: {
 }): MatchResult {
   const { season, round } = input;
   if (!Number.isInteger(season) || season < 1897) throw new Error(`Unreadable season "${season}"`);
-  if (!Number.isInteger(round) || round < 1) throw new Error(`Unreadable round "${round}"`);
+  if (!Number.isInteger(round) || round < 0) throw new Error(`Unreadable round "${round}"`);
   const home = resultClub(input.homeTeam);
   const away = resultClub(input.awayTeam);
   if (home.abbr === away.abbr) throw new Error('An abandoned game needs two different clubs');
@@ -241,29 +252,40 @@ export function buildAbandonedResult(input: {
   return { ...fields, contentHash: resultContentHash(fields) };
 }
 
+/** A matchUid and the same game's with home and away swapped, which another source may use. */
+function gameUids(matchUid: string): [string, string] {
+  const [season, round, home, away] = matchUid.split('-');
+  return [matchUid, [season, round, away, home].join('-')];
+}
+
 /**
  * What to write for these results given the stored rows of the same matches. A match with no
  * current row is inserted; one whose current row has the same content hash is unchanged; one whose
  * content changed supersedes its current row. Only the current row counts: a change back to an
  * earlier version (A, then B, then A) supersedes B with a new row, never revives the old one, so
  * history keeps all three (BR-24, #1295).
+ *
+ * A row is the same match by its match id, or else by its game: an operator's ABANDONED row has its
+ * own id, so a score Footywire posts later must find it by season, round and clubs.
  */
 export function planResultWrites(
   results: readonly MatchResult[],
   stored: readonly StoredMatchResult[]
 ): ResultWritePlan {
   const current = new Map<string, StoredMatchResult>();
+  const currentByGame = new Map<string, StoredMatchResult>();
   for (const row of stored) {
     if (row.supersededById !== null) continue;
     if (current.has(row.matchId)) {
       throw new Error(`Footywire match ${row.matchId} has more than one current result`);
     }
     current.set(row.matchId, row);
+    for (const uid of gameUids(row.matchUid)) currentByGame.set(uid, row);
   }
 
   const plan: ResultWritePlan = { inserts: [], supersedes: [], unchanged: 0 };
   for (const result of results) {
-    const previous = current.get(result.matchId);
+    const previous = current.get(result.matchId) ?? currentByGame.get(result.matchUid);
     if (previous?.contentHash === result.contentHash) {
       plan.unchanged += 1;
       continue;
@@ -318,7 +340,8 @@ async function storeMatchResults(
   const plan = await deps.store.transaction(season, async (tx) => {
     const stored = await tx.read(
       season,
-      results.map((result) => result.matchId)
+      results.map((result) => result.matchId),
+      results.flatMap((result) => gameUids(result.matchUid))
     );
     const planned = planResultWrites(results, stored);
     if (deps.supersedeSource) {
