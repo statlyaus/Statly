@@ -4,6 +4,8 @@ import {
   getBenchSizeFromPositionLimits,
   getRosterSizeFromPositionLimits,
   isValidPickSeconds,
+  MAX_PICK_SECONDS,
+  MIN_PICK_SECONDS,
   normalizeDraftPickOrderMode,
   normalizeDraftPositionLimits,
 } from '@/lib/draftSettings';
@@ -421,7 +423,9 @@ export async function updateLeagueSettings(input: {
     return {
       ok: false,
       status: 400,
-      body: { error: 'Time per pick must be between 15 and 600 seconds' },
+      body: {
+        error: `Time per pick must be between ${MIN_PICK_SECONDS} and ${MAX_PICK_SECONDS} seconds`,
+      },
     };
   }
 

@@ -5,6 +5,8 @@ import { ClubSquare } from '@/components/ui/ClubSquare';
 import { cn } from '@/lib/utils';
 import type { DraftPickTrainState, DraftPickTrainSlot } from '@/lib/mappers/draftUiMappers';
 
+import { formatClock } from './livePickHeaderCopy';
+
 type DraftPickTrainProps = {
   state: DraftPickTrainState;
   timeLeft?: number;
@@ -12,10 +14,7 @@ type DraftPickTrainProps = {
 };
 
 function formatTime(seconds: number): string {
-  const mins = Math.floor(seconds / 60);
-  const secs = seconds % 60;
-
-  return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+  return formatClock(seconds);
 }
 
 function getStatusLabel(slot: DraftPickTrainSlot): string {

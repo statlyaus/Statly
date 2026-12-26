@@ -212,4 +212,49 @@ describe('LivePickHeader', () => {
       expect(screen.queryByRole('button', { name: 'Make the pick now' })).not.toBeInTheDocument();
     });
   });
+
+  it('formats multi-hour slow-draft clocks and renders the slow-draft badge', () => {
+    const fourHoursMs = 4 * 3_600 * 1_000;
+    render(
+      <LivePickHeader
+        draftData={{
+          ...draftData,
+          pickDeadlineAt: new Date(Date.now() + fourHoursMs - 65_000).toISOString(),
+        }}
+        timePerPick={14_400}
+        isYourTurn={false}
+        yourSlot={3}
+      />
+    );
+
+    expect(screen.getByText('Slow draft · 4 hours')).toBeInTheDocument();
+    expect(screen.getByRole('timer')).toHaveTextContent('3h 58m');
+  });
+
+  it('keeps the slow-draft badge and 60s urgency threshold after a pause/resume narrows clock duration', () => {
+    const now = Date.now();
+    render(
+      <LivePickHeader
+        draftData={{
+          ...draftData,
+          pickDeadlineAt: new Date(now + 45_000).toISOString(),
+          clock: {
+            status: 'LIVE',
+            revision: 3,
+            durationSeconds: 600,
+            serverNow: new Date(now).toISOString(),
+            startedAt: new Date(now - 555_000).toISOString(),
+            deadlineAt: new Date(now + 45_000).toISOString(),
+          },
+          clockReceivedAt: now,
+        }}
+        timePerPick={28_800}
+        isYourTurn={false}
+        yourSlot={3}
+      />
+    );
+
+    expect(screen.getByText('Slow draft · 8 hours')).toBeInTheDocument();
+    expect(screen.getByText('Urgent')).toBeInTheDocument();
+  });
 });
