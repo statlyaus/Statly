@@ -117,6 +117,9 @@ export function LeagueOverviewPanel({
     snapshot?.standings.some((row) => row.wins + row.losses + row.draws > 0) ?? false;
   const membersById = new Map(activeMembers.map((member) => [member.id, member]));
   const openTeamSlots = Math.max(league.maxTeams - activeMembers.length, 0);
+  // Imported teams hold their spots until someone claims them.
+  const unclaimedTeams = league.unclaimedMigrationSlotCount ?? 0;
+  const freeTeamSlots = Math.max(openTeamSlots - unclaimedTeams, 0);
   // A team can leave after the draft. Its place cannot be refilled, so there is nothing to set up.
   const draftCompleted = league.draftReadiness?.status === 'completed';
   const premier = premierOf(standings);
@@ -365,8 +368,9 @@ export function LeagueOverviewPanel({
             <dl className="divide-y divide-border text-sm">
               <DetailRow label="Teams">
                 {activeMembers.length} of {league.maxTeams}
-                {openTeamSlots > 0
-                  ? ` · ${openTeamSlots} ${openTeamSlots === 1 ? 'slot' : 'slots'} open`
+                {!draftCompleted && unclaimedTeams > 0 ? ` · ${unclaimedTeams} to be claimed` : ''}
+                {!draftCompleted && freeTeamSlots > 0
+                  ? ` · ${freeTeamSlots} ${freeTeamSlots === 1 ? 'slot' : 'slots'} open`
                   : ''}
               </DetailRow>
               <DetailRow label="Draft">{draftStatusLabel}</DetailRow>

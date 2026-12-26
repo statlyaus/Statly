@@ -23,6 +23,7 @@ vi.mock('@/lib/prisma', () => ({
     league: {
       findUnique: mocks.leagueFindUnique,
     },
+    leagueMigrationSlot: { count: async () => 0 },
     waiverPriority: {
       findMany: mocks.waiverPriorityFindMany,
     },

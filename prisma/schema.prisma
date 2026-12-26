@@ -54,6 +54,7 @@ model League {
   description               String?
   owner                     User                       @relation("LeagueOwner", fields: [ownerId], references: [id], onDelete: Restrict)
   members                   LeagueMember[]
+  migrationSlots            LeagueMigrationSlot[]
   settings                  LeagueSettings             @relation(fields: [settingsId], references: [id], onDelete: Restrict)
   seasons                   LeagueSeason[]             @relation("LeagueSeasons")
   activeSeason              LeagueSeason?              @relation("ActiveLeagueSeason", fields: [activeSeasonId], references: [id], onDelete: SetNull)
@@ -157,15 +158,45 @@ model LeagueMember {
   isCoCommissioner           Boolean                    @default(false)
 
   // Lobby relations
-  watchlists      DraftWatchlist[]
-  preDraftQueues  PreDraftQueue[]
-  lobbyActivities LobbyActivity[]
-  queueItems      QueueItem[]
+  watchlists           DraftWatchlist[]
+  preDraftQueues       PreDraftQueue[]
+  lobbyActivities      LobbyActivity[]
+  queueItems           QueueItem[]
+  claimedMigrationSlot LeagueMigrationSlot?
 
   @@index([userId])
   @@index([leagueId, userId])
   @@index([leagueId, isActive])
   @@index([draftSlot])
+}
+
+enum MigrationSlotStatus {
+  UNCLAIMED
+  CLAIMED
+  REMOVED
+}
+
+enum MigrationLegacyBadge {
+  REIGNING_PREMIER
+  WOODEN_SPOON
+}
+
+model LeagueMigrationSlot {
+  id                String                @id @default(cuid())
+  leagueId          String
+  teamName          String
+  placeholderCoach  String?
+  prevFinishRank    Int?
+  legacyBadge       MigrationLegacyBadge?
+  status            MigrationSlotStatus   @default(UNCLAIMED)
+  claimedByMemberId String?               @unique
+  claimedAt         DateTime?
+  createdAt         DateTime              @default(now())
+
+  league          League        @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  claimedByMember LeagueMember? @relation(fields: [claimedByMemberId], references: [id], onDelete: Cascade)
+
+  @@index([leagueId, status])
 }
 
 model LeagueSeason {

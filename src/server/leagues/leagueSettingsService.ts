@@ -599,6 +599,23 @@ export async function updateLeagueSettings(input: {
         draftStarted: lockedDraftStarted,
       };
     }
+    // Past this point nobody can claim or remove an imported team, so it holds no spot.
+    const stillForming = !lockedDraftStarted && !lockedSettings?.competitionPublishedAt;
+    if (maxTeams !== undefined && stillForming) {
+      const [lockedMemberCount, lockedUnclaimedCount] = await Promise.all([
+        tx.leagueMember.count({ where: { leagueId: id, isActive: true } }),
+        tx.leagueMigrationSlot.count({ where: { leagueId: id, status: 'UNCLAIMED' } }),
+      ]);
+      const requiredCapacity = lockedMemberCount + lockedUnclaimedCount;
+      if (lockedUnclaimedCount > 0 && maxTeams < requiredCapacity) {
+        return {
+          refused: {
+            error: `This league needs room for ${requiredCapacity} teams, counting imported teams nobody has claimed. Remove some of those first.`,
+          },
+          draftStarted: lockedDraftStarted,
+        };
+      }
+    }
     await tx.league.update({
       where: { id },
       data: {

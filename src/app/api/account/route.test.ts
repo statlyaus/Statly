@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
       update: vi.fn(),
       upsert: vi.fn(),
     },
+    leagueMigrationSlot: { updateMany: vi.fn() },
     leagueMember: { updateMany: vi.fn() },
     league: { findMany: vi.fn(async (): Promise<Array<{ id: string }>> => []) },
     tippingComp: { findMany: vi.fn(async () => []), update: vi.fn(), delete: vi.fn() },

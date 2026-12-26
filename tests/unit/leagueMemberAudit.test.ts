@@ -19,6 +19,7 @@ const tx = {
   $executeRaw: vi.fn().mockResolvedValue(1),
   league: { findUnique: vi.fn(), update: vi.fn() },
   leagueMember: { update: vi.fn(), updateMany: vi.fn() },
+  leagueMigrationSlot: { updateMany: vi.fn() },
   leagueCompetitionAudit: { create: vi.fn() },
   leagueSettings: { updateMany: vi.fn() },
 };
