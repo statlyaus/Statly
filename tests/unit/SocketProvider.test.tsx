@@ -174,6 +174,25 @@ describe('SocketProvider', () => {
     await expect(handshakeToken()).resolves.toBe('restored-token');
   });
 
+  it('opens no connection until sign-in has loaded, then one', async () => {
+    authMock.currentUser = { getIdToken };
+    getIdToken.mockResolvedValue('token');
+    const { rerender } = render(
+      <SocketProvider uid={null}>
+        <div />
+      </SocketProvider>
+    );
+    await act(async () => {});
+    expect(io).not.toHaveBeenCalled();
+
+    rerender(
+      <SocketProvider uid="abc">
+        <div />
+      </SocketProvider>
+    );
+    await waitFor(() => expect(io).toHaveBeenCalledTimes(1));
+  });
+
   it('skips socket creation when the runtime disables realtime transport', () => {
     process.env.NEXT_PUBLIC_SOCKET_DISABLED = 'true';
 

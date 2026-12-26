@@ -59,6 +59,7 @@ export default function DraftHistoryDetailPage() {
 
   useEffect(() => {
     const fetchDraftHistoryDetail = async () => {
+      if (!user && authLoading) return;
       if (!user || !params?.id) {
         setIsLoading(false);
         return;
@@ -83,7 +84,7 @@ export default function DraftHistoryDetailPage() {
     };
 
     fetchDraftHistoryDetail();
-  }, [params?.id, user]);
+  }, [authLoading, params?.id, user]);
 
   useEffect(() => {
     if (!draft?.leagueId || typeof document === 'undefined') return;

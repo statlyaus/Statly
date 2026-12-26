@@ -8,7 +8,8 @@ import { auth } from '@/lib/firebase/clientAuth';
 import { captureException } from '@/lib/sentry-utils';
 
 interface Props {
-  uid: string;
+  /** Null until sign-in has loaded: no connection is opened. */
+  uid: string | null;
   children: ReactNode;
 }
 
@@ -74,6 +75,7 @@ export function SocketProvider({ uid, children }: Props): React.JSX.Element {
       return;
     }
     setReconnectExhausted(false);
+    if (!uid) return;
 
     const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:3002';
     let cancelled = false;
