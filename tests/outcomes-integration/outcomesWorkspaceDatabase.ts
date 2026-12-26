@@ -1,4 +1,3 @@
-import { Pool } from 'pg';
 import { afterAll, inject } from 'vitest';
 
 import {
@@ -7,7 +6,6 @@ import {
   dropDisposableOutcomesDatabase,
   withOutcomesAdminPool,
 } from '../testUtils/outcomesParallelDatabases';
-import { deployOutcomesHistoryBefore } from './outcomesPreMigrationWorkspace';
 
 /**
  * Databases for a file whose tests each need a schema of their own. A file's own database holds one
@@ -18,7 +16,6 @@ import { deployOutcomesHistoryBefore } from './outcomesPreMigrationWorkspace';
  * closed their pools.
  */
 const created: string[] = [];
-const histories = new Map<string, Promise<{ name: string; migrationSql: string }>>();
 
 afterAll(async () => {
   if (created.length === 0) return;
@@ -68,36 +65,4 @@ export async function dropOutcomesWorkspaceDatabase(databaseUrl: string): Promis
     dropDisposableOutcomesDatabase(admin, name)
   );
   created.splice(created.indexOf(name), 1);
-}
-
-/**
- * A new database holding `schema` with the history as it stood just before `migration`, and that
- * migration's SQL. The history is deployed once per file; each call clones the result.
- */
-export async function createOutcomesDatabaseBefore(
-  migration: string,
-  schema: string
-): Promise<{ databaseUrl: string; migrationSql: string }> {
-  const key = `${migration}:${schema}`;
-  const history = histories.get(key) ?? deployHistory(migration, schema);
-  histories.set(key, history);
-  const { name, migrationSql } = await history;
-  return { databaseUrl: urlFor(await createDatabase(name)), migrationSql };
-}
-
-async function deployHistory(migration: string, schema: string) {
-  const name = await createDatabase(null);
-  const pool = new Pool({
-    connectionString: urlFor(name),
-    options: `-c search_path=${schema}`,
-    max: 1,
-  });
-  try {
-    const history = await deployOutcomesHistoryBefore(migration, urlFor(name, schema), pool);
-    await history.cleanup();
-    return { name, migrationSql: history.migrationSql };
-  } finally {
-    // PostgreSQL refuses to clone a database that still has a connection.
-    await pool.end();
-  }
 }
