@@ -129,7 +129,7 @@ Production runs on Google Cloud. `statly.com.au`, `fantasy.statly.com.au` and `t
 one Cloud Run service behind Firebase Hosting, with separate services for the draft room and the
 background worker. A merge to `main` deploys the parts it changes through
 `.github/workflows/deploy-fantasy-gcp.yml`, and Google Cloud Scheduler calls the cron routes. Netlify
-still builds a preview for each pull request. See the
+holds only the old copy of the trades site and builds nothing by itself. See the
 [cutover runbook](docs/runbooks/postgresql-cutover.md). A successful CI build proves the application
 build, not a deployment: confirm a deployment from its workflow run and a non-destructive smoke
 check; do not infer production health from the build job alone.
