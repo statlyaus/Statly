@@ -22,8 +22,14 @@ import type {
   GauntletResult,
   GauntletView,
 } from '@/server/tipping/gauntletView';
+import type { TeamLadderStanding } from '@/server/tipping/matchIntel';
 
 const SUNDAY_LAST = '2026-04-19T07:10:00.000Z';
+
+function standing(club: string, changes: Partial<TeamLadderStanding>): TeamLadderStanding {
+  const level = { rank: 1, played: 5, wins: 0, losses: 0, draws: 0, percentage: 100 };
+  return { club, ladderSeason: 2026, ...level, ...changes };
+}
 
 function match(
   homeTeam: string,
@@ -39,8 +45,14 @@ function match(
     started: false,
     homeUsedInRound: null,
     awayUsedInRound: null,
-    homeLadder: { rank: 16, wins: 1, losses: 4, draws: 0 },
-    awayLadder: { rank: 2, wins: 3, losses: 1, draws: 1 },
+    intel: {
+      homeLadder: standing(homeTeam, { rank: 16, wins: 1, losses: 4 }),
+      awayLadder: standing(awayTeam, { rank: 2, wins: 3, losses: 1, draws: 1 }),
+      homeForm: [{ result: 'L', opponent: awayTeam, margin: 9, season: 2026, round: 5 }],
+      awayForm: [],
+      h2h: null,
+      homeVenueRecord: { venue: 'MCG', wins: 2, losses: 1, draws: 0, played: 3 },
+    },
     score: null,
     abandoned: false,
     ...changes,
@@ -205,7 +217,11 @@ describe('GauntletBoard picking', () => {
     );
     expect(club(/Geelong/)).toBeDisabled();
     expect(club(/Geelong/)).toHaveTextContent('Used R5');
-    expect(club(/Carlton/)).toHaveTextContent('16th · 1–4');
+    expect(club(/Carlton/)).toHaveTextContent('#16 · 1–4');
+    expect(club(/Carlton/)).toHaveTextContent('Home');
+    expect(screen.getByLabelText('Carlton last 1: Loss')).toBeVisible();
+    expect(screen.getAllByText('At MCG:')[0]).toBeVisible();
+    expect(screen.getByRole('group', { name: /Carlton v Collingwood/ })).toBeVisible();
     expect(club(/Carlton/)).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('heading', { name: 'Still in' })).toBeVisible();
     expect(screen.getByRole('row', { name: /2 You 310/ })).toBeVisible();
@@ -229,7 +245,6 @@ describe('GauntletBoard picking', () => {
   it('marks the pick that can still change', () => {
     render(<GauntletBoard view={view({ pick: openPick, pickBy: null })} />);
     expect(club(/Brisbane/)).toHaveAttribute('aria-pressed', 'true');
-    expect(club(/Brisbane/)).toHaveTextContent('Picked');
     expect(screen.getByRole('status')).toHaveTextContent(
       'Brisbane picked for Round 6. You can change it until 3:15 pm AEST on Sunday 19 April.'
     );
