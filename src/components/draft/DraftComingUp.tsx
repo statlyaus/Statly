@@ -18,7 +18,14 @@ export function DraftComingUp({ state }: { state: DraftPickTrainState }): React.
               <span className="sr-only">Pick </span>
               {slot.overall}
             </span>
-            <span className="min-w-0 flex-1 break-words">{slot.teamName || slot.displayName}</span>
+            <span className="min-w-0 flex-1 break-words">
+              {slot.teamName || slot.displayName}
+              {slot.tradedFromName ? (
+                <span className="ml-1 text-xs text-muted-foreground">
+                  (via {slot.tradedFromName})
+                </span>
+              ) : null}
+            </span>
             {slot.isUserPick || slot.status === 'current' ? (
               <span className={badgeStyles({ tone: 'brand', size: 'xs', caps: false })}>
                 {slot.status === 'current' ? 'On the clock' : 'You'}

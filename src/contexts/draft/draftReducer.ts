@@ -110,6 +110,9 @@ export function mergeSnapshotState(
     snapshot.draft && state.draft
       ? {
           ...snapshot.draft,
+          ...(!snapshot.includesPickOwnerships && state.draft.pickOwnerships !== undefined
+            ? { pickOwnerships: state.draft.pickOwnerships }
+            : {}),
           settings: {
             ...snapshot.draft.settings,
             ...(!snapshot.includesDraftType ? { draftType: state.draft.settings.draftType } : {}),

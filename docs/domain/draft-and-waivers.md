@@ -118,6 +118,20 @@ so a draft that has started never has its order changed. `POST /api/drafts` take
 409 when the submitted order does not name the league's current members. An open draft room is not
 told about a new order before the start, as with joins and settings; it shows it on its next load.
 
+### Pre-draft pick swaps
+
+While a draft is `SCHEDULED`, a commissioner can swap equal numbers of round picks between two
+drafting teams via `POST /api/leagues/[id]/draft/pick-trades` (or clear all swaps via
+`DELETE /api/leagues/[id]/draft/pick-trades`). Overrides are stored in `DraftPickOwnership` keyed by
+`(draftId, round, originalSlot) -> ownerMemberId` (absent rows default to the slot occupant in
+`DraftOrder`), and every swap writes a `LEAGUE_FORMAT_CHANGED` audit row (`DRAFT_PICKS_TRADED` or
+`DRAFT_PICKS_RESET`) under the League row lock. Because swaps require equal counts on both sides,
+every drafting team retains the exact same total picks (`rosterSize + benchSize`). Changing the draft
+order (or shrinking the roster below a swapped round before start) clears pre-draft pick swaps so
+slot overrides never point at stale slots. `calculateDraftTurn`, `DraftProjectionService`, and
+`buildDraftRoomSequence` all resolve pick ownership through `DraftPickOwnership`, so live turn
+enforcement, auto-pick, roster projection, and the pick train reflect traded picks consistently.
+
 ## Queue and watchlist
 
 Queues and watchlists are user- and draft-scoped. Server commands validate membership, player identity,

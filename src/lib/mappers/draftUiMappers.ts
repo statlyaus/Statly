@@ -1,4 +1,5 @@
 import type { DraftState, DraftParticipant, DraftPick, DraftType } from '@/types/draft';
+import type { DraftPickOwnershipEntry } from '@/lib/draftPickOwnership';
 import { buildDraftRoomSequence } from '@/lib/draftRoomSequencing';
 import type { DraftLiveState } from '@/contexts/DraftContext';
 import type { DraftClockPayload } from '@/services/realtime/draftStateWire';
@@ -54,6 +55,7 @@ export type LivePickHeaderData = {
     slot: number;
     member: { id: string; userId: string; displayName: string; email: string; teamName?: string };
   }>;
+  pickOwnerships?: DraftPickOwnershipEntry[];
   picks: Array<{
     id: string;
     overall: number;
@@ -74,6 +76,7 @@ export type DraftPickTrainSlot = {
   isUserPick: boolean;
   displayName: string;
   teamName?: string;
+  tradedFromName?: string;
   player?: {
     id: string;
     name: string;
@@ -144,6 +147,7 @@ export function toLivePickHeaderData(
         teamName: p.teamName,
       },
     })),
+    ...(draft.pickOwnerships !== undefined ? { pickOwnerships: draft.pickOwnerships } : {}),
     picks: picks.map((pk) => ({
       id: pk.id,
       overall: pk.overall,
@@ -209,6 +213,7 @@ function buildDraftPickTrainState(params: {
   status?: string;
   participants: DraftPickTrainParticipant[];
   picks: DraftPickTrainPick[];
+  pickOwnerships?: ReadonlyArray<DraftPickOwnershipEntry>;
   yourSlot?: number;
 }): DraftPickTrainState {
   const {
@@ -220,6 +225,7 @@ function buildDraftPickTrainState(params: {
     status,
     participants,
     picks,
+    pickOwnerships,
     yourSlot,
   } = params;
   const isComplete =
@@ -232,6 +238,7 @@ function buildDraftPickTrainState(params: {
     totalPicks,
     participants,
     picks,
+    pickOwnerships,
     yourSlot,
     status,
     draftType,
@@ -250,6 +257,7 @@ function buildDraftPickTrainState(params: {
       isUserPick: slot.isUserPick,
       displayName: slot.displayName,
       teamName: slot.teamName,
+      ...(slot.tradedFromName ? { tradedFromName: slot.tradedFromName } : {}),
       player: slot.player,
     })),
   };
@@ -278,6 +286,7 @@ export function toDraftPickTrainState(params: {
       },
     })),
     picks: params.picks,
+    pickOwnerships: params.draft.pickOwnerships,
     yourSlot: params.yourSlot,
   });
 }
@@ -295,6 +304,7 @@ export function toDraftPickTrainStateFromHeaderData(params: {
     status: params.draftData.status,
     participants: params.draftData.participants,
     picks: params.draftData.picks,
+    pickOwnerships: params.draftData.pickOwnerships,
     yourSlot: params.yourSlot,
   });
 }
