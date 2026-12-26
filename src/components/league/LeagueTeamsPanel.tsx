@@ -109,12 +109,12 @@ export function LeagueTeamsPanel({
       setUnclaimedSlots((prev) => prev.filter((item) => item.id !== slot.id));
       setTeamActionMessage({
         type: 'success',
-        text: `Removed unclaimed slot "${slot.teamName}".`,
+        text: `${slot.teamName} removed. Its spot is open to anyone with the invite link.`,
       });
     } catch (error) {
       setTeamActionMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Failed to remove unclaimed team slot.',
+        text: error instanceof Error ? error.message : REQUEST_FAILED_MESSAGE,
       });
     } finally {
       setRemovingSlotId(null);
@@ -306,7 +306,7 @@ export function LeagueTeamsPanel({
                     </div>
                   </td>
                   <td className={tableStyles.td}>
-                    <span className="inline-flex h-7 items-center rounded-full border border-border bg-muted px-3 text-xs font-semibold text-foreground">
+                    <span className="inline-flex h-7 items-center rounded-cut border border-border bg-muted px-3 text-xs font-semibold text-foreground">
                       {roleLabel}
                     </span>
                   </td>
@@ -358,11 +358,10 @@ export function LeagueTeamsPanel({
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
               <h3 className="heading-card text-foreground">
-                Pre-loaded teams waiting to be claimed ({unclaimedSlots.length})
+                Teams waiting to be claimed ({unclaimedSlots.length})
               </h3>
               <p className="mt-1 text-xs text-muted-foreground">
-                Share your invite link in your group chat so managers can claim their team before
-                the draft starts.
+                Each one holds a spot in the league until its manager joins with your invite link.
               </p>
             </div>
           </div>
@@ -377,7 +376,7 @@ export function LeagueTeamsPanel({
                     {slot.teamName}
                   </p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    {slot.placeholderCoach ? `Coach: ${slot.placeholderCoach}` : 'Unclaimed'}
+                    {slot.placeholderCoach ? `Coach: ${slot.placeholderCoach}` : 'No coach named'}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -395,11 +394,11 @@ export function LeagueTeamsPanel({
                     <button
                       type="button"
                       disabled={removingSlotId === slot.id}
-                      aria-label={`Remove unclaimed slot ${slot.teamName}`}
+                      aria-label={`Remove ${slot.teamName}`}
                       onClick={() => void handleRemoveSlot(slot)}
                       className={buttonStyles({ variant: 'outline', size: 'sm' })}
                     >
-                      {removingSlotId === slot.id ? 'Removing…' : 'Remove slot'}
+                      {removingSlotId === slot.id ? 'Removing' : 'Remove team'}
                     </button>
                   )}
                 </div>

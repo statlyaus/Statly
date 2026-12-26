@@ -31,6 +31,7 @@ export interface PublicLeagueInvitePreview {
   inviteCode: string;
   maxTeams: number;
   memberCount: number;
+  /** Spots free for a new team; imported teams nobody has claimed hold theirs. */
   openSpots: number;
   joinStatus: InviteJoinStatus;
   scoringMode: LeagueScoringMode;
@@ -110,6 +111,9 @@ export async function getLeagueInvitePreview(
   if (!league) return null;
 
   const activeMembers = league.members.filter(isActivePrismaMembership);
+  const unclaimedCount = league.migrationSlots.filter(
+    ({ status }) => status === 'UNCLAIMED'
+  ).length;
   const maxTeams = league.settings?.maxTeams ?? 12;
   const draft = activeSeasonDraftOf(league);
 
@@ -144,7 +148,7 @@ export async function getLeagueInvitePreview(
       ? league.settings.leagueFormat
       : 'STANDARD';
 
-  const slots: MigrationSlotSummary[] = (league.migrationSlots ?? []).map((slot) => ({
+  const slots: MigrationSlotSummary[] = league.migrationSlots.map((slot) => ({
     id: slot.id,
     teamName: slot.teamName,
     placeholderCoach: slot.placeholderCoach ?? null,
@@ -158,7 +162,7 @@ export async function getLeagueInvitePreview(
     inviteCode: league.inviteCode,
     maxTeams,
     memberCount: activeMembers.length,
-    openSpots: Math.max(maxTeams - activeMembers.length, 0),
+    openSpots: Math.max(maxTeams - activeMembers.length - unclaimedCount, 0),
     joinStatus,
     scoringMode,
     leagueFormat,

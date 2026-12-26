@@ -445,21 +445,6 @@ export async function updateLeagueSettings(input: {
   if (maxTeamsUpdateError) {
     return { ok: false, status: 400, body: { error: maxTeamsUpdateError } };
   }
-  if (maxTeams !== undefined && prisma.leagueMigrationSlot?.count) {
-    const unclaimedSlotCount = await prisma.leagueMigrationSlot.count({
-      where: { leagueId: id, status: 'UNCLAIMED' },
-    });
-    const requiredCapacity = prismaLeague._count.members + unclaimedSlotCount;
-    if (unclaimedSlotCount > 0 && maxTeams < requiredCapacity) {
-      return {
-        ok: false,
-        status: 400,
-        body: {
-          error: `Max teams cannot be smaller than active teams plus unclaimed imported slots (${requiredCapacity}). Remove unclaimed slots first.`,
-        },
-      };
-    }
-  }
 
   const positionLimits = normalizeDraftPositionLimits(
     rosterInput.positionLimits ?? body.positionLimits ?? prismaLeague.settings.positionLimitsJson
@@ -614,7 +599,7 @@ export async function updateLeagueSettings(input: {
         draftStarted: lockedDraftStarted,
       };
     }
-    if (maxTeams !== undefined && tx.leagueMigrationSlot?.count && tx.leagueMember?.count) {
+    if (maxTeams !== undefined) {
       const [lockedMemberCount, lockedUnclaimedCount] = await Promise.all([
         tx.leagueMember.count({ where: { leagueId: id, isActive: true } }),
         tx.leagueMigrationSlot.count({ where: { leagueId: id, status: 'UNCLAIMED' } }),
@@ -623,7 +608,7 @@ export async function updateLeagueSettings(input: {
       if (lockedUnclaimedCount > 0 && maxTeams < requiredCapacity) {
         return {
           refused: {
-            error: `Max teams cannot be smaller than active teams plus unclaimed imported slots (${requiredCapacity}). Remove unclaimed slots first.`,
+            error: `This league needs room for ${requiredCapacity} teams, counting imported teams nobody has claimed. Remove some of those first.`,
           },
           draftStarted: lockedDraftStarted,
         };

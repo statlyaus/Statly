@@ -79,7 +79,7 @@ export interface League {
   categoryDirections?: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
   scoringSettingsLockedAt?: string;
   currentTeams?: number; // Computed field for current member count
-  unclaimedMigrationSlotCount?: number; // Pre-loaded Ghost Teams not yet claimed
+  unclaimedMigrationSlotCount?: number; // Imported teams nobody has claimed yet
   draftReadiness?: DraftOperationalReadiness;
 }
 

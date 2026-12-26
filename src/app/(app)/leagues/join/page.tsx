@@ -17,11 +17,14 @@ import { cn } from '@/lib/utils';
 
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchApi } from '@/lib/api';
+import { LEAGUE_FORMAT_OPTIONS } from '@/lib/leagueFormatOptions';
 import { draftCalendarFile } from '@/lib/draftCalendarFile';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 import {
   LEAGUE_CONSTRAINTS,
   type CategoryDirection,
+  type LeagueFormat,
+  type LeagueScoringMode,
   type MigrationSlotSummary,
 } from '@/types/leagues';
 
@@ -32,7 +35,8 @@ interface InvitePreviewData {
   memberCount: number;
   openSpots: number;
   joinStatus: 'open' | 'full' | 'draft_started' | 'competition_published';
-  scoringMode: 'H2H_EACH_CATEGORY' | 'H2H_MOST_CATEGORIES';
+  scoringMode: LeagueScoringMode;
+  leagueFormat: LeagueFormat;
   categories: FantasyCategoryKey[];
   categoryDirections: Record<FantasyCategoryKey, CategoryDirection>;
   presetName: string | null;
@@ -99,27 +103,37 @@ function LeagueInvitePreviewSection({
   const closedReason = closedStatusMessage(preview.joinStatus);
   const categoryList = preview.categories
     .map((key) => {
-      const cat = FANTASY_CATEGORIES[key];
-      const short = cat?.shortLabel ?? cat?.label ?? key;
-      return preview.categoryDirections[key] === 'LOW_WINS' ? `${short} (Low)` : short;
+      const { label } = FANTASY_CATEGORIES[key];
+      return preview.categoryDirections[key] === 'LOW_WINS' ? `${label} (fewest wins)` : label;
     })
-    .join(' · ');
+    .join(', ');
+  const formatLabel =
+    preview.leagueFormat === 'STANDARD'
+      ? null
+      : LEAGUE_FORMAT_OPTIONS.find(({ value }) => value === preview.leagueFormat)?.label;
 
   return (
     <div className="space-y-5 border-b border-border pb-6 text-left">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold text-muted-foreground">League invite preview</p>
+          <p className="text-xs font-semibold text-muted-foreground">You&apos;re invited to</p>
           <h2 className="heading-section mt-1 text-foreground">{preview.leagueName}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {preview.memberCount} of {preview.maxTeams} teams joined ·{' '}
-            {preview.presetName
-              ? `${preview.presetName} 9-cat`
-              : `${preview.categories.length}-category H2H`}
+            {[
+              `${preview.memberCount} of ${preview.maxTeams} teams joined`,
+              `${preview.categories.length} categories${preview.presetName ? ` (${preview.presetName})` : ''}`,
+              formatLabel && `${formatLabel} format`,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </p>
         </div>
         <span className={badgeStyles({ tone: closedReason ? 'warning' : 'brand', size: 'sm' })}>
-          {closedReason ? 'Closed' : `${preview.openSpots} open`}
+          {closedReason
+            ? 'Closed'
+            : preview.openSpots > 0
+              ? `${preview.openSpots} open`
+              : 'Claim a team'}
         </span>
       </div>
 
@@ -129,40 +143,35 @@ function LeagueInvitePreviewSection({
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="border border-border bg-background p-3">
-          <p className="text-xs font-semibold text-muted-foreground">1. Points to categories</p>
-          <p className="mt-1 text-sm font-semibold text-foreground">9 mini-battles each week</p>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground">
-            {preview.scoringMode === 'H2H_MOST_CATEGORIES'
-              ? 'Win more stat categories than your opponent each round to bank the matchup win.'
-              : 'Every category win, loss, or draw counts directly on your season ladder.'}
-          </p>
-        </div>
-
-        <div className="border border-border bg-background p-3">
-          <p className="text-xs font-semibold text-muted-foreground">2. Every AFL line matters</p>
-          <p className="mt-1 text-sm font-semibold text-foreground">
-            {preview.presetName ?? 'Custom category balance'}
-          </p>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground">{categoryList}</p>
-        </div>
-
-        <div className="border border-border bg-background p-3">
-          <p className="text-xs font-semibold text-muted-foreground">3. Live Sunday tension</p>
-          <p className="mt-1 text-sm font-semibold text-foreground">Flip matchups on the siren</p>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground">
-            Key forwards, intercept backs, and two-way tacklers swing close categories right to the
-            final game.
-          </p>
-        </div>
-      </div>
+      <dl className="grid gap-3 sm:grid-cols-3">
+        {[
+          {
+            term: 'How you win',
+            detail:
+              preview.scoringMode === 'H2H_MOST_CATEGORIES'
+                ? 'You play one opponent a round. Win more stat categories than they do and you win the round.'
+                : 'You play one opponent a round. Every category you win, lose or draw counts on the ladder.',
+          },
+          { term: 'What counts', detail: categoryList },
+          {
+            term: 'When scores update',
+            detail: 'After each AFL game finishes. There are no live scores during a game.',
+          },
+        ].map(({ term, detail }) => (
+          <div key={term} className="border border-border bg-background p-3">
+            <dt className="text-sm font-semibold text-foreground">{term}</dt>
+            <dd className="mt-1 text-xs leading-5 text-muted-foreground">{detail}</dd>
+          </div>
+        ))}
+      </dl>
 
       {preview.slots.length > 0 && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-sm font-semibold text-foreground">Claim your pre-loaded team</h3>
-            <p className="text-xs text-muted-foreground">Tap your team name below to reserve it</p>
+            <h3 className="text-sm font-semibold text-foreground">Which team is yours?</h3>
+            <p className="text-xs text-muted-foreground">
+              It&apos;s yours once you join the league
+            </p>
           </div>
 
           <div className="grid gap-2 sm:grid-cols-2">
@@ -245,6 +254,7 @@ export default function JoinLeaguePage(): ReactElement {
     (searchParams?.get('slot') || '').trim()
   );
   const [preview, setPreview] = useState<InvitePreviewData | null>(null);
+  const [previewRequest, setPreviewRequest] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [alreadyIn, setAlreadyIn] = useState<{ leagueId: string; message: string } | null>(null);
@@ -269,25 +279,20 @@ export default function JoinLeaguePage(): ReactElement {
     }
   }, [searchParams]);
 
-  const activeInviteCode = code;
-
   useEffect(() => {
-    if (activeInviteCode.length !== LEAGUE_CONSTRAINTS.code.length) {
+    if (code.length !== LEAGUE_CONSTRAINTS.code.length) {
       setPreview(null);
       return;
     }
-    if (typeof globalThis.fetch !== 'function') return;
-
     let cancelled = false;
     const controller = new AbortController();
 
     async function loadPreview() {
       try {
-        const response = await globalThis.fetch(
-          `/api/leagues/invite/${encodeURIComponent(activeInviteCode)}`,
-          { signal: controller.signal }
-        );
-        if (!response || !response.ok) {
+        const response = await fetch(`/api/leagues/invite/${encodeURIComponent(code)}`, {
+          signal: controller.signal,
+        });
+        if (!response.ok) {
           if (!cancelled) setPreview(null);
           return;
         }
@@ -319,9 +324,9 @@ export default function JoinLeaguePage(): ReactElement {
       cancelled = true;
       controller.abort();
     };
-  }, [activeInviteCode]);
+  }, [code, previewRequest]);
 
-  const returnPath = buildJoinReturnPath(activeInviteCode, teamName, selectedSlotId || undefined);
+  const returnPath = buildJoinReturnPath(code, teamName, selectedSlotId || undefined);
   const loginHref = `/login?next=${encodeURIComponent(returnPath)}`;
   const registerHref = `/register?next=${encodeURIComponent(returnPath)}`;
 
@@ -371,6 +376,8 @@ export default function JoinLeaguePage(): ReactElement {
       const leagueId = alreadyMemberLeagueId(err);
       if (leagueId) setAlreadyIn({ leagueId, message });
       else setError(message);
+      // Someone else may have just taken the team or the last spot, so show what is left.
+      setPreviewRequest((request) => request + 1);
     } finally {
       setLoading(false);
     }
@@ -425,10 +432,10 @@ export default function JoinLeaguePage(): ReactElement {
               </div>
             )}
             <h1 className="heading-page mt-4">Join league</h1>
-            {activeInviteCode ? (
+            {code ? (
               <p className={cn(badgeStyles({ tone: 'neutral', size: 'md', caps: false }), 'mt-3')}>
                 <span>Invite code</span>
-                <span className="font-mono tracking-[0.15em]">{activeInviteCode}</span>
+                <span className="tracking-[0.15em]">{code}</span>
               </p>
             ) : null}
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
@@ -544,7 +551,7 @@ export default function JoinLeaguePage(): ReactElement {
                 aria-describedby={error ? 'code-hint join-league-error' : 'code-hint'}
                 className={cn(
                   fieldStyles(),
-                  'mt-2 h-12 text-center font-mono text-lg font-semibold tracking-[0.2em] placeholder:tracking-normal',
+                  'mt-2 h-12 text-center text-lg font-semibold tracking-[0.2em] placeholder:tracking-normal',
                   error && 'border-destructive'
                 )}
                 disabled={loading}
@@ -574,7 +581,7 @@ export default function JoinLeaguePage(): ReactElement {
               />
               <p id="teamName-hint" className="mt-2 text-sm text-muted-foreground">
                 {selectedSlotId
-                  ? 'Claiming your selected pre-loaded team (edit to rename, or tap the team card again to unselect).'
+                  ? 'You can rename the team here. To pick a different one, choose it from the list.'
                   : 'Leave blank to use an automatically generated team name.'}
               </p>
             </div>

@@ -3,6 +3,7 @@
 import { ChevronRight } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
+import { copyText } from '@/lib/copyText';
 import { matchCategoryPreset } from '@/lib/leagues/categoryPresets';
 import { INVITE_ACCESS_SUMMARY } from '@/lib/leagues/inviteAccess';
 import { MIN_LEAGUE_TEAMS } from '@/lib/leagues/leagueCapacity';
@@ -135,27 +136,20 @@ export function SetupChecklist({
 
   const buttonClass = buttonStyles({ className: 'shrink-0' });
   const rowClass = 'flex flex-wrap items-center justify-between gap-3 px-4 py-3';
-  const [pitchCopied, setPitchCopied] = useState(false);
+  const [pitchOutcome, setPitchOutcome] = useState<'idle' | 'copied' | 'failed'>('idle');
 
-  const matchedPreset = matchCategoryPreset(
-    league.categories ?? [],
-    league.categoryDirections ?? {}
-  );
-  const handleCopyGroupChatPitch = async () => {
-    const pitch = buildGroupChatPitch({
-      leagueName: league.name,
-      inviteUrl: leagueJoinUrl(league.code),
-      inviteCode: league.code,
-      presetName: matchedPreset?.name ?? '9-category',
-      unclaimedCount: league.unclaimedMigrationSlotCount ?? 0,
-    });
-    try {
-      await navigator.clipboard?.writeText(pitch);
-      setPitchCopied(true);
-      setTimeout(() => setPitchCopied(false), 2500);
-    } catch {
-      // Ignore clipboard permission errors silently
-    }
+  const matchedPreset = matchCategoryPreset(league.categories, league.categoryDirections ?? {});
+  const pitch = buildGroupChatPitch({
+    leagueName: league.name,
+    inviteUrl: leagueJoinUrl(league.code),
+    inviteCode: league.code,
+    presetName: matchedPreset?.name ?? null,
+    categoryCount: league.categories.length,
+    scoringMode: league.scoringMode ?? 'H2H_EACH_CATEGORY',
+    unclaimedCount: league.unclaimedMigrationSlotCount ?? 0,
+  });
+  const copyPitch = async () => {
+    setPitchOutcome((await copyText(pitch)) ? 'copied' : 'failed');
   };
 
   return (
@@ -181,10 +175,10 @@ export function SetupChecklist({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => void handleCopyGroupChatPitch()}
-              className={buttonStyles({ variant: 'outline', size: 'sm' })}
+              onClick={() => void copyPitch()}
+              className={buttonStyles({ variant: 'outline' })}
             >
-              {pitchCopied ? 'Pitch copied' : 'Copy group chat pitch'}
+              {pitchOutcome === 'copied' ? 'Message copied' : 'Copy group chat message'}
             </button>
             <ShareButton
               title={`Join ${league.name} on Statly`}
@@ -194,6 +188,17 @@ export function SetupChecklist({
               variant="primary"
             />
           </div>
+          <p aria-live="polite" className="sr-only">
+            {pitchOutcome === 'copied' ? 'Message copied' : ''}
+          </p>
+          {pitchOutcome === 'failed' ? (
+            <div role="alert" className="w-full">
+              <p className="text-destructive-text">Copy failed. Select the message and copy it.</p>
+              <p className="mt-1 select-all whitespace-pre-line break-words rounded-cut bg-muted px-3 py-2 text-foreground">
+                {pitch}
+              </p>
+            </div>
+          ) : null}
         </li>
         <li className={rowClass}>
           <div>

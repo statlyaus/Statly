@@ -70,54 +70,75 @@ describe('migrationImport', () => {
     ]);
   });
 
-  it('deduplicates case-insensitively, strips control characters, and enforces length bounds', () => {
-    const cleaned = sanitizeMigrationSlots([
-      {
-        teamName: '  Bayside Ballers\u0000  ',
-        placeholderCoach: '  Macca  ',
-        prevFinishRank: 1,
-        legacyBadge: 'REIGNING_PREMIER',
-      },
-      {
-        teamName: 'bayside ballers',
-        placeholderCoach: 'Duplicate',
-        prevFinishRank: 2,
-        legacyBadge: null,
-      },
-      {
-        teamName: 'AB', // shorter than minLength (3) -> rejected
-        placeholderCoach: null,
-        prevFinishRank: 3,
-        legacyBadge: null,
-      },
-    ]);
-
-    expect(cleaned.ok).toBe(false);
-    if (!cleaned.ok) {
-      expect(cleaned.error).toMatch(/duplicate|3-30 characters/i);
-    }
+  it('strips control characters and refuses a repeated or too-short name', () => {
+    const ballers = { teamName: '  Bayside Ballers\u0000  ', placeholderCoach: '  Macca  ' };
+    expect(sanitizeMigrationSlots([ballers])).toMatchObject({
+      ok: true,
+      value: [{ teamName: 'Bayside Ballers', placeholderCoach: 'Macca' }],
+    });
+    expect(sanitizeMigrationSlots([ballers, { teamName: 'bayside ballers' }])).toMatchObject({
+      error: expect.stringContaining('Two teams are called'),
+    });
+    expect(sanitizeMigrationSlots([{ teamName: 'AB' }])).toMatchObject({
+      error: expect.stringContaining('3 to 30 characters'),
+    });
   });
 
-  it('builds group chat pitches distinguishing migrated unclaimed teams from fresh leagues', () => {
-    const migratedPitch = buildGroupChatPitch({
-      leagueName: 'Bayside Ballers',
-      inviteUrl: 'https://fantasy.statly.com.au/leagues/join?code=ABCD1234',
-      presetName: 'Statly Standard',
-      unclaimedCount: 9,
-    });
-    expect(migratedPitch).toContain('Bayside Ballers');
-    expect(migratedPitch).toContain('Statly Standard');
-    expect(migratedPitch).toContain('https://fantasy.statly.com.au/leagues/join?code=ABCD1234');
-    expect(migratedPitch).toContain('9 teams ready to claim');
+  it('reads a ladder numbered without punctuation, and leaves a team that starts with a number alone', () => {
+    expect(
+      parseMigrationPaste('1 Bayside Ballers\n2 Bontempelli FC - Bazza\n3 Spoon Collectors').map(
+        ({ teamName, prevFinishRank }) => ({ teamName, prevFinishRank })
+      )
+    ).toEqual([
+      { teamName: 'Bayside Ballers', prevFinishRank: 1 },
+      { teamName: 'Bontempelli FC', prevFinishRank: 2 },
+      { teamName: 'Spoon Collectors', prevFinishRank: 3 },
+    ]);
+    expect(parseMigrationPaste('18 Greens\nBayside Ballers').map((row) => row.teamName)).toEqual([
+      '18 Greens',
+      'Bayside Ballers',
+    ]);
+  });
 
-    const freshPitch = buildGroupChatPitch({
-      leagueName: 'Bayside Ballers',
-      inviteUrl: 'https://fantasy.statly.com.au/leagues/join?code=ABCD1234',
-      presetName: 'Trench Warfare',
+  it('counts emoji as the database does, and never cuts one in half', () => {
+    expect(sanitizeMigrationSlots([{ teamName: '🐐🐐' }])).toMatchObject({ ok: false });
+    expect(sanitizeMigrationSlots([{ teamName: '🐐🐐🐐' }])).toMatchObject({ ok: true });
+
+    const [row] = parseMigrationPaste(`${'a'.repeat(29)}🐐`);
+    expect(row.teamName).toBe('a'.repeat(29));
+  });
+
+  const pitch = {
+    leagueName: 'Bayside League',
+    inviteUrl: 'https://fantasy.statly.com.au/leagues/join?code=ABCD1234',
+    inviteCode: 'ABCD1234',
+    presetName: 'Statly Standard',
+    categoryCount: 9,
+    scoringMode: 'H2H_MOST_CATEGORIES',
+    unclaimedCount: 9,
+  } as const;
+
+  it('tells the group chat a moved league has teams waiting', () => {
+    expect(buildGroupChatPitch(pitch)).toBe(
+      [
+        "We're moving Bayside League to Statly, where you win stat categories instead of adding up points.",
+        'Win more of the 9 categories (Statly Standard) than your opponent to win the round.',
+        '9 teams are waiting to be claimed. Pick yours: https://fantasy.statly.com.au/leagues/join?code=ABCD1234',
+        'Invite code: ABCD1234',
+      ].join('\n')
+    );
+  });
+
+  it('describes the league it is sent for: its scoring, its category count, no teams to claim', () => {
+    const text = buildGroupChatPitch({
+      ...pitch,
+      presetName: null,
+      categoryCount: 6,
+      scoringMode: 'H2H_EACH_CATEGORY',
       unclaimedCount: 0,
     });
-    expect(freshPitch).not.toContain('ready to claim');
-    expect(freshPitch).toContain('Tap the link to preview the categories');
-    expect(freshPitch).toContain('ABCD1234');
+    expect(text).toContain('Join Bayside League on Statly');
+    expect(text).toContain('Each of the 6 categories you win counts on the ladder.');
+    expect(text).not.toMatch(/moving|claimed|Statly Standard/);
   });
 });

@@ -155,7 +155,7 @@ export default function NewLeaguePage(): ReactElement {
 
             <details className="border border-border bg-card p-4">
               <summary className={cn(disclosureSummary, 'text-sm font-semibold text-foreground')}>
-                Moving an existing AFL league? Pre-load team names
+                Moving a league? Add your mates&apos; teams
                 {migrationSlots.length > 0 ? ` (${migrationSlots.length} ready to claim)` : ''}
               </summary>
               <div className="mt-4">

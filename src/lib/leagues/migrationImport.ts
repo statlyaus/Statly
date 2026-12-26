@@ -1,5 +1,6 @@
 import {
   LEAGUE_CONSTRAINTS,
+  type LeagueScoringMode,
   type MigrationLegacyBadge,
   type MigrationSlotInput,
 } from '@/types/leagues';
@@ -19,6 +20,30 @@ export function cleanMigrationText(value: unknown): string {
     .replace(/\p{Cc}/gu, '')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+/** Characters as PostgreSQL's char_length counts them; an emoji is one, not two UTF-16 units. */
+function characterCount(value: string): number {
+  return Array.from(value).length;
+}
+
+/** Shortens to `max` UTF-16 units, the limit of the form fields, without splitting an emoji. */
+function truncateText(value: string, max: number): string {
+  let result = '';
+  for (const character of value) {
+    if (result.length + character.length > max) break;
+    result += character;
+  }
+  return result.trim();
+}
+
+/** "1 Bayside Ballers" is a ladder only when every line counts up from 1; "18 Greens" is a name. */
+function punctuateBareRanks(lines: readonly string[]): readonly string[] {
+  const filled = lines.filter((line) => line.trim());
+  const isLadder =
+    filled.length >= 2 &&
+    filled.every((line, index) => new RegExp(`^\\s*#?${index + 1}\\s+\\S`).test(line));
+  return isLadder ? filled.map((line) => line.replace(/^(\s*#?\d+)\s+/, '$1. ')) : lines;
 }
 
 const HEADER_TOKENS = new Set([
@@ -119,7 +144,7 @@ function parseSingleLine(line: string): {
 export function parseMigrationPaste(rawText: string): ParsedMigrationSlot[] {
   if (typeof rawText !== 'string' || !rawText.trim()) return [];
 
-  const lines = rawText.split(/\r?\n/);
+  const lines = punctuateBareRanks(rawText.split(/\r?\n/));
   const rows: ParsedMigrationSlot[] = [];
   const seenNames = new Set<string>();
 
@@ -128,15 +153,15 @@ export function parseMigrationPaste(rawText: string): ParsedMigrationSlot[] {
     const parsed = parseSingleLine(line);
     if (!parsed) continue;
 
-    const teamName = parsed.teamName.slice(0, LEAGUE_CONSTRAINTS.teamName.maxLength).trim();
-    if (teamName.length < LEAGUE_CONSTRAINTS.teamName.minLength) continue;
+    const teamName = truncateText(parsed.teamName, LEAGUE_CONSTRAINTS.teamName.maxLength);
+    if (characterCount(teamName) < LEAGUE_CONSTRAINTS.teamName.minLength) continue;
 
     const key = teamName.toLowerCase();
     if (seenNames.has(key)) continue;
     seenNames.add(key);
 
     const placeholderCoach = parsed.coachName
-      ? parsed.coachName.slice(0, COACH_NAME_MAX_LENGTH).trim() || null
+      ? truncateText(parsed.coachName, COACH_NAME_MAX_LENGTH) || null
       : null;
 
     rows.push({
@@ -204,10 +229,10 @@ export function sanitizeMigrationSlots(
 
     const teamName = cleanMigrationText(raw.teamName);
     const { minLength, maxLength } = LEAGUE_CONSTRAINTS.teamName;
-    if (teamName.length < minLength || teamName.length > maxLength) {
+    if (characterCount(teamName) < minLength || teamName.length > maxLength) {
       return {
         ok: false,
-        error: `Each imported team name must be ${minLength}-${maxLength} characters`,
+        error: `Each imported team name must be ${minLength} to ${maxLength} characters`,
       };
     }
 
@@ -215,7 +240,7 @@ export function sanitizeMigrationSlots(
     if (seenNames.has(lower)) {
       return {
         ok: false,
-        error: `Duplicate team name "${teamName}" — every team in a league needs a unique name`,
+        error: `Two teams are called "${teamName}". Every team in a league needs its own name.`,
       };
     }
     seenNames.add(lower);
@@ -266,25 +291,26 @@ export function sanitizeMigrationSlots(
 export interface GroupChatPitchInput {
   leagueName: string;
   inviteUrl: string;
-  inviteCode?: string;
-  presetName: string;
+  inviteCode: string;
+  /** The category preset's name; null when the commissioner picked their own. */
+  presetName: string | null;
+  categoryCount: number;
+  scoringMode: LeagueScoringMode;
   unclaimedCount: number;
 }
 
+/** The message a commissioner pastes in the group chat. It claims only what this league does. */
 export function buildGroupChatPitch(input: GroupChatPitchInput): string {
-  const codeMatch = /[?&]code=([A-Z0-9]+)/i.exec(input.inviteUrl);
-  const code = input.inviteCode ?? codeMatch?.[1] ?? '';
-  const spotsLine =
-    input.unclaimedCount > 0
-      ? `I've already loaded our teams (${input.unclaimedCount} ${input.unclaimedCount === 1 ? 'team' : 'teams'} ready to claim) — tap your team name to lock in your spot:`
-      : 'Tap the link to preview the categories and claim your spot:';
-
+  const moving = input.unclaimedCount > 0;
+  const categories = `${input.categoryCount} categories${input.presetName ? ` (${input.presetName})` : ''}`;
   return [
-    `Moved ${input.leagueName} over to Statly Fantasy for 9-category AFL head-to-head (${input.presetName} — win 5+ stat categories each week, every line matters).`,
-    spotsLine,
-    input.inviteUrl,
-    code ? `Invite code: ${code}` : '',
-  ]
-    .filter(Boolean)
-    .join('\n');
+    `${moving ? `We're moving ${input.leagueName} to Statly` : `Join ${input.leagueName} on Statly`}, where you win stat categories instead of adding up points.`,
+    input.scoringMode === 'H2H_MOST_CATEGORIES'
+      ? `Win more of the ${categories} than your opponent to win the round.`
+      : `Each of the ${categories} you win counts on the ladder.`,
+    moving
+      ? `${input.unclaimedCount} ${input.unclaimedCount === 1 ? 'team is' : 'teams are'} waiting to be claimed. Pick yours: ${input.inviteUrl}`
+      : `See the league and join: ${input.inviteUrl}`,
+    `Invite code: ${input.inviteCode}`,
+  ].join('\n');
 }

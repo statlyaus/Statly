@@ -169,7 +169,8 @@ async function endMembership(
     where: { id: target.id },
     data: { isActive: false, status: 'REMOVED', leftAt, ...(beforeDraft && { draftSlot: null }) },
   });
-  if (beforeDraft && tx.leagueMigrationSlot?.updateMany) {
+  if (beforeDraft) {
+    // An imported team goes back to being unclaimed, so someone else can take it.
     await tx.leagueMigrationSlot.updateMany({
       where: { leagueId: league.id, claimedByMemberId: target.id, status: 'CLAIMED' },
       data: { status: 'UNCLAIMED', claimedByMemberId: null, claimedAt: null },
@@ -340,7 +341,7 @@ export async function updateLeagueMember(
           member.id !== target.id && member.teamName.trim().toLowerCase() === teamName.toLowerCase()
       );
       if (taken) return fail('team-name-taken', 'Team name already taken');
-      const reservedByUnclaimedSlot = (league.migrationSlots ?? []).some(
+      const reservedByUnclaimedSlot = league.migrationSlots.some(
         (slot) => slot.teamName.trim().toLowerCase() === teamName.toLowerCase()
       );
       if (reservedByUnclaimedSlot) {
@@ -657,7 +658,7 @@ export async function joinLeague(
         return fail('league-full', 'League is full');
       }
 
-      const migrationSlots = league.migrationSlots ?? [];
+      const migrationSlots = league.migrationSlots;
       const unclaimedSlots = migrationSlots.filter(
         (slot) => slot.status === 'UNCLAIMED' && slot.claimedByMemberId === null
       );
@@ -863,7 +864,7 @@ export async function removeLeagueMigrationSlot(
     if (slot.status === 'CLAIMED') {
       return fail(
         'slot-already-claimed',
-        'That team has already been claimed — remove the manager from League Teams instead.'
+        'That team has already been claimed. Remove its manager instead.'
       );
     }
 

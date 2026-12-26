@@ -155,6 +155,17 @@ current value is accepted, so the commissioner can still save the rest of the fo
 - A removed manager can rejoin before publication with the current invite code. They come back as a plain
   manager: co-commissioner powers end with the old membership. Active teams in a league never share a
   name, whether it is set on joining, by the owner or by the manager.
+- A commissioner moving a league can paste its teams, or last season's ladder, when creating it. Each
+  imported team (`LeagueMigrationSlot`) keeps a spot in the league until its manager joins with the
+  invite link and picks it, or the owner or a co-commissioner removes it. Once every other spot is
+  taken, a new manager has to pick an imported team, and the league cannot be made smaller than its
+  members plus its unclaimed teams. Two people picking the same team are settled under the League row
+  lock: the first to join gets it and the other is told it has gone.
+- When the manager of an imported team leaves or is removed before the draft, the team can be claimed
+  again. Unclaimed teams lapse when the league starts its next season.
+- Anyone holding the invite link sees the league before signing in: its name, categories, scoring mode,
+  spots, draft time, and the imported teams with their coach names. No member names or account details
+  are included (`src/server/leagues/invitePreview.ts`).
 - Deleting a Statly account is refused, with nothing changed, while any of the account's leagues has
   a draft that has started and not finished (409, code `draft-running`, naming the league). Otherwise
   each league is handled under its League row lock: the membership ends; before the draft, the team

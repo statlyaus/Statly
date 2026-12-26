@@ -78,11 +78,7 @@ async function loadLeagueDetail(
           orderBy: { priority: 'asc' },
           select: { memberId: true },
         }),
-        prisma.leagueMigrationSlot?.count
-          ? prisma.leagueMigrationSlot.count({
-              where: { leagueId, status: 'UNCLAIMED' },
-            })
-          : Promise.resolve(0),
+        prisma.leagueMigrationSlot.count({ where: { leagueId, status: 'UNCLAIMED' } }),
       ]);
       const activeMembers = prismaLeague.members.filter(isActivePrismaMembership);
       const members = activeMembers.map((member) => ({

@@ -68,7 +68,7 @@ const SAMPLE_PREVIEW = {
   },
 };
 
-describe('JoinLeaguePage migration preview & Ghost Team claim', () => {
+describe('JoinLeaguePage invite preview and imported team claim', () => {
   const originalFetch = globalThis.fetch;
 
   beforeEach(() => {
@@ -84,15 +84,18 @@ describe('JoinLeaguePage migration preview & Ghost Team claim', () => {
     globalThis.fetch = originalFetch;
   });
 
-  it('shows the no-login league preview, 3-card 9-cat explainer, and carries chosen Ghost Team through login', async () => {
+  it('shows the league before sign-in and carries the chosen team through login', async () => {
     authMocks.useAuth.mockReturnValue({ user: null, loading: false });
     navigationMocks.useSearchParams.mockReturnValue(new URLSearchParams({ code: 'migr-1234' }));
 
     render(<JoinLeaguePage />);
 
     expect(await screen.findByText('Bayside Ballers')).toBeInTheDocument();
-    expect(screen.getByText(/Statly Standard 9-cat/i)).toBeInTheDocument();
-    expect(screen.getByText(/9 mini-battles each week/i)).toBeInTheDocument();
+    expect(
+      screen.getByText('2 of 10 teams joined · 9 categories (Statly Standard)')
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Win more stat categories than they do/)).toBeInTheDocument();
+    expect(screen.getByText(/no live scores during a game/)).toBeInTheDocument();
     expect(screen.getByText(/Reigning premier/i)).toBeInTheDocument();
     expect(screen.getByText(/Wooden spoon/i)).toBeInTheDocument();
 
@@ -106,7 +109,7 @@ describe('JoinLeaguePage migration preview & Ghost Team claim', () => {
     expect(nextUrl.searchParams.get('team')).toBe('Bontempelli FC');
   });
 
-  it('submits migrationSlotId when a signed-in manager claims an imported Ghost Team', async () => {
+  it('submits the chosen team when a signed-in manager joins under a new name', async () => {
     authMocks.useAuth.mockReturnValue({ user: { uid: 'bazza-1' }, loading: false });
     navigationMocks.useSearchParams.mockReturnValue(
       new URLSearchParams({ code: 'MIGR1234', slot: 'slot-1', team: 'Bontempelli FC' })
@@ -140,6 +143,29 @@ describe('JoinLeaguePage migration preview & Ghost Team claim', () => {
           migrationSlotId: 'slot-1',
         }),
       })
+    );
+  });
+
+  it('shows what is left when someone else has just taken the team', async () => {
+    authMocks.useAuth.mockReturnValue({ user: { uid: 'bazza-1' }, loading: false });
+    navigationMocks.useSearchParams.mockReturnValue(
+      new URLSearchParams({ code: 'MIGR1234', slot: 'slot-1', team: 'Bontempelli FC' })
+    );
+    fetchApiMock.mockRejectedValue(new Error('That team has already been claimed.'));
+    render(<JoinLeaguePage />);
+    await screen.findByRole('button', { name: 'Claim Bontempelli FC' });
+
+    const taken = structuredClone(SAMPLE_PREVIEW);
+    taken.data.slots[0].status = 'CLAIMED';
+    vi.mocked(globalThis.fetch).mockResolvedValue({
+      ok: true,
+      json: async () => taken,
+    } as Response);
+    fireEvent.click(screen.getByRole('button', { name: 'Join league' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('already been claimed');
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Claim Bontempelli FC' })).toBeNull()
     );
   });
 });

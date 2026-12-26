@@ -154,8 +154,8 @@ export function LeagueMigrationImportSection({
           Paste teams or last season&apos;s ladder
         </label>
         <p className="mt-1 text-xs leading-5 text-muted-foreground">
-          Paste from AFL Fantasy, SuperCoach, Ultimate Footy, WhatsApp, or a spreadsheet. We&apos;ll
-          pre-build each team so your mates can claim theirs in one tap — no emails needed.
+          One team per line, with the coach after a dash if you like. Your mates pick their team
+          from your invite link, so you don&apos;t need their email addresses.
         </p>
         <textarea
           id={pasteId}
@@ -207,8 +207,8 @@ export function LeagueMigrationImportSection({
         <div className="space-y-3 border-t border-border pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-semibold text-foreground">
-              Review imported teams ({rows.length} total · {unclaimedCount} waiting for mates to
-              claim)
+              {rows.length} {rows.length === 1 ? 'team' : 'teams'}, {unclaimedCount} for your mates
+              to claim
             </p>
             <span className={badgeStyles({ tone: 'neutral', size: 'xs' })}>
               Pick which team is yours
@@ -217,8 +217,8 @@ export function LeagueMigrationImportSection({
 
           {overCapacity && (
             <div role="alert" className={cn(alertStyles({ tone: 'error' }), 'p-3 text-xs')}>
-              You have {rows.length} teams listed for a {teamCount}-team league. Increase the number
-              of teams above or remove {rows.length - teamCount} row(s).
+              You&apos;ve listed {rows.length} teams for a {teamCount}-team league. Raise the number
+              of teams or remove some from the list.
             </div>
           )}
 
@@ -235,7 +235,7 @@ export function LeagueMigrationImportSection({
                     disabled={disabled}
                     aria-pressed={isOwner}
                     onClick={() => handleSelectOwnerRow(row.key)}
-                    className={cn(chipStyles({ picked: isOwner }), 'px-3 text-xs')}
+                    className={cn(chipStyles({ picked: isOwner }), 'px-3 text-xs sm:min-w-24')}
                   >
                     {isOwner ? 'Your team' : `Team ${index + 1}`}
                   </button>
@@ -246,7 +246,7 @@ export function LeagueMigrationImportSection({
                     value={row.teamName}
                     disabled={disabled}
                     maxLength={LEAGUE_CONSTRAINTS.teamName.maxLength}
-                    placeholder="Team name (3-30 chars)"
+                    placeholder="Team name"
                     onChange={(event) => handleUpdateRow(row.key, { teamName: event.target.value })}
                     className={fieldStyles({ size: 'sm' })}
                   />
