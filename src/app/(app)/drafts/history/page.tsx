@@ -40,6 +40,8 @@ export default function DraftHistoryPage() {
 
   useEffect(() => {
     const fetchDraftHistory = async () => {
+      // Not signed out, only not loaded yet: keep the spinner rather than flash the empty page.
+      if (!user && authLoading) return;
       if (!user) {
         setIsLoading(false);
         return;
@@ -78,7 +80,7 @@ export default function DraftHistoryPage() {
     };
 
     fetchDraftHistory();
-  }, [queryLeagueId, user]);
+  }, [authLoading, queryLeagueId, user]);
 
   const filteredDrafts = useMemo(() => {
     const drafts = history?.drafts ?? [];
