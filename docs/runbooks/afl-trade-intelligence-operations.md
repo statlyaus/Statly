@@ -4906,6 +4906,10 @@ second season written at the same time does not wait: PostgreSQL logs a warning 
 tables, and that season may finalize more slowly with the same outcome. A manual `VACUUM` or `ANALYZE`
 of the same tables has the same effect on a build.
 
+The role that runs the build must own these tables, or own the database. For any other role
+PostgreSQL skips the `ANALYZE` with a "permission denied to analyze" warning, and the season finalizes
+at the slower speed.
+
 Migration 0242 evaluates provider identity-assignment continuity once per assignment case rather
 than once per row. The season build's decoded-row load asked
 `outcome_provider_assignment_continuity_current` for each row's player, match, home-club and

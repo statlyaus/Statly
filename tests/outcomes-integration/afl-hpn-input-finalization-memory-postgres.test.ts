@@ -45,8 +45,8 @@ it('finalizes a genuine-scale season in bounded memory and time where the pre-02
   } finally {
     session.release();
   }
-  // Autovacuum may or may not have analysed the season by now. The measurement does not depend on it:
-  // like production, each finalizing transaction analyses the input set's tables first.
+  // Autovacuum may or may not have analysed the season by now. Like production, each finalizing
+  // transaction analyses the input set's tables first, unless autovacuum holds their lock right then.
   const size = await pool.query<{ rows: number; content_bytes: number }>(
     `SELECT (SELECT count(*)::INTEGER FROM outcome_hpn_pav_input_row WHERE input_set_id=$1) AS rows,
             octet_length(input_set_canonical_json) AS content_bytes
