@@ -627,4 +627,132 @@ describe('PlayerGrid accessibility', () => {
     );
     expect(screen.getByLabelText('Search players')).toHaveValue('zzz');
   });
+
+  it('pins players into a head-to-head comparison drawer and renders late-season match splits inside the research drawer', () => {
+    const daicos: DraftPlayer = {
+      ...players[0],
+      id: 'daicos',
+      name: 'Nick Daicos',
+      club: 'Collingwood',
+      position: 'DEF/MID',
+      previousPosition: 'MID',
+      statsSeason: 2026,
+      gamesPlayed: 22,
+      stats: { goals: 1.0, tackles: 4.5 },
+      seasonTotals: { goals: 22, tackles: 99 },
+      statlyZScore: 4.2,
+      statlyZBreakdown: [
+        { category: 'goals', value: 1.0, zScore: 1.2 },
+        { category: 'tackles', value: 4.5, zScore: 3.0 },
+      ],
+      statlyZMissingCategories: [],
+    };
+    const bontempelli: DraftPlayer = {
+      ...players[0],
+      id: 'bont',
+      name: 'Marcus Bontempelli',
+      club: 'Western Bulldogs',
+      position: 'MID',
+      statsSeason: 2026,
+      gamesPlayed: 20,
+      stats: { goals: 1.4, tackles: 5.8 },
+      seasonTotals: { goals: 28, tackles: 116 },
+      statlyZScore: 5.1,
+      statlyZBreakdown: [
+        { category: 'goals', value: 1.4, zScore: 1.8 },
+        { category: 'tackles', value: 5.8, zScore: 3.3 },
+      ],
+      statlyZMissingCategories: [],
+    };
+
+    render(
+      <PlayerGrid
+        {...defaultProps}
+        players={[bontempelli, daicos]}
+        allPlayers={[bontempelli, daicos]}
+        totalPlayers={2}
+        selectedCategories={['goals', 'tackles']}
+        matchLogsByPlayerId={{
+          daicos: [
+            {
+              season: 2026,
+              round: 1,
+              opponent: 'Sydney',
+              statlyZScore: -0.2,
+              stats: { goals: 0, tackles: 2 },
+            },
+            {
+              season: 2026,
+              round: 2,
+              opponent: 'Carlton',
+              statlyZScore: 0.1,
+              stats: { goals: 0, tackles: 3 },
+            },
+            {
+              season: 2026,
+              round: 3,
+              opponent: 'Essendon',
+              statlyZScore: 0.3,
+              stats: { goals: 1, tackles: 3 },
+            },
+            {
+              season: 2026,
+              round: 14,
+              opponent: 'Melbourne',
+              statlyZScore: 1.5,
+              stats: { goals: 2, tackles: 6 },
+            },
+            {
+              season: 2026,
+              round: 15,
+              opponent: 'Geelong',
+              statlyZScore: 1.9,
+              stats: { goals: 2, tackles: 7 },
+            },
+            {
+              season: 2026,
+              round: 16,
+              opponent: 'Hawthorn',
+              statlyZScore: 2.1,
+              stats: { goals: 2, tackles: 8 },
+            },
+          ],
+        }}
+      />
+    );
+
+    // Pin both targets and open Head-to-head player comparison
+    fireEvent.click(screen.getByRole('button', { name: 'Pin Nick Daicos to comparison' }));
+    expect(screen.getByText(/Pin at least one more player to compare head to head/i)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Pin Marcus Bontempelli to comparison' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Compare 2 players' }));
+    const compareDialog = screen.getByRole('dialog', { name: 'Head-to-head player comparison' });
+    expect(within(compareDialog).getByText('2 of 2 won')).toBeInTheDocument();
+    expect(within(compareDialog).getByText('0 of 2 won')).toBeInTheDocument();
+    expect(within(compareDialog).getByText('Top Z')).toBeInTheDocument();
+
+    // Jump straight from comparison header into Nick Daicos's 3-year & match-splits drawer
+    fireEvent.click(within(compareDialog).getByRole('button', { name: 'Nick Daicos' }));
+    expect(
+      screen.queryByRole('dialog', { name: 'Head-to-head player comparison' })
+    ).not.toBeInTheDocument();
+
+    const researchDrawer = screen.getByRole('dialog', { name: 'Nick Daicos' });
+    expect(within(researchDrawer).getByText('From R13 (3 GP)')).toBeInTheDocument();
+    expect(within(researchDrawer).getByText('Last 5 games')).toBeInTheDocument();
+    expect(within(researchDrawer).getByText('5 of 6')).toBeInTheDocument();
+
+    // Closing the disclosure removes its inner controls from the modal focus trap and wraps Tab cleanly
+    const splitsSummary = within(researchDrawer).getByText('Role splits, consistency & match log');
+    fireEvent.click(splitsSummary);
+    const detailsEl = splitsSummary.closest('details')!;
+    detailsEl.open = false;
+    fireEvent.change(detailsEl);
+    splitsSummary.focus();
+    fireEvent.keyDown(researchDrawer, { key: 'Tab' });
+    expect(
+      within(researchDrawer).getByRole('button', { name: /close nick daicos research drawer/i })
+    ).toHaveFocus();
+  });
 });

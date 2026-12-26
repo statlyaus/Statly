@@ -240,4 +240,36 @@ describe('DraftWatchlist', () => {
       );
     }
   });
+
+  it('surfaces position-change badges and lets coaches inspect or pin watched players', () => {
+    const onInspectPlayer = vi.fn();
+    const onToggleCompare = vi.fn();
+    const dppPlayer: DraftPlayer = {
+      ...availablePlayers[0]!,
+      position: 'DEF/MID',
+      previousPosition: 'MID',
+    };
+
+    render(
+      <DraftWatchlist
+        players={[dppPlayer]}
+        draftedPlayerIds={[]}
+        onDraftPlayer={vi.fn()}
+        canDraft
+        watchlistItems={[watchlistItems[0]!]}
+        onRemoveFromWatchlist={vi.fn()}
+        onInspectPlayer={onInspectPlayer}
+        onToggleCompare={onToggleCompare}
+      />
+    );
+
+    expect(screen.getByText('Was MID')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Positive Score, view multi-year stats' }));
+    expect(onInspectPlayer).toHaveBeenCalledWith('positive');
+
+    const pinButton = screen.getByRole('button', { name: 'Pin Positive Score to comparison' });
+    expect(pinButton.className).toMatch(/(^|\s)min-h-11(\s|$)/);
+    fireEvent.click(pinButton);
+    expect(onToggleCompare).toHaveBeenCalledWith('positive');
+  });
 });

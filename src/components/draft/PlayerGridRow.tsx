@@ -7,6 +7,7 @@ import { ClubSquare } from '@/components/ui/ClubSquare';
 import {
   badgeStyles,
   buttonStyles,
+  chipStyles,
   noTilt,
   tableStyles,
   textLinkStyles,
@@ -17,7 +18,11 @@ import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { DraftPlayer } from '@/types/draft';
 
-import type { ProjectedResearchPlayer, StatDisplayBasis } from './playerResearchModel';
+import {
+  resolveTransferSourceClub,
+  type ProjectedResearchPlayer,
+  type StatDisplayBasis,
+} from './playerResearchModel';
 
 export type PlayerGridMode = 'draft' | 'research';
 
@@ -72,21 +77,24 @@ interface PlayerIdentityCellProps {
   player: ProjectedResearchPlayer;
   isQueued: boolean;
   isWatched: boolean;
+  isCompared?: boolean;
+  isCompareFull?: boolean;
   onInspectPlayer?: (player: ProjectedResearchPlayer) => void;
+  onToggleCompare?: (playerId: string) => void;
 }
 
 function PlayerIdentityCell({
   player,
   isQueued,
   isWatched,
+  isCompared = false,
+  isCompareFull = false,
   onInspectPlayer,
+  onToggleCompare,
 }: PlayerIdentityCellProps): React.JSX.Element {
   const showInjury = player.injuryStatus && player.injuryStatus !== 'healthy';
   const positionChange = describePositionChange(player.position, player.previousPosition);
-  const clubChange = describeClubChange(
-    player.club,
-    player.previousClubForTransfer ?? player.seasonClub
-  );
+  const clubChange = describeClubChange(player.club, resolveTransferSourceClub(player));
 
   return (
     <th
@@ -109,7 +117,7 @@ function PlayerIdentityCell({
               aria-label={`${player.name}, view multi-year stats`}
               className={cn(
                 textLinkStyles,
-                'cursor-pointer break-words text-left text-base leading-snug'
+                'inline-flex min-h-6 max-sm:min-h-11 cursor-pointer items-center break-words text-left text-base leading-snug'
               )}
             >
               {player.name}
@@ -150,6 +158,25 @@ function PlayerIdentityCell({
                 {getInjuryLabel(player.injuryStatus)}
               </span>
             )}
+            {onToggleCompare ? (
+              <button
+                type="button"
+                data-row-slot="pin"
+                aria-pressed={isCompared}
+                disabled={!isCompared && isCompareFull}
+                aria-label={`Pin ${player.name} to comparison`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onToggleCompare(player.id);
+                }}
+                className={cn(
+                  chipStyles({ picked: isCompared }),
+                  'min-h-7 max-sm:min-h-11 px-2 py-0.5 text-xs disabled:cursor-not-allowed disabled:border-dashed disabled:border-muted-foreground disabled:bg-transparent disabled:text-muted-foreground disabled:hover:bg-transparent'
+                )}
+              >
+                Pin
+              </button>
+            ) : null}
           </div>
         </div>
       </div>
@@ -501,6 +528,8 @@ interface PlayerTableRowProps {
   isSelected: boolean;
   isQueued: boolean;
   isWatched: boolean;
+  isCompared?: boolean;
+  isCompareFull?: boolean;
   isLoading: boolean;
   isQueueMutationPending: boolean;
   isWatchlistPending: boolean;
@@ -514,6 +543,7 @@ interface PlayerTableRowProps {
   onAddToQueue: (player: DraftPlayer) => void;
   onToggleWatchlist: (player: DraftPlayer) => void;
   onInspectPlayer?: (player: ProjectedResearchPlayer) => void;
+  onToggleCompare?: (playerId: string) => void;
   registerRow: (index: number, element: HTMLTableRowElement | null) => void;
 }
 
@@ -531,6 +561,8 @@ export function PlayerTableRow({
   isSelected,
   isQueued,
   isWatched,
+  isCompared = false,
+  isCompareFull = false,
   isLoading,
   isQueueMutationPending,
   isWatchlistPending,
@@ -544,6 +576,7 @@ export function PlayerTableRow({
   onAddToQueue,
   onToggleWatchlist,
   onInspectPlayer,
+  onToggleCompare,
   registerRow,
 }: PlayerTableRowProps): React.JSX.Element {
   const rowClassName = cn(
@@ -584,7 +617,10 @@ export function PlayerTableRow({
         player={player}
         isQueued={isQueued}
         isWatched={isWatched}
+        isCompared={isCompared}
+        isCompareFull={isCompareFull}
         onInspectPlayer={onInspectPlayer}
+        onToggleCompare={onToggleCompare}
       />
       <PlayerStatlyZCell player={player} />
       <PlayerGamesCell player={player} />

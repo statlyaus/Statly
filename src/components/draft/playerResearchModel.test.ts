@@ -5,7 +5,9 @@ import type { DraftPlayer } from '@/types/draft';
 import {
   filterResearchPlayers,
   formatSeasonOptionLabel,
+  isSeasonCachedLocally,
   projectPlayersForResearch,
+  resolveTransferSourceClub,
 } from './playerResearchModel';
 import { sortDraftPlayers } from './sortDraftPlayers';
 
@@ -206,6 +208,72 @@ describe('projectPlayersForResearch', () => {
 
     const [projected2025] = projectPlayersForResearch([grundy], { statSeason: 2025 });
     expect(projected2025.previousClubForTransfer).toBe('Melbourne');
+  });
+
+  it('clears outer seasonClub on cached 0-GP projections and checks YoY baseline availability in isSeasonCachedLocally', () => {
+    const afterHistoricalFetch: DraftPlayer = {
+      id: 'injured-recruit',
+      name: 'Sam Recruit',
+      club: 'Geelong',
+      seasonClub: 'Western Bulldogs', // outer field left from an earlier ?statSeason=2023 fetch
+      position: 'MID',
+      isAvailable: true,
+      gamesPlayed: 18,
+      statsSeason: 2023,
+      stats: { goals: 0.5 },
+      seasonTotals: { goals: 9 },
+      recentSeasons: [
+        {
+          season: 2026,
+          gamesPlayed: 0,
+          stats: {},
+          seasonTotals: {},
+          statlyZScore: 0,
+          statlyZBreakdown: [],
+          statlyZMissingCategories: ['goals'],
+        },
+        {
+          season: 2025,
+          club: 'Geelong',
+          gamesPlayed: 20,
+          stats: { goals: 0.8 },
+          seasonTotals: { goals: 16 },
+          statlyZScore: 1.4,
+          statlyZBreakdown: [],
+          statlyZMissingCategories: [],
+        },
+        {
+          season: 2023,
+          club: 'Western Bulldogs',
+          gamesPlayed: 18,
+          stats: { goals: 0.5 },
+          seasonTotals: { goals: 9 },
+          statlyZScore: 0.7,
+          statlyZBreakdown: [],
+          statlyZMissingCategories: [],
+        },
+      ],
+    };
+
+    const [projected2026] = projectPlayersForResearch([afterHistoricalFetch], { statSeason: 2026 });
+    expect(projected2026.seasonClub).toBeUndefined();
+    expect(resolveTransferSourceClub(projected2026)).toBeNull();
+    expect(filterResearchPlayers([projected2026], { movementFilter: 'CLUB_CHANGE' })).toHaveLength(
+      0
+    );
+
+    // 2025 is in recentSeasons, but 2024 is missing while availableSeasons includes 2024
+    expect(isSeasonCachedLocally([afterHistoricalFetch], 2025, [2026, 2025, 2024, 2023])).toBe(
+      false
+    );
+    expect(isSeasonCachedLocally([afterHistoricalFetch], 2026, [2026, 2025, 2024, 2023])).toBe(
+      true
+    );
+
+    // Unprojected API DraftPlayer with recentSeasons (before projectPlayersForResearch runs) still
+    // resolves club transfers accurately in Watchlist and Queue rows.
+    const unprojectedHouston = samplePlayers.find((p) => p.id === 'houston')!;
+    expect(resolveTransferSourceClub(unprojectedHouston)).toBe('Port Adelaide');
   });
 });
 

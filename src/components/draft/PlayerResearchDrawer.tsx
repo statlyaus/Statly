@@ -2,7 +2,7 @@
 
 import React, { useEffect, useId, useState } from 'react';
 import Link from 'next/link';
-import { ExternalLink, ListPlus, Star, X } from 'lucide-react';
+import { Columns2, ExternalLink, ListPlus, Pin, Star, X } from 'lucide-react';
 
 import { ClubSquare } from '@/components/ui/ClubSquare';
 import {
@@ -22,9 +22,12 @@ import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCate
 
 import {
   formatSeasonChipSubtitle,
+  resolveTransferSourceClub,
   type ProjectedResearchPlayer,
   type StatDisplayBasis,
 } from './playerResearchModel';
+import { PlayerMatchSplitsSection } from './PlayerMatchSplitsSection';
+import type { PlayerMatchLogItem } from './playerMatchSplits';
 import type { CategoryDirections } from './sortDraftPlayers';
 
 export interface PlayerResearchDrawerProps {
@@ -43,6 +46,12 @@ export interface PlayerResearchDrawerProps {
   canManageQueue?: boolean;
   onToggleWatchlist?: (player: DraftPlayer) => void;
   onAddToQueue?: (player: DraftPlayer) => void;
+  isCompared?: boolean;
+  isCompareFull?: boolean;
+  comparedCount?: number;
+  onToggleCompare?: (playerId: string) => void;
+  onOpenComparison?: () => void;
+  initialMatches?: readonly PlayerMatchLogItem[];
 }
 
 function formatCategoryCell(
@@ -121,6 +130,12 @@ export function PlayerResearchDrawer({
   canManageQueue = canManageShortlist,
   onToggleWatchlist,
   onAddToQueue,
+  isCompared = false,
+  isCompareFull = false,
+  comparedCount = 0,
+  onToggleCompare,
+  onOpenComparison,
+  initialMatches,
 }: PlayerResearchDrawerProps): React.JSX.Element | null {
   const titleId = useId();
   const [statBasis, setStatBasis] = useState<StatDisplayBasis>(initialStatBasis);
@@ -142,10 +157,7 @@ export function PlayerResearchDrawer({
   if (!player) return null;
 
   const positionChange = describePositionChange(player.position, player.previousPosition);
-  const clubChange = describeClubChange(
-    player.club,
-    player.previousClubForTransfer ?? player.seasonClub
-  );
+  const clubChange = describeClubChange(player.club, resolveTransferSourceClub(player));
   const injuryLabel = getInjuryBadgeLabel(player.injuryStatus);
   const seasonColumns = buildSeasonColumns(player);
   const anchorYear = referenceYear ?? seasonColumns[0]?.season ?? player.statsSeason ?? null;
@@ -276,6 +288,39 @@ export function PlayerResearchDrawer({
                 Full player page
                 <ExternalLink className="size-4" aria-hidden="true" />
               </Link>
+              {onToggleCompare ? (
+                <button
+                  type="button"
+                  aria-pressed={isCompared}
+                  disabled={!isCompared && isCompareFull}
+                  onClick={() => onToggleCompare(player.id)}
+                  className={buttonStyles({
+                    variant: 'outline',
+                    size: 'sm',
+                    className: 'min-h-11',
+                  })}
+                >
+                  <Pin className="size-4" aria-hidden="true" />
+                  Pin to compare
+                </button>
+              ) : null}
+              {onOpenComparison && comparedCount >= 2 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenComparison();
+                  }}
+                  className={buttonStyles({
+                    variant: 'outline',
+                    size: 'sm',
+                    className: 'min-h-11',
+                  })}
+                >
+                  <Columns2 className="size-4" aria-hidden="true" />
+                  Compare ({comparedCount})
+                </button>
+              ) : null}
             </div>
 
             <div className="flex items-center gap-2" role="group" aria-label="Stat display basis">
@@ -534,6 +579,15 @@ export function PlayerResearchDrawer({
               </ul>
             </section>
           )}
+
+          <PlayerMatchSplitsSection
+            playerId={player.id}
+            playerName={player.name}
+            defaultSeason={player.statsSeason}
+            visibleCategories={visibleCategories}
+            puntedCategories={puntedCategories}
+            initialMatches={initialMatches}
+          />
         </div>
       </div>
     </div>

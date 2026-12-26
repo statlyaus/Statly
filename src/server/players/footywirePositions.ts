@@ -1,3 +1,4 @@
+import { describePositionChange } from '@/lib/players/positionChange';
 import { getTeamName } from '@/lib/teamLogos';
 
 /**
@@ -23,6 +24,23 @@ export interface PositionPlayer {
   name: string;
   club: string;
   position: string;
+  previousPosition?: string | null;
+}
+
+export interface PreviousPositionBackfillUpdate {
+  playerId: string;
+  name: string;
+  club: string;
+  currentPosition: string;
+  previousPosition: string | null;
+}
+
+export interface PreviousPositionBackfillPlan {
+  updates: PreviousPositionBackfillUpdate[];
+  unchanged: number;
+  unmatched: Array<{ name: string; team: string }>;
+  ambiguous: Array<{ name: string; team: string; playerIds: string[] }>;
+  withoutPosition: Array<{ name: string; team: string }>;
 }
 
 export interface PositionUpdate {
@@ -224,4 +242,99 @@ export function parseFootywirePositionNdjson(text: string): FootywirePositionRow
       }
     })
     .filter((row) => typeof row?.team === 'string');
+}
+
+/**
+ * Plans a `Player.previousPosition` backfill from a prior-season Footywire NDJSON snapshot without
+ * overwriting `Player.position`. Used when `Player.position` already reflects the current season
+ * and `previousPosition` needs to be populated for offseason eligibility changes.
+ */
+export function planPreviousPositionBackfill(
+  baselineRows: readonly FootywirePositionRow[],
+  players: readonly PositionPlayer[]
+): PreviousPositionBackfillPlan {
+  const byNameAndClub = new Map<string, PositionPlayer[]>();
+  const byName = new Map<string, PositionPlayer[]>();
+  for (const player of players) {
+    const club = normalizeClub(player.club);
+    const names = new Set([normalizePlayerName(player.name), abbreviatedStatlyKey(player.name)]);
+    for (const name of names) {
+      if (!name) continue;
+      const key = `${name}|${club}`;
+      byNameAndClub.set(key, [...(byNameAndClub.get(key) ?? []), player]);
+      byName.set(name, [...(byName.get(name) ?? []), player]);
+    }
+  }
+
+  const plan: PreviousPositionBackfillPlan = {
+    updates: [],
+    unchanged: 0,
+    unmatched: [],
+    ambiguous: [],
+    withoutPosition: [],
+  };
+  const planned = new Set<string>();
+
+  for (const row of baselineRows) {
+    const name = rowName(row);
+    if (!name) continue;
+    const baselinePosition = combineFootywirePositions(row.position_1, row.position_2);
+    if (!baselinePosition) {
+      plan.withoutPosition.push({ name, team: row.team });
+      continue;
+    }
+
+    const club = normalizeClub(row.team);
+    const keys = [
+      normalizePlayerName(name),
+      abbreviatedFootywireKey(row.first_name ?? '', row.surname ?? ''),
+    ].filter((key): key is string => Boolean(key));
+    let candidates: PositionPlayer[] = [];
+    for (const lookup of [
+      (key: string) => byNameAndClub.get(`${key}|${club}`),
+      (key: string) => byName.get(key),
+    ]) {
+      for (const key of keys) {
+        candidates = lookup(key) ?? [];
+        if (candidates.length > 0) break;
+      }
+      if (candidates.length > 0) break;
+    }
+
+    if (candidates.length === 0) {
+      plan.unmatched.push({ name, team: row.team });
+      continue;
+    }
+    if (candidates.length > 1) {
+      plan.ambiguous.push({
+        name,
+        team: row.team,
+        playerIds: candidates.map((candidate) => candidate.id),
+      });
+      continue;
+    }
+
+    const [player] = candidates;
+    if (planned.has(player.id)) continue;
+    planned.add(player.id);
+
+    const change = describePositionChange(player.position, baselinePosition);
+    const desiredPrevious = change.hasChanged ? baselinePosition : null;
+    const storedPrevious = player.previousPosition ?? null;
+
+    if (storedPrevious === desiredPrevious) {
+      plan.unchanged += 1;
+      continue;
+    }
+
+    plan.updates.push({
+      playerId: player.id,
+      name: player.name,
+      club: player.club,
+      currentPosition: player.position,
+      previousPosition: desiredPrevious,
+    });
+  }
+
+  return plan;
 }

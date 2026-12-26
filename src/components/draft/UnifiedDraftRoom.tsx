@@ -30,6 +30,8 @@ import DraftLeftRail from './DraftLeftRail';
 import DraftQueue from './DraftQueue';
 import DraftStatusBanner from './DraftStatusBanner';
 import PlayerGrid from './PlayerGrid';
+import { toggleComparisonPlayerId } from './playerComparisonModel';
+import { isSeasonCachedLocally } from './playerResearchModel';
 import { sortDraftPlayers, type PlayerSortKey } from './sortDraftPlayers';
 import {
   DraftQueueFeedbackBanner,
@@ -62,6 +64,12 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
   const [sortBy, setSortBy] = useState<PlayerSortKey>('statlyZ');
   const [isPickFeedOpen, setIsPickFeedOpen] = useState(false);
   const [isMobileRailOpen, setIsMobileRailOpen] = useState(false);
+  const [inspectedPlayerId, setInspectedPlayerId] = useState<string | null>(null);
+  const [comparedPlayerIds, setComparedPlayerIds] = useState<string[]>([]);
+
+  const handleToggleComparedPlayer = useCallback((playerId: string) => {
+    setComparedPlayerIds((current) => toggleComparisonPlayerId(current, playerId));
+  }, []);
 
   // The trap moves focus into the mobile pick feed and returns it to the trigger on close.
   const pickFeedDialogRef = useFocusTrap<HTMLDivElement>(isPickFeedOpen);
@@ -79,6 +87,15 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
   const participants = draft.participants as DraftParticipant[];
   const picks = draft.picks as DraftPick[];
   const playersList = draft.availablePlayers as DraftPlayer[];
+
+  useEffect(() => {
+    if (playersList.length === 0) return;
+    const availableIdSet = new Set(playersList.map((player) => player.id));
+    setComparedPlayerIds((current) => {
+      const next = current.filter((id) => availableIdSet.has(id));
+      return next.length === current.length ? current : next;
+    });
+  }, [playersList]);
   const watchlistItems = draft.watchlistItems || [];
   const selectedCategories = draft.selectedCategories || [];
   const categoryDirections = draft.categoryDirections;
@@ -255,6 +272,9 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
       availablePlayers={playersList}
       onQueueUpdate={handleQueueUpdate}
       isLoading={isQueueMutationPending}
+      onInspectPlayer={setInspectedPlayerId}
+      comparedPlayerIds={comparedPlayerIds}
+      onToggleCompare={handleToggleComparedPlayer}
     />
   );
   const watchlistPanel = (
@@ -272,6 +292,9 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
       onRemoveFromWatchlist={draft.removeFromWatchlist}
       isLoading={draft.isSaving}
       isQueueMutationPending={isQueueMutationPending}
+      onInspectPlayer={setInspectedPlayerId}
+      comparedPlayerIds={comparedPlayerIds}
+      onToggleCompare={handleToggleComparedPlayer}
     />
   );
   const pickFeedProps = {
@@ -568,10 +591,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                     statSeason: draft.statSeason,
                     statSeasons: draft.statSeasons,
                     onStatSeasonChange: (season) => {
-                      const cachedLocally = playersList.some((player) =>
-                        player.recentSeasons?.some((entry) => entry.season === season)
-                      );
-                      if (!cachedLocally) {
+                      if (!isSeasonCachedLocally(playersList, season, draft.statSeasons)) {
                         void draft.setStatSeason(season);
                       }
                     },
@@ -582,6 +602,10 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                     onToggleWatchlist: handleToggleWatchlist,
                   }}
                   emptyStateMessage={emptyPlayerMessage}
+                  inspectedPlayerId={inspectedPlayerId}
+                  onInspectedPlayerIdChange={setInspectedPlayerId}
+                  comparedPlayerIds={comparedPlayerIds}
+                  onComparedPlayerIdsChange={setComparedPlayerIds}
                 />
               </div>
 
