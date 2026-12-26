@@ -4024,6 +4024,9 @@ npm run outcomes:grading:close-traded-on -- --in <absolute-path.json> --out <abs
 
 - It checks the input bundle's content addresses, never overwrites `--out`, and prints the new bundle id
   and each player whose latest value moved, old and new.
+- It also closes the stint of each player in `valuation/reviewedDelistings.ts`. To fix a player who shows as
+  still at a club that delisted him, add him there with the club's announcement as the source, then run
+  this command on the live bundle's file.
 - A bid's last spent pick can carry two players: its share of the nominee, and the leftover pick's player.
   When one was traded on, another pick spent on the bid gives the nominee's part by the shares. With no such
   pick it refuses; compute the value lines again for that bundle.
