@@ -145,9 +145,9 @@ describe('robots.txt', () => {
     return allows.some((prefix) => `${pathname}${search}`.startsWith(prefix));
   };
 
-  it('lets a chat app follow both invite links, through the sign-in redirect', () => {
+  it('lets a chat app follow both invite links, through the sign-in redirect', async () => {
     const invite = tippingCompInviteUrl('ABCD2345');
-    const redirect = proxy(new NextRequest(invite)).headers.get('location')!;
+    const redirect = (await proxy(new NextRequest(invite))).headers.get('location')!;
 
     expect(redirect).toContain('/login?');
     expect(isAllowed(leagueJoinUrl('ABCD2345'))).toBe(true);

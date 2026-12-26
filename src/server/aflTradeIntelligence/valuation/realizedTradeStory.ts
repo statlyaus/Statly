@@ -150,6 +150,12 @@ function storyPlayer(
 ): AflTradeStoryPlayer {
   const asset = index.resolve(final);
   const { outcome } = asset;
+  const holder =
+    (outcome.kind === 'player' || outcome.kind === 'bid_share') && outcome.stint === 'open'
+      ? outcome
+      : null;
+  const draftYear = holder?.kind === 'player' ? (holder.selection?.draftYear ?? null) : null;
+  const next = holder && index.tradedOnFrom(holder.playerId, holder.clubId, final.trade, draftYear);
   return {
     ...index.club(final.leg.receivingClubId),
     group,
@@ -163,8 +169,8 @@ function storyPlayer(
     },
     outcome,
     value: asset.value,
-    stillAtClub:
-      (outcome.kind === 'player' || outcome.kind === 'bid_share') && outcome.stint === 'open',
+    stillAtClub: holder !== null && !next,
+    tradedOn: next ? { ...index.club(next.leg.receivingClubId), year: next.trade.tradeYear } : null,
   };
 }
 

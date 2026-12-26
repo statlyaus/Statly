@@ -5,7 +5,7 @@ import type {
 } from '@/server/aflTradeIntelligence/valuation/realizedTradeStory';
 import type { AflTradePageBidMatch } from '@/server/aflTradeIntelligence/valuation/realizedTradePageContracts';
 
-import { knownPav } from './tradePageModel';
+import { knownPav, tooEarlyAt } from './tradePageModel';
 
 /**
  * The trade tree (owner's design, 2026-11-17: "Where the trade went", hatched ink for other clubs):
@@ -102,6 +102,8 @@ export interface TreeMarginPoint {
   /** Known values only; `pendingCount` legs are left out until they are in. */
   readonly value: number;
   readonly pendingCount: number;
+  /** No club is named as ahead here: a value is missing at this point, or still missing now. */
+  readonly tooEarly: boolean;
   /** The tree column the point sits at; -1 is the trade itself. */
   readonly column: number;
 }
@@ -328,10 +330,11 @@ function marginOf(
     lower: lower.clubName,
     upperId: upper.clubId,
     lowerId: lower.clubId,
-    points: net.line.map(({ checkpoint, net: value, pendingCount }) => ({
+    points: net.line.map(({ checkpoint, net: value, pendingCount }, at) => ({
       label: `${CHECKPOINT_WORD[checkpoint.kind]} ${checkpoint.season}`,
       value,
       pendingCount,
+      tooEarly: tooEarlyAt(story.nets.tradeAlone, at),
       column: checkpoint.kind === 'trade' ? -1 : columnAt(columns, checkpoint),
     })),
   };

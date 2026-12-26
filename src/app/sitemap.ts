@@ -5,9 +5,10 @@ import { tradesListClubs } from '@/components/aflTradeStory/tradesListQuery';
 import { STATLY_FANTASY_ORIGIN, STATLY_TIPPING_ORIGIN } from '@/lib/statlyOrigins';
 import { publicTradeStoryReads } from '@/server/aflTradeIntelligence/publication/publicTradeStoryReads';
 
+import { tradeBundleLoadFailed } from './(public)/afl/trades/tradeBundleLoadFailed';
 import { SITE_ORIGIN } from './siteMetadata';
 
-// Read at request time, like the trade pages: the approved bundle lives in Netlify Blobs, not the
+// Read at request time, like the trade pages: the approved bundle lives in a storage bucket, not the
 // build. The CDN caches the answer (config/publicPageCaching.mjs).
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +20,7 @@ export const dynamic = 'force-dynamic';
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const paths = ['/', '/afl', '/afl/stories/jeremy-cameron'];
   const read = await publicTradeStoryReads.listStories();
+  if (!read.available && read.reason === 'failed') tradeBundleLoadFailed();
   if (read.available) {
     const { stories } = read.value;
     paths.push(

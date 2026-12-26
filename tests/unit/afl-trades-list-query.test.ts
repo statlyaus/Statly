@@ -185,7 +185,8 @@ describe('trade list query', () => {
     expect(ids({ year: null, club: 'geelong', sort: 'newest' })).toEqual(['t1', 't3']);
     expect(ids({ year: 2024, club: 'geelong', sort: 'newest' })).toEqual(['t3']);
     expect(ids({ year: 2025, club: 'sydney', sort: 'newest' })).toEqual([]);
-    expect(ids({ year: null, club: null, sort: 'biggest' })).toEqual(['t4', 't2', 't3', 't1']);
+    // t4 has the biggest net, but part of it has no value yet, so it comes last.
+    expect(ids({ year: null, club: null, sort: 'biggest' })).toEqual(['t2', 't3', 't1', 't4']);
   });
 
   it('writes an address that reads back as the same query', () => {

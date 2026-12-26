@@ -4524,7 +4524,7 @@ address is the club's display name as an address word (lower case, every run of 
 one hyphen: `richmond`, `western-bulldogs`, `gws`), the same word as the list's `?club=` filter. The
 page finds the club through the list and answers not found for a word two clubs share. The first
 addresses used the bundle's club id (`/afl/trades/clubs/club%3A03f9…`); those still work and move
-with a 308 to the club's word. The redirect comes from the page, not a static rule, because the ids
+with a 308 to the club's word, as does the word in any other letter case (`/Geelong`). The redirect comes from the page, not a static rule, because the ids
 live in the bundle, not the build; it carries the same CDN cache header as the page. The private
 reader keeps the club id. The trade and club pages are the private pages'
 components: the bundle source marks its models `audience: public`, which swaps the private notice for
@@ -4580,6 +4580,14 @@ show) the preview opens the first row. The layout is the owner's F6 design (2026
 From 1024px the list and preview sit side by side and scroll on their own; narrower, a chosen trade
 shows alone with a link back to the list. Every list link has `prefetch={false}`.
 
+**Search.** The search box looks through every year (`?q=`, `matchesTradeSearch`). Every word must be in
+the trade: its year, its clubs by name, nickname or abbreviation (`lib/teamLogos.ts`), or what they
+received. The server answers, so the page carries only the trades that match. A new search moves the
+year filter to every year, a year picked during it narrows it, and clearing it goes back to the year
+before. Greater Western Sydney is searched as GWS, so "sydney" finds the Swans and "western" the
+Bulldogs. A search is at most 100 characters, and the counts beside the filters follow it. A club's "Every … trade" count is the list's own count; the result beside it leaves projected
+trades out, as the ladder does.
+
 **Home page and stories.** While the reader is available the home page (`components/aflTradesHome/`)
 is the trade pages' front page: the owner's "Every October, footy goes to market" collage, the Jeremy
 Cameron year band, the trade ladder (every club's combined net, W–L so far and Win %, for the trade
@@ -4598,6 +4606,20 @@ lines, `aflTradeValueLineProjected`; the 2026 trades until 2027 is played) is a 
 says "ahead on projection" (headline, collage, share card), the list and club chains label its result
 "projected", and the ladder and biggest wins leave it out until a season has been played. It is read
 at request time, so no stored bundle changes.
+
+**Too early to call.** While any part of a trade has no value yet (owner, 2026-12-26), no club is named
+as ahead: a missing value counts as 0 in the nets, which favours the club that gave it. The headline,
+share text, metadata, share card, collage, tree margin and chart say "Too early to call" or name no club
+(`tooEarlyToCall`). The list row says it too, with its first club's net small beneath, and "Biggest result
+first" puts these trades last. The ladder's W–L counts the trade for
+neither club, and it is no season's biggest win. The nets that exist still show, with a *, and a total
+that includes one is starred on the club and general managers ladders alike. A past
+checkpoint with a value missing names no club either.
+
+**Traded on after the last season valued.** The value lines end at a season's end, so a player traded in
+the trade period after it still has an open stint in them. The story finds his later trade in the same
+bundle's structure (`tradedOn`) and his card says where he went and when. His value is sealed and zero-sum
+with the nets, so it keeps what he was expected to add until new value lines close his stint.
 
 **Trade collage.** Every public trade page opens with `TradeCollage.tsx`, drawn only from that trade's
 story: each club's guernsey sketch in its colours (`aflStories/guernseySketch.ts`), its net on a taped

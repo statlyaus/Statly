@@ -3,7 +3,7 @@ import type {
   AflTradeStoryTradeNet,
 } from '@/server/aflTradeIntelligence/valuation/realizedTradeStory';
 
-import { clubStyle, contrastRatio, formatSigned, netText } from './tradePageModel';
+import { clubStyle, contrastRatio, formatSigned, netText, tooEarlyToCall } from './tradePageModel';
 
 /**
  * The geometry of the "This trade over time" chart (value-line method step 7,
@@ -25,8 +25,12 @@ const GRAPHIC_CONTRAST = 3;
 export const CHART_HEIGHT = 240;
 /** The right margin holds the end labels, so it grows with the longest one. */
 const MARGIN = { left: 44, top: 16, bottom: 30, endLabelPadding: 4 };
-/** The gap between a line's end and its label. */
-export const END_LABEL_OFFSET = 8;
+/**
+ * The gap between a line's end and its label. A hollow marker's ring is 2px wider than a filled one's
+ * colour, so its label stands 2px further off and both show the same 4px of air.
+ */
+const END_LABEL_OFFSET = 8;
+const HOLLOW_RING = 2;
 /** Axis and end labels are 12px; this is a generous average glyph width for fitting them. */
 const GLYPH = 7;
 const LABEL_GAP = 8;
@@ -46,9 +50,12 @@ function checkpointPhrase({ kind, season }: Checkpoint): string {
 
 /**
  * The chart's one-line takeaway, from each club's latest net: who is ahead and by how much, in PAV.
- * Level when the top two read the same to one decimal, as the readout shows them.
+ * Level when the top two read the same to one decimal, as the readout shows them; no club is named
+ * while a value is not in yet.
  */
 export function valueLineTakeaway(nets: readonly AflTradeStoryTradeNet[]): string {
+  if (tooEarlyToCall(nets))
+    return 'It is too early to call who is ahead, because a value is not in yet.';
   const latest = nets.map((net) => ({ clubName: net.clubName, point: net.line.at(-1)! }));
   const [first, second] = [...latest].sort((left, right) => right.point.net - left.point.net) as [
     (typeof latest)[number],
@@ -154,6 +161,8 @@ export interface ValueLineChart {
   }[];
   readonly xLabels: readonly { readonly x: number; readonly label: string }[];
   readonly series: readonly ValueLineSeries[];
+  /** Where every end label starts. */
+  readonly endLabelX: number;
   /**
    * Each club's latest net beside its line's end, every club's kept: one that would overlap another
    * is moved just far enough up or down to clear it.
@@ -177,9 +186,11 @@ export function valueLineChart(
   const endText = (net: AflTradeStoryTradeNet) =>
     `${clubStyle(net.clubName).abbreviation} ${netText(net.line.at(-1)!)}`;
   const longest = Math.max(...nets.map((net) => endText(net).length));
+  const offset =
+    END_LABEL_OFFSET + (nets.some(({ line }) => line.at(-1)!.pendingCount > 0) ? HOLLOW_RING : 0);
   const plot = {
     left: MARGIN.left,
-    right: width - END_LABEL_OFFSET - longest * GLYPH - MARGIN.endLabelPadding,
+    right: width - offset - longest * GLYPH - MARGIN.endLabelPadding,
     top: MARGIN.top,
     bottom: CHART_HEIGHT - MARGIN.bottom,
   };
@@ -271,6 +282,7 @@ export function valueLineChart(
     yTicks,
     xLabels,
     series,
+    endLabelX: plot.right + offset,
     endLabels: ends,
   };
 }
