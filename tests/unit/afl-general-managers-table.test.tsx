@@ -16,6 +16,7 @@ const row = (person: string, net: number, deals: number): GeneralManagerLadderRo
   net,
   perDeal: net / deals,
   unconfirmed: false,
+  provisional: false,
 });
 
 // Ordered by net, as the ladder hands them over: per trade puts them in a different order.
@@ -63,6 +64,14 @@ describe('general managers table', () => {
     expect(status).toHaveTextContent('General managers of football, by PAV net, lowest first.');
     fireEvent.click(screen.getByRole('button', { name: 'Per trade' }));
     expect(status).toHaveTextContent('General managers of football, by Per trade, highest first.');
+  });
+
+  it('stars both numbers of a person with a trade not fully valued', () => {
+    render(<GeneralManagersTable rows={[{ ...rows[0]!, provisional: true }, rows[2]!]} />);
+    const [starred, plain] = screen.getAllByRole('row').slice(1);
+    expect(within(starred!).getAllByText(', part not valued yet')).toHaveLength(2);
+    expect(starred).toHaveTextContent('+90.0*');
+    expect(plain!.textContent).not.toContain('*');
   });
 
   it('reads the full club name where a phone shows the short one', () => {

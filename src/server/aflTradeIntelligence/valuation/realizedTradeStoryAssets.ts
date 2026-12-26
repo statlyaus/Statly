@@ -70,6 +70,8 @@ export class AflTradeStoryIndex {
   private readonly assets: ReadonlyMap<string, AflTradeValueLineAsset>;
   /** Each onward transfer, by trade and transfer, with the hop that links to it. */
   private readonly inbound = new Map<string, AflTradeStoryHopRef>();
+  /** Each player leg by who moved and who gave him, oldest first. */
+  private readonly playerMoves = new Map<string, AflTradeStoryHopRef[]>();
   private readonly resolved = new Map<string, AflTradeStoryAsset>();
   private readonly tradeNets = new Map<string, ReturnType<AflTradeStoryIndex['readNets']>>();
   readonly structureId: string;
@@ -93,6 +95,12 @@ export class AflTradeStoryIndex {
       for (const leg of trade.legs)
         if (leg.onward)
           this.inbound.set(hopKey(leg.onward.transactionId, leg.onward.transferId), { trade, leg });
+    for (const trade of [...this.trades.values()].sort((a, b) => a.tradeYear - b.tradeYear))
+      for (const leg of trade.legs) {
+        if (leg.assetKind !== 'player') continue;
+        const key = `${this.assetId({ trade, leg })}|${leg.sendingClubId}`;
+        this.playerMoves.set(key, [...(this.playerMoves.get(key) ?? []), { trade, leg }]);
+      }
   }
 
   trade(tradeId: string): AflTradeStructureTrade {
@@ -128,6 +136,25 @@ export class AflTradeStoryIndex {
         `The trade story's transfer ${leg.transferId} is not given on by the club that received ${ref.leg.transferId}.`
       );
     return { trade, leg };
+  }
+
+  /**
+   * The first trade in which a club gave a player away after it got him: by the trade `got`, or at a
+   * draft when `draftYear` is given.
+   */
+  tradedOnFrom(
+    playerId: string,
+    clubId: string,
+    got: AflTradeStructureTrade,
+    draftYear: number | null
+  ): AflTradeStoryHopRef | undefined {
+    return this.playerMoves
+      .get(`${playerId}|${clubId}`)
+      ?.find(({ trade }) =>
+        draftYear === null
+          ? trade !== got && trade.tradeYear >= got.tradeYear
+          : trade.tradeYear > draftYear
+      );
   }
 
   /** The hop that brought the asset into this trade's sending club, if the structure holds one. */

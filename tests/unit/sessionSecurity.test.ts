@@ -15,7 +15,7 @@ vi.mock('@/lib/firebaseAdmin', () => ({ adminAuth }));
 
 import { DELETE } from '@/app/api/auth/session/route';
 import { isSameOriginRequest } from '@/lib/requestOrigin';
-import { config as proxyConfig, proxy } from '@/proxy';
+import { config as proxyConfig, routeRequest as proxy } from '@/proxy';
 
 const originalAppOrigin = process.env.NEXT_PUBLIC_APP_ORIGIN;
 const originalAppUrl = process.env.APP_URL;

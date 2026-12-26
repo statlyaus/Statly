@@ -4,6 +4,7 @@ import {
   createPublicTradeStoryReads,
   type PublicTradeStoryReadEnvironment,
 } from '@/server/aflTradeIntelligence/publication/publicTradeStoryReads';
+import { loadStoredTradeStoryBundle } from '@/server/aflTradeIntelligence/publication/publicTradeBundleStore';
 
 import { sampleTradeStoryBundle } from '../fixtures/aflTradeStorySampleBundle';
 
@@ -109,6 +110,25 @@ describe('public trade story reads', () => {
     expect(await reads(approved, async () => JSON.stringify(altered)).reads.listStories()).toEqual(
       FAILED
     );
+  });
+
+  it('is off when nothing says where the bundle is, and on a trades-only preview that cannot load it', async () => {
+    const nowhere = reads(approved, (id) => loadStoredTradeStoryBundle(id, {}));
+    vi.stubEnv('AFL_TRADE_STORY_PUBLIC_BUNDLE_BUCKET', '');
+    expect(await nowhere.reads.listStories()).toEqual(OFF);
+    expect(await nowhere.reads.status()).toBe('off');
+    vi.unstubAllEnvs();
+    const noKey = async () => Promise.reject(new Error('Could not load the default credentials'));
+    expect(await reads(approved, noKey).reads.status()).toBe('failed');
+    const preview = reads({ ...approved, STATLY_TRADES_ONLY: 'true' }, noKey);
+    expect(await preview.reads.listStories()).toEqual(OFF);
+  });
+
+  it('says whether the bundle loaded, from the same load as the pages', async () => {
+    const { reads: reader, load } = reads(approved);
+    expect(await reader.status()).toBe('ready');
+    expect((await reader.listStories()).available).toBe(true);
+    expect(load).toHaveBeenCalledTimes(1);
   });
 
   it('loads and verifies the bundle once, and retries after a failed load', async () => {

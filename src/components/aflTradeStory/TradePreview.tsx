@@ -12,10 +12,11 @@ import {
   headline,
   nameList,
   netText,
+  TOO_EARLY,
   tradeStoryHref,
   type AflTradePageModel,
 } from './tradePageModel';
-import { clubSlug, tradesListHref, type TradesListQuery } from './tradesListQuery';
+import { clubSlug, tooEarly, tradesListHref, type TradesListQuery } from './tradesListQuery';
 import { clubTotals, rowSides, samePlayerTrades } from './tradesPreviewModel';
 
 const label = 'font-display ts-small font-bold tracking-[0.1em] text-muted-foreground uppercase';
@@ -121,7 +122,13 @@ export function TradePreview({
                   sort: query.sort,
                   trade: other.tradeId,
                 })}
-                meta={lead ? `${lead.clubName} ${formatSigned(lead.net)}` : ''}
+                meta={
+                  tooEarly(other)
+                    ? TOO_EARLY
+                    : lead
+                      ? `${lead.clubName} ${formatSigned(lead.net)}`
+                      : ''
+                }
               >
                 {player}’s {other.year} trade, {nameList(other.clubNames)}
               </NextLink>
@@ -148,7 +155,7 @@ export function TradePreview({
                   club: slug,
                   sort: query.sort,
                 })}
-                meta={`${totals.trades} trade${totals.trades === 1 ? '' : 's'}, ${formatSigned(totals.net)}`}
+                meta={`${totals.trades} trade${totals.trades === 1 ? '' : 's'}, ${formatSigned(totals.net)} so far`}
               >
                 Every {clubName} trade
               </NextLink>

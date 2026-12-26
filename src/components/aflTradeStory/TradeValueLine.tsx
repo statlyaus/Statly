@@ -16,9 +16,8 @@ import { cn } from '@/lib/utils';
 import type { AflTradeStory } from '@/server/aflTradeIntelligence/valuation/realizedTradeStory';
 
 import { ClubBadge } from './ClubBadge';
-import { netText } from './tradePageModel';
+import { netText, tooEarlyToCall } from './tradePageModel';
 import {
-  END_LABEL_OFFSET,
   checkpointName,
   nearestCheckpoint,
   valueLineChart,
@@ -131,7 +130,7 @@ export function TradeValueLine(
       </p>
       <p id={`${ids}-about`} className="mt-1 max-w-[68ch] text-muted-foreground">
         Each club’s net PAV on this trade at the trade, at each draft and at the end of each season.
-        Above the middle line, the club is ahead.
+        {tooEarlyToCall(nets) ? null : ' Above the middle line, the club is ahead.'}
         {anyPending ? ' A hollow point leaves out values not in yet.' : null}
       </p>
 
@@ -228,9 +227,13 @@ export function TradeValueLine(
               stroke="var(--muted-foreground)"
               strokeWidth="1"
             />
+            {/* The reduced-motion rule in index.css gives every element a very short transition, and a
+                path's `d` and a circle's `cx` are CSS properties, so without `transition-none` a new
+                width paints the lines at their old place under the labels at their new one. */}
             {chart.series.map((series) => (
               <g key={series.clubId} style={strokeStyle(series)}>
                 <path
+                  className="transition-none"
                   d={series.path}
                   fill="none"
                   stroke="var(--vl)"
@@ -242,6 +245,7 @@ export function TradeValueLine(
                 {series.points.map((point, at) => (
                   <circle
                     key={at}
+                    className="transition-none"
                     cx={point.x}
                     cy={point.y}
                     r={at === active ? 5 : 4}
@@ -255,7 +259,7 @@ export function TradeValueLine(
             {chart.endLabels.map((label) => (
               <text
                 key={label.clubId}
-                x={plot.right + END_LABEL_OFFSET}
+                x={chart.endLabelX}
                 y={label.y + 4}
                 fontSize="12"
                 fontWeight="600"

@@ -6,6 +6,7 @@ import {
   generalManagersAt,
 } from '@/components/aflGeneralManagers/generalManagerLadder';
 import type { AflGeneralManagerTenure } from '@/components/aflGeneralManagers/generalManagers';
+import { tradeLadder } from '@/components/aflTradeStory/tradesListQuery';
 import { teamLogos, getTeamName } from '@/lib/teamLogos';
 import type { AflTradeStorySampleSummary } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
 
@@ -50,6 +51,37 @@ const tenure = (
   end,
   confirmed,
   sources: [],
+});
+
+it('marks a person with a trade not fully valued, as the club ladder does', () => {
+  const settled = trade('settled', 2021, [
+    ['Geelong', 5],
+    ['Carlton', -5],
+  ]);
+  const early = trade('early', 2021, [
+    ['Geelong', 90],
+    ['Essendon', -90],
+  ]);
+  const stories = [
+    settled,
+    { ...early, results: early.results!.map((result) => ({ ...result, provisional: true })) },
+  ];
+  const tenures = ['Geelong', 'Carlton', 'Essendon'].map((club) =>
+    tenure(club, `${club} GM`, '2015-01', null)
+  );
+  const marks = generalManagerLadder(stories, tenures).rows.map(({ club, net, provisional }) => [
+    club,
+    net,
+    provisional,
+  ]);
+  expect(marks).toEqual([
+    ['Geelong', 95, true],
+    ['Carlton', -5, false],
+    ['Essendon', -90, true],
+  ]);
+  expect(marks).toEqual(
+    tradeLadder(stories).map(({ name, net, provisional }) => [name, net, provisional])
+  );
 });
 
 describe('generalManagersAt', () => {

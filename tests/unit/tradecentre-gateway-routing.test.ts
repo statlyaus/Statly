@@ -3,18 +3,24 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import TradeCentrePage from '@/app/tradecentre/page';
+
 function readRepoFile(path: string): string {
   return readFileSync(join(process.cwd(), path), 'utf8');
 }
 
 describe('tradecentre gateway route ownership', () => {
   it('keeps /tradecentre owned by the public AFL Draft & Trade Hub', () => {
-    const page = readRepoFile('src/app/tradecentre/page.tsx');
-
-    expect(page).toContain("import { redirect } from 'next/navigation'");
-    expect(page).toContain("redirect('/draft/trades')");
-    expect(page).not.toContain('/leagues/');
-    expect(page).not.toContain('LeagueTradeProposalForm');
+    let thrown: unknown;
+    try {
+      TradeCentrePage();
+    } catch (error) {
+      thrown = error;
+    }
+    // `redirect` throws, naming where it sends the reader in the error's digest.
+    expect((thrown as { digest?: string }).digest?.split(';')).toEqual(
+      expect.arrayContaining(['NEXT_REDIRECT', '/afl/trades'])
+    );
   });
 
   it('redirects the former standalone league route into the embedded Trade Centre', () => {

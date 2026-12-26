@@ -17,6 +17,14 @@ import { verifyAflTradeStoryBundle } from '../development/tradeStoryBundle';
  * front of readers. A local run reads the file at `AFL_TRADE_STORY_PUBLIC_BUNDLE_PATH` instead.
  */
 
+/** Neither a bucket nor a local file is configured, so only a configuration change can serve a bundle. */
+export class TradeBundleStoreNotConfiguredError extends Error {
+  constructor() {
+    super('AFL_TRADE_STORY_PUBLIC_BUNDLE_BUCKET is not configured');
+    this.name = 'TradeBundleStoreNotConfiguredError';
+  }
+}
+
 const STORE_NAME = 'afl-trade-story-bundles';
 const BUNDLE_ID = /^trade-story-bundle:([a-f0-9]{64})$/u;
 const MAXIMUM_BUNDLE_BYTES = 96 * 1024 * 1024;
@@ -70,7 +78,7 @@ export async function gcsTradeStoryBundleBlobs(
     ''
   ).trim();
   if (!resolvedBucket) {
-    throw new Error('AFL_TRADE_STORY_PUBLIC_BUNDLE_BUCKET is not configured');
+    throw new TradeBundleStoreNotConfiguredError();
   }
   const storage = storageOverride ?? (await getStorageClient());
   const bucket = storage.bucket(resolvedBucket);

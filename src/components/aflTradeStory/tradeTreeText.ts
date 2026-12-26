@@ -1,5 +1,5 @@
 import { leaderOf } from './marginMotion';
-import { formatPav } from './tradePageModel';
+import { formatPav, formatSigned } from './tradePageModel';
 import type { BidBasis, TreeLane, TreeMargin, TreeMarginPoint } from './tradeTreeModel';
 
 /**
@@ -105,13 +105,17 @@ export function valueText(lane: TreeLane): string {
 
 /**
  * One checkpoint of the margin rail in words, for the screen-reader list: "End of 2026: Carlton
- * ahead by 55.0 PAV". The rail's "*" becomes words.
+ * ahead by 55.0 PAV". The rail's "*" becomes words, and a point too early to call gives the upper
+ * club's net without saying who is ahead.
  */
 export function marginPointText(
-  { label, value, pendingCount }: TreeMarginPoint,
+  { label, value, pendingCount, tooEarly }: TreeMarginPoint,
   { upper, lower }: Pick<TreeMargin, 'upper' | 'lower'>
 ): string {
+  const missing = pendingCount > 0 ? ', leaving out values not in yet' : '';
+  if (tooEarly)
+    return `${label}: too early to call, ${upper} net ${formatSigned(value)} PAV${missing}`;
   const leader = leaderOf(value, upper, lower);
   const standing = leader ? `${leader} ahead by ${formatPav(Math.abs(value))} PAV` : 'level';
-  return `${label}: ${standing}${pendingCount > 0 ? ', leaving out values not in yet' : ''}`;
+  return `${label}: ${standing}${missing}`;
 }

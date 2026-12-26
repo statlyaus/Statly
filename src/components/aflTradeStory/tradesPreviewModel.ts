@@ -1,6 +1,6 @@
 import type { AflTradeStorySampleSummary } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
 
-import { clubSlug, tradeLadder } from './tradesListQuery';
+import { clubSlug, tooEarly, tradeLadder } from './tradesListQuery';
 
 /**
  * The trade list's rail counts, its rows and the preview's "Where next" links, all from the list's
@@ -66,20 +66,19 @@ export function clubCounts(stories: readonly Summary[], year: number | readonly 
 }
 
 /**
- * A club's trades over every year and its combined result, both as the trade ladder counts them:
- * a projected trade joins once a season has been played since it.
+ * A club's trades over every year, counted as the list counts them, and its combined result as the
+ * trade ladder counts it: a projected trade joins the result once a season has been played since it.
  */
 export function clubTotals(stories: readonly Summary[], slug: string) {
-  const trades = stories.filter(
-    (story) => involves(story, slug) && !(story.results ?? []).some(({ projected }) => projected)
-  ).length;
+  const trades = yearCounts(stories, slug).all;
   const net = tradeLadder(stories).find((row) => row.slug === slug)?.net ?? 0;
   return { trades, net };
 }
 
 /**
- * A row's lead side: the chosen club when it is in the trade, else the club ahead. Null when the trade
- * has no results yet.
+ * A row's lead side: the chosen club when it is in the trade, else the club ahead, or the trade's
+ * first club while part of it has no value yet, so the row does not name a club as ahead. Null when
+ * the trade has no results yet.
  */
 export function rowSides(
   story: Summary,
@@ -89,6 +88,8 @@ export function rowSides(
   if (results.length === 0) return null;
   const lead =
     results.find((result) => club !== null && clubSlug(result.clubName) === club) ??
-    results.reduce((top, result) => (result.net > top.net ? result : top));
+    (tooEarly(story)
+      ? results[0]!
+      : results.reduce((top, result) => (result.net > top.net ? result : top)));
   return { lead, others: results.filter((result) => result !== lead) };
 }

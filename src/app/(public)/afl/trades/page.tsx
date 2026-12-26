@@ -10,6 +10,7 @@ import {
 import { selectedTrade } from '@/components/aflTradeStory/tradesPreviewModel';
 import { publicTradeStoryReads } from '@/server/aflTradeIntelligence/publication/publicTradeStoryReads';
 
+import { tradeBundleLoadFailed } from './tradeBundleLoadFailed';
 import { TradesUnavailable } from './TradesUnavailable';
 
 export const dynamic = 'force-dynamic';
@@ -38,11 +39,18 @@ export default async function PublicTradesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const read = await publicTradeStoryReads.listStories();
+  if (!read.available && read.reason === 'failed') tradeBundleLoadFailed();
   if (!read.available) return <TradesUnavailable />;
   const params = await searchParams;
   const query = parseTradesListQuery(params, read.value.stories);
-  const selected = selectedTrade(filterTrades(read.value.stories, query), query.trade);
+  // A trade the address names stays open when a search leaves it out of the list.
+  const { stories } = read.value;
+  const named = filterTrades(stories, { ...query, search: undefined }).find(
+    ({ tradeId }) => tradeId === query.trade
+  );
+  const selected = named ?? selectedTrade(filterTrades(stories, query), null);
   const story = selected ? await publicTradeStoryReads.loadStory(selected.tradeId) : null;
+  if (story?.available === false && story.reason === 'failed') tradeBundleLoadFailed();
   const preview = story?.available ? story.value : null;
   return (
     <TradesListPage

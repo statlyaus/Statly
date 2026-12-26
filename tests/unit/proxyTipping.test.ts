@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { SESSION_COOKIE_NAME } from '@/lib/authConstants';
-import { proxy } from '@/proxy';
+import { routeRequest as proxy } from '@/proxy';
 
 const originalTradesOnly = process.env.STATLY_TRADES_ONLY;
 

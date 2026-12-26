@@ -8,6 +8,7 @@ import {
   buildPublicPageCachingHeaders,
   PUBLIC_PAGE_CACHE_CONTROL,
   STATIC_ASSET_CACHE_CONTROL,
+  TRADE_BUNDLE_PAGE_SOURCES,
 } from '../../config/publicPageCaching.mjs';
 
 /**
@@ -43,11 +44,11 @@ function publicPages() {
         .split(sep)
         .slice(0, -1)
         .map((segment) => (segment.startsWith('[') ? '2019' : segment));
+      const source = readFileSync(join(root, file), 'utf8');
       return {
         pathname: `/${segments.join('/')}`,
-        dynamic: /export const dynamic = 'force-dynamic'/.test(
-          readFileSync(join(root, file), 'utf8')
-        ),
+        dynamic: /export const dynamic = 'force-dynamic'/.test(source),
+        readsTrades: source.includes('publicTradeStoryReads'),
       };
     });
 }
@@ -62,6 +63,13 @@ describe('public page CDN and browser caching', () => {
 
   it.each(publicPages())('$pathname: Cache-Control override matches render mode', (page) => {
     expect(cacheControlFor(page.pathname)).toEqual(page.dynamic ? [PUBLIC_PAGE_CACHE_CONTROL] : []);
+  });
+
+  it('knows every per-request page that reads the trade bundle, so a failed one is not cached', () => {
+    const reading = publicPages()
+      .filter(({ dynamic, readsTrades }) => dynamic && readsTrades)
+      .map(({ pathname }) => pathname);
+    expect([...TRADE_BUNDLE_PAGE_SOURCES].sort()).toEqual([...reading, '/sitemap.xml'].sort());
   });
 
   it.each([

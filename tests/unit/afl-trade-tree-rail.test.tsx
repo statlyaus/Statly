@@ -58,7 +58,9 @@ describe('trade tree margin rail', () => {
     const margin = tradeTree(story).margin;
     if (!margin) return;
     const last = margin.points.at(-1)!;
-    const leader = leaderOf(last.value, margin.upper, margin.lower);
+    const leader = last.tooEarly
+      ? 'Too early to call'
+      : leaderOf(last.value, margin.upper, margin.lower);
     const { container, unmount } = render(<TradeTree story={story} />);
     for (const strip of container.querySelectorAll('svg.tt-strip')) {
       const who = strip.querySelector('.tt-strip-who');
@@ -99,7 +101,11 @@ describe('trade tree margin rail', () => {
     margin.points.forEach((point, at) => {
       const leader = leaderOf(point.value, margin.upper, margin.lower);
       expect(items[at]).toContain(point.label);
-      if (leader) {
+      if (point.tooEarly) {
+        // No club is named while a value is missing (owner, 2026-12-26); its net still shows.
+        expect(items[at]).toMatch(/too early to call, .+ net [+−]?\d+\.\d PAV/u);
+        expect(items[at]).not.toContain('ahead');
+      } else if (leader) {
         expect(items[at]).toContain(`${leader} ahead by ${Math.abs(point.value).toFixed(1)} PAV`);
       } else expect(items[at]).toMatch(/level/u);
       if (point.pendingCount > 0) expect(items[at]).toMatch(/not in yet/u);
