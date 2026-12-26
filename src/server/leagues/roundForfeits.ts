@@ -15,13 +15,14 @@ interface TwoTeamMatchup {
  * The round's forfeited matchups, by matchup id (docs/product/league-competition-rules.md).
  *
  * - A FINAL matchup keeps the forfeit it was scored with, whatever players the team has now.
- * - Any other matchup is forfeited by a side with no lineup players and no roster rows, once the
+ * - Any other matchup is forfeited by a side with no lineup players and no roster rows, or whose whole
+ *   squad joined too late to play the round (`nobodyEligible`, from `ensureDefaultLineups`), once the
  *   active season's draft is COMPLETED. The caller applies it only when the round's AFL matches are
  *   all final.
  * - A final is also forfeited by a side that has left the league, whatever players it still holds. In
  *   the regular season such a team keeps playing its fixtures.
  *
- * A side in the league with roster rows but no lineup is a data error, so it forfeits nothing and its
+ * Any other side in the league with roster rows but no lineup is a data error, so it forfeits nothing and its
  * matchup is left out, whatever the other side is. Call this after the default lineups have been made.
  */
 export async function loadRoundForfeits({
@@ -29,11 +30,13 @@ export async function loadRoundForfeits({
   matchups,
   hasLineupPlayers,
   isInLeague,
+  nobodyEligible,
 }: {
   leagueId: string;
   matchups: readonly TwoTeamMatchup[];
   hasLineupPlayers: (memberId: string) => boolean;
   isInLeague: (memberId: string) => boolean;
+  nobodyEligible: ReadonlySet<string>;
 }): Promise<Map<string, ForfeitSide>> {
   const finalMatchups = matchups.filter((matchup) => matchup.status === 'FINAL');
   const openMatchups = matchups.filter((matchup) => matchup.status !== 'FINAL');
@@ -43,7 +46,8 @@ export async function loadRoundForfeits({
       leagueId,
       openMatchups
         .flatMap((matchup) => [matchup.homeMemberId, matchup.awayMemberId])
-        .filter((memberId) => !hasLineupPlayers(memberId))
+        .filter((memberId) => !hasLineupPlayers(memberId)),
+      nobodyEligible
     ),
   ]);
 
@@ -78,8 +82,12 @@ async function loadStoredForfeits(
   });
 }
 
-/** Of these teams, those with no player at all in a league whose draft is finished. */
-async function findEmptyTeams(leagueId: string, memberIds: string[]): Promise<Set<string>> {
+/** Of these teams, those with nobody who could play, in a league whose draft is finished. */
+async function findEmptyTeams(
+  leagueId: string,
+  memberIds: string[],
+  nobodyEligible: ReadonlySet<string>
+): Promise<Set<string>> {
   if (memberIds.length === 0) return new Set();
   const [draft, rosterRows] = await Promise.all([
     findActiveSeasonDraft(prisma, leagueId, { status: true }),
@@ -91,5 +99,7 @@ async function findEmptyTeams(leagueId: string, memberIds: string[]): Promise<Se
   ]);
   if (draft?.status !== 'COMPLETED') return new Set();
   const rostered = new Set(rosterRows.map((row) => row.memberId));
-  return new Set(memberIds.filter((memberId) => !rostered.has(memberId)));
+  return new Set(
+    memberIds.filter((memberId) => !rostered.has(memberId) || nobodyEligible.has(memberId))
+  );
 }

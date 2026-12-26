@@ -103,6 +103,26 @@ describe('a match the fixture now lists in another round', () => {
     expect(unlisted()).toEqual([]);
   });
 
+  it('still marks the old row when the page that first showed the move was short', async () => {
+    const { stored, refresh, unlisted } = store();
+    await refresh(SEASON);
+    await refresh(MOVED_SEASON.filter(([, home]) => home !== 'Sydney'));
+    expect(stored.has('2026-R14-CAR-MEL')).toBe(false);
+    await refresh(MOVED_SEASON);
+    expect(stored.has('2026-R14-CAR-MEL')).toBe(true);
+    expect(unlisted()).toEqual(['2026-R11-CAR-MEL']);
+  });
+
+  it('lists a moved match about to be played even while the page is short', async () => {
+    const { stored, refresh } = store();
+    await refresh(SEASON);
+    await refresh([
+      ...without('Round 11', 'Carlton').filter(([, home]) => home !== 'Sydney'),
+      ['Round 4', 'Carlton', 'Melbourne', '2026-05-02 19:30'],
+    ]);
+    expect(stored.has('2026-R4-CAR-MEL')).toBe(true);
+  });
+
   it('marks nothing when a pair loses more meetings than the page newly lists', async () => {
     const { refresh, unlisted } = store();
     await refresh(SEASON);

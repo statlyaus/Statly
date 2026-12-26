@@ -117,7 +117,8 @@ tips and Gauntlet picks point at it, and if the AFL moves the match back the nex
 row back with its tips. A row is marked only when all of this holds:
 
 - the refresh read the whole season, and the page accounts for every stored match still to be played
-  or already final, so a short page marks nothing;
+  or already final, so a short page marks nothing. The moved match's new row then waits for the next
+  whole page too, unless it is played within seven days, so that page still sees the move;
 - the same two clubs are newly listed in another home and away round, or in the same round with home
   and away swapped (their other meeting, or a final between them, does not count);
 - the match has not started, and has no result and no player stats.

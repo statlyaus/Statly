@@ -154,19 +154,22 @@ function lastPickAt(
  * after he could last have been picked. Each lineup is written under the League row lock against the
  * roster of that moment; when the league is busy the rest wait for the next run.
  *
- * Returns the number of lineups created.
+ * Returns the number of lineups created, and adds to `nobodyEligible` each member whose whole squad was
+ * left out: that team had nobody to play, so scoring lets it forfeit (`loadRoundForfeits`).
  */
 export async function ensureDefaultLineups({
   leagueId,
   round,
   memberIds,
   now = new Date(),
+  nobodyEligible,
   client = prisma,
 }: {
   leagueId: string;
   round: number;
   memberIds: readonly string[];
   now?: Date;
+  nobodyEligible?: Set<string>;
   client?: DefaultLineupClient;
 }): Promise<number> {
   const uniqueMemberIds = [...new Set(memberIds)];
@@ -276,6 +279,13 @@ export async function ensureDefaultLineups({
           })
           .map((row) => row.playerId)
       );
+      if (eligibleIds.size === 0) {
+        // Without the game times, who joined too late is a guess, so nobody forfeits on it.
+        if (currentRows.length > 0 && (fixtureResult.ok || !locksByGame)) {
+          nobodyEligible?.add(memberId);
+        }
+        return false;
+      }
 
       const previous = await tx.leagueLineup.findFirst({
         where: { leagueId, seasonId, memberId, round: { lt: round } },

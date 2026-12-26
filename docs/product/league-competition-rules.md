@@ -104,7 +104,9 @@ because a missing finalist gives the opponent a walkover (owner decision, 2026-1
 - A team forfeits only when the active season's draft is `COMPLETED`, every AFL match in the round is
   final with its stats loaded, and the team has no lineup players and no roster rows after default
   lineups were made. Until then the matchup stays unscored, because the team may still add players.
-- A team that has roster rows but no lineup does not forfeit. That is a data error, so its matchup, and
+- A team whose whole squad joined too late to play the round (see [default lineups](#lineups-and-locks)) had
+  nobody to field, so it forfeits the same way.
+- Any other team that has roster rows but no lineup does not forfeit. That is a data error, so its matchup, and
   the round, stay open. The same goes for a matchup where one team is empty and the other has players
   but no lineup.
 - In a finals round, a team that has left the league forfeits even if it still holds players, whenever

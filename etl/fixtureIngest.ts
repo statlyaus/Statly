@@ -390,6 +390,9 @@ export function holdStartedMatches(
   });
 }
 
+/** Tips open well before this, and a match must never be missing when its round is played. */
+const HOLD_BACK_LIMIT_MS = 7 * 24 * 3_600_000;
+
 const clubPair = (match: Pick<FixtureMatch, 'home_team' | 'away_team'>) =>
   [match.home_team, match.away_team].sort().join('|');
 
@@ -401,13 +404,17 @@ const clubPair = (match: Pick<FixtureMatch, 'home_team' | 'away_team'>) =>
  * A short page must not take a match away, so this marks nothing unless the page accounts for every
  * stored match still to be played or already final. Two clubs' other meeting is no evidence, because
  * it was stored before, and nor is a final between them. A match that has started stays as it is.
+ *
+ * Being newly listed is the only evidence of a move, and storing the new row uses it up. So when the
+ * page is short, the new rows of pairs with a missing match come back in `heldBack`, to be stored by the
+ * next page that accounts for everything. A match due within `HOLD_BACK_LIMIT_MS` is never held back.
  */
 export function leftoverMatches(
   matches: readonly FixtureMatch[],
   stored: ReadonlyMap<string, Record<string, unknown>>,
   lastHomeAndAwayRound: number,
   now: Date
-): FixtureMatch[] {
+): { leftovers: FixtureMatch[]; heldBack: ReadonlySet<string> } {
   const current = [...(stored as ReadonlyMap<string, FixtureMatch>).values()].filter(
     (match) => match.data_source !== UNLISTED_DATA_SOURCE
   );
@@ -427,10 +434,21 @@ export function leftoverMatches(
     const moved = missing.filter((other) => samePair(other) && !swapped(other));
     return moved.length <= arrived.length;
   });
-  if (!accountedFor) return [];
-  return missing
-    .filter((match) => match.status === 'scheduled' && toPlay(match))
-    .map((match) => ({ ...match, data_source: UNLISTED_DATA_SOURCE }));
+  if (!accountedFor) {
+    const missingPairs = new Set(missing.map(clubPair));
+    const held = arrivals.filter(
+      (match) =>
+        missingPairs.has(clubPair(match)) &&
+        Date.parse(match.start_time_utc) - now.getTime() > HOLD_BACK_LIMIT_MS
+    );
+    return { leftovers: [], heldBack: new Set(held.map((match) => match.match_uid)) };
+  }
+  return {
+    leftovers: missing
+      .filter((match) => match.status === 'scheduled' && toPlay(match))
+      .map((match) => ({ ...match, data_source: UNLISTED_DATA_SOURCE })),
+    heldBack: new Set(),
+  };
 }
 
 export async function ingestFixtureRows(
@@ -444,11 +462,12 @@ export async function ingestFixtureRows(
 ): Promise<{ matches: number; written: number }> {
   const matches = buildFixtureMatches(rows, deps.now, { round: deps.round });
   const stored = await deps.readStored(matches[0].season);
-  const changed = changedFixtureMatches(holdStartedMatches(matches, stored, deps.now), stored);
+  let changed = changedFixtureMatches(holdStartedMatches(matches, stored, deps.now), stored);
   // Only a whole-season page can show that a match has left its round.
   if (deps.round === undefined) {
     const lastRound = Math.max(...rows.map((row) => homeAndAwayRound(row.round_label) ?? 0));
-    changed.push(...leftoverMatches(matches, stored, lastRound, deps.now));
+    const { leftovers, heldBack } = leftoverMatches(matches, stored, lastRound, deps.now);
+    changed = [...changed.filter((match) => !heldBack.has(match.match_uid)), ...leftovers];
   }
   if (changed.length > 0) await deps.write(changed);
   return { matches: matches.length, written: changed.length };
