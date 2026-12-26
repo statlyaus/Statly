@@ -32,6 +32,8 @@ export function Segments({ labels, selected, onSelect }: SegmentsProps) {
         activeFontStyle={{ color: colors.ink, fontWeight: '700' }}
         // Off iOS the library speaks a segment's test id as its name.
         testIDS={labels}
+        // Off iOS only the line of text would take a tap; this makes it the control's full height.
+        tabStyle={{ alignSelf: 'stretch' }}
         style={Platform.OS === 'ios' ? undefined : { height: Math.max(48, 30 * fontScale) }}
       />
     </View>

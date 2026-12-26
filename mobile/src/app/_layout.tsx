@@ -64,7 +64,8 @@ function Pages() {
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Protected guard={user !== null} redirectTo="(auth)">
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        {/* The title is what a screen reader calls the back button on the pages opened from a tab. */}
+        <Stack.Screen name="(tabs)" options={{ title: 'Statly', headerShown: false }} />
         <Stack.Screen
           name="leagues/index"
           options={{ title: 'Your leagues', presentation: 'modal' }}
