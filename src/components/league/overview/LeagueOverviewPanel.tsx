@@ -22,6 +22,7 @@ import {
   SetupChecklist,
   ThisRoundCard,
 } from './OverviewCards';
+import { GroupChatReminderCard } from './GroupChatReminderCard';
 import {
   formatLeagueDateTime,
   parseRoundSnapshot,
@@ -181,6 +182,14 @@ export function LeagueOverviewPanel({
               draftBlockers={draftBlockers}
               noFixturesYet={Boolean(snapshot && !snapshot.matchup && !hasResults)}
               onNavigate={onNavigate}
+            />
+          ) : null}
+
+          {isCommissioner ? (
+            <GroupChatReminderCard
+              league={league}
+              draftCanStart={!draftNeedsCommissioner(league, draftBlockers)}
+              nextLineupLock={snapshot?.nextLineupLock ?? null}
             />
           ) : null}
 

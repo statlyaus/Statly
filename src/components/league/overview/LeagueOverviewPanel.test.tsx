@@ -244,6 +244,73 @@ describe('LeagueOverviewPanel first-run checklist', () => {
   });
 });
 
+describe('LeagueOverviewPanel group chat reminder', () => {
+  const card = () => screen.getByRole('region', { name: 'Group chat reminder' });
+  const noCard = () => screen.queryByRole('region', { name: 'Group chat reminder' });
+  const hoursAway = (hours: number) => new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
+  const beforeDraft = { ...league, draftDate: hoursAway(48) };
+  const drafted = { ...beforeDraft, draftReadiness: { status: 'completed' } } as unknown as League;
+  const answerWithLock = (at: string) =>
+    vi.mocked(authenticatedFetch).mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({
+            success: true,
+            data: { round: 3, nextLineupLock: { round: 4, at, wholeRound: true } },
+          })
+        )
+    );
+
+  it('copies the draft reminder, and says so when copying fails', async () => {
+    renderPanel({ league: beforeDraft, draftBlockers: [] });
+    expect(card()).toHaveTextContent('Review League drafts on');
+
+    fireEvent.click(within(card()).getByRole('button', { name: 'Copy reminder' }));
+    expect(await within(card()).findByRole('alert')).toHaveTextContent(
+      'Copy failed. Select the message and copy it.'
+    );
+
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    fireEvent.click(within(card()).getByRole('button', { name: 'Copy reminder' }));
+    expect(
+      await within(card()).findByRole('button', { name: 'Reminder copied' })
+    ).toBeInTheDocument();
+    expect(within(card()).queryByRole('alert')).toBeNull();
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('?tab=draft'));
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+  });
+
+  it('turns to the next lineup lock once the draft is done', async () => {
+    answerWithLock(hoursAway(24));
+    renderPanel({ league: drafted, currentUserId: 'user-0' });
+    expect(await screen.findByText(/Round 4 lineups lock on/)).toHaveTextContent('?tab=lineup');
+    expect(card()).not.toHaveTextContent('drafts on');
+  });
+
+  it('keeps quiet until the week of the lock', async () => {
+    answerWithLock(hoursAway(24 * 8));
+    renderPanel({ league: drafted, currentUserId: 'user-0' });
+    await screen.findByRole('region', { name: /weekly matchup/i });
+    expect(noCard()).toBeNull();
+  });
+
+  it('is only for commissioners, and only for a draft still to come', () => {
+    renderPanel({ league: beforeDraft, draftBlockers: [], isCommissioner: false });
+    expect(noCard()).toBeNull();
+    cleanup();
+    renderPanel({ league: { ...league, draftDate: hoursAway(-1) }, draftBlockers: [] });
+    expect(noCard()).toBeNull();
+    cleanup();
+    renderPanel({ league: unscheduled, draftBlockers: [] });
+    expect(noCard()).toBeNull();
+    cleanup();
+    // Too few teams to draft, the panel's default here.
+    renderPanel({ league: beforeDraft });
+    expect(noCard()).toBeNull();
+  });
+});
+
 describe('LeagueOverviewPanel failed reads', () => {
   const roundOne = () =>
     new Response(

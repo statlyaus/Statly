@@ -14,6 +14,10 @@ export function leagueJoinUrl(inviteCode: string): string {
   return `${STATLY_FANTASY_ORIGIN}/leagues/join?code=${encodeURIComponent(inviteCode)}`;
 }
 
+export function leagueTabUrl(leagueId: string, tab: 'draft' | 'lineup'): string {
+  return `${STATLY_FANTASY_ORIGIN}/leagues/${encodeURIComponent(leagueId)}?tab=${tab}`;
+}
+
 export function tippingCompInviteUrl(inviteCode: string): string {
   return `${STATLY_TIPPING_ORIGIN}/tipping/comps?code=${encodeURIComponent(inviteCode)}`;
 }
