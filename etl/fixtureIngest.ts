@@ -390,17 +390,15 @@ export function holdStartedMatches(
   });
 }
 
-const clubPair = (match: Pick<FixtureMatch, 'home_team' | 'away_team'>) =>
-  [match.home_team, match.away_team].sort().join('|');
-
 /**
- * Stored matches that a whole-season page has replaced: the same two clubs are newly listed in
- * another home and away round, or in the same round with home and away swapped. They come back
- * marked `UNLISTED_DATA_SOURCE`, never deleted.
+ * Stored home and away matches that a whole-season page no longer lists: the game is now in another
+ * round, or has home and away swapped. They come back marked `UNLISTED_DATA_SOURCE`, never deleted,
+ * and one marked by mistake counts again on the next page that lists it.
  *
- * A short page must not take a match away, so this marks nothing unless the page accounts for every
- * stored match still to be played or already final. Two clubs' other meeting is no evidence, because
- * it was stored before, and nor is a final between them. A match that has started stays as it is.
+ * A short page must not take a match away. In a home and away season every club plays the same
+ * number of matches, and a move changes nobody's number, so this marks nothing unless the page has
+ * every stored club and round, level numbers, and every match already final. A match that has started
+ * stays as it is.
  */
 export function leftoverMatches(
   matches: readonly FixtureMatch[],
@@ -408,28 +406,32 @@ export function leftoverMatches(
   lastHomeAndAwayRound: number,
   now: Date
 ): FixtureMatch[] {
-  const current = [...(stored as ReadonlyMap<string, FixtureMatch>).values()].filter(
-    (match) => match.data_source !== UNLISTED_DATA_SOURCE
-  );
-  const known = new Set(current.map((match) => match.match_uid));
+  const inSeason = (match: FixtureMatch) => match.round <= lastHomeAndAwayRound;
+  const played = new Map<string, number>();
+  const rounds = new Set<number>();
+  for (const match of matches.filter(inSeason)) {
+    rounds.add(match.round);
+    for (const club of [match.home_team, match.away_team]) {
+      played.set(club, (played.get(club) ?? 0) + 1);
+    }
+  }
   const listed = new Set(matches.map((match) => match.match_uid));
-  const arrivals = matches.filter(
-    (match) => !known.has(match.match_uid) && match.round <= lastHomeAndAwayRound
+  const current = [...(stored as ReadonlyMap<string, FixtureMatch>).values()].filter(
+    (match) => match.data_source !== UNLISTED_DATA_SOURCE && inSeason(match)
   );
-  const toPlay = (match: FixtureMatch) => Date.parse(match.start_time_utc) > now.getTime();
-  const missing = current.filter(
-    (match) => !listed.has(match.match_uid) && (match.status === 'final' || toPlay(match))
-  );
-  const accountedFor = missing.every((match) => {
-    const samePair = (other: FixtureMatch) => clubPair(other) === clubPair(match);
-    const arrived = arrivals.filter(samePair);
-    const swapped = (other: FixtureMatch) => arrived.some(({ round }) => round === other.round);
-    const moved = missing.filter((other) => samePair(other) && !swapped(other));
-    return moved.length <= arrived.length;
-  });
-  if (!accountedFor) return [];
+  const missing = current.filter((match) => !listed.has(match.match_uid));
+  const wholePage =
+    new Set(played.values()).size === 1 &&
+    current.every(
+      (match) =>
+        rounds.has(match.round) && played.has(match.home_team) && played.has(match.away_team)
+    ) &&
+    !missing.some((match) => match.status === 'final');
+  if (!wholePage) return [];
   return missing
-    .filter((match) => match.status === 'scheduled' && toPlay(match))
+    .filter(
+      (match) => match.status === 'scheduled' && Date.parse(match.start_time_utc) > now.getTime()
+    )
     .map((match) => ({ ...match, data_source: UNLISTED_DATA_SOURCE }));
 }
 

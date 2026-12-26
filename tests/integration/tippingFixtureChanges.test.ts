@@ -357,7 +357,9 @@ describe('tips through fixture changes', () => {
       [1, 'Carlton', 'Richmond', hoursFromNow(48)],
       [1, 'Sydney', 'Collingwood', hoursFromNow(50)],
     ];
-    await refresh(moves);
+    // A round with nothing left on the page reads as a page cut short.
+    const stays: Listing = [1, 'Essendon', 'Melbourne', hoursFromNow(52)];
+    await refresh([...moves, stays]);
     await finalResult(scored, ['Geelong', 90], ['Hawthorn', 70], '1904005');
     await prisma.playerMatchStat.create({
       data: {
@@ -376,7 +378,10 @@ describe('tips through fixture changes', () => {
       },
     });
 
-    await refresh(moves.map(([, home, away, start]) => [2, home, away, start]));
+    await refresh([
+      ...moves.map(([, home, away, start]): Listing => [2, home, away, start]),
+      stays,
+    ]);
     const stored = await prisma.aflMatch.findMany({
       where: { season: SEASON, dataSource: UNLISTED_DATA_SOURCE },
       select: { matchUid: true },

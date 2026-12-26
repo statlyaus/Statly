@@ -16,6 +16,7 @@ import {
 } from '@/lib/draft/practiceDraftEngine';
 import { normalizeDraftPositionLimits } from '@/lib/draftSettings';
 import { prisma } from '@/lib/prisma';
+import { LISTED_AFL_MATCHES } from '@/server/etl/listedAflMatches';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 import { resolveCurrentStatsSeason } from '@/server/players/currentStatsSeason';
@@ -59,7 +60,7 @@ async function loadClubByeRounds(season: number | null): Promise<Map<string, num
   if (season === null) return result;
 
   const matches = await prisma.aflMatch.findMany({
-    where: { season, roundNumber: { gte: 1, lte: 24 } },
+    where: { season, roundNumber: { gte: 1, lte: 24 }, ...LISTED_AFL_MATCHES },
     select: { roundNumber: true, homeTeam: true, awayTeam: true },
   });
   if (matches.length === 0) return result;
