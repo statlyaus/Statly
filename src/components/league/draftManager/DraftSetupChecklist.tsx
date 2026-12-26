@@ -2,16 +2,8 @@
 
 import { Calendar, CheckCircle2, Settings, AlertTriangle } from 'lucide-react';
 import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
+import { formatPickClock } from '@/lib/draftSettings';
 import type { DraftManagerState } from './useDraftManager';
-
-function formatPickClock(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds <= 0) return '2 minutes per pick';
-  if (seconds % 60 === 0) {
-    const minutes = seconds / 60;
-    return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'} per pick`;
-  }
-  return `${seconds} seconds per pick`;
-}
 
 /** Readiness checklist and the button that opens draft settings. */
 export function DraftSetupChecklist({ manager }: { manager: DraftManagerState }) {

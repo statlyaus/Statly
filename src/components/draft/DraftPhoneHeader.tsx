@@ -25,8 +25,16 @@ const VIEW_LABEL: Record<DraftPhoneView, ReactNode> = {
   picks: 'Picks',
 };
 
-const clockText = (seconds: number): string =>
-  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+const clockText = (seconds: number): string => {
+  const safe = Math.max(0, Math.floor(seconds));
+  if (safe >= 3_600) {
+    const hours = Math.floor(safe / 3_600);
+    const mins = Math.floor((safe % 3_600) / 60);
+    const secs = safe % 60;
+    return `${hours}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+  return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`;
+};
 
 interface DraftPhoneHeaderProps extends Pick<
   LivePickHeaderProps,
@@ -107,7 +115,7 @@ export function DraftPhoneHeader({
                 ? 'Time is up. The pick is being made'
                 : [pickLine, waitLine].filter(Boolean).join('. ');
   const showClock = isRunning || status === 'PAUSED';
-  const isUrgent = isRunning && phase !== 'SYNCING' && timeLeft <= 10;
+  const isUrgent = isRunning && phase !== 'SYNCING' && timerState.tone === 'urgent';
 
   return (
     <div

@@ -1,5 +1,6 @@
 import type { DraftClockPayload } from '@/services/realtime/draftStateWire';
 import { getDraftPickCoordinate, type DraftOrderType } from '@/lib/draftOrder';
+import { isSlowDraftPickSeconds } from '@/lib/draftSettings';
 
 export type DraftRoomStatus =
   'SCHEDULED' | 'LOBBY' | 'COUNTDOWN' | 'LIVE' | 'PAUSED' | 'COMPLETED' | 'CANCELLED' | string;
@@ -314,7 +315,15 @@ export function getDraftRoomTimerState(input: {
     };
   }
 
-  if (remainingSeconds <= 15) {
+  // Resuming a paused slow draft narrows clock.durationSeconds to the remaining time, so check the
+  // configured pick duration when selecting slow-draft urgency and warning thresholds.
+  const isSlowDraft = isSlowDraftPickSeconds(
+    Math.max(input.timePerPick, input.clock?.durationSeconds ?? 0)
+  );
+  const urgentThresholdSeconds = isSlowDraft ? 60 : 15;
+  const warningThresholdSeconds = isSlowDraft ? 300 : 60;
+
+  if (remainingSeconds <= urgentThresholdSeconds) {
     return {
       phase: 'LIVE',
       remainingSeconds,
@@ -325,7 +334,7 @@ export function getDraftRoomTimerState(input: {
     };
   }
 
-  if (remainingSeconds <= 60) {
+  if (remainingSeconds <= warningThresholdSeconds) {
     return {
       phase: 'LIVE',
       remainingSeconds,

@@ -20,6 +20,7 @@ import {
 import { useLivePickClock, type PickAlert } from '@/components/draft/useLivePickClock';
 import { useOverduePick } from '@/components/draft/useOverduePick';
 import { buttonStyles } from '@/components/ui/controlStyles';
+import { formatPickDuration, isSlowDraftPickSeconds } from '@/lib/draftSettings';
 import type { LivePickHeaderData } from '@/lib/mappers/draftUiMappers';
 
 export interface LivePickHeaderProps {
@@ -119,6 +120,9 @@ export default function LivePickHeader({
   const timerDisplay = timerState.phase === 'SYNCING' ? '—' : formatClock(timeLeft);
   const timerAriaLabel = getTimerAriaLabel(timerState.phase, timeLeft);
   const effectiveDuration = draftData.clock?.durationSeconds ?? timePerPick;
+  // Resuming a paused draft narrows clock.durationSeconds to the remaining slice; keep the
+  // configured slow-draft pace so the badge does not shrink or disappear mid-pick.
+  const configuredDuration = Math.max(timePerPick, draftData.clock?.durationSeconds ?? 0);
 
   return (
     <section
@@ -142,6 +146,11 @@ export default function LivePickHeader({
               <span className="border border-border bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
                 Round {draftData.round} / {draftData.direction}
               </span>
+              {isSlowDraftPickSeconds(configuredDuration) && (
+                <span className="border border-border bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
+                  Slow draft · {formatPickDuration(configuredDuration)}
+                </span>
+              )}
               {isYourTurn && (
                 <span className="border border-warning bg-warning px-3 py-1 text-sm font-bold text-warning-foreground">
                   {/* Visual only: the pick clock announcer speaks the turn once. */}

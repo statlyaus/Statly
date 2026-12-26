@@ -2,7 +2,7 @@
 
 import { useId } from 'react';
 import { fieldStyles } from '@/components/ui/controlStyles';
-import { TIME_PER_PICK_OPTIONS } from '@/lib/draftSettings';
+import { isSlowDraftPickSeconds, TIME_PER_PICK_OPTIONS } from '@/lib/draftSettings';
 import type { DraftManagerState } from './useDraftManager';
 
 /** Draft type, pick timer, pick order and reminder settings. */
@@ -64,6 +64,12 @@ export function DraftPositionLimitsSection({ manager }: { manager: DraftManagerS
               </option>
             ))}
           </select>
+          {isSlowDraftPickSeconds(draftSettings.timePerPick) && (
+            <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
+              Slow draft — coaches draft asynchronously across the day. Commissioners can pause the
+              clock overnight in the draft room.
+            </p>
+          )}
         </div>
       </div>
     </section>
