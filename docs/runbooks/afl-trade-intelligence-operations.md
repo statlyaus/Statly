@@ -4895,6 +4895,17 @@ envelopes meet in one window partition per fact ID. On a local PostgreSQL 16 the
 fell from about 155 to about 50 seconds, and to about 46 seconds with hash and merge joins
 disabled. The checks, exceptions and outcomes are unchanged.
 
+The build analyses the new input set's tables just before it finalizes them, in the same transaction.
+Autovacuum cannot do that, because it does not see uncommitted rows. PostgreSQL would otherwise plan
+the checks with statistics that cover only earlier seasons, or none, and expect a single row for the
+new season. On a local PostgreSQL 16 a 20,093-row season took 83 seconds to finalize with only earlier
+seasons analysed, and 49 seconds with the `ANALYZE`, which itself takes about one second.
+
+`ANALYZE` holds its lock on those tables until the build commits. It runs with `SKIP_LOCKED`, so a
+second season written at the same time does not wait: PostgreSQL logs a warning that it skipped the
+tables, and that season may finalize more slowly with the same outcome. A manual `VACUUM` or `ANALYZE`
+of the same tables has the same effect on a build.
+
 Migration 0242 evaluates provider identity-assignment continuity once per assignment case rather
 than once per row. The season build's decoded-row load asked
 `outcome_provider_assignment_continuity_current` for each row's player, match, home-club and

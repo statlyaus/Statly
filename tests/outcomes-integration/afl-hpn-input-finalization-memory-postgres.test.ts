@@ -18,6 +18,16 @@ const SEASON_MATCHES = 216;
 const SEASON_PEAK_RESIDENT_KIB = 1024 * 1024;
 const SEASON_FINALIZATION_MS = 10 * 60 * 1000;
 
+it('analyses the input set before finalizing it', async () => {
+  // The fixture's input set is far below autovacuum's threshold, so only the build can have done it.
+  const { rows } = await fixture.pool.query(
+    `SELECT count(*)::INTEGER AS columns FROM pg_stats
+      WHERE schemaname=$1 AND tablename='outcome_hpn_pav_input_row' AND attname='input_set_id'`,
+    [fixture.schemaName]
+  );
+  expect(rows).toEqual([{ columns: 1 }]);
+});
+
 it('finalizes a genuine-scale season in bounded memory and time where the pre-0240 finalization did not', async () => {
   const { databaseUrl, schemaName, pool, sourceInputSetId, pre0240Finalization } = fixture;
   const session = await pool.connect();
@@ -35,10 +45,8 @@ it('finalizes a genuine-scale season in bounded memory and time where the pre-02
   } finally {
     session.release();
   }
-  // Fix whether the planner has statistics for the new season; autovacuum used to decide it by timing.
-  // Production has none, because it finalizes in the writing transaction, and takes about 1.6 times
-  // as long. This measurement does not cover that case.
-  await pool.query('ANALYZE');
+  // Autovacuum may or may not have analysed the season by now. The measurement does not depend on it:
+  // like production, each finalizing transaction analyses the input set's tables first.
   const size = await pool.query<{ rows: number; content_bytes: number }>(
     `SELECT (SELECT count(*)::INTEGER FROM outcome_hpn_pav_input_row WHERE input_set_id=$1) AS rows,
             octet_length(input_set_canonical_json) AS content_bytes
