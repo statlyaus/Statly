@@ -4,6 +4,7 @@ import { logger } from '@/lib/logger';
 import { commonErrors } from '@/lib/apiResponse';
 import { withRequestTracing } from '@/lib/requestTracing';
 import { redisClient } from '@/lib/redis';
+import { withRedisTimeout } from '@/lib/redisTimeout';
 import { metricsCollector } from '@/lib/metrics';
 import { checkRelationalDatabase } from '@/server/health/relationalDatabaseHealth';
 
@@ -26,8 +27,9 @@ interface ServiceChecks {
 // The route is public, so one round of checks (a Prisma query and Redis probe) serves every
 // caller for this long instead of running per request.
 const CHECK_TTL_MS = 10_000;
-// A fresh instance's Redis client is still connecting; ioredis queues the ping until it is ready.
-const REDIS_PING_TIMEOUT_MS = 2_000;
+// Bounds each whole Redis check, so a stalled Redis is reported instead of hanging the reply. Long
+// enough for a fresh instance's client, still connecting; ioredis queues the ping until it is ready.
+const REDIS_CHECK_TIMEOUT_MS = 2_000;
 let cachedChecks: { at: number; result: Promise<ServiceChecks> } | null = null;
 
 function isProductionEnvironment(): boolean {
@@ -58,29 +60,25 @@ function redisFailureStatus(error: string, responseTime: number): ServiceStatus 
   };
 }
 
-function pingRedisWithin(timeoutMs: number): Promise<string> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error('Redis not connected')), timeoutMs);
-  });
-  return Promise.race([redisClient.ping(), timeout]).finally(() => clearTimeout(timer));
+async function probeRedis(): Promise<void> {
+  // Waits for a connection still being made on a cold start instead of failing it.
+  await redisClient.ping();
+
+  // Test set/get/delete operations
+  const testKey = 'health_check:' + Date.now();
+  await redisClient.set(testKey, 'test', 5); // 5 second TTL
+  const value = await redisClient.get(testKey);
+  await redisClient.del(testKey);
+
+  if (value !== 'test') {
+    throw new Error('Redis set/get operation failed');
+  }
 }
 
 async function checkRedis(): Promise<ServiceStatus> {
   const start = Date.now();
   try {
-    // Waits for a connection still being made on a cold start instead of failing it.
-    await pingRedisWithin(REDIS_PING_TIMEOUT_MS);
-
-    // Test set/get/delete operations
-    const testKey = 'health_check:' + Date.now();
-    await redisClient.set(testKey, 'test', 5); // 5 second TTL
-    const value = await redisClient.get(testKey);
-    await redisClient.del(testKey);
-
-    if (value !== 'test') {
-      throw new Error('Redis set/get operation failed');
-    }
+    await withRedisTimeout(probeRedis(), REDIS_CHECK_TIMEOUT_MS);
 
     const responseTime = Date.now() - start;
 
@@ -104,7 +102,10 @@ async function checkRedis(): Promise<ServiceStatus> {
 async function checkMetrics(): Promise<ServiceStatus> {
   const start = Date.now();
   try {
-    const healthCheck = await metricsCollector.healthCheck();
+    const healthCheck = await withRedisTimeout(
+      metricsCollector.healthCheck(),
+      REDIS_CHECK_TIMEOUT_MS
+    );
 
     return {
       status: healthCheck.status === 'healthy' ? 'healthy' : 'unhealthy',

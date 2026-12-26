@@ -13,6 +13,8 @@ import { withRoundEtlDataCache } from './roundEtlDataCache';
 export interface ScheduledRoundScoringLeague {
   leagueId: string;
   rounds: Array<{ round: number; status: 'SCHEDULED' | 'LIVE' | 'FINAL'; recalculated: number }>;
+  /** A round left to an overlapping run, which is scoring it; this run scored nothing in it. */
+  stoodDownRound?: number;
   /** Set when a round failed or was refused; later rounds of this league wait for the next run. */
   error?: string;
 }
@@ -311,6 +313,14 @@ export async function scoreStartedLeagueRounds(
         try {
           const result = await recalculate({ leagueId, round, finalize: false });
           if (!result) break; // The league was deleted after the rounds were read.
+          if ('blocked' in result && result.blocked === 'OVERTAKEN_BY_ANOTHER_RUN') {
+            league.stoodDownRound = round;
+            logger.info('Scheduled round scoring stood down for an overlapping run', {
+              leagueId,
+              round,
+            });
+            break;
+          }
           if ('blocked' in result) {
             // See docs/runbooks/unscored-finalized-matchups.md.
             league.error = result.blocked;

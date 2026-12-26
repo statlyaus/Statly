@@ -20,8 +20,10 @@ import { CategoryTotalsGrid, MatchupHeadToHeadCard } from './MatchupDetailCards'
 import { type LeagueMatchupsPanelProps, type MatchupReadModel } from './matchupTypes';
 import { TeamBoxScores } from './TeamBoxScores';
 
-/** How often Live Scoring refetches while a matchup is live and the tab is visible. */
+/** How often Live Scoring refetches once the round has started and the tab is visible. */
 export const LIVE_SCORING_REFRESH_MS = 60_000;
+
+const LOAD_FAILED = 'Matchups did not load. Try again in a few minutes.';
 
 export function LeagueMatchupsPanel({
   leagueId,
@@ -77,9 +79,10 @@ export function LeagueMatchupsPanel({
         {},
         currentUserId
       );
-      const payload = await response.json();
-      if (!response.ok || !payload.success) {
-        throw new Error(payload.error ?? 'Failed to load matchups.');
+      // An outage can answer with no body, which is not JSON.
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !payload?.success) {
+        throw new Error(payload?.error ?? LOAD_FAILED);
       }
       if (requestId !== latestRequestRef.current) return;
       setChanged(background ? changedStats(shownRef.current, payload.data) : NO_CHANGES);
@@ -97,7 +100,7 @@ export function LeagueMatchupsPanel({
         setRefreshFailed(true);
         return;
       }
-      setMessage(error instanceof Error ? error.message : 'Failed to load matchups.');
+      setMessage(error instanceof Error ? error.message : LOAD_FAILED);
       setStatus('error');
     } finally {
       if (requestId === latestRequestRef.current) choiceLoadingRef.current = false;
@@ -108,15 +111,25 @@ export function LeagueMatchupsPanel({
     void loadMatchups();
   }, [leagueId, currentUserId, wanted]);
 
-  // No realtime event carries live scores, so poll while a matchup is live. Paused while the tab is
-  // hidden; showing it again refreshes at once.
-  const anyMatchupLive = [...(data?.matchups ?? []), ...(data?.leagueMatchups ?? [])].some(
-    (matchup) => matchup.status === 'LIVE'
-  );
+  // No realtime event carries live scores, so poll while a matchup is live, or is due to be: the
+  // clock is checked every minute, but nothing is requested before the round starts. Paused while the
+  // tab is hidden; showing it again refreshes at once.
+  const shownMatchups = [...(data?.matchups ?? []), ...(data?.leagueMatchups ?? [])];
+  const anyMatchupLive = shownMatchups.some((matchup) => matchup.status === 'LIVE');
+  // A bye is never scored, so it stays SCHEDULED for good and must not keep an old round polling.
+  const roundStartsAt = shownMatchups.some(
+    (matchup) => matchup.status === 'SCHEDULED' && !('byeMember' in matchup && matchup.byeMember)
+  )
+    ? (data?.roundContext?.startsAt ?? null)
+    : null;
   useEffect(() => {
-    if (!anyMatchupLive) return;
+    if (!anyMatchupLive && !roundStartsAt) return;
     const refresh = () => {
-      if (document.visibilityState === 'visible') void loadMatchups({ background: true });
+      const started =
+        anyMatchupLive || (roundStartsAt !== null && Date.now() >= Date.parse(roundStartsAt));
+      if (started && document.visibilityState === 'visible') {
+        void loadMatchups({ background: true });
+      }
     };
     const intervalId = window.setInterval(refresh, LIVE_SCORING_REFRESH_MS);
     document.addEventListener('visibilitychange', refresh);
@@ -124,7 +137,7 @@ export function LeagueMatchupsPanel({
       window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [anyMatchupLive, leagueId, currentUserId, wanted]);
+  }, [anyMatchupLive, roundStartsAt, leagueId, currentUserId, wanted]);
 
   // Another round or matchup loads over the one on screen; only the first load has nothing to show.
   if (status === 'loading' && !data) {
@@ -177,7 +190,7 @@ export function LeagueMatchupsPanel({
         </div>
       </div>
 
-      {refreshFailed && anyMatchupLive && loadedAt ? (
+      {refreshFailed && (anyMatchupLive || roundStartsAt) && loadedAt ? (
         <p
           role="status"
           className="rounded-md border border-border bg-muted p-3 text-sm text-foreground"
@@ -197,6 +210,7 @@ export function LeagueMatchupsPanel({
       {data?.leagueMatchups ? (
         <LeagueScoreboard
           matchups={data.leagueMatchups}
+          viewerBye={data.viewerBye}
           shownId={data.matchups[0]?.id}
           onPick={(matchupId) => setWanted({ round: data.round, matchupId })}
         />

@@ -32,6 +32,19 @@ export async function invalidatePendingTradesForPlayers(
   });
 }
 
+/** Invalidates every pending trade of the season with this team on either side, because it has left. */
+export async function invalidatePendingTradesForMember(
+  tx: Transaction,
+  input: { leagueId: string; seasonId: string; memberId: string; now: Date }
+): Promise<void> {
+  await closePendingTrades(tx, {
+    ...input,
+    where: { OR: [{ memberOneId: input.memberId }, { memberTwoId: input.memberId }] },
+    status: 'INVALIDATED',
+    reasonCode: 'PARTICIPANT_INACTIVE',
+  });
+}
+
 /** Expires every pending trade of a season that has ended. Returns how many it closed. */
 export async function expirePendingTradesForSeason(
   tx: Transaction,

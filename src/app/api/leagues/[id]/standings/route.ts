@@ -1,12 +1,14 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
+import { withJsonError } from '@/lib/apiResponse';
 import { getLeagueMembership } from '@/lib/leagueMembership';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { loadLeagueStandingsHistory } from '@/server/leagues/standingsHistoryLoader';
 
-/** League ladder with round-by-round results, rank history and form, for league members. */
-export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+type RouteContext = { params: Promise<{ id: string }> };
+
+async function loadStandings(request: NextRequest, { params }: RouteContext) {
   const userId = await getAuthenticatedUserId(request);
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
@@ -20,5 +22,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   return NextResponse.json(
     { success: true, data: { ...history, viewerMemberId: membership.memberDocId ?? null } },
     { headers: { 'Cache-Control': 'private, no-store' } }
+  );
+}
+
+/** League ladder with round-by-round results, rank history and form, for league members. */
+export async function GET(request: NextRequest, context: RouteContext) {
+  return withJsonError('Standings did not load. Try again in a few minutes.', () =>
+    loadStandings(request, context)
   );
 }

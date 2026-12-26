@@ -97,6 +97,23 @@ export function errorResponse(
 }
 
 /**
+ * Runs a route handler and answers a throw, such as a database outage, with `{ error: message }` and
+ * a 500. Without it Next.js replies with no body, which the caller cannot read as JSON. For routes
+ * whose errors are a plain string; `message` is shown to people.
+ */
+export async function withJsonError(
+  message: string,
+  handler: () => Promise<NextResponse>
+): Promise<NextResponse> {
+  try {
+    return await handler();
+  } catch (error) {
+    logger.error(`API Error (500): ${message}`, error);
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+/**
  * Common error responses
  */
 export const commonErrors = {

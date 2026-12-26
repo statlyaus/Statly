@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
-import { PRIVATE_NO_STORE_HEADERS } from '@/lib/apiResponse';
+import { PRIVATE_NO_STORE_HEADERS, withJsonError } from '@/lib/apiResponse';
 
 import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 import { activeSeasonIdOf, currentFixtureRoundWhere } from '@/server/leagues/activeSeason';
@@ -19,6 +19,13 @@ import {
   setCompetitionRoundFallbackDeadline,
 } from '@/server/leagues/competitionService';
 import { normalizeFantasyCategoryKeys, type FantasyCategoryKey } from '@/types/fantasyCategories';
+
+type RouteContext = { params: Promise<{ id: string }> };
+
+const NOT_LOADED = 'Competition settings did not load. Try again in a few minutes.';
+// The failure can come after the write, so this cannot promise that nothing was saved.
+const UNCONFIRMED_CHANGE =
+  'We cannot confirm your change was saved. Reload the page to check, then try again.';
 
 function parseCategories(value: unknown): FantasyCategoryKey[] {
   return normalizeFantasyCategoryKeys(value, ['goals']);
@@ -87,9 +94,9 @@ async function authorizeCompetitionRequest(request: NextRequest, leagueId: strin
   return { userId, league, member, canManage };
 }
 
-export async function GET(
+async function loadCompetition(
   request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: RouteContext
 ): Promise<NextResponse> {
   const { id } = await params;
   const authorization = await authorizeCompetitionRequest(request, id);
@@ -209,10 +216,7 @@ export async function GET(
   );
 }
 
-export async function PUT(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-): Promise<NextResponse> {
+async function saveRules(request: NextRequest, { params }: RouteContext): Promise<NextResponse> {
   const { id } = await params;
   const authorization = await authorizeCompetitionRequest(request, id);
   if (authorization.error) return authorization.error;
@@ -237,10 +241,7 @@ export async function PUT(
   return NextResponse.json({ success: true, data: { rules } });
 }
 
-export async function POST(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-): Promise<NextResponse> {
+async function publishRules(request: NextRequest, { params }: RouteContext): Promise<NextResponse> {
   const { id } = await params;
   const authorization = await authorizeCompetitionRequest(request, id);
   if (authorization.error) return authorization.error;
@@ -281,10 +282,7 @@ export async function POST(
   return NextResponse.json({ success: true, data: result });
 }
 
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-): Promise<NextResponse> {
+async function changeRound(request: NextRequest, { params }: RouteContext): Promise<NextResponse> {
   const { id } = await params;
   const authorization = await authorizeCompetitionRequest(request, id);
   if (authorization.error) return authorization.error;
@@ -352,4 +350,20 @@ export async function PATCH(
   }
 
   return NextResponse.json({ error: 'Choose a valid competition action.' }, { status: 400 });
+}
+
+export async function GET(request: NextRequest, context: RouteContext): Promise<NextResponse> {
+  return withJsonError(NOT_LOADED, () => loadCompetition(request, context));
+}
+
+export async function PUT(request: NextRequest, context: RouteContext): Promise<NextResponse> {
+  return withJsonError(UNCONFIRMED_CHANGE, () => saveRules(request, context));
+}
+
+export async function POST(request: NextRequest, context: RouteContext): Promise<NextResponse> {
+  return withJsonError(UNCONFIRMED_CHANGE, () => publishRules(request, context));
+}
+
+export async function PATCH(request: NextRequest, context: RouteContext): Promise<NextResponse> {
+  return withJsonError(UNCONFIRMED_CHANGE, () => changeRound(request, context));
 }
