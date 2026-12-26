@@ -137,6 +137,25 @@ describe('the poster', () => {
     );
   });
 
+  it('never headlines a player the club gave up a pick for and then drafted itself', () => {
+    const back = drafted('Finn M', 0, { share: true, at: 'Essendon' });
+    const poster = (gave: ClubTradeAsset[]) => {
+      const { best } = clubPosters('Essendon', [
+        trade({ net: 104, got: [player('Sam F', 104)], gave }),
+      ]);
+      return [best!.lines.join(' ').replace(/\u00a0/gu, ' '), best!.text];
+    };
+    expect(poster([back, asset({ pick: '2024 pick 60 (Carlton)', unused: true })])).toEqual([
+      'sam f for two picks.',
+      'Essendon got Sam F from Carlton. One of the two picks they sent Carlton helped match the bid for Finn M (back at Essendon).',
+    ]);
+    // Someone else the pick became is the one to tell of, even if worth less.
+    expect(poster([{ ...back, pav: 9 }, drafted('Ty Ng', 4)])).toEqual([
+      'sam f for ty ng.',
+      'Essendon got Sam F from Carlton. One of the two picks they sent Carlton became Ty Ng.',
+    ]);
+  });
+
   it('names the club when it got nothing to open with', () => {
     const { worst } = clubPosters('Essendon', [trade({ net: -20, gave: [player('Max Lee', 20)] })]);
     expect(worst!.text).toBe('Essendon sent Carlton Max Lee.');
