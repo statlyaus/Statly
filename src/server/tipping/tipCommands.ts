@@ -158,6 +158,8 @@ export async function saveTips(
                AND m."status" = 'scheduled'
                AND m."startTimeUtc" > (now() AT TIME ZONE 'UTC')
                AND t.picked_club IN (m."homeTeam", m."awayTeam")
+             -- One lock order, so two tabs saving the same matches cannot deadlock.
+             ORDER BY m."matchUid"
             ON CONFLICT ("userId", "matchUid") DO UPDATE
                SET "pickedClub" = EXCLUDED."pickedClub",
                    "margin" = EXCLUDED."margin",
